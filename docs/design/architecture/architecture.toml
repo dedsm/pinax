@@ -1,8 +1,9 @@
 # Pinax architecture declaration: the single source of truth.
 # tools/archcheck enforces it (`scripts/dev check`):
 #   A1 every tracked path is in exactly one context's `paths`
-#   A2 every crate dependency in a Cargo.toml equals the crates of the contexts in its `reads`
-#      (plus the toolkit for adapters that list `processes` in `uses`); nothing more, nothing less
+#   A2 the crate dependencies in a Cargo.toml equal the crates of the contexts in its `reads`
+#      (plus the toolkit for adapters that list `processes` in `uses`); nothing more, nothing less.
+#      While a context here that declares a `crate` has no crate directory yet, only "nothing more": an unused declared read is a note (D-004)
 #   A3 a crate imports from another crate only the modules that crate lists in `surface`
 #      and that the importer names in reads.surface ("past the public surface" is refused)
 #   A4 no domain/interface crate depends on an adapter crate
