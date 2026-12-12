@@ -7,7 +7,7 @@ The pinax binary runs with a controllable clock and picks its store; the archite
 ## Acceptance criteria
 
 - **AC1** `test`: (E01, E38) `pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). FixedClock from PINAX_NOW (date-only = 12:00 local; an offset is converted to local time; `pinax: clock overridden` on stderr). Real-store guard (fixed clock + default store path → RealStoreGuard). Usage errors exit 2. `scripts/dev test|check`. Nix package and flake checks. The tests crate with a minimal support library.
-- **AC2** `test`: (E02) tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (Cargo deps equal `reads`), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now()), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context; and a passing tree.
+- **AC2** `test`: (E02) tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (Cargo deps equal `reads`), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test; and a passing tree.
 - **AC3** `test`: (E03) `pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping.
 
 ## Reference
@@ -44,27 +44,24 @@ Brain tests to cover: test_fast_clock (the parsing and local-time cases).
     - `crates/pinax-clock/src/fixed.rs`
     - `crates/pinax-clock/tests/fixed.rs`
 
-### E38: today, --store, the real-store guard, no sleeps in tests, and the flake's checks
+### E38: today, --store, the real-store guard, and the flake's checks
 
 `pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). The composition root picks FixedClock when PINAX_NOW is set (E01's parser; `pinax: clock overridden` on stderr) and SystemClock otherwise. Real-store guard (fixed clock + default store path → RealStoreGuard, exit 1; the RefusalCode enum arrives in E03, so this epic's refusal is a local type the root maps). Usage errors exit 2. The tests crate's minimal support library: a way to run with PINAX_DIR unset (the default path and the guard), and the time zone each run sees.
 
-A `scripts/dev check` rule, `scripts/check.d/no-sleep`: it fails, naming file and line, when test code (anything under `tests/`, a crate's `tests/`, or a `#[cfg(test)]` module) sleeps (`thread::sleep`, `tokio::time::sleep`, a `sleep` process) or reads the real clock (`SystemTime::now`, `Instant::now`). It scans the tree given as its argument, the checkout by default, so a test can run it on fixture trees, and skips `tests/fixtures/` (its own sleeping fixtures live there). The flake gains a check that runs the packaged binary (`pinax today` under PINAX_NOW, with --store pointing into the build directory) besides building it, and CI runs `nix flake check` (today it runs only `nix build`), so CI proves the package runs.
+The flake gains a check that runs the packaged binary (`pinax today` under PINAX_NOW, with --store pointing into the build directory) besides building it, and CI runs `nix flake check` (today it runs only `nix build`), so CI proves the package runs. Brain's "no sleeps in tests" rule is E02's: clippy's disallowed-methods, generated for every non-adapter crate (the tests crate included), bans `std::thread::sleep` with the real clock.
 
-Ports (brain.py lines): 365–389, 9361–9366, 15094–15156, 15639–15656; brain's suite-rule scan, as a check.
+Ports (brain.py lines): 365–389, 9361–9366, 15094–15156, 15639–15656.
 
-Brain tests to cover: test_fast_clock (the binary's cases), test_fast_store_flag, test_fast_harness (support parts), test_fast_suite_rules (no sleeps in tests).
-
-Also: fixtures: tests/fixtures/suite-rules/{clean,sleeping,real-clock}/**
+Brain tests to cover: test_fast_clock (the binary's cases), test_fast_store_flag, test_fast_harness (support parts).
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: E01
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/clock.rs && scripts/dev test tests/tests/store_flag.rs && scripts/dev test tests/tests/suite_rules.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/clock.rs && scripts/dev test tests/tests/store_flag.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
     - `scripts/dev`
-    - `scripts/check.d/no-sleep`
     - `flake.nix`
     - `nix/package.nix`
     - `.github/workflows/ci.yml`
@@ -80,17 +77,16 @@ Also: fixtures: tests/fixtures/suite-rules/{clean,sleeping,real-clock}/**
     - `tests/src/store.rs`
     - `tests/tests/clock.rs`
     - `tests/tests/store_flag.rs`
-    - `tests/tests/suite_rules.rs`
 
 ### E02: Architecture enforcement
 
-tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (Cargo deps equal `reads`), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now()), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context; and a passing tree.
+tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (Cargo deps equal `reads`), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test; and a passing tree.
 
 Ports (brain.py lines): — (new).
 
-Brain tests to cover: — (replaces brain's suite-rule scans with architecture rules).
+Brain tests to cover: test_fast_suite_rules (no sleeps in tests, as a clippy ban); otherwise new (replaces brain's suite-rule scans with architecture rules).
 
-Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-public-surface,domain-depends-on-adapter,io-outside-an-adapter,code-outside-every-context}/**
+Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-public-surface,domain-depends-on-adapter,io-outside-an-adapter,code-outside-every-context,sleep-in-a-test}/**
 
 - **Size**: M
 - **Status**: open
@@ -112,6 +108,7 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
     - `tools/archcheck/src/report.rs`
     - `crates/pinax-kernel/clippy.toml`
     - `crates/pinax-cli/clippy.toml`
+    - `tests/clippy.toml`
     - `tests/src/lib.rs`
     - `tests/tests/archcheck.rs`
 
