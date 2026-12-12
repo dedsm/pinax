@@ -6,6 +6,8 @@
 #   scripts/dev test <path>…
 #       The tests at each path, in the sandbox: a black-box test file (tests/tests/<name>.rs), one test in it
 #       (tests/tests/<name>.rs::<test name>), or a crate (crates/<name>, or any path inside it).
+#   scripts/dev cargo <args>…
+#       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
 #   scripts/dev check
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test, and each executable
 #       under scripts/check.d/ (the conformance checks).
@@ -19,8 +21,14 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$here"
 
+# An agent's shell has no direnv: enter the flake's dev shell once, here, so every command finds cargo, git-crypt,
+# gnupg and dstask from the flake and never from the caller's profile.
+if [[ -z ${PINAX_DEV_SHELL:-} ]] && ! command -v cargo >/dev/null; then
+    exec env PINAX_DEV_SHELL=1 nix develop --quiet --option warn-dirty false "$here" -c "$here/scripts/dev" "$@"
+fi
+
 usage() {
-    sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -131,11 +139,20 @@ case $1 in
         cargo fetch -q
         sandboxed check
         ;;
+    cargo)
+        shift
+        (($#)) || usage
+        # Commands that only resolve and edit manifests need the registry and run no project code: outside the sandbox.
+        case $1 in add | remove | update | generate-lockfile | fetch | tree | metadata) exec cargo "$@" ;; esac
+        cargo fetch -q
+        sandboxed cargo "$@"
+        ;;
     __inside)
         shift
         case $1 in
             test) shift; inside_test "$@" ;;
             check) inside_check ;;
+            cargo) shift; cargo --offline "$@" ;;
             *) usage ;;
         esac
         ;;

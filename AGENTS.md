@@ -69,12 +69,14 @@ Never read or write `~/brain` or any real store, and never run brain against one
 
 ## Commands
 
-Run from the checkout root, in the dev shell (direnv loads it):
+Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 
 - `scripts/dev test <path>…`: tests at a black-box test file (`tests/tests/<name>.rs`), one test
   (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it).
 - `scripts/dev check`: formatting, clippy with warnings denied, every test, and `scripts/check.d/*`.
 - `scripts/dev story <story | next> [--epic <id>]`: the next ready epic, as JSON.
+- `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox. Never run a bare
+  `cargo`: an agent's shell has no dev shell, and `scripts/dev` enters it.
 
 `test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
 network, no agents, no display. Crates are fetched before the sandbox starts. A test that needs the network is wrong.

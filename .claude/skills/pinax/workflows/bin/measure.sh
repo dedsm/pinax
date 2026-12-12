@@ -6,7 +6,7 @@ set -euo pipefail
 i="$(git rev-parse --git-path "pinax-measure-$$.index")"
 trap 'rm -f "$i"' EXIT
 cp "$(git rev-parse --git-path index)" "$i" 2>/dev/null || :
-GIT_INDEX_FILE="$i" git add -A -- . ':(exclude)tmp'
+GIT_INDEX_FILE="$i" git add -A
 GIT_INDEX_FILE="$i" git diff --cached HEAD -M --numstat -z | tr '\0' '\n' | awk -F '\t' '
     n { if (--n) next; p = $0 }
     !n && p == "" { a = $1; d = $2; if ($3 == "") { n = 2; next } p = $3 }
