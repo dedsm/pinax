@@ -86,6 +86,8 @@ A2 (D-004): while a context that declares a `crate` has no crate directory yet, 
 
 clippy.toml is generated for each non-adapter context crate and for the tests crate; tooling crates (xtask, tools/*) get none. Bans follow `uses` and name specific paths (std::process::Command, never ExitCode). The tests crate keeps std::fs, std::process and std::env (the harness spawns processes and writes temp dirs) and is banned only std::thread::sleep and the real clock. cli keeps std::env.
 
+The cli's one file-system call moves behind the fs adapter, as the declaration has it (cli `uses` no file system): the real-store guard's symlink-resolving store comparison (`store_key`, brain.py:1134, today `std::fs::canonicalize` in crates/pinax-cli/src/root.rs) becomes `pinax_fs::store::store_key`, in a new pinax-fs crate holding only that; E03 adds the rest of pinax-fs. tests/tests/store_flag.rs keeps passing unchanged.
+
 scripts/dev builds archcheck with pinax-cli and exports PINAX_ARCHCHECK for tests/tests/archcheck.rs.
 
 Established libraries (D-003): `cargo_metadata` for A2, `globset` for A1, `toml` + serde for the declaration and `syn` for A3. The bans stay clippy `disallowed-*`.
@@ -117,6 +119,11 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
     - `tools/archcheck/src/surface.rs`
     - `tools/archcheck/src/clippy.rs`
     - `tools/archcheck/src/report.rs`
+    - `crates/pinax-fs/Cargo.toml`
+    - `crates/pinax-fs/src/lib.rs`
+    - `crates/pinax-fs/src/store.rs` — `store_key`, moved from the cli
+    - `crates/pinax-cli/Cargo.toml` — pinax-fs
+    - `crates/pinax-cli/src/root.rs` — the guard calls `pinax_fs::store::store_key`
     - `crates/pinax-kernel/clippy.toml`
     - `crates/pinax-cli/clippy.toml`
     - `tests/clippy.toml`
@@ -125,7 +132,7 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
 
 ### E03: Store files, typed refusals, version
 
-`pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping. The in-memory store lives in store.rs behind `testing`.
+`pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping. The in-memory store lives in store.rs behind `testing`. pinax-fs exists from E02 (holding `store_key`); E03 adds the disk StoreFiles to it.
 
 Ports (brain.py lines): 3345–3420 (worktree read), 3421–3436 (read path), 7433–7466.
 
