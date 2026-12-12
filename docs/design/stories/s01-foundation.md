@@ -48,7 +48,7 @@ Brain tests to cover: test_fast_clock (the parsing and local-time cases).
 
 `pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). The composition root picks FixedClock when PINAX_NOW is set (E01's parser; `pinax: clock overridden` on stderr) and SystemClock otherwise. Real-store guard (fixed clock + default store path → RealStoreGuard, exit 1; the RefusalCode enum arrives in E03, so this epic's refusal is a local type the root maps). Usage errors exit 2. The tests crate's minimal support library: a way to run with PINAX_DIR unset (the default path and the guard), and the time zone each run sees.
 
-A `scripts/dev check` rule, `scripts/check.d/no-sleep`: it fails, naming file and line, when test code (anything under `tests/`, a crate's `tests/`, or a `#[cfg(test)]` module) sleeps (`thread::sleep`, `tokio::time::sleep`, a `sleep` process) or reads the real clock (`SystemTime::now`, `Instant::now`). It scans the tree given as its argument, the checkout by default, so a test can run it on fixture trees. The flake gains a check that runs the packaged binary (`pinax today` under PINAX_NOW, with --store pointing into the build directory) besides building it, so CI's `nix flake check` proves the package runs.
+A `scripts/dev check` rule, `scripts/check.d/no-sleep`: it fails, naming file and line, when test code (anything under `tests/`, a crate's `tests/`, or a `#[cfg(test)]` module) sleeps (`thread::sleep`, `tokio::time::sleep`, a `sleep` process) or reads the real clock (`SystemTime::now`, `Instant::now`). It scans the tree given as its argument, the checkout by default, so a test can run it on fixture trees, and skips `tests/fixtures/` (its own sleeping fixtures live there). The flake gains a check that runs the packaged binary (`pinax today` under PINAX_NOW, with --store pointing into the build directory) besides building it, and CI runs `nix flake check` (today it runs only `nix build`), so CI proves the package runs.
 
 Ports (brain.py lines): 365–389, 9361–9366, 15094–15156, 15639–15656; brain's suite-rule scan, as a check.
 
@@ -67,6 +67,7 @@ Also: fixtures: tests/fixtures/suite-rules/{clean,sleeping,real-clock}/**
     - `scripts/check.d/no-sleep`
     - `flake.nix`
     - `nix/package.nix`
+    - `.github/workflows/ci.yml`
     - `crates/pinax-cli/Cargo.toml`
     - `crates/pinax-cli/src/main.rs`
     - `crates/pinax-cli/src/args.rs`
