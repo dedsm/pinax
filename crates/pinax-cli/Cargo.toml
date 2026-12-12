@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [[bin]]
-name = "pinax-cli"
+name = "pinax"
 path = "src/main.rs"
 
 [dependencies]
