@@ -37,7 +37,7 @@ owns = [
   "Clock port + StoppedClock (the in-memory clock domain tests hold)",
   "Finding {severity, rule, path, line, message} and FindingSource trait",
   "RefusalCode enum (the published refusal codes) and exit-status mapping",
-  "Ratcliff-Obershelp sequence matcher (exact CPython difflib semantics, autojunk off) and close-match search",
+  "sequence similarity (ratio, opcodes) and close-match search, over a maintained crate (D-003; brain used CPython difflib)",
   "commit message language: mechanical subjects, Pinax-Mechanical trailer, recognisers incl. brain-era forms",
   "ManualTable trait (contexts contribute generated tables to the manual)",
 ]

@@ -32,6 +32,13 @@ format v22 → v23). Brain does **not** define how Pinax is built: it is one 15,
 test switches everywhere, and none of its structure carries over. When a story is silent on a behaviour, brain's
 behaviour is the answer; when brain's behaviour is a bug, the story says so.
 
+Brain is the reference for the function, not a byte-for-byte specification of its internals. What other programs and
+agents read stays exact: commands, flags, exit and refusal codes, store files and their format, the `--json`
+contracts and the hook protocol (the glossary's published language). Behind that, a different implementation that
+does the same job is fine, and is preferred when an established library gives it (rule 10): an algorithm whose
+results differ from brain's in edge cases that change no outcome a user relies on, or a message worded differently
+when nothing parses it. The architecture rules above are never traded for parity.
+
 Never read or write `~/brain` or any real store, and never run brain against one.
 
 ## Rules
@@ -71,10 +78,10 @@ Never read or write `~/brain` or any real store, and never run brain against one
 10. **Established libraries and tools before our own code.** Before writing a parser, a format, a matcher, a scanner,
    a check or a test helper, look for a maintained crate or a feature of the tools already in use (clippy lints and
    `disallowed-methods`, cargo, rustfmt, the Nix checks) and use it; follow the ecosystem's usual practice. Tests use
-   `insta` for golden output (text and `--json` that must match brain byte for byte) and `proptest` for grammars and
-   codecs, beside the harness. Write our own only when no library gives brain's exact behaviour (CPython's difflib
-   matcher, notes.md §1.2, is the known case) or the one there is would cross a boundary rule, and say why in a
-   comment where it is written (D-003).
+   `insta` for golden output (the published language that must match brain exactly) and `proptest` for grammars and
+   codecs, beside the harness. Write our own only when no library does the job (behind the published language a
+   library's slightly different results are fine; see "The reference behaviour") or the one there is would cross a
+   boundary rule, and say why in a comment where it is written (D-003).
 
 ## Commands
 

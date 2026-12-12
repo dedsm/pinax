@@ -13,6 +13,8 @@ The quirks below are the format specification. Write them down as grammar tests 
 - Python `str.splitlines()` splits on \r, \x0b, \x0c, \x1c–\x1e, \x85,   and  , not only \n. Find every splitlines call site (e.g. `_log_insert` 9375) and decide per site. G7 uses split("\n").
 
 ### 1.2 The difflib similarity matcher (7098, 7169, 990, 2487)
+
+**Superseded by D-003:** the exact CPython port below is no longer required. Use a maintained crate (for example `similar`) behind `kernel::difflib`, with brain's cutoffs (0.5 renames, 0.6 config, 0.8 fields); results may differ from brain's in edge cases. What follows is what brain does, for reference.
 - `_log_diff` opcodes and `_pair_renames` use ratio ≥ 0.5 after the real_quick_ratio/quick_ratio prefilters.
 - `get_close_matches` is used at cutoff 0.6 (config) and 0.8 (fields).
 - Port CPython's SequenceMatcher exactly into kernel/difflib.rs: find_longest_match, the junk/popular rules with autojunk off, matching blocks, opcodes, ratio = 2M/T, and close-match ordering (score, then reverse order). Off-the-shelf diff crates use other algorithms, so the activity dates and suggestions would differ.
