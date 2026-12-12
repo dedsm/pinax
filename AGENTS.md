@@ -23,7 +23,9 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 
 Pinax reaches parity with **brain** (`brain.py`, store format v22), the Python CLI it replaces:
 `modules/home/agent-harness/skills/brain/` in github.com/dedsm/nixos-config (`brain.py`, `templates/` holding the store
-manual and scaffold, `schemas/` holding the JSON contracts, `tests/`). Brain defines **what** Pinax does: commands,
+manual and scaffold, `schemas/` holding the JSON contracts, `tests/`). On the build machine it is checked out at
+`~/Develop/personal/nixos-config/modules/home/agent-harness/skills/brain/`: read it there (never edit it), and cite
+brain's own wording, messages and line numbers from it rather than guessing them. Brain defines **what** Pinax does: commands,
 flags, exit codes, text and `--json` output, store files and format, gate verdicts, hook behaviour, renamed by the
 glossary's table (`brain` → `pinax`, `BRAIN_*` → `PINAX_*`, `brain.<view>/N` → `pinax.<view>/N`, `~/brain` → `~/pinax`,
 format v22 → v23). Brain does **not** define how Pinax is built: it is one 15,000-line file with I/O, the clock and
