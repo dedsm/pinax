@@ -8,9 +8,11 @@
 #       (tests/tests/<name>.rs::<test name>), or a crate (crates/<name>, or any path inside it).
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
-#   scripts/dev check
+#   scripts/dev check [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test, and each executable
 #       under scripts/check.d/ (the conformance checks).
+#       --nix then runs `nix flake check` outside the sandbox (the package, its checks and the Nix module, as CI
+#       does); the flake sees only the files git tracks, so stage new files first.
 #
 # test and check fetch crates first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
 # /etc and the system profile read-only, the checkout and the cargo home writable, a fresh empty home and /tmp, no
@@ -28,7 +30,7 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]] && ! command -v cargo >/dev/null; then
 fi
 
 usage() {
-    sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -135,9 +137,12 @@ case $1 in
         ;;
     check)
         shift
+        nix=0
+        case ${1-} in --nix) nix=1; shift ;; esac
         (($# == 0)) || usage
         cargo fetch -q
         sandboxed check
+        ((nix == 0)) || nix flake check --quiet --option warn-dirty false
         ;;
     cargo)
         shift
