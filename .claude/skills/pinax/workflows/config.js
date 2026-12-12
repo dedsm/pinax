@@ -6,6 +6,7 @@ export const meta = {
 // place: the workflows load it with workflow(), the offline tests (test/run.mjs) evaluate it, and nothing else in the
 // loop names the project. A port of the loop swaps this file (and test/config.mjs, the offline tests' fixtures).
 //   dev           the project's dev command, by its path from the checkout
+//   devNote       what an agent is told of running it by its absolute path from anywhere
 //   command       the forms of a test or check command the workflow runs, a regular expression (JavaScript)
 //   check         the full check, as the build and its fixes must pass it
 //   testAlone     a test path one command can run alone (a file or a directory), a regular expression
@@ -47,6 +48,7 @@ export const meta = {
 //   storyTemplate the story template, which a spec-gap guardrail points at
 return {
   "dev": "scripts/dev",
+  "devNote": "which changes to its own root and works from anywhere",
   "command": "^scripts/dev (?:test( [A-Za-z0-9_./][A-Za-z0-9_./:-]*)+|check( --nix)?)$",
   "check": "scripts/dev check",
   "testAlone": "\\.rs$|(^|/)[^/.]+$",

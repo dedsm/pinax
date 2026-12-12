@@ -97,21 +97,18 @@ const VERDICTS = obj({
 })
 
 
+// Where the checkout is, for an agent whose Bash tool may run elsewhere: every path the workflow writes is absolute.
+const CHECKOUT = args.checkout.replace(/\/+$/, '')
 const READ_ONLY =
-  `Your working directory is ${args.checkout.replace(/\/+$/, '')}; run every command from there exactly as written, never with a cd. You only read: run each command directly, never through bash -c or sh -c and never after a cd chain; never edit, create or delete a file, never run a command that changes the worktree, the index or a branch, and never start other agents. Read-only git, grep and file reads are fine.`
+  `Your checkout is ${CHECKOUT}. The Bash tool's working directory may be elsewhere: never cd. Run project commands by absolute path (\`${CHECKOUT}/${CONFIG.dev} test …\`, ${CONFIG.devNote}), use \`git -C ${CHECKOUT}\` for git, and read and edit files by absolute path. You only read: run each command directly, never through bash -c or sh -c and never after a cd chain; never edit, create or delete a file, never run a command that changes the worktree, the index or a branch, and never start other agents. Read-only git, grep and file reads are fine.`
 
 // Every command runs under timeout, through run.sh: the checks (a long run, through watch.sh) for 30 minutes at most,
 // anything else (the diff, the tree's hash) for 5; a minute past its limit, a command that ignored it is killed
 // (timeout exits 124 or 137, a failed run: timed out).
-const CHECK = CONFIG.check
-// The loop's scripts: feat's copy of the loop when feat runs this review (args.loop), else the checkout's own.
-const LOOP =
-  args.loop ||
-  (() => {
-    const at = `${args.checkout.replace(/\/+$/, '')}/`
-    const dir = String(args.configScript).replace(/\/[^/]*$/, '')
-    return dir.startsWith(at) ? dir.slice(at.length) : dir
-  })()
+const CHECK = `${CHECKOUT}/${CONFIG.check}`
+// The loop's scripts, by their absolute path: feat's copy of the loop when feat runs this review (args.loop), else the
+// directory of the config script it is launched with.
+const LOOP = args.loop || String(args.configScript).replace(/\/[^/]*$/, '')
 // The CPU source watch.sh reads, when the project names one (else the run's process tree), and the project's teardown
 // after a run is stopped, as feat.js gives them.
 const CPU = (CONFIG.cpu || '').split('{loop}').join(LOOP)
@@ -155,7 +152,7 @@ const LONG = '--long'
 const RED_PATTERNS = { red: '', notRed: '' }
 // Under the run directory, one directory per run; a run no relay saw to its end is stopped by the next first.
 const RUNS_ROOT = `${args.runDir.replace(/\/+$/, '')}/runs`
-const absolute = (p) => (String(p).startsWith('/') ? String(p) : `${args.checkout.replace(/\/+$/, '')}/${p}`)
+const absolute = (p) => (String(p).startsWith('/') ? String(p) : `${CHECKOUT}/${p}`)
 const unsettled = Array.isArray(args.unsettled) ? args.unsettled.map(String) : []
 const BYPASS =
   'This machine may filter command output: first run `command -v rtk` once with the Bash tool. When it prints a path, run each run.sh command below as `rtk bypass <the command>`, exactly as written after the `rtk bypass `, so nothing cuts what it prints; when it prints nothing, run each exactly as written.'
@@ -226,11 +223,11 @@ const relayLabels = []
 const fault = (kind, step, label, detail, span = {}, agents = 0) =>
   faults.push({ kind, step, label, at: span.start || null, end: span.end || null, detail: String(detail || '').slice(0, 300), agents })
 // The digest of a command list as run.sh takes it (`red`, the red pattern, `notred`, the not-red pattern, `cpu`, the
-// CPU source, `onstop`, the teardown, then each
+// CPU source, `onstop`, the teardown, `checkout`, the checkout the commands run from (-C), then each
 // mark, fact and command, every one followed by a NUL byte), and the sig of a result (t0, a newline, and the runs
 // array exactly as run.sh prints it).
 const listDigest = (pats, list) =>
-  digest16(['red', pats.red, 'notred', pats.notRed, 'cpu', CPU, 'onstop', ON_STOP, ...list.flatMap((c) => [c.mark === LONG ? 'long' : 'plain', c.fact || 'none', c.command])].map((x) => `${x}\0`).join(''))
+  digest16(['red', pats.red, 'notred', pats.notRed, 'cpu', CPU, 'onstop', ON_STOP, 'checkout', CHECKOUT, ...list.flatMap((c) => [c.mark === LONG ? 'long' : 'plain', c.fact || 'none', c.command])].map((x) => `${x}\0`).join(''))
 const runsSig = (t0, moved, runs) => digest16(`${t0}\n${moved}\n${JSON.stringify(runs)}`)
 // A run.sh stamp: t0, a UTC time, and seconds after it.
 const at = (t0, s) => new Date(new Date(t0).getTime() + s * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -251,12 +248,12 @@ const ask = async (prompt, opts) => note(opts.label, await agent(prompt, opts))
 // Start prints the list's digest, which the prompt gives too: a start typed wrong is typed again at once.
 const relay = (start, poll, digest, label, phase) =>
   agent(
-    `Your working directory is ${args.checkout.replace(/\/+$/, '')}; run every command below from there exactly as written, never with a cd, with the Bash tool, each as its own call, in the foreground and never in the background. ${BYPASS}\n\nFirst run this start command once. It runs under \`timeout\` and returns at once: it starts the workflow's commands through run.sh, detached, and they go on without you; when an earlier agent started them already it starts nothing and says so, which is fine. Its last line is \`digest <16 hex digits>\`, which must be digest ${digest}. When it prints another digest, the command was not run exactly as written: run the start command again at once, character for character as written here (it stops the run the other one started and moves it aside), at most twice more.\n\n${start}\n\nThen run \`${poll}\` again and again, each time as its own call, until the JSON it prints says "final": true. Each poll waits 9 minutes at most and ends on its own, under its own \`timeout\`; give each Bash tool call the tool's longest timeout (600000 ms), and poll again whenever it prints "final": false or nothing at all, or the tool stopped it: the commands go on regardless. Return final, count, digest, t0, moved, sig and runs exactly as the last poll printed them, every run's array unchanged. Add, drop or change nothing: never write a time, a status or a line yourself. Run nothing else, read no output, change nothing, and do not try to fix a failure.`,
+    `The Bash tool's working directory may be anywhere: never cd. Every command below names its paths absolutely: run each exactly as written, with the Bash tool, each as its own call, in the foreground and never in the background. When the start or the poll command itself cannot run (exit 126 or 127, or "No such file or directory"), stop there and return final false, count 0, digest, t0 and sig empty, moved 0 and runs empty: invent nothing. ${BYPASS}\n\nFirst run this start command once. It runs under \`timeout\` and returns at once: it starts the workflow's commands through run.sh, detached, and they go on without you; when an earlier agent started them already it starts nothing and says so, which is fine. Its last line is \`digest <16 hex digits>\`, which must be digest ${digest}. When it prints another digest, the command was not run exactly as written: run the start command again at once, character for character as written here (it stops the run the other one started and moves it aside), at most twice more.\n\n${start}\n\nThen run \`${poll}\` again and again, each time as its own call, until the JSON it prints says "final": true. Each poll waits 9 minutes at most and ends on its own, under its own \`timeout\`; give each Bash tool call the tool's longest timeout (600000 ms), and poll again whenever it prints "final": false or nothing at all, or the tool stopped it: the commands go on regardless. Return final, count, digest, t0, moved, sig and runs exactly as the last poll printed them, every run's array unchanged. Add, drop or change nothing: never write a time, a status or a line yourself. Run nothing else, read no output, change nothing, and do not try to fix a failure.`,
     { label, phase, schema: RUNS, model: ROLES.runner.model, effort: ROLES.runner.effort },
   )
 // Checks a relay's result against what run.sh wrote: {runs} when it is final, whole and this list's, else {why}. Each
 // run comes back as {n, command, verdict, exit, start, end, load, fact, output_file, log}: its command the workflow's
-// own, its stamps run.sh's, its output in output_file (relative to the checkout) and log (absolute).
+// own, its stamps run.sh's, its output in output_file and log (both absolute).
 const checked = (r, all, pats, dir) => {
   if (!r) return { why: 'the relay did not answer' }
   if (r.final !== true) return { why: "the relay's result was not final" }
@@ -302,7 +299,7 @@ const runOnce = async (label, phase, list) => {
   const all = [...stops, ...list]
   const pats = all.some((c) => c.fact === 'red') ? RED_PATTERNS : { red: '', notRed: '' }
   const dir = `${RUNS_ROOT}/${label}-${runKey()}`
-  const start = `timeout -k 1m ${LIMIT} ${RUN} start ${arg(dir)}${pats.red ? ` --red ${quote(pats.red)} --not-red ${quote(pats.notRed)}` : ''}${CPU ? ` --cpu ${quote(CPU)}` : ''}${ON_STOP ? ` --on-stop ${quote(ON_STOP)}` : ''} -- ${all.map(entry).join(' ')}`
+  const start = `timeout -k 1m ${LIMIT} ${RUN} start ${arg(dir)} -C ${arg(CHECKOUT)}${pats.red ? ` --red ${quote(pats.red)} --not-red ${quote(pats.notRed)}` : ''}${CPU ? ` --cpu ${quote(CPU)}` : ''}${ON_STOP ? ` --on-stop ${quote(ON_STOP)}` : ''} -- ${all.map(entry).join(' ')}`
   const poll = `timeout -k 10s ${POLL_LIMIT} ${RUN} poll ${arg(dir)}`
   const digest = listDigest(pats, all)
   for (let k = 0; k <= RELAYS; k++) {

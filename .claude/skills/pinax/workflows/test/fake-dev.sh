@@ -10,6 +10,8 @@
 # FAKE_STYLE=pytest prints a failed test's summary as pytest does.
 set -u
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# It works from its own root, as scripts/dev does, wherever it is called from.
+cd "$here" || exit 1
 common=$(git -C "$here" rev-parse --git-common-dir)
 [[ $common == /* ]] || common=$here/$common
 ctl=$common/fake

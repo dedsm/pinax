@@ -97,6 +97,8 @@ class World {
     this.scenario = scenario
     this.dir = path.join(base, scenario.dirName || name)
     this.repo = path.join(this.dir, 'repo')
+    // Where an agent's Bash tool runs: never the checkout (a session's own directory), so a relative path fails there.
+    this.elsewhere = path.join(this.dir, 'elsewhere')
     this.calls = []
     this.relays = []
     this.problems = []
@@ -112,6 +114,7 @@ class World {
   make() {
     fs.rmSync(this.dir, { recursive: true, force: true })
     fs.mkdirSync(this.repo, { recursive: true })
+    fs.mkdirSync(this.elsewhere, { recursive: true })
     const from = path.join(checkout, config.workflowDir)
     fs.cpSync(from, path.join(this.repo, config.workflowDir), { recursive: true, filter: (p) => !p.startsWith(path.join(from, 'test')) })
     for (const [p, f] of Object.entries(this.cfg.files)) this.write(p, f.text, f.mode)
@@ -162,9 +165,11 @@ class World {
   }
 
   // A command as the Bash tool gives an agent its output: leading blank lines stripped, and, past the ~2,000 characters
-  // the command-output filter (rtk) keeps, cut there with a `[+N chars]` marker. Every relay sees run.sh through it.
+  // the command-output filter (rtk) keeps, cut there with a `[+N chars]` marker. Every relay sees run.sh through it. It
+  // runs where an agent's tool does, outside the checkout (elsewhere): a command that names a path relative to the
+  // checkout fails, as it does for a real agent whose session started in another directory.
   async tool(cmd) {
-    const r = await bash(cmd, this.repo, this.env)
+    const r = await bash(cmd, this.elsewhere, this.env)
     let text = (r.out + r.err).replace(/^(?:[ \t]*\n)+/, '')
     const whole = text.length
     if (whole > CUT) text = `${text.slice(0, CUT)}\n[+${whole - CUT} chars]`
@@ -342,12 +347,12 @@ class World {
       configScript: path.join(runDir, 'loop', 'config.js'),
     }
   }
-  // feat as the skill launches it: the loop copied into the run directory first (the checkout's bin/freeze.sh, from the
-  // checkout), then the copy's feat.js, the first time and on a resume alike.
+  // feat as the skill launches it: the loop copied into the run directory first (the checkout's bin/freeze.sh, by its
+  // absolute path, from a session outside the checkout), then the copy's feat.js, the first time and on a resume alike.
   async feat(epic) {
     const args = this.featArgs(epic)
     fs.mkdirSync(args.runDir, { recursive: true })
-    const froze = await bash(`${config.workflowDir}/bin/freeze.sh ${path.relative(this.repo, path.join(args.runDir, 'loop'))}`, this.repo, this.env)
+    const froze = await bash(`'${path.join(this.repo, config.workflowDir)}/bin/freeze.sh' '${path.join(args.runDir, 'loop')}'`, this.elsewhere, this.env)
     if (froze.code !== 0) throw new Error(`freeze.sh: ${froze.err}`)
     this.froze = froze.out.trim()
     return this.run('feat', args, undefined, false, path.join(args.runDir, 'loop', config.scripts.feat))
@@ -419,7 +424,33 @@ const everyStepTimed = (result) => {
 const lastCause = (r) => (r.causes && r.causes.length ? r.causes[r.causes.length - 1] : {})
 const maxPoll = (rs) => Math.max(0, ...rs.flatMap((r) => r.polls))
 const quoted = (s) => `'${s}'`
-const watchedCheck = (x) => [quoted(config.check), config.check].some((c) => x.start.includes(` --long ${c}`))
+const watchedCheck = (w, x) => x.start.includes(` --long ${quoted(`${w.repo}/${w.cfg.project.check}`)}`)
+// What every agent's prompt says of where it works: its checkout, and a Bash tool that may run elsewhere.
+const checkoutNote = (w) =>
+  `Your checkout is ${w.repo}. The Bash tool's working directory may be elsewhere: never cd. Run project commands by absolute path (\`${w.repo}/${w.cfg.project.dev} test …\`, ${w.cfg.project.devNote}), use \`git -C ${w.repo}\` for git, and read and edit files by absolute path.`
+// The ways a prompt may still send an agent's tool by a relative path or a cd: each problem found, by call. A path in a
+// command a prompt gives (a backticked one, a relay's start and poll) is absolute; a cd, a bash -c or an sh -c is only
+// ever named to forbid it; and no prompt says the tool's working directory is the checkout.
+const placeBound = (w) => {
+  const found = []
+  for (const c of w.calls) {
+    const at = `${c.script} ${c.label}`
+    if (/working directory is/i.test(c.prompt)) found.push(`${at}: says the tool's working directory is the checkout`)
+    const cmds = [...c.prompt.matchAll(/`(timeout [^`]+)`/g), ...c.prompt.matchAll(/^(timeout -k \S+ \S+ \S*run\.sh start .*)$/gm)].map((m) => m[1])
+    for (const cmd of cmds) {
+      const words = cmd.replace(/'[^']*'(?:\\''[^']*')*/g, "''").split(/ +/)
+      for (const word of words) if (word.includes('/') && !word.startsWith('/')) found.push(`${at}: a relative path ${word} in \`${cmd}\``)
+    }
+    const start = c.relay && (c.prompt.match(/^timeout -k \S+ \S+ (\S+) start (\S+) -C (\S+)/m) || [])
+    if (c.relay && !(start[1] || '').startsWith('/')) found.push(`${at}: its start names no absolute run.sh, or no -C`)
+    if (c.relay && start[3] && start[3] !== w.repo) found.push(`${at}: its start runs from ${start[3]}, not the checkout`)
+    for (const m of c.prompt.matchAll(/\b(cd|bash -c|sh -c)\b/g)) {
+      const before = c.prompt.slice(0, m.index).split(/[.,;:\n]/).pop()
+      if (!/never|a shell -c or a $/i.test(before)) found.push(`${at}: ${m[1]} named, not to forbid it: …${before}${m[1]}`)
+    }
+  }
+  return found
+}
 // The literal object a source declares as `const <name> = {…}`, evaluated.
 const literal = (src, name) => {
   const at = src.indexOf(`const ${name} = {`)
@@ -448,12 +479,12 @@ const upheld = {
 const retroAnswers = {
   list: async (wd, prompt) => {
     const cmd = prompt.match(/`(timeout [^`]*reports\.sh[^`]*)`/)[1]
-    const r = await bash(cmd, wd.repo, wd.env)
+    const r = await bash(cmd, wd.elsewhere, wd.env)
     return { paths: r.out.split('\n').filter(Boolean) }
   },
   '/^state-/': async (wd, prompt) => {
     const cmd = prompt.match(/`(timeout [^`]*state\.sh[^`]*)`/)[1]
-    const r = await bash(cmd, wd.repo, wd.env)
+    const r = await bash(cmd, wd.elsewhere, wd.env)
     return { exit: r.code, lines: r.out.split('\n').filter(Boolean) }
   },
   guardrails: (wd) => wd.stamped({ written: [], skipped: [] }),
@@ -517,7 +548,7 @@ const scenarios = {
       const cases = config.redCases
       const dir = 'tmp/red-patterns'
       const q = (s) => `'${s.split("'").join("'\\''")}'`
-      const start = `${config.workflowDir}/run.sh start ${dir} --red ${q(pats.red)} --not-red ${q(pats.notRed)} -- ${cases.map((c) => `--fact red ${q(c.command)}`).join(' ')}`
+      const start = `${config.workflowDir}/run.sh start ${dir} -C ${w.repo} --red ${q(pats.red)} --not-red ${q(pats.notRed)} -- ${cases.map((c) => `--fact red ${q(c.command)}`).join(' ')}`
       const started = await bash(start, w.repo, w.env)
       ok(started.code === 0, `run.sh started: ${started.err}`)
       const polled = JSON.parse((await bash(`${config.workflowDir}/run.sh poll ${dir}`, w.repo, w.env)).out)
@@ -543,13 +574,12 @@ const scenarios = {
       eq(r.loop.summary, 'loop: clean', 'the loop summary')
       eq(r.loop.faults, [], 'no loop fault')
       ok(w.calls.find((c) => c.label === 'triage').prompt.includes(config.sizeRule), "the triage's prompt gives the size rules word for word")
-      ok(w.relays.some((x) => x.label === 'check-build-1' && watchedCheck(x)), "feat's full check ran watched")
-      ok(r.reviews[0].checks.reused || w.relays.some((x) => x.label === 'checks' && watchedCheck(x)), "review's full check ran watched, or was reused")
+      ok(w.relays.some((x) => x.label === 'check-build-1' && watchedCheck(w, x)), "feat's full check ran watched")
+      ok(r.reviews[0].checks.reused || w.relays.some((x) => x.label === 'checks' && watchedCheck(w, x)), "review's full check ran watched, or was reused")
       ok(w.loaded.some((f) => f.includes(`${w.cfg.runDir('E01')}/loop/`)), 'review ran from the loop copy')
       eq(stale(w), [], 'no folder moved aside')
       const own = w.calls.filter((c) => c.script === 'feat' && !c.relay && c.label !== 'causes')
-      ok(own.every((c) => c.prompt.includes(`Your working directory is ${w.repo}`)), "each agent's prompt names its working directory")
-      ok(w.calls.filter((c) => c.relay).every((c) => c.prompt.includes(`Your working directory is ${w.repo}`)), "each relay's prompt names its working directory")
+      ok(own.every((c) => c.prompt.includes(checkoutNote(w))), "each agent's prompt names its checkout, and that the tool may run elsewhere")
       ok(!w.calls.some((c) => /timeout 30m/.test(c.prompt)), 'no prompt runs a command for 30 minutes')
       ok(w.calls.find((c) => c.label === 'build-1').prompt.includes('timeout -k 10s 9m'), "the implementer's tests and checks run under 9 minutes")
       w.result = r
@@ -720,7 +750,7 @@ const scenarios = {
       w.replay = { tape, upto: k, i: 0 }
       const second = await w.feat()
       status(second, 'done')
-      eq(w.froze, `kept ${w.cfg.runDir('E01')}/loop`, "the skill's freeze kept the run's copy")
+      eq(w.froze, `kept ${path.join(w.repo, w.cfg.runDir('E01'))}/loop`, "the skill's freeze kept the run's copy")
       eq(w.replay.diverged && w.replay.diverged.at, k, `every call before the break came from the cache: ${JSON.stringify(w.replay.diverged)}`)
       const check = w.relays.slice(relays).find((x) => x.label === 'check-build-1')
       ok(check && /already started/.test(check.started.text), "the check's relay found its run there and started nothing")
@@ -765,7 +795,7 @@ const scenarios = {
       eq(r.files, 3, 'the changed files')
       ok(w.labels().includes('diff-relay-2'), "another relay polled the diff's folder")
       eq(r.lenses, config.lenses.S, 'the lenses')
-      ok(w.relays.some((x) => x.label === 'checks' && watchedCheck(x)), "review's full check ran watched")
+      ok(w.relays.some((x) => x.label === 'checks' && watchedCheck(w, x)), "review's full check ran watched")
       eq(r.checks.verdict, 'done', "the review's check verdict")
       const listed = fs.readFileSync(path.join(runDir, 'diff.patch.files'), 'utf8')
       const patch = fs.readFileSync(path.join(runDir, 'diff.patch'), 'utf8')
@@ -813,6 +843,10 @@ const scenarios = {
       ok(r.tokens.byPhase && Object.keys(r.tokens.byPhase).length, 'tokens per phase')
       eq(r.loop.epic, ['the loop fault hung'], 'a loop fault kind in two runs is proposed; one in one run is not')
       eq(r.loop.kinds.hung.minutes, 2, "a kind's minutes are its own, not each run's total")
+      const writer = w.calls.filter((c) => c.script === 'retro' && c.label === 'guardrails')
+      ok(writer.length === 1 && writer[0].prompt.includes(checkoutNote(w)), "the guardrails' writer ran, told where its checkout is")
+      eq(placeBound(w), [], 'no retro prompt sends a tool by a relative path or a cd')
+      eq(r.strays, [], "the checkout's state was taken before and after the writer, from outside the checkout")
     },
   },
   // 10. A relay whose poll was not final, and one that died: another relay polls the same folder, nothing costs an
@@ -1046,7 +1080,7 @@ const scenarios = {
       ok(r.doneCheck[0].reused === true, 'the full check was reused')
       eq(r.doneCheck.length, 1 + config.extraChecks.length, 'every done check command reported')
       ok(r.doneCheck.slice(1).every((x) => x.verdict === 'done' && x.exit === 0), `the other forms ran and passed: ${JSON.stringify(r.doneCheck.slice(1))}`)
-      ok(w.calls.find((x) => x.label === 'build-1').prompt.includes(`Work until ${[config.check, ...config.extraChecks].map((c) => `\`${c}\``).join(', ')} pass`), "the implementer is told to pass the done check's commands")
+      ok(w.calls.find((x) => x.label === 'build-1').prompt.includes(`Work until ${[config.check, ...config.extraChecks].map((c) => `\`${w.repo}/${c}\``).join(', ')} pass`), "the implementer is told to pass the done check's commands")
     },
   },
 
@@ -1118,6 +1152,20 @@ const scenarios = {
       status(r, 'escalate')
       eq(lastCause(r).cause, 'workflow', 'the cause')
       ok('attempts' in r && Array.isArray(r.timing), 'the report has its attempts and timing')
+    },
+  },
+
+  // A checkout whose path holds a space, which a command that names it would split: the build stops at once with the
+  // cause workflow, before any agent is given a command.
+  spaced: {
+    dirName: 'odd path',
+    answers: upheld,
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'escalate')
+      eq(lastCause(r).cause, 'workflow', 'the cause')
+      ok(/by their absolute paths, plain/.test(r.why), `why: ${r.why}`)
+      eq(w.calls.length, 0, 'no agent ran')
     },
   },
 
@@ -1201,7 +1249,7 @@ const scenarios = {
       const r = await w.feat()
       status(r, 'done')
       eq(relayOf(w, 'red-test-author-1')[0].result.runs.map((x) => x[6]), ['red', 'red'], 'red by the pytest-like rule')
-      ok(relayOf(w, 'red-test-author-1')[0].start.includes(`'${config.altProject.dev} test `), 'the tests run through its dev command')
+      ok(relayOf(w, 'red-test-author-1')[0].start.includes(`'${w.repo}/${config.altProject.dev} test `), 'the tests run through its dev command')
       eq(r.checkRuns[0].verdict, 'done', 'the silent check, its CPU source moving, is not hung')
       ok(fs.existsSync(path.join(w.repo, w.cfg.runDir('E01'), 'runs')), 'the runs are under its reports directory')
       ok(!fs.existsSync(path.join(w.repo, 'tmp')), 'nothing under tmp/')
@@ -1257,12 +1305,42 @@ const scenarios = {
 
   // A start of another list never overtakes a driver between its check of the directory and its pid: the new list's run
   // is the only one in the new directory, the old one stopped and moved aside.
+  // A build whose agents' Bash tool runs outside the checkout, as in a worktree build (every relay and stub here runs
+  // from elsewhere): every command a prompt gives names its paths absolutely, run.sh runs the commands from the checkout
+  // (-C), and every agent is told where its checkout is. The implementer runs the commands its prompt says must pass
+  // from there, as a real one would, and the retro's reads run theirs. A prompt that says the working directory is the
+  // checkout, or names run.sh, a bin/ script or the dev command by a path relative to it, fails here.
+  'cwd-elsewhere': {
+    answers: {
+      'build-1': async (w, prompt) => {
+        const v = builds(w)
+        const must = (prompt.match(/Work until (.*?) pass with no failure/) || [])[1] || ''
+        w.ran = []
+        for (const [, c] of must.matchAll(/`([^`]+)`/g)) w.ran.push({ c, code: (await bash(`timeout -k 10s 9m ${c}`, w.elsewhere, w.env)).code })
+        return v
+      },
+    },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      ok(w.ran.length >= 2 && w.ran.every((x) => x.code === 0), `the commands the implementer must pass ran from outside the checkout: ${JSON.stringify(w.ran)}`)
+      ok(w.relays.length && w.relays.every((x) => x.started && x.started.code === 0), 'every relay started its run from outside the checkout')
+      ok(w.calls.filter((c) => c.relay).every((c) => c.prompt.includes('cannot run (exit 126 or 127, or "No such file or directory"), stop there and return final false')), 'every relay is told to return final false, inventing nothing, when its command cannot run')
+      ok(w.calls.filter((c) => !c.relay).every((c) => c.prompt.includes(checkoutNote(w))), "every agent's prompt names its checkout, and that the tool may run elsewhere")
+      w.write(`${w.cfg.runDir('E01')}/result.json`, JSON.stringify(r))
+      w.scenario.answers = retroAnswers
+      const retro = await w.run('retro', { checkout: w.repo, configScript: path.join(w.repo, config.workflowDir, 'config.js') })
+      eq(retro.runs.length, 1, 'the retro listed and read the run from outside the checkout')
+      eq(placeBound(w), [], 'no prompt sends a tool by a relative path or a cd')
+    },
+  },
+
   'start-race': {
     async test(w) {
       const run = `${config.workflowDir}/run.sh`
       const dir = 'tmp/race'
-      await bash(`${run} start ${dir} -- --fact last 'echo A'`, w.repo, { ...w.env, LOOP_RUN_PID_DELAY: '3', LOOP_RUN_START_WAIT: '5' })
-      const b = await bash(`${run} start ${dir} -- --fact last 'echo B'`, w.repo, w.env)
+      await bash(`${run} start ${dir} -C ${w.repo} -- --fact last 'echo A'`, w.repo, { ...w.env, LOOP_RUN_PID_DELAY: '3', LOOP_RUN_START_WAIT: '5' })
+      const b = await bash(`${run} start ${dir} -C ${w.repo} -- --fact last 'echo B'`, w.repo, w.env)
       eq(b.code, 0, `the second start: ${b.err}`)
       await new Promise((resolve) => setTimeout(resolve, 4000))
       const polled = JSON.parse((await bash(`${run} poll ${dir}`, w.repo, w.env)).out)

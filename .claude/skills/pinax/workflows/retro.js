@@ -62,21 +62,20 @@ const timed = (limit, cmd) => {
   if (!/^[A-Za-z0-9_.\/:=+@,%~ -]+$/.test(cmd)) throw new Error(`not one plain command: ${cmd}`)
   return `timeout -k 1m ${limit} ${cmd}`
 }
-const RULES = `Run each command directly, never through bash -c or sh -c and never after a cd chain. Run every shell command in the foreground under \`timeout\` (\`timeout ${LIMIT}\`) and never in the background, where a shell can leave you waiting for good. ${TOOL_TIMEOUT}`
-// The reports: every feat run's, by its path under the checkout.
-// The loop's scripts, beside config.js.
-const LOOP = (() => {
-  const at = `${args.checkout.replace(/\/+$/, '')}/`
-  const dir = String(args.configScript).replace(/\/[^/]*$/, '')
-  return dir.startsWith(at) ? dir.slice(at.length) : dir
-})()
-const REPORTS = `${LOOP}/bin/reports.sh ${CONFIG.reports}`
-const REPORT_PATH = new RegExp(`^${CONFIG.reports.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/feat-[^/]+/result\\.json$`)
+// Where the checkout is, for an agent whose Bash tool may run elsewhere: every path the workflow writes is absolute.
+const CHECKOUT = args.checkout.replace(/\/+$/, '')
+const CHECKOUT_NOTE = `Your checkout is ${CHECKOUT}. The Bash tool's working directory may be elsewhere: never cd. Run project commands by absolute path (\`${CHECKOUT}/${CONFIG.dev} test …\`, ${CONFIG.devNote}), use \`git -C ${CHECKOUT}\` for git, and read and edit files by absolute path.`
+const RULES = `${CHECKOUT_NOTE} Run each command directly, never through bash -c or sh -c and never after a cd chain. Run every shell command in the foreground under \`timeout\` (\`timeout ${LIMIT}\`) and never in the background, where a shell can leave you waiting for good. ${TOOL_TIMEOUT}`
+// The loop's scripts, beside config.js, by their absolute path.
+const LOOP = String(args.configScript).replace(/\/[^/]*$/, '')
+// It prints each report's absolute path.
+const REPORTS = `${LOOP}/bin/reports.sh ${CHECKOUT}/${CONFIG.reports}`
+const REPORT_PATH = new RegExp(`^${`${CHECKOUT}/${CONFIG.reports}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/feat-[^/]+/result\\.json$`)
 // The checkout's state, taken before and after the guardrails are written: HEAD on the first line, then each file that
 // differs from HEAD or is untracked (tmp/ aside) with its sha256, or `deleted` for one that is gone. A path whose line
 // changed between the two, other than a new decision record, is a stray the writer was told not to touch; a moved HEAD
 // is a commit it was told not to make. Taken by the workflow, not from the writer's own report.
-const STATE = `${LOOP}/bin/state.sh${CONFIG.ignore.map((p) => ` ${p}`).join('')}`
+const STATE = `${LOOP}/bin/state.sh ${CHECKOUT}${CONFIG.ignore.map((p) => ` ${p}`).join('')}`
 // A new decision record: the only file the guardrails' writer may add.
 const escaped = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const RECORD = new RegExp(`^${escaped(CONFIG.decisions.replace(/\/+$/, ''))}/d-\\d{3}-[a-z0-9-]+\\.md$`)
@@ -127,7 +126,7 @@ const WRITTEN = obj({
 
 phase('Read')
 const listed = await agent(
-  `From ${args.checkout}, run exactly \`${timed(LIMIT, REPORTS)}\` once with the Bash tool, in the foreground under its \`timeout\` and never in the background. ${BYPASS} ${TOOL_TIMEOUT} Report each path it prints, one per line, exactly as printed. Run nothing else and change nothing.`,
+  `Run exactly \`${timed(LIMIT, REPORTS)}\` once with the Bash tool (it names its paths absolutely: run it from whatever directory the tool is in, never after a cd), in the foreground under its \`timeout\` and never in the background. ${BYPASS} ${TOOL_TIMEOUT} Report each path it prints, one per line, exactly as printed. Run nothing else and change nothing.`,
   { label: 'list', phase: 'Read', schema: LISTED, model: ROLES.list.model, effort: ROLES.list.effort },
 )
 if (!listed) throw new Error('the feat runs could not be listed')
@@ -139,7 +138,7 @@ if (!paths.length) {
 const read = await parallel(
   paths.map((path) => () =>
     agent(
-      `Read ${args.checkout}/${path} with the Read tool, in parts when it is long: it is the report of one run of the feat workflow, as JSON. Copy each value below exactly as the report gives it, never estimating, and use null (or an empty list) for what it does not give; older reports give no causes or timing, or no model and effort with each timing step. Run no command, and change nothing.\n\n- epic, status: its \`epic\` and \`status\`.\n- declared, triage, built, risk: its \`size.declared\`, \`size.triage\`, \`size.built\` and \`size.risk\`; without a \`size\` (a build that stopped), \`triage.size\` as triage and \`triage.risk\` as risk, when it has a \`triage\`.\n- actual: its \`size.actual\` (code and tests, each with files and lines), or null.\n- attempts: its \`attempts\`, or null.\n- causes: each entry of its \`causes\`: kind, step, lens, what, cause, evidence, start, end.\n- timing: each entry of its \`timing\`: step, phase, model, effort, start, end, verdict, load.\n- findings: for each review in its \`reviews\`, numbered from 1, each entry of that review's \`findings\`: the review's number, lens, kept and severity.\n- usage: its \`usage\` as it is (subagent_tokens, agents, tool_uses, duration_ms), or null when it has none.\n- loop: from its \`loop\` section, its \`counts\` (each fault kind and how often), \`minutes\` and \`minutesByKind\` (each fault kind's minutes; an empty object when it has none), as {counts, minutes, minutesByKind}, or null when it has no loop section.`,
+      `Read ${path} with the Read tool, in parts when it is long: it is the report of one run of the feat workflow, as JSON. Copy each value below exactly as the report gives it, never estimating, and use null (or an empty list) for what it does not give; older reports give no causes or timing, or no model and effort with each timing step. Run no command, and change nothing.\n\n- epic, status: its \`epic\` and \`status\`.\n- declared, triage, built, risk: its \`size.declared\`, \`size.triage\`, \`size.built\` and \`size.risk\`; without a \`size\` (a build that stopped), \`triage.size\` as triage and \`triage.risk\` as risk, when it has a \`triage\`.\n- actual: its \`size.actual\` (code and tests, each with files and lines), or null.\n- attempts: its \`attempts\`, or null.\n- causes: each entry of its \`causes\`: kind, step, lens, what, cause, evidence, start, end.\n- timing: each entry of its \`timing\`: step, phase, model, effort, start, end, verdict, load.\n- findings: for each review in its \`reviews\`, numbered from 1, each entry of that review's \`findings\`: the review's number, lens, kept and severity.\n- usage: its \`usage\` as it is (subagent_tokens, agents, tool_uses, duration_ms), or null when it has none.\n- loop: from its \`loop\` section, its \`counts\` (each fault kind and how often), \`minutes\` and \`minutesByKind\` (each fault kind's minutes; an empty object when it has none), as {counts, minutes, minutesByKind}, or null when it has no loop section.`,
       { label: `read:${path.split('/').slice(-2)[0]}`, phase: 'Read', schema: REPORT, model: ROLES.reader.model, effort: ROLES.reader.effort },
     ),
   ),
@@ -463,7 +462,7 @@ phase('Guardrails')
 // by path; null when the command did not run.
 const state = async (label) => {
   const r = await agent(
-    `From ${args.checkout}, run exactly \`${timed(LIMIT, STATE)}\` once with the Bash tool, in the foreground under its \`timeout\` and never in the background. ${BYPASS} ${TOOL_TIMEOUT} Report its exit code and every line it prints, in order, exactly as printed. Run nothing else and change nothing.`,
+    `Run exactly \`${timed(LIMIT, STATE)}\` once with the Bash tool (it names its paths absolutely: run it from whatever directory the tool is in, never after a cd), in the foreground under its \`timeout\` and never in the background. ${BYPASS} ${TOOL_TIMEOUT} Report its exit code and every line it prints, in order, exactly as printed. Run nothing else and change nothing.`,
     { label, phase: 'Guardrails', schema: PRINTED, model: ROLES.state.model, effort: ROLES.state.effort },
   )
   if (!r || r.exit !== 0 || !r.lines.length) return null

@@ -44,13 +44,26 @@ risk's effort (low medium, medium high, high xhigh); the agent that names the ca
 which only relays run.sh, Sonnet at low. The result's `knobs.roles` records them, and each step of `timing`, review's
 included, the model and the effort it ran on.
 
+## Paths
+
+An agent's Bash tool runs in its session's working directory, which need not be `<checkout>` (a build in a worktree,
+launched from the main checkout's session). So every command the workflows write into a prompt names its paths
+absolutely (`run.sh`, its run directory, `bin/` scripts, the dev command), run.sh runs the commands it is given from
+the checkout it is given (`-C`), and every agent is told: "Your checkout is `<checkout>`. The Bash tool's working
+directory may be elsewhere: never cd. Run project commands by absolute path (…), use `git -C <checkout>` for git, and
+read and edit files by absolute path." Only the commands the test author and the triage report stay as typed at the
+checkout's root (`scripts/dev test …`, the forms COMMAND checks); the workflow puts the checkout in front when it runs
+them. A checkout or run directory whose path is not plain (a space, a `#`) stops the build with the cause workflow.
+
 ## Commands: run.sh
 
 The commands the workflow runs itself (each test command, the full check, the frozen tests' hashes and their
 comparison, the copy of HEAD for the red run, the tree's hash, the measure) go through `run.sh`, in a directory of its
-own under `<run-dir>/runs/<label>-<key>`. One relay agent runs `run.sh start <dir> [--red ERE --not-red ERE] [--cpu
-COMMAND] [--on-stop COMMAND] -- <command>…` as the workflow wrote it (detached; it returns at once), then `run.sh poll
-<dir>` until its JSON is final, and returns that JSON. Start prints the list's digest, and the relay's prompt gives the
+own under `<run-dir>/runs/<label>-<key>`. One relay agent runs `run.sh start <dir> -C <checkout> [--red ERE --not-red
+ERE] [--cpu COMMAND] [--on-stop COMMAND] -- <command>…` as the workflow wrote it (detached; it returns at once; run.sh
+runs every command from `<checkout>` itself), then `run.sh poll <dir>` until its JSON is final, and returns that JSON;
+when the start or the poll cannot run at all (exit 126 or 127, "No such file or directory"), it returns `final: false`
+and invents nothing, and the workflow rejects that result. Start prints the list's digest, and the relay's prompt gives the
 one it must be: a start typed wrong is typed again at once (which stops the wrong run and moves it aside), never caught
 only once that run ended. No command output passes through a relay: run.sh computes what the workflow needs as
 each run's fact (`red` or `no` by the project's red rule, or the output's last line cleaned and cut to 120
@@ -116,7 +129,7 @@ $ARGUMENTS
 2. **Clean**: `git status --porcelain` must print nothing; otherwise stop and say so. `<checkout>` is the absolute path
    of this checkout.
 3. **Run directory**: `<run-dir>` = `<checkout>/tmp/pinax/feat-<epic id>-<date +%Y%m%d-%H%M%S>`, made with `mkdir -p`.
-4. **Copy the loop**: `.claude/skills/pinax/workflows/bin/freeze.sh <run-dir>/loop`. It prints `copied <run-dir>/loop`
+4. **Copy the loop**: `<checkout>/.claude/skills/pinax/workflows/bin/freeze.sh <run-dir>/loop`, by its absolute path. It prints `copied <run-dir>/loop`
    (or `kept`, when the copy is there already).
 5. **Build**: this skill authorizes the Workflow tool. Call it with the copy's feat.js and config.js:
 

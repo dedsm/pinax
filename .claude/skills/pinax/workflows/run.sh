@@ -7,12 +7,13 @@
 # workflow decides by) is here, not in a prompt, and no output text ever
 # passes through an agent: an agent that needs a run's output reads its file.
 #
-#   run.sh start <dir> [--red ERE --not-red ERE] [--cpu COMMAND] [--on-stop COMMAND] -- [--long] [--fact red|last] <command>…
+#   run.sh start <dir> -C <checkout> [--red ERE --not-red ERE] [--cpu COMMAND] [--on-stop COMMAND] -- [--long] [--fact red|last] <command>…
 #       Starts the commands in a session of their own, detached, and returns
 #       at once. Each <command> is one argument, a shell command line that
-#       bash runs from the directory start was called in, with no input and
-#       its output and its errors together. <dir> (relative to that directory,
-#       or absolute; made here, with every directory above it, one per run)
+#       bash runs from <checkout> (required: whoever types the start may be
+#       anywhere), with no input and its output and its errors together. <dir>
+#       (absolute, or relative to <checkout>; made here, with every directory
+#       above it, one per run)
 #       keeps the run's files, the command list among them. The commands run
 #       in the order given, every one even after one fails:
 #         --long        a long run (the full check, a test run): through
@@ -51,7 +52,8 @@
 #       count is the number of commands start was given and digest the first
 #       16 hex digits of the sha256 of its list (`red`, the --red ERE,
 #       `notred`, the --not-red ERE, `cpu`, the --cpu command, `onstop`, the
-#       --on-stop command, then each mark, plain or long, each fact,
+#       --on-stop command, `checkout`, the -C checkout, then each mark, plain
+#       or long, each fact,
 #       none, red or last, and each command, every one followed by a NUL
 #       byte). t0 is the UTC time the driver started; each run's start and
 #       end are seconds after it, its load the load average after it (or the
@@ -106,7 +108,7 @@ START_WAIT=${LOOP_RUN_START_WAIT:-300}
 START_DEADLINE=${LOOP_RUN_START_DEADLINE:-60}
 
 usage() {
-    echo "usage: run.sh start <dir> [--red ERE --not-red ERE] [--cpu COMMAND] [--on-stop COMMAND] -- [--long] [--fact red|last] <command>… | run.sh poll <dir> [--wait S] | run.sh stop <dir>" >&2
+    echo "usage: run.sh start <dir> -C <checkout> [--red ERE --not-red ERE] [--cpu COMMAND] [--on-stop COMMAND] -- [--long] [--fact red|last] <command>… | run.sh poll <dir> [--wait S] | run.sh stop <dir>" >&2
     exit 2
 }
 die() {
@@ -344,7 +346,7 @@ start() {
     (($# >= 3)) || usage
     dir=$1
     shift
-    local red='' notred='' cpu='' onstop=''
+    local red='' notred='' cpu='' onstop='' checkout=''
     while (($#)) && [[ $1 != -- ]]; do
         (($# >= 2)) || usage
         case $1 in
@@ -352,6 +354,7 @@ start() {
             --not-red) notred=$2 ;;
             --cpu) cpu=$2 ;;
             --on-stop) onstop=$2 ;;
+            -C) checkout=$2 ;;
             *) usage ;;
         esac
         shift 2
@@ -378,11 +381,13 @@ start() {
         shift
     done
     [[ -n $red && -n $notred ]] || [[ -z $red && -z $notred ]] || die "--red and --not-red go together"
+    [[ -n $checkout ]] || die "-C <checkout> is required: the commands run from there, wherever start is called from"
+    cd -- "$checkout" 2>/dev/null || die "no checkout at $checkout"
     command -v setsid >/dev/null || die "no setsid here (util-linux): the commands cannot be detached"
     command -v flock >/dev/null || die "no flock here (util-linux): a start and a driver could race"
     local at=$dir k=1 list born moved=0 digest
-    list=$(printf '%s\0' red "$red" notred "$notred" cpu "$cpu" onstop "$onstop" "${given[@]}" | od -An -v -tx1 | tr -d ' \n')
-    digest=$(printf '%s\0' red "$red" notred "$notred" cpu "$cpu" onstop "$onstop" "${given[@]}" | digest16)
+    list=$(printf '%s\0' red "$red" notred "$notred" cpu "$cpu" onstop "$onstop" checkout "$checkout" "${given[@]}" | od -An -v -tx1 | tr -d ' \n')
+    digest=$(printf '%s\0' red "$red" notred "$notred" cpu "$cpu" onstop "$onstop" checkout "$checkout" "${given[@]}" | digest16)
     mkdir -p -- "$(dirname -- "$dir")"
     lock_dir "$dir"
     # A directory already there is an earlier start's. With the same list, and

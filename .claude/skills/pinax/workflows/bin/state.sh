@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# state.sh [<ignored path>…]: the checkout's state: HEAD on the first line, then each file that differs from HEAD or is
-# untracked (each ignored path aside) with its sha256, or `deleted  <path>` for one that is gone.
+# state.sh <checkout> [<ignored path>…]: the checkout's state: HEAD on the first line, then each file that differs from
+# HEAD or is untracked (each ignored path aside) with its sha256, or `deleted  <path>` for one that is gone. It works
+# from <checkout>, wherever it is called from.
 set -euo pipefail
+(($# >= 1)) || { echo "usage: state.sh <checkout> [<ignored path>…]" >&2; exit 2; }
+cd -- "$1"
+shift
 skip=()
 for p in "$@"; do skip+=(":(exclude)$p"); done
 git rev-parse HEAD

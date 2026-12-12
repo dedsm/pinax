@@ -136,14 +136,12 @@ const CHECK = CONFIG.check
 // is stopped by the next run first (`run.sh stop`), its long runs too.
 // The copy of the build loop this run uses from its start to its end (LOOP, in the run directory, where config.js is):
 // every command names the copy's run.sh, watch.sh and bin/ scripts, and review runs the copy's review.js, so a build
-// that changes the loop's own files never loads them mid-run. A path under the checkout is given relative to it.
+// that changes the loop's own files never loads them mid-run. Every path in a command the workflow writes is absolute:
+// an agent's Bash tool may run anywhere (a session's directory, not the checkout), and run.sh runs the commands it is
+// given from the checkout (-C) itself.
 const CHECKOUT = args.checkout.replace(/\/+$/, '')
-const relative = (p) => {
-  const d = String(p).replace(/\/+$/, '')
-  return d.startsWith(`${CHECKOUT}/`) ? d.slice(CHECKOUT.length + 1) : d
-}
-const RUN_DIR = relative(args.runDir)
-const LOOP = relative(String(args.configScript).replace(/\/[^/]*$/, ''))
+const RUN_DIR = args.runDir.replace(/\/+$/, '')
+const LOOP = String(args.configScript).replace(/\/[^/]*$/, '')
 const RUN = `${LOOP}/run.sh`
 // A poll ends on its own within 9 minutes; its timeout only guards one that would not, inside the Bash tool's 10.
 const POLL_LIMIT = '570s'
@@ -284,7 +282,7 @@ const RULING = {
   required: ['test', 'upheld', 'why'],
 }
 const OBJECTIONS = { type: 'array', items: OBJECTION }
-// Every agent that does a step of the build stamps its own start and end (STAMPING).
+// Every agent that does a step of the build stamps its own start and end (stamping()).
 const RULINGS = obj({ rulings: { type: 'array', items: RULING }, start: str, end: str })
 const BUILT = obj({ summary: str, files: strs, uncertainties: strs, objections: OBJECTIONS, start: str, end: str })
 const FIXED = obj({
@@ -302,10 +300,14 @@ const CAUSED = obj({
 })
 
 const epic = args.epic
+// Where the checkout is, for an agent whose Bash tool may run elsewhere.
+const CHECKOUT_NOTE = `Your checkout is ${CHECKOUT}. The Bash tool's working directory may be elsewhere: never cd. Run project commands by absolute path (\`${CHECKOUT}/${CONFIG.dev} test …\`, ${CONFIG.devNote}), use \`git -C ${CHECKOUT}\` for git, and read and edit files by absolute path.`
 const where = `in the checkout ${args.checkout} (absolute paths; scratch files only in ${args.checkout}/${CONFIG.scratch}/, never /tmp)`
-const rules = `${CONFIG.rules} Never commit, push, or start other agents. Your working directory is ${CHECKOUT}; run every command from there exactly as written, never with a cd: never through \`bash -c\` or \`sh -c\`, never after a \`cd … &&\`, and put anything longer than one command in a script file under ${CONFIG.scratch}/ and run that, since a shell -c or a cd chain asks the person at the desk for approval and this build runs unattended. Run every shell command in the foreground under \`timeout\` (\`timeout ${AGENT_TEST_LIMIT}\` for a test or a check, \`timeout ${LIMIT}\` for anything else that could hang) and never in the background, where a shell can leave you waiting for good. ${TOOL_TIMEOUT}`
+const rules = `${CONFIG.rules} Never commit, push, or start other agents. ${CHECKOUT_NOTE} Never run a command through \`bash -c\` or \`sh -c\` or after a \`cd … &&\`, and put anything longer than one command in a script file under ${CHECKOUT}/${CONFIG.scratch}/ and run that by its absolute path, since a shell -c or a cd chain asks the person at the desk for approval and this build runs unattended. Run every shell command in the foreground under \`timeout\` (\`timeout ${AGENT_TEST_LIMIT}\` for a test or a check, \`timeout ${LIMIT}\` for anything else that could hang) and never in the background, where a shell can leave you waiting for good. ${TOOL_TIMEOUT}`
 const brief = `Story ${args.story}. Epic ${epic.id}: ${epic.title} (size ${epic.size}).\nDone when: ${epic.done_when}\nFiles it changes: ${epic.files.join('; ')}\nThe story's criteria: ${args.criteria.map((c) => `${c.label} [${c.tag}] ${c.text}`).join(' | ')}`
-const forms = CONFIG.forms
+// The forms the test author reports its commands in stay as typed at the checkout's root: you run them by their absolute
+// path, and the workflow runs them from the checkout.
+const forms = `${CONFIG.forms}; report each as typed at the checkout's root, without the checkout's path in front (you run them by their absolute path, the workflow runs them from the checkout)`
 // A stop the top of the workflow turns into a report, with its cause named: an environment verdict twice, a state the
 // workflow cannot handle.
 const halt = (cause, why) => {
@@ -379,7 +381,9 @@ const spanOf = (from, to = timing.length) => {
 // Where in timing each objection round and each fix round began and ended ([from, to]; to unset while it runs).
 const objectionSpans = []
 const fixSpans = []
-const STAMPING = `Stamp your own time, since the workflow cannot read a clock: first of all, run \`${timed(LIMIT, STAMP)}\` with the Bash tool, in the foreground under its \`timeout\` and never in the background, and report the time it prints as start; last of all, once everything else is done, run it again and report the time it prints as end.`
+// A function, not a constant: its command names the checkout, which main checks first, so a path the workflow will not
+// give an agent stops the build with a report instead of failing before it starts.
+const stamping = () => `Stamp your own time, since the workflow cannot read a clock: first of all, run \`${timed(LIMIT, STAMP)}\` with the Bash tool, in the foreground under its \`timeout\` and never in the background, and report the time it prints as start; last of all, once everything else is done, run it again and report the time it prints as end.`
 // The causes (CAUSES): one agent names one for each retried attempt, objection, kept review finding and the stop that
 // ended the run (`ended`), with its evidence; an item it did not answer for keeps a null cause, which the retro counts
 // apart. Each item gives the time it cost (start and end): a retry its attempt's, an objection its round's (the arbiter
@@ -417,7 +421,7 @@ const account = async (ended) => {
   const known = items.filter((item) => item.cause)
   if (known.length === items.length) return items.map((item) => ({ ...item, evidence: item.evidence || item.what }))
   const named = await ask(
-    `You name the cause of each thing that went wrong or took another try in one build of an epic, ${where}. ${rules} You only read: never edit, create or delete a file, and run nothing that changes the worktree, the index or a branch.\n\n${brief}\n\n${STAMPING}\n\nFor each item below give one cause, from this fixed list only (CAUSES): ${Object.entries(CAUSES).map(([name, what]) => `${name} (${what})`).join('; ')}. Read what the item gives and, where that is not enough, the story, the tests, the code and the run directory ${args.runDir}; then give the evidence for the cause you name: what you read that shows it (a file:line, a line of output, the story's words), never the item restated. When two causes played a part, name the one whose fix would have prevented the item. Answer every id once.\n\n${JSON.stringify(items.filter((item) => !item.cause), null, 2)}`,
+    `You name the cause of each thing that went wrong or took another try in one build of an epic, ${where}. ${rules} You only read: never edit, create or delete a file, and run nothing that changes the worktree, the index or a branch.\n\n${brief}\n\n${stamping()}\n\nFor each item below give one cause, from this fixed list only (CAUSES): ${Object.entries(CAUSES).map(([name, what]) => `${name} (${what})`).join('; ')}. Read what the item gives and, where that is not enough, the story, the tests, the code and the run directory ${args.runDir}; then give the evidence for the cause you name: what you read that shows it (a file:line, a line of output, the story's words), never the item restated. When two causes played a part, name the one whose fix would have prevented the item. Answer every id once.\n\n${JSON.stringify(items.filter((item) => !item.cause), null, 2)}`,
     { label: 'causes', phase: 'Report', schema: CAUSED, model: ROLES.causes.model, effort: ROLES.causes.effort },
   )
   clock('causes', 'Report', named, ROLES.causes)
@@ -478,15 +482,12 @@ const prefix = `${args.checkout}/`
 // run), last (its last line), or nothing.
 const LONG = '--long'
 const plainRun = (cmd, fact = null) => ({ command: cmd, mark: null, allowed: true, fact })
-const watched = (cmd, cd = null, fact = null) => ({ command: cd ? `${cd}/${cmd}` : cmd, mark: LONG, allowed: COMMAND.test(cmd), fact })
+const watched = (cmd, cd = null, fact = null) => ({ command: `${cd || CHECKOUT}/${cmd}`, mark: LONG, allowed: COMMAND.test(cmd), fact })
 // A word for the shell: as it is when nothing in it is special, else quoted.
 const arg = (s) => (/^[A-Za-z0-9_.\/:=@%+-]+$/.test(s) ? s : quote(s))
-// Where the checkout's runs keep their files: the run directory's runs/, by its path under the checkout's tmp/ (the
-// skill makes it there), or else a directory of its own name there.
-const runRel = args.runDir.replace(/\/+$/, '')
-const runsRoot = `${RUN_DIR}/runs`
-// A path run.sh gave, absolute: as it is, or under the checkout.
-const RUNS_ROOT = runsRoot
+// Where the checkout's runs keep their files: the run directory's runs/, by its absolute path.
+const RUNS_ROOT = `${RUN_DIR}/runs`
+// A path, absolute: as it is, or under the checkout.
 const absolute = (p) => (String(p).startsWith('/') ? String(p) : `${prefix}${p}`)
 // The relay's own rule for a filter that cuts long output: run.sh's commands go through `rtk bypass` where rtk is.
 const BYPASS =
@@ -558,11 +559,11 @@ const relayLabels = []
 const fault = (kind, step, label, detail, span = {}, agents = 0) =>
   faults.push({ kind, step, label, at: span.start || null, end: span.end || null, detail: String(detail || '').slice(0, 300), agents })
 // The digest of a command list as run.sh takes it (`red`, the red pattern, `notred`, the not-red pattern, `cpu`, the
-// CPU source, `onstop`, the teardown, then each
+// CPU source, `onstop`, the teardown, `checkout`, the checkout the commands run from (-C), then each
 // mark, fact and command, every one followed by a NUL byte), and the sig of a result (t0, a newline, and the runs
 // array exactly as run.sh prints it).
 const listDigest = (pats, list) =>
-  digest16(['red', pats.red, 'notred', pats.notRed, 'cpu', CPU, 'onstop', ON_STOP, ...list.flatMap((c) => [c.mark === LONG ? 'long' : 'plain', c.fact || 'none', c.command])].map((x) => `${x}\0`).join(''))
+  digest16(['red', pats.red, 'notred', pats.notRed, 'cpu', CPU, 'onstop', ON_STOP, 'checkout', CHECKOUT, ...list.flatMap((c) => [c.mark === LONG ? 'long' : 'plain', c.fact || 'none', c.command])].map((x) => `${x}\0`).join(''))
 const runsSig = (t0, moved, runs) => digest16(`${t0}\n${moved}\n${JSON.stringify(runs)}`)
 // A run.sh stamp: t0, a UTC time, and seconds after it.
 const at = (t0, s) => new Date(new Date(t0).getTime() + s * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -584,12 +585,12 @@ const ask = async (prompt, opts) => note(opts.label, await agent(prompt, opts))
 // once, which stops the wrong run and moves it aside, instead of being caught only once that run ended.
 const relay = (start, poll, digest, label, phase) =>
   agent(
-    `Your working directory is ${CHECKOUT}; run every command below from there exactly as written, never with a cd, with the Bash tool, each as its own call, in the foreground and never in the background. ${BYPASS}\n\nFirst run this start command once. It runs under \`timeout\` and returns at once: it starts the workflow's commands through run.sh, detached, and they go on without you; when an earlier agent started them already it starts nothing and says so, which is fine. Its last line is \`digest <16 hex digits>\`, which must be digest ${digest}. When it prints another digest, the command was not run exactly as written: run the start command again at once, character for character as written here (it stops the run the other one started and moves it aside), at most twice more.\n\n${start}\n\nThen run \`${poll}\` again and again, each time as its own call, until the JSON it prints says "final": true. Each poll waits 9 minutes at most and ends on its own, under its own \`timeout\`; give each Bash tool call the tool's longest timeout (600000 ms), and poll again whenever it prints "final": false or nothing at all, or the tool stopped it: the commands go on regardless. Return final, count, digest, t0, moved, sig and runs exactly as the last poll printed them, every run's array unchanged. Add, drop or change nothing: never write a time, a status or a line yourself. Run nothing else, read no output, change nothing, and do not try to fix a failure.`,
+    `The Bash tool's working directory may be anywhere: never cd. Every command below names its paths absolutely: run each exactly as written, with the Bash tool, each as its own call, in the foreground and never in the background. When the start or the poll command itself cannot run (exit 126 or 127, or "No such file or directory"), stop there and return final false, count 0, digest, t0 and sig empty, moved 0 and runs empty: invent nothing. ${BYPASS}\n\nFirst run this start command once. It runs under \`timeout\` and returns at once: it starts the workflow's commands through run.sh, detached, and they go on without you; when an earlier agent started them already it starts nothing and says so, which is fine. Its last line is \`digest <16 hex digits>\`, which must be digest ${digest}. When it prints another digest, the command was not run exactly as written: run the start command again at once, character for character as written here (it stops the run the other one started and moves it aside), at most twice more.\n\n${start}\n\nThen run \`${poll}\` again and again, each time as its own call, until the JSON it prints says "final": true. Each poll waits 9 minutes at most and ends on its own, under its own \`timeout\`; give each Bash tool call the tool's longest timeout (600000 ms), and poll again whenever it prints "final": false or nothing at all, or the tool stopped it: the commands go on regardless. Return final, count, digest, t0, moved, sig and runs exactly as the last poll printed them, every run's array unchanged. Add, drop or change nothing: never write a time, a status or a line yourself. Run nothing else, read no output, change nothing, and do not try to fix a failure.`,
     { label, phase, schema: RUNS, model: ROLES.runner.model, effort: ROLES.runner.effort },
   )
 // Checks a relay's result against what run.sh wrote: {runs} when it is final, whole and this list's, else {why}. Each
 // run comes back as {n, command, verdict, exit, start, end, load, fact, output_file, log}: its command the workflow's
-// own, its stamps run.sh's, its output in output_file (relative to the checkout) and log (absolute).
+// own, its stamps run.sh's, its output in output_file and log (both absolute).
 const checked = (r, all, pats, dir) => {
   if (!r) return { why: 'the relay did not answer' }
   if (r.final !== true) return { why: "the relay's result was not final" }
@@ -635,7 +636,7 @@ const runOnce = async (label, phase, list, runner = RUN) => {
   const all = [...stops, ...list]
   const pats = all.some((c) => c.fact === 'red') ? RED_PATTERNS : { red: '', notRed: '' }
   const dir = `${RUNS_ROOT}/${label}-${runKey()}`
-  const start = `timeout -k 1m ${LIMIT} ${runner} start ${arg(dir)}${pats.red ? ` --red ${quote(pats.red)} --not-red ${quote(pats.notRed)}` : ''}${CPU ? ` --cpu ${quote(CPU)}` : ''}${ON_STOP ? ` --on-stop ${quote(ON_STOP)}` : ''} -- ${all.map(entry).join(' ')}`
+  const start = `timeout -k 1m ${LIMIT} ${runner} start ${arg(dir)} -C ${arg(CHECKOUT)}${pats.red ? ` --red ${quote(pats.red)} --not-red ${quote(pats.notRed)}` : ''}${CPU ? ` --cpu ${quote(CPU)}` : ''}${ON_STOP ? ` --on-stop ${quote(ON_STOP)}` : ''} -- ${all.map(entry).join(' ')}`
   const poll = `timeout -k 10s ${POLL_LIMIT} ${runner} poll ${arg(dir)}`
   const digest = listDigest(pats, all)
   for (let k = 0; k <= RELAYS; k++) {
@@ -793,7 +794,7 @@ const author = async (stage, task, scope = null) => {
   let formsAsked = false
   for (let round = 1; round <= RED_ATTEMPTS; round++) {
     const label = formsAsked === round ? `${stage}-${round}-forms` : `${stage}-${round}`
-    written = await ask(`${task}\n\n${STAMPING}${again}`, { label, phase: 'Tests', schema: TESTS, model: ROLES.author.model, effort: ROLES.author.effort })
+    written = await ask(`${task}\n\n${stamping()}${again}`, { label, phase: 'Tests', schema: TESTS, model: ROLES.author.model, effort: ROLES.author.effort })
     if (!written) return { why: 'the test author did not answer' }
     clock(label, 'Tests', written, ROLES.author)
     // A path written with a shell brace list (dir/{a,b}.rs) is one path per item: the freeze hashes plain paths only.
@@ -834,6 +835,10 @@ const author = async (stage, task, scope = null) => {
 // with the cause it names, and any error the workflow throws with the cause workflow.
 const main = async () => {
   // The run uses the loop's copy in its run directory, made by the skill before it launched this one from there.
+  // Every command names the checkout's absolute path: one a shell would split or read otherwise is never given out.
+  for (const p of [CHECKOUT, RUN_DIR]) {
+    if (!/^\/[A-Za-z0-9_.\/:=+@,%~^-]+$/.test(p)) halt('workflow', `every command names the checkout and the run directory by their absolute paths, plain (letters, digits and _ . / : = + @ , % ~ ^ -), and ${p} is not one`)
+  }
   if (LOOP !== `${RUN_DIR}/loop`) {
     halt('workflow', `feat runs from its run's copy of the loop: copy it with bin/freeze.sh ${RUN_DIR}/loop, then launch ${RUN_DIR}/loop/feat.js with configScript ${RUN_DIR}/loop/config.js (this run's config is ${args.configScript})`)
   }
@@ -845,7 +850,7 @@ if (!SIZES[epic.size]) return await stop('escalate', `the epic's size must be on
 phase('Triage')
 const TRIGGERS = TRIAGE.properties.triggers.items.properties.trigger.enum
 const triage = await ask(
-  `You triage one epic before anyone builds it, ${where}. ${rules} You only read: never edit, create or delete a file, and run nothing that changes the worktree, the index or a branch.\n\n${brief}\n\nRead the epic, the code its files list names and the code around it (what calls it, what it calls, its tests, the docs that describe it), then report from that evidence, never from the declared size alone:\n\n- The size. The files the change must touch, fixtures and docs aside as the stories index counts them (${CONFIG.sizeWhere}); each file it must change that its files list misses (none when the list names them all); the lines of code and the lines of tests it should change, apart; the parts it crosses (${CONFIG.sizeParts}). Then the size they make, by these rules: ${SIZE_RULE} Say why in size_evidence.\n- The risk: low, medium or high, by the harm a mistake in this change could do and how hard it would be to see or undo. Report each trigger you found, from this fixed list only, with where you found it: ${TRIGGERS.join('; ')}. Say why in risk_evidence.\n- The done check: whether it can hold against the code once this epic is built (holds false, with why, when it names something this change cannot make true: a command that does not exist and that the epic does not add, a file outside its reach, a state of another epic), and the commands that prove it on the branch at the end, one per run, each in one of these forms, alone and never joined: ${CONFIG.doneForms}, with a command for each test or check run the done check names (a build whose commands leave one out stops); none only when the done check names no command (a person check).\n\n${STAMPING}`,
+  `You triage one epic before anyone builds it, ${where}. ${rules} You only read: never edit, create or delete a file, and run nothing that changes the worktree, the index or a branch.\n\n${brief}\n\nRead the epic, the code its files list names and the code around it (what calls it, what it calls, its tests, the docs that describe it), then report from that evidence, never from the declared size alone:\n\n- The size. The files the change must touch, fixtures and docs aside as the stories index counts them (${CONFIG.sizeWhere}); each file it must change that its files list misses (none when the list names them all); the lines of code and the lines of tests it should change, apart; the parts it crosses (${CONFIG.sizeParts}). Then the size they make, by these rules: ${SIZE_RULE} Say why in size_evidence.\n- The risk: low, medium or high, by the harm a mistake in this change could do and how hard it would be to see or undo. Report each trigger you found, from this fixed list only, with where you found it: ${TRIGGERS.join('; ')}. Say why in risk_evidence.\n- The done check: whether it can hold against the code once this epic is built (holds false, with why, when it names something this change cannot make true: a command that does not exist and that the epic does not add, a file outside its reach, a state of another epic), and the commands that prove it on the branch at the end, one per run, each in one of these forms, alone and never joined, each as typed at the checkout's root, without the checkout's path in front (the workflow runs them from the checkout): ${CONFIG.doneForms}, with a command for each test or check run the done check names (a build whose commands leave one out stops); none only when the done check names no command (a person check).\n\n${stamping()}`,
   { label: 'triage', phase: 'Triage', schema: TRIAGE, model: ROLES.triage.model, effort: ROLES.triage.effort },
 )
 if (!triage) return await stop('escalate', 'the triage did not answer')
@@ -906,7 +911,7 @@ const object = async (label, raised) => {
   phase('Objection')
   const from = timing.length
   const ruled = await ask(
-    `You are the arbiter of objections to an epic's tests, ${where}. ${rules} You wrote neither the tests nor the code, and you only read: never edit, create or delete a file.\n\n${brief}\n\nThe tests are ${tests.tests.join(', ')}. ${label.startsWith('fix') ? 'A fixer' : 'The implementer'} objects to some of them:\n${JSON.stringify(raised, null, 2)}\n\nRule on each against the story and its epic: uphold an objection only when the story does not require what the test pins down and the simpler design it names would still meet every criterion and the done check; otherwise reject it. When unsure, reject: the tests stand. Give one ruling per objection, naming its test exactly as the objection does (its path, or path::name), with why.\n\n${STAMPING}`,
+    `You are the arbiter of objections to an epic's tests, ${where}. ${rules} You wrote neither the tests nor the code, and you only read: never edit, create or delete a file.\n\n${brief}\n\nThe tests are ${tests.tests.join(', ')}. ${label.startsWith('fix') ? 'A fixer' : 'The implementer'} objects to some of them:\n${JSON.stringify(raised, null, 2)}\n\nRule on each against the story and its epic: uphold an objection only when the story does not require what the test pins down and the simpler design it names would still meet every criterion and the done check; otherwise reject it. When unsure, reject: the tests stand. Give one ruling per objection, naming its test exactly as the objection does (its path, or path::name), with why.\n\n${stamping()}`,
     { label: `arbiter-${label}`, phase: 'Objection', schema: RULINGS, model: ROLES.arbiter.model, effort: ROLES.arbiter.effort },
   )
   clock(`arbiter-${label}`, 'Objection', ruled, ROLES.arbiter)
@@ -961,7 +966,7 @@ const object = async (label, raised) => {
 }
 
 // What the implementer and the fixers must pass: the full check and every command the done check runs at the end.
-const mustPass = [...new Set([CHECK, ...triage.done_check.commands])].map((c) => `\`${c}\``).join(', ')
+const mustPass = [...new Set([CHECK, ...triage.done_check.commands])].map((c) => `\`${CHECKOUT}/${c}\``).join(', ')
 // Build until the checks pass with the tests unchanged; the same rule after every fix. An attempt that objects
 // instead, with the tests unchanged, does not count against ATTEMPTS.
 const settle = async (label, task) => {
@@ -974,7 +979,7 @@ const settle = async (label, task) => {
       ? ` If a test imposes a constraint the story does not require, and blocks a simpler design that would meet it, you may object instead of bending the code to it, without changing any test: report in objections the test (its path, or path::name), the constraint it imposes, why the story does not require it, and the simpler design it blocks, and stop there, leaving your work in place. An arbiter that wrote neither the tests nor the code rules on it against the story. There is one round of objections per build; otherwise report none.`
       : ' Objections are closed for this build: report none, and make the code pass the tests as they are.'
     const built = await ask(
-      `${task}\n\n${where}. ${rules} The test files ${tests.tests.join(', ') || '(none)'} are fixed: do not change them in any way.${challenge} Docs go in the same change. Work until ${mustPass} pass with no failure: the full check, and the commands the epic's done check runs on the branch at the end, which must hold too.\n\n${STAMPING}${failure}`,
+      `${task}\n\n${where}. ${rules} The test files ${tests.tests.join(', ') || '(none)'} are fixed: do not change them in any way.${challenge} Docs go in the same change. Work until ${mustPass} pass with no failure: the full check, and the commands the epic's done check runs on the branch at the end, which must hold too.\n\n${stamping()}${failure}`,
       { label: `${label}-${attempt}`, phase: fixing ? 'Fix' : 'Build', schema: fixing ? FIXED : BUILT, model, effort },
     )
     const step = `${label}-${attempt}`
