@@ -10,8 +10,14 @@ counted too), the runs and the time it cost (the steps its items cover: a retrie
 narrowed tests, the fix round that answered a kept finding, the last try that stopped a run);
 the attempts per epic; the findings per review lens; the declared size against the triage's and the actual; and the
 timing: each run's wall time and each phase's, the time lost to retries and to each cause, the runs that hung or timed
-out with the load they ran under, and the minutes per hundred changed lines of code and of tests, per size and per risk, over the runs whose lines
-were measured (a run that stopped has none, and is listed as unmeasured).
+out with the load they ran under, the minutes per hundred changed lines of code and of tests, per size and per risk, over the runs whose lines
+were measured (a run that stopped has none, and is listed as unmeasured), and each phase's minutes by the model its
+steps ran on (`phaseModels`, `phasesByModel`), from the model and the effort each step of `timing` records.
+
+Its agents run on their own models (retro's `ROLES`): the agent that lists the reports, each report's reader and the
+agents that take the checkout's state Sonnet at low (each reads with the Read tool, or runs its command as
+`rtk bypass <command>` where rtk is installed, so no output filter cuts what it reads); the agent that writes the
+guardrails Opus at high.
 
 It flags a run over twice its size's median wall time, and a phase whose share of the run grew across three runs in a
 row, each with the runs that show it. A cause seen twice or more, any spec gap, or a flag seen in two runs or more

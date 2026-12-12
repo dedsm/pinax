@@ -5,10 +5,18 @@ argument-hint: '[<base>...<head>] [--size=XS|S|M] [--risk=low|medium|high] [--tr
 
 Runs the `pinax:review` workflow (`.claude/skills/pinax/workflows/review.js`): read-only lenses by size and
 risk, in parallel (the size's: XS correctness, S adds docs, M adds architecture; any risk trigger adds security), then
-one verifier that keeps or drops each finding against the code, then `scripts/dev check`, under
-`timeout` (feat alone hands it a `passed` check with the working tree's hash, which it reports as reused while the
-tree is unchanged; run from here, it always runs the check). No debate and no tie-breaks. This
-skill writes the inputs, runs it and reports what it decided; it never reviews or re-judges anything itself.
+one verifier that keeps or drops each finding against the code, then `scripts/dev check`, watched (feat alone hands
+it a `passed` check with the working tree's hash, which it reports as reused while the tree is unchanged; run from
+here, it always runs the check). No debate and no tie-breaks. This skill writes the inputs, runs it and reports what it
+decided; it never reviews or re-judges anything itself.
+
+The lenses run on their own models (review's `ROLES`: correctness, architecture and security Opus at high, docs Sonnet
+at medium), the verifier on Opus at high, and the runner that relays run.sh on Sonnet at low; each step of the result's
+`timing` records its model and effort. The diff and the checks go through `run.sh` as feat's commands do (see
+`/pinax:feat`): the run directory is made first, the diff (`bin/diff.sh`) writes the patch and the list of changed
+files, untracked files included, and a runner with no valid report is followed by another on the same directory, at
+most twice. A diff that could not be taken, or a directory that could not be made, stops the review with an error: a
+change is never passed as "nothing to review" because a command failed.
 
 ## Current state
 

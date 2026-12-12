@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # watch.sh: run a long command (the full check, a test run) detached, and tell
-# a hung run from a slow one. The feat workflow (feat.js, beside it) runs its
-# commands through it, so no foreground call outlasts the Bash tool's 10
-# minutes however loaded the machine is.
+# a hung run from a slow one. run.sh, beside it, takes the feat and review
+# workflows' long runs (the full check, a test command) on through it, so no
+# foreground call outlasts the Bash tool's 10 minutes however loaded the
+# machine is.
 #
-#   watch.sh start <dir> [--cd <dir>] -- <command> [args…]
+#   watch.sh start <dir> -- <command> [args…]
 #       Starts the command in a session of its own, detached, and returns at
 #       once. <dir> (made here, one per run: start refuses one that is already
 #       there) gets its output (output), then its exit status (status). The
@@ -31,11 +32,15 @@
 #   watch.sh stop <dir>
 #       Stops the run in <dir> if it is still going (one no poll saw to a
 #       verdict), so a second run never shares the worktree with it.
+#
+# LOOP_WATCH_WAIT, LOOP_WATCH_QUIET and LOOP_WATCH_LIMIT override poll's
+# defaults: for the workflows' offline tests (workflows/test/), never for a
+# build.
 set -euo pipefail
 
-WAIT=540
-QUIET=300
-LIMIT=1800
+WAIT=${LOOP_WATCH_WAIT:-540}
+QUIET=${LOOP_WATCH_QUIET:-300}
+LIMIT=${LOOP_WATCH_LIMIT:-1800}
 # The run's own limit, a minute past the overall one (a poll sees that first
 # and stops the run itself), and the grace after it before the run is killed.
 OWN_LIMIT=$((LIMIT + 60))
@@ -173,32 +178,22 @@ ended() {
 start() {
     (($# >= 3)) || usage
     dir=$1
-    shift
-    # --cd <dir>: run the command from <dir> (a copy of the code), not from here.
-    local at=$PWD
-    if [[ $1 == --cd ]]; then
-        (($# >= 4)) || usage
-        at=$2
-        shift 2
-    fi
-    [[ $1 == -- ]] || usage
-    shift
-    [[ -d $at ]] || die "$at is not a directory"
+    [[ $2 == -- ]] || usage
+    shift 2
     command -v setsid >/dev/null || die "no setsid here (util-linux): a run cannot be detached"
     # A new directory, never one already there: a status or a verdict left in
     # it would pass for this run's.
     mkdir -p -- "$(dirname -- "$dir")"
     mkdir -- "$dir" 2>/dev/null || die "$dir could not be made (it must not be there yet): give each run a new directory of its own"
     dir=$(cd "$dir" && pwd)
-    at=$(cd "$at" && pwd)
     echo "$EPOCHSECONDS" >"$dir/started"
     : >"$dir/output"
     # The leader writes its pid (the session id), runs the command under the
     # run's own limit with no input and its output in the file, then writes its
     # exit status, or, when that limit stopped it, the status as expired.
     # shellcheck disable=SC2016 # expanded by the run's own bash
-    setsid -f bash -c 'd=$1 own=$2 grace=$3 at=$4; shift 4; cd "$at" || exit 1; echo "$$" >"$d/pid.tmp"; mv "$d/pid.tmp" "$d/pid"; timeout -k "$grace" "$own" "$@" >"$d/output" 2>&1 </dev/null; s=$?; f=status; if ((SECONDS >= own)) && ((s == 124 || s == 137)); then f=expired; fi; echo "$s" >"$d/$f.tmp"; mv "$d/$f.tmp" "$d/$f"' \
-        watch "$dir" "$OWN_LIMIT" "$GRACE" "$at" "$@" </dev/null >/dev/null 2>&1
+    setsid -f bash -c 'd=$1 own=$2 grace=$3; shift 3; echo "$$" >"$d/pid.tmp"; mv "$d/pid.tmp" "$d/pid"; timeout -k "$grace" "$own" "$@" >"$d/output" 2>&1 </dev/null; s=$?; f=status; if ((SECONDS >= own)) && ((s == 124 || s == 137)); then f=expired; fi; echo "$s" >"$d/$f.tmp"; mv "$d/$f.tmp" "$d/$f"' \
+        watch "$dir" "$OWN_LIMIT" "$GRACE" "$@" </dev/null >/dev/null 2>&1
     local _
     for _ in {1..100}; do
         [[ -s $dir/pid ]] && break
