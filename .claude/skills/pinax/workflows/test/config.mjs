@@ -18,22 +18,51 @@ export const loadProject = (file) => new Function(fs.readFileSync(file, 'utf8').
 const project = loadProject(projectFile)
 const many = (n) => Array.from({ length: n }, (_, i) => `tests/tests/t${String(i + 1).padStart(2, '0')}.rs`)
 
+// What a scenario's helpers need from a project: its dev command's test and check, where a run's directory goes, the
+// fake checkout's files (the dev stand-in at the project's dev path).
+const forProject = (p) => ({
+  project: p,
+  test: (paths) => `${p.dev} test ${paths.join(' ')}`,
+  check: p.check,
+  runDir: (epic) => `${p.reports}/feat-${epic}-test`,
+  reviewDir: (name) => `${p.reports}/review-${name}`,
+  files: {
+    [p.dev]: { mode: 0o755, text: FAKE_DEV },
+    'src/lib.rs': { text: 'pub fn answer() -> u32 {\n    0\n}\n' },
+    'tests/tests/a.rs': { text: '#[test]\nfn it() {}\n' },
+    'tests/tests/b.rs': { text: '#[test]\nfn it() {}\n' },
+    // git ignores tmp/ and target/ only: a project's own ignored paths (config.js's ignore) the loop leaves out itself.
+    '.gitignore': { text: '/tmp/\n/target/\n' },
+    'docs/story.md': { text: '# Story\n' },
+  },
+})
+// Another project, to show the loop's core is the project's to configure: its dev command elsewhere (tools/dev), a
+// pytest-like red rule (fake-dev.sh prints pytest's summary under FAKE_STYLE=pytest), its run directories, scratch and
+// ignored paths under build/ (no tmp/, and build/ not in .gitignore: the loop leaves it out itself), its own measure rules and decision records, a CPU source of its own (the work
+// counter fake-dev.sh's ticking mode moves, as a container's CPU would) and a teardown after a stopped run.
+const swap = (v) => (typeof v === 'string' ? v.split('scripts/dev').join('tools/dev') : v)
+const altProject = {
+  ...Object.fromEntries(Object.entries(project).map(([k, v]) => [k, swap(v)])),
+  red: { red: '^=+ [0-9]+ failed', notRed: 'ERROR collecting' },
+  reports: 'build/out/loop',
+  scratch: 'build/scratch',
+  ignore: ['build'],
+  measureRules: { tests: '^tests/tests/', skip: '^src/' },
+  cpu: 'tail -n 1 .git/fake/ticks 2>/dev/null || echo 0',
+  onStop: 'echo "stopped $1" >>.git/fake/on-stop.log',
+  decisions: 'adr',
+}
+
 export default {
   name: 'pinax',
   project,
+  ...forProject(project),
+  forProject,
+  altProject,
   // The workflows, by their path in the checkout; run.mjs copies this directory (its test/ aside) into each throwaway
   // checkout, so run.sh, watch.sh and bin/ run for real.
   workflowDir: '.claude/skills/pinax/workflows',
   scripts: { feat: 'feat.js', review: 'review.js', retro: 'retro.js' },
-  // The throwaway checkout's files: the fake dev script, a code file, the test files, and what git ignores.
-  files: {
-    [project.dev]: { mode: 0o755, text: FAKE_DEV },
-    'src/lib.rs': { text: 'pub fn answer() -> u32 {\n    0\n}\n' },
-    'tests/tests/a.rs': { text: '#[test]\nfn it() {}\n' },
-    'tests/tests/b.rs': { text: '#[test]\nfn it() {}\n' },
-    '.gitignore': { text: '/tmp/\n/target/\n' },
-    'docs/story.md': { text: '# Story\n' },
-  },
   code: 'src/lib.rs',
   // What the code and the tests hold: the code as built (the tests pass), another change, a test red against the
   // code before the build, one that passes, one that does not compile.
@@ -47,20 +76,13 @@ export default {
   many,
   // A brace list as a test author might write it, and the plain paths it stands for.
   braced: { written: 'tests/tests/{a,b}.rs', paths: ['tests/tests/a.rs', 'tests/tests/b.rs'] },
-  test: (paths) => `${project.dev} test ${paths.join(' ')}`,
-  check: project.check,
   // Done check commands the project's forms accept, beyond test and check.
   extraChecks: [`${project.check} --nix`],
   // A command the forms refuse, which goes back to the test author once.
   oddTest: `${project.dev} test tests/tests/{a,b}.rs`,
-  // Each argument list the real dev command refuses (exit 2) or takes (exit 0, the stand-in's answer).
-  devArgs: [
-    [`${project.dev} check --bogus`, 2],
-    [`${project.dev} test`, 2],
-    [`${project.dev} bogus`, 2],
-    [`${project.dev} check --nix`, 0],
-    [`${project.dev} check`, 0],
-  ],
+  // Argument lists for the dev command, each run through the real one (which refuses with exit 2 before it builds
+  // anything) and the stand-in: both must refuse the same ones.
+  devArgs: ['', 'bogus', 'test', 'check --bogus', 'check --nix --nix', 'check extra', 'check', 'check --nix', 'test tests/tests/a.rs'],
   // Outputs the red rule must call red or not, as run.sh applies it.
   redCases: [
     { command: "printf 'test result: FAILED. 0 passed; 1 failed; 0 ignored\\n'; exit 101", red: true },
@@ -71,14 +93,7 @@ export default {
     { command: "printf 'SyntaxError: Unexpected token\\n'; exit 1", red: false },
     { command: "printf 'error[E0425]: x\\ntest result: FAILED. 0 passed; 1 failed\\n'; exit 101", red: false },
   ],
-  // An alternative project, to show the loop's core is the project's to configure: a pytest-like red rule and a CPU
-  // source of its own (one that always moves), with fake-dev.sh printing pytest's summary (FAKE_STYLE=pytest).
-  altProject: { ...project, red: { red: '^=+ [0-9]+ failed', notRed: 'ERROR collecting' }, cpu: 'date +%s%N' },
   altEnv: { FAKE_STYLE: 'pytest' },
-  // Where the feat skill keeps each run's directory and its result.json, which the retro reads.
-  runDir: (epic) => `${project.reports}/feat-${epic}-test`,
-  // A review's own run directory, when review runs alone.
-  reviewDir: (name) => `${project.reports}/review-${name}`,
   sizeRule: project.sizeRule,
   // Review's lenses by size, and those any risk trigger adds.
   lenses: { XS: ['correctness'], S: ['correctness', 'docs'], M: ['correctness', 'docs', 'architecture'] },

@@ -31,7 +31,8 @@ $ARGUMENTS
 ## Sequence
 
 1. **Target**: a `<base>...<head>` range when given; otherwise the uncommitted changes, untracked files included; with
-   none, `HEAD~1...HEAD`.
+   none, `HEAD~1...HEAD`. Resolve a range to commit ids before launching (`git rev-parse <base>` and `git rev-parse
+   <head>`, each its own command), and pass `<base id>...<head id>`.
 2. **Size**: `--size`, else the story's epic size (`scripts/dev story <story>`), else the size the change measures
    (`.claude/skills/pinax/workflows/bin/measure.sh`: XS up to 3 files, S up to 10, M beyond).
 3. **Risk**: `--risk` and each `--trigger`, else judge them from the diff yourself: the risk (low, medium or high) and the

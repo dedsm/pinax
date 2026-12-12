@@ -9,8 +9,10 @@ export const meta = {
 // the build, the CPU source. Nothing below names the project.
 const CONFIG = await workflow({ scriptPath: args.configScript })
 
-// args: {checkout, runDir, story, epic, criteria, reviewScript}
-//   checkout, runDir, story, reviewScript: absolute paths; runDir exists and is empty.
+// args: {checkout, runDir, story, epic, criteria, configScript}
+//   checkout, runDir, story, configScript: absolute paths. The skill copies the loop into <runDir>/loop/ first
+//   (bin/freeze.sh) and launches <runDir>/loop/feat.js with configScript <runDir>/loop/config.js, the first time and on
+//   a resume alike, so the args and every prompt are the same both times and the run uses that copy throughout.
 //   epic: the story command's epic ({id, title, size, done_when, files, ...}); criteria: its criteria.
 // There is no plan and no approval here: the design is settled in the story before feat runs, and the skill refuses
 // an epic that is not ready. Its rules are tested offline by workflows/test/run.mjs, which runs this file with the
@@ -132,22 +134,16 @@ const CHECK = CONFIG.check
 // run directory's runs/ in the checkout, one per label; start is idempotent on a directory that holds the same command
 // list (a relay that died, a resumed workflow), and moves aside one that holds another. A run no relay saw to the end
 // is stopped by the next run first (`run.sh stop`), its long runs too.
-// The build loop as it is in the checkout (SOURCE), and the copy of it this run uses from its start to its end (LOOP,
-// in the run directory): feat copies it first (bin/freeze.sh), and every command after names the copy's run.sh,
-// watch.sh and bin/ scripts, and review runs the copy's review.js. A build that changes the loop's own files never
-// loads them mid-run.
-const SOURCE = (() => {
-  const at = `${args.checkout.replace(/\/+$/, '')}/`
-  const dir = String(args.configScript).replace(/\/[^/]*$/, '')
-  return dir.startsWith(at) ? dir.slice(at.length) : dir
-})()
-const RUN_DIR = (() => {
-  const dir = args.runDir.replace(/\/+$/, '')
-  const at = `${args.checkout.replace(/\/+$/, '')}/`
-  return dir.startsWith(`${at}tmp/`) ? dir.slice(at.length) : `${CONFIG.reports}/${dir.split('/').pop()}`
-})()
-const LOOP = `${RUN_DIR}/loop`
-const FREEZE = `${SOURCE}/bin/freeze.sh ${LOOP}`
+// The copy of the build loop this run uses from its start to its end (LOOP, in the run directory, where config.js is):
+// every command names the copy's run.sh, watch.sh and bin/ scripts, and review runs the copy's review.js, so a build
+// that changes the loop's own files never loads them mid-run. A path under the checkout is given relative to it.
+const CHECKOUT = args.checkout.replace(/\/+$/, '')
+const relative = (p) => {
+  const d = String(p).replace(/\/+$/, '')
+  return d.startsWith(`${CHECKOUT}/`) ? d.slice(CHECKOUT.length + 1) : d
+}
+const RUN_DIR = relative(args.runDir)
+const LOOP = relative(String(args.configScript).replace(/\/[^/]*$/, ''))
 const RUN = `${LOOP}/run.sh`
 // A poll ends on its own within 9 minutes; its timeout only guards one that would not, inside the Bash tool's 10.
 const POLL_LIMIT = '570s'
@@ -161,19 +157,19 @@ const RELAYS = 2
 // the workflow.
 const RED_PATTERNS = CONFIG.red
 // Every command an agent runs, runs in the foreground. The workflow's own commands go through run.sh, its test runs
-// and full check on through watch.sh, whose overall limit is 30 minutes. Under timeout: a test or a check an agent runs
-// itself (the test author, the implementer, the fixers, the review) for 30 minutes, anything else (run.sh start and
-// tail, the hashes, the copy of the code, the measure, run.sh stop) for 5; a minute past its limit, a command that
-// ignored it is killed. timeout exits 124 when it stopped the command, 137 when it had to kill it: a failed run, never
-// a red one.
-const TEST_LIMIT = '30m'
+// and full check on through watch.sh, whose overall limit is 30 minutes (WATCH_LIMIT). Under timeout: a test or a check
+// an agent runs itself (the test author, the implementer, the fixers) for 9 minutes, killed 10 seconds later, below the
+// Bash tool's own 10-minute cap, so the tool never has to stop one (GNU timeout moves itself to a process group of its
+// own, and a command the tool stopped could outlive the call and collide with the workflow's next check); anything
+// longer is the workflow's to run, through run.sh. Anything else (run.sh start and stop, the hashes, the copy of the
+// code, the measure) runs for 5 minutes, killed a minute later. timeout exits 124 when it stopped the command, 137 when
+// it had to kill it: a failed run, never a red one.
+const AGENT_TEST_LIMIT = '-k 10s 9m'
+const WATCH_LIMIT = '30m'
 const LIMIT = '5m'
 const TIMED_OUT = [124, 137]
-// The Bash tool stops a foreground call at a limit of its own (2 minutes unless the call asks for more, 10 at most),
-// which a test or a check can outlast: each call asks for the most, and a call the tool stopped before its command
-// exited is reported as timed out (124), never with the status the tool showed, which could pass for a red run.
 const TOOL_TIMEOUT =
-  'Give each Bash tool call the longest timeout the tool allows (600000 ms), so the tool stops no command before its own `timeout` does; if the tool still stops a call before its command exits, report that run with exit 124, a run that timed out, whatever status the tool showed.'
+  "Give each Bash tool call the longest timeout the tool allows (600000 ms), which is longer than any `timeout` you run a command under, so the tool stops no command itself. A test or a check that its `timeout -k 10s 9m` stops took longer than an agent's call may: say so and go on with what you know, and never run it again for longer, nor in the background; the workflow runs the full check and the long runs itself, through run.sh, and tells you their results."
 // A test entry may carry a note after its path; only the path is frozen. A path may be a directory: every file under
 // it is hashed, in a stable order, so one changed file shows. The freeze keeps HASH's output in its run's output file;
 // COMPARE later sets the files against it, by path and hash and in no order, and prints `same` or each file that
@@ -181,27 +177,30 @@ const TOOL_TIMEOUT =
 const PATH_OF = /^\S+/
 const HASH = `${LOOP}/bin/hash.sh {paths}`
 const COMPARE = `${LOOP}/bin/compare.sh {named} {frozen} {paths}`
-// The code before the build, for a narrowed test's red run: a detached worktree at HEAD beside the checkout, under
-// work/ as every worktree is. It holds the test files, and its own target/ directory, where its own dev script builds.
+// The code before the build, for a narrowed test's red run: a detached worktree at HEAD beside the checkout (CONFIG.base). It holds the test files, and its own target/ directory, where its own dev script builds.
 const BASE = CONFIG.base.split('{loop}').join(LOOP)
 const UNBASE = CONFIG.unbase.split('{loop}').join(LOOP)
 // The working tree's hash, printed as one sha256 line: every tracked file and every untracked one git does not ignore,
-// by its path and content, tmp/ aside (scratch files, the run directories); a deleted tracked file drops out of it, and
+// by its path and content, each ignored path aside (CONFIG.ignore: scratch, the run directories); a deleted tracked
+// file drops out of it, and
 // the index plays no part. It only reads. Taken before and after each full check, it goes with a check that passed
 // when both agree, and feat hands review the last one: review, which changes nothing, takes it the same way and runs
 // the full check again only when it differs (M0.01g). review.js holds the same command. It runs under pipefail, so a
 // failed stage (git outside a repository, a file it cannot read) fails the run instead of hashing what got through.
-const TREE_HASH = `${LOOP}/bin/tree-hash.sh`
-// The change's actual size against HEAD, untracked files included (tmp/ aside): the files changed and the lines added
-// plus deleted, of code and of tests (anything under tests/) apart, printed as `code files <n> lines <n> tests files
-// <n> lines <n>`. Fixtures (anything under a fixtures/ directory), docs (anything under docs/) and Cargo.lock count in neither. A
+const TREE_HASH = `${LOOP}/bin/tree-hash.sh${CONFIG.ignore.map((p) => ` ${p}`).join('')}`
+// The change's actual size against HEAD, untracked files included (the ignored paths aside): the files changed and the
+// lines added plus deleted, of code and of tests (CONFIG.measureRules.tests) apart, printed as `code files <n> lines <n>
+// tests files <n> lines <n>`. A path CONFIG.measureRules.skip matches (fixtures, docs, lock files) counts in neither. A
 // moved file counts once, by its new path, with only the lines it changed, whether git mv or mv moved it: the working
 // tree is staged into a throwaway index (a file of its own in the git directory, removed on exit), so git's rename
 // detection sees a deleted file and an untracked one as a move. It changes nothing: HEAD, the index, the stashes and
 // the working tree stay as they were.
 const MEASURE = CONFIG.measure.split('{loop}').join(LOOP)
-// The CPU source watch.sh reads, when the project names one (else the run's process tree).
-const CPU = CONFIG.cpu || ''
+const MEASURE_ARGS = ['--tests', CONFIG.measureRules.tests, '--skip', CONFIG.measureRules.skip, ...CONFIG.ignore.flatMap((p) => ['--ignore', p])]
+// The CPU source watch.sh reads, when the project names one (else the run's process tree), and the project's teardown
+// after a run is stopped (none when empty).
+const CPU = (CONFIG.cpu || '').split('{loop}').join(LOOP)
+const ON_STOP = (CONFIG.onStop || '').split('{loop}').join(LOOP)
 // The time and the load, stamped by an agent since the Workflow runtime refuses a clock (M0.01e): the UTC time on its
 // first line, the load average (1, 5 and 15 minutes) from /proc/loadavg on its second. Each step of the report has the
 // start and the end its agent stamped; each run of a command, those run.sh stamped, and the load its stamp after it
@@ -232,8 +231,8 @@ const RUNS = {
   },
   required: ['final', 'count', 'digest', 't0', 'moved', 'sig', 'runs'],
 }
-// A pure literal, so tests/bootstrap/test_skills.py can read it: one command per run, each in a form COMMAND allows,
-// and the stand-in chosen for each outside system.
+// The test author's report: one command per run, each in a form COMMAND allows, and the stand-in chosen for each
+// outside system.
 const TESTS = {
   type: 'object',
   properties: {
@@ -304,7 +303,7 @@ const CAUSED = obj({
 
 const epic = args.epic
 const where = `in the checkout ${args.checkout} (absolute paths; scratch files only in ${args.checkout}/${CONFIG.scratch}/, never /tmp)`
-const rules = `${CONFIG.rules} Never commit, push, or start other agents. Run each command directly, from the checkout: never through \`bash -c\` or \`sh -c\`, never after a \`cd … &&\`, and put anything longer than one command in a script file under ${CONFIG.scratch}/ and run that, since a shell -c or a cd chain asks the person at the desk for approval and this build runs unattended. Run every shell command in the foreground under \`timeout\` (\`timeout 30m\` for a test or a check, \`timeout 5m\` for anything else that could hang) and never in the background, where a shell can leave you waiting for good. ${TOOL_TIMEOUT}`
+const rules = `${CONFIG.rules} Never commit, push, or start other agents. Your working directory is ${CHECKOUT}; run every command from there exactly as written, never with a cd: never through \`bash -c\` or \`sh -c\`, never after a \`cd … &&\`, and put anything longer than one command in a script file under ${CONFIG.scratch}/ and run that, since a shell -c or a cd chain asks the person at the desk for approval and this build runs unattended. Run every shell command in the foreground under \`timeout\` (\`timeout ${AGENT_TEST_LIMIT}\` for a test or a check, \`timeout ${LIMIT}\` for anything else that could hang) and never in the background, where a shell can leave you waiting for good. ${TOOL_TIMEOUT}`
 const brief = `Story ${args.story}. Epic ${epic.id}: ${epic.title} (size ${epic.size}).\nDone when: ${epic.done_when}\nFiles it changes: ${epic.files.join('; ')}\nThe story's criteria: ${args.criteria.map((c) => `${c.label} [${c.tag}] ${c.text}`).join(' | ')}`
 const forms = CONFIG.forms
 // A stop the top of the workflow turns into a report, with its cause named: an environment verdict twice, a state the
@@ -316,9 +315,10 @@ const quote = (s) => `'${String(s).split("'").join("'\\''")}'`
 // Every command under timeout is one plain command (a script under bin/ for anything longer), never through bash -c:
 // an agent's own bash -c asks the person at the desk for approval, and an unattended build must not. run.sh runs each
 // command line it is given with bash itself, which asks nobody.
-const timed = (limit, cmd) => {
-  if (!/^[A-Za-z0-9_.\/:=+@,%~ -]+$/.test(cmd)) halt('workflow', `not one plain command, which the workflow will not give an agent: ${cmd}`)
-  return `timeout -k 1m ${limit} ${cmd}`
+// Data a command takes (a pattern from config.js) goes after it, each word quoted: the plain part is still checked.
+const timed = (limit, cmd, data = []) => {
+  if (!/^[A-Za-z0-9_.\/:=+@,%~^ -]+$/.test(cmd)) halt('workflow', `not one plain command, which the workflow will not give an agent: ${cmd}`)
+  return `timeout -k 1m ${limit} ${cmd}${data.map((d) => ` ${quote(d)}`).join('')}`
 }
 
 // A copy of the code before the build that could not be removed: the result names it, for David to remove.
@@ -437,10 +437,12 @@ const minutesOf = (f) => (f.at && f.end ? Math.max(0, new Date(f.end).getTime() 
 const loopReport = () => {
   const counts = {}
   faults.forEach((f) => (counts[f.kind] = (counts[f.kind] || 0) + 1))
+  const byKind = {}
+  faults.forEach((f) => (byKind[f.kind] = Math.round(((byKind[f.kind] || 0) + minutesOf(f)) * 10) / 10))
   const minutes = Math.round(faults.reduce((m, f) => m + minutesOf(f), 0) * 10) / 10
   const summary = faults.length ? `loop: ${Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(', ')}; ${minutes} min` : 'loop: clean'
   log(summary)
-  return { faults, counts, minutes, agents: faults.reduce((n, f) => n + f.agents, 0), tokens: null, relays: relayLabels, summary }
+  return { faults, counts, minutes, minutesByKind: byKind, agents: faults.reduce((n, f) => n + f.agents, 0), tokens: null, relays: relayLabels, summary }
 }
 const stop = async (status, why, extra = {}, cause = null) => {
   const kind = status === 'escalate' ? 'escalation' : status
@@ -556,11 +558,11 @@ const relayLabels = []
 const fault = (kind, step, label, detail, span = {}, agents = 0) =>
   faults.push({ kind, step, label, at: span.start || null, end: span.end || null, detail: String(detail || '').slice(0, 300), agents })
 // The digest of a command list as run.sh takes it (`red`, the red pattern, `notred`, the not-red pattern, `cpu`, the
-// CPU source, then each
+// CPU source, `onstop`, the teardown, then each
 // mark, fact and command, every one followed by a NUL byte), and the sig of a result (t0, a newline, and the runs
 // array exactly as run.sh prints it).
 const listDigest = (pats, list) =>
-  digest16(['red', pats.red, 'notred', pats.notRed, 'cpu', CPU, ...list.flatMap((c) => [c.mark === LONG ? 'long' : 'plain', c.fact || 'none', c.command])].map((x) => `${x}\0`).join(''))
+  digest16(['red', pats.red, 'notred', pats.notRed, 'cpu', CPU, 'onstop', ON_STOP, ...list.flatMap((c) => [c.mark === LONG ? 'long' : 'plain', c.fact || 'none', c.command])].map((x) => `${x}\0`).join(''))
 const runsSig = (t0, moved, runs) => digest16(`${t0}\n${moved}\n${JSON.stringify(runs)}`)
 // A run.sh stamp: t0, a UTC time, and seconds after it.
 const at = (t0, s) => new Date(new Date(t0).getTime() + s * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -578,9 +580,11 @@ const runKey = () => digest16([String(args.key || ''), ...answered.slice().sort(
 const ask = async (prompt, opts) => note(opts.label, await agent(prompt, opts))
 // One relay: start (idempotent: it starts nothing when the directory already holds the same list), then poll until
 // final; it returns what the last poll printed, verbatim, and never writes a stamp, a status or a line of its own.
-const relay = (start, poll, label, phase) =>
+// Start prints the list's digest, which the prompt gives too: a start typed wrong (another list) is typed again at
+// once, which stops the wrong run and moves it aside, instead of being caught only once that run ended.
+const relay = (start, poll, digest, label, phase) =>
   agent(
-    `From ${args.checkout}, run the two run.sh commands below with the Bash tool, each as its own call, in the foreground and never in the background. ${BYPASS}\n\nFirst run this start command once. It runs under \`timeout\` and returns at once: it starts the workflow's commands through run.sh, detached, and they go on without you; when an earlier agent started them already it starts nothing and says so, which is fine.\n\n${start}\n\nThen run \`${poll}\` again and again, each time as its own call, until the JSON it prints says "final": true. Each poll waits 9 minutes at most and ends on its own, under its own \`timeout\`; give each Bash tool call the tool's longest timeout (600000 ms), and poll again whenever it prints "final": false or nothing at all, or the tool stopped it: the commands go on regardless. Return final, count, digest, t0, moved, sig and runs exactly as the last poll printed them, every run's array unchanged. Add, drop or change nothing: never write a time, a status or a line yourself. Run nothing else, read no output, change nothing, and do not try to fix a failure.`,
+    `Your working directory is ${CHECKOUT}; run every command below from there exactly as written, never with a cd, with the Bash tool, each as its own call, in the foreground and never in the background. ${BYPASS}\n\nFirst run this start command once. It runs under \`timeout\` and returns at once: it starts the workflow's commands through run.sh, detached, and they go on without you; when an earlier agent started them already it starts nothing and says so, which is fine. Its last line is \`digest <16 hex digits>\`, which must be digest ${digest}. When it prints another digest, the command was not run exactly as written: run the start command again at once, character for character as written here (it stops the run the other one started and moves it aside), at most twice more.\n\n${start}\n\nThen run \`${poll}\` again and again, each time as its own call, until the JSON it prints says "final": true. Each poll waits 9 minutes at most and ends on its own, under its own \`timeout\`; give each Bash tool call the tool's longest timeout (600000 ms), and poll again whenever it prints "final": false or nothing at all, or the tool stopped it: the commands go on regardless. Return final, count, digest, t0, moved, sig and runs exactly as the last poll printed them, every run's array unchanged. Add, drop or change nothing: never write a time, a status or a line yourself. Run nothing else, read no output, change nothing, and do not try to fix a failure.`,
     { label, phase, schema: RUNS, model: ROLES.runner.model, effort: ROLES.runner.effort },
   )
 // Checks a relay's result against what run.sh wrote: {runs} when it is final, whole and this list's, else {why}. Each
@@ -631,13 +635,14 @@ const runOnce = async (label, phase, list, runner = RUN) => {
   const all = [...stops, ...list]
   const pats = all.some((c) => c.fact === 'red') ? RED_PATTERNS : { red: '', notRed: '' }
   const dir = `${RUNS_ROOT}/${label}-${runKey()}`
-  const start = `timeout -k 1m ${LIMIT} ${runner} start ${arg(dir)}${pats.red ? ` --red ${quote(pats.red)} --not-red ${quote(pats.notRed)}` : ''}${CPU ? ` --cpu ${quote(CPU)}` : ''} -- ${all.map(entry).join(' ')}`
+  const start = `timeout -k 1m ${LIMIT} ${runner} start ${arg(dir)}${pats.red ? ` --red ${quote(pats.red)} --not-red ${quote(pats.notRed)}` : ''}${CPU ? ` --cpu ${quote(CPU)}` : ''}${ON_STOP ? ` --on-stop ${quote(ON_STOP)}` : ''} -- ${all.map(entry).join(' ')}`
   const poll = `timeout -k 10s ${POLL_LIMIT} ${runner} poll ${arg(dir)}`
+  const digest = listDigest(pats, all)
   for (let k = 0; k <= RELAYS; k++) {
     const relayLabel = k === 0 ? label : `${label}-relay-${k + 1}`
     relayLabels.push(relayLabel)
     if (k > 0) fault('relay-retry', label, relayLabel, 'another relay polls the same folder', {}, 1)
-    const r = await relay(start, poll, relayLabel, phase)
+    const r = await relay(start, poll, digest, relayLabel, phase)
     const v = checked(r, all, pats, dir)
     if (v.runs) {
       if (r.moved) fault('stale-folder', label, relayLabel, `start moved an earlier ${dir} aside`)
@@ -669,7 +674,8 @@ const run = async (label, phase, commands) => {
   const runs = await runOnce(label, phase, list)
   if (!runs || !runs.some(environmental)) return runs
   const why = runs.filter(environmental).map((x) => `${x.command} ${outcome(x)}`).join('; ')
-  runs.filter(environmental).forEach((x) => fault(x.verdict === 'hung' ? 'hung' : 'timed-out', label, label, `${x.command} ${outcome(x)}`, x, 1))
+  // One relay runs the whole list again: the faults share that one agent.
+  runs.filter(environmental).forEach((x, i) => fault(x.verdict === 'hung' ? 'hung' : 'timed-out', label, label, `${x.command} ${outcome(x)}`, x, i === 0 ? 1 : 0))
   retry(label, phase, `an environment verdict, run again once: ${why}`, JSON.stringify(runs.map((x) => ({ command: x.command, verdict: x.verdict, exit: x.exit }))), runs[0].start, runs[runs.length - 1].end)
   const again = await runOnce(`${label}-rerun`, phase, list)
   if (again && again.some(environmental)) {
@@ -687,7 +693,7 @@ const outcome = (r) =>
     ? 'gave no report'
     : r.verdict === 'done'
       ? `exited ${r.exit}`
-      : `${r.verdict === 'hung' ? 'hung (neither its output nor its CPU time moved for 5 minutes, or its processes ended with no exit status)' : `timed out (past its ${TEST_LIMIT} limit)`} and was stopped${r.load ? `, under a load average of ${r.load}` : ''}: neither red nor a pass`
+      : `${r.verdict === 'hung' ? 'hung (neither its output nor its CPU time moved for 5 minutes, or its processes ended with no exit status)' : `timed out (past its ${WATCH_LIMIT} limit)`} and was stopped${r.load ? `, under a load average of ${r.load}` : ''}: neither red nor a pass`
 // A run as an agent is told of it: its command, its outcome, and the file that keeps its whole output, which the agent
 // reads itself.
 const shown = (r) => (r ? `\`${r.command}\` ${outcome(r)}; its whole output is in ${r.log}: read it with the Read tool` : '')
@@ -760,7 +766,9 @@ const redRuns = async (label, written, scope) => {
   const outside = rel.filter((p) => p.startsWith('/') || p.split('/').includes('..'))
   if (outside.length) return { error: `a test path is outside the checkout: ${outside.join(', ')}` }
   const paths = rel
-  const dir = `${args.checkout.replace(/\/+$/, '')}-${args.runDir.replace(/\/+$/, '').split('/').pop()}-${label}`
+  // Beside the checkout, named after the run, the label and the resume key: a resumed run's copy at the same path is
+  // removed first (base.sh), and a fresh one gets its own.
+  const dir = `${CHECKOUT}-${args.runDir.replace(/\/+$/, '').split('/').pop()}-${label}-${runKey()}`
   const fill = (t) => t.split('{dir}').join(dir).split('{paths}').join(paths.join(' '))
   const runs = await run(label, 'Red', [
     plainRun(timed(LIMIT, fill(BASE))),
@@ -825,10 +833,10 @@ const author = async (stage, task, scope = null) => {
 // The build itself. Whatever stops it gives a report, so the skill writes result.json on every stop: a halt (halt())
 // with the cause it names, and any error the workflow throws with the cause workflow.
 const main = async () => {
-  // The loop's copy, made once, by the checkout's own run.sh: a resumed run finds it made and keeps it.
-  phase('Triage')
-  const frozenLoop = await runOnce('loop', 'Triage', [plainRun(timed(LIMIT, FREEZE), 'last')], `${SOURCE}/run.sh`)
-  if (!frozenLoop || !ok(frozenLoop[0])) halt('workflow', `the build loop could not be copied into ${LOOP}: ${frozenLoop ? shown(frozenLoop[0]) : 'its relays gave no valid result'}`)
+  // The run uses the loop's copy in its run directory, made by the skill before it launched this one from there.
+  if (LOOP !== `${RUN_DIR}/loop`) {
+    halt('workflow', `feat runs from its run's copy of the loop: copy it with bin/freeze.sh ${RUN_DIR}/loop, then launch ${RUN_DIR}/loop/feat.js with configScript ${RUN_DIR}/loop/config.js (this run's config is ${args.configScript})`)
+  }
 if (!SIZES[epic.size]) return await stop('escalate', `the epic's size must be one of ${Object.keys(SIZES).join(', ')}, not ${epic.size}`)
 
 // The triage reads the epic, the code its files list names and the code around it, and reports the size and the risk
@@ -952,6 +960,8 @@ const object = async (label, raised) => {
   }
 }
 
+// What the implementer and the fixers must pass: the full check and every command the done check runs at the end.
+const mustPass = [...new Set([CHECK, ...triage.done_check.commands])].map((c) => `\`${c}\``).join(', ')
 // Build until the checks pass with the tests unchanged; the same rule after every fix. An attempt that objects
 // instead, with the tests unchanged, does not count against ATTEMPTS.
 const settle = async (label, task) => {
@@ -964,7 +974,7 @@ const settle = async (label, task) => {
       ? ` If a test imposes a constraint the story does not require, and blocks a simpler design that would meet it, you may object instead of bending the code to it, without changing any test: report in objections the test (its path, or path::name), the constraint it imposes, why the story does not require it, and the simpler design it blocks, and stop there, leaving your work in place. An arbiter that wrote neither the tests nor the code rules on it against the story. There is one round of objections per build; otherwise report none.`
       : ' Objections are closed for this build: report none, and make the code pass the tests as they are.'
     const built = await ask(
-      `${task}\n\n${where}. ${rules} The test files ${tests.tests.join(', ') || '(none)'} are fixed: do not change them in any way.${challenge} Docs go in the same change. Work until \`${CHECK}\` passes with no failure.\n\n${STAMPING}${failure}`,
+      `${task}\n\n${where}. ${rules} The test files ${tests.tests.join(', ') || '(none)'} are fixed: do not change them in any way.${challenge} Docs go in the same change. Work until ${mustPass} pass with no failure: the full check, and the commands the epic's done check runs on the branch at the end, which must hold too.\n\n${STAMPING}${failure}`,
       { label: `${label}-${attempt}`, phase: fixing ? 'Fix' : 'Build', schema: fixing ? FIXED : BUILT, model, effort },
     )
     const step = `${label}-${attempt}`
@@ -1041,18 +1051,21 @@ if (build && build.stop) return build.stop
 if (!build) return await stop('escalate', `${ATTEMPTS} attempts did not pass the checks with the tests unchanged`, { tests, objections })
 
 // One review (review.js), in a directory of its own under the run directory, with the resume key so far (its runs'
-// directories go on from it) and feat's last passing check. checksOnly runs its checks alone. Its result is noted for
+// directories go on from it), feat's last passing check and the runs no relay saw to their end (review stops them
+// first, and returns those it left). checksOnly runs its checks alone. Its result is noted for
 // the resume key, as an agent's answer is.
 const reviewOnce = async (dir, extra = {}) => {
   let r
   try {
     r = await workflow(
       { scriptPath: absolute(`${LOOP}/review.js`) },
-      { checkout: args.checkout, runDir: `${args.runDir}/${dir}`, size: sized, risk: { level: triage.risk, triggers }, target: 'local', story: args.story, passed: lastPass, key: runKey(), loop: LOOP, config: CONFIG, ...extra },
+      { checkout: args.checkout, runDir: `${args.runDir}/${dir}`, size: sized, risk: { level: triage.risk, triggers }, target: 'local', story: args.story, passed: lastPass, key: runKey(), loop: LOOP, config: CONFIG, unsettled: [...unsettled], ...extra },
     )
   } catch (e) {
     r = { error: String(e) }
   }
+  // Review stops the runs feat left unsettled before its own, and hands back those it left: the next run stops them.
+  if (r && Array.isArray(r.unsettled)) unsettled.splice(0, unsettled.length, ...r.unsettled)
   return note(dir, r)
 }
 const mergeTiming = (n, r) => {
@@ -1167,7 +1180,7 @@ if (unproven.length) {
 // its declared size.
 phase('Report')
 const bound = SIZES[epic.size]
-const measured = await sh('measure', 'Report', plainRun(timed(LIMIT, MEASURE), 'last'))
+const measured = await sh('measure', 'Report', plainRun(timed(LIMIT, MEASURE, MEASURE_ARGS), 'last'))
 const counted = measured && measured.exit === 0 ? String(measured.fact).match(/code files (\d+) lines (\d+) tests files (\d+) lines (\d+)/) : null
 const actual = counted
   ? { code: { files: Number(counted[1]), lines: Number(counted[2]) }, tests: { files: Number(counted[3]), lines: Number(counted[4]) } }

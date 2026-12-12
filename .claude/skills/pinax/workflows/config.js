@@ -10,7 +10,8 @@ export const meta = {
 //   check         the full check, as the build and its fixes must pass it
 //   testAlone     a test path one command can run alone (a file or a directory), a regular expression
 //   testCommand   the command that runs one test alone ({id}: its path, or path::name)
-//   doneKinds     the kinds of run an epic's done check names, which the triage's commands must cover (a group each)
+//   doneKinds     the kinds of run an epic's done check names, which the triage's commands must cover: each match's
+//                 first group is one whole form, compared exactly (plain check never stands in for check --nix)
 //   red           the red rule, extended regular expressions run.sh applies to a red run's whole output, for every
 //                 test runner the project has: red, a line saying a test failed on an assertion; notRed, a line
 //                 saying the run never reached one. Here cargo test's summary (FAILED, M failed, M at least 1) and the
@@ -27,9 +28,19 @@ export const meta = {
 //   scratch       where an agent's scratch files go, from the checkout
 //   base, unbase  the commands that make and remove a copy of the code before the build ({loop}: the loop's copy,
 //                 {dir}: the copy's directory, {paths}: the test paths it must hold)
-//   measure       the command that prints the change's size (`code files N lines N tests files N lines N`, last line)
-//   cpu           the command watch.sh reads a run's CPU time from (the run's session id as $1, a number on its last
-//                 line), from the checkout; empty: the CPU time of the run's whole process tree, by parent pid
+//   measure       the command that prints the change's size (`code files N lines N tests files N lines N`, last line);
+//                 the workflow adds --tests, --skip (measureRules) and --ignore (each ignored path)
+//   measureRules  which changed paths count as tests (tests) and which in neither code nor tests (skip: fixtures,
+//                 docs, lock files), extended regular expressions on the path from the checkout
+//   ignore        the paths the loop's own files live under (scratch, run directories, the harness's checkouts),
+//                 which the tree's hash, the measure and the retro's state leave out; reports and scratch are under
+//                 one of them
+//   cpu           the command watch.sh reads a run's CPU time from (the run's session id as $1, its command line as
+//                 $2, a number on its last line), from the checkout; empty: the CPU time of the run's whole process
+//                 tree, by parent pid. Here bin/cpu.sh: that tree, and for a nix build (a command with --nix) the
+//                 nix-daemon and its builders (users nixbld*), which do the build outside the run's tree
+//   onStop        a command run after a hung or timed-out run is stopped, from the checkout, with the run's directory
+//                 as $1 (a project's teardown: containers, say); empty: none
 //   focus         what each review lens looks for
 //   reports       where the feat runs' directories (and their result.json) are, from the checkout
 //   decisions     where the retro writes its proposed guardrails (decision records, with _template.md)
@@ -40,7 +51,7 @@ return {
   "check": "scripts/dev check",
   "testAlone": "\\.rs$|(^|/)[^/.]+$",
   "testCommand": "scripts/dev test {id}",
-  "doneKinds": "\\bdev (test|check)\\b",
+  "doneKinds": "\\bdev (test|check(?: --nix)?)(?![\\w-])",
   "red": {
     "red": "(^test result: FAILED\\. [0-9]+ passed; [1-9][0-9]* failed|^[0-9]+ of [0-9]+ scenarios passed$)",
     "notRed": "(error(\\[E[0-9]+\\])?: could not compile|^error\\[E[0-9]+\\]|^scripts/dev: no test file|^scripts/dev: .* is in no crate)"
@@ -67,7 +78,15 @@ return {
   "base": "{loop}/bin/base.sh {dir} {paths}",
   "unbase": "{loop}/bin/unbase.sh {dir}",
   "measure": "{loop}/bin/measure.sh",
-  "cpu": "",
+  "measureRules": {
+    "tests": "^tests/",
+    "skip": "^docs/|(^|/)fixtures/|^Cargo\\.lock$"
+  },
+  "ignore": [
+    "tmp"
+  ],
+  "cpu": "{loop}/bin/cpu.sh \"$1\" \"$2\" '(^| )--nix( |$)' '^nixbld[0-9]*:|:nix-daemon$'",
+  "onStop": "",
   "focus": {
     "correctness": "Does the change do what the story and its epic say, and nothing else? Wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion, and a done check that would not hold.",
     "security": "Secrets printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the worktree; file system, process, clock or network calls outside an adapter crate; plaintext that could reach the git history of a store, or a commit gate, hook or check made weaker; anything that would let a PR change what judges it. Look hardest where the risk triggers point.",

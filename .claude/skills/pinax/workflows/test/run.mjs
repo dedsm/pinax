@@ -103,13 +103,19 @@ class World {
     this.counts = {}
     this.clock = 0
     this.env = { ...process.env, ...gitEnv, ...(scenario.env || {}) }
+    // The project the scenario runs: Pinax's (config.js), or one it gives (written as the checkout's config.js).
+    this.cfg = scenario.project ? config.forProject(scenario.project) : config
+    // Every agent call of the last top-level run, with its answer (the runtime's cache), and a replay of an earlier one.
+    this.tape = []
+    this.replay = null
   }
   make() {
     fs.rmSync(this.dir, { recursive: true, force: true })
     fs.mkdirSync(this.repo, { recursive: true })
     const from = path.join(checkout, config.workflowDir)
     fs.cpSync(from, path.join(this.repo, config.workflowDir), { recursive: true, filter: (p) => !p.startsWith(path.join(from, 'test')) })
-    for (const [p, f] of Object.entries(config.files)) this.write(p, f.text, f.mode)
+    for (const [p, f] of Object.entries(this.cfg.files)) this.write(p, f.text, f.mode)
+    if (this.scenario.project) this.write(`${config.workflowDir}/config.js`, `export const meta = { name: 'alt:config', description: 'another project' }\nreturn ${JSON.stringify(this.scenario.project, null, 2)}\n`)
     git(this.repo, 'init', '-q', '-b', 'main')
     git(this.repo, 'add', '-A')
     git(this.repo, 'commit', '-q', '-m', 'start')
@@ -132,12 +138,12 @@ class World {
     fs.writeFileSync(path.join(this.repo, '.git', 'fake', command), value)
   }
   // The directory of a run, by its label: the one named `<label>-<key>`, the latest when there are several.
-  runDir(label, root = path.join(this.repo, config.runDir('E01'), 'runs')) {
+  runDir(label, root = path.join(this.repo, this.cfg.runDir('E01'), 'runs')) {
     const all = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => new RegExp(`^${label}-[0-9a-f]{8}$`).test(d)) : []
     all.sort((a, b) => fs.statSync(path.join(root, a)).mtimeMs - fs.statSync(path.join(root, b)).mtimeMs)
     return all.length ? path.join(root, all[all.length - 1]) : null
   }
-  runDirs(label, root = path.join(this.repo, config.runDir('E01'), 'runs')) {
+  runDirs(label, root = path.join(this.repo, this.cfg.runDir('E01'), 'runs')) {
     return fs.existsSync(root) ? fs.readdirSync(root).filter((d) => new RegExp(`^${label}-[0-9a-f]{8}$`).test(d)) : []
   }
   // An agent's own stamp, later each time.
@@ -167,14 +173,25 @@ class World {
   // A relay, as an agent would run it: start, then poll until final, each through the Bash tool (tool()). It returns
   // the last poll's JSON as the agent read it; a poll it cannot read (cut, garbled) leaves it nothing valid to return.
   // A scenario's slip (slip: {label: k}) makes the agent copy one character wrong in its k-th relay of that run.
-  async relay(prompt, label) {
+  // A typo (typo: {run: k}) makes the agent's k-th relay of that run type the start with one character more (a space
+  // inside its last quoted command: another list, the same commands): the agent then sees start's digest differ from
+  // the one its prompt gives, and types the start again at once, as the prompt says.
+  async relay(prompt, label, typo = false) {
     const start = (prompt.match(/^(timeout -k \S+ \S+ \S*run\.sh start .*)$/m) || [])[1]
     const poll = (prompt.match(/`(timeout -k \S+ \S+ \S*run\.sh poll [^`]*)`/) || [])[1]
+    const want = (prompt.match(/must be digest ([0-9a-f]{16})/) || [])[1]
     if (!start || !poll) throw new Error(`relay ${label}: no start or poll command in its prompt`)
+    if (!want) this.problem(`relay ${label}: its prompt gives no digest for the start to print`)
     if (/run\.sh tail /.test(prompt)) this.problem(`relay ${label}: its prompt still asks for a read`)
-    const record = { label, start, poll, polls: [], whole: [] }
+    const record = { label, start, poll, polls: [], whole: [], starts: [] }
     this.relays.push(record)
-    const started = await this.tool(start)
+    const at = start.lastIndexOf("'")
+    let started = await this.tool(typo ? `${start.slice(0, at)} ${start.slice(at)}` : start)
+    record.starts.push(started.text)
+    for (let again = 0; again < 2 && want && (started.text.match(/^digest ([0-9a-f]{16})$/m) || [])[1] !== want; again++) {
+      started = await this.tool(start)
+      record.starts.push(started.text)
+    }
     record.started = started
     if (started.whole > CUT) this.problem(`relay ${label}: start printed ${started.whole} characters`)
     let result = null
@@ -231,6 +248,19 @@ class World {
       else if (want.model !== opts.model || want.effort !== opts.effort) {
         this.problem(`${script} ${label}: runs on ${opts.model}/${opts.effort}, not ${want.model}/${want.effort}`)
       }
+      // A replay of an earlier run, as the runtime resumes one: each call, in order, whose script, label and prompt are
+      // those the earlier run made gets that run's answer, until the first that differs or the replay's end (upto, where
+      // the earlier run broke off); every call from there on runs live.
+      if (this.replay && !this.replay.diverged) {
+        const i = this.replay.i++
+        const c = this.replay.tape[i]
+        if (i < this.replay.upto && c && c.script === script && c.label === label && c.prompt === prompt) {
+          this.calls[this.calls.length - 1].replayed = true
+          this.tape.push(c)
+          return c.value === null ? null : JSON.parse(JSON.stringify(c.value))
+        }
+        this.replay.diverged = { at: i, label, was: c ? c.label : null, samePrompt: !!c && c.prompt === prompt }
+      }
       const before = this.pick(this.scenario.before, label)
       if (before) await this.answer(before, label, prompt, n)
       let v
@@ -241,7 +271,13 @@ class World {
         const k = (this.counts[`relay:${run}`] = (this.counts[`relay:${run}`] || 0) + 1) - 1
         const hook = this.pick(this.scenario.relay, run)
         const pickHook = Array.isArray(hook) ? hook[Math.min(k, hook.length - 1)] : hook
-        v = pickHook === 'dead' ? null : await this.relay(prompt, label)
+        // 'lost' stands for a relay that started the run and gave nothing back: the run goes on, unsettled.
+        const typos = this.scenario.typo && this.scenario.typo[run]
+        if (pickHook === 'lost') {
+          const start = (prompt.match(/^(timeout -k \S+ \S+ \S*run\.sh start .*)$/m) || [])[1]
+          this.relays.push({ label, start, polls: [], lost: true, started: await this.tool(start) })
+        }
+        v = pickHook === 'dead' || pickHook === 'lost' ? null : await this.relay(prompt, label, typos !== undefined && [].concat(typos).includes(k))
         if (typeof pickHook === 'function') v = await pickHook(this, prompt, k, v)
         const slips = this.scenario.slip && this.scenario.slip[run]
         if (v && slips !== undefined && [].concat(slips).includes(k)) v = this.slip(v)
@@ -254,12 +290,18 @@ class World {
         const errs = validate(opts.schema, v)
         if (errs.length) throw new Error(`${script} ${label}: the answer does not fit its schema: ${errs.slice(0, 5).join('; ')}`)
       }
+      this.tape.push({ script, label, prompt, value: v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)) })
       return v ?? null
     }
   }
 
   async run(script, args, risk = () => this.scenario.risk || 'medium', nested = false, file = path.join(this.repo, config.workflowDir, config.scripts[script])) {
     this.loaded = [...(this.loaded || []), file]
+    // A top-level run starts a new tape, and counts each label's calls afresh.
+    if (!nested) {
+      this.tape = []
+      this.counts = {}
+    }
     const src = fs.readFileSync(file, 'utf8').replace(/^export const meta = /m, 'const meta = ')
     const fn = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', 'workflow', 'Date', 'Math', src)
     const parallel = async (thunks) => Promise.all(thunks.map((t) => Promise.resolve().then(t).catch(() => null)))
@@ -287,23 +329,28 @@ class World {
     return fn(this.agentFor(script, risk), parallel, pipeline, () => {}, () => {}, args, budget, workflow, FakeDate, FakeMath)
   }
 
-  // feat's args for one epic of the throwaway checkout.
+  // feat's args for one epic of the throwaway checkout, as the skill gives them: the run's copy of the loop's config.
   featArgs(epic = {}) {
     const id = epic.id || 'E01'
+    const runDir = path.join(this.repo, this.cfg.runDir(id))
     return {
       checkout: this.repo,
-      runDir: path.join(this.repo, config.runDir(id)),
+      runDir,
       story: path.join(this.repo, 'docs/story.md'),
-      epic: { id, title: 'the epic under test', size: 'S', done_when: `\`${config.test([config.tests[0]])}\` passes`, files: [config.code, ...config.tests], ...epic },
+      epic: { id, title: 'the epic under test', size: 'S', done_when: `\`${this.cfg.test([config.tests[0]])}\` passes`, files: [config.code, ...config.tests], ...epic },
       criteria: [{ label: 'AC1', tag: 'test', text: 'the answer is right' }],
-      reviewScript: path.join(this.repo, config.workflowDir, config.scripts.review),
-      configScript: path.join(this.repo, config.workflowDir, this.scenario.configFile || 'config.js'),
+      configScript: path.join(runDir, 'loop', 'config.js'),
     }
   }
+  // feat as the skill launches it: the loop copied into the run directory first (the checkout's bin/freeze.sh, from the
+  // checkout), then the copy's feat.js, the first time and on a resume alike.
   async feat(epic) {
     const args = this.featArgs(epic)
     fs.mkdirSync(args.runDir, { recursive: true })
-    return this.run('feat', args)
+    const froze = await bash(`${config.workflowDir}/bin/freeze.sh ${path.relative(this.repo, path.join(args.runDir, 'loop'))}`, this.repo, this.env)
+    if (froze.code !== 0) throw new Error(`freeze.sh: ${froze.err}`)
+    this.froze = froze.out.trim()
+    return this.run('feat', args, undefined, false, path.join(args.runDir, 'loop', config.scripts.feat))
   }
 }
 
@@ -322,10 +369,10 @@ const triage = (w, over = {}) =>
     risk: w.scenario.risk || 'medium',
     triggers: [],
     risk_evidence: 'small',
-    done_check: { holds: true, why: 'the test proves it', commands: [config.test([config.tests[0]])] },
+    done_check: { holds: true, why: 'the test proves it', commands: [w.cfg.test([config.tests[0]])] },
     ...over,
   })
-const author = (w, tests = config.tests, commands = [config.test(tests)], body = () => config.redTest) => {
+const author = (w, tests = config.tests, commands = [w.cfg.test(tests)], body = () => config.redTest) => {
   for (const t of tests.filter((t) => !t.includes('{'))) w.write(t.split('::')[0], `${body(t)}// ${w.name}\n`)
   return w.stamped({ tests, commands, criteria: [{ criterion: 'AC1', proven_by: tests[0] }], not_tested: [], stand_ins: [] })
 }
@@ -362,7 +409,7 @@ const stale = (w) => {
       else walk(path.join(d, e.name))
     }
   }
-  if (fs.existsSync(path.join(w.repo, 'tmp'))) walk(path.join(w.repo, 'tmp'))
+  for (const root of w.cfg.project.ignore) if (fs.existsSync(path.join(w.repo, root))) walk(path.join(w.repo, root))
   return found
 }
 const everyStepTimed = (result) => {
@@ -396,6 +443,42 @@ const upheld = {
   'narrow-build-1-1': (w) => author(w, config.tests, [config.test(config.tests)], (t) => (t === config.tests[0] ? `${config.redTest}// narrowed\n` : config.redTest)),
 }
 
+// The retro's reads, answered from the throwaway checkout as their agents would: the list and the states run their
+// commands, each reader copies its report's fields, and the guardrails' writer writes nothing.
+const retroAnswers = {
+  list: async (wd, prompt) => {
+    const cmd = prompt.match(/`(timeout [^`]*reports\.sh[^`]*)`/)[1]
+    const r = await bash(cmd, wd.repo, wd.env)
+    return { paths: r.out.split('\n').filter(Boolean) }
+  },
+  '/^state-/': async (wd, prompt) => {
+    const cmd = prompt.match(/`(timeout [^`]*state\.sh[^`]*)`/)[1]
+    const r = await bash(cmd, wd.repo, wd.env)
+    return { exit: r.code, lines: r.out.split('\n').filter(Boolean) }
+  },
+  guardrails: (wd) => wd.stamped({ written: [], skipped: [] }),
+  '/^read:/': (wd, prompt) => {
+    const file = prompt.match(/^Read (\S+) with the Read tool/)[1]
+    const rep = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const size = rep.size || {}
+    return {
+      epic: rep.epic,
+      status: rep.status,
+      declared: size.declared || null,
+      triage: size.triage || (rep.triage ? rep.triage.size : null),
+      built: size.built || null,
+      risk: size.risk || (rep.triage ? rep.triage.risk : null),
+      actual: size.actual || null,
+      attempts: rep.attempts ?? null,
+      usage: rep.usage || null,
+      loop: rep.loop ? { counts: rep.loop.counts, minutes: rep.loop.minutes, minutesByKind: rep.loop.minutesByKind || {} } : null,
+      causes: (rep.causes || []).map((c) => ({ kind: c.kind, step: c.step, lens: c.lens || null, what: c.what, cause: c.cause, evidence: c.evidence, start: c.start, end: c.end })),
+      timing: (rep.timing || []).map((t) => ({ step: t.step, phase: t.phase, model: t.model || null, effort: t.effort || null, start: t.start, end: t.end, verdict: t.verdict || null, load: t.load || null })),
+      findings: (rep.reviews || []).flatMap((rv, i) => (rv.findings || []).map((f) => ({ review: i + 1, lens: f.lens, kept: f.kept, severity: f.severity }))),
+    }
+  },
+}
+
 const scenarios = {
   // The model and the effort of every role, in the workflows' tables, are the ones config gives.
   roles: {
@@ -410,13 +493,19 @@ const scenarios = {
     },
   },
 
-  // The dev script's stand-in takes only the arguments the real one takes, so no scenario passes on a command the
-  // real one would refuse.
+  // The dev script's stand-in refuses exactly the argument lists the real one refuses: each list goes to the real dev
+  // command of this checkout (in its dev shell already, with no cargo on the PATH, so a list it takes fails at its first
+  // build step instead of building: any exit but 2) and to the stand-in.
   'dev-args': {
     async test(w) {
-      for (const [cmd, code] of config.devArgs) {
-        const r = await bash(cmd, w.repo, w.env)
-        eq(r.code, code, `${cmd} exits`)
+      const real = path.join(checkout, config.project.dev)
+      ok(fs.existsSync(real), `the real dev command is at ${real}`)
+      const noCargo = (process.env.PATH || '').split(':').filter((d) => d && !fs.existsSync(path.join(d, 'cargo'))).join(':')
+      const env = { ...w.env, PINAX_DEV_SHELL: '1', PATH: noCargo }
+      for (const a of config.devArgs) {
+        const r = await bash(`${real} ${a}`, checkout, env)
+        const f = await bash(`${config.project.dev} ${a}`, w.repo, { ...w.env, ...HANG })
+        eq(f.code === 2, r.code === 2, `'${a}': the stand-in refuses it as the real one does (real exit ${r.code}, stand-in ${f.code})`)
       }
     },
   },
@@ -456,8 +545,13 @@ const scenarios = {
       ok(w.calls.find((c) => c.label === 'triage').prompt.includes(config.sizeRule), "the triage's prompt gives the size rules word for word")
       ok(w.relays.some((x) => x.label === 'check-build-1' && watchedCheck(x)), "feat's full check ran watched")
       ok(r.reviews[0].checks.reused || w.relays.some((x) => x.label === 'checks' && watchedCheck(x)), "review's full check ran watched, or was reused")
-      ok(w.loaded.some((f) => f.includes(`${config.runDir('E01')}/loop/`)), 'review ran from the loop copy')
+      ok(w.loaded.some((f) => f.includes(`${w.cfg.runDir('E01')}/loop/`)), 'review ran from the loop copy')
       eq(stale(w), [], 'no folder moved aside')
+      const own = w.calls.filter((c) => c.script === 'feat' && !c.relay && c.label !== 'causes')
+      ok(own.every((c) => c.prompt.includes(`Your working directory is ${w.repo}`)), "each agent's prompt names its working directory")
+      ok(w.calls.filter((c) => c.relay).every((c) => c.prompt.includes(`Your working directory is ${w.repo}`)), "each relay's prompt names its working directory")
+      ok(!w.calls.some((c) => /timeout 30m/.test(c.prompt)), 'no prompt runs a command for 30 minutes')
+      ok(w.calls.find((c) => c.label === 'build-1').prompt.includes('timeout -k 10s 9m'), "the implementer's tests and checks run under 9 minutes")
       w.result = r
     },
   },
@@ -609,26 +703,50 @@ const scenarios = {
     },
   },
 
-  // 7. Resume: a run whose test author ran fresh (new answers, the same paths) gets fresh runs for the red run, the
-  // freeze and the comparisons, never the earlier tree's results; the loop's copy, made before any answer, is kept.
-  'resume-fresh': {
-    answers: {
-      triage: (w) => ({ ...triage(w), start: '2026-12-12T09:00:00Z', end: '2026-12-12T09:00:01Z' }),
-      'test-author-1': (w) => (w.phase === 2 ? author(w, config.tests, [config.test(config.tests)], () => config.passingTest) : author(w)),
-    },
+  // 7. Resume, as the runtime does it: the first run's calls replayed from its cache up to where it broke off, every
+  // call after live. One that broke off while its check ran replays everything before it (the same args, the same
+  // prompts, though the checkout's own feat.js and config.js changed in between: the run uses its copy), and the check's
+  // relay finds its run already there: nothing starts again, nothing is moved aside.
+  resume: {
     async test(w) {
       const first = await w.feat()
-      eq(first.status, 'done', 'status of the first run')
-      const reds = w.runDirs('red-test-author-1')
-      git(w.repo, 'checkout', '-q', '--', '.')
-      git(w.repo, 'clean', '-fdq')
-      w.phase = 2
+      status(first, 'done')
+      const tape = w.tape
+      const k = tape.findIndex((c) => c.label === 'check-build-1')
+      ok(k > 0, 'the first run relayed its check')
+      w.write(`${config.workflowDir}/${config.scripts.feat}`, `// a later build changed this\n${w.read(`${config.workflowDir}/${config.scripts.feat}`)}`)
+      w.write(`${config.workflowDir}/config.js`, w.read(`${config.workflowDir}/config.js`).replace('"check": "scripts/dev check"', '"check": "scripts/dev check --nix"'))
+      const relays = w.relays.length
+      w.replay = { tape, upto: k, i: 0 }
       const second = await w.feat()
-      eq(second.status, 'done', 'status of the resumed run')
-      eq(w.runDirs('red-test-author-1').length, reds.length + 1, 'the red run ran fresh')
+      status(second, 'done')
+      eq(w.froze, `kept ${w.cfg.runDir('E01')}/loop`, "the skill's freeze kept the run's copy")
+      eq(w.replay.diverged && w.replay.diverged.at, k, `every call before the break came from the cache: ${JSON.stringify(w.replay.diverged)}`)
+      const check = w.relays.slice(relays).find((x) => x.label === 'check-build-1')
+      ok(check && /already started/.test(check.started.text), "the check's relay found its run there and started nothing")
+      eq(stale(w), [], 'no folder moved aside')
+    },
+  },
+
+  // A resume whose test author ran fresh (it broke off before the author answered; the new tests pass) gets fresh runs
+  // for the red run and the freeze, never the earlier tree's results.
+  'resume-fresh': {
+    answers: { 'test-author-1': (w) => (w.phase === 2 ? author(w, config.tests, [config.test(config.tests)], () => config.passingTest) : author(w)) },
+    async test(w) {
+      const first = await w.feat()
+      status(first, 'done')
+      const tape = w.tape
+      git(w.repo, 'checkout', '-q', '--', '.')
+      git(w.repo, 'clean', '-fdq', '-e', 'tmp/')
+      w.phase = 2
+      w.replay = { tape, upto: tape.findIndex((c) => c.label === 'test-author-1'), i: 0 }
+      const second = await w.feat()
+      status(second, 'done')
+      eq(w.replay.diverged.label, 'test-author-1', 'the replay ran live from the test author on')
+      eq(w.runDirs('red-test-author-1').length, 2, 'the red run ran fresh')
       eq(w.runDirs('freeze-tests').length, 2, 'the freeze ran fresh')
-      eq(w.runDirs('loop').length, 1, "the loop's copy was kept")
       ok(w.labels().includes('test-author-2'), 'the fresh tests, not red, went back to the author')
+      eq(stale(w), [], 'no folder moved aside')
     },
   },
 
@@ -641,7 +759,7 @@ const scenarios = {
       w.write(config.code, config.otherCode)
       w.write('newdir/one.txt', 'one\n')
       w.write('newdir/two.txt', 'two\n')
-      const runDir = path.join(w.repo, config.reviewDir('test'))
+      const runDir = path.join(w.repo, w.cfg.reviewDir('test'))
       const r = await w.run('review', { checkout: w.repo, runDir, size: 'S', risk: { level: 'low' }, target: 'local', configScript: path.join(w.repo, config.workflowDir, 'config.js') })
       ok(r.assessment !== 'nothing to review', 'the change was reviewed')
       eq(r.files, 3, 'the changed files')
@@ -653,13 +771,23 @@ const scenarios = {
       const patch = fs.readFileSync(path.join(runDir, 'diff.patch'), 'utf8')
       for (const p of [config.code, 'newdir/one.txt', 'newdir/two.txt']) ok(listed.includes(p) && patch.includes(`+++ b/${p}`), `${p} is listed and in the patch`)
       everyStepTimed(r)
-      let threw = null
-      try {
-        await w.run('review', { checkout: w.repo, runDir: path.join(w.repo, config.reviewDir('bad')), size: 'S', risk: { level: 'low' }, target: 'nope...nada', configScript: path.join(w.repo, config.workflowDir, 'config.js') })
-      } catch (e) {
-        threw = String(e)
+      const bad = await w.run('review', { checkout: w.repo, runDir: path.join(w.repo, w.cfg.reviewDir('bad')), size: 'S', risk: { level: 'low' }, target: 'nope...nada', configScript: path.join(w.repo, config.workflowDir, 'config.js') })
+      ok(bad.error && /diff command failed/.test(bad.error), `a failed diff is returned as an error: ${bad.error}`)
+      ok(bad.loop && bad.loop.faults.some((f) => f.kind === 'workflow-error'), 'with its loop faults')
+    },
+  },
+
+  // Review alone of a committed range written with ~ or ^ (the skill resolves ranges to commit ids, but either is taken).
+  'review-range': {
+    risk: 'low',
+    async test(w) {
+      w.write(config.code, config.otherCode)
+      git(w.repo, 'commit', '-qam', 'a change')
+      for (const target of ['HEAD~1...HEAD', 'HEAD^...HEAD']) {
+        const r = await w.run('review', { checkout: w.repo, runDir: path.join(w.repo, w.cfg.reviewDir(target.includes('~') ? 'tilde' : 'caret')), size: 'XS', risk: { level: 'low' }, target, configScript: path.join(w.repo, config.workflowDir, 'config.js') })
+        ok(!r.error, `${target}: ${r.error}`)
+        eq(r.files, 1, `${target}: the changed files`)
       }
-      ok(threw && /diff command failed/.test(threw), `a failed diff throws: ${threw}`)
     },
   },
 
@@ -673,42 +801,10 @@ const scenarios = {
       const two = new World('retro-blocked', scenarios.blocked)
       two.make()
       const blockedResult = await two.feat()
-      const loopOf = (counts) => ({ faults: [], counts, minutes: 2, agents: 1, tokens: null, relays: [], summary: 'x' })
-      w.write(`${config.runDir('E01')}/result.json`, JSON.stringify({ ...one.result, usage: { subagent_tokens: 120000, agents: 9, tool_uses: 80, duration_ms: 600000 }, loop: loopOf({ hung: 1, 'rejected-relay': 1 }) }))
-      w.write(`${config.runDir('E02')}/result.json`, JSON.stringify({ ...blockedResult, epic: 'E02', usage: null, loop: loopOf({ hung: 2 }) }))
-      w.scenario.answers = {
-        list: async (wd, prompt) => {
-          const cmd = prompt.match(/`(timeout [^`]*reports\.sh[^`]*)`/)[1]
-          const r = await bash(cmd, wd.repo, wd.env)
-          return { paths: r.out.split('\n').filter(Boolean) }
-        },
-        '/^state-/': async (wd, prompt) => {
-          const cmd = prompt.match(/`(timeout [^`]*state\.sh)`/)[1]
-          const r = await bash(cmd, wd.repo, wd.env)
-          return { exit: r.code, lines: r.out.split('\n').filter(Boolean) }
-        },
-        guardrails: (wd) => wd.stamped({ written: [], skipped: [] }),
-        '/^read:/': (wd, prompt) => {
-          const file = prompt.match(/^Read (\S+) with the Read tool/)[1]
-          const rep = JSON.parse(fs.readFileSync(file, 'utf8'))
-          const size = rep.size || {}
-          return {
-            epic: rep.epic,
-            status: rep.status,
-            declared: size.declared || null,
-            triage: size.triage || (rep.triage ? rep.triage.size : null),
-            built: size.built || null,
-            risk: size.risk || (rep.triage ? rep.triage.risk : null),
-            actual: size.actual || null,
-            attempts: rep.attempts ?? null,
-            usage: rep.usage || null,
-            loop: rep.loop ? { counts: rep.loop.counts, minutes: rep.loop.minutes } : null,
-            causes: (rep.causes || []).map((c) => ({ kind: c.kind, step: c.step, lens: c.lens || null, what: c.what, cause: c.cause, evidence: c.evidence, start: c.start, end: c.end })),
-            timing: (rep.timing || []).map((t) => ({ step: t.step, phase: t.phase, model: t.model || null, effort: t.effort || null, start: t.start, end: t.end, verdict: t.verdict || null, load: t.load || null })),
-            findings: (rep.reviews || []).flatMap((rv, i) => (rv.findings || []).map((f) => ({ review: i + 1, lens: f.lens, kept: f.kept, severity: f.severity }))),
-          }
-        },
-      }
+      const loopOf = (counts) => ({ faults: [], counts, minutes: 2, minutesByKind: Object.fromEntries(Object.keys(counts).map((k) => [k, 1])), agents: 1, tokens: null, relays: [], summary: 'x' })
+      w.write(`${w.cfg.runDir('E01')}/result.json`, JSON.stringify({ ...one.result, usage: { subagent_tokens: 120000, agents: 9, tool_uses: 80, duration_ms: 600000 }, loop: loopOf({ hung: 1, 'rejected-relay': 1 }) }))
+      w.write(`${w.cfg.runDir('E02')}/result.json`, JSON.stringify({ ...blockedResult, epic: 'E02', usage: null, loop: loopOf({ hung: 2 }) }))
+      w.scenario.answers = retroAnswers
       const r = await w.run('retro', { checkout: w.repo, configScript: path.join(w.repo, config.workflowDir, 'config.js') })
       eq(r.runs.length, 2, 'the runs read')
       ok(r.timing && r.timing.phasesByModel, "the retro's timing gives each phase by model")
@@ -716,9 +812,9 @@ const scenarios = {
       ok(r.tokens.unknown.includes('E02'), 'a run with no usage is listed as unknown')
       ok(r.tokens.byPhase && Object.keys(r.tokens.byPhase).length, 'tokens per phase')
       eq(r.loop.epic, ['the loop fault hung'], 'a loop fault kind in two runs is proposed; one in one run is not')
+      eq(r.loop.kinds.hung.minutes, 2, "a kind's minutes are its own, not each run's total")
     },
   },
-
   // 10. A relay whose poll was not final, and one that died: another relay polls the same folder, nothing costs an
   // attempt or runs twice.
   'relay-not-final': {
@@ -851,9 +947,9 @@ const scenarios = {
       const r = await w.feat()
       status(r, 'escalate')
       eq(lastCause(r).cause, 'environment', 'the cause')
-      ok(!fs.existsSync(path.join(w.repo, config.runDir('E01'), 'review-1-checks')), 'feat ran no checks of its own')
+      ok(!fs.existsSync(path.join(w.repo, w.cfg.runDir('E01'), 'review-1-checks')), 'feat ran no checks of its own')
       ok(!w.labels().some((l) => /^fix-/.test(l)), 'no fix round')
-      eq(w.runDirs('checks(-rerun)?', path.join(w.repo, config.runDir('E01'), 'review-1', 'runs')).length, 2, 'two full checks')
+      eq(w.runDirs('checks(-rerun)?', path.join(w.repo, w.cfg.runDir('E01'), 'review-1', 'runs')).length, 2, 'two full checks')
     },
   },
 
@@ -894,17 +990,24 @@ const scenarios = {
     },
   },
 
-  // A review whose checks gave no result runs its checks alone again (never its lenses, never a fix round); its next
-  // run stops the unsettled one first.
+  // A review whose full check was lost (its relay started it and gave nothing back; the next two gave nothing) runs its
+  // checks alone again, never its lenses nor a fix round; the lost check, still going, is stopped before the checks-only
+  // review starts its own: two full checks in the review at most, never two at once.
   'review-null-checks': {
-    relay: { 'tree-hash': ['dead', 'dead', 'dead', (w, p, n, v) => v], checks: 'dead' },
+    relay: { 'tree-hash': 'dead', checks: ['lost', 'dead', 'dead', (w, p, n, v) => v] },
+    before: { 'lens:correctness': (w) => w.mode('check', 'slow') },
     async test(w) {
       const r = await w.feat()
       status(r, 'done')
       ok(!w.labels().some((l) => /^fix-/.test(l)), 'no fix round')
       eq(w.labels().filter((l) => l === 'lens:correctness').length, 1, 'the lenses ran once')
-      ok(fs.existsSync(path.join(w.repo, config.runDir('E01'), 'review-1-checks')), 'the checks ran again alone')
-      ok(w.calls.find((c) => c.label === 'checks').prompt.includes('run.sh stop '), "review's next run stops the unsettled one first")
+      const lost = w.runDir('checks', path.join(w.repo, w.cfg.runDir('E01'), 'review-1', 'runs'))
+      ok(lost, 'the lost check ran in review 1')
+      const again = w.relays.filter((x) => x.label === 'checks' && !x.lost).pop()
+      ok(again && again.start.includes(`run.sh stop ${lost}`), "the checks-only review's check stops review 1's lost one first")
+      ok(!fs.existsSync(path.join(lost, 'done')), 'the lost check was stopped, not left to finish')
+      const full = ['review-1', 'review-1-checks'].flatMap((d) => w.runDirs('checks', path.join(w.repo, w.cfg.runDir('E01'), d, 'runs')))
+      eq(full.length, 2, 'two full checks in the review')
     },
   },
 
@@ -930,15 +1033,32 @@ const scenarios = {
     },
   },
 
-  // The done check reuses the last passing full check while the tree is unchanged, and runs every other form.
+  // The done check reuses the last passing full check while the tree is unchanged, and runs every other form: here the
+  // nix check, whose client is silent and idle while its work runs outside the run's tree (as nix-daemon's builders do):
+  // the project's CPU source counts that work, so it is never called hung. The implementer is told to pass it too.
   'done-reuse': {
+    env: HANG,
     answers: { triage: (w) => triage(w, { done_check: { holds: true, why: 'w', commands: [config.check, ...config.extraChecks] } }) },
+    before: { triage: (w) => w.mode('nix', 'daemon') },
     async test(w) {
       const r = await w.feat({ done_when: `${[config.check, ...config.extraChecks].map((c) => `\`${c}\``).join(' and ')} pass` })
       status(r, 'done')
       ok(r.doneCheck[0].reused === true, 'the full check was reused')
       eq(r.doneCheck.length, 1 + config.extraChecks.length, 'every done check command reported')
-      ok(r.doneCheck.slice(1).every((x) => x.verdict === 'done' && x.exit === 0), 'the other forms ran and passed')
+      ok(r.doneCheck.slice(1).every((x) => x.verdict === 'done' && x.exit === 0), `the other forms ran and passed: ${JSON.stringify(r.doneCheck.slice(1))}`)
+      ok(w.calls.find((x) => x.label === 'build-1').prompt.includes(`Work until ${[config.check, ...config.extraChecks].map((c) => `\`${c}\``).join(', ')} pass`), "the implementer is told to pass the done check's commands")
+    },
+  },
+
+  // A done check that names a form the triage's commands leave out stops the build before anything is built: plain
+  // check never stands in for check --nix.
+  'done-forms': {
+    answers: { triage: (w) => triage(w, { done_check: { holds: true, why: 'w', commands: [config.check] } }) },
+    async test(w) {
+      const r = await w.feat({ done_when: `\`${config.extraChecks[0]}\` passes` })
+      status(r, 'escalate')
+      ok(/leave out/.test(r.why), `the why: ${r.why}`)
+      ok(!w.labels().includes('test-author-1'), 'nothing was built')
     },
   },
 
@@ -962,6 +1082,19 @@ const scenarios = {
       ok(r.objections[0].narrowed, 'the narrowed tests are in the report')
       ok(w.labels().includes('red-narrow-build-1-1'), 'the narrowed tests ran red')
       ok(!r.leftovers || !r.leftovers.length, 'the copy of the code was removed')
+      ok(/-red-narrow-build-1-1-[0-9a-f]{8} /.test(relayOf(w, 'red-narrow-build-1-1')[0].start), "the copy's path carries the resume key")
+    },
+  },
+
+  // The copy of the code before the build can be made again at the same path (a start that died, a resume).
+  'base-twice': {
+    async test(w) {
+      const dir = path.join(w.dir, 'copy')
+      for (const n of [1, 2]) {
+        const r = await bash(`${config.workflowDir}/bin/base.sh ${dir} ${config.tests[0]}`, w.repo, w.env)
+        eq(r.code, 0, `base.sh ${n}: ${r.err}`)
+      }
+      ok(fs.existsSync(path.join(dir, config.tests[0])), 'the copy holds the test')
     },
   },
 
@@ -1026,16 +1159,17 @@ const scenarios = {
       w.env.LOOP_RUN_DIE_ONCE = path.join(w.dir, 'died')
       const r = await w.feat()
       status(r, 'done')
-      ok(w.labels().includes('loop-relay-2'), 'another relay started the run again')
+      ok(w.labels().includes('red-test-author-1-relay-2'), 'another relay started the run again')
       eq(stale(w).length, 1, 'the dead start was moved aside')
     },
   },
 
-  // A run that edits the loop's own files mid-run does not load them: feat and review run from the run's copy.
+  // A run that edits the loop's own files mid-run (feat.js, review.js, config.js, run.sh) does not load them: feat,
+  // its config and review run from the run's copy. Launched from the checkout instead, feat stops at once.
   'frozen-loop': {
     answers: {
       'build-1': (w) => {
-        w.write(`${config.workflowDir}/${config.scripts.review}`, "throw new Error('review.js edited mid-run')\n")
+        for (const f of [config.scripts.feat, config.scripts.review, 'config.js']) w.write(`${config.workflowDir}/${f}`, `throw new Error('${f} edited mid-run')\n`)
         w.write(`${config.workflowDir}/run.sh`, '#!/usr/bin/env bash\nexit 3\n', 0o755)
         return builds(w)
       },
@@ -1043,22 +1177,108 @@ const scenarios = {
     async test(w) {
       const r = await w.feat()
       status(r, 'done')
-      ok(w.loaded.some((f) => f.includes('/loop/')), 'review ran from the copy')
+      ok(w.loaded.some((f) => f.includes(`${w.cfg.runDir('E01')}/loop/${config.scripts.review}`)), 'review ran from the copy')
+      const other = new World('frozen-loop-checkout', {})
+      other.make()
+      const args = other.featArgs()
+      fs.mkdirSync(args.runDir, { recursive: true })
+      const own = await other.run('feat', { ...args, configScript: path.join(other.repo, config.workflowDir, 'config.js') })
+      status(own, 'escalate')
+      eq(lastCause(own).cause, 'workflow', 'launched from the checkout, the cause')
+      ok(!other.calls.some((c) => c.label === 'triage'), 'nothing ran')
     },
   },
 
-  // Another project's config (a pytest-like red rule, a CPU source of its own) runs the same core: red by its rule, and
-  // a silent check whose CPU source moves is not hung.
+  // Another project's config runs the same core: its dev command at another path, red by its pytest-like rule, a silent
+  // check whose CPU source (not its process tree) moves is not hung, its run directories and scratch under build/ (no
+  // tmp/ anywhere), the size by its measure rules, and a retro over its reports that writes its decision records in
+  // adr/ (three-level reports directory, read by their own names).
   'alt-config': {
-    configFile: 'config.alt.js',
+    project: config.altProject,
     env: { ...HANG, ...config.altEnv },
-    before: { 'build-1': (w) => w.mode('check', 'sleep8') },
+    before: { 'build-1': (w) => w.mode('check', 'ticking') },
     async test(w) {
-      w.write(`${config.workflowDir}/config.alt.js`, `export const meta = { name: 'alt:config', description: 'another project' }\nreturn ${JSON.stringify(config.altProject)}\n`)
       const r = await w.feat()
       status(r, 'done')
       eq(relayOf(w, 'red-test-author-1')[0].result.runs.map((x) => x[6]), ['red', 'red'], 'red by the pytest-like rule')
+      ok(relayOf(w, 'red-test-author-1')[0].start.includes(`'${config.altProject.dev} test `), 'the tests run through its dev command')
       eq(r.checkRuns[0].verdict, 'done', 'the silent check, its CPU source moving, is not hung')
+      ok(fs.existsSync(path.join(w.repo, w.cfg.runDir('E01'), 'runs')), 'the runs are under its reports directory')
+      ok(!fs.existsSync(path.join(w.repo, 'tmp')), 'nothing under tmp/')
+      eq(r.size.actual && [r.size.actual.code.files, r.size.actual.tests.files], [0, 2], `the measure counts by its rules, build/ aside: ${JSON.stringify(r.size.actual)}`)
+      ok(r.reviews[0].checks.reused, 'the tree hash leaves build/ out: review reused the passing check')
+      eq(r.reviews[0].files, 3, 'the review diff leaves build/ out (the code and the two tests)')
+      // The retro over two of its reports, one fault kind in both.
+      const loopOf = (counts) => ({ faults: [], counts, minutes: 1, minutesByKind: { hung: 1 }, agents: 1, tokens: null, relays: [], summary: 'x' })
+      w.write(`${w.cfg.runDir('E01')}/result.json`, JSON.stringify({ ...r, loop: loopOf({ hung: 1 }) }))
+      w.write(`${w.cfg.runDir('E02')}/result.json`, JSON.stringify({ ...r, epic: 'E02', loop: loopOf({ hung: 1 }) }))
+      w.scenario.answers = { ...retroAnswers, guardrails: (wd) => {
+        wd.write('adr/d-001-loop-hung.md', '---\nstatus: proposed\n---\n# Loop: hung\n')
+        return wd.stamped({ written: [{ path: 'adr/d-001-loop-hung.md', title: 'Loop: hung', about: 'the loop fault hung' }], skipped: [] })
+      } }
+      const t = await w.run('retro', { checkout: w.repo, configScript: path.join(w.repo, config.workflowDir, 'config.js') })
+      eq(t.runs.length, 2, 'the retro read its two reports')
+      eq(w.calls.filter((c) => /^read:/.test(c.label)).map((c) => c.label).sort(), ['read:feat-E01-test', 'read:feat-E02-test'], 'each reader named after its report')
+      eq(t.strays, [], 'its decision record in adr/ is no stray')
+    },
+  },
+
+  // Its teardown runs after a hung run is stopped.
+  'alt-on-stop': {
+    project: config.altProject,
+    env: { ...HANG, ...config.altEnv },
+    before: { 'build-1': (w) => w.mode('check', 'hang-once') },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      ok(w.labels().includes('check-build-1-rerun'), 'the hung check ran again')
+      const log = path.join(w.repo, '.git', 'fake', 'on-stop.log')
+      ok(fs.existsSync(log) && /^stopped \//m.test(fs.readFileSync(log, 'utf8')), 'the teardown ran, given the stopped run')
+    },
+  },
+
+  // A relay that types the start wrong sees the digest differ at once and types it again: the wrong run is stopped and
+  // moved aside before its end, never polled to it.
+  typo: {
+    typo: { 'check-build-1': 0 },
+    before: { 'build-1': (w) => w.mode('check', 'slow') },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      const x = relayOf(w, 'check-build-1')[0]
+      eq(x.starts.length, 2, 'the relay started twice')
+      const moved = stale(w)
+      eq(moved.length, 1, 'the wrong run was moved aside')
+      ok(!fs.existsSync(path.join(moved[0], 'done')), 'and stopped before its end')
+      eq(r.loop.counts['stale-folder'], 1, 'a loop fault')
+      ok(!w.labels().includes('check-build-1-relay-2'), 'no other relay was needed')
+    },
+  },
+
+  // A start of another list never overtakes a driver between its check of the directory and its pid: the new list's run
+  // is the only one in the new directory, the old one stopped and moved aside.
+  'start-race': {
+    async test(w) {
+      const run = `${config.workflowDir}/run.sh`
+      const dir = 'tmp/race'
+      await bash(`${run} start ${dir} -- --fact last 'echo A'`, w.repo, { ...w.env, LOOP_RUN_PID_DELAY: '3', LOOP_RUN_START_WAIT: '5' })
+      const b = await bash(`${run} start ${dir} -- --fact last 'echo B'`, w.repo, w.env)
+      eq(b.code, 0, `the second start: ${b.err}`)
+      await new Promise((resolve) => setTimeout(resolve, 4000))
+      const polled = JSON.parse((await bash(`${run} poll ${dir}`, w.repo, w.env)).out)
+      eq(polled.runs.map((x) => x[6]), ['B'], "the new directory holds the new list's run alone")
+    },
+  },
+
+  // A review that fails part-way (its diff's relays all died) returns its error with its loop faults: they are in the
+  // build's loop section.
+  'review-error-faults': {
+    relay: { diff: 'dead' },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'escalate')
+      ok(r.loop.faults.some((f) => f.kind === 'runner-stop' && /^review-1:/.test(f.step)), `the review's lost run is a loop fault: ${JSON.stringify(r.loop.counts)}`)
+      ok(r.loop.faults.some((f) => f.kind === 'workflow-error' && /^review-1:/.test(f.step)), "and the review's error")
     },
   },
 }

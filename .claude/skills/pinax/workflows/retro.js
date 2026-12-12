@@ -76,9 +76,10 @@ const REPORT_PATH = new RegExp(`^${CONFIG.reports.replace(/[.*+?^${}()|[\]\\]/g,
 // differs from HEAD or is untracked (tmp/ aside) with its sha256, or `deleted` for one that is gone. A path whose line
 // changed between the two, other than a new decision record, is a stray the writer was told not to touch; a moved HEAD
 // is a commit it was told not to make. Taken by the workflow, not from the writer's own report.
-const STATE = `${LOOP}/bin/state.sh`
+const STATE = `${LOOP}/bin/state.sh${CONFIG.ignore.map((p) => ` ${p}`).join('')}`
 // A new decision record: the only file the guardrails' writer may add.
-const RECORD = /^docs\/design\/decisions\/d-\d{3}-[a-z0-9-]+\.md$/
+const escaped = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const RECORD = new RegExp(`^${escaped(CONFIG.decisions.replace(/\/+$/, ''))}/d-\\d{3}-[a-z0-9-]+\\.md$`)
 // Each agent role's model and effort (Proofhouse's M0.01i), as feat.js's ROLES give feat's: the reads (the list of
 // reports, each report's reader, the checkout's state) copy what a command or a file gives, on sonnet (haiku did not
 // recover when a command-output filter cut what it read); the agent that writes the guardrails weighs the evidence and
@@ -138,8 +139,8 @@ if (!paths.length) {
 const read = await parallel(
   paths.map((path) => () =>
     agent(
-      `Read ${args.checkout}/${path} with the Read tool, in parts when it is long: it is the report of one run of the feat workflow, as JSON. Copy each value below exactly as the report gives it, never estimating, and use null (or an empty list) for what it does not give; older reports give no causes or timing, or no model and effort with each timing step. Run no command, and change nothing.\n\n- epic, status: its \`epic\` and \`status\`.\n- declared, triage, built, risk: its \`size.declared\`, \`size.triage\`, \`size.built\` and \`size.risk\`; without a \`size\` (a build that stopped), \`triage.size\` as triage and \`triage.risk\` as risk, when it has a \`triage\`.\n- actual: its \`size.actual\` (code and tests, each with files and lines), or null.\n- attempts: its \`attempts\`, or null.\n- causes: each entry of its \`causes\`: kind, step, lens, what, cause, evidence, start, end.\n- timing: each entry of its \`timing\`: step, phase, model, effort, start, end, verdict, load.\n- findings: for each review in its \`reviews\`, numbered from 1, each entry of that review's \`findings\`: the review's number, lens, kept and severity.\n- usage: its \`usage\` as it is (subagent_tokens, agents, tool_uses, duration_ms), or null when it has none.\n- loop: from its \`loop\` section, its \`counts\` (each fault kind and how often) and \`minutes\`, as {counts, minutes}, or null when it has none.`,
-      { label: `read:${path.split('/')[2]}`, phase: 'Read', schema: REPORT, model: ROLES.reader.model, effort: ROLES.reader.effort },
+      `Read ${args.checkout}/${path} with the Read tool, in parts when it is long: it is the report of one run of the feat workflow, as JSON. Copy each value below exactly as the report gives it, never estimating, and use null (or an empty list) for what it does not give; older reports give no causes or timing, or no model and effort with each timing step. Run no command, and change nothing.\n\n- epic, status: its \`epic\` and \`status\`.\n- declared, triage, built, risk: its \`size.declared\`, \`size.triage\`, \`size.built\` and \`size.risk\`; without a \`size\` (a build that stopped), \`triage.size\` as triage and \`triage.risk\` as risk, when it has a \`triage\`.\n- actual: its \`size.actual\` (code and tests, each with files and lines), or null.\n- attempts: its \`attempts\`, or null.\n- causes: each entry of its \`causes\`: kind, step, lens, what, cause, evidence, start, end.\n- timing: each entry of its \`timing\`: step, phase, model, effort, start, end, verdict, load.\n- findings: for each review in its \`reviews\`, numbered from 1, each entry of that review's \`findings\`: the review's number, lens, kept and severity.\n- usage: its \`usage\` as it is (subagent_tokens, agents, tool_uses, duration_ms), or null when it has none.\n- loop: from its \`loop\` section, its \`counts\` (each fault kind and how often), \`minutes\` and \`minutesByKind\` (each fault kind's minutes; an empty object when it has none), as {counts, minutes, minutesByKind}, or null when it has no loop section.`,
+      { label: `read:${path.split('/').slice(-2)[0]}`, phase: 'Read', schema: REPORT, model: ROLES.reader.model, effort: ROLES.reader.effort },
     ),
   ),
 )
@@ -406,7 +407,7 @@ for (const r of runs) {
   for (const c of items.filter((x) => x.dir === r.dir)) tokens.byCause[c.cause] = (tokens.byCause[c.cause] || 0) + Math.round((t * (span(c) || 0)) / r.wall)
 }
 // The loop's own faults across runs (each report's loop section): per kind, the runs it showed in, how often, and the
-// minutes those runs lost to all their loop faults.
+// minutes that kind cost them (minutesByKind; a report without it gives none).
 const loopKinds = {}
 for (const r of runs) {
   if (!r.loop || !r.loop.counts) continue
@@ -414,7 +415,7 @@ for (const r of runs) {
     const k = (loopKinds[kind] = loopKinds[kind] || { runs: [], seen: 0, minutes: 0 })
     k.runs.push(r.dir)
     k.seen += Number(n) || 0
-    k.minutes += Number(r.loop.minutes) || 0
+    k.minutes += (r.loop.minutesByKind && Number(r.loop.minutesByKind[kind])) || 0
   }
 }
 

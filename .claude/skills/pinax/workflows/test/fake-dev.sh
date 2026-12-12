@@ -3,8 +3,11 @@
 # <path>…`, `check`, `check --nix`; anything else is a usage error, exit 2) and answers as cargo would, from the files:
 # a test file is red when it asserts answer() is 42 and src/lib.rs does not return 42, and a compile error when it holds
 # compile_error!; a path that is no test file says so as scripts/dev does. `check` answers from a mode the scenario sets
-# in <git dir>/fake/check: pass, fail, huge, slow, busy, busy-setsid, sleep8, hang-once or hang. FAKE_STYLE=pytest
-# prints a failed test's summary as pytest does.
+# in <git dir>/fake/check: pass, fail, huge, slow, busy, busy-setsid, sleep8, ticking, hang-once or hang. `check --nix`
+# then does as scripts/dev does (adds untracked files with --intent-to-add, then the flake check) in the mode
+# <git dir>/fake/nix gives: stream (the default: build log lines as `nix flake check -L` prints them) or daemon (silent,
+# its work done by a process outside the run's tree, named nix-daemon, as nix-daemon's builders do it).
+# FAKE_STYLE=pytest prints a failed test's summary as pytest does.
 set -u
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 common=$(git -C "$here" rev-parse --git-common-dir)
@@ -60,7 +63,8 @@ case $1 in
         ;;
     check)
         shift
-        case ${1-} in --nix) shift ;; esac
+        nix=0
+        case ${1-} in --nix) nix=1; shift ;; esac
         (($# == 0)) || usage
         case $(mode check pass) in
             fail)
@@ -90,9 +94,40 @@ case $1 in
                 ;;
             hang) sleep 60 ;;
             sleep8) sleep 8 ;;
+            # Silent, with no CPU of its own, while the work counter a project's CPU source reads moves (a container).
+            ticking)
+                for i in 1 2 3 4 5 6 7 8; do
+                    echo "$i" >>"$ctl/ticks"
+                    sleep 1
+                done
+                ;;
             *) ;;
         esac
         echo "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+        if ((nix)); then
+            git -C "$here" ls-files -z --others --exclude-standard | xargs -0 -r git -C "$here" add --intent-to-add --
+            case $(mode nix stream) in
+                daemon)
+                    # The client blocks, silent and idle, until the "daemon" (re-parented away from the run) is done.
+                    ln -sf "$(command -v bash)" "$ctl/nix-daemon"
+                    # A fifo of its own: an earlier client's daemon, still going, never answers this one.
+                    fifo=$ctl/nix-fifo.$
+                    rm -f "$fifo"
+                    mkfifo "$fifo"
+                    # shellcheck disable=SC2016
+                    setsid -f "$ctl/nix-daemon" -c 'end=$((SECONDS + 8)); while ((SECONDS < end)); do :; done; echo ok >"$0"' "$fifo"
+                    read -r _ <"$fifo"
+                    rm -f "$fifo"
+                    ;;
+                *)
+                    for i in 1 2 3; do
+                        echo "pinax> building '/nix/store/fake-pinax.drv' (step $i)"
+                        sleep 0.3
+                    done
+                    ;;
+            esac
+            echo "all checks passed"
+        fi
         exit 0
         ;;
     *) usage ;;

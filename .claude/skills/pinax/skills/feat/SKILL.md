@@ -16,16 +16,21 @@ runs, and an epic that is not ready goes back to its story.
 - **Tests first** (Opus): black-box tests at the seam the story names, driving the binary named by `PINAX_BIN`; every
   run must fail on an assertion (cargo test's summary counts a failed test; a compile error never counts). Then frozen
   by hash.
-- **Build** (Opus, effort by risk): one implementer makes the tests and `scripts/dev check` pass without touching them,
-  or objects to a test once per build before an arbiter (Opus) that wrote neither.
+- **Build** (Opus, effort by risk): one implementer makes the tests, `scripts/dev check` and the done check's own
+  commands pass without touching the tests, or objects to a test once per build before an arbiter (Opus) that wrote
+  neither. Its own tests and checks run under `timeout -k 10s 9m`, below the Bash tool's 10-minute cap; anything longer
+  is the workflow's, through run.sh.
 - **Review**: lenses by size (XS correctness, S adds docs, M adds architecture; any risk trigger adds security), Opus
   except the docs lens (Sonnet), then one verifier (Opus). Fix rounds by risk (one, two at high) and one more for M.
   A kept finding no fix round answered (none was left, or the fixer gave it no answer) is listed in `unfixed`; one at
   or above the risk's threshold for another review (`RISKS`' `again`) stops the build (`escalate`), never `done`.
-  A review whose checks gave no result (its relays failed) or an environment verdict runs again once, in
-  `review-<n>-again`: that is never a fix round.
+  A review whose checks gave no result (its relays failed) runs its checks alone once more, in `review-<n>-checks`,
+  after the lost check is stopped: never its lenses, never a fix round, and at most two full checks a review. A check
+  with an environment verdict (hung, timed out) runs again once inside the review; a second one stops the build with
+  the cause `environment`.
 - **Done check**: the epic's own commands run on the branch; one that does not pass stops the build (`escalate`). The
-  full check among them is reported as reused, not run again, while the tree's hash is the one the last passing check
+  triage's commands must name each form the done check names, whole (`scripts/dev check` never stands in for `scripts/dev
+  check --nix`). The full check among them is reported as reused, not run again, while the tree's hash is the one the last passing check
   ran on.
 - **Report**: `result.json` with the triage, the actual size, every check run, the attempts, the timing of each step
   (with the model and the effort it ran on) and a cause for every retry, objection and kept finding; `/pinax:retro`
@@ -44,8 +49,10 @@ included, the model and the effort it ran on.
 The commands the workflow runs itself (each test command, the full check, the frozen tests' hashes and their
 comparison, the copy of HEAD for the red run, the tree's hash, the measure) go through `run.sh`, in a directory of its
 own under `<run-dir>/runs/<label>-<key>`. One relay agent runs `run.sh start <dir> [--red ERE --not-red ERE] [--cpu
-COMMAND] -- <command>…` as the workflow wrote it (detached; it returns at once), then `run.sh poll <dir>` until its JSON
-is final, and returns that JSON. No command output passes through a relay: run.sh computes what the workflow needs as
+COMMAND] [--on-stop COMMAND] -- <command>…` as the workflow wrote it (detached; it returns at once), then `run.sh poll
+<dir>` until its JSON is final, and returns that JSON. Start prints the list's digest, and the relay's prompt gives the
+one it must be: a start typed wrong is typed again at once (which stops the wrong run and moves it aside), never caught
+only once that run ended. No command output passes through a relay: run.sh computes what the workflow needs as
 each run's fact (`red` or `no` by the project's red rule, or the output's last line cleaned and cut to 120
 characters: a tree hash, a comparison's `same` or `differs <n> touched <m>`, the measure's numbers), and an agent that
 needs a run's output gets its file's path and reads it. The poll's JSON (`final`, `count`, `digest`, `t0`, `moved`,
@@ -68,18 +75,24 @@ once. Each test path is run red on its own, and only the red rule's lines make a
 test file never does). An error inside the workflow itself, or an empty diff after a build, stops with cause
 `workflow`, never one that blames the code.
 
-At its start the workflow copies itself (feat.js, review.js, retro.js, config.js, run.sh, watch.sh, `bin/`) into
-`<run-dir>/loop/` (`bin/freeze.sh`) and uses only that copy, review included, so an edit to the workflows during a
-run changes nothing in it.
+Before launching, the skill copies the loop (feat.js, review.js, retro.js, config.js, run.sh, watch.sh, `bin/`) into
+`<run-dir>/loop/` (`bin/freeze.sh`) and launches the copy's feat.js with the copy's config.js, the first time and on a
+resume alike: the args and every prompt are the same both times, so a resume replays from the cache, and the run uses
+only that copy, review included, whatever changes in the checkout's workflows meanwhile. feat launched any other way
+stops at once (cause `workflow`).
 
 run.sh takes each test command and the full check on through `watch.sh` (`hung` when neither the output nor the run's
-CPU time moved for 5 minutes, `timed out` past 30; the CPU time is the sum over the run's process tree by parent pid, or
-the config's `cpu` command's last line when it names one), and `run.sh stop <dir>` stops a run and its watched runs.
+CPU time moved for 5 minutes, `timed out` past 30; the CPU time is the config's `cpu` command's last line, here
+`bin/cpu.sh`: the run's process tree by parent pid, and for a command with `--nix` the nix-daemon and its builders,
+which build outside that tree), and `run.sh stop <dir>` stops a run and its watched runs. The config's `onStop` runs
+after a hung or timed-out run is stopped (none here). The copy of HEAD for a narrowed test's red run is made at a path
+that carries the resume key, and `bin/base.sh` removes a worktree registered there first.
 Every command an agent types itself is one plain command under `timeout`, never through `bash -c` and never after a
 `cd`: either would ask the person at the desk for approval, and the build runs unattended.
 
 Everything project-specific (the dev command, the command forms, the red rule, risk triggers, the size rule, the seam,
-the base and unbase commands, the CPU source, the reports and decisions directories, prompt text) is in
+the base and unbase commands, the measure's rules, the ignored paths, the CPU source, the teardown, the reports and
+decisions directories, prompt text) is in
 `workflows/config.js`, which feat, review, retro and the harness load; run.sh, watch.sh and the workflow logic hold none
 of it. The workflows' offline tests run them with every hook stubbed, a relay that behaves as the Bash tool and rtk do,
 and run.sh, watch.sh and `bin/` for real in a throwaway checkout under `tmp/`: `scripts/dev test
@@ -103,15 +116,15 @@ $ARGUMENTS
 2. **Clean**: `git status --porcelain` must print nothing; otherwise stop and say so. `<checkout>` is the absolute path
    of this checkout.
 3. **Run directory**: `<run-dir>` = `<checkout>/tmp/pinax/feat-<epic id>-<date +%Y%m%d-%H%M%S>`, made with `mkdir -p`.
-4. **Build**: this skill authorizes the Workflow tool. Call it with
-   `scriptPath: "<checkout>/.claude/skills/pinax/workflows/feat.js"`:
+4. **Copy the loop**: `.claude/skills/pinax/workflows/bin/freeze.sh <run-dir>/loop`. It prints `copied <run-dir>/loop`
+   (or `kept`, when the copy is there already).
+5. **Build**: this skill authorizes the Workflow tool. Call it with the copy's feat.js and config.js:
 
    ```
-   Workflow({ scriptPath: "<checkout>/.claude/skills/pinax/workflows/feat.js",
+   Workflow({ scriptPath: "<run-dir>/loop/feat.js",
               args: { checkout: "<checkout>", runDir: "<run-dir>", story: "<checkout>/<the JSON's path>",
                       epic: <the JSON's epic>, criteria: <the JSON's criteria>,
-                      reviewScript: "<checkout>/.claude/skills/pinax/workflows/review.js",
-                      configScript: "<checkout>/.claude/skills/pinax/workflows/config.js" } })
+                      configScript: "<run-dir>/loop/config.js" } })
    ```
 
    Wait for its completion notification; the launch reply is not the result. Write the result to
@@ -121,14 +134,13 @@ $ARGUMENTS
    tokens of the relay agents its `loop.relays` names (otherwise leave null). Print its `loop.summary` line (`loop:
    clean`, or each loop fault kind's count and the minutes they cost) in the report.
 
-   A run that failed part-way is relaunched with the same args, `resumeFromRunId`, and the frozen copy as its script:
-   `scriptPath: "<run-dir>/loop/feat.js"` and `configScript: "<run-dir>/loop/config.js"` (the copy finds its own
-   review.js and scripts beside them). Resume replays the longest
+   A run that failed part-way is relaunched exactly as it was launched (the same scriptPath, the same args) with
+   `resumeFromRunId`; run step 4 again first if the copy might be gone (it keeps one that is there). Resume replays the longest
    unchanged prefix of agent calls from the cache: when the script changed in between, every call from the first
    changed one onward runs fresh, so never write a resume patch that keeps a later call's old options. A runner that
    runs again finds its run directory: the same commands are not started again, and a directory holding other
    commands is stopped and moved aside.
-5. **Commit**, only when `status` is `done`:
+6. **Commit**, only when `status` is `done`:
    - in the story file, set the epic's `- **Status**: open` line to `done`;
    - run `scripts/dev check`: when it fails, commit and push nothing, and report what failed;
    - `git add` the result's `files` and the story file by name, never `-A`;

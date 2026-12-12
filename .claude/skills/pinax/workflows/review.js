@@ -8,14 +8,19 @@ export const meta = {
 // (args.configScript, by its absolute path). Nothing below names the project.
 const CONFIG = args.config || (await workflow({ scriptPath: args.configScript }))
 
-// args: {checkout, runDir, size, risk, target, story?, passed?}
+// args: {checkout, runDir, size, risk, target, story?, passed?, unsettled?}
 //   checkout, runDir, story: absolute paths. runDir need not exist (feat hands review <its run dir>/review-<n>, which
 //   nobody makes): run.sh makes it, and the diff is written there.
 //   size: XS, S or M, the epic's size; it picks the size's lenses (LENSES).
 //   risk: {level, triggers?}, as feat's triage rated it: level low, medium or high; triggers the risk triggers found
 //   (each a string, from feat's fixed list, with where), none when omitted. Any trigger adds the risk's lenses
 //   (RISK_LENSES): the review takes the union. Every lens is told the risk and its triggers.
-//   target: "local" (uncommitted changes, untracked files included) or "<base>...<head>" (a committed range).
+//   target: "local" (uncommitted changes, untracked files included) or "<base>...<head>" (a committed range; the skill
+//   resolves it to commit ids first, but a ref with ~ or ^ is taken too).
+//   unsettled: from feat only, the run directories no relay saw to their end: review stops them before its first run,
+//   and returns those it leaves itself (unsettled), for feat to stop before its next.
+// A failure the review cannot go on from (a diff that could not be taken, HEAD moving) is returned as {error, loop,
+// unsettled}, never thrown, so its caller keeps the loop faults and the unsettled runs it had.
 //   passed: from feat only, its last full check that passed ({label, hash}) and the working tree's hash (TREE_HASH)
 //   it passed on. Review changes nothing: while the tree's hash is still that one, it reports that check as reused
 //   instead of running it again; run alone, or on any other hash, it runs the check.
@@ -91,27 +96,14 @@ const VERDICTS = obj({
   end: str,
 })
 
-if (!LENSES[args.size]) throw new Error(`size must be XS, S or M, not ${args.size}`)
-const risk = args.risk && typeof args.risk === 'object' ? args.risk : {}
-if (!RISKS.includes(risk.level)) throw new Error(`risk.level must be ${RISKS.join(', ')}, not ${risk.level}`)
-const triggers = Array.isArray(risk.triggers) ? risk.triggers.map(String) : []
-const lenses = [...new Set([...LENSES[args.size], ...(triggers.length ? RISK_LENSES : [])])]
-const riskNote = `Its risk is ${risk.level}, ${triggers.length ? `for these triggers: ${triggers.join('; ')}` : 'with no risk trigger found'}.`
-const local = args.target === 'local'
-if (!local && !/^[A-Za-z0-9._\/-]+\.\.\.[A-Za-z0-9._\/-]+$/.test(args.target)) {
-  throw new Error(`target must be "local" or "<base>...<head>", not ${args.target}`)
-}
 
 const READ_ONLY =
-  'You only read: run each command directly, never through bash -c or sh -c and never after a cd chain; never edit, create or delete a file, never run a command that changes the worktree, the index or a branch, and never start other agents. Read-only git, grep and file reads are fine.'
+  `Your working directory is ${args.checkout.replace(/\/+$/, '')}; run every command from there exactly as written, never with a cd. You only read: run each command directly, never through bash -c or sh -c and never after a cd chain; never edit, create or delete a file, never run a command that changes the worktree, the index or a branch, and never start other agents. Read-only git, grep and file reads are fine.`
 
 // Every command runs under timeout, through run.sh: the checks (a long run, through watch.sh) for 30 minutes at most,
 // anything else (the diff, the tree's hash) for 5; a minute past its limit, a command that ignored it is killed
 // (timeout exits 124 or 137, a failed run: timed out).
 const CHECK = CONFIG.check
-// The CPU source watch.sh reads, when the project names one (else the run's process tree).
-const CPU = CONFIG.cpu || ''
-// The working tree's hash, as feat.js takes it (the same command): tracked and untracked files, tmp/ aside.
 // The loop's scripts: feat's copy of the loop when feat runs this review (args.loop), else the checkout's own.
 const LOOP =
   args.loop ||
@@ -120,8 +112,14 @@ const LOOP =
     const dir = String(args.configScript).replace(/\/[^/]*$/, '')
     return dir.startsWith(at) ? dir.slice(at.length) : dir
   })()
-const TREE_HASH = `${LOOP}/bin/tree-hash.sh`
-// The change as a patch in <out> and its changed paths in <out>.files; it prints `files <n>`, or fails.
+// The CPU source watch.sh reads, when the project names one (else the run's process tree), and the project's teardown
+// after a run is stopped, as feat.js gives them.
+const CPU = (CONFIG.cpu || '').split('{loop}').join(LOOP)
+const ON_STOP = (CONFIG.onStop || '').split('{loop}').join(LOOP)
+// The working tree's hash, as feat.js takes it (the same command): tracked and untracked files, the ignored paths aside.
+const TREE_HASH = `${LOOP}/bin/tree-hash.sh${CONFIG.ignore.map((p) => ` ${p}`).join('')}`
+// The change as a patch in <out> and its changed paths in <out>.files, the ignored paths aside; it prints `files <n>`,
+// or fails.
 const DIFF = `${LOOP}/bin/diff.sh`
 const LIMIT = '5m'
 const TIMED_OUT = [124, 137]
@@ -129,7 +127,7 @@ const quote = (s) => `'${String(s).split("'").join("'\\''")}'`
 // Every command under timeout is one plain command (a script under bin/ for anything longer), never through bash -c:
 // an agent's own bash -c asks the person at the desk for approval. run.sh runs each command line with bash itself.
 const timed = (limit, cmd) => {
-  if (!/^[A-Za-z0-9_.\/:=+@,%~ -]+$/.test(cmd)) throw new Error(`not one plain command: ${cmd}`)
+  if (!/^[A-Za-z0-9_.\/:=+@,%~^ -]+$/.test(cmd)) throw new Error(`not one plain command: ${cmd}`)
   return `timeout -k 1m ${limit} ${cmd}`
 }
 const arg = (s) => (/^[A-Za-z0-9_.\/:=@%+-]+$/.test(s) ? s : quote(s))
@@ -145,10 +143,9 @@ const clock = (step, phase, r, role, extra = {}) => {
   if (r && (r.start || r.end)) timing.push({ step, phase, model: role.model, effort: role.effort, start: r.start || null, end: r.end || null, ...extra })
 }
 
-// run.sh, as feat.js runs it: `run.sh start <dir> -- <command>…` starts the commands, detached, and returns at once;
-// `run.sh poll <dir>` waits 9 minutes at most and prints one compact JSON result in RUNS's shape, final once every
-// command ended, with no output text in it; `run.sh tail <dir> <n>` prints a run's output as the workflow reads it,
-// under 1,800 characters, so nothing a command-output filter (rtk) would cut.
+// run.sh, as feat.js runs it: `run.sh start <dir> -- <command>…` starts the commands, detached, and returns at once,
+// printing the list's digest; `run.sh poll <dir>` waits 9 minutes at most and prints one compact JSON result in RUNS's
+// shape, final once every command ended, with no output text in it, so nothing a command-output filter (rtk) would cut.
 const RUN = `${LOOP}/run.sh`
 const POLL_LIMIT = '570s'
 // A relay with no valid result is followed by one that polls the same directory again, at most this many times.
@@ -159,7 +156,7 @@ const RED_PATTERNS = { red: '', notRed: '' }
 // Under the run directory, one directory per run; a run no relay saw to its end is stopped by the next first.
 const RUNS_ROOT = `${args.runDir.replace(/\/+$/, '')}/runs`
 const absolute = (p) => (String(p).startsWith('/') ? String(p) : `${args.checkout.replace(/\/+$/, '')}/${p}`)
-const unsettled = []
+const unsettled = Array.isArray(args.unsettled) ? args.unsettled.map(String) : []
 const BYPASS =
   'This machine may filter command output: first run `command -v rtk` once with the Bash tool. When it prints a path, run each run.sh command below as `rtk bypass <the command>`, exactly as written after the `rtk bypass `, so nothing cuts what it prints; when it prints nothing, run each exactly as written.'
 // What run.sh writes, derived again from what a relay gives back, so a relay can neither drop, reorder nor invent a
@@ -229,11 +226,11 @@ const relayLabels = []
 const fault = (kind, step, label, detail, span = {}, agents = 0) =>
   faults.push({ kind, step, label, at: span.start || null, end: span.end || null, detail: String(detail || '').slice(0, 300), agents })
 // The digest of a command list as run.sh takes it (`red`, the red pattern, `notred`, the not-red pattern, `cpu`, the
-// CPU source, then each
+// CPU source, `onstop`, the teardown, then each
 // mark, fact and command, every one followed by a NUL byte), and the sig of a result (t0, a newline, and the runs
 // array exactly as run.sh prints it).
 const listDigest = (pats, list) =>
-  digest16(['red', pats.red, 'notred', pats.notRed, 'cpu', CPU, ...list.flatMap((c) => [c.mark === LONG ? 'long' : 'plain', c.fact || 'none', c.command])].map((x) => `${x}\0`).join(''))
+  digest16(['red', pats.red, 'notred', pats.notRed, 'cpu', CPU, 'onstop', ON_STOP, ...list.flatMap((c) => [c.mark === LONG ? 'long' : 'plain', c.fact || 'none', c.command])].map((x) => `${x}\0`).join(''))
 const runsSig = (t0, moved, runs) => digest16(`${t0}\n${moved}\n${JSON.stringify(runs)}`)
 // A run.sh stamp: t0, a UTC time, and seconds after it.
 const at = (t0, s) => new Date(new Date(t0).getTime() + s * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -251,9 +248,10 @@ const runKey = () => digest16([String(args.key || ''), ...answered.slice().sort(
 const ask = async (prompt, opts) => note(opts.label, await agent(prompt, opts))
 // One relay: start (idempotent: it starts nothing when the directory already holds the same list), then poll until
 // final; it returns what the last poll printed, verbatim, and never writes a stamp, a status or a line of its own.
-const relay = (start, poll, label, phase) =>
+// Start prints the list's digest, which the prompt gives too: a start typed wrong is typed again at once.
+const relay = (start, poll, digest, label, phase) =>
   agent(
-    `From ${args.checkout}, run the two run.sh commands below with the Bash tool, each as its own call, in the foreground and never in the background. ${BYPASS}\n\nFirst run this start command once. It runs under \`timeout\` and returns at once: it starts the workflow's commands through run.sh, detached, and they go on without you; when an earlier agent started them already it starts nothing and says so, which is fine.\n\n${start}\n\nThen run \`${poll}\` again and again, each time as its own call, until the JSON it prints says "final": true. Each poll waits 9 minutes at most and ends on its own, under its own \`timeout\`; give each Bash tool call the tool's longest timeout (600000 ms), and poll again whenever it prints "final": false or nothing at all, or the tool stopped it: the commands go on regardless. Return final, count, digest, t0, moved, sig and runs exactly as the last poll printed them, every run's array unchanged. Add, drop or change nothing: never write a time, a status or a line yourself. Run nothing else, read no output, change nothing, and do not try to fix a failure.`,
+    `Your working directory is ${args.checkout.replace(/\/+$/, '')}; run every command below from there exactly as written, never with a cd, with the Bash tool, each as its own call, in the foreground and never in the background. ${BYPASS}\n\nFirst run this start command once. It runs under \`timeout\` and returns at once: it starts the workflow's commands through run.sh, detached, and they go on without you; when an earlier agent started them already it starts nothing and says so, which is fine. Its last line is \`digest <16 hex digits>\`, which must be digest ${digest}. When it prints another digest, the command was not run exactly as written: run the start command again at once, character for character as written here (it stops the run the other one started and moves it aside), at most twice more.\n\n${start}\n\nThen run \`${poll}\` again and again, each time as its own call, until the JSON it prints says "final": true. Each poll waits 9 minutes at most and ends on its own, under its own \`timeout\`; give each Bash tool call the tool's longest timeout (600000 ms), and poll again whenever it prints "final": false or nothing at all, or the tool stopped it: the commands go on regardless. Return final, count, digest, t0, moved, sig and runs exactly as the last poll printed them, every run's array unchanged. Add, drop or change nothing: never write a time, a status or a line yourself. Run nothing else, read no output, change nothing, and do not try to fix a failure.`,
     { label, phase, schema: RUNS, model: ROLES.runner.model, effort: ROLES.runner.effort },
   )
 // Checks a relay's result against what run.sh wrote: {runs} when it is final, whole and this list's, else {why}. Each
@@ -304,13 +302,14 @@ const runOnce = async (label, phase, list) => {
   const all = [...stops, ...list]
   const pats = all.some((c) => c.fact === 'red') ? RED_PATTERNS : { red: '', notRed: '' }
   const dir = `${RUNS_ROOT}/${label}-${runKey()}`
-  const start = `timeout -k 1m ${LIMIT} ${RUN} start ${arg(dir)}${pats.red ? ` --red ${quote(pats.red)} --not-red ${quote(pats.notRed)}` : ''}${CPU ? ` --cpu ${quote(CPU)}` : ''} -- ${all.map(entry).join(' ')}`
+  const start = `timeout -k 1m ${LIMIT} ${RUN} start ${arg(dir)}${pats.red ? ` --red ${quote(pats.red)} --not-red ${quote(pats.notRed)}` : ''}${CPU ? ` --cpu ${quote(CPU)}` : ''}${ON_STOP ? ` --on-stop ${quote(ON_STOP)}` : ''} -- ${all.map(entry).join(' ')}`
   const poll = `timeout -k 10s ${POLL_LIMIT} ${RUN} poll ${arg(dir)}`
+  const digest = listDigest(pats, all)
   for (let k = 0; k <= RELAYS; k++) {
     const relayLabel = k === 0 ? label : `${label}-relay-${k + 1}`
     relayLabels.push(relayLabel)
     if (k > 0) fault('relay-retry', label, relayLabel, 'another relay polls the same folder', {}, 1)
-    const r = await relay(start, poll, relayLabel, phase)
+    const r = await relay(start, poll, digest, relayLabel, phase)
     const v = checked(r, all, pats, dir)
     if (v.runs) {
       if (r.moved) fault('stale-folder', label, relayLabel, `start moved an earlier ${dir} aside`)
@@ -335,7 +334,7 @@ const run = async (label, phase, commands) => {
   const list = commands.map((c) => ({ mark: null, fact: null, allowed: true, ...c }))
   const runs = await runOnce(label, phase, list)
   if (!runs || !runs.some(environmental)) return runs
-  runs.filter(environmental).forEach((x) => fault(x.verdict === 'hung' ? 'hung' : 'timed-out', label, label, `${x.command}: ${x.verdict}, exit ${x.exit}`, x, 1))
+  runs.filter(environmental).forEach((x, i) => fault(x.verdict === 'hung' ? 'hung' : 'timed-out', label, label, `${x.command}: ${x.verdict}, exit ${x.exit}`, x, i === 0 ? 1 : 0))
   log(`${label}: an environment verdict (${runs.filter(environmental).map((x) => `${x.command}: ${x.verdict}, exit ${x.exit}`).join('; ')}): run again once`)
   return await runOnce(`${label}-rerun`, phase, list)
 }
@@ -359,11 +358,24 @@ const runChecks = async () => {
   if (passed && treeHash === passed.hash) return { command: CHECK, verdict: 'done', exit: 0, reused: true, hash: treeHash, from: passed.label }
   return await sh('checks', 'Checks', { command: CHECK, mark: LONG })
 }
+// The loop's section of every result: its faults, its relays' labels, the runs it left unsettled.
+const loopOf = () => ({ faults, relays: relayLabels })
+const main = async () => {
+if (!LENSES[args.size]) throw new Error(`size must be XS, S or M, not ${args.size}`)
+const risk = args.risk && typeof args.risk === 'object' ? args.risk : {}
+if (!RISKS.includes(risk.level)) throw new Error(`risk.level must be ${RISKS.join(', ')}, not ${risk.level}`)
+const triggers = Array.isArray(risk.triggers) ? risk.triggers.map(String) : []
+const lenses = [...new Set([...LENSES[args.size], ...(triggers.length ? RISK_LENSES : [])])]
+const riskNote = `Its risk is ${risk.level}, ${triggers.length ? `for these triggers: ${triggers.join('; ')}` : 'with no risk trigger found'}.`
+const local = args.target === 'local'
+if (!local && !/^[A-Za-z0-9._\/~^-]+\.\.\.[A-Za-z0-9._\/~^-]+$/.test(args.target)) {
+  throw new Error(`target must be "local" or "<base>...<head>", not ${args.target}`)
+}
 // checksOnly (feat, when a review's checks gave no result): the checks alone, no diff and no lens.
 if (args.checksOnly) {
   phase('Checks')
   const only = await runChecks()
-  return { checks: only, findings: [], notRun: [], timing, loop: { faults, relays: relayLabels } }
+  return { checks: only, findings: [], notRun: [], timing, loop: loopOf(), unsettled }
 }
 
 phase('Diff')
@@ -376,7 +388,8 @@ const head = { command: timed(LIMIT, 'git rev-parse HEAD'), fact: 'last' }
 // failed, a count it did not print) stops the review: a change is never passed as "nothing to review" because a
 // directory was missing or the diff could not be taken.
 const made = { command: timed(LIMIT, `mkdir -p ${args.runDir.replace(/\/+$/, '')}`) }
-const taken = await run('diff', 'Diff', [made, head, { command: timed(LIMIT, local ? `${DIFF} ${diffFile}` : `${DIFF} ${diffFile} ${args.target}`), fact: 'last' }, head])
+const ignored = CONFIG.ignore.length ? ` -- ${CONFIG.ignore.join(' ')}` : ''
+const taken = await run('diff', 'Diff', [made, head, { command: timed(LIMIT, local ? `${DIFF} ${diffFile}${ignored}` : `${DIFF} ${diffFile} ${args.target}${ignored}`), fact: 'last' }, head])
 if (!taken) throw new Error('the diff was not taken: its relays gave no valid result for the commands they were given')
 const [dirMade, before, wrote, after] = taken
 if (!ok(dirMade)) throw new Error(`the run directory ${args.runDir} could not be made: ${shown(dirMade)}`)
@@ -387,7 +400,7 @@ if (headBefore !== headAfter) throw new Error(`HEAD moved while the diff was tak
 const counted = ok(wrote) ? String(wrote.fact).match(/^files (\d+)$/) : null
 if (!counted) throw new Error(`the diff command failed: nothing was reviewed: ${shown(wrote)}`)
 const fileCount = Number(counted[1])
-if (!fileCount) return { head: headAfter, size: args.size, risk: risk.level, triggers, lenses, findings: [], notRun: [], checks: null, assessment: 'nothing to review', files: 0, timing, loop: { faults, relays: relayLabels } }
+if (!fileCount) return { head: headAfter, size: args.size, risk: risk.level, triggers, lenses, findings: [], notRun: [], checks: null, assessment: 'nothing to review', files: 0, timing, loop: loopOf(), unsettled }
 
 phase('Lenses')
 const story = args.story ? `The story it builds is ${args.story}; read it first.` : 'There is no story: judge the change on its own.'
@@ -430,4 +443,12 @@ const kept = judged.filter((f) => f.kept)
 const blocking = kept.some((f) => f.severity === 'critical' || f.severity === 'high')
 const assessment = !checks || checks.exit !== 0 || blocking ? 'request changes' : notRun.length ? 'incomplete' : kept.length ? 'notes' : 'approve'
 
-return { head: headAfter, size: args.size, risk: risk.level, triggers, lenses, notRun, files: fileCount, findings: judged, checks, assessment, timing, loop: { faults, relays: relayLabels } }
+return { head: headAfter, size: args.size, risk: risk.level, triggers, lenses, notRun, files: fileCount, findings: judged, checks, assessment, timing, loop: loopOf(), unsettled }
+}
+try {
+  return await main()
+} catch (e) {
+  const why = e && e.message ? e.message : String(e)
+  fault('workflow-error', 'review', 'review', why)
+  return { error: why, timing, loop: loopOf(), unsettled }
+}

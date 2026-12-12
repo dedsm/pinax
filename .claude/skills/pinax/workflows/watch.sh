@@ -37,8 +37,14 @@
 # session and every descendant by parent pid). LOOP_WATCH_CPU, when start is
 # given it (run.sh passes the project's CPU source, config.js's cpu), names a
 # command instead, run with bash from the directory start ran in, with the
-# run's session id as $1, whose last line is a number: any change is a move
-# (a compose project's CPU, say).
+# run's session id as $1 and its command line as $2, whose last line is a
+# number: any change is a move (a compose project's CPU, say; bin/cpu.sh adds
+# the processes a nix build hands its work to).
+#
+# LOOP_WATCH_ON_STOP, when start is given it (run.sh passes the project's
+# onStop), names a command run the same way, with the run's directory as $1,
+# after a hung or timed-out run is stopped: a project's teardown. Its output
+# goes to <dir>/on-stop.log; its failure changes nothing.
 #
 # LOOP_WATCH_WAIT, LOOP_WATCH_QUIET and LOOP_WATCH_LIMIT override poll's
 # defaults: for the workflows' offline tests (workflows/test/), never for a
@@ -101,7 +107,7 @@ cpu_now() {
     local source=''
     [[ -s $dir/cpu-source ]] && source=$(<"$dir/cpu-source")
     if [[ -n $source ]]; then
-        (cd "$(<"$dir/cwd")" && bash -c "$source" _ "$sid" 2>/dev/null | tail -n 1) || true
+        (cd "$(<"$dir/cwd")" && bash -c "$source" _ "$sid" "$(<"$dir/command")" 2>/dev/null | tail -n 1) || true
     else
         ticks_of "$1"
     fi
@@ -159,6 +165,14 @@ stop_run() {
     kill -KILL "${pids[@]}" 2>/dev/null || true
 }
 
+# The project's teardown after a run is stopped (LOOP_WATCH_ON_STOP).
+on_stop() {
+    local hook=''
+    [[ -s $dir/on-stop ]] && hook=$(<"$dir/on-stop")
+    [[ -n $hook ]] || return 0
+    (cd "$(<"$dir/cwd")" && bash -c "$hook" _ "$dir") >>"$dir/on-stop.log" 2>&1 </dev/null || true
+}
+
 last_lines() {
     echo "the output's last lines:"
     tail -n "$TAIL" "$dir/output"
@@ -170,6 +184,7 @@ final() {
     local verdict=$1 procs
     procs=$(processes)
     stop_run
+    on_stop
     {
         echo "$verdict; the run is stopped; load average $(load)"
         echo "its processes, as they were:"
@@ -214,6 +229,8 @@ start() {
     dir=$(cd "$dir" && pwd)
     echo "$EPOCHSECONDS" >"$dir/started"
     printf '%s' "${LOOP_WATCH_CPU:-}" >"$dir/cpu-source"
+    printf '%s' "${LOOP_WATCH_ON_STOP:-}" >"$dir/on-stop"
+    printf '%s' "$*" >"$dir/command"
     pwd >"$dir/cwd"
     : >"$dir/output"
     # The leader writes its pid (the session id), runs the command under the

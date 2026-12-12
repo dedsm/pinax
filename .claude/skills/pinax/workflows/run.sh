@@ -7,7 +7,7 @@
 # workflow decides by) is here, not in a prompt, and no output text ever
 # passes through an agent: an agent that needs a run's output reads its file.
 #
-#   run.sh start <dir> [--red ERE --not-red ERE] [--cpu COMMAND] -- [--long] [--fact red|last] <command>…
+#   run.sh start <dir> [--red ERE --not-red ERE] [--cpu COMMAND] [--on-stop COMMAND] -- [--long] [--fact red|last] <command>…
 #       Starts the commands in a session of their own, detached, and returns
 #       at once. Each <command> is one argument, a shell command line that
 #       bash runs from the directory start was called in, with no input and
@@ -27,7 +27,13 @@
 #                       outside [A-Za-z0-9 ._:/=+,@-] shown as `?`;
 #       a command with no fact has an empty one. --cpu names the command
 #       watch.sh reads a long run's CPU time from (see watch.sh); without it,
-#       watch.sh sums the run's process tree.
+#       watch.sh sums the run's process tree. --on-stop names a command run
+#       (from the same directory, with the stopped run's directory as $1) after
+#       a hung or timed-out long run is stopped, and after `run.sh stop` stops
+#       a run: a project's teardown (containers, say).
+#       Start prints the list's digest (`digest <16 hex digits>`) on its last
+#       line, whatever it did, so whoever typed the command can check it
+#       against the digest it expects at once, never only once the run ended.
 #       Start is idempotent: when <dir> already holds the same list (the
 #       patterns, each mark and fact, each command) and its run still goes,
 #       has ended, or has not started yet (a start late on a loaded machine,
@@ -44,7 +50,8 @@
 #          "runs":[[<n>,"<verdict>",<exit>,<start>,<end>,"<load>","<fact>"],…]}
 #       count is the number of commands start was given and digest the first
 #       16 hex digits of the sha256 of its list (`red`, the --red ERE,
-#       `notred`, the --not-red ERE, `cpu`, the --cpu command, then each mark, plain or long, each fact,
+#       `notred`, the --not-red ERE, `cpu`, the --cpu command, `onstop`, the
+#       --on-stop command, then each mark, plain or long, each fact,
 #       none, red or last, and each command, every one followed by a NUL
 #       byte). t0 is the UTC time the driver started; each run's start and
 #       end are seconds after it, its load the load average after it (or the
@@ -84,8 +91,9 @@
 # LOOP_RUN_WAIT overrides poll's 9 minutes, LOOP_RUN_START_WAIT how long start
 # waits for its driver (in tenths of a second), LOOP_RUN_START_DEADLINE how
 # long a run may take to start (in seconds), LOOP_RUN_START_DELAY delays the
-# driver and LOOP_RUN_DIE_ONCE (a file) makes the first driver die before it
-# starts: for the workflows' offline tests (workflows/test/), never for a
+# driver, LOOP_RUN_PID_DELAY delays it between its check of the directory and
+# the pid it writes there, and LOOP_RUN_DIE_ONCE (a file) makes the first
+# driver die before it starts: for the workflows' offline tests (workflows/test/), never for a
 # build.
 set -euo pipefail
 
@@ -98,7 +106,7 @@ START_WAIT=${LOOP_RUN_START_WAIT:-300}
 START_DEADLINE=${LOOP_RUN_START_DEADLINE:-60}
 
 usage() {
-    echo "usage: run.sh start <dir> [--red ERE --not-red ERE] -- [--long] [--fact red|last] <command>… | run.sh poll <dir> [--wait S] | run.sh stop <dir>" >&2
+    echo "usage: run.sh start <dir> [--red ERE --not-red ERE] [--cpu COMMAND] [--on-stop COMMAND] -- [--long] [--fact red|last] <command>… | run.sh poll <dir> [--wait S] | run.sh stop <dir>" >&2
     exit 2
 }
 die() {
@@ -115,6 +123,22 @@ digest16() {
     local d
     d=$(sha256sum | cut -c 1-16)
     printf '%s' "$d"
+}
+
+# The lock that start and a driver take on a run directory: start while it
+# checks, moves aside and makes the directory, a driver while it checks that
+# the directory is still its own and writes its pid there, so a driver never
+# writes into a directory a later start made. A file beside the directory, by
+# its absolute path.
+lock_dir() {
+    local parent
+    parent=$(cd "$(dirname -- "$1")" && pwd)
+    exec 9>>"$parent/.$(basename -- "$1").lock"
+    flock 9
+}
+unlock_dir() {
+    flock -u 9
+    exec 9>&-
 }
 
 # The time, in seconds since the epoch, and the load average (1, 5 and 15
@@ -175,6 +199,7 @@ stop_run() {
     if [[ ! -e $dir/done ]] && alive; then
         stop_session "$(<"$dir/pid")"
         echo "stopped the run in $dir (session $(<"$dir/pid"))"
+        on_stop "$dir"
     else
         echo "no run going in $dir"
     fi
@@ -183,6 +208,16 @@ stop_run() {
             "$watch" stop "$w" || true
         fi
     done
+}
+
+# The project's command after a run is stopped (--on-stop), with the run's
+# directory as $1, from the directory the run started in; its output goes to
+# <run dir>/on-stop.log, and its failure changes nothing.
+on_stop() {
+    local hook=''
+    [[ -s $dir/on-stop ]] && hook=$(<"$dir/on-stop")
+    [[ -n $hook ]] || return 0
+    (cd "$(<"$dir/cwd")" && bash -c "$hook" _ "$1") >>"$dir/on-stop.log" 2>&1 </dev/null || true
 }
 
 # One command as it is: its exit status, and its verdict from it.
@@ -201,7 +236,7 @@ plain() {
 long() {
     local w=$dir/watch/$i first='' text=$out.watch
     status=0
-    LOOP_WATCH_CPU=$(<"$dir/cpu") "$watch" start "$w" -- bash -c "$command" >"$text" 2>&1 || status=$?
+    LOOP_WATCH_CPU=$(<"$dir/cpu") LOOP_WATCH_ON_STOP=$(<"$dir/on-stop") "$watch" start "$w" -- bash -c "$command" >"$text" 2>&1 || status=$?
     if ((status == 0)); then
         while :; do
             status=0
@@ -263,13 +298,16 @@ drive() {
         exit 1
     fi
     sleep "${LOOP_RUN_START_DELAY:-0}"
+    lock_dir "$dir"
     [[ -s $dir/born && $(<"$dir/born") == "$born" ]] || exit 0
     local i=0 mark fact_mark command status verdict load out began t0s nows loadavg fact
+    sleep "${LOOP_RUN_PID_DELAY:-0}"
     stamp
     t0s=$nows
     date -u -d "@$t0s" +%Y-%m-%dT%H:%M:%SZ >"$dir/t0" 2>/dev/null || date -u -r "$t0s" +%Y-%m-%dT%H:%M:%SZ >"$dir/t0"
     echo "$$" >"$dir/pid.tmp"
     mv "$dir/pid.tmp" "$dir/pid"
+    unlock_dir
     began=0
     while (($# >= 3)); do
         mark=$1 fact_mark=$2 command=$3
@@ -306,13 +344,14 @@ start() {
     (($# >= 3)) || usage
     dir=$1
     shift
-    local red='' notred='' cpu=''
+    local red='' notred='' cpu='' onstop=''
     while (($#)) && [[ $1 != -- ]]; do
         (($# >= 2)) || usage
         case $1 in
             --red) red=$2 ;;
             --not-red) notred=$2 ;;
             --cpu) cpu=$2 ;;
+            --on-stop) onstop=$2 ;;
             *) usage ;;
         esac
         shift 2
@@ -340,9 +379,12 @@ start() {
     done
     [[ -n $red && -n $notred ]] || [[ -z $red && -z $notred ]] || die "--red and --not-red go together"
     command -v setsid >/dev/null || die "no setsid here (util-linux): the commands cannot be detached"
-    local at=$dir k=1 list born moved=0
-    list=$(printf '%s\0' red "$red" notred "$notred" cpu "$cpu" "${given[@]}" | od -An -v -tx1 | tr -d ' \n')
+    command -v flock >/dev/null || die "no flock here (util-linux): a start and a driver could race"
+    local at=$dir k=1 list born moved=0 digest
+    list=$(printf '%s\0' red "$red" notred "$notred" cpu "$cpu" onstop "$onstop" "${given[@]}" | od -An -v -tx1 | tr -d ' \n')
+    digest=$(printf '%s\0' red "$red" notred "$notred" cpu "$cpu" onstop "$onstop" "${given[@]}" | digest16)
     mkdir -p -- "$(dirname -- "$dir")"
+    lock_dir "$dir"
     # A directory already there is an earlier start's. With the same list, and
     # a run that still goes, has ended, or has not started yet within the
     # deadline, it is this start's: nothing starts again. Otherwise (another
@@ -350,19 +392,26 @@ start() {
     # it is moved aside.
     if [[ -e $dir ]]; then
         if [[ -d $dir && -s $dir/list && $(<"$dir/list") == "$list" ]]; then
+            unlock_dir
             wait_pid
+            lock_dir "$dir"
             if [[ -e $dir/done ]] || alive; then
+                unlock_dir
                 echo "already started in $at, with the same $n command(s): poll them with run.sh poll $at"
+                echo "digest $digest"
                 return 0
             fi
             if [[ ! -s $dir/pid ]] && ! overdue; then
+                unlock_dir
                 echo "already started in $at, with the same $n command(s), and still starting: poll them with run.sh poll $at"
+                echo "digest $digest"
                 return 0
             fi
         fi
         if [[ -d $dir ]]; then
             stop_run >&2
             if alive; then
+                unlock_dir
                 die "the run in $dir could not be stopped: start this one in a new directory"
             fi
         fi
@@ -379,18 +428,22 @@ start() {
     printf '%s' "$red" >"$dir/red"
     printf '%s' "$notred" >"$dir/not-red"
     printf '%s' "$cpu" >"$dir/cpu"
+    printf '%s' "$onstop" >"$dir/on-stop"
+    pwd >"$dir/cwd"
     echo "$moved" >"$dir/moved"
     echo "$n" >"$dir/count"
-    printf '%s\0' red "$red" notred "$notred" cpu "$cpu" "${given[@]}" | digest16 >"$dir/digest"
+    printf '%s' "$digest" >"$dir/digest"
     # The list last: a directory with it is a whole start's.
     printf '%s' "$list" >"$dir/list"
+    unlock_dir
     setsid -f bash "$self" drive "$dir" "$born" "${given[@]}" </dev/null >"$dir/log" 2>&1
     wait_pid
     if [[ ! -s $dir/pid ]]; then
         echo "started $n command(s), still starting (see $dir/log): poll them with run.sh poll $at"
-        return 0
+    else
+        echo "started $n command(s) in session $(<"$dir/pid"): poll them with run.sh poll $at"
     fi
-    echo "started $n command(s) in session $(<"$dir/pid"): poll them with run.sh poll $at"
+    echo "digest $digest"
 }
 
 # The JSON result: final or not, then the runs that ended, in order.

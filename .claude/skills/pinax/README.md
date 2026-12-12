@@ -14,7 +14,9 @@ result of facts: each run's verdict, exit, stamps and one computed fact, never i
 `workflows/watch.sh`), relayed by an agent whose report the workflow checks against digests run.sh wrote. Every command
 the workflows give an agent to type is one plain command: the dev command, `run.sh`, or a script in `bin/`. None goes
 through `bash -c` or a `cd` chain, which would ask the person at the desk for approval; `timed()` in each workflow
-refuses to build one. A feat run copies the workflows into `<run-dir>/loop/` at its start and runs only that copy.
+refuses to build one. The feat skill copies the workflows into `<run-dir>/loop/` (`bin/freeze.sh`) and launches that
+copy's feat.js with its config.js, the first time and on a resume alike, so the run uses only that copy and a resume
+replays from the cache.
 
 ## The core and the project
 
@@ -22,15 +24,18 @@ The loop's core (feat.js, review.js, retro.js, run.sh, watch.sh, `bin/`) holds n
 that is lives in `workflows/config.js`, a workflow script that only returns data and that each workflow loads with
 `workflow({ scriptPath: args.configScript })`: the dev command and its COMMAND forms, the full check, how a test is run
 alone, the red rule (`red` and `notRed` EREs that run.sh applies to a failed run's output), the risk triggers, the size
-rule, the seam text, the base, unbase and measure commands, the CPU source (`cpu`: a command whose last line is a
-number that moves while a run works; empty sums the run's process tree), the review lenses' focus, the reports and
+rule, the seam text, the base, unbase and measure commands, the measure's rules (which paths are tests, which count
+in neither), the paths the loop's own files live under (`ignore`: left out of the tree's hash, the measure and the
+retro's state), the CPU source (`cpu`: a command given the run's session id and command line whose last line is a
+number that moves while a run works; empty sums the run's process tree; here `bin/cpu.sh`, which adds nix-daemon's
+builders for a `--nix` run), the teardown after a stopped run (`onStop`), the review lenses' focus, the reports and
 decisions directories, and the prompt text that names the project's own files. Another project takes the core and
-writes its own config.js; the harness's `alt-config` scenario runs the core under a pytest-like red rule and a CPU hook
-of its own.
+writes its own config.js; the harness's `alt-config` and `alt-on-stop` scenarios run the core under another project's
+config: its dev command elsewhere, a pytest-like red rule, a CPU source and a teardown of its own, its run directories
+and ignored paths under `build/`, its own measure rules and decision records.
 
-Left in the core, because the Workflow runtime or the scripts need them literal: each workflow's `meta` (a pure
-literal, so its `pinax:<name>`), `bin/measure.sh`'s classification of code and test paths, and `bin/tree-hash.sh`'s
-exclusion of `tmp/`.
+Left in the core, because the Workflow runtime needs it literal: each workflow's `meta` (a pure literal, so its
+`pinax:<name>`).
 
 ## result.json
 
@@ -49,20 +54,24 @@ carries the same shape:
     command form). `step` is the run's label (a review's prefixed `review-<n>:`), `label` the agent's, `at` and `end`
     run.sh's stamps of what the fault cost (null when none), `agents` the agent calls it cost.
   - `counts`: each kind and how often.
-  - `minutes`: the minutes the faults cost, from their stamps (a rerun's runs, a retried author's answer).
+  - `minutes`: the minutes the faults cost, from their stamps (a rerun's runs, a retried author's answer), and
+    `minutesByKind`, the same per kind.
   - `agents`: the agent calls the faults cost.
   - `tokens`: the tokens they cost, null until the session fills it from the relay agents' usage.
   - `relays`: every relay agent's label, so its tokens can be attributed.
   - `summary`: `loop: clean`, or each kind's count and the minutes, which the run logs and the report prints.
 
-The retro sums `usage` per epic, phase and cause, counts `loop` faults per kind across runs, and proposes a loop
-guardrail (one per kind, together a loop epic) for any kind seen in two runs or more.
+The retro sums `usage` per epic, phase and cause, counts `loop` faults per kind across runs (with each kind's own
+minutes), and proposes a loop guardrail (one per kind, together a loop epic) for any kind seen in two runs or more.
 
 ## Tests
 
 `scripts/dev test .claude/skills/pinax/workflows/test[::<scenario>]` (or `node workflows/test/run.mjs [scenario…]`)
 runs the workflows offline: every hook stubbed, a relay that behaves as the Bash tool and rtk do (leading blank lines
 dropped, a cut past 2,000 characters), and run.sh, watch.sh and `bin/` for real in a throwaway checkout under
-`tmp/workflow-test/`, with `workflows/test/fake-dev.sh` as its dev command. It prints `N of M scenarios passed`. The
+`tmp/workflow-test/`, with `workflows/test/fake-dev.sh` as its dev command (it refuses exactly the argument lists the
+real dev command refuses, which the `dev-args` scenario checks against it). Each feat run is launched as the skill
+launches it (frozen copy first), and a resume is a replay of the first run's recorded calls, in order, up to where it
+broke off, as the runtime's cache gives them. It prints `N of M scenarios passed`. The
 fixtures are `workflows/test/config.mjs`, which takes the project's values from config.js. Run it after any change to
 the workflows.
