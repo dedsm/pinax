@@ -149,7 +149,7 @@ const UNBASE = '.claude/skills/pinax/workflows/bin/unbase.sh {dir}'
 const TREE_HASH = '.claude/skills/pinax/workflows/bin/tree-hash.sh'
 // The change's actual size against HEAD, untracked files included (tmp/ aside): the files changed and the lines added
 // plus deleted, of code and of tests (anything under tests/) apart, printed as `code files <n> lines <n> tests files
-// <n> lines <n>`. Fixtures (anything under a fixtures/ directory) and docs (anything under docs/) count in neither. A
+// <n> lines <n>`. Fixtures (anything under a fixtures/ directory), docs (anything under docs/) and Cargo.lock count in neither. A
 // moved file counts once, by its new path, with only the lines it changed, whether git mv or mv moved it: the working
 // tree is staged into a throwaway index (a file of its own in the git directory, removed on exit), so git's rename
 // detection sees a deleted file and an untracked one as a move. It changes nothing: HEAD, the index, the stashes and
