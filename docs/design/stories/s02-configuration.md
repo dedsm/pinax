@@ -1,0 +1,72 @@
+# S2: The store configuration
+
+## When it is done
+
+pinax.toml and the per-machine local.toml are validated by one registry of keys and shown by `pinax config`, with the precedence brain has.
+
+## Acceptance criteria
+
+- **AC1** `test`: (E04) `pinax config --check` validates pinax.toml: unknown keys with a did-you-mean (close-match cutoff 0.6), type/enum/range errors, cross-key errors, TOML syntax errors with normalised line:column, typed exit status. Kernel sequence matcher (exact difflib semantics).
+- **AC2** `test`: (E05) layered resolution default < pinax.toml < local.toml `[stores."<abs path>"]` (key resolves symlinks). Local-only and machine keys (incl. new activity.budget_seconds, hooks.warm). Retired keys ui.order/show/hide accepted with a warning. contexts.meetings/workspaces = auto|on|off. `config` (effective values and their source), `config --json`, `config --defaults` (scaffold text rendered from the registry; also the source of the store's pinax.toml).
+
+## Reference
+
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each epic names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Epics plug into the hooks and traits their host context already has; none needs a stand-in.
+
+## Epics
+
+### E04: Config I: registry, validation, config --check
+
+`pinax config --check` validates pinax.toml: unknown keys with a did-you-mean (close-match cutoff 0.6), type/enum/range errors, cross-key errors, TOML syntax errors with normalised line:column, typed exit status. Kernel sequence matcher (exact difflib semantics).
+
+Ports (brain.py lines): 662–1035.
+
+Brain tests to cover: test_fast_config (registry, validation, near-miss, TOML errors).
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E03
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/config_check.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-kernel/src/lib.rs`
+    - `crates/pinax-kernel/src/difflib.rs`
+    - `crates/pinax-config/Cargo.toml`
+    - `crates/pinax-config/clippy.toml`
+    - `crates/pinax-config/src/lib.rs`
+    - `crates/pinax-config/src/registry.rs`
+    - `crates/pinax-config/src/value.rs`
+    - `crates/pinax-config/src/validate.rs`
+    - `crates/pinax-config/src/toml_error.rs`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/mod.rs`
+    - `crates/pinax-cli/src/cmd/config.rs`
+    - `tests/tests/config_check.rs`
+
+### E05: Config II: layers, local.toml, config [--json] [--defaults]
+
+layered resolution default < pinax.toml < local.toml `[stores."<abs path>"]` (key resolves symlinks). Local-only and machine keys (incl. new activity.budget_seconds, hooks.warm). Retired keys ui.order/show/hide accepted with a warning. contexts.meetings/workspaces = auto|on|off. `config` (effective values and their source), `config --json`, `config --defaults` (scaffold text rendered from the registry; also the source of the store's pinax.toml).
+
+Ports (brain.py lines): 1036–1160, 1358–1435, 11908–11989, 12017–12068 (minus --page).
+
+Brain tests to cover: test_fast_config (layers, defaults, local), test_slow_config (non-git parts).
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E04
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/config.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-config/src/lib.rs`
+    - `crates/pinax-config/src/layer.rs`
+    - `crates/pinax-config/src/local.rs`
+    - `crates/pinax-config/src/resolved.rs`
+    - `crates/pinax-config/src/scaffold.rs`
+    - `crates/pinax-config/src/switches.rs`
+    - `crates/pinax-config/src/ports.rs`
+    - `crates/pinax-fs/src/lib.rs`
+    - `crates/pinax-fs/src/machine.rs`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/config.rs`
+    - `tests/tests/config.rs`
+

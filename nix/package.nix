@@ -23,7 +23,7 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ../Cargo.lock;
-  cargoBuildFlags = [ "-p" "pinax" ];
+  cargoBuildFlags = [ "-p" "pinax-cli" ];
   # The tests run in CI through scripts/dev check, in the dev shell, where the black-box tests find the binary.
   doCheck = false;
 

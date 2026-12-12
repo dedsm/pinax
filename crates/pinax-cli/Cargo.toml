@@ -1,5 +1,5 @@
 [package]
-name = "pinax"
+name = "pinax-cli"
 description = "A local-first second brain that coding agents keep: plain markdown in git, encrypted, with a CLI that owns the schema"
 version.workspace = true
 edition.workspace = true
@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [[bin]]
-name = "pinax"
+name = "pinax-cli"
 path = "src/main.rs"
 
 [dependencies]

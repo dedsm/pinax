@@ -42,7 +42,7 @@ package_of() {
 }
 
 inside_test() {
-    cargo build --offline -q -p pinax
+    cargo build --offline -q -p pinax-cli
     export PINAX_BIN=$here/target/debug/pinax
     local failed=0 p path name test
     for p in "$@"; do
@@ -73,7 +73,7 @@ inside_test() {
 inside_check() {
     cargo fmt --all --check
     cargo clippy --offline --workspace --all-targets -q -- -D warnings
-    cargo build --offline -q -p pinax
+    cargo build --offline -q -p pinax-cli
     export PINAX_BIN=$here/target/debug/pinax
     cargo test --offline --workspace
     local c

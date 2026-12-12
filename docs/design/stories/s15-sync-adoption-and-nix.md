@@ -1,0 +1,109 @@
+# S15: Sync, adopting a brain store, and the Nix module
+
+## When it is done
+
+`pinax sync` keeps a store current and adopts a brain v22 store; the flake's Home Manager module installs Pinax as brain's module did, ready for nixos-config to switch to it.
+
+## Acceptance criteria
+
+- **AC1** `test`: (E35) plan (fixed/exclude/mkdir/create/replace/remove), dry run, refusals (plain, dirty, skew ahead), apply, normalize, gitkeeps, untrack ignored, staged reindex, log entry, mechanical commit, put-back on failure, stamp last, warm. Judgment migrations reported, not applied.
+- **AC2** `test`: (E37) `pinax sync` on a store with .brain-version 22 / brain.toml:; Renames brain.toml → pinax.toml and .brain-version → .pinax-version (23, stamped last).; Rewrites .gitattributes (G4 still accepts brain's released blobs in history).; Replaces the manual files and converts generated-region markers.; Reinstalls the hook shims and re-points the filters.; Rebuilds the activity cache into .git/pinax/ (the old .git/brain/ is left alone).; Reports the machine-config moves: ~/.config/brain/local.toml store table and notify state, with exact remedies.; Makes one mechanical commit `pinax sync: adopt brain v22 (v22 → v23)` with the Pinax-Mechanical trailer, passing the gate. `--dry-run` lists all of the above.; Refuses brain stores below v22 ("run brain sync first"), plain stores, and dirty trees.; History stays readable: brain mechanical commits stay mechanical, and brain-gate messages stay generated.
+- **AC3** `test`: (E36) what brain.nix plus agent-harness/default.nix do:; git-crypt with the short-files patch baked into the package together with dstask and Neovim (tool paths compiled in through build env; no source placeholders).; `home.packages` = pinax + the patched git-crypt.; An activation step that runs `pinax hooks --install` and `pinax encrypt --repoint` on every switch when ~/pinax/.git exists, and otherwise prints the init hint.; A systemd user timer (`*:0/15`, Persistent) and a launchd agent (0/15/30/45) running `notify --claim` (rc 3 → exit), then `health --notify`, through notify-send / the macOS notifier.; Claude Code skill + templates and a SessionStart health hook (jq systemMessage + additionalContext; `where --hook --dir --session claude-code:<sid>`).; An Antigravity plugin (plugin.json, skill, hooks.json SessionStart, timeout 15).; Hook wrappers switch on the typed exit statuses (0 ok, 1 tokens, 2 internal error); no guessing from output.; No herdr mod.; `scripts/dev check --nix` runs `nix flake check` (module eval test + hook-script tests + package checks).
+
+## Reference
+
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each epic names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Epics plug into the hooks and traits their host context already has; none needs a stand-in.
+
+## Epics
+
+### E35: Lifecycle III: sync [--dry-run]
+
+plan (fixed/exclude/mkdir/create/replace/remove), dry run, refusals (plain, dirty, skew ahead), apply, normalize, gitkeeps, untrack ignored, staged reindex, log entry, mechanical commit, put-back on failure, stamp last, warm. Judgment migrations reported, not applied.
+
+Ports (brain.py lines): 13763–14156 (minus adoption).
+
+Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_slow_config / test_slow_gate_clock.
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E24, E34, E30
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/sync.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-lifecycle/src/lib.rs`
+    - `crates/pinax-lifecycle/src/sync_plan.rs`
+    - `crates/pinax-lifecycle/src/sync_apply.rs`
+    - `crates/pinax-lifecycle/src/migrations.rs`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/mod.rs`
+    - `crates/pinax-cli/src/cmd/sync.rs`
+    - `tests/tests/sync.rs`
+
+### E37: Adopting a brain v22 store with pinax sync
+
+`pinax sync` on a store with .brain-version 22 / brain.toml:
+- Renames brain.toml → pinax.toml and .brain-version → .pinax-version (23, stamped last).
+- Rewrites .gitattributes (G4 still accepts brain's released blobs in history).
+- Replaces the manual files and converts generated-region markers.
+- Reinstalls the hook shims and re-points the filters.
+- Rebuilds the activity cache into .git/pinax/ (the old .git/brain/ is left alone).
+- Reports the machine-config moves: ~/.config/brain/local.toml store table and notify state, with exact remedies.
+- Makes one mechanical commit `pinax sync: adopt brain v22 (v22 → v23)` with the Pinax-Mechanical trailer, passing the gate. `--dry-run` lists all of the above.
+- Refuses brain stores below v22 ("run brain sync first"), plain stores, and dirty trees.
+- History stays readable: brain mechanical commits stay mechanical, and brain-gate messages stay generated.
+
+Ports (brain.py lines): 13763–14156 (structure of a sync), every renamed constant in the glossary table.
+
+Brain tests to cover: test_slow_sync (migration pattern), test_slow_activity (history with brain messages), test_slow_crypt_gate (released blobs).
+
+Also: fixtures: tests/fixtures/stores/brain-v22/**
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E35
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/adopt.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-lifecycle/src/lib.rs`
+    - `crates/pinax-lifecycle/src/adopt.rs`
+    - `crates/pinax-lifecycle/src/legacy.rs`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/sync.rs`
+    - `tests/src/store.rs`
+    - `tests/tests/adopt.rs`
+
+### E36: Nix Home Manager module
+
+what brain.nix plus agent-harness/default.nix do:
+- git-crypt with the short-files patch baked into the package together with dstask and Neovim (tool paths compiled in through build env; no source placeholders).
+- `home.packages` = pinax + the patched git-crypt.
+- An activation step that runs `pinax hooks --install` and `pinax encrypt --repoint` on every switch when ~/pinax/.git exists, and otherwise prints the init hint.
+- A systemd user timer (`*:0/15`, Persistent) and a launchd agent (0/15/30/45) running `notify --claim` (rc 3 → exit), then `health --notify`, through notify-send / the macOS notifier.
+- Claude Code skill + templates and a SessionStart health hook (jq systemMessage + additionalContext; `where --hook --dir --session claude-code:<sid>`).
+- An Antigravity plugin (plugin.json, skill, hooks.json SessionStart, timeout 15).
+- Hook wrappers switch on the typed exit statuses (0 ok, 1 tokens, 2 internal error); no guessing from output.
+- No herdr mod.
+- `scripts/dev check --nix` runs `nix flake check` (module eval test + hook-script tests + package checks).
+
+Ports (brain.py lines): brain.nix (462 lines), agent-harness/default.nix (brain parts).
+
+Brain tests to cover: brain.nix hookTests and notifyTests.
+
+Also: docs: skills/pinax/SKILL.md
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E35, E29, E30
+- **Open decisions**: none
+- **Done when**: `scripts/dev check --nix`
+- **Files**:
+    - `flake.nix`
+    - `nix/package.nix`
+    - `nix/git-crypt.nix`
+    - `nix/git-crypt-short-files.patch`
+    - `nix/hm-module.nix`
+    - `nix/session-hooks.nix`
+    - `nix/notifier.nix`
+    - `nix/checks.nix`
+    - `scripts/dev`
+

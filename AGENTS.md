@@ -8,10 +8,10 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | Path | What |
 |---|---|
 | `docs/design/architecture/architecture.toml` | The architecture declaration: every context, its paths, the facts it owns, what it reads and the outside systems it uses. The single source of truth for boundaries |
-| `docs/design/glossary.md` | The published language: every term that crosses a boundary or reaches a user (commands, flags, exit and refusal codes, store files, contracts), and the brain → pinax rename table |
+| `docs/design/architecture/glossary.md` | The published language: every term that crosses a boundary or reaches a user (commands, flags, exit and refusal codes, store files, contracts), and the brain → pinax rename table |
 | `docs/design/stories/` | The stories and their epics (`index.md` says the format); `scripts/dev story` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
-| `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax` (the binary: the composition root, nothing else) |
+| `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
 | `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests |
 | `xtask/` | The story reader |
 | `scripts/dev` | Every command the build loop runs: `story`, `test`, `check` |
@@ -59,7 +59,7 @@ Never read or write `~/brain` or any real store, and never run brain against one
    binary's composition root picks the fixed clock when `PINAX_NOW` is set (the one test seam, part of the published
    language). No `if testing` branch anywhere else.
 7. **The published language is pinned.** A change to a command, flag, exit or refusal code, store file, contract or
-   hook protocol updates `docs/design/glossary.md` and, for a contract, bumps its version.
+   hook protocol updates `docs/design/architecture/glossary.md` and, for a contract, bumps its version.
 8. **Tactical patterns only where invariants need protecting**: the commit gate, the encryption state and the write
    set of a commit. Elsewhere, plain functions over plain types.
 9. **Tests are black-box first.** Behaviour is specified by `tests/tests/*.rs`, driving the binary through the harness

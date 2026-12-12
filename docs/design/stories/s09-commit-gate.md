@@ -1,0 +1,133 @@
+# S9: The commit gate, commits and hooks
+
+## When it is done
+
+Every commit goes through the gate on the staged tree, `pinax commit` commits exactly its paths with a generated message, the encryption and push rules hold, and the hooks reindex, check, push and rebase as brain's do.
+
+## Acceptance criteria
+
+- **AC1** `test`: (E16) `pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
+- **AC2** `test`: (E17) `pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
+- **AC3** `test`: (E18) G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Deep findings (used by E22). Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
+- **AC4** `test`: (E21) `pinax hooks --install|--check` (shim text, core.hooksPath problems, brain shims replaced). `pinax hook pre-commit` (silent staged reindex, then check --staged), `commit-msg`, `pre-push`, `post-commit` (push per PINAX_AUTOPUSH / PINAX_HOOK_PUSH=defer; on rejection pull --rebase; abort on conflict; warm per hooks.warm). PINAX_DIR from show-toplevel. Remote port: push, rebase, abort, fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at.
+
+## Reference
+
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each epic names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Epics plug into the hooks and traits their host context already has; none needs a stand-in.
+
+## Epics
+
+### E16: Gate II: staged tree and check --staged
+
+`pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
+
+Ports (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches), 3437–3454.
+
+Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_gate_clock (refusal), test_slow_config (staged config).
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E15, E10
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/check_staged.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-gate/src/lib.rs`
+    - `crates/pinax-gate/src/ports.rs`
+    - `crates/pinax-gate/src/staged.rs`
+    - `crates/pinax-gate/src/raw_rule.rs`
+    - `crates/pinax-git/src/lib.rs`
+    - `crates/pinax-git/src/snapshot.rs`
+    - `crates/pinax-git/src/staged.rs`
+    - `crates/pinax-git/src/diff.rs`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/check.rs`
+    - `tests/tests/check_staged.rs`
+
+### E17: Commits I: write-set, staging, message language, commit, reindex --staged
+
+`pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
+
+Ports (brain.py lines): 12069–12416, 3598–3633 (--staged).
+
+Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, test_slow_gate_clock (commit refusal), test_fast_clock (commit refusal).
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E16
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/commit.rs && scripts/dev test tests/tests/commit_messages.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-kernel/src/lib.rs`
+    - `crates/pinax-kernel/src/message.rs`
+    - `crates/pinax-commits/Cargo.toml`
+    - `crates/pinax-commits/clippy.toml`
+    - `crates/pinax-commits/src/lib.rs`
+    - `crates/pinax-commits/src/ports.rs`
+    - `crates/pinax-commits/src/writeset.rs`
+    - `crates/pinax-commits/src/commit.rs`
+    - `crates/pinax-commits/src/reindex_staged.rs`
+    - `crates/pinax-git/src/lib.rs`
+    - `crates/pinax-git/src/index.rs`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/mod.rs`
+    - `crates/pinax-cli/src/cmd/commit.rs`
+    - `crates/pinax-cli/src/cmd/reindex.rs`
+    - `tests/tests/commit.rs`
+    - `tests/tests/commit_messages.rs`
+
+### E18: Gate III: encryption and push rules, check --commit-msg, check --pre-push
+
+G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Deep findings (used by E22). Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
+
+Ports (brain.py lines): 2725–3106.
+
+Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_fast_gate (G7), gate cases of test_slow_encryption.
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E17
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/encryption_rules.rs && scripts/dev test tests/tests/push_rules.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-gate/src/lib.rs`
+    - `crates/pinax-gate/src/ports.rs`
+    - `crates/pinax-gate/src/crypt_rules.rs`
+    - `crates/pinax-gate/src/message_rules.rs`
+    - `crates/pinax-gate/src/push.rs`
+    - `crates/pinax-gate/src/deep.rs`
+    - `crates/pinax-git/src/lib.rs`
+    - `crates/pinax-git/src/objects.rs`
+    - `crates/pinax-cli/src/cmd/check.rs`
+    - `tests/src/crypt.rs`
+    - `tests/tests/encryption_rules.rs`
+    - `tests/tests/push_rules.rs`
+
+### E21: Commits II: hooks and remote
+
+`pinax hooks --install|--check` (shim text, core.hooksPath problems, brain shims replaced). `pinax hook pre-commit` (silent staged reindex, then check --staged), `commit-msg`, `pre-push`, `post-commit` (push per PINAX_AUTOPUSH / PINAX_HOOK_PUSH=defer; on rejection pull --rebase; abort on conflict; warm per hooks.warm). PINAX_DIR from show-toplevel. Remote port: push, rebase, abort, fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at.
+
+Ports (brain.py lines): 12417–12731, 8485–8513, 9534–9572 (remote state).
+
+Brain tests to cover: test_fast_hooks, test_slow_hooks.
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E18, E20
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/hooks.rs && scripts/dev test tests/tests/hook_post_commit.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-commits/src/lib.rs`
+    - `crates/pinax-commits/src/ports.rs`
+    - `crates/pinax-commits/src/hooks.rs`
+    - `crates/pinax-commits/src/post_commit.rs`
+    - `crates/pinax-commits/src/remote.rs`
+    - `crates/pinax-git/src/lib.rs`
+    - `crates/pinax-git/src/hooks_dir.rs`
+    - `crates/pinax-git/src/remote.rs`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/mod.rs`
+    - `crates/pinax-cli/src/cmd/hooks.rs`
+    - `crates/pinax-cli/src/cmd/hook.rs`
+    - `tests/tests/hooks.rs`
+    - `tests/tests/hook_post_commit.rs`
+

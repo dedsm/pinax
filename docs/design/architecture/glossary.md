@@ -1,0 +1,107 @@
+# Pinax glossary — the published language
+
+One line per term that crosses contexts or clashes. Owner in brackets.
+
+## Terms
+- **store** — the git repository Pinax manages; chosen by --store > PINAX_DIR > ~/pinax. [cli]
+- **page** — a markdown file with frontmatter in a bucket; the unit everything else refers to. [Pages]
+- **slug / stem** — a page's filename without .md; stems are store-unique. A *slug* may carry subdirectories (`resources/x/y`). [Pages]
+- **page ref** — how a page is named to the user: a bare stem unless ambiguous, else a store path. [Pages]
+- **bucket** — top-level page directory (goals, projects, areas, mocs, archive, resources). [Pages]
+- **kind / status** — page enums (goal…moc / idea…archived). Not the same as *crypt state* or *source state*. [Pages]
+- **attention (field)** — focus | tracking on a page. Clash: **Attention (context)** is the day/health/review context. [Pages]
+- **shape** — a tag that gives a page extra rules (person, org, event, digest, series, perf-review, evidence). [Pages; series/perf-review/evidence interpreted by Meetings]
+- **field registry** — the single declaration of every frontmatter field; validation, coercion, help and docs derive from it. [Pages]
+- **live work** — work kinds with status active or blocked. [Pages]
+- **milestone** — a `- [ ] YYYY-MM-DD — text` line in a page body. [Pages]
+- **horizon** — a goal's time frame; drives index grouping and horizon findings. [Pages]
+- **wikilink** — `[[target]]` / `[[target|label]]`; ignored inside a **verbatim span** (code fence, inline code, HTML comment). [Links]
+- **parent / ancestor / inherit** — the reference graph; inheritable fields resolve up the parent chain. [Links]
+- **generated region / generated file** — the region of index.md (and other mocs) between the marker lines, which pinax reindex rewrites; generated files: index.md, people.md, orgs.md, meetings.md. [Links; meetings.md by Meetings]
+- **relocation** — `mv`: rename/move with link rewrite. [Links]
+- **finding** — {error|warning, rule, path, line, message}; every context contributes them through FindingSource. [Kernel]
+- **verdict** — the gate's ordered findings plus exit status. Clash: "check" is the command, the gate is the rule set. [Gate]
+- **staged tree** — the index as the gate sees it (decrypted through textconv, fail closed); **added lines** — the only lines some rules judge under --staged. [Gate]
+- **G1–G7 / P1** — gate rule ids (store state, plaintext/mode, decrypt, fixed bytes, attribute sources, generated message, conflict markers / pre-push). [Gate]
+- **crypt state** — Off | Plain | Locked | Unlocked (+ remedy). Clash: not page status, not dstask source state. [Encryption]
+- **fixed files / released blob** — files whose bytes Pinax dictates; released blob ids (brain's included) stay valid forever. [Encryption]
+- **refusal** — a typed RefusalCode + message; exit 1. [Kernel; codes raised by owners]
+- **command class** — writer | page reader | contract read | other; decides refusals by crypt state. [Encryption table, cli classifies]
+- **write-set** — the complete set of files a writer will change, computed before writing (brain's "plan"). [Pages; commit write-set: Commits]
+- **mechanical commit** — subject `pinax sync: …` / `pinax rotate-log: …` or trailer `Pinax-Mechanical: true` (brain forms recognised); ignored by the activity clock. [Kernel message language]
+- **hook / shim** — the four git hooks and the tiny script that execs `pinax hook <name>`. [Commits]
+- **activity / activity clock** — date of the last substantive change of a page. Clash: not the **fixed clock** (test seam). [Activity]
+- **quiet / quiet days / threshold** — days without activity versus the resolved threshold. [Attention]
+- **limit** — max pages per group (focus/active/tracking). [Attention]
+- **item** — one entry in day sections (page, milestone, task, meeting, review). Clash: capture's `item` key (a task reference). [Attention]
+- **pick / reason / flag** — the ranked shortlist, why each is there, the item markers. [Attention]
+- **token** — a health signal {key, class store|workload, count, detail, remedy}. [Attention]
+- **briefing** — the computed state behind day, health and review. [Attention]
+- **capture / inbox** — raw/inbox/ capture files. Clash: the out-of-scope `inbox` read model; Pinax has no inbox command. [Capture]
+- **raw** — raw/ notes, immutable once committed; **digest** — a resource page summarising a raw file (`digest_of`). [Pages rule, Capture writes]
+- **log entry** — `- YYYY-MM-DD — text` in log.md, newest first; **rotate** — moving old entries to yearly archives. [Capture]
+- **config key / layer / machine key / retired key** — registry entry; default < pinax.toml < local.toml; local-only keys; accepted-but-ignored keys (brain's ui.*). [Configuration]
+- **context switch** — contexts.meetings / contexts.workspaces = auto|on|off. [Configuration]
+- **promise / task / owed / waiting / person tag** — dstask tasks Pinax reads; owed = you owe, waiting = owed to you; person tag links a task to a person page. [Promises]
+- **workspace / claim / snooze** — a directory identity; a page claiming it; a suppressed suggestion. Clash: `track` (claim) vs attention value tracking. [Workspaces]
+- **series / meeting / topic** — recurring meeting, one occurrence, an agenda line (carried/struck/ticked). [Meetings]
+- **neutral id / sensitive** — `n-xxxxxx` stem for pages about people; such pages are never named in paths. [Meetings]
+- **evidence line / perf review / review cycle / review window** — [Meetings]. Clash: the `review` command is the weekly briefing (Attention), not a perf review.
+- **version stamp / skew** — .pinax-version; store version ≠ cli version. [Lifecycle]
+- **manual** — AGENTS.md, CLAUDE.md, .agents/rules/** shipped into the store. [Lifecycle]
+- **sync / migration / adoption** — bring a store to v23; mechanical vs judgment migration; taking over a brain v22 store. Clash: not git sync. [Lifecycle]
+- **contract / StoreHead** — versioned JSON document pinax.<view>/N; its head {schema, date, generated_at, store}. [Views]
+- **fixed clock** — FixedClock chosen at the composition root when PINAX_NOW is set; the only test seam. [Kernel/cli]
+
+## Published language (pinned)
+
+### Command-line surface
+pinax check [paths] [--staged] [--strict] [--commit-msg F] [--pre-push] · reindex [--check] [--staged] · links [--to P] [--strict] [--json] · mv P DEST [--neutral] [--event] [--parent P] · q [--status --kind --tag --overdue --due-before --due-within --attention --stale --unverified --all --under --json] · review [--since N] [--stale N] [--log N] [--json] · new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags --person --org --event --digest-of --series --with --cadence --grace-days --dstask-tag --perf-review --evidence --subject] · set P FIELD VALUE · unset P FIELD · done P · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about --item --from] · log [MSG] [--for P] · rotate-log [--threshold --keep --force] · day [--json] [--full] [--no-dstask] · health [--stale --no-fetch --json --class --hook --notify] · notify [--claim] [--status] · activity [--warm] [--json] · config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version [--stamp] · today · commit -m MSG [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME [args] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook] [--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global --store PATH.
+Removed from brain: ui, pages, page, inbox, module, do, tick, edit, capture --module/--commit/--drop/--json. Flag prefix abbreviation is not accepted.
+
+### Exit statuses
+0 success · 1 refusal (any RefusalCode), check errors, health tokens present, version skew, notify error · 2 usage error, internal error · 3 notify: no slot due.
+
+### Refusal codes (kernel::refusal::RefusalCode)
+NoStore, NotARepository, StoreLocked, StorePlain, UnlockInProgress, KeyUnavailable, NotFound, Ambiguous, InvalidSlug, PageExists, StemClash, NoFrontmatter, InvalidPage, FieldNotSettable, BadValue, ContextOff, ConfigInvalid, VersionSkew, DirtyTree, ForeignStaged, PlaintextStaged, NothingToCommit, FixedClockCommit, RealStoreGuard, GateFailed, MissingArgument. Messages keep brain v22's text with the renames below.
+
+### Store format v23
+= brain v22 with: pinax.toml, .pinax-version = 23, pinax markers/messages/marks, manual text renamed. Paths, frontmatter grammar, buckets, raw/, raw/inbox/, log.md, workspaces.md, mocs/* and .gitkeep text unchanged.
+
+### Contracts
+pinax.day/1, pinax.health/1, pinax.links/1, pinax.series/1, pinax.prep/1, pinax.meetings/1, pinax.evidence/1, pinax.perf/1, pinax.reviews/1. Shapes = brain v22's with `schema` renamed. `actions` lists are always []. Uncontracted --json outputs (q, links lint, review, where, encrypt --status, config, activity) keep brain's shapes.
+
+### Hook protocol
+Shim: `#!/bin/sh\n# pinax-hook {name} v1\nexec {pinax} hook {name} "$@"\n` in the hooks dir (core.hooksPath respected). pre-commit: staged reindex, then check --staged (nonzero blocks). commit-msg: G6 on the message file. pre-push: P1 over the pushed range. post-commit: never fails; pushes when PINAX_AUTOPUSH allows (PINAX_HOOK_PUSH=defer postpones); on rejection pull --rebase, abort on conflict; warms activity per `hooks.warm` (detach|inline|off). PINAX_DIR is set from `git rev-parse --show-toplevel`.
+Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pinax health --hook`, `pinax notify --claim` (0 due, 3 not due) then `pinax health --notify`.
+
+### Test seam
+PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM]] picks the FixedClock (date alone means 12:00 local; an offset is converted to local time). stderr announces `pinax: clock overridden`. When it is in force, a store at the default path is refused, and commit verbs are refused unless the store's git config has `pinax.fixedClockCommits=true`. Nothing else is test-only.
+
+### Rename table (brain v22 → pinax)
+| brain | pinax |
+|---|---|
+| command `brain`, error prefix `brain:` | `pinax`, `pinax:` |
+| BRAIN_DIR, ~/brain | PINAX_DIR, ~/pinax |
+| brain.<view>/1 | pinax.<view>/1 |
+| brain.toml | pinax.toml |
+| .brain-version (22) | .pinax-version (23) |
+| ~/.config/brain/local.toml | ~/.config/pinax/local.toml |
+| ~/.local/state/brain/notify.json, notify.lock | ~/.local/state/pinax/… |
+| .git/brain/activity-v2.json, unlock.lock | .git/pinax/… |
+| `# brain-hook {name} v1` | `# pinax-hook {name} v1` |
+| `brain-gate:` | `pinax-gate:` |
+| `brain sync: stamp v{n}` / `brain sync: mechanical refresh (v{a} → v{b})` / `brain rotate-log: {n} entries` | `pinax sync: …` / `pinax rotate-log: …` (brain forms still recognised) |
+| `Brain-Mechanical: true` | `Pinax-Mechanical: true` (both recognised) |
+| `<!-- BEGIN generated: run \`brain reindex\` … -->` | `… \`pinax reindex\` …` (both recognised; rewritten to pinax) |
+| BRAIN_GIT, BRAIN_GITCRYPT, BRAIN_DSTASK | PINAX_GIT, PINAX_GITCRYPT, PINAX_DSTASK |
+| BRAIN_FETCH_TIMEOUT, BRAIN_AUTOPUSH, BRAIN_HOOK_PUSH | PINAX_FETCH_TIMEOUT, PINAX_AUTOPUSH, PINAX_HOOK_PUSH |
+| BRAIN_TEST, BRAIN_TODAY, BRAIN_NOW | PINAX_NOW |
+| BRAIN_TEST_SEED | — (ids derived) |
+| BRAIN_TEST_CLOCK_BUDGET | machine key activity.budget_seconds |
+| BRAIN_TEST_WARM | machine key hooks.warm |
+| BRAIN_TEST_PINENTRY | — (real GPG_TTY/DISPLAY/WAYLAND_DISPLAY + test gpg-agent) |
+| BRAIN_TEST_SELF | — (shim uses current_exe) |
+| BRAIN_TEST_ALLOW_COMMIT, BRAIN_ALLOW_REAL_STORE | store git config pinax.fixedClockCommits; guard as above |
+| BRAIN_TEMPLATE_DIR | — (templates embedded) |
+| skill /brain | skill /pinax |

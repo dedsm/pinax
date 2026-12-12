@@ -1,0 +1,605 @@
+# Pinax architecture declaration: the single source of truth.
+# tools/archcheck enforces it (`scripts/dev check`):
+#   A1 every tracked path is in exactly one context's `paths`
+#   A2 every crate dependency in a Cargo.toml equals the crates of the contexts in its `reads`
+#      (plus the toolkit for adapters that list `processes` in `uses`); nothing more, nothing less
+#   A3 a crate imports from another crate only the modules that crate lists in `surface`
+#      and that the importer names in reads.surface ("past the public surface" is refused)
+#   A4 no domain/interface crate depends on an adapter crate
+#   A5 clippy.toml for every non-adapter crate is GENERATED from `uses`
+#      (disallowed-methods/disallowed-types: std::fs, std::process, std::net, std::env,
+#      SystemTime::now, Instant::now, and third-party now() functions); drift fails the check
+# Planted-crossing fixtures under tests/fixtures/archcheck/ prove each rule.
+
+[project]
+name = "pinax"
+binary = "pinax"
+store_format = 23
+adopts = "brain store format v22"
+env_prefix = "PINAX_"
+contract_prefix = "pinax."
+default_store = "~/pinax"
+architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program; one composition root"
+
+# ---------------------------------------------------------------- shared kernel
+[[context]]
+id = "kernel"
+name = "Kernel"
+kind = "supporting"
+pattern = "shared-kernel"
+crate = "crates/pinax-kernel"
+paths = ["crates/pinax-kernel/**"]
+surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib", "message", "manual_table"]
+owns = [
+  "calendar dates and local date-times as newtypes; month/cadence arithmetic (end-of-month clamp; Nd/Nw/Nm)",
+  "RelPath: store-relative path newtype (no absolute paths, no `..`)",
+  "StoreFiles port + in-memory store; Revisions port (a path's bytes at HEAD / index)",
+  "Clock port + FixedClock (the one test seam's value type)",
+  "Finding {severity, rule, path, line, message} and FindingSource trait",
+  "RefusalCode enum (the published refusal codes) and exit-status mapping",
+  "Ratcliff-Obershelp sequence matcher (exact CPython difflib semantics, autojunk off) and close-match search",
+  "commit message language: mechanical subjects, Pinax-Mechanical trailer, recognisers incl. brain-era forms",
+  "ManualTable trait (contexts contribute generated tables to the manual)",
+]
+reads = []
+uses = []
+
+# ---------------------------------------------------------------- core
+[[context]]
+id = "pages"
+name = "Pages"
+kind = "core"
+pattern = "hexagon"
+crate = "crates/pinax-pages"
+paths = ["crates/pinax-pages/**"]
+surface = ["schema", "fields", "page", "frontmatter", "slug", "discover", "resolve", "validate", "rules",
+           "statelint", "milestones", "horizon", "query", "plan", "new", "set", "done", "tag",
+           "normalize", "event", "shapes", "ports"]
+owns = [
+  "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
+  "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
+  "frontmatter codec (byte-exact with brain v22)",
+  "page discovery (what git sees, else a walk; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
+  "page validation, field findings (near-miss names), with/subject must name person pages, PERSONAL.md rules",
+  "state lint, milestones, horizon rules and goal rollup",
+  "body skeletons; writers new/set/unset/done/tag/normalize as typed WriteSets; GITKEEP text",
+  "q filters and page JSON",
+]
+reads = [
+  { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib"] },
+  { context = "config", surface = ["resolved", "registry"] },
+]
+uses = []
+ports = ["PageUniverse"]
+
+[[context]]
+id = "links"
+name = "Links"
+kind = "core"
+pattern = "hexagon"
+crate = "crates/pinax-links"
+paths = ["crates/pinax-links/**"]
+surface = ["wikilink", "verbatim", "lint", "graph", "inherit", "region", "index", "directory", "generated",
+           "relocate", "hooks"]
+owns = [
+  "wikilinks and markdown links; verbatim spans (CommonMark fences, HTML comments, inline code)",
+  "link lint (exempt files/dirs), backlinks",
+  "reference graph: parent/ancestors/descendants, parent cycles, field inheritance (resolve_field incl. quiet_days rule)",
+  "generated regions (pinax marker; brain marker recognised) and generated files index.md, people.md, orgs.md",
+  "GeneratedFile provider point (Meetings adds meetings.md)",
+  "relocation (mv): store-unique stem, link rewrite outside verbatim spans, RelocationHook (retag hints, neutral rename)",
+]
+reads = [
+  { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
+  { context = "pages", surface = ["schema", "fields", "page", "frontmatter", "discover", "resolve", "plan", "event"] },
+  { context = "config", surface = ["resolved"] },
+]
+uses = []
+
+[[context]]
+id = "gate"
+name = "Gate"
+kind = "core"
+pattern = "hexagon + aggregate (Verdict over a StagedTree)"
+crate = "crates/pinax-gate"
+paths = ["crates/pinax-gate/**"]
+surface = ["verdict", "sources", "worktree", "staged", "crypt_rules", "message_rules", "push", "deep", "ports"]
+owns = [
+  "check verdict: ordered findings, --strict promotion, exit status",
+  "G1 store state rule; staged-tree reading rules (index texts, fail closed, added lines only)",
+  "raw/ immutability",
+  "G2 plaintext/mode, G3 decrypt failure/double encryption/empty, G4 fixed bytes, G5 attribute sources, G6 generated messages, G7 conflict markers",
+  "P1 pre-push blob and message findings; deep findings over history; the gate mark `pinax-gate:`",
+]
+reads = [
+  { context = "kernel", surface = ["relpath", "finding", "refusal", "message", "store"] },
+  { context = "pages", surface = ["page", "frontmatter", "validate", "statelint"] },
+  { context = "links", surface = ["lint", "graph"] },
+  { context = "config", surface = ["registry", "validate"] },
+  { context = "encryption", surface = ["state", "fixed"] },
+]
+uses = []
+ports = ["StagedTree", "PushRange", "History"]
+
+[[context]]
+id = "encryption"
+name = "Encryption"
+kind = "core"
+pattern = "hexagon + state machine (CryptState)"
+crate = "crates/pinax-encryption"
+paths = ["crates/pinax-encryption/**"]
+surface = ["state", "fixed", "refusal", "unlock", "lock", "repoint", "keys", "filters", "auto_unlock", "ports"]
+owns = [
+  "crypt state Off/Plain/Locked/Unlocked with remedies; filter problems (absolute paths, required=true)",
+  "fixed files (.gitattributes, .gitignore, .git-crypt/.gitattributes): current bytes and released blob ids (brain's included)",
+  "command-class refusal table (writers, page readers, contract reads) by crypt state",
+  "unlock/lock/repoint/verify-key procedures, re-smudge, auto-unlock policy",
+]
+reads = [{ context = "kernel", surface = ["relpath", "store", "refusal"] }]
+uses = []
+ports = ["RepoProbe", "GitCrypt", "Keyring"]
+
+[[context]]
+id = "commits"
+name = "Commits"
+kind = "core"
+pattern = "hexagon + aggregate (CommitWriteSet)"
+crate = "crates/pinax-commits"
+paths = ["crates/pinax-commits/**"]
+surface = ["writeset", "commit", "reindex_staged", "hooks", "post_commit", "remote", "ports"]
+owns = [
+  "the commit write-set: only own paths, foreign staged paths refused, no plaintext for encrypted paths, --log on staged and working log",
+  "generated files list; staged reindex",
+  "hook protocol: shim text, installed/missing problems, pre-commit/commit-msg/pre-push/post-commit behaviour",
+  "remote sync: push, rebase on rejection, abort on conflict, fetch with timeout, ahead/behind, fetched_at",
+]
+reads = [
+  { context = "kernel", surface = ["relpath", "store", "refusal", "message", "clock"] },
+  { context = "links", surface = ["index", "directory", "generated"] },
+  { context = "capture", surface = ["log"] },
+  { context = "encryption", surface = ["state"] },
+  { context = "gate", surface = ["verdict", "staged", "message_rules", "push"] },
+]
+uses = []
+ports = ["Index", "HooksDir", "Remote"]
+
+[[context]]
+id = "activity"
+name = "Activity"
+kind = "core"
+pattern = "hexagon"
+crate = "crates/pinax-activity"
+paths = ["crates/pinax-activity/**"]
+surface = ["clock", "effective", "ports"]
+owns = [
+  "activity clock: last substantive change per page from history (fold, substance, net diff, rename pairing >= 0.5)",
+  "mechanical commits ignored (pinax and brain forms); uncommitted changes count today",
+  "effective activity (areas include descendants); cache v2 content; time budget and partial state",
+]
+reads = [
+  { context = "kernel", surface = ["relpath", "date", "clock", "difflib", "message"] },
+  { context = "pages", surface = ["page", "schema", "frontmatter"] },
+  { context = "links", surface = ["graph"] },
+]
+uses = []
+ports = ["History", "ActivityCache"]
+
+[[context]]
+id = "attention"
+name = "Attention (day, health, review)"
+kind = "core"
+pattern = "hexagon"
+crate = "crates/pinax-attention"
+paths = ["crates/pinax-attention/**"]
+surface = ["briefing", "item", "token", "quiet", "limits", "pick", "hygiene", "health", "review", "notify", "ports"]
+owns = [
+  "quiet thresholds and quiet pages; limits and balance; dated items; pick and reasons; flags",
+  "token table (keys, classes, remedies, order) and the briefing (one document for day, health, review)",
+  "page hygiene for briefings: unverified, oversized, undigested raw, digest drift, unreadable, focus pointer, now_rot",
+  "health exit rules and hook text; review briefing; notify slots, repeat rules, token ids",
+  "contributor traits DatedSource and TokenSource (Meetings plugs in)",
+]
+reads = [
+  { context = "kernel", surface = ["date", "clock", "relpath", "finding", "manual_table"] },
+  { context = "pages", surface = ["page", "schema", "milestones", "horizon", "query"] },
+  { context = "links", surface = ["graph", "inherit", "lint"] },
+  { context = "config", surface = ["resolved"] },
+  { context = "activity", surface = ["clock", "effective"] },
+  { context = "encryption", surface = ["state"] },
+  { context = "commits", surface = ["hooks", "remote"] },
+  { context = "lifecycle", surface = ["version", "skew"] },
+  { context = "capture", surface = ["inbox", "log"] },
+  { context = "promises", surface = ["task", "read", "people", "context"] },
+]
+uses = []
+ports = ["NotifyLedger"]
+
+# ---------------------------------------------------------------- supporting
+[[context]]
+id = "config"
+name = "Configuration"
+kind = "supporting"
+pattern = "hexagon"
+crate = "crates/pinax-config"
+paths = ["crates/pinax-config/**"]
+surface = ["registry", "value", "validate", "resolved", "scaffold", "switches", "ports"]
+owns = [
+  "the config key registry (declared once: type, default, bounds, local-only, machine, retired)",
+  "validation, cross-key rules, near-miss (0.6), TOML error positions",
+  "layers: default < pinax.toml < local.toml [stores.\"<abs path>\"] (< page fields < flags, applied by readers)",
+  "scaffold text (config --defaults and the store's pinax.toml are both rendered from the registry)",
+  "context switches contexts.meetings / contexts.workspaces (auto|on|off)",
+]
+reads = [{ context = "kernel", surface = ["relpath", "store", "finding", "difflib", "manual_table"] }]
+uses = []
+ports = ["MachineConfig"]
+
+[[context]]
+id = "capture"
+name = "Capture"
+kind = "supporting"
+pattern = "hexagon"
+crate = "crates/pinax-capture"
+paths = ["crates/pinax-capture/**"]
+surface = ["capture", "inbox", "log", "rotate", "findings"]
+owns = [
+  "capture files raw/inbox/<date>-<HHMM>-<id>.md (keys captured/about/item/from; id e-<sha1[:8]>), --title raw files",
+  "inbox findings for the gate; pending count and age",
+  "log.md: newest-first insert, append, --for slices incl. archives",
+  "rotate-log: limits, per-year archives, the commit line it prints",
+]
+reads = [
+  { context = "kernel", surface = ["date", "clock", "relpath", "store", "finding", "refusal", "message"] },
+  { context = "pages", surface = ["page", "resolve", "frontmatter"] },
+]
+uses = []
+
+[[context]]
+id = "promises"
+name = "Promises"
+kind = "supporting"
+pattern = "hexagon"
+crate = "crates/pinax-promises"
+paths = ["crates/pinax-promises/**"]
+surface = ["task", "read", "people", "context", "retag", "ports"]
+owns = [
+  "the task read: Ok/Unavailable/Off/Skipped/Absent; task dates and age",
+  "owed and waiting classification; person tags (dstask_tag); owed alert thresholds",
+  "task mentions and context; retag hints on mv; a capture item's project page",
+]
+reads = [
+  { context = "kernel", surface = ["date", "clock", "relpath"] },
+  { context = "pages", surface = ["page", "schema", "resolve"] },
+  { context = "links", surface = ["graph", "inherit"] },
+  { context = "config", surface = ["resolved"] },
+]
+uses = []
+ports = ["Tasks"]
+
+[[context]]
+id = "lifecycle"
+name = "Store lifecycle (manual and versions)"
+kind = "supporting"
+pattern = "hexagon"
+crate = "crates/pinax-lifecycle"
+paths = ["crates/pinax-lifecycle/**"]
+surface = ["version", "skew", "stamp", "manual", "init", "clone", "sync_plan", "sync_apply", "migrations", "adopt", "ports"]
+owns = [
+  "store format version (23), the .pinax-version stamp, skew and stamp-drop rules",
+  "the shipped manual and templates (generated tables from ManualTable contributors)",
+  "init and clone procedures; sync plan/apply; judgment migrations; brain v22 adoption",
+]
+reads = [
+  { context = "kernel", surface = ["relpath", "store", "refusal", "message", "manual_table", "clock"] },
+  { context = "config", surface = ["scaffold", "registry"] },
+  { context = "pages", surface = ["normalize", "schema"] },
+  { context = "links", surface = ["region", "index"] },
+  { context = "encryption", surface = ["state", "filters", "fixed", "keys"] },
+  { context = "commits", surface = ["hooks", "commit", "reindex_staged"] },
+  { context = "capture", surface = ["log", "inbox"] },
+]
+uses = []
+ports = ["RepoSetup"]
+
+# ---------------------------------------------------------------- optional
+[[context]]
+id = "workspaces"
+name = "Workspaces"
+kind = "optional"
+switch = "contexts.workspaces"
+pattern = "hexagon"
+crate = "crates/pinax-workspaces"
+paths = ["crates/pinax-workspaces/**"]
+surface = ["identity", "claims", "file", "suggest", "hook", "ports"]
+owns = [
+  "workspace identity (normalised remote, git:<root[:12]>, ~/path); claims incl. //sub",
+  "workspaces.md format; suggestions and snooze (30 days); where/track/ignore/snooze; where --hook text",
+  "claim field rule and claim-uniqueness finding",
+]
+reads = [
+  { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
+  { context = "pages", surface = ["page", "rules", "resolve"] },
+  { context = "config", surface = ["resolved", "switches"] },
+]
+uses = []
+ports = ["DirProbe"]
+
+[[context]]
+id = "meetings"
+name = "Meetings and reviews"
+kind = "optional"
+switch = "contexts.meetings"
+pattern = "hexagon"
+crate = "crates/pinax-meetings"
+paths = ["crates/pinax-meetings/**"]
+surface = ["neutral", "sensitive", "series", "topics", "state", "meet", "items", "rules", "generated",
+           "relocate", "evidence", "successors", "cycles", "perf", "prepare"]
+owns = [
+  "neutral ids (derived, n-xxxxxx) and the sensitive set",
+  "series (with, cadence, grace), meetings, topics (date#sha1[:6]; carried/struck/ticked), meet procedures, meetings.md",
+  "N1/N2 rules and v20 findings; evidence lines (prepend-only successors); perf reviews (window, collect, region)",
+  "review cycles; meeting and review dated items; review_missing token",
+]
+reads = [
+  { context = "kernel", surface = ["date", "clock", "relpath", "store", "finding", "refusal"] },
+  { context = "pages", surface = ["page", "schema", "fields", "new", "shapes", "plan", "resolve"] },
+  { context = "links", surface = ["graph", "generated", "relocate", "hooks", "region"] },
+  { context = "config", surface = ["resolved", "switches"] },
+  { context = "promises", surface = ["people", "read"] },
+  { context = "attention", surface = ["item", "token"] },
+]
+uses = []
+
+# ---------------------------------------------------------------- interface
+[[context]]
+id = "views"
+name = "Views"
+kind = "interface"
+pattern = "published language (contracts) + renderings"
+crate = "crates/pinax-views"
+paths = ["crates/pinax-views/**"]
+surface = ["contract", "head", "links", "day", "day_text", "health", "review", "meet", "evidence", "perf"]
+owns = [
+  "contract names/versions pinax.day/1 health/1 links/1 series/1 prep/1 meetings/1 evidence/1 perf/1 reviews/1",
+  "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
+  "text renderings of the same computed views (day, health, review, meet, evidence, perf)",
+]
+reads = [
+  { context = "kernel", surface = ["date", "clock", "relpath"] },
+  { context = "encryption", surface = ["state"] },
+  { context = "lifecycle", surface = ["version"] },
+  { context = "pages", surface = ["page", "query"] },
+  { context = "links", surface = ["graph", "lint"] },
+  { context = "attention", surface = ["briefing", "item", "token", "health", "review"] },
+  { context = "meetings", surface = ["series", "state", "meet", "evidence", "perf", "cycles"] },
+]
+uses = []
+
+# ---------------------------------------------------------------- adapters (one per outside program)
+[[context]]
+id = "fs"
+name = "File system adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-fs"
+paths = ["crates/pinax-fs/**"]
+surface = ["store", "machine", "ledger"]
+implements = ["kernel::StoreFiles", "config::MachineConfig", "attention::NotifyLedger"]
+reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "config", surface = ["ports"] },
+         { context = "attention", surface = ["ports"] }]
+uses = ["file system", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
+
+[[context]]
+id = "git"
+name = "git adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-git"
+paths = ["crates/pinax-git/**"]
+surface = ["repo", "universe", "snapshot", "staged", "diff", "index", "objects", "history", "activity_cache",
+           "hooks_dir", "remote", "probe", "setup"]
+implements = ["kernel::Revisions", "pages::PageUniverse", "encryption::RepoProbe", "gate::StagedTree",
+              "gate::PushRange", "gate::History", "commits::Index", "commits::HooksDir", "commits::Remote",
+              "activity::History", "activity::ActivityCache", "workspaces::DirProbe", "lifecycle::RepoSetup"]
+reads = [{ context = "kernel", surface = ["store", "relpath", "message"] }, { context = "pages", surface = ["ports"] },
+         { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
+         { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
+         { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
+         { context = "exec", surface = ["run", "tool"] }]
+uses = ["git", "processes", "file system (.git/pinax)"]
+
+[[context]]
+id = "gitcrypt"
+name = "git-crypt adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-gitcrypt"
+paths = ["crates/pinax-gitcrypt/**"]
+surface = ["cli"]
+implements = ["encryption::GitCrypt"]
+reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
+uses = ["git-crypt (patched for files under 22 bytes)", "processes", "flock (.git/pinax/unlock.lock)"]
+
+[[context]]
+id = "gpg"
+name = "gpg adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-gpg"
+paths = ["crates/pinax-gpg/**"]
+surface = ["colons"]
+implements = ["encryption::Keyring"]
+reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
+uses = ["gpg", "processes"]
+
+[[context]]
+id = "dstask"
+name = "dstask adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-dstask"
+paths = ["crates/pinax-dstask/**"]
+surface = ["parse"]
+implements = ["promises::Tasks"]
+reads = [{ context = "promises", surface = ["ports", "task"] }, { context = "exec", surface = ["run", "tool"] }]
+uses = ["dstask", "processes", "DSTASK_GIT_REPO"]
+
+[[context]]
+id = "clock"
+name = "clock adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-clock"
+paths = ["crates/pinax-clock/**"]
+surface = ["system", "fixed"]
+implements = ["kernel::Clock"]
+reads = [{ context = "kernel", surface = ["clock", "date"] }]
+uses = ["system clock", "local time zone (TZ, TZDIR)"]
+
+[[context]]
+id = "exec"
+name = "process toolkit"
+kind = "adapter"
+pattern = "adapter toolkit (shared by the program adapters; not a port)"
+crate = "crates/pinax-exec"
+paths = ["crates/pinax-exec/**"]
+surface = ["run", "tool"]
+reads = []
+uses = ["processes", "PATH"]
+
+# ---------------------------------------------------------------- composition root
+[[context]]
+id = "cli"
+name = "Command line (composition root)"
+kind = "interface"
+pattern = "composition root"
+crate = "crates/pinax-cli"
+paths = ["crates/pinax-cli/**"]
+surface = []
+owns = [
+  "argv surface (clap), command classes, exit statuses",
+  "choosing adapters: SystemClock or FixedClock (PINAX_NOW), store path (--store > PINAX_DIR > ~/pinax), real-store guard",
+  "wiring FindingSources, GeneratedFiles, ManualTables, contributors, hooks by context switches",
+]
+reads = "all contexts and adapters"
+uses = ["argv", "environment", "stdout/stderr", "exit status", "current_exe"]
+
+# ---------------------------------------------------------------- non-runtime areas
+[[context]]
+id = "tooling"
+name = "Build and verification"
+kind = "tooling"
+pattern = "tooling"
+paths = ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock", "nix/**", "scripts/**", "tools/**", "xtask/**",
+         "rustfmt.toml", ".gitignore", ".envrc", ".github/**", ".claude/**", "skills/**"]
+reads = []
+uses = ["cargo", "clippy", "nix"]
+
+[[context]]
+id = "acceptance"
+name = "Acceptance tests"
+kind = "tooling"
+pattern = "black-box tests (PINAX_BIN)"
+paths = ["tests/**"]
+reads = []
+uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "temp dirs"]
+
+[[context]]
+id = "docs"
+name = "Documentation"
+kind = "tooling"
+pattern = "docs"
+paths = ["docs/**", "README.md", "LICENSE", "AGENTS.md", "CLAUDE.md", "tmp/**"]
+reads = []
+uses = []
+
+# ---------------------------------------------------------------- ports
+[[port]]
+name = "StoreFiles"
+defined_in = "kernel"
+adapters = ["fs (disk)", "kernel (in-memory)"]
+[[port]]
+name = "Revisions"
+defined_in = "kernel"
+adapters = ["git", "kernel (in-memory)"]
+[[port]]
+name = "Clock"
+defined_in = "kernel"
+adapters = ["clock (system)", "kernel FixedClock (chosen by cli from PINAX_NOW)"]
+[[port]]
+name = "PageUniverse"
+defined_in = "pages"
+adapters = ["git (ls-files cached+others+exclude-standard, walk fallback)"]
+[[port]]
+name = "MachineConfig"
+defined_in = "config"
+adapters = ["fs (XDG_CONFIG_HOME/pinax/local.toml)"]
+[[port]]
+name = "RepoProbe"
+defined_in = "encryption"
+adapters = ["git"]
+[[port]]
+name = "GitCrypt"
+defined_in = "encryption"
+adapters = ["gitcrypt"]
+[[port]]
+name = "Keyring"
+defined_in = "encryption"
+adapters = ["gpg"]
+[[port]]
+name = "StagedTree"
+defined_in = "gate"
+adapters = ["git"]
+[[port]]
+name = "PushRange"
+defined_in = "gate"
+adapters = ["git"]
+[[port]]
+name = "Index"
+defined_in = "commits"
+adapters = ["git"]
+[[port]]
+name = "HooksDir"
+defined_in = "commits"
+adapters = ["git"]
+[[port]]
+name = "Remote"
+defined_in = "commits"
+adapters = ["git"]
+[[port]]
+name = "History"
+defined_in = "activity"
+adapters = ["git"]
+[[port]]
+name = "ActivityCache"
+defined_in = "activity"
+adapters = ["git (.git/pinax/activity-v2.json)"]
+[[port]]
+name = "NotifyLedger"
+defined_in = "attention"
+adapters = ["fs (XDG_STATE_HOME/pinax/notify.json + notify.lock)"]
+[[port]]
+name = "Tasks"
+defined_in = "promises"
+adapters = ["dstask"]
+[[port]]
+name = "DirProbe"
+defined_in = "workspaces"
+adapters = ["git"]
+[[port]]
+name = "RepoSetup"
+defined_in = "lifecycle"
+adapters = ["git"]
+[[port]]
+name = "Notifier"
+defined_in = "outside the binary"
+adapters = ["Nix wrapper: notify-send / macOS notifier (as brain)"]
+status = "not in the binary: pinax prints the text and exit status, the wrapper sends"
+[[port]]
+name = "Editor"
+defined_in = "none"
+status = "not built: no in-scope command opens an editor (edit is UI scope)"
+
+# Domain tests: each context crate keeps an in-memory implementation of its own ports
+# under #[cfg(any(test, feature = "testing"))]; shared ports' in-memory versions live in kernel.
+# No domain crate dev-depends on an adapter crate (that would duplicate trait types).
