@@ -5,7 +5,8 @@
 #       The story and the epic to build, as JSON; exit 1 with the reasons when nothing is ready.
 #   scripts/dev test <path>…
 #       The tests at each path, in the sandbox: a black-box test file (tests/tests/<name>.rs), one test in it
-#       (tests/tests/<name>.rs::<test name>), or a crate (crates/<name>, or any path inside it).
+#       (tests/tests/<name>.rs::<test name>), a crate (crates/<name>, or any path inside it), or the build loop's
+#       harness (.claude/skills/pinax/workflows/test, or ::<scenario> for one).
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
 #   scripts/dev check [--nix]
@@ -30,7 +31,7 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]] && ! command -v cargo >/dev/null; then
 fi
 
 usage() {
-    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -51,7 +52,10 @@ inside_test() {
         path=${p%%::*}
         name=
         [[ $p == *::* ]] && name=${p#*::}
-        if [[ $path == tests/tests/*.rs ]]; then
+        if [[ ${path%/} == .claude/skills/pinax/workflows/test ]]; then
+            # The build loop's own harness: every scenario, or the one named after ::.
+            node .claude/skills/pinax/workflows/test/run.mjs ${name:+"$name"} || failed=1
+        elif [[ $path == tests/tests/*.rs ]]; then
             [[ -f $path ]] || { echo "scripts/dev: no test file $path" >&2; failed=1; continue; }
             test=$(basename "$path" .rs)
             if [[ -n $name ]]; then
