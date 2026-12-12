@@ -1,0 +1,98 @@
+# Pinax: rules for agents
+
+Pinax is a local-first second brain that coding agents keep: plain markdown in git, encrypted with git-crypt, with a
+CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this file before any work here.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `docs/design/architecture/architecture.toml` | The architecture declaration: every context, its paths, the facts it owns, what it reads and the outside systems it uses. The single source of truth for boundaries |
+| `docs/design/glossary.md` | The published language: every term that crosses a boundary or reaches a user (commands, flags, exit and refusal codes, store files, contracts), and the brain → pinax rename table |
+| `docs/design/stories/` | The stories and their epics (`index.md` says the format); `scripts/dev story` reads them |
+| `docs/design/decisions/` | Decision records (`_template.md`) |
+| `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax` (the binary: the composition root, nothing else) |
+| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests |
+| `xtask/` | The story reader |
+| `scripts/dev` | Every command the build loop runs: `story`, `test`, `check` |
+| `scripts/check.d/` | The conformance checks `scripts/dev check` runs (the declaration's check, generated-file freshness) |
+| `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell |
+| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro` |
+
+## The reference behaviour
+
+Pinax reaches parity with **brain** (`brain.py`, store format v22), the Python CLI it replaces:
+`modules/home/agent-harness/skills/brain/` in github.com/dedsm/nixos-config (`brain.py`, `templates/` holding the store
+manual and scaffold, `schemas/` holding the JSON contracts, `tests/`). Brain defines **what** Pinax does: commands,
+flags, exit codes, text and `--json` output, store files and format, gate verdicts, hook behaviour, renamed by the
+glossary's table (`brain` → `pinax`, `BRAIN_*` → `PINAX_*`, `brain.<view>/N` → `pinax.<view>/N`, `~/brain` → `~/pinax`,
+format v22 → v23). Brain does **not** define how Pinax is built: it is one 15,000-line file with I/O, the clock and
+test switches everywhere, and none of its structure carries over. When a story is silent on a behaviour, brain's
+behaviour is the answer; when brain's behaviour is a bug, the story says so.
+
+Never read or write `~/brain` or any real store, and never run brain against one.
+
+## Rules
+
+1. **Contexts own facts.** Each crate under `crates/` belongs to one context of the declaration. Only the owning
+   context writes a fact; another reads it through the owner's public API (`pub` items of its crate root), never its
+   internals. A dependency between context crates must be declared in `reads`. Never weaken the declaration, a
+   `pub(crate)`, a lint or a check to make a change pass: changing the map is a decision record, in the same change,
+   and a second reviewer.
+2. **The domain is pure.** Domain code takes values and returns values. The clock, randomness, the file system,
+   environment variables, processes (git, git-crypt, gpg, dstask) and the terminal are reached only through ports
+   (traits in the domain crate) implemented in adapter crates. Domain tests use in-memory adapters: no temp
+   directories, no processes, no real time. `clippy.toml` bans `std::fs`, `std::process`, `std::net`, `std::env` and
+   `SystemTime::now` outside adapter crates; it is generated from the declaration, never edited.
+3. **One adapter per outside program.** Its output is parsed into a type in the adapter, once; nothing else parses
+   git's or gpg's text.
+4. **Every fact has one source.** Status and kind values, page fields, config keys, refusal codes and contract shapes
+   are each declared once (a Rust type or table) and everything else is derived from it: validation, help text,
+   JSON schemas (generated from the types), the manual's tables. A generated file is checked for freshness by
+   `scripts/check.d/`, never kept by hand. If you find yourself writing a check that compares two copies, derive one
+   from the other instead.
+5. **Invalid states cannot be written.** Newtypes and enums for page references, slugs, dates, statuses, store
+   states and refusal codes; parse at the edge, never re-validate inside. Outcomes are typed results; a refusal is a
+   code from one enum with its remedy, never a string matched later.
+6. **Deterministic output.** The same store and clock give the same bytes, in text and in `--json`. Text and JSON
+   render one computed view. An id that must not duplicate is derived. The clock comes from the clock port; the
+   binary's composition root picks the fixed clock when `PINAX_NOW` is set (the one test seam, part of the published
+   language). No `if testing` branch anywhere else.
+7. **The published language is pinned.** A change to a command, flag, exit or refusal code, store file, contract or
+   hook protocol updates `docs/design/glossary.md` and, for a contract, bumps its version.
+8. **Tactical patterns only where invariants need protecting**: the commit gate, the encryption state and the write
+   set of a commit. Elsewhere, plain functions over plain types.
+9. **Tests are black-box first.** Behaviour is specified by `tests/tests/*.rs`, driving the binary through the harness
+   (`pinax_spec::Sandbox`: its own home, GnuPG home, git identity, store path and fixed clock). Unit tests inside a
+   crate cover its domain with in-memory adapters. No test sleeps, reads the real clock, or touches anything outside
+   its sandbox. A helper several tests need goes into the harness once.
+
+## Commands
+
+Run from the checkout root, in the dev shell (direnv loads it):
+
+- `scripts/dev test <path>…`: tests at a black-box test file (`tests/tests/<name>.rs`), one test
+  (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it).
+- `scripts/dev check`: formatting, clippy with warnings denied, every test, and `scripts/check.d/*`.
+- `scripts/dev story <story | next> [--epic <id>]`: the next ready epic, as JSON.
+
+`test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
+network, no agents, no display. Crates are fetched before the sandbox starts. A test that needs the network is wrong.
+
+Run every command directly, never through `bash -c`/`sh -c` and never after `cd … &&`: those ask the person at the
+desk for approval, and the build runs unattended. Put anything longer in a script under `tmp/scratch/` and run it.
+Scratch files go in the checkout's `tmp/` (ignored), never `/tmp`.
+
+## Commits
+
+Conventional Commits: `<type>(<crate without its pinax- prefix | build | nix>): <what>`, a body that says why, and
+`Epic: <id>` as a trailer when the change builds an epic. No attribution lines. `git add` named paths, never `-A`.
+Never `--no-verify`, never force-push (GitHub refuses it on `main`). Every push to `main` runs CI on Linux and macOS;
+a red run is fixed before the next epic starts.
+
+## Never
+
+- Read, write or run anything against `~/brain`, `~/pinax`, `~/.gnupg` or a real GnuPG agent.
+- Edit a frozen test (feat freezes them by hash) to make code pass; object instead.
+- Edit `clippy.toml` or another generated file by hand.
+- Add a dependency between context crates the declaration does not allow.

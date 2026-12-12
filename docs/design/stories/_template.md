@@ -1,0 +1,30 @@
+# S<n>: <title, what a person can do once it is done>
+
+<Why: one paragraph. What changes for the person or the agent using pinax.>
+
+## When it is done
+
+<The observable outcome, in a few lines.>
+
+## Acceptance criteria
+
+- **AC1** `test`: <a behaviour a black-box test proves: the command, the store, the output, the exit code>
+- **AC2** `check`: <something `scripts/dev check` proves: a conformance check, a lint>
+
+## Reference
+
+<Which part of brain this matches (command, section of brain.py, contract, manual file), and anything brain does that
+pinax deliberately does differently, with why.>
+
+## Epics
+
+### S<n>.1: <title>
+
+- **Size**: XS | S | M
+- **Status**: open
+- **Depends on**: nothing | S<m>.<k>, …
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/<name>.rs` passes
+- **Files**:
+    - `crates/<crate>/src/<file>.rs` — <what changes>
+    - `tests/tests/<name>.rs` — <what it specifies>

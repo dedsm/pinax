@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# scripts/dev: the build loop's commands. Run from the checkout's root, inside the project's dev shell (direnv).
+#
+#   scripts/dev story <story id | path | next> [--epic <id>]
+#       The story and the epic to build, as JSON; exit 1 with the reasons when nothing is ready.
+#   scripts/dev test <path>…
+#       The tests at each path, in the sandbox: a black-box test file (tests/tests/<name>.rs), one test in it
+#       (tests/tests/<name>.rs::<test name>), or a crate (crates/<name>, or any path inside it).
+#   scripts/dev check
+#       The full check, in the sandbox: formatting, clippy with warnings denied, every test, and each executable
+#       under scripts/check.d/ (the conformance checks).
+#
+# test and check fetch crates first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
+# /etc and the system profile read-only, the checkout and the cargo home writable, a fresh empty home and /tmp, no
+# network, no /run/user (so no gpg or ssh agent, no display), and no askpass, token or store variable. On a system
+# without bubblewrap (macOS), or in CI, they run as they are: CI's runners are throwaway machines.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$here"
+
+usage() {
+    sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+}
+
+# The package name of the crate a path is in: the nearest Cargo.toml above it, under crates/ or xtask/.
+package_of() {
+    local d=$1
+    [[ -d $d ]] || d=$(dirname "$d")
+    while [[ $d != . && $d != / && ! -f $d/Cargo.toml ]]; do d=$(dirname "$d"); done
+    [[ -f $d/Cargo.toml && $d != . ]] || { echo "scripts/dev: $1 is in no crate" >&2; return 2; }
+    sed -n 's/^name = "\(.*\)"$/\1/p' "$d/Cargo.toml" | head -n 1
+}
+
+inside_test() {
+    cargo build --offline -q -p pinax
+    export PINAX_BIN=$here/target/debug/pinax
+    local failed=0 p path name test
+    for p in "$@"; do
+        path=${p%%::*}
+        name=
+        [[ $p == *::* ]] && name=${p#*::}
+        if [[ $path == tests/tests/*.rs ]]; then
+            [[ -f $path ]] || { echo "scripts/dev: no test file $path" >&2; failed=1; continue; }
+            test=$(basename "$path" .rs)
+            if [[ -n $name ]]; then
+                cargo test --offline -p pinax-spec --test "$test" -- "$name" --exact || failed=1
+            else
+                cargo test --offline -p pinax-spec --test "$test" || failed=1
+            fi
+        else
+            local pkg
+            pkg=$(package_of "$path") || { failed=1; continue; }
+            if [[ -n $name ]]; then
+                cargo test --offline -p "$pkg" -- "$name" || failed=1
+            else
+                cargo test --offline -p "$pkg" || failed=1
+            fi
+        fi
+    done
+    return "$failed"
+}
+
+inside_check() {
+    cargo fmt --all --check
+    cargo clippy --offline --workspace --all-targets -q -- -D warnings
+    cargo build --offline -q -p pinax
+    export PINAX_BIN=$here/target/debug/pinax
+    cargo test --offline --workspace
+    local c
+    for c in scripts/check.d/*; do
+        [[ -x $c ]] || continue
+        echo "== $c"
+        "$c"
+    done
+}
+
+sandboxed() {
+    # CI (GitHub sets CI=true) runs on throwaway machines, where Ubuntu also forbids the user namespaces bwrap needs.
+    if [[ -n ${CI:-} || $(uname -s) != Linux ]] || ! command -v bwrap >/dev/null; then
+        "$here/scripts/dev" __inside "$@"
+        return
+    fi
+    local cargo_home=${CARGO_HOME:-$HOME/.cargo}
+    mkdir -p "$cargo_home"
+    local args=(
+        --die-with-parent --unshare-all --new-session
+        --ro-bind /nix /nix --ro-bind /etc /etc
+        --proc /proc --dev /dev --tmpfs /tmp --dir /tmp/home
+        --chdir "$here"
+        --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv CARGO_HOME "$cargo_home" --setenv CARGO_NET_OFFLINE true
+    )
+    local p
+    for p in /run/current-system /bin/sh /usr/bin/env; do
+        [[ -e $p ]] && args+=(--ro-bind "$p" "$p")
+    done
+    # The git directory of a worktree lives in the bare repository above it: cargo reads nothing there, but git in a
+    # build script would, so it is visible read-only.
+    local gitdir
+    if gitdir=$(git rev-parse --git-common-dir 2>/dev/null) && [[ $gitdir != .git ]]; then
+        gitdir=$(cd "$gitdir" && pwd)
+        args+=(--ro-bind "$gitdir" "$gitdir")
+    fi
+    # After the git directory: a worktree inside the bare repository stays writable.
+    args+=(--bind "$here" "$here" --bind "$cargo_home" "$cargo_home")
+    local v
+    for v in SSH_AUTH_SOCK SSH_AGENT_PID SSH_ASKPASS SUDO_ASKPASS GIT_ASKPASS GPG_AGENT_INFO GNUPGHOME DISPLAY \
+        WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME \
+        XDG_CACHE_HOME BRAIN_DIR PINAX_DIR GH_TOKEN GITHUB_TOKEN; do
+        args+=(--unsetenv "$v")
+    done
+    bwrap "${args[@]}" "$here/scripts/dev" __inside "$@"
+}
+
+(($#)) || usage
+case $1 in
+    story)
+        shift
+        exec cargo run --offline -q -p xtask -- story "$@"
+        ;;
+    test)
+        shift
+        (($#)) || usage
+        cargo fetch -q
+        sandboxed test "$@"
+        ;;
+    check)
+        shift
+        (($# == 0)) || usage
+        cargo fetch -q
+        sandboxed check
+        ;;
+    __inside)
+        shift
+        case $1 in
+            test) shift; inside_test "$@" ;;
+            check) inside_check ;;
+            *) usage ;;
+        esac
+        ;;
+    *) usage ;;
+esac

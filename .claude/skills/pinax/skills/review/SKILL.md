@@ -1,0 +1,67 @@
+---
+description: Review a change with read-only lenses chosen by its size and its risk, one verifier, and the checks
+argument-hint: '[<base>...<head>] [--size=XS|S|M] [--risk=low|medium|high] [--trigger=<trigger>]… [--story=<story id or path>]'
+---
+
+Runs the `pinax:review` workflow (`.claude/skills/pinax/workflows/review.js`): read-only lenses by size and
+risk, in parallel (the size's: XS correctness, S adds docs, M adds architecture; any risk trigger adds security), then
+one verifier that keeps or drops each finding against the code, then `scripts/dev check`, under
+`timeout` (feat alone hands it a `passed` check with the working tree's hash, which it reports as reused while the
+tree is unchanged; run from here, it always runs the check). No debate and no tie-breaks. This
+skill writes the inputs, runs it and reports what it decided; it never reviews or re-judges anything itself.
+
+## Current state
+
+- Checkout: !`git rev-parse --show-toplevel`
+- Branch: !`git branch --show-current`
+- Status: !`git status --short`
+
+## Input
+
+$ARGUMENTS
+
+## Sequence
+
+1. **Target**: a `<base>...<head>` range when given; otherwise the uncommitted changes, untracked files included; with
+   none, `HEAD~1...HEAD`.
+2. **Size**: `--size`, else the story's epic size (`scripts/dev story <story>`), else the size the change measures
+   (`.claude/skills/pinax/workflows/bin/measure.sh`: XS up to 3 files, S up to 10, M beyond).
+3. **Risk**: `--risk` and each `--trigger`, else judge them from the diff yourself: the risk (low, medium or high) and the
+   triggers the change meets, from feat's fixed list (its `TRIAGE` schema: secrets or keys (gpg, git-crypt); writes
+   outside the repository; git config or history; deletions or anything irreversible; encryption, the commit gate or
+   the hooks; the build workflows themselves; the Nix package or module; code no test covers). Any trigger adds the
+   security lens. Nobody is asked: the build runs unattended.
+4. **Run directory**: `<run-dir>` = `<checkout>/tmp/pinax/review-<date +%Y%m%d-%H%M%S>`, made with `mkdir -p`.
+5. **Run**: this skill authorizes the Workflow tool. Call it by name, or with
+   `scriptPath: "<checkout>/.claude/skills/pinax/workflows/review.js"` when the name is unknown:
+
+   ```
+   Workflow({ name: "pinax:review",
+              args: { checkout: "<checkout>", runDir: "<run-dir>", size: "<XS|S|M>",
+                      risk: { level: "<low|medium|high>", triggers: [<each trigger, or none>] },
+                      target: "<local | base...head>",
+                      story: "<the story's absolute path, or omit>" } })
+   ```
+
+   Wait for its completion notification. Write the result to `<run-dir>/result.json`.
+
+## Report
+
+```markdown
+## Review: <target> (<size>, <risk> risk<, its triggers>: <lenses>)
+
+**Assessment**: <assessment> · **Checks**: <passed | failed: the failing lines>
+
+### Findings
+- [ ] **Fn — <severity>** — `file:line` — <what> · <why> (<lens>)
+
+### Dropped
+<each dropped finding, with the verifier's evidence>
+
+### Not run
+<lenses that did not answer; or none>
+```
+
+## Never
+
+- Never edit the result, change a finding's verdict or severity, or report a better assessment than the workflow's.

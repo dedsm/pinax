@@ -1,0 +1,176 @@
+//! The black-box harness. Every test drives the pinax binary (`PINAX_BIN`, set by `scripts/dev`) in a sandbox of
+//! its own: a temporary directory holding a home, a GnuPG home, a git configuration with a fixed identity, and the
+//! store's path, with every other variable of the caller's environment removed. Nothing a test runs can reach the
+//! person's home, keys, agents or store.
+//!
+//! The clock is fixed: every run sees `PINAX_NOW` (an RFC 3339 instant, `DEFAULT_NOW` unless the test sets another
+//! with `Sandbox::at`), so no test races real time.
+//!
+//! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
+//! by the epic that first needs them.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// The instant every run sees unless the test chooses another.
+pub const DEFAULT_NOW: &str = "2026-01-15T09:00:00Z";
+
+/// One test's world.
+pub struct Sandbox {
+    dir: tempfile::TempDir,
+    now: String,
+    extra: Vec<(String, String)>,
+}
+
+/// What one command did.
+#[derive(Debug)]
+pub struct Run {
+    pub code: i32,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+impl Run {
+    fn from(out: Output) -> Run {
+        Run {
+            code: out.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        }
+    }
+
+    /// The run, which must have exited 0; otherwise the test fails with everything it printed.
+    #[track_caller]
+    pub fn ok(self) -> Run {
+        assert_eq!(self.code, 0, "expected exit 0\nstdout:\n{}\nstderr:\n{}", self.stdout, self.stderr);
+        self
+    }
+
+    /// The run, which must have exited with `code`.
+    #[track_caller]
+    pub fn code(self, code: i32) -> Run {
+        assert_eq!(self.code, code, "expected exit {code}\nstdout:\n{}\nstderr:\n{}", self.stdout, self.stderr);
+        self
+    }
+
+    /// stdout parsed as JSON; the test fails when it is not.
+    #[track_caller]
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::from_str(&self.stdout)
+            .unwrap_or_else(|e| panic!("stdout is not JSON ({e}):\n{}\nstderr:\n{}", self.stdout, self.stderr))
+    }
+}
+
+/// The pinax binary under test.
+pub fn bin() -> PathBuf {
+    match std::env::var_os("PINAX_BIN") {
+        Some(p) => PathBuf::from(p),
+        None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/debug/pinax"),
+    }
+}
+
+impl Default for Sandbox {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Sandbox {
+    pub fn new() -> Sandbox {
+        let dir = tempfile::Builder::new().prefix("pinax-spec-").tempdir().expect("a temporary directory");
+        for d in ["home", "gnupg", "dstask"] {
+            fs::create_dir_all(dir.path().join(d)).expect("a sandbox directory");
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(dir.path().join("gnupg"), fs::Permissions::from_mode(0o700)).expect("gnupg mode");
+        }
+        fs::write(
+            dir.path().join("gitconfig"),
+            "[user]\n\tname = Pinax Test\n\temail = test@pinax.invalid\n[init]\n\tdefaultBranch = main\n\
+             [commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[advice]\n\tdetachedHead = false\n",
+        )
+        .expect("a git configuration");
+        Sandbox { dir, now: DEFAULT_NOW.into(), extra: Vec::new() }
+    }
+
+    /// The same sandbox, with the clock at `now` (RFC 3339) for every later run.
+    pub fn at(mut self, now: &str) -> Sandbox {
+        self.now = now.into();
+        self
+    }
+
+    /// The same sandbox, with one more variable set for every later run.
+    pub fn with_env(mut self, key: &str, value: &str) -> Sandbox {
+        self.extra.push((key.into(), value.into()));
+        self
+    }
+
+    pub fn root(&self) -> &Path {
+        self.dir.path()
+    }
+
+    pub fn home(&self) -> PathBuf {
+        self.root().join("home")
+    }
+
+    /// Where the store is (`PINAX_DIR`); it does not exist until a test or `pinax init` makes it.
+    pub fn store(&self) -> PathBuf {
+        self.root().join("store")
+    }
+
+    fn command(&self, program: &Path, cwd: &Path) -> Command {
+        let mut c = Command::new(program);
+        c.current_dir(cwd).env_clear();
+        if let Some(path) = std::env::var_os("PATH") {
+            c.env("PATH", path);
+        }
+        let root = self.root();
+        c.env("HOME", root.join("home"))
+            .env("GNUPGHOME", root.join("gnupg"))
+            .env("GIT_CONFIG_GLOBAL", root.join("gitconfig"))
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("DSTASK_GIT_REPO", root.join("dstask"))
+            .env("PINAX_DIR", root.join("store"))
+            .env("PINAX_NOW", &self.now)
+            .env("TZ", "UTC")
+            .env("LANG", "C.UTF-8")
+            .env("TMPDIR", root);
+        for (k, v) in &self.extra {
+            c.env(k, v);
+        }
+        c
+    }
+
+    /// `pinax <args>`, from the sandbox's root.
+    pub fn pinax(&self, args: &[&str]) -> Run {
+        self.pinax_in(self.root(), args)
+    }
+
+    /// `pinax <args>`, from `cwd`.
+    pub fn pinax_in(&self, cwd: &Path, args: &[&str]) -> Run {
+        let out = self.command(&bin(), cwd).args(args).output().expect("pinax runs (is PINAX_BIN built?)");
+        Run::from(out)
+    }
+
+    /// `git <args>` in the store, with the sandbox's environment.
+    pub fn git(&self, args: &[&str]) -> Run {
+        let out = self.command(Path::new("git"), &self.store()).args(args).output().expect("git runs");
+        Run::from(out)
+    }
+
+    /// Writes `text` at `rel` under the store, making its directories.
+    pub fn write(&self, rel: &str, text: &str) {
+        let p = self.store().join(rel);
+        fs::create_dir_all(p.parent().expect("a parent")).expect("directories");
+        fs::write(p, text).expect("a file written");
+    }
+
+    /// The file at `rel` under the store.
+    #[track_caller]
+    pub fn read(&self, rel: &str) -> String {
+        fs::read_to_string(self.store().join(rel)).unwrap_or_else(|e| panic!("reading {rel}: {e}"))
+    }
+}
