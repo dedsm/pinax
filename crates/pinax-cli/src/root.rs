@@ -13,6 +13,7 @@ use std::process::ExitCode;
 use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
+use pinax_fs::store::store_key;
 use pinax_kernel::clock::Clock;
 
 use crate::args::{Cli, Command, Invocation};
@@ -190,22 +191,10 @@ fn absolute(path: &Path, cwd: &Path) -> PathBuf {
 
 /// Whether two absolute paths name the same store: compared as brain's `_store_key` compares them, with symlinks
 /// resolved as far as the path exists (Python's non-strict `Path.resolve`), so a link to the default store is the
-/// default store and the real-store guard refuses it.
+/// default store and the real-store guard refuses it. The resolving is the fs adapter's: the cli reaches no file
+/// system itself.
 fn same_path(a: &Path, b: &Path) -> bool {
     store_key(a).components().eq(store_key(b).components())
-}
-
-/// `path` with every symlink resolved in its longest leading part that exists, the rest kept as written. Neither
-/// `std::fs::canonicalize` (it needs the whole path to exist) nor a crate we found resolves part of a path, so this
-/// walks the ancestors to the first that canonicalizes (D-003).
-fn store_key(path: &Path) -> PathBuf {
-    for ancestor in path.ancestors() {
-        if let Ok(real) = std::fs::canonicalize(ancestor) {
-            let rest = path.strip_prefix(ancestor).unwrap_or(Path::new(""));
-            return real.join(rest).clean();
-        }
-    }
-    path.to_path_buf()
 }
 
 impl fmt::Display for Refusal {

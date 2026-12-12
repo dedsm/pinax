@@ -1,0 +1,427 @@
+//! tools/archcheck (E02, S1 AC2): the architecture declaration, `docs/design/architecture/architecture.toml`,
+//! enforced.
+//!
+//! archcheck runs from a tree's root (its working directory) and reads that tree's declaration, its tracked files
+//! and its Cargo workspace:
+//!
+//! - `archcheck` checks the rules and exits 0 when every one holds, or 1 when one fails, naming the rule (`A1`…`A5`)
+//!   and what crosses it. A1: every tracked path is in exactly one context's `paths`. A2: a crate's dependencies on
+//!   Pinax crates are among the crates of its `reads`, and equal them once every context that declares a `crate` has
+//!   its crate directory (D-004); while one is missing, each declared read a crate does not use is a note, printed and
+//!   failing nothing. A3: a crate imports another's modules only through that crate's declared `surface`, and only
+//!   the modules its own `reads` name. A4: no domain crate depends on an adapter crate. A5: every generated
+//!   clippy.toml is what the declaration generates (a hand edit or a missing file is drift).
+//! - `archcheck --write` writes the generated clippy.toml files: one for each crate of a non-adapter context and one
+//!   for the tests crate, none for an adapter or a tooling crate (xtask, tools/*). It writes them whatever else the
+//!   tree crosses; these tests judge only what it wrote.
+//!
+//! The bans themselves are clippy's `disallowed-methods`/`disallowed-types`, following each context's `uses`: so
+//! io-outside-an-adapter and sleep-in-a-test are proven by running cargo clippy on a planted tree with the files
+//! archcheck generated, and the passing tree's clean clippy run proves what the bans leave alone (an adapter's I/O,
+//! the cli's environment and ExitCode, the tests crate's files, processes and environment, tooling).
+//!
+//! Each test plants a fixture from `tests/fixtures/archcheck/` in a sandbox (at its store path) and tracks it with
+//! git, as a checkout's files are. The fixtures copy the real declaration's ids, kinds and keys for the same roles,
+//! and each but `passing` plants one crossing. The last tests run archcheck on the checkout itself.
+
+use std::path::PathBuf;
+
+use pinax_spec::{Run, Sandbox, archcheck, checkout};
+
+/// A fixture tree planted in a sandbox and tracked by git.
+struct Tree {
+    s: Sandbox,
+}
+
+/// The clippy.toml files archcheck generates in the planted trees: the kernel and pages (domain), the cli
+/// (composition root) and the tests crate.
+const GENERATED: [&str; 4] = [
+    "crates/pinax-kernel/clippy.toml",
+    "crates/pinax-pages/clippy.toml",
+    "crates/pinax-cli/clippy.toml",
+    "tests/clippy.toml",
+];
+
+/// The crates that get no clippy.toml in the planted trees: the fs adapter and the tooling crates.
+const NOT_GENERATED: [&str; 3] = ["crates/pinax-fs/clippy.toml", "xtask/clippy.toml", "tools/probe/clippy.toml"];
+
+/// Where the planted declaration is.
+const DECLARATION: &str = "docs/design/architecture/architecture.toml";
+
+/// The pages context's reads and uses in the planted declaration, as the fixtures write them.
+const PAGES_READS_AND_USES: &str = "reads = [{ context = \"kernel\", surface = [\"date\"] }]\nuses = []";
+
+/// A context that declares a crate whose directory does not exist: appended to a declaration, it puts A2 in its
+/// building mode (D-004).
+const CRATELESS_CONTEXT: &str = "
+[[context]]
+id = \"config\"
+name = \"Configuration\"
+kind = \"supporting\"
+pattern = \"hexagon\"
+crate = \"crates/pinax-config\"
+paths = [\"crates/pinax-config/**\"]
+surface = [\"registry\"]
+owns = [\"the config key registry\"]
+reads = []
+uses = []
+";
+
+impl Tree {
+    /// The fixture `tests/fixtures/archcheck/<name>`, planted and tracked.
+    fn plant(name: &str) -> Tree {
+        let s = Sandbox::new();
+        s.plant(&format!("archcheck/{name}"));
+        s.git(&["init", "-q"]).ok();
+        let tree = Tree { s };
+        tree.track();
+        tree
+    }
+
+    /// Every file in the tree tracked, as committed files are.
+    fn track(&self) {
+        self.s.git(&["add", "-A"]).ok();
+    }
+
+    fn root(&self) -> PathBuf {
+        self.s.store()
+    }
+
+    /// `archcheck`, from the tree's root.
+    fn check(&self) -> Run {
+        self.s.tool_in(&archcheck(), &self.root(), &[])
+    }
+
+    /// `archcheck --write`, from the tree's root, and the files it wrote tracked. Its exit status is not judged here:
+    /// a planted tree may cross another rule.
+    fn generate(&self) {
+        self.s.tool_in(&archcheck(), &self.root(), &["--write"]);
+        self.track();
+    }
+
+    /// `cargo clippy <args> -- -D warnings` in the tree, offline.
+    fn clippy(&self, args: &[&str]) -> Run {
+        let mut all = vec!["clippy", "--offline", "-q"];
+        all.extend_from_slice(args);
+        all.extend_from_slice(&["--", "-D", "warnings"]);
+        self.s.tool_in(&PathBuf::from("cargo"), &self.root(), &all)
+    }
+
+    fn exists(&self, rel: &str) -> bool {
+        self.root().join(rel).exists()
+    }
+
+    fn read(&self, rel: &str) -> String {
+        self.s.read(rel)
+    }
+
+    /// The file at `rel` with its one `from` replaced by `to`.
+    #[track_caller]
+    fn edit(&self, rel: &str, from: &str, to: &str) {
+        let text = self.read(rel);
+        assert_eq!(text.matches(from).count(), 1, "{rel} holds {from:?} once:\n{text}");
+        self.s.write(rel, &text.replacen(from, to, 1));
+    }
+
+    /// The file at `rel` with `more` appended.
+    fn append(&self, rel: &str, more: &str) {
+        let text = self.read(rel);
+        self.s.write(rel, &format!("{text}{more}"));
+    }
+}
+
+/// Everything a run printed, stdout then stderr.
+fn said(run: &Run) -> String {
+    format!("{}{}", run.stdout, run.stderr)
+}
+
+/// The run passed: exit 0.
+#[track_caller]
+fn passes(run: Run) -> Run {
+    run.ok()
+}
+
+/// archcheck refused the tree: exit 1, naming `rule` and each of `names`.
+#[track_caller]
+fn crosses(run: Run, rule: &str, names: &[&str]) {
+    let run = run.code(1);
+    let said = said(&run);
+    assert!(said.contains(rule), "expected the rule {rule} named:\n{said}");
+    for name in names {
+        assert!(said.contains(name), "expected {name:?} named with {rule}:\n{said}");
+    }
+}
+
+/// clippy failed on a banned call, naming each of `paths`.
+#[track_caller]
+fn banned(run: Run, paths: &[&str]) {
+    let said = said(&run);
+    assert_ne!(run.code, 0, "expected clippy to fail on a banned call:\n{said}");
+    assert!(said.contains("disallowed"), "expected clippy's disallowed-methods/types to fire:\n{said}");
+    for path in paths {
+        assert!(said.contains(path), "expected {path} banned:\n{said}");
+    }
+}
+
+// ---------------------------------------------------------------- the passing tree and the generated files
+
+#[test]
+fn the_passing_tree_passes() {
+    let t = Tree::plant("passing");
+    t.generate();
+    passes(t.check());
+}
+
+#[test]
+fn clippy_toml_is_generated_for_every_non_adapter_crate_and_the_tests_crate() {
+    let t = Tree::plant("passing");
+    t.generate();
+    for rel in GENERATED {
+        assert!(t.exists(rel), "expected {rel} generated");
+        // Brain's "no sleeps in tests", and no sleep in domain code either: every generated file bans it.
+        assert!(
+            t.read(rel).contains("std::thread::sleep"),
+            "expected {rel} to ban std::thread::sleep:\n{}",
+            t.read(rel)
+        );
+    }
+    for rel in NOT_GENERATED {
+        assert!(!t.exists(rel), "expected no {rel}: adapters and tooling crates get none");
+    }
+}
+
+#[test]
+fn writing_again_writes_the_same_bytes() {
+    let t = Tree::plant("passing");
+    t.generate();
+    let first: Vec<String> = GENERATED.iter().map(|rel| t.read(rel)).collect();
+    t.generate();
+    let second: Vec<String> = GENERATED.iter().map(|rel| t.read(rel)).collect();
+    assert_eq!(first, second, "the same declaration generates the same files");
+    passes(t.check());
+}
+
+#[test]
+fn a_missing_generated_file_is_drift() {
+    // Planted without its clippy.toml files: none was ever written.
+    let t = Tree::plant("passing");
+    crosses(t.check(), "A5", &["crates/pinax-kernel/clippy.toml", "tests/clippy.toml"]);
+    t.generate();
+    passes(t.check());
+}
+
+#[test]
+fn a_hand_edited_generated_file_is_drift() {
+    let t = Tree::plant("passing");
+    t.generate();
+    t.append("crates/pinax-kernel/clippy.toml", "# edited by hand\n");
+    t.track();
+    crosses(t.check(), "A5", &["crates/pinax-kernel/clippy.toml"]);
+    t.generate();
+    passes(t.check());
+}
+
+#[test]
+fn the_bans_follow_the_declaration() {
+    // pages comes to use the file system: its clippy.toml, generated from the old declaration, has drifted.
+    let t = Tree::plant("passing");
+    t.generate();
+    t.edit(DECLARATION, PAGES_READS_AND_USES, &PAGES_READS_AND_USES.replace("uses = []", "uses = [\"file system\"]"));
+    t.track();
+    crosses(t.check(), "A5", &["crates/pinax-pages/clippy.toml"]);
+    t.generate();
+    passes(t.check());
+}
+
+#[test]
+fn the_bans_leave_adapters_tooling_the_cli_and_the_tests_crate_their_own_io() {
+    // The passing tree's fs adapter reads files, its cli reads argv and the environment and returns an ExitCode,
+    // its tests crate makes directories, spawns the binary and reads the environment, and its tooling crates read
+    // files and spawn processes: clippy, with the generated files in place, finds nothing.
+    let t = Tree::plant("passing");
+    t.generate();
+    let run = t.clippy(&["--workspace", "--all-targets"]);
+    assert_eq!(run.code, 0, "expected clippy to pass on the passing tree:\n{}", said(&run));
+}
+
+// ---------------------------------------------------------------- the bans (A5): planted I/O
+
+#[test]
+fn io_outside_an_adapter_is_banned() {
+    let t = Tree::plant("io-outside-an-adapter");
+    t.generate();
+    assert!(t.exists("crates/pinax-pages/clippy.toml"), "expected pages' clippy.toml generated");
+    let run = t.clippy(&["-p", "pinax-pages", "--all-targets"]);
+    banned(
+        run,
+        &[
+            "std::fs::read_to_string",
+            "std::process::Command",
+            "std::net::TcpStream",
+            "std::env::var",
+            "SystemTime::now",
+            "Instant::now",
+            "std::thread::sleep",
+        ],
+    );
+}
+
+#[test]
+fn a_context_that_uses_the_file_system_may_reach_it_and_nothing_else() {
+    // The bans follow `uses`: declared to use the file system, pages may read files, and is still banned the rest.
+    let t = Tree::plant("io-outside-an-adapter");
+    t.edit(DECLARATION, PAGES_READS_AND_USES, &PAGES_READS_AND_USES.replace("uses = []", "uses = [\"file system\"]"));
+    t.generate();
+    let run = t.clippy(&["-p", "pinax-pages", "--all-targets"]);
+    let text = said(&run);
+    assert!(!text.contains("std::fs::read_to_string"), "pages uses the file system, yet std::fs is banned:\n{text}");
+    banned(run, &["std::process::Command", "std::thread::sleep"]);
+}
+
+#[test]
+fn sleep_in_a_test_is_banned() {
+    let t = Tree::plant("sleep-in-a-test");
+    t.generate();
+    assert!(t.exists("tests/clippy.toml"), "expected the tests crate's clippy.toml generated");
+    let run = t.clippy(&["-p", "pinax-spec", "--all-targets"]);
+    banned(run, &["std::thread::sleep", "Instant::now"]);
+}
+
+// ---------------------------------------------------------------- A1: every path in exactly one context
+
+#[test]
+fn code_outside_every_context_fails() {
+    let t = Tree::plant("code-outside-every-context");
+    t.generate();
+    crosses(t.check(), "A1", &["src/stray.rs"]);
+}
+
+#[test]
+fn a_path_in_two_contexts_fails() {
+    // README.md is the docs context's; the tooling context claims it too.
+    let t = Tree::plant("passing");
+    t.generate();
+    t.edit(DECLARATION, "paths = [\"Cargo.toml\", ", "paths = [\"README.md\", \"Cargo.toml\", ");
+    t.track();
+    crosses(t.check(), "A1", &["README.md", "docs", "tooling"]);
+}
+
+// ---------------------------------------------------------------- A2: dependencies and reads (D-004)
+
+#[test]
+fn an_undeclared_read_fails() {
+    // The fs adapter depends on pinax-pages, which its reads do not name; every declared crate exists.
+    let t = Tree::plant("undeclared-read");
+    t.generate();
+    crosses(t.check(), "A2", &["fs", "pages"]);
+}
+
+#[test]
+fn an_undeclared_read_fails_while_building_too() {
+    // With a declared crate missing, A2 still refuses a dependency the reads do not name ("nothing more").
+    let t = Tree::plant("undeclared-read");
+    t.append(DECLARATION, CRATELESS_CONTEXT);
+    t.generate();
+    crosses(t.check(), "A2", &["fs", "pages"]);
+}
+
+#[test]
+fn an_unused_read_while_building_passes_with_a_note() {
+    // pages reads config, whose crate does not exist yet: a note, not a failure.
+    let t = Tree::plant("unused-read-while-building");
+    assert!(!t.exists("crates/pinax-config"), "the fixture's config crate must be missing");
+    t.generate();
+    let run = passes(t.check());
+    let text = said(&run);
+    assert!(text.to_lowercase().contains("note"), "expected a note for the unused read:\n{text}");
+    assert!(text.contains("pages") && text.contains("config"), "expected the note to name pages and config:\n{text}");
+}
+
+#[test]
+fn an_unused_read_at_parity_fails() {
+    // The same read with every declared crate present: "nothing less" holds again.
+    let t = Tree::plant("unused-read-at-parity");
+    assert!(t.exists("crates/pinax-config/Cargo.toml"), "the fixture's config crate must be present");
+    t.generate();
+    crosses(t.check(), "A2", &["pages", "config"]);
+}
+
+// ---------------------------------------------------------------- A3: imports through declared surfaces
+
+#[test]
+fn an_import_past_the_public_surface_fails() {
+    // pages imports pinax_kernel::relpath (a kernel surface module its reads do not name, inside a grouped use), and
+    // the cli imports pinax_pages::internal (public to Rust, but not in pages' surface).
+    let t = Tree::plant("past-the-public-surface");
+    t.generate();
+    crosses(t.check(), "A3", &["relpath", "internal"]);
+}
+
+// ---------------------------------------------------------------- A4: no domain crate on an adapter
+
+#[test]
+fn a_domain_crate_on_an_adapter_fails() {
+    // pages declares the read of fs and depends on it: A2 holds, A4 does not.
+    let t = Tree::plant("domain-depends-on-adapter");
+    t.generate();
+    crosses(t.check(), "A4", &["pages", "fs"]);
+}
+
+// ---------------------------------------------------------------- the checkout itself
+
+#[test]
+fn the_checkout_passes() {
+    let s = Sandbox::new();
+    passes(s.tool_in(&archcheck(), &checkout(), &[]));
+}
+
+#[test]
+fn the_checkouts_generated_files_ban_what_the_story_names() {
+    let root = checkout();
+    let read =
+        |rel: &str| std::fs::read_to_string(root.join(rel)).unwrap_or_else(|e| panic!("expected {rel} generated: {e}"));
+    let has = |rel: &str, text: &str, paths: &[&str]| {
+        for path in paths {
+            assert!(text.contains(path), "expected {rel} to ban {path}:\n{text}");
+        }
+    };
+
+    let kernel = read("crates/pinax-kernel/clippy.toml");
+    has(
+        "crates/pinax-kernel/clippy.toml",
+        &kernel,
+        &[
+            "std::fs::",
+            "std::process::Command",
+            "std::net::",
+            "std::env::",
+            "SystemTime::now",
+            "Instant::now",
+            "std::thread::sleep",
+            // The workspace's date library's now() functions: the third-party real clock.
+            "jiff::Timestamp::now",
+            "jiff::Zoned::now",
+        ],
+    );
+
+    // The cli uses no file system: the guard's store_key reaches it through the fs adapter, and canonicalize is banned.
+    let cli = read("crates/pinax-cli/clippy.toml");
+    has(
+        "crates/pinax-cli/clippy.toml",
+        &cli,
+        &["std::fs::canonicalize", "std::process::Command", "SystemTime::now", "std::thread::sleep"],
+    );
+
+    let tests = read("tests/clippy.toml");
+    has("tests/clippy.toml", &tests, &["std::thread::sleep", "SystemTime::now", "Instant::now"]);
+
+    assert!(root.join("crates/pinax-fs/Cargo.toml").is_file(), "expected the fs adapter crate (store_key's home)");
+    for rel in [
+        "crates/pinax-fs/clippy.toml",
+        "crates/pinax-clock/clippy.toml",
+        "xtask/clippy.toml",
+        "tools/archcheck/clippy.toml",
+    ] {
+        assert!(!root.join(rel).exists(), "expected no {rel}: adapters and tooling crates get none");
+    }
+}

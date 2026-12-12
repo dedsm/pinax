@@ -1,0 +1,16 @@
+[package]
+name = "pinax-fs"
+description = "Pinax's file system adapter: the store's files on disk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+path-clean.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

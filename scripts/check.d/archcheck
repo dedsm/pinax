@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# The architecture declaration enforced (tools/archcheck): A1-A4 on the checkout, and A5, every generated clippy.toml
+# as the declaration generates it (a hand edit or a missing file fails; `archcheck --write` regenerates them).
+# Run by `scripts/dev check`, which builds archcheck and names it in PINAX_ARCHCHECK.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+exec "${PINAX_ARCHCHECK:-target/debug/archcheck}"

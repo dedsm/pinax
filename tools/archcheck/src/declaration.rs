@@ -1,0 +1,220 @@
+//! The architecture declaration (`docs/design/architecture/architecture.toml`), parsed into types once: the contexts,
+//! what each owns on disk (`paths`, `crate`), publishes (`surface`), reads and uses. Keys archcheck does not judge
+//! (`owns`, `implements`, `ports`, `[project]`, `[[port]]`) are left to their readers.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use serde::Deserialize;
+
+/// Where a tree keeps its declaration, from the tree's root.
+pub const PATH: &str = "docs/design/architecture/architecture.toml";
+
+/// The value of `reads` that names every other context: the composition root's.
+const READS_ALL: &str = "all contexts and adapters";
+
+/// The id of the context that holds the black-box tests: its crate gets a generated clippy.toml, as the other
+/// crate-less contexts' (tooling, docs) do not.
+pub const ACCEPTANCE: &str = "acceptance";
+
+#[derive(Debug, Deserialize)]
+pub struct Declaration {
+    #[serde(rename = "context")]
+    pub contexts: Vec<Context>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Context {
+    pub id: String,
+    pub kind: Kind,
+    /// The crate directory, from the tree's root; none for the areas that are not runtime code.
+    #[serde(rename = "crate")]
+    pub krate: Option<String>,
+    pub paths: Vec<String>,
+    /// The modules other contexts may import.
+    #[serde(default)]
+    pub surface: Vec<String>,
+    pub reads: Reads,
+    #[serde(default)]
+    pub uses: Vec<String>,
+    pub pattern: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Core,
+    Supporting,
+    Optional,
+    Interface,
+    Adapter,
+    Tooling,
+}
+
+/// The contexts a context reads: a list, each with the modules of its surface that are read, or every other context
+/// (the composition root).
+#[derive(Debug)]
+pub enum Reads {
+    All,
+    Some(Vec<Read>),
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Read {
+    pub context: String,
+    pub surface: Vec<String>,
+}
+
+impl<'de> Deserialize<'de> for Reads {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Reads, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Raw {
+            Text(String),
+            List(Vec<Read>),
+        }
+        match Raw::deserialize(d)? {
+            Raw::List(reads) => Ok(Reads::Some(reads)),
+            Raw::Text(text) if text == READS_ALL => Ok(Reads::All),
+            Raw::Text(text) => Err(serde::de::Error::custom(format!(
+                "reads is a list of {{ context, surface }} or {READS_ALL:?}, not {text:?}"
+            ))),
+        }
+    }
+}
+
+impl Declaration {
+    /// The declaration in `text`, checked for what the rules rely on: unique ids, reads of declared contexts, and
+    /// read modules each in the read context's surface.
+    pub fn parse(text: &str) -> Result<Declaration, String> {
+        let declaration: Declaration = toml::from_str(text).map_err(|e| format!("{PATH}: {e}"))?;
+        let mut problems = Vec::new();
+        let mut ids = BTreeSet::new();
+        for c in &declaration.contexts {
+            if !ids.insert(c.id.as_str()) {
+                problems.push(format!("context {} is declared twice", c.id));
+            }
+        }
+        for c in &declaration.contexts {
+            let Reads::Some(reads) = &c.reads else { continue };
+            for read in reads {
+                match declaration.context(&read.context) {
+                    None => problems.push(format!("{} reads {}, which is not a declared context", c.id, read.context)),
+                    Some(target) => {
+                        for module in &read.surface {
+                            if !target.surface.contains(module) {
+                                problems.push(format!(
+                                    "{} reads {}::{module}, which is not in the surface of {}",
+                                    c.id, read.context, read.context
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if problems.is_empty() { Ok(declaration) } else { Err(format!("{PATH}: {}", problems.join("; "))) }
+    }
+
+    pub fn context(&self, id: &str) -> Option<&Context> {
+        self.contexts.iter().find(|c| c.id == id)
+    }
+
+    /// The contexts that declare a crate.
+    pub fn with_crates(&self) -> impl Iterator<Item = (&Context, &str)> {
+        self.contexts.iter().filter_map(|c| c.krate.as_deref().map(|k| (c, k)))
+    }
+}
+
+impl Context {
+    /// Whether this is domain code, which may depend on no adapter (A4): every runtime context but the adapters and
+    /// the composition root, which reads every context and adapter by declaration.
+    pub fn is_domain(&self) -> bool {
+        !matches!(self.kind, Kind::Adapter | Kind::Tooling) && !matches!(self.reads, Reads::All)
+    }
+
+    /// Whether this context is the process toolkit the program adapters share (`exec`): an adapter crate that lists
+    /// `processes` in its `uses` may depend on it beside its reads.
+    pub fn is_toolkit(&self) -> bool {
+        self.kind == Kind::Adapter && self.pattern.starts_with("adapter toolkit")
+    }
+
+    pub fn uses_processes(&self) -> bool {
+        self.uses.iter().any(|u| u == "processes")
+    }
+
+    /// What this context reads of `target`.
+    pub fn read_of(&self, target: &str) -> ReadOf<'_> {
+        match &self.reads {
+            Reads::All => ReadOf::Every,
+            Reads::Some(reads) => match reads.iter().find(|r| r.context == target) {
+                Some(read) => ReadOf::Modules(&read.surface),
+                None => ReadOf::Nothing,
+            },
+        }
+    }
+}
+
+/// What one context reads of another.
+pub enum ReadOf<'a> {
+    /// Every module of its surface: the composition root.
+    Every,
+    /// These modules of its surface.
+    Modules(&'a [String]),
+    /// Nothing: its reads do not name it.
+    Nothing,
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Kind::Core => "core",
+            Kind::Supporting => "supporting",
+            Kind::Optional => "optional",
+            Kind::Interface => "interface",
+            Kind::Adapter => "adapter",
+            Kind::Tooling => "tooling",
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KERNEL: &str = "[[context]]\nid = \"kernel\"\nkind = \"supporting\"\npattern = \"shared-kernel\"\n\
+                          crate = \"crates/pinax-kernel\"\npaths = [\"crates/pinax-kernel/**\"]\nsurface = [\"date\"]\n\
+                          reads = []\n";
+
+    fn with(more: &str) -> Result<Declaration, String> {
+        Declaration::parse(&format!("{KERNEL}{more}"))
+    }
+
+    #[test]
+    fn reads_are_a_list_or_every_context() {
+        let d = with(
+            "[[context]]\nid = \"cli\"\nkind = \"interface\"\npattern = \"composition root\"\npaths = []\n\
+             reads = \"all contexts and adapters\"\n",
+        )
+        .expect("the declaration parses");
+        let cli = d.context("cli").expect("cli is declared");
+        assert!(matches!(cli.reads, Reads::All));
+        assert!(!cli.is_domain());
+        assert!(d.context("kernel").is_some_and(Context::is_domain));
+        assert!(
+            with("[[context]]\nid = \"x\"\nkind = \"core\"\npattern = \"p\"\npaths = []\nreads = \"some\"\n").is_err()
+        );
+    }
+
+    #[test]
+    fn a_read_names_a_declared_context_and_modules_of_its_surface() {
+        let read = |r: &str| {
+            with(&format!("[[context]]\nid = \"x\"\nkind = \"core\"\npattern = \"p\"\npaths = []\nreads = [{r}]\n"))
+        };
+        assert!(read("{ context = \"kernel\", surface = [\"date\"] }").is_ok());
+        assert!(
+            read("{ context = \"kernel\", surface = [\"relpath\"] }").is_err_and(|e| e.contains("not in the surface"))
+        );
+        assert!(read("{ context = \"nowhere\", surface = [] }").is_err_and(|e| e.contains("not a declared context")));
+    }
+}

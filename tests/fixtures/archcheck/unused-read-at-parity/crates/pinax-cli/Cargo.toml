@@ -1,0 +1,11 @@
+[package]
+name = "pinax-cli"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+pinax-fs = { path = "../pinax-fs" }
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-pages = { path = "../pinax-pages" }
+pinax-config = { path = "../pinax-config" }

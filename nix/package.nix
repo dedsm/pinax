@@ -18,6 +18,7 @@ rustPlatform.buildRustPackage {
       ../Cargo.toml
       ../Cargo.lock
       ../crates
+      ../tools
       ../xtask
       ../tests
     ];

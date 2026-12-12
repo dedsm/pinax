@@ -1,15 +1,17 @@
 # Pinax architecture declaration: the single source of truth.
 # tools/archcheck enforces it (`scripts/dev check`):
-#   A1 every tracked path is in exactly one context's `paths`
-#   A2 the crate dependencies in a Cargo.toml equal the crates of the contexts in its `reads`
+#   A1 every tracked path (and every untracked one git does not ignore) is in exactly one context's `paths`
+#   A2 the crate dependencies in a Cargo.toml (normal, dev, build) equal the crates of the contexts in its `reads`
 #      (plus the toolkit for adapters that list `processes` in `uses`); nothing more, nothing less.
 #      While a context here that declares a `crate` has no crate directory yet, only "nothing more": an unused declared read is a note (D-004)
+#      Crates of contexts without a `crate` key (tests, xtask, tools/*) get only "nothing more"
 #   A3 a crate imports from another crate only the modules that crate lists in `surface`
-#      and that the importer names in reads.surface ("past the public surface" is refused)
-#   A4 no domain/interface crate depends on an adapter crate
-#   A5 clippy.toml for every non-adapter crate is GENERATED from `uses`
-#      (disallowed-methods/disallowed-types: std::fs, std::process, std::net, std::env,
-#      SystemTime::now, Instant::now, and third-party now() functions); drift fails the check
+#      and that the importer names in reads.surface ("past the public surface" is refused); read with syn
+#   A4 no domain crate (every runtime context but the adapters and the composition root) depends on an adapter crate
+#   A5 clippy.toml for every non-adapter context crate and for the tests crate (acceptance) is GENERATED from `uses`
+#      by `archcheck --write` (disallowed-methods/disallowed-types: std::fs, std::process::Command, std::net,
+#      std::env, SystemTime::now, Instant::now and third-party now() functions, less what `uses` grants; and
+#      std::thread::sleep in every one); adapters and tooling crates get none; drift fails the check
 # Planted-crossing fixtures under tests/fixtures/archcheck/ prove each rule.
 
 [project]

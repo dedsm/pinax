@@ -10,6 +10,10 @@
 //! for a run with no `PINAX_DIR`, which reaches the default store) or pick the local time zone (`Sandbox::in_zone`).
 //! Where the stores are is `store`: the sandbox's own (`PINAX_DIR`) and the default one under its home.
 //!
+//! The build's own tools are driven the same way: `archcheck` names tools/archcheck's binary (`PINAX_ARCHCHECK`),
+//! `Sandbox::plant` copies a fixture tree to the store's path, and `Sandbox::tool_in` runs a program there (archcheck,
+//! cargo) with the sandbox's environment and the Rust toolchain's.
+//!
 //! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
 //! by the epic that first needs them.
 
@@ -76,6 +80,44 @@ pub fn bin() -> PathBuf {
     match std::env::var_os("PINAX_BIN") {
         Some(p) => PathBuf::from(p),
         None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/debug/pinax"),
+    }
+}
+
+/// The archcheck binary under test (tools/archcheck: `PINAX_ARCHCHECK`, set by `scripts/dev`), which must be built.
+#[track_caller]
+pub fn archcheck() -> PathBuf {
+    let path = match std::env::var_os("PINAX_ARCHCHECK") {
+        Some(p) => PathBuf::from(p),
+        None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/debug/archcheck"),
+    };
+    assert!(path.is_file(), "expected tools/archcheck's binary at {}", path.display());
+    path
+}
+
+/// The checkout's root: the directory above the tests crate.
+pub fn checkout() -> PathBuf {
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR"));
+    tests.parent().expect("the tests crate is inside the checkout").to_path_buf()
+}
+
+/// The fixture at `rel` under `tests/fixtures`.
+pub fn fixture(rel: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(rel)
+}
+
+/// Copies the directory tree at `from` to `to`, making `to` and every directory below it. Plain recursion over
+/// std::fs, for fixtures that hold only directories and regular files: no crate is worth adding for it (D-003).
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap_or_else(|e| panic!("making {}: {e}", to.display()));
+    let entries = fs::read_dir(from).unwrap_or_else(|e| panic!("reading {}: {e}", from.display()));
+    for entry in entries {
+        let entry = entry.expect("a directory entry");
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("a file type").is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), &target).unwrap_or_else(|e| panic!("copying to {}: {e}", target.display()));
+        }
     }
 }
 
@@ -159,6 +201,37 @@ impl Sandbox {
     /// `pinax <args>`, from `cwd`.
     pub fn pinax_in(&self, cwd: &Path, args: &[&str]) -> Run {
         let out = self.command(&bin(), cwd).args(args).output().expect("pinax runs (is PINAX_BIN built?)");
+        Run::from(out)
+    }
+
+    /// Copies the fixture tree at `rel` (under `tests/fixtures`) to the store's path, which must not exist yet.
+    #[track_caller]
+    pub fn plant(&self, rel: &str) {
+        let from = fixture(rel);
+        assert!(from.is_dir(), "no fixture at {}", from.display());
+        assert!(!self.store().exists(), "the store's path is taken");
+        copy_tree(&from, &self.store());
+    }
+
+    /// `program <args>` from `cwd`, with the sandbox's environment and what the Rust toolchain needs besides: cargo's
+    /// home (where the crates were fetched; `~/.cargo` of the caller unless CARGO_HOME names another) and rustup's,
+    /// a target directory of the sandbox's own (beside the store, never inside it), and no network.
+    pub fn tool_in(&self, program: &Path, cwd: &Path, args: &[&str]) -> Run {
+        let mut c = self.command(program, cwd);
+        let caller_home = std::env::var_os("HOME").map(PathBuf::from);
+        let cargo_home = std::env::var_os("CARGO_HOME")
+            .map(PathBuf::from)
+            .or_else(|| caller_home.as_ref().map(|h| h.join(".cargo")));
+        if let Some(cargo_home) = cargo_home {
+            c.env("CARGO_HOME", cargo_home);
+        }
+        for key in ["RUSTUP_HOME", "RUSTUP_TOOLCHAIN"] {
+            if let Some(v) = std::env::var_os(key) {
+                c.env(key, v);
+            }
+        }
+        c.env("CARGO_TARGET_DIR", self.root().join("target")).env("CARGO_NET_OFFLINE", "true");
+        let out = c.args(args).output().unwrap_or_else(|e| panic!("{} runs: {e}", program.display()));
         Run::from(out)
     }
 

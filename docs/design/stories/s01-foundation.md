@@ -99,7 +99,7 @@ Brain tests to cover: test_fast_suite_rules (no sleeps in tests, as a clippy ban
 Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-public-surface,domain-depends-on-adapter,io-outside-an-adapter,code-outside-every-context,sleep-in-a-test,unused-read-while-building,unused-read-at-parity}/**
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E38
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev check`

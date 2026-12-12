@@ -12,10 +12,11 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `docs/design/stories/` | The stories and their epics (`index.md` says the format); `scripts/dev story` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
-| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests |
+| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
 | `xtask/` | The story reader |
+| `tools/archcheck/` | The declaration's check: A1-A5 on the tree (paths, reads, surfaces, adapters, generated files), and the generator of every non-adapter crate's `clippy.toml`. After changing the declaration, regenerate them with `scripts/dev cargo run -q -p archcheck -- --write` |
 | `scripts/dev` | Every command the build loop runs: `story`, `test`, `check` |
-| `scripts/check.d/` | The conformance checks `scripts/dev check` runs (the declaration's check, generated-file freshness) |
+| `scripts/check.d/` | The conformance checks `scripts/dev check` runs: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the generated `clippy.toml` files' freshness) |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell |
 | `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro` |
 

@@ -29,6 +29,12 @@ When the last declared crate exists (at parity, before the switch in S15), archc
 nothing less" by itself: the relaxation applies only while a context that declares a `crate` has no crate directory. Contexts with no `crate` key (tooling, acceptance, docs) never count. So no
 later decision is needed, and the honest-declaration half comes back without anyone remembering to restore it.
 
+archcheck (E02) reads "has its crate directory" from the Cargo workspace: a context's crate exists when the workspace
+has a package at its `crate` directory. "Nothing more" is judged on every dependency kind (normal, dev, build), and
+the crates of contexts with no `crate` key (the tests crate, xtask, tools/*) are held to it too: they declare no
+reads, so they depend on no Pinax crate. The fixtures `unused-read-while-building` (a declared crate missing: a note)
+and `unused-read-at-parity` (every declared crate present: a failure) prove both modes.
+
 ## Rejected
 
 - **Keep equality and grow `reads` epic by epic.** Every epic that adds a read would be a map change, with a

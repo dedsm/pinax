@@ -35,7 +35,7 @@ usage() {
     exit 2
 }
 
-# The package name of the crate a path is in: the nearest Cargo.toml above it, under crates/ or xtask/.
+# The package name of the crate a path is in: the nearest Cargo.toml above it, under crates/, tools/ or xtask/.
 package_of() {
     local d=$1
     [[ -d $d ]] || d=$(dirname "$d")
@@ -45,12 +45,12 @@ package_of() {
 }
 
 inside_test() {
-    # The pinax binary, unless every path is the loop's harness (it needs no Rust, and runs while the workspace
-    # does not compile).
+    # The pinax and archcheck binaries, unless every path is the loop's harness (it needs no Rust, and runs while the
+    # workspace does not compile).
     local p only_harness=1
     for p in "$@"; do [[ ${p%%::*} == .claude/skills/pinax/workflows/test* ]] || only_harness=0; done
-    ((only_harness)) || cargo build --offline -q -p pinax-cli
-    export PINAX_BIN=$here/target/debug/pinax
+    ((only_harness)) || cargo build --offline -q -p pinax-cli -p archcheck
+    export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
     local failed=0 path name test
     for p in "$@"; do
         path=${p%%::*}
@@ -83,8 +83,8 @@ inside_test() {
 inside_check() {
     cargo fmt --all --check
     cargo clippy --offline --workspace --all-targets -q -- -D warnings
-    cargo build --offline -q -p pinax-cli
-    export PINAX_BIN=$here/target/debug/pinax
+    cargo build --offline -q -p pinax-cli -p archcheck
+    export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
     cargo test --offline --workspace
     local c
     for c in scripts/check.d/*; do
