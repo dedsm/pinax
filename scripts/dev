@@ -12,8 +12,8 @@
 #   scripts/dev check [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test, and each executable
 #       under scripts/check.d/ (the conformance checks).
-#       --nix then runs `nix flake check` outside the sandbox (the package, its checks and the Nix module, as CI
-#       does); the flake sees only the files git tracks, so stage new files first.
+#       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
+#       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks.
 #
 # test and check fetch crates first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
 # /etc and the system profile read-only, the checkout and the cargo home writable, a fresh empty home and /tmp, no
@@ -45,9 +45,13 @@ package_of() {
 }
 
 inside_test() {
-    cargo build --offline -q -p pinax-cli
+    # The pinax binary, unless every path is the loop's harness (it needs no Rust, and runs while the workspace
+    # does not compile).
+    local p only_harness=1
+    for p in "$@"; do [[ ${p%%::*} == .claude/skills/pinax/workflows/test* ]] || only_harness=0; done
+    ((only_harness)) || cargo build --offline -q -p pinax-cli
     export PINAX_BIN=$here/target/debug/pinax
-    local failed=0 p path name test
+    local failed=0 path name test
     for p in "$@"; do
         path=${p%%::*}
         name=
@@ -146,7 +150,12 @@ case $1 in
         (($# == 0)) || usage
         cargo fetch -q
         sandboxed check
-        ((nix == 0)) || nix flake check --quiet --option warn-dirty false
+        if ((nix)); then
+            # The flake reads only what git tracks: new files are added with --intent-to-add (no content staged).
+            # -L streams the build logs, so a long build shows progress and is never mistaken for a hung one.
+            git ls-files -z --others --exclude-standard | xargs -0 -r git add --intent-to-add --
+            nix flake check -L --option warn-dirty false
+        fi
         ;;
     cargo)
         shift
