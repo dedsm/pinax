@@ -478,6 +478,11 @@ const norm = (p) => {
   const q = pathOf(String(p)).split('::')[0].replace(/\/+$/, '')
   return (q.startsWith(prefix) ? q.slice(prefix.length) : q).replace(/^\.\//, '')
 }
+// A path's shell brace lists expanded, innermost first: `a/{b,c/{d,e}}` is a/b, a/c/d and a/c/e.
+const braces = (p) => {
+  const m = String(p).match(/^(.*)\{([^{}]*)\}(.*)$/s)
+  return m ? m[2].split(',').flatMap((x) => braces(`${m[1]}${x}${m[3]}`)) : [String(p)]
+}
 const hashes = (label, phase, paths) =>
   agent(
     `From ${args.checkout}, run exactly \`${timed(LIMIT, HASH.replace('{paths}', paths.map(pathOf).join(' ')))}\` once with the Bash tool, in the foreground under its \`timeout\` and never in the background. ${TOOL_TIMEOUT} Report each file with the hash printed on its line, in order. Run nothing else and change nothing.`,
@@ -545,6 +550,8 @@ const author = async (stage, ask, scope = null) => {
     written = await agent(`${ask}\n\n${STAMPING}${again}`, { label: `${stage}-${round}`, phase: 'Tests', schema: TESTS, effort: 'high', model: 'opus' })
     if (!written) return { why: 'the test author did not answer' }
     clock(`${stage}-${round}`, 'Tests', written)
+    // A path written with a shell brace list (dir/{a,b}.rs) is one path per item: the freeze hashes plain paths only.
+    written.tests = [...new Set(written.tests.flatMap(braces))]
     // A test command alone: the workflow runs it through watch.sh itself.
     const odd = written.commands.filter((c) => !COMMAND.test(c) || c.startsWith(`${WATCH} `))
     if (odd.length) return { why: `a test command is not one the workflow runs: ${odd.join(' | ')}`, tests: written }
