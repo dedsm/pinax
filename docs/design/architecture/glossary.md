@@ -51,7 +51,7 @@ One line per term that crosses contexts or clashes. Owner in brackets.
 - **manual** — AGENTS.md, CLAUDE.md, .agents/rules/** shipped into the store. [Lifecycle]
 - **sync / migration / adoption** — bring a store to v23; mechanical vs judgment migration; taking over a brain v22 store. Clash: not git sync. [Lifecycle]
 - **contract / StoreHead** — versioned JSON document pinax.<view>/N; its head {schema, date, generated_at, store}. [Views]
-- **fixed clock** — FixedClock chosen at the composition root when PINAX_NOW is set; the only test seam. [Kernel/cli]
+- **fixed clock** — FixedClock chosen at the composition root when PINAX_NOW is set; the only test seam. [Clock adapter/cli]
 
 ## Published language (pinned)
 
@@ -76,7 +76,7 @@ Shim: `#!/bin/sh\n# pinax-hook {name} v1\nexec {pinax} hook {name} "$@"\n` in th
 Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pinax health --hook`, `pinax notify --claim` (0 due, 3 not due) then `pinax health --notify`.
 
 ### Test seam
-PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM]] picks the FixedClock (date alone means 12:00 local; an offset is converted to local time). stderr announces `pinax: clock overridden`. When it is in force, a store at the default path is refused, and commit verbs are refused unless the store's git config has `pinax.fixedClockCommits=true`. Nothing else is test-only.
+PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]] picks the FixedClock (date alone means 12:00 local; a date and time without an offset is local time as given, even in a daylight saving gap or overlap; an offset or `Z` is converted to local time in the zone TZ and TZDIR name, as the C library reads them; any other value is refused, naming the grammar). stderr announces `pinax: clock overridden`. When it is in force, a store at the default path is refused, and commit verbs are refused unless the store's git config has `pinax.fixedClockCommits=true`. Nothing else is test-only.
 
 ### Rename table (brain v22 → pinax)
 | brain | pinax |

@@ -1,0 +1,125 @@
+//! The kernel's dates and its Clock port, through the crate's public API (E01). No command reaches these yet: every
+//! date a later command reads, writes or prints goes through these types, and `pinax today` (E38) prints a Clock's
+//! today. A date is brain's `YYYY-MM-DD` (`DATE_RE` and `date.fromisoformat`); a local date-time is brain's naive
+//! local `datetime`, to the second.
+
+use pinax_kernel::clock::Clock;
+use pinax_kernel::date::{Date, LocalDateTime};
+
+/// The date `text` names; the test fails when it names none.
+#[track_caller]
+fn ymd(text: &str) -> Date {
+    text.parse().unwrap_or_else(|e| panic!("{text:?} is a date: {e}"))
+}
+
+/// The local date-time `YYYY-MM-DD HH:MM:SS` names; the test fails when it names none.
+#[track_caller]
+fn local(text: &str) -> LocalDateTime {
+    let (date, time) = text.split_once(' ').expect("YYYY-MM-DD HH:MM:SS");
+    let part = |i: usize| time[i..i + 2].parse().expect("a two-digit number");
+    LocalDateTime::new(ymd(date), part(0), part(3), part(6)).unwrap_or_else(|e| panic!("{text:?} exists: {e}"))
+}
+
+#[test]
+fn a_date_is_read_from_yyyy_mm_dd_and_written_back_the_same() {
+    for text in ["2030-01-02", "2026-01-15", "2028-02-29", "2000-02-29", "1999-12-31", "0001-01-01", "9999-12-31"] {
+        assert_eq!(ymd(text).to_string(), text);
+    }
+    let d = ymd("2030-01-02");
+    assert_eq!((d.year(), d.month(), d.day()), (2030, 1, 2));
+}
+
+#[test]
+fn anything_but_a_calendar_date_in_yyyy_mm_dd_is_refused() {
+    for text in [
+        "",
+        "soon",
+        "2030-13-01",
+        "2030-00-10",
+        "2030-01-00",
+        "2030-01-32",
+        "2030-04-31",
+        "2030-02-29",
+        "1900-02-29",
+        "0000-01-01",
+        "2030-1-02",
+        "2030-01-2",
+        "30-01-02",
+        "12030-01-02",
+        "+2030-01-02",
+        "20300102",
+        "2030/01/02",
+        " 2030-01-02",
+        "2030-01-02 ",
+        "2030-01-02\n",
+        "2030-01-02T08:00",
+    ] {
+        assert!(text.parse::<Date>().is_err(), "{text:?} was read as a date");
+    }
+}
+
+#[test]
+fn a_date_built_from_numbers_must_exist() {
+    assert_eq!(Date::new(2030, 1, 2).expect("2030-01-02 exists"), ymd("2030-01-02"));
+    assert_eq!(Date::new(2028, 2, 29).expect("2028 is a leap year"), ymd("2028-02-29"));
+    for (y, m, d) in [(2030, 2, 29), (2030, 13, 1), (2030, 0, 1), (2030, 1, 0), (2030, 4, 31)] {
+        assert!(Date::new(y, m, d).is_err(), "{y}-{m}-{d} was built");
+    }
+}
+
+#[test]
+fn dates_order_by_the_calendar() {
+    let mut dates = ["2030-10-01", "2030-01-02", "2029-12-31", "2030-01-01", "2030-02-01"].map(ymd);
+    dates.sort();
+    assert_eq!(dates.map(|d| d.to_string()), ["2029-12-31", "2030-01-01", "2030-01-02", "2030-02-01", "2030-10-01"]);
+    assert!(ymd("2029-12-31") < ymd("2030-01-01"));
+}
+
+#[test]
+fn a_local_date_time_holds_its_date_and_its_time_of_day() {
+    let t = LocalDateTime::new(ymd("2030-01-02"), 8, 5, 7).expect("08:05:07 exists");
+    assert_eq!(t.date(), ymd("2030-01-02"));
+    assert_eq!((t.hour(), t.minute(), t.second()), (8, 5, 7));
+    let first = local("2030-01-02 00:00:00");
+    assert_eq!((first.date(), first.hour(), first.minute(), first.second()), (ymd("2030-01-02"), 0, 0, 0));
+    let last = local("2030-01-02 23:59:59");
+    assert_eq!((last.date(), last.hour(), last.minute(), last.second()), (ymd("2030-01-02"), 23, 59, 59));
+}
+
+#[test]
+fn a_time_of_day_that_does_not_exist_is_refused() {
+    for (h, m, s) in [(24, 0, 0), (25, 0, 0), (0, 60, 0), (0, 0, 60), (23, 59, 60)] {
+        assert!(LocalDateTime::new(ymd("2030-01-02"), h, m, s).is_err(), "{h}:{m}:{s} was built");
+    }
+}
+
+#[test]
+fn local_date_times_order_by_date_then_time_of_day() {
+    assert!(local("2030-01-01 23:59:59") < local("2030-01-02 00:00:00"));
+    assert!(local("2030-01-02 08:00:00") < local("2030-01-02 08:00:01"));
+    assert!(local("2030-01-02 09:00:00") < local("2030-01-02 10:00:00"));
+    assert_eq!(local("2030-01-02 08:05:07"), local("2030-01-02 08:05:07"));
+}
+
+/// A Clock that always reads one local date-time: what a context's own tests hold.
+struct Stopped(LocalDateTime);
+
+impl Clock for Stopped {
+    fn now(&self) -> LocalDateTime {
+        self.0
+    }
+}
+
+#[test]
+fn a_clocks_today_is_the_date_of_its_now() {
+    for (now, today) in [
+        ("2030-01-02 12:00:00", "2030-01-02"),
+        ("2030-01-02 00:00:00", "2030-01-02"),
+        ("2030-01-02 23:59:59", "2030-01-02"),
+        ("2029-12-31 23:59:59", "2029-12-31"),
+    ] {
+        let clock = Stopped(local(now));
+        assert_eq!(clock.today(), ymd(today), "{now}");
+        assert_eq!(clock.now(), local(now));
+    }
+}

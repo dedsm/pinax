@@ -25,7 +25,7 @@ Ports (brain.py lines): 390–512 (clock part).
 Brain tests to cover: test_fast_clock (the parsing and local-time cases).
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test crates/pinax-kernel/tests/date.rs && scripts/dev test crates/pinax-clock/tests/fixed.rs && scripts/dev check`

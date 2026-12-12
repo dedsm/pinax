@@ -34,7 +34,7 @@ owns = [
   "calendar dates and local date-times as newtypes; month/cadence arithmetic (end-of-month clamp; Nd/Nw/Nm)",
   "RelPath: store-relative path newtype (no absolute paths, no `..`)",
   "StoreFiles port + in-memory store; Revisions port (a path's bytes at HEAD / index)",
-  "Clock port + FixedClock (the one test seam's value type)",
+  "Clock port + StoppedClock (the in-memory clock domain tests hold)",
   "Finding {severity, rule, path, line, message} and FindingSource trait",
   "RefusalCode enum (the published refusal codes) and exit-status mapping",
   "Ratcliff-Obershelp sequence matcher (exact CPython difflib semantics, autojunk off) and close-match search",
@@ -525,7 +525,7 @@ adapters = ["git", "kernel (in-memory)"]
 [[port]]
 name = "Clock"
 defined_in = "kernel"
-adapters = ["clock (system)", "kernel FixedClock (chosen by cli from PINAX_NOW)"]
+adapters = ["clock (system; FixedClock, chosen by cli from PINAX_NOW)", "kernel StoppedClock (in-memory)"]
 [[port]]
 name = "PageUniverse"
 defined_in = "pages"

@@ -1,0 +1,17 @@
+[package]
+name = "pinax-clock"
+description = "Pinax's clock adapter: the system clock in the local time zone, and the fixed clock PINAX_NOW names"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+jiff.workspace = true
+pinax-kernel = { path = "../pinax-kernel" }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
