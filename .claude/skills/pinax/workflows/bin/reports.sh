@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
-# The feat runs' reports in this checkout, one path a line; none when there are none.
+# reports.sh <dir>: the feat runs' reports under <dir> (each <dir>/feat-*/result.json), one path a line; none when
+# there are none.
 set -uo pipefail
-ls -1 tmp/pinax/feat-*/result.json 2>/dev/null || true
+(($# == 1)) || { echo "usage: reports.sh <dir>" >&2; exit 2; }
+ls -1 "${1%/}"/feat-*/result.json 2>/dev/null || true

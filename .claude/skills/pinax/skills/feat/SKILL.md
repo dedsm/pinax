@@ -42,38 +42,49 @@ included, the model and the effort it ran on.
 ## Commands: run.sh
 
 The commands the workflow runs itself (each test command, the full check, the frozen tests' hashes and their
-comparison, the copy of HEAD for the red run, the tree's hash, the measure) go through
-`.claude/skills/pinax/workflows/run.sh`, in a directory of their own under `<run-dir>/runs/<label>`. One runner agent
-runs `run.sh start <dir> -- <command>…` as the workflow wrote it (detached; it returns at once), then
-`run.sh poll <dir>` until its JSON is final, then each `run.sh tail <dir> <n>` read the workflow asked for, and returns
-what they printed verbatim; its prompt carries no procedure of its own. The poll's JSON is compact and carries no
-output (each run's command, exit, verdict, stamps, load, byte count and `output_file`), and a read stays under 1,800
-bytes, so a command-output filter (rtk, which cuts past about 2,000 characters) cuts neither; where rtk is installed the
-runner runs each command as `rtk bypass <command>` as well. run.sh prints the list's `count` and `digest`, a `sig`
-over the runs and each read's byte trailer, and the workflow derives them again from what the runner returned: a
-runner that dropped, reordered or invented a run, changed a stamp or cut a read is no report. The stamps are run.sh's,
-never an agent's.
+comparison, the copy of HEAD for the red run, the tree's hash, the measure) go through `run.sh`, in a directory of its
+own under `<run-dir>/runs/<label>-<key>`. One relay agent runs `run.sh start <dir> [--red ERE --not-red ERE] [--cpu
+COMMAND] -- <command>…` as the workflow wrote it (detached; it returns at once), then `run.sh poll <dir>` until its JSON
+is final, and returns that JSON. No command output passes through a relay: run.sh computes what the workflow needs as
+each run's fact (`red` or `no` by the project's red rule, or the output's last line cleaned and cut to 120
+characters: a tree hash, a comparison's `same` or `differs <n> touched <m>`, the measure's numbers), and an agent that
+needs a run's output gets its file's path and reads it. The poll's JSON (`final`, `count`, `digest`, `t0`, `moved`,
+`sig` and each run's number, verdict, exit, stamps, load and fact) stays far under the 2,000 characters a
+command-output filter (rtk) cuts at, whatever the commands; run.sh prints a digest of the list and a `sig` over the
+runs, and the workflow derives both again: a relay that dropped, reordered or invented a run, or changed a stamp, a
+fact or a digit, is no report. The stamps are run.sh's, never an agent's.
 
-A runner with no valid report is followed by another on the same directory, at most twice: `start` is idempotent
-(the same command list in the same directory starts nothing; another list, or a dead run, is stopped and moved aside
-to `<dir>.stale-<n>`, so two live runs never share a directory, and a driver that starts late is waited on) and a
-poll of a run that ended prints the same result. A relay failure never costs an attempt and never reads as a red run,
-a pass or changed tests: past its retries the run is the runner's failure (`escalate`). A run with an environment
-verdict (`hung`, `timed out`, killed) runs again once, as `<label>-rerun`, without counting an attempt. A test
-command the workflow does not run (not `scripts/dev test <paths>`, `scripts/dev check` or `scripts/dev check --nix`)
-goes back to the test author once. The frozen tests are compared by path and hash in no order (`bin/compare.sh`
-against the freeze's output file); no agent copies a hash.
+`<key>` is a short hash of every non-relay agent's answer so far, so a rerun whose tests or code differ runs fresh in a
+new directory, and a resumed run with the same answers finds its runs. A relay with no valid report is followed by
+another on the same directory, at most twice: `start` is idempotent (the same list in the same directory starts
+nothing; another list, or a dead run, is stopped and moved aside to `<dir>.stale-<n>`; a driver that has not started
+within 60 s is given up, and the folder moved aside on the next start). A relay failure never costs an attempt and
+never reads as a red run, a pass or changed tests: past its retries the run is the runner's failure (`escalate`).
+Before its next run the workflow stops a run no relay saw to its end. A run with an environment verdict (`hung`,
+`timed out`, killed) runs again once, as `<label>-rerun`, without counting an attempt; a second one stops the build
+with cause `environment`. A review whose checks gave no result runs its checks alone once more (at most two full
+checks a review). A test command the workflow does not run (not one of the config's forms) goes back to the test author
+once. Each test path is run red on its own, and only the red rule's lines make a run red (a compile error or a missing
+test file never does). An error inside the workflow itself, or an empty diff after a build, stops with cause
+`workflow`, never one that blames the code.
 
-run.sh takes each test command and the full check on through `watch.sh` (`hung` when neither the output nor the
-CPU time of the run's processes moved for 5 minutes, `timed out` past 30), and `run.sh stop <dir>` stops a run and
-its watched runs. Every command an agent types itself is one plain command (`scripts/dev`, `run.sh`, or a script under
-`.claude/skills/pinax/workflows/bin/`) under `timeout`, never through `bash -c` and never after a `cd`: either would
-ask the person at the desk for approval, and the build runs unattended (run.sh runs the commands it is given through
-bash itself, which asks nobody).
+At its start the workflow copies itself (feat.js, review.js, retro.js, config.js, run.sh, watch.sh, `bin/`) into
+`<run-dir>/loop/` (`bin/freeze.sh`) and uses only that copy, review included, so an edit to the workflows during a
+run changes nothing in it.
 
-The workflows' offline tests run them with every hook stubbed and run.sh, watch.sh and `bin/` for real in a throwaway
-checkout: `node .claude/skills/pinax/workflows/test/run.mjs [scenario…]` (no dependency; the project's side is
-`test/config.mjs`). Run them after any change to the workflows, before one runs a build.
+run.sh takes each test command and the full check on through `watch.sh` (`hung` when neither the output nor the run's
+CPU time moved for 5 minutes, `timed out` past 30; the CPU time is the sum over the run's process tree by parent pid, or
+the config's `cpu` command's last line when it names one), and `run.sh stop <dir>` stops a run and its watched runs.
+Every command an agent types itself is one plain command under `timeout`, never through `bash -c` and never after a
+`cd`: either would ask the person at the desk for approval, and the build runs unattended.
+
+Everything project-specific (the dev command, the command forms, the red rule, risk triggers, the size rule, the seam,
+the base and unbase commands, the CPU source, the reports and decisions directories, prompt text) is in
+`workflows/config.js`, which feat, review, retro and the harness load; run.sh, watch.sh and the workflow logic hold none
+of it. The workflows' offline tests run them with every hook stubbed, a relay that behaves as the Bash tool and rtk do,
+and run.sh, watch.sh and `bin/` for real in a throwaway checkout under `tmp/`: `scripts/dev test
+.claude/skills/pinax/workflows/test[::<scenario>]` (or `node …/test/run.mjs [scenario…]`), which prints `N of M
+scenarios passed`. Run them after any change to the workflows, before one runs a build.
 
 ## Current state
 
@@ -99,14 +110,20 @@ $ARGUMENTS
    Workflow({ scriptPath: "<checkout>/.claude/skills/pinax/workflows/feat.js",
               args: { checkout: "<checkout>", runDir: "<run-dir>", story: "<checkout>/<the JSON's path>",
                       epic: <the JSON's epic>, criteria: <the JSON's criteria>,
-                      reviewScript: "<checkout>/.claude/skills/pinax/workflows/review.js" } })
+                      reviewScript: "<checkout>/.claude/skills/pinax/workflows/review.js",
+                      configScript: "<checkout>/.claude/skills/pinax/workflows/config.js" } })
    ```
 
    Wait for its completion notification; the launch reply is not the result. Write the result to
    `<run-dir>/result.json` whatever its status (done, escalate or blocked), attempts included: the retro reads every
-   `tmp/pinax/feat-*/result.json`.
+   `tmp/pinax/feat-*/result.json`. Fill in its `usage` from the completion notice first: `{subagent_tokens, agents,
+   tool_uses, duration_ms}`, each null when the notice does not give it; and its `loop.tokens`, when the notice gives the
+   tokens of the relay agents its `loop.relays` names (otherwise leave null). Print its `loop.summary` line (`loop:
+   clean`, or each loop fault kind's count and the minutes they cost) in the report.
 
-   A run that failed part-way is relaunched with the same args and `resumeFromRunId`. Resume replays the longest
+   A run that failed part-way is relaunched with the same args, `resumeFromRunId`, and the frozen copy as its script:
+   `scriptPath: "<run-dir>/loop/feat.js"` and `configScript: "<run-dir>/loop/config.js"` (the copy finds its own
+   review.js and scripts beside them). Resume replays the longest
    unchanged prefix of agent calls from the cache: when the script changed in between, every call from the first
    changed one onward runs fresh, so never write a resume patch that keeps a later call's old options. A runner that
    runs again finds its run directory: the same commands are not started again, and a directory holding other

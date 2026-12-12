@@ -10,11 +10,59 @@ skills `/pinax:<name>` and its workflows `pinax:<name>`. No marketplace and no i
 | `/pinax:retro`  | `workflows/retro.js`  | reads every feat run's report: causes, attempts, lenses, sizes and timing; proposes a guardrail for what repeats   |
 
 The commands the workflows run themselves go through `workflows/run.sh` (started detached, polled to a compact JSON
-result, read in bounded tails; long runs through `workflows/watch.sh`), relayed by a runner agent whose report the
-workflow checks against what run.sh wrote. Every command the workflows give an agent to type is one plain command:
-`scripts/dev`, `workflows/run.sh`, or a script in `workflows/bin/`. None goes through `bash -c` or a `cd` chain, which
-would ask the person at the desk for approval; `timed()` in each workflow refuses to build one.
+result of facts: each run's verdict, exit, stamps and one computed fact, never its output; long runs through
+`workflows/watch.sh`), relayed by an agent whose report the workflow checks against digests run.sh wrote. Every command
+the workflows give an agent to type is one plain command: the dev command, `run.sh`, or a script in `bin/`. None goes
+through `bash -c` or a `cd` chain, which would ask the person at the desk for approval; `timed()` in each workflow
+refuses to build one. A feat run copies the workflows into `<run-dir>/loop/` at its start and runs only that copy.
 
-`node .claude/skills/pinax/workflows/test/run.mjs [scenario…]` runs the workflows offline, every hook stubbed and
-run.sh, watch.sh and `bin/` for real in a throwaway checkout under `tmp/workflow-test/`; the project's side is
-`workflows/test/config.mjs`. Run it after any change to the workflows.
+## The core and the project
+
+The loop's core (feat.js, review.js, retro.js, run.sh, watch.sh, `bin/`) holds nothing project-specific. Everything
+that is lives in `workflows/config.js`, a workflow script that only returns data and that each workflow loads with
+`workflow({ scriptPath: args.configScript })`: the dev command and its COMMAND forms, the full check, how a test is run
+alone, the red rule (`red` and `notRed` EREs that run.sh applies to a failed run's output), the risk triggers, the size
+rule, the seam text, the base, unbase and measure commands, the CPU source (`cpu`: a command whose last line is a
+number that moves while a run works; empty sums the run's process tree), the review lenses' focus, the reports and
+decisions directories, and the prompt text that names the project's own files. Another project takes the core and
+writes its own config.js; the harness's `alt-config` scenario runs the core under a pytest-like red rule and a CPU hook
+of its own.
+
+Left in the core, because the Workflow runtime or the scripts need them literal: each workflow's `meta` (a pure
+literal, so its `pinax:<name>`), `bin/measure.sh`'s classification of code and test paths, and `bin/tree-hash.sh`'s
+exclusion of `tmp/`.
+
+## result.json
+
+The session that ran feat writes its result to `<run-dir>/result.json`. Beside the epic's own fields (status, why,
+causes, timing, attempts, reviews, size, files), two sections measure the run itself, and another project's report
+carries the same shape:
+
+- `usage`: `{subagent_tokens, agents, tool_uses, duration_ms}` from the workflow's completion notice, each null when
+  the notice does not give it (the workflow writes null; the session fills it in).
+- `loop`: the loop's own efficiency and correctness, apart from the epic's, on every stop:
+  - `faults`: one entry per loop-fault event, `{kind, step, label, at, end, detail, agents}`. `kind` is one of
+    `rejected-relay` (a relay's report did not check out), `relay-retry` (another relay on the same run), `hung`,
+    `timed-out` (a run run again for an environment verdict), `runner-stop` (no relay gave a valid report),
+    `environment-stop`, `workflow-error` (the run stopped for the environment or an error of the workflow itself),
+    `stale-folder` (run.sh moved an earlier run folder aside) or `forms-retry` (the test author asked again for a
+    command form). `step` is the run's label (a review's prefixed `review-<n>:`), `label` the agent's, `at` and `end`
+    run.sh's stamps of what the fault cost (null when none), `agents` the agent calls it cost.
+  - `counts`: each kind and how often.
+  - `minutes`: the minutes the faults cost, from their stamps (a rerun's runs, a retried author's answer).
+  - `agents`: the agent calls the faults cost.
+  - `tokens`: the tokens they cost, null until the session fills it from the relay agents' usage.
+  - `relays`: every relay agent's label, so its tokens can be attributed.
+  - `summary`: `loop: clean`, or each kind's count and the minutes, which the run logs and the report prints.
+
+The retro sums `usage` per epic, phase and cause, counts `loop` faults per kind across runs, and proposes a loop
+guardrail (one per kind, together a loop epic) for any kind seen in two runs or more.
+
+## Tests
+
+`scripts/dev test .claude/skills/pinax/workflows/test[::<scenario>]` (or `node workflows/test/run.mjs [scenario…]`)
+runs the workflows offline: every hook stubbed, a relay that behaves as the Bash tool and rtk do (leading blank lines
+dropped, a cut past 2,000 characters), and run.sh, watch.sh and `bin/` for real in a throwaway checkout under
+`tmp/workflow-test/`, with `workflows/test/fake-dev.sh` as its dev command. It prints `N of M scenarios passed`. The
+fixtures are `workflows/test/config.mjs`, which takes the project's values from config.js. Run it after any change to
+the workflows.

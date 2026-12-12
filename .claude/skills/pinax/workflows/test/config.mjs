@@ -11,15 +11,23 @@ import { fileURLToPath } from 'node:url'
 // fail, huge, slow or hang-once), so no real build runs.
 const FAKE_DEV = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-dev.sh'), 'utf8')
 
+// The project's specifics, which the workflows load too: config.js beside them, evaluated as the Workflow runtime would
+// run it (its body returns them).
+const projectFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'config.js')
+export const loadProject = (file) => new Function(fs.readFileSync(file, 'utf8').replace(/^export const meta = /m, 'const meta = '))()
+const project = loadProject(projectFile)
+const many = (n) => Array.from({ length: n }, (_, i) => `tests/tests/t${String(i + 1).padStart(2, '0')}.rs`)
+
 export default {
   name: 'pinax',
+  project,
   // The workflows, by their path in the checkout; run.mjs copies this directory (its test/ aside) into each throwaway
   // checkout, so run.sh, watch.sh and bin/ run for real.
   workflowDir: '.claude/skills/pinax/workflows',
   scripts: { feat: 'feat.js', review: 'review.js', retro: 'retro.js' },
   // The throwaway checkout's files: the fake dev script, a code file, the test files, and what git ignores.
   files: {
-    'scripts/dev': { mode: 0o755, text: FAKE_DEV },
+    [project.dev]: { mode: 0o755, text: FAKE_DEV },
     'src/lib.rs': { text: 'pub fn answer() -> u32 {\n    0\n}\n' },
     'tests/tests/a.rs': { text: '#[test]\nfn it() {}\n' },
     'tests/tests/b.rs': { text: '#[test]\nfn it() {}\n' },
@@ -27,27 +35,56 @@ export default {
     'docs/story.md': { text: '# Story\n' },
   },
   code: 'src/lib.rs',
+  // What the code and the tests hold: the code as built (the tests pass), another change, a test red against the
+  // code before the build, one that passes, one that does not compile.
+  builtCode: 'pub fn answer() -> u32 {\n    42\n}\n',
+  otherCode: 'pub fn answer() -> u32 {\n    7\n}\n',
+  redTest: '#[test]\nfn it() { assert_eq!(answer(), 42); }\n',
+  passingTest: '#[test]\nfn it() { assert_eq!(1, 1); }\n',
+  brokenTest: '#[test]\nfn it() { compile_error!("x"); }\n',
   tests: ['tests/tests/a.rs', 'tests/tests/b.rs'],
+  missingTest: 'tests/tests/nope.rs',
+  many,
   // A brace list as a test author might write it, and the plain paths it stands for.
   braced: { written: 'tests/tests/{a,b}.rs', paths: ['tests/tests/a.rs', 'tests/tests/b.rs'] },
-  test: (paths) => `scripts/dev test ${paths.join(' ')}`,
-  check: 'scripts/dev check',
-  // Done check commands the COMMAND form must accept, beyond test and check.
-  extraChecks: ['scripts/dev check --nix'],
-  // A command the COMMAND form refuses, which goes back to the test author once.
-  oddTest: 'scripts/dev test tests/tests/{a,b}.rs',
+  test: (paths) => `${project.dev} test ${paths.join(' ')}`,
+  check: project.check,
+  // Done check commands the project's forms accept, beyond test and check.
+  extraChecks: [`${project.check} --nix`],
+  // A command the forms refuse, which goes back to the test author once.
+  oddTest: `${project.dev} test tests/tests/{a,b}.rs`,
+  // Each argument list the real dev command refuses (exit 2) or takes (exit 0, the stand-in's answer).
+  devArgs: [
+    [`${project.dev} check --bogus`, 2],
+    [`${project.dev} test`, 2],
+    [`${project.dev} bogus`, 2],
+    [`${project.dev} check --nix`, 0],
+    [`${project.dev} check`, 0],
+  ],
+  // Outputs the red rule must call red or not, as run.sh applies it.
+  redCases: [
+    { command: "printf 'test result: FAILED. 0 passed; 1 failed; 0 ignored\\n'; exit 101", red: true },
+    { command: "printf 'ok    a\\nFAIL  b\\n\\n1 of 2 scenarios passed\\n'; exit 1", red: true },
+    { command: "printf '2 of 2 scenarios passed\\n'", red: false },
+    { command: "printf 'error[E0425]: x\\nerror: could not compile a\\n'; exit 101", red: false },
+    { command: "printf 'scripts/dev: no test file tests/tests/x.rs\\n'; exit 1", red: false },
+    { command: "printf 'SyntaxError: Unexpected token\\n'; exit 1", red: false },
+    { command: "printf 'error[E0425]: x\\ntest result: FAILED. 0 passed; 1 failed\\n'; exit 101", red: false },
+  ],
+  // An alternative project, to show the loop's core is the project's to configure: a pytest-like red rule and a CPU
+  // source of its own (one that always moves), with fake-dev.sh printing pytest's summary (FAKE_STYLE=pytest).
+  altProject: { ...project, red: { red: '^=+ [0-9]+ failed', notRed: 'ERROR collecting' }, cpu: 'date +%s%N' },
+  altEnv: { FAKE_STYLE: 'pytest' },
   // Where the feat skill keeps each run's directory and its result.json, which the retro reads.
-  runDir: (epic) => `tmp/pinax/feat-${epic}-test`,
+  runDir: (epic) => `${project.reports}/feat-${epic}-test`,
   // A review's own run directory, when review runs alone.
-  reviewDir: (name) => `tmp/pinax/review-${name}`,
-  // The size rules the triage is given, word for word (docs/design/stories/index.md#epic-sizes).
-  sizeRule:
-    "XS: one behaviour, up to 3 files, in one context's crates. S: up to 10 files, about 400 changed lines of code and tests, in one context's crates. M: up to 25 files, about 1,200 lines, and at most two contexts' crates. Bigger than M otherwise. The kernel types they add, the adapters implementing their ports, the composition root's wiring of their verbs (crates/pinax-cli) and the harness do not count as more.",
+  reviewDir: (name) => `${project.reports}/review-${name}`,
+  sizeRule: project.sizeRule,
   // Review's lenses by size, and those any risk trigger adds.
   lenses: { XS: ['correctness'], S: ['correctness', 'docs'], M: ['correctness', 'docs', 'architecture'] },
   riskLenses: ['security'],
-  // One trigger from feat's fixed list.
-  trigger: 'the build workflows themselves',
+  // One trigger from the project's list.
+  trigger: project.triggers.find((t) => /workflows/.test(t)) || project.triggers[0],
   // The model and the effort of every role (decided with Proofhouse, 2026-12-12).
   roles: {
     feat: {

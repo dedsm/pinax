@@ -1,86 +1,91 @@
 #!/usr/bin/env bash
 # run.sh: run a workflow's list of commands, detached, and print one small JSON
 # result for them. The feat and review workflows (feat.js, review.js, beside
-# it) have no shell of their own: each gives an agent one start command, one
-# poll command and the reads it needs, and the agent returns what they print,
-# verbatim. The procedure (the order, the stamps, the verdicts, the output) is
-# here, not in a prompt.
+# it) have no shell of their own: each gives an agent one start command and
+# one poll command, and the agent returns what the last poll printed,
+# verbatim. The procedure (the order, the stamps, the verdicts, the facts the
+# workflow decides by) is here, not in a prompt, and no output text ever
+# passes through an agent: an agent that needs a run's output reads its file.
 #
-#   run.sh start <dir> -- [--long] <command> [[--long] <command>]…
+#   run.sh start <dir> [--red ERE --not-red ERE] [--cpu COMMAND] -- [--long] [--fact red|last] <command>…
 #       Starts the commands in a session of their own, detached, and returns
 #       at once. Each <command> is one argument, a shell command line that
 #       bash runs from the directory start was called in, with no input and
 #       its output and its errors together. <dir> (relative to that directory,
 #       or absolute; made here, with every directory above it, one per run)
-#       keeps the run's files, the command list among them. Start is
-#       idempotent: when <dir> already holds the same command list and its run
-#       still goes or has ended (a relay that started it and died, or a
-#       resumed workflow), it starts nothing and says so; it waits up to 30
-#       seconds for a run that is still starting, so a late start is no
-#       failure. When <dir> holds another list, or a run that died before its
-#       end, that run is stopped and the directory is moved aside, to
-#       <dir>.stale-<k>, before the new one is made: two live runs never share
-#       a directory, and no earlier result passes for this start's. The
-#       commands run in the order given, every one even after one fails:
-#         --long <command>   a long run (the full check, a test run): through
-#                            watch.sh, beside this script, started and polled
-#                            to its verdict: done, hung or timed out;
-#         <command>          run as it is, under the timeout the workflow
-#                            wrote into it.
+#       keeps the run's files, the command list among them. The commands run
+#       in the order given, every one even after one fails:
+#         --long        a long run (the full check, a test run): through
+#                       watch.sh, beside this script, started and polled to
+#                       its verdict: done, hung or timed out;
+#         --fact red    the run's fact is `red` when it ended done, failed
+#                       (an exit status other than 0, 124 or 137), its output
+#                       has a line --red matches and none --not-red matches;
+#                       else `no`;
+#         --fact last   the run's fact is the last line of its output that is
+#                       not empty, cut to 120 characters, every character
+#                       outside [A-Za-z0-9 ._:/=+,@-] shown as `?`;
+#       a command with no fact has an empty one. --cpu names the command
+#       watch.sh reads a long run's CPU time from (see watch.sh); without it,
+#       watch.sh sums the run's process tree.
+#       Start is idempotent: when <dir> already holds the same list (the
+#       patterns, each mark and fact, each command) and its run still goes,
+#       has ended, or has not started yet (a start late on a loaded machine,
+#       within START_DEADLINE of the list's making), it starts nothing and says
+#       so. When <dir> holds another list, a run that died before its end, or
+#       one whose driver never started, that run is stopped and the directory
+#       is moved aside, to <dir>.stale-<k>, before the new one is made: two
+#       live runs never share a directory, and no earlier result passes for
+#       this start's.
 #   run.sh poll <dir> [--wait S]
 #       Waits in the foreground, --wait seconds at most (9 minutes), and
-#       prints one compact JSON object, no output text in it, so it stays far
-#       under the 2,000 characters a command-output filter (rtk) would cut:
-#         {"final":<bool>,"count":<n>,"digest":"…","sig":"…",
-#          "runs":[{"n","command","verdict","exit","bytes","load","start",
-#                   "end","output_file"},…]}
-#       count is the number of commands start was given, digest the first 16
-#       hex digits of the sha256 of its list (each mark, plain or long, and
-#       each command, every one followed by a NUL byte), sig the same of the
-#       runs array exactly as printed: a workflow derives both again from what
-#       a relay gives it, so a relay can neither drop, reorder nor invent a
-#       run, a stamp or a status. bytes is the size of the run's whole output.
-#       final is false while a command still runs: runs then holds those that
-#       ended, and poll exits 75 (poll again). It is true once the run is
-#       over: poll exits 0 when every command ended, 1 when the run was
-#       stopped or its driver died before the last one (runs holds those that
-#       ended), and 2 when <dir> holds no run (none was started there): count
-#       is then 0 and runs empty. Poll changes nothing: on a run that ended it
-#       prints the same every time. A usage error prints no JSON and exits 2.
-#   run.sh tail <dir> <n> [--lines N] [--keep ERE]
-#       Prints run <n>'s output, the part a workflow reads: first its lines
-#       that match the extended regular expression ERE (at most 6, each once),
-#       then its last N lines (20), each line cut to 200 characters, trailing
-#       empty lines dropped, and the oldest of the last lines dropped until all
-#       of it fits in 1,800 bytes; last, on a line of its own,
-#       `-- run <n>: <shown> of <total> bytes`: the bytes of what it printed
-#       above (its lines joined by newlines, no newline after the last) and of
-#       the whole output, so a workflow can tell a read cut on its way from a
-#       whole one. Exits 2 when run <n> left no output file.
+#       prints one compact JSON object:
+#         {"final":<bool>,"count":<n>,"digest":"…","t0":"<time>","moved":<k>,"sig":"…",
+#          "runs":[[<n>,"<verdict>",<exit>,<start>,<end>,"<load>","<fact>"],…]}
+#       count is the number of commands start was given and digest the first
+#       16 hex digits of the sha256 of its list (`red`, the --red ERE,
+#       `notred`, the --not-red ERE, `cpu`, the --cpu command, then each mark, plain or long, each fact,
+#       none, red or last, and each command, every one followed by a NUL
+#       byte). t0 is the UTC time the driver started; each run's start and
+#       end are seconds after it, its load the load average after it (or the
+#       one watch.sh saw a hung or timed-out run under). moved is the number of
+#       earlier directories start moved aside to make this one (a loop fault).
+#       sig is the same digest of t0, a newline, moved, a newline and the runs
+#       array exactly as printed: a workflow
+#       derives digest and sig again from what an agent relays, so the agent
+#       can neither drop, reorder nor invent a run, a stamp, a verdict or a
+#       fact. The poll holds no command and no output text (the workflow knows
+#       its commands, and each run's whole output is <dir>/out/<n>), so it
+#       stays under the 2,000 characters a command-output filter (rtk) keeps,
+#       even for 25 runs.
+#       final is false while a command still runs (runs then holds those that
+#       ended), and poll exits 75 (poll again). It is true once the run is
+#       over: poll exits 0 when every command ended, 1 when the run was stopped,
+#       its driver died before the last one, or it never started within
+#       START_DEADLINE (runs holds those that ended), and 2 when <dir> holds no
+#       run: count is then 0 and runs empty. Poll changes nothing: on a run
+#       that ended it prints the same every time. A usage error prints no JSON
+#       and exits 2.
 #   run.sh stop <dir>
 #       Stops the run in <dir> if it is still going (one no poll saw to the
 #       end): its driver and the command it runs, then each of its long runs
 #       (watch.sh stop), so a second run never shares the worktree with it.
-#   run.sh drive <dir> <mark> <command>…
+#   run.sh drive <dir> <born> <mark> <fact> <command>…
 #       start's own: the driver it starts, detached; never called otherwise.
 #
-# Each run gives its number, its command byte for byte as it was given (no
-# marker), its exit status, its verdict, its start, its end and the load, and
-# output_file, the file that keeps its whole output: <dir>/out/<n>, <dir> as
-# start was given it. run.sh stamps the UTC time and the load average itself,
-# before the first command and after each: a run's start is the stamp before
-# it, and its end and its load the stamp after it. The verdict of a plain
-# command is done, or timed out when it exits 124 or 137 (its timeout stopped
-# it, or had to kill it). A long run's is watch.sh's: done, with the command's
-# exit status, its output in output_file; hung or timed out, exit 124, the load
-# watch.sh saw it under, and watch.sh's verdict in output_file as it printed it
-# (the run's processes as they were and the output's last lines). A long run
-# watch.sh could not start or poll is done, with watch.sh's exit status and
-# what it printed.
+# A plain command's verdict is done, or timed out when it exits 124 or 137 (its
+# timeout stopped it, or had to kill it). A long run's is watch.sh's: done,
+# with the command's exit status and its output in <dir>/out/<n>; hung or
+# timed out, exit 124, and watch.sh's verdict in <dir>/out/<n> as it printed
+# it (the run's processes as they were and the output's last lines). A long
+# run watch.sh could not start or poll is done, with watch.sh's exit status
+# and what it printed.
 #
 # LOOP_RUN_WAIT overrides poll's 9 minutes, LOOP_RUN_START_WAIT how long start
-# waits for its driver (in tenths of a second) and LOOP_RUN_START_DELAY delays
-# the driver: for the workflows' offline tests (workflows/test/), never for a
+# waits for its driver (in tenths of a second), LOOP_RUN_START_DEADLINE how
+# long a run may take to start (in seconds), LOOP_RUN_START_DELAY delays the
+# driver and LOOP_RUN_DIE_ONCE (a file) makes the first driver die before it
+# starts: for the workflows' offline tests (workflows/test/), never for a
 # build.
 set -euo pipefail
 
@@ -88,15 +93,12 @@ WAIT=${LOOP_RUN_WAIT:-540}
 TICK=1
 # How long start waits for its driver to write its pid, in tenths of a second.
 START_WAIT=${LOOP_RUN_START_WAIT:-300}
-# What tail prints: the matched lines at most, the last lines by default, the
-# width of a line and the whole print.
-KEEP_MAX=6
-LINES=20
-WIDTH=200
-MAX=1800
+# How long a run may take to start, from its list's making, before it counts as
+# never started.
+START_DEADLINE=${LOOP_RUN_START_DEADLINE:-60}
 
 usage() {
-    echo "usage: run.sh start <dir> -- [--long] <command>… | run.sh poll <dir> [--wait S] | run.sh tail <dir> <n> [--lines N] [--keep ERE] | run.sh stop <dir>" >&2
+    echo "usage: run.sh start <dir> [--red ERE --not-red ERE] -- [--long] [--fact red|last] <command>… | run.sh poll <dir> [--wait S] | run.sh stop <dir>" >&2
     exit 2
 }
 die() {
@@ -108,28 +110,6 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 self=$here/$(basename "${BASH_SOURCE[0]}")
 watch=$here/watch.sh
 
-# A string as JSON: quotes, backslashes and control characters escaped; other
-# bytes as they are.
-json() {
-    local LC_ALL=C s=$1 c i
-    s=${s//\\/\\\\}
-    s=${s//\"/\\\"}
-    s=${s//$'\n'/\\n}
-    s=${s//$'\t'/\\t}
-    s=${s//$'\r'/\\r}
-    s=${s//$'\b'/\\b}
-    s=${s//$'\f'/\\f}
-    if [[ $s == *[$'\001'-$'\037']* ]]; then
-        for ((i = 1; i < 32; i++)); do
-            printf -v c %b "\\$(printf %03o "$i")"
-            if [[ $s == *"$c"* ]]; then
-                s=${s//"$c"/$(printf '\\u%04x' "$i")}
-            fi
-        done
-    fi
-    printf '"%s"' "$s"
-}
-
 # The first 16 hex digits of the sha256 of standard input.
 digest16() {
     local d
@@ -137,10 +117,11 @@ digest16() {
     printf '%s' "$d"
 }
 
-# The UTC time and the load average (1, 5 and 15 minutes), now.
+# The time, in seconds since the epoch, and the load average (1, 5 and 15
+# minutes), now.
 stamp() {
     local l1 l2 l3 rest
-    now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    nows=$(date -u +%s)
     read -r l1 l2 l3 rest </proc/loadavg
     loadavg="$l1 $l2 $l3"
 }
@@ -155,6 +136,14 @@ alive() {
     rest=${line##*) }
     read -r state _ _ sid _ <<<"$rest"
     [[ $sid == "$pid" && $state != [ZX] ]]
+}
+
+# Whether the run's list was made more than START_DEADLINE seconds ago.
+overdue() {
+    local born
+    [[ -s $dir/born ]] || return 0
+    born=$(<"$dir/born")
+    ((EPOCHSECONDS - ${born%%.*} > START_DEADLINE))
 }
 
 # The live processes of a session, by one read of /proc.
@@ -212,7 +201,7 @@ plain() {
 long() {
     local w=$dir/watch/$i first='' text=$out.watch
     status=0
-    "$watch" start "$w" -- bash -c "$command" >"$text" 2>&1 || status=$?
+    LOOP_WATCH_CPU=$(<"$dir/cpu") "$watch" start "$w" -- bash -c "$command" >"$text" 2>&1 || status=$?
     if ((status == 0)); then
         while :; do
             status=0
@@ -227,8 +216,11 @@ long() {
         'timed out'*) verdict='timed out' ;;
         *) ;;
     esac
-    if [[ $verdict != 'done' && $first =~ load\ average\ ([0-9.]+\ [0-9.]+\ [0-9.]+) ]]; then
-        load=${BASH_REMATCH[1]}
+    if [[ $verdict != 'done' ]]; then
+        status=124
+        if [[ $first =~ load\ average\ ([0-9.]+\ [0-9.]+\ [0-9.]+) ]]; then
+            load=${BASH_REMATCH[1]}
+        fi
     fi
     if [[ $verdict == 'done' && $first == 'done: exit '* && -f $w/output ]]; then
         cp -- "$w/output" "$out"
@@ -237,25 +229,51 @@ long() {
     fi
 }
 
-# Runs each command given (a mark, plain or long, then the command), in order,
-# stamping before the first and after each, and writes each run's JSON object
-# (runs/<n>.json, whole or not at all), then done. Start runs it detached, as
-# the leader of a session of its own.
+# The fact of the run just ended, as its mark asks (see red and last above).
+fact_of() {
+    fact=
+    case $1 in
+        red)
+            fact=no
+            if [[ $verdict == 'done' ]] && ((status != 0 && status != 124 && status != 137)) &&
+                grep -aEq -- "$(<"$dir/red")" "$out" && ! grep -aEq -- "$(<"$dir/not-red")" "$out"; then
+                fact=red
+            fi
+            ;;
+        last)
+            fact=$(grep -a . "$out" | tail -n 1 || true)
+            fact=$(printf '%s' "$fact" | LC_ALL=C tr -c 'A-Za-z0-9 ._:/=+,@-' '?' | cut -c 1-120)
+            ;;
+        *) ;;
+    esac
+}
+
+# Runs each command given (a mark, plain or long, a fact, then the command),
+# in order, stamping before the first and after each, and writes each run's
+# JSON array (runs/<n>.json, whole or not at all), then done. Start runs it
+# detached, as the leader of a session of its own. A driver whose directory
+# was moved aside and made again before it started (born differs) does
+# nothing.
 drive() {
     dir=$1
-    shift
-    # LOOP_RUN_START_DELAY: seconds the driver waits before it starts, a late
-    # start on a loaded machine, for the offline tests only.
+    local born=$2
+    shift 2
+    if [[ -n ${LOOP_RUN_DIE_ONCE:-} && ! -e $LOOP_RUN_DIE_ONCE ]]; then
+        : >"$LOOP_RUN_DIE_ONCE"
+        exit 1
+    fi
     sleep "${LOOP_RUN_START_DELAY:-0}"
+    [[ -s $dir/born && $(<"$dir/born") == "$born" ]] || exit 0
+    local i=0 mark fact_mark command status verdict load out began t0s nows loadavg fact
+    stamp
+    t0s=$nows
+    date -u -d "@$t0s" +%Y-%m-%dT%H:%M:%SZ >"$dir/t0" 2>/dev/null || date -u -r "$t0s" +%Y-%m-%dT%H:%M:%SZ >"$dir/t0"
     echo "$$" >"$dir/pid.tmp"
     mv "$dir/pid.tmp" "$dir/pid"
-    local shown i=0 mark command status verdict load out began bytes
-    shown=$(<"$dir/shown")
-    stamp
-    began=$now
-    while (($# >= 2)); do
-        mark=$1 command=$2
-        shift 2
+    began=0
+    while (($# >= 3)); do
+        mark=$1 fact_mark=$2 command=$3
+        shift 3
         i=$((i + 1))
         out=$dir/out/$i
         load=
@@ -266,80 +284,12 @@ drive() {
         fi
         stamp
         [[ -n $load ]] || load=$loadavg
-        bytes=$(wc -c <"$out")
-        printf '{"n":%d,"command":%s,"verdict":"%s","exit":%d,"bytes":%d,"load":%s,"start":"%s","end":"%s","output_file":%s}' \
-            "$i" "$(json "$command")" "$verdict" "$status" "$bytes" "$(json "$load")" "$began" "$now" "$(json "$shown/out/$i")" >"$dir/runs/$i.tmp"
+        fact_of "$fact_mark"
+        printf '[%d,"%s",%d,%d,%d,"%s","%s"]' "$i" "$verdict" "$status" "$began" "$((nows - t0s))" "$load" "$fact" >"$dir/runs/$i.tmp"
         mv "$dir/runs/$i.tmp" "$dir/runs/$i.json"
-        began=$now
+        began=$((nows - t0s))
     done
     : >"$dir/done"
-}
-
-start() {
-    (($# >= 3)) || usage
-    dir=$1
-    [[ $2 == -- ]] || usage
-    shift 2
-    local -a given=()
-    local mark
-    while (($#)); do
-        mark=plain
-        if [[ $1 == --long ]]; then
-            mark=long
-            shift
-        fi
-        (($#)) || usage
-        given+=("$mark" "$1")
-        shift
-    done
-    command -v setsid >/dev/null || die "no setsid here (util-linux): the commands cannot be detached"
-    local at=$dir k=1 list
-    list=$(printf '%s\0' "${given[@]}" | od -An -v -tx1 | tr -d ' \n')
-    mkdir -p -- "$(dirname -- "$dir")"
-    # A directory already there is an earlier start's. With the same command
-    # list, and a run that still goes, has ended, or has not written its pid
-    # yet (a start late on a loaded machine), it is this start's: nothing
-    # starts again, so a driver that starts late never shares its directory
-    # with another. Otherwise (another list, or a driver that died) its run is
-    # stopped and it is moved aside, so its result never passes for this
-    # start's and its run never shares the new directory.
-    if [[ -e $dir ]]; then
-        if [[ -d $dir && -s $dir/list && $(<"$dir/list") == "$list" ]]; then
-            wait_pid
-            if [[ -e $dir/done ]] || alive; then
-                echo "already started in $at, with the same $((${#given[@]} / 2)) command(s): poll them with run.sh poll $at"
-                return 0
-            fi
-            if [[ ! -s $dir/pid ]]; then
-                echo "already started in $at, with the same $((${#given[@]} / 2)) command(s), and still starting: poll them with run.sh poll $at"
-                return 0
-            fi
-        fi
-        if [[ -d $dir ]]; then
-            stop_run >&2
-            if alive; then
-                die "the run in $dir could not be stopped: start this one in a new directory"
-            fi
-        fi
-        while [[ -e $dir.stale-$k ]]; do k=$((k + 1)); done
-        mv -- "$dir" "$dir.stale-$k"
-        echo "run.sh: moved the earlier $dir aside, to $dir.stale-$k" >&2
-    fi
-    mkdir -- "$dir" || die "$dir could not be made"
-    dir=$(cd "$dir" && pwd)
-    mkdir "$dir/runs" "$dir/out" "$dir/watch"
-    printf '%s' "${at%/}" >"$dir/shown"
-    echo "$((${#given[@]} / 2))" >"$dir/count"
-    printf '%s\0' "${given[@]}" | digest16 >"$dir/digest"
-    # The list last: a directory with it is a whole start's.
-    printf '%s' "$list" >"$dir/list"
-    setsid -f bash "$self" drive "$dir" "${given[@]}" </dev/null >"$dir/log" 2>&1
-    wait_pid
-    if [[ ! -s $dir/pid ]]; then
-        echo "started $((${#given[@]} / 2)) command(s), still starting (see $dir/log): poll them with run.sh poll $at"
-        return 0
-    fi
-    echo "started $((${#given[@]} / 2)) command(s) in session $(<"$dir/pid"): poll them with run.sh poll $at"
 }
 
 # Waits, START_WAIT tenths of a second at most, for the driver's pid.
@@ -352,20 +302,110 @@ wait_pid() {
     return 0
 }
 
-# The result: each run that ended, in order, whether the run is over, the
-# command list's count and digest, and the runs' sig.
-result() {
-    local n=1 sep='' runs='' count digest sig
-    while [[ -s $dir/runs/$n.json ]]; do
-        runs+=$sep$(<"$dir/runs/$n.json")
-        sep=','
+start() {
+    (($# >= 3)) || usage
+    dir=$1
+    shift
+    local red='' notred='' cpu=''
+    while (($#)) && [[ $1 != -- ]]; do
+        (($# >= 2)) || usage
+        case $1 in
+            --red) red=$2 ;;
+            --not-red) notred=$2 ;;
+            --cpu) cpu=$2 ;;
+            *) usage ;;
+        esac
+        shift 2
+    done
+    [[ ${1:-} == -- ]] || usage
+    shift
+    (($#)) || usage
+    local -a given=()
+    local mark fact n=0
+    while (($#)); do
+        mark=plain fact=none
+        if [[ $1 == --long ]]; then
+            mark=long
+            shift
+        fi
+        if [[ ${1:-} == --fact ]]; then
+            (($# >= 2)) || usage
+            case $2 in red | last) fact=$2 ;; *) usage ;; esac
+            shift 2
+        fi
+        (($#)) || usage
+        given+=("$mark" "$fact" "$1")
         n=$((n + 1))
+        shift
+    done
+    [[ -n $red && -n $notred ]] || [[ -z $red && -z $notred ]] || die "--red and --not-red go together"
+    command -v setsid >/dev/null || die "no setsid here (util-linux): the commands cannot be detached"
+    local at=$dir k=1 list born moved=0
+    list=$(printf '%s\0' red "$red" notred "$notred" cpu "$cpu" "${given[@]}" | od -An -v -tx1 | tr -d ' \n')
+    mkdir -p -- "$(dirname -- "$dir")"
+    # A directory already there is an earlier start's. With the same list, and
+    # a run that still goes, has ended, or has not started yet within the
+    # deadline, it is this start's: nothing starts again. Otherwise (another
+    # list, a driver that died, one that never started) its run is stopped and
+    # it is moved aside.
+    if [[ -e $dir ]]; then
+        if [[ -d $dir && -s $dir/list && $(<"$dir/list") == "$list" ]]; then
+            wait_pid
+            if [[ -e $dir/done ]] || alive; then
+                echo "already started in $at, with the same $n command(s): poll them with run.sh poll $at"
+                return 0
+            fi
+            if [[ ! -s $dir/pid ]] && ! overdue; then
+                echo "already started in $at, with the same $n command(s), and still starting: poll them with run.sh poll $at"
+                return 0
+            fi
+        fi
+        if [[ -d $dir ]]; then
+            stop_run >&2
+            if alive; then
+                die "the run in $dir could not be stopped: start this one in a new directory"
+            fi
+        fi
+        while [[ -e $dir.stale-$k ]]; do k=$((k + 1)); done
+        mv -- "$dir" "$dir.stale-$k"
+        echo "run.sh: moved the earlier $dir aside, to $dir.stale-$k" >&2
+        moved=1
+    fi
+    mkdir -- "$dir" || die "$dir could not be made"
+    dir=$(cd "$dir" && pwd)
+    mkdir "$dir/runs" "$dir/out" "$dir/watch"
+    born=$EPOCHSECONDS.$$
+    printf '%s' "$born" >"$dir/born"
+    printf '%s' "$red" >"$dir/red"
+    printf '%s' "$notred" >"$dir/not-red"
+    printf '%s' "$cpu" >"$dir/cpu"
+    echo "$moved" >"$dir/moved"
+    echo "$n" >"$dir/count"
+    printf '%s\0' red "$red" notred "$notred" cpu "$cpu" "${given[@]}" | digest16 >"$dir/digest"
+    # The list last: a directory with it is a whole start's.
+    printf '%s' "$list" >"$dir/list"
+    setsid -f bash "$self" drive "$dir" "$born" "${given[@]}" </dev/null >"$dir/log" 2>&1
+    wait_pid
+    if [[ ! -s $dir/pid ]]; then
+        echo "started $n command(s), still starting (see $dir/log): poll them with run.sh poll $at"
+        return 0
+    fi
+    echo "started $n command(s) in session $(<"$dir/pid"): poll them with run.sh poll $at"
+}
+
+# The JSON result: final or not, then the runs that ended, in order.
+result() {
+    local i=1 sep='' runs='' t0='' moved=0
+    while [[ -s $dir/runs/$i.json ]]; do
+        runs+=$sep$(<"$dir/runs/$i.json")
+        sep=','
+        i=$((i + 1))
     done
     runs="[$runs]"
-    count=$(<"$dir/count")
-    digest=$(<"$dir/digest")
-    sig=$(printf '%s' "$runs" | digest16)
-    printf '{"final":%s,"count":%d,"digest":"%s","sig":"%s","runs":%s}\n' "$1" "$count" "$digest" "$sig" "$runs"
+    [[ -s $dir/t0 ]] && t0=$(<"$dir/t0")
+    [[ -s $dir/moved ]] && moved=$(<"$dir/moved")
+    printf '{"final":%s,"count":%d,"digest":"%s","t0":"%s","moved":%d,"sig":"%s","runs":%s}\n' \
+        "$1" "$(<"$dir/count")" "$(<"$dir/digest")" "$t0" "$moved" "$(printf '%s\n%s\n%s' "$t0" "$moved" "$runs" | digest16)" "$runs"
 }
 
 poll() {
@@ -383,17 +423,22 @@ poll() {
     done
     SECONDS=0
     # A start whose driver has not written its pid yet: wait for it, within
-    # this poll's time; still none, and the result is not final.
-    if [[ -s $dir/list && ! -s $dir/pid ]]; then
-        while [[ ! -s $dir/pid ]] && ((SECONDS < wait)); do sleep 1; done
+    # this poll's time. Past the deadline it never started: final, exit 1.
+    if [[ -s $dir/list && -s $dir/count && ! -s $dir/pid ]]; then
+        while [[ ! -s $dir/pid ]] && ((SECONDS < wait)) && ! overdue; do sleep 1; done
         if [[ ! -s $dir/pid ]]; then
-            printf '{"final":false,"count":%d,"digest":"%s","sig":"","runs":[]}\n' "$(<"$dir/count")" "$(<"$dir/digest")"
+            if overdue; then
+                result true
+                echo "run.sh: the commands in $dir never started (see $dir/log): start them again" >&2
+                exit 1
+            fi
+            result false
             echo "run.sh: the commands in $dir have not started yet: poll again" >&2
             exit 75
         fi
     fi
     if [[ ! -s $dir/pid || ! -s $dir/count ]]; then
-        printf '{"final":true,"count":0,"digest":"","sig":"","runs":[]}\n'
+        printf '{"final":true,"count":0,"digest":"","t0":"","moved":0,"sig":"","runs":[]}\n'
         echo "run.sh: $dir holds no run: start one with run.sh start $dir -- <command>…" >&2
         exit 2
     fi
@@ -408,7 +453,7 @@ poll() {
                 exit 0
             fi
             result true
-            echo "run.sh: the run in $dir ended before its last command: it was stopped, or its driver died (see $dir/log)" >&2
+            echo "run.sh: the run in $dir ended before its last command (stopped, or its driver died; see $dir/log)" >&2
             exit 1
         fi
         if ((SECONDS >= wait)); then
@@ -419,80 +464,6 @@ poll() {
     done
 }
 
-# Output made safe to relay: invalid UTF-8 dropped, and every control
-# character but a tab and a newline.
-clean() {
-    { iconv -c -f UTF-8 -t UTF-8 2>/dev/null || cat; } | tr -d '\000-\010\013-\037\177'
-}
-
-# A string's length in bytes, in REPLY.
-bytes_of() {
-    local LC_ALL=C
-    REPLY=${#1}
-}
-
-# Run <n>'s output as a workflow reads it: the matched lines, then the last
-# lines, each cut to WIDTH, the oldest last lines dropped to fit in MAX.
-tail_run() {
-    (($# >= 2)) || usage
-    dir=$1
-    local n=$2 lines=$LINES keep='' f line
-    local -i k total=0
-    [[ $n =~ ^[1-9][0-9]*$ ]] || usage
-    shift 2
-    while (($#)); do
-        (($# >= 2)) || usage
-        case $1 in
-            --lines)
-                [[ $2 =~ ^[1-9][0-9]*$ ]] || usage
-                lines=$2
-                ;;
-            --keep) keep=$2 ;;
-            *) usage ;;
-        esac
-        shift 2
-    done
-    f=$dir/out/$n
-    [[ -f $f ]] || die "run $n in $dir left no output file"
-    # Characters, not bytes, for the cut; valid UTF-8 and no control character
-    # but a tab, so a relay can give back exactly what was printed.
-    local LC_ALL=C.UTF-8
-    local -a kept=() last=()
-    if [[ -n $keep ]]; then
-        mapfile -t kept < <(clean <"$f" | grep -aE -- "$keep" | awk '!seen[$0]++' | head -n "$KEEP_MAX" || true)
-    fi
-    mapfile -t last < <(tail -n "$lines" -- "$f" | clean)
-    while ((${#last[@]})) && [[ -z ${last[-1]} ]]; do unset 'last[-1]'; done
-    for k in "${!kept[@]}"; do
-        line=${kept[k]}
-        kept[k]=${line:0:WIDTH}
-        bytes_of "${kept[k]}"
-        total+=$((REPLY + 1))
-    done
-    for k in "${!last[@]}"; do
-        line=${last[k]}
-        last[k]=${line:0:WIDTH}
-        bytes_of "${last[k]}"
-        total+=$((REPLY + 1))
-    done
-    while ((total > MAX && ${#last[@]} > 0)); do
-        bytes_of "${last[0]}"
-        total=$((total - REPLY - 1))
-        last=("${last[@]:1}")
-    done
-    local -a body=("${kept[@]}" "${last[@]}")
-    local text='' size whole
-    if ((${#body[@]})); then
-        text=$(printf '%s\n' "${body[@]}")
-        printf '%s\n' "$text"
-    fi
-    size=$(printf '%s' "$text" | wc -c)
-    whole=$(wc -c <"$f")
-    echo "-- run $n: $((size)) of $((whole)) bytes"
-}
-
-# Stops a run that is still going, and each long run it started; says what it
-# did, and exits 0 when there was nothing to stop.
 stop() {
     (($# == 1)) || usage
     dir=$1
@@ -511,10 +482,6 @@ case ${1:-} in
     poll)
         shift
         poll "$@"
-        ;;
-    tail)
-        shift
-        tail_run "$@"
         ;;
     stop)
         shift

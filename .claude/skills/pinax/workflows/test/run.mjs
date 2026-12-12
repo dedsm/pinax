@@ -11,7 +11,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import config from './config.mjs'
+import config, { loadProject } from './config.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const checkout = path.resolve(here, '..', config.workflowDir.split('/').map(() => '..').join('/'))
@@ -95,7 +95,7 @@ class World {
   constructor(name, scenario) {
     this.name = name
     this.scenario = scenario
-    this.dir = path.join(base, name)
+    this.dir = path.join(base, scenario.dirName || name)
     this.repo = path.join(this.dir, 'repo')
     this.calls = []
     this.relays = []
@@ -127,9 +127,18 @@ class World {
   exists(p) {
     return fs.existsSync(path.join(this.repo, p))
   }
-  // A mode of the fake dev script: test (red, compile, pass) or check (pass, fail, huge, slow, hang-once).
+  // A mode of the fake dev script's check (see fake-dev.sh).
   mode(command, value) {
     fs.writeFileSync(path.join(this.repo, '.git', 'fake', command), value)
+  }
+  // The directory of a run, by its label: the one named `<label>-<key>`, the latest when there are several.
+  runDir(label, root = path.join(this.repo, config.runDir('E01'), 'runs')) {
+    const all = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => new RegExp(`^${label}-[0-9a-f]{8}$`).test(d)) : []
+    all.sort((a, b) => fs.statSync(path.join(root, a)).mtimeMs - fs.statSync(path.join(root, b)).mtimeMs)
+    return all.length ? path.join(root, all[all.length - 1]) : null
+  }
+  runDirs(label, root = path.join(this.repo, config.runDir('E01'), 'runs')) {
+    return fs.existsSync(root) ? fs.readdirSync(root).filter((d) => new RegExp(`^${label}-[0-9a-f]{8}$`).test(d)) : []
   }
   // An agent's own stamp, later each time.
   stamp() {
@@ -146,39 +155,49 @@ class World {
     return this.calls.map((c) => c.label)
   }
 
-  // A relay, run for real: start, then poll until final, then each read, from the checkout, as an agent would.
+  // A command as the Bash tool gives an agent its output: leading blank lines stripped, and, past the ~2,000 characters
+  // the command-output filter (rtk) keeps, cut there with a `[+N chars]` marker. Every relay sees run.sh through it.
+  async tool(cmd) {
+    const r = await bash(cmd, this.repo, this.env)
+    let text = (r.out + r.err).replace(/^(?:[ \t]*\n)+/, '')
+    const whole = text.length
+    if (whole > CUT) text = `${text.slice(0, CUT)}\n[+${whole - CUT} chars]`
+    return { code: r.code, text, whole, out: r.out }
+  }
+  // A relay, as an agent would run it: start, then poll until final, each through the Bash tool (tool()). It returns
+  // the last poll's JSON as the agent read it; a poll it cannot read (cut, garbled) leaves it nothing valid to return.
+  // A scenario's slip (slip: {label: k}) makes the agent copy one character wrong in its k-th relay of that run.
   async relay(prompt, label) {
     const start = (prompt.match(/^(timeout -k \S+ \S+ \S*run\.sh start .*)$/m) || [])[1]
     const poll = (prompt.match(/`(timeout -k \S+ \S+ \S*run\.sh poll [^`]*)`/) || [])[1]
-    const reads = [...prompt.matchAll(/^(\d+)\. (timeout -k \S+ \S+ \S*run\.sh tail .*)$/gm)].map((m) => ({ n: Number(m[1]), command: m[2] }))
     if (!start || !poll) throw new Error(`relay ${label}: no start or poll command in its prompt`)
-    const record = { label, start, poll, polls: [], reads: [] }
+    if (/run\.sh tail /.test(prompt)) this.problem(`relay ${label}: its prompt still asks for a read`)
+    const record = { label, start, poll, polls: [], whole: [] }
     this.relays.push(record)
-    const started = await bash(start, this.repo, this.env)
+    const started = await this.tool(start)
     record.started = started
-    if (started.out.length + started.err.length > CUT) this.problem(`relay ${label}: start printed ${started.out.length} characters`)
+    if (started.whole > CUT) this.problem(`relay ${label}: start printed ${started.whole} characters`)
     let result = null
     for (let i = 0; i < 400; i++) {
-      const p = await bash(poll, this.repo, this.env)
-      record.polls.push(p.out.length)
-      if (p.out.length > CUT) this.problem(`relay ${label}: a poll printed ${p.out.length} characters, past ${CUT}`)
+      const p = await this.tool(poll)
+      record.polls.push(p.whole)
+      if (p.whole > CUT) this.problem(`relay ${label}: a poll printed ${p.whole} characters, past ${CUT}`)
       try {
-        result = JSON.parse(p.out)
+        result = JSON.parse(p.text)
       } catch {
         result = null
       }
       if (result && result.final === true) break
+      if (!result && p.code !== 75) break
     }
-    if (!result) throw new Error(`relay ${label}: no JSON from its poll`)
-    const texts = []
-    for (const x of reads) {
-      const r = await bash(x.command, this.repo, this.env)
-      const text = r.out + r.err
-      record.reads.push(text.length)
-      if (text.length > CUT) this.problem(`relay ${label}: read ${x.n} printed ${text.length} characters, past ${CUT}`)
-      texts.push({ n: x.n, text })
-    }
-    return { ...result, reads: texts }
+    record.result = result
+    if (!result) return { final: false, count: 0, digest: '', t0: '', moved: 0, sig: '', runs: [] }
+    return result
+  }
+  // One character copied wrong: a digit of the sig.
+  slip(v) {
+    const c = v.sig.slice(-1)
+    return { ...v, sig: v.sig.slice(0, -1) + (c === '0' ? '1' : '0') }
   }
 
   // The scripted answer to one call: a hook (scenario.relay[label] for a relay, applied to its real result) or an
@@ -224,6 +243,8 @@ class World {
         const pickHook = Array.isArray(hook) ? hook[Math.min(k, hook.length - 1)] : hook
         v = pickHook === 'dead' ? null : await this.relay(prompt, label)
         if (typeof pickHook === 'function') v = await pickHook(this, prompt, k, v)
+        const slips = this.scenario.slip && this.scenario.slip[run]
+        if (v && slips !== undefined && [].concat(slips).includes(k)) v = this.slip(v)
       } else {
         const entry = this.pick(this.scenario.answers, label) ?? this.pick(defaults, label)
         if (entry === undefined) throw new Error(`${script}: no scripted answer for agent ${label}`)
@@ -237,8 +258,8 @@ class World {
     }
   }
 
-  async run(script, args, risk = () => this.scenario.risk || 'medium', nested = false) {
-    const file = path.join(this.repo, config.workflowDir, config.scripts[script])
+  async run(script, args, risk = () => this.scenario.risk || 'medium', nested = false, file = path.join(this.repo, config.workflowDir, config.scripts[script])) {
+    this.loaded = [...(this.loaded || []), file]
     const src = fs.readFileSync(file, 'utf8').replace(/^export const meta = /m, 'const meta = ')
     const fn = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args', 'budget', 'workflow', 'Date', 'Math', src)
     const parallel = async (thunks) => Promise.all(thunks.map((t) => Promise.resolve().then(t).catch(() => null)))
@@ -256,9 +277,11 @@ class World {
       )
     const workflow = async (ref, a) => {
       if (nested) throw new Error('workflow() inside a child workflow')
+      // The project's config: a script that only returns its specifics.
+      if (/\/config[^/]*\.js$/.test(String(ref.scriptPath))) return loadProject(ref.scriptPath)
       const name = Object.entries(config.scripts).find(([, f]) => ref.scriptPath && ref.scriptPath.endsWith(`/${f}`))
       if (!name) throw new Error(`workflow(): unknown script ${JSON.stringify(ref)}`)
-      return this.run(name[0], a, risk, true)
+      return this.run(name[0], a, risk, true, ref.scriptPath)
     }
     const budget = { total: null, spent: () => 0, remaining: () => Infinity }
     return fn(this.agentFor(script, risk), parallel, pipeline, () => {}, () => {}, args, budget, workflow, FakeDate, FakeMath)
@@ -274,6 +297,7 @@ class World {
       epic: { id, title: 'the epic under test', size: 'S', done_when: `\`${config.test([config.tests[0]])}\` passes`, files: [config.code, ...config.tests], ...epic },
       criteria: [{ label: 'AC1', tag: 'test', text: 'the answer is right' }],
       reviewScript: path.join(this.repo, config.workflowDir, config.scripts.review),
+      configScript: path.join(this.repo, config.workflowDir, this.scenario.configFile || 'config.js'),
     }
   }
   async feat(epic) {
@@ -284,8 +308,8 @@ class World {
 }
 
 // The answers every scenario shares unless it gives its own: a triage of size S and medium risk whose done check is the
-// first test, a test author whose tests are red, an implementer that makes them pass, lenses that find nothing, and a
-// causes agent that names a cause for every item.
+// first test, a test author whose tests are red (config.redTest), an implementer that makes them pass
+// (config.builtCode), lenses that find nothing, and a causes agent that names a cause for every item.
 const triage = (w, over = {}) =>
   w.stamped({
     size: 'S',
@@ -301,20 +325,21 @@ const triage = (w, over = {}) =>
     done_check: { holds: true, why: 'the test proves it', commands: [config.test([config.tests[0]])] },
     ...over,
   })
-const author = (w, tests = config.tests, commands = [config.test(tests)]) => {
-  w.mode('test', 'red')
-  for (const t of tests.filter((t) => !t.includes('{'))) w.write(t, `#[test]\nfn it() { assert_eq!(answer(), 42); }\n// ${w.name}\n`)
+const author = (w, tests = config.tests, commands = [config.test(tests)], body = () => config.redTest) => {
+  for (const t of tests.filter((t) => !t.includes('{'))) w.write(t.split('::')[0], `${body(t)}// ${w.name}\n`)
   return w.stamped({ tests, commands, criteria: [{ criterion: 'AC1', proven_by: tests[0] }], not_tested: [], stand_ins: [] })
 }
 const builds = (w, extra = {}) => {
-  w.write(config.code, 'pub fn answer() -> u32 {\n    42\n}\n')
-  w.mode('test', 'pass')
+  w.write(config.code, config.builtCode)
   return w.stamped({ summary: 'built it', files: [config.code], uncertainties: [], objections: [], ...extra })
 }
+const objects = (w, test = config.tests[0]) =>
+  w.stamped({ summary: 'objects', files: [], uncertainties: [], objections: [{ test, constraint: 'c', why_not_required: 'w', simpler_design: 's' }] })
 const nothing = (w) => w.stamped({ findings: [] })
+const finding = (severity, what) => ({ severity, file: config.code, line: 1, what, why: 'w', evidence: 'e' })
 const defaults = {
   triage: (w) => triage(w),
-  'test-author-1': (w) => author(w),
+  '/^test-author-\\d+$/': (w) => author(w),
   '/^build-\\d+$/': (w) => builds(w),
   '/^lens:/': (w) => nothing(w),
   verify: (w, prompt) => w.stamped({ verdicts: [...prompt.matchAll(/"id": "(F\d+)"/g)].map((m) => ({ id: m[1], keep: true, evidence: 'it is real' })) }),
@@ -325,6 +350,8 @@ const ok = (cond, what) => {
   if (!cond) throw new Error(what)
 }
 const eq = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, not ${JSON.stringify(b)}`)
+// A result's status, with its why when it is not the one expected.
+const status = (r, want) => ok(r.status === want, `status: ${r.status}, not ${want}: ${r.why || ''}`)
 const relayOf = (w, label) => w.relays.filter((r) => r.label === label || r.label.startsWith(`${label}-relay-`))
 const stale = (w) => {
   const found = []
@@ -342,6 +369,10 @@ const everyStepTimed = (result) => {
   ok(Array.isArray(result.timing) && result.timing.length, 'the result has no timing')
   for (const t of result.timing) ok(typeof t.model === 'string' && typeof t.effort === 'string', `timing step ${t.step} records no model or effort`)
 }
+const lastCause = (r) => (r.causes && r.causes.length ? r.causes[r.causes.length - 1] : {})
+const maxPoll = (rs) => Math.max(0, ...rs.flatMap((r) => r.polls))
+const quoted = (s) => `'${s}'`
+const watchedCheck = (x) => [quoted(config.check), config.check].some((c) => x.start.includes(` --long ${c}`))
 // The literal object a source declares as `const <name> = {…}`, evaluated.
 const literal = (src, name) => {
   const at = src.indexOf(`const ${name} = {`)
@@ -355,12 +386,21 @@ const literal = (src, name) => {
   }
   return new Function(`return (${src.slice(from, i + 1)})`)()
 }
+const src = (s) => fs.readFileSync(path.join(checkout, config.workflowDir, config.scripts[s]), 'utf8')
+const HANG = { LOOP_WATCH_QUIET: '3', LOOP_WATCH_WAIT: '2', LOOP_RUN_WAIT: '2' }
+// The upheld objection's answers: the implementer objects to the first test, the arbiter upholds it, the author
+// narrows it (still red against the code before the build), and the implementer then builds.
+const upheld = {
+  'build-1': [(w) => objects(w), (w) => builds(w)],
+  'arbiter-build-1': (w) => w.stamped({ rulings: [{ test: config.tests[0], upheld: true, why: 'the story does not ask it' }] }),
+  'narrow-build-1-1': (w) => author(w, config.tests, [config.test(config.tests)], (t) => (t === config.tests[0] ? `${config.redTest}// narrowed\n` : config.redTest)),
+}
 
 const scenarios = {
   // The model and the effort of every role, in the workflows' tables, are the ones config gives.
   roles: {
+    noRepo: true,
     async test() {
-      const src = (s) => fs.readFileSync(path.join(checkout, config.workflowDir, config.scripts[s]), 'utf8')
       eq(literal(src('feat'), 'ROLES'), config.roles.feat, "feat's ROLES")
       const risks = literal(src('feat'), 'RISKS')
       eq(Object.fromEntries(Object.entries(risks).map(([k, v]) => [k, { model: v.model, effort: v.effort }])), config.roles.risks, "feat's RISKS")
@@ -368,18 +408,41 @@ const scenarios = {
       eq(literal(src('retro'), 'ROLES'), config.roles.retro, "retro's ROLES")
       eq(literal(src('review'), 'LENSES'), config.lenses, "review's LENSES")
     },
-    noRepo: true,
+  },
+
+  // The dev script's stand-in takes only the arguments the real one takes, so no scenario passes on a command the
+  // real one would refuse.
+  'dev-args': {
+    async test(w) {
+      for (const [cmd, code] of config.devArgs) {
+        const r = await bash(cmd, w.repo, w.env)
+        eq(r.code, code, `${cmd} exits`)
+      }
+    },
+  },
+
+  // run.sh's red fact, by the workflow's own patterns, on each runner's output.
+  'red-patterns': {
+    async test(w) {
+      const pats = config.project.red
+      const cases = config.redCases
+      const dir = 'tmp/red-patterns'
+      const q = (s) => `'${s.split("'").join("'\\''")}'`
+      const start = `${config.workflowDir}/run.sh start ${dir} --red ${q(pats.red)} --not-red ${q(pats.notRed)} -- ${cases.map((c) => `--fact red ${q(c.command)}`).join(' ')}`
+      const started = await bash(start, w.repo, w.env)
+      ok(started.code === 0, `run.sh started: ${started.err}`)
+      const polled = JSON.parse((await bash(`${config.workflowDir}/run.sh poll ${dir}`, w.repo, w.env)).out)
+      eq(polled.runs.map((x) => x[6]), cases.map((c) => (c.red ? 'red' : 'no')), 'the red facts')
+    },
   },
 
   // 1. The happy path: size M, medium risk with a trigger: done, reviewed with M's lenses and the risk's, every step
-  // timed with its model and effort, the actual size measured.
+  // timed with its model and effort, the actual size measured, the loop run from its copy.
   happy: {
-    answers: {
-      triage: (w) => triage(w, { size: 'M', triggers: [{ trigger: config.trigger, where: 'the workflows' }] }),
-    },
+    answers: { triage: (w) => triage(w, { size: 'M', triggers: [{ trigger: config.trigger, where: 'the workflows' }] }) },
     async test(w) {
       const r = await w.feat({ size: 'M' })
-      eq(r.status, 'done', 'status')
+      status(r, 'done')
       eq(r.reviews[0].lenses, [...config.lenses.M, ...config.riskLenses], "the review's lenses")
       eq(r.reviews[0].assessment, 'approve', "the review's assessment")
       everyStepTimed(r)
@@ -387,12 +450,13 @@ const scenarios = {
       ok(r.size.actual && r.size.actual.code.files >= 1, `the actual size was measured: ${JSON.stringify(r.size.actual)}`)
       eq(r.attempts, 1, 'attempts')
       eq(r.knobs.roles, config.roles.feat, "the report's roles")
+      ok('usage' in r, 'the result has a usage field for the session to fill')
+      eq(r.loop.summary, 'loop: clean', 'the loop summary')
+      eq(r.loop.faults, [], 'no loop fault')
       ok(w.calls.find((c) => c.label === 'triage').prompt.includes(config.sizeRule), "the triage's prompt gives the size rules word for word")
-      ok(!w.labels().some((l) => /-again$/.test(l)), 'no -again relay')
-      // The full checks run watched (--long) in feat and in review, and their relays are timed from run.sh's stamps.
-      const watchedCheck = (x) => [`'${config.check}'`, config.check].some((c) => x.start.includes(` --long ${c}`))
-      ok(w.relays.some((x) => x.label === 'checks' && watchedCheck(x)) || r.reviews[0].checks.reused, "review's full check ran watched, or was reused")
       ok(w.relays.some((x) => x.label === 'check-build-1' && watchedCheck(x)), "feat's full check ran watched")
+      ok(r.reviews[0].checks.reused || w.relays.some((x) => x.label === 'checks' && watchedCheck(x)), "review's full check ran watched, or was reused")
+      ok(w.loaded.some((f) => f.includes(`${config.runDir('E01')}/loop/`)), 'review ran from the loop copy')
       eq(stale(w), [], 'no folder moved aside')
       w.result = r
     },
@@ -410,26 +474,23 @@ const scenarios = {
     },
   },
 
-  // 3. The frozen hashes listed in another order are the same hashes: the objection reaches the arbiter.
+  // 3. The frozen hashes in another order are the same hashes: the objection reaches the arbiter.
   'hash-order': {
     answers: {
-      'build-1': [
-        (w) => w.stamped({ summary: 'objects', files: [], uncertainties: [], objections: [{ test: config.tests[0], constraint: 'c', why_not_required: 'w', simpler_design: 's' }] }),
-        (w) => builds(w),
-      ],
+      'build-1': [(w) => objects(w), (w) => builds(w)],
       'arbiter-build-1': (w) => w.stamped({ rulings: [{ test: config.tests[0], upheld: false, why: 'the story asks it' }] }),
     },
     before: {
       'objected-build-1': (w) => {
-        const f = `${config.runDir('E01')}/runs/freeze-tests/out/1`
-        const lines = w.read(f).trim().split('\n')
+        const f = path.join(w.runDir('freeze-tests'), 'out', '1')
+        const lines = fs.readFileSync(f, 'utf8').trim().split('\n')
         ok(lines.length >= 2, 'the freeze hashed two files')
-        w.write(f, `${lines.reverse().join('\n')}\n`)
+        fs.writeFileSync(f, `${lines.reverse().join('\n')}\n`)
       },
     },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
+      status(r, 'done')
       ok(w.labels().includes('arbiter-build-1'), 'the arbiter ruled')
       ok(!r.causes.some((c) => /changed the test files/.test(c.what)), 'no attempt counted as changing the tests')
       eq(r.attempts, 1, 'attempts')
@@ -450,7 +511,7 @@ const scenarios = {
     },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
+      status(r, 'done')
       eq(r.attempts, 2, 'attempts')
       ok(r.causes.some((c) => c.kind === 'retry' && /changed the frozen test files/.test(c.what)), 'the changed tests are a retried attempt')
     },
@@ -459,67 +520,134 @@ const scenarios = {
   // 5. A brace list in a test path is frozen as plain paths.
   braces: {
     answers: { 'test-author-1': (w) => author(w, [config.braced.written], [config.test(config.braced.paths)]) },
+    before: { 'build-1': (w) => config.braced.paths.forEach((p) => w.write(p, `${config.redTest}// braces\n`)) },
     async test(w) {
+      config.braced.paths.forEach((p) => w.write(p, `${config.redTest}// braces\n`))
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
+      status(r, 'done')
       eq(r.tests.tests, config.braced.paths, 'the tests')
-      const frozen = w.read(`${config.runDir('E01')}/runs/freeze-tests/out/1`)
+      const frozen = fs.readFileSync(path.join(w.runDir('freeze-tests'), 'out', '1'), 'utf8')
       for (const p of config.braced.paths) ok(frozen.includes(` ${p}\n`), `the freeze hashed ${p}`)
     },
   },
 
-  // 6. A full check that prints far more than the filter keeps: every poll and every read stays under it.
+  // A test named path::name freezes its file.
+  'path-name': {
+    answers: { 'test-author-1': (w) => author(w, [`${config.tests[0]}::it`, config.tests[1]], [config.test([`${config.tests[0]}::it`, config.tests[1]])]) },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      const frozen = fs.readFileSync(path.join(w.runDir('freeze-tests'), 'out', '1'), 'utf8')
+      ok(frozen.includes(` ${config.tests[0]}\n`), 'the freeze hashed the test file of path::name')
+    },
+  },
+
+  // 6. A full check that prints far more than the filter keeps: every poll stays under it.
   'big-output': {
     before: { 'build-1': (w) => w.mode('check', 'huge') },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
-      const check = relayOf(w, 'check-build-1')
-      ok(check.length === 1, 'one relay for the check')
-      ok(Math.max(...check[0].polls, ...check[0].reads) < CUT, `the check's poll and reads stay under ${CUT}: ${JSON.stringify(check[0])}`)
+      status(r, 'done')
+      ok(maxPoll(relayOf(w, 'check-build-1')) < CUT, `the check's polls stay under ${CUT}`)
     },
   },
 
-  // 7. Resume: a relay's folder already there with another run (still going) is stopped and moved aside; one with the
-  // same commands that ended is taken as it is, and runs nothing again.
-  resume: {
+  // 25 test paths, one red run each, and a done check of all 25 after a run no relay reported (stopped first, in the
+  // same list): every poll stays under the filter's cut.
+  'poll-25': {
+    answers: {
+      'test-author-1': (w) => author(w, config.many(25), [config.test(config.many(25))]),
+      triage: (w) => triage(w, { done_check: { holds: true, why: 'w', commands: [config.check, ...config.many(25).map((t) => config.test([t]))] } }),
+    },
+    relay: { 'done-tree-hash': 'dead' },
     async test(w) {
-      const dir = `${config.runDir('E01')}/runs/red-test-author-1`
-      const run = `${config.workflowDir}/run.sh`
-      const pre = await bash(`${run} start ${dir} -- 'sleep 60'`, w.repo, w.env)
-      ok(pre.code === 0, `the earlier run started: ${pre.err}`)
-      const pid = w.read(`${dir}/pid`).trim()
+      const r = await w.feat({ files: [config.code, ...config.many(25)] })
+      status(r, 'done')
+      const red = relayOf(w, 'red-test-author-1')
+      eq(red[0].result.runs.length, 25, 'one red run per test')
+      const done = relayOf(w, 'done-check')
+      ok(done[0].start.includes('run.sh stop '), 'the done check stops the unsettled run first')
+      eq(done[0].result.runs.length, 27, 'the done check ran the stop, the full check and 25 tests')
+      ok(maxPoll([...red, ...done]) < CUT, `every poll stays under ${CUT}: ${maxPoll([...red, ...done])}`)
+    },
+  },
+
+  // Each test runs red on its own: two paths where one passes are not red.
+  'per-path-red': {
+    answers: { 'test-author-1': (w) => author(w, config.tests, [config.test(config.tests)], (t) => (t === config.tests[1] ? config.passingTest : config.redTest)) },
+    async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
-      ok(w.exists(`${dir}.stale-1`), 'the earlier folder was moved aside')
-      ok(!fs.existsSync(`/proc/${pid}`) || /^\S+ \(\S+\) [ZX]/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')), 'the earlier run was stopped')
-      // The same workflow again, as a resume after its last call: every relay's folder holds its own commands, ended.
-      const outs = (d) => fs.readdirSync(path.join(w.repo, d, 'out')).length
-      const before = outs(`${config.runDir('E01')}/runs/check-build-1`)
-      const again = await w.feat()
-      eq(again.status, 'done', 'status on the second run')
-      eq(stale(w).length, 1, 'no other folder moved aside')
-      eq(outs(`${config.runDir('E01')}/runs/check-build-1`), before, 'the check ran once')
-      ok(relayOf(w, 'check-build-1').slice(-1)[0].started.out.startsWith('already started'), 'the second start started nothing')
+      status(r, 'done')
+      eq(relayOf(w, 'red-test-author-1')[0].result.runs.length, 2, 'one red run per test')
+      ok(w.labels().includes('test-author-2'), 'the author was asked again')
+    },
+  },
+
+  // A test file the dev script does not find is never red.
+  'no-test-file': {
+    answers: {
+      'test-author-1': (w) => {
+        const a = author(w, [config.tests[0], config.missingTest], [config.test([config.tests[0], config.missingTest])])
+        fs.rmSync(path.join(w.repo, config.missingTest))
+        return a
+      },
+    },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      ok(w.labels().includes('test-author-2'), 'the author was asked again')
+    },
+  },
+
+  // A test that does not compile is not red: the not-red round.
+  'compile-error': {
+    answers: { 'test-author-1': (w) => author(w, config.tests, [config.test(config.tests)], () => config.brokenTest) },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      ok(r.causes.some((c) => c.kind === 'retry' && /not red/.test(c.what)), 'the not-red round is a retry')
+    },
+  },
+
+  // 7. Resume: a run whose test author ran fresh (new answers, the same paths) gets fresh runs for the red run, the
+  // freeze and the comparisons, never the earlier tree's results; the loop's copy, made before any answer, is kept.
+  'resume-fresh': {
+    answers: {
+      triage: (w) => ({ ...triage(w), start: '2026-12-12T09:00:00Z', end: '2026-12-12T09:00:01Z' }),
+      'test-author-1': (w) => (w.phase === 2 ? author(w, config.tests, [config.test(config.tests)], () => config.passingTest) : author(w)),
+    },
+    async test(w) {
+      const first = await w.feat()
+      eq(first.status, 'done', 'status of the first run')
+      const reds = w.runDirs('red-test-author-1')
+      git(w.repo, 'checkout', '-q', '--', '.')
+      git(w.repo, 'clean', '-fdq')
+      w.phase = 2
+      const second = await w.feat()
+      eq(second.status, 'done', 'status of the resumed run')
+      eq(w.runDirs('red-test-author-1').length, reds.length + 1, 'the red run ran fresh')
+      eq(w.runDirs('freeze-tests').length, 2, 'the freeze ran fresh')
+      eq(w.runDirs('loop').length, 1, "the loop's copy was kept")
+      ok(w.labels().includes('test-author-2'), 'the fresh tests, not red, went back to the author')
     },
   },
 
   // 8. Review alone, of a modified file and an untracked directory: every file is reviewed; a diff that fails throws.
+  // Its diff's first relay dies: another relay polls the same folder.
   review: {
     risk: 'low',
-    // Its diff's first relay dies: another relay polls the same folder, and the diff is taken once.
     relay: { diff: ['dead', (w, p, n, v) => v] },
     async test(w) {
-      w.write(config.code, 'pub fn answer() -> u32 {\n    7\n}\n')
+      w.write(config.code, config.otherCode)
       w.write('newdir/one.txt', 'one\n')
       w.write('newdir/two.txt', 'two\n')
       const runDir = path.join(w.repo, config.reviewDir('test'))
-      const r = await w.run('review', { checkout: w.repo, runDir, size: 'S', risk: { level: 'low' }, target: 'local' })
+      const r = await w.run('review', { checkout: w.repo, runDir, size: 'S', risk: { level: 'low' }, target: 'local', configScript: path.join(w.repo, config.workflowDir, 'config.js') })
       ok(r.assessment !== 'nothing to review', 'the change was reviewed')
       eq(r.files, 3, 'the changed files')
       ok(w.labels().includes('diff-relay-2'), "another relay polled the diff's folder")
       eq(r.lenses, config.lenses.S, 'the lenses')
-      ok(w.relays.some((x) => x.label === 'checks' && [`'${config.check}'`, config.check].some((c) => x.start.includes(` -- --long ${c}`))), "review's full check ran watched")
+      ok(w.relays.some((x) => x.label === 'checks' && watchedCheck(x)), "review's full check ran watched")
       eq(r.checks.verdict, 'done', "the review's check verdict")
       const listed = fs.readFileSync(path.join(runDir, 'diff.patch.files'), 'utf8')
       const patch = fs.readFileSync(path.join(runDir, 'diff.patch'), 'utf8')
@@ -527,7 +655,7 @@ const scenarios = {
       everyStepTimed(r)
       let threw = null
       try {
-        await w.run('review', { checkout: w.repo, runDir: path.join(w.repo, config.reviewDir('bad')), size: 'S', risk: { level: 'low' }, target: 'nope...nada' })
+        await w.run('review', { checkout: w.repo, runDir: path.join(w.repo, config.reviewDir('bad')), size: 'S', risk: { level: 'low' }, target: 'nope...nada', configScript: path.join(w.repo, config.workflowDir, 'config.js') })
       } catch (e) {
         threw = String(e)
       }
@@ -535,20 +663,22 @@ const scenarios = {
     },
   },
 
-  // 9. The retro reads two saved reports, a done one and a blocked one.
+  // 9. The retro reads two saved reports, a done one with its usage and a blocked one without.
   retro: {
     async test(w) {
       const one = new World('retro-happy', scenarios.happy)
       one.make()
       await scenarios.happy.test(one)
+      one.problems.forEach((p) => w.problem(`retro-happy: ${p}`))
       const two = new World('retro-blocked', scenarios.blocked)
       two.make()
       const blockedResult = await two.feat()
-      w.write(`${config.runDir('E01')}/result.json`, JSON.stringify(one.result))
-      w.write(`${config.runDir('E02')}/result.json`, JSON.stringify({ ...blockedResult, epic: 'E02' }))
+      const loopOf = (counts) => ({ faults: [], counts, minutes: 2, agents: 1, tokens: null, relays: [], summary: 'x' })
+      w.write(`${config.runDir('E01')}/result.json`, JSON.stringify({ ...one.result, usage: { subagent_tokens: 120000, agents: 9, tool_uses: 80, duration_ms: 600000 }, loop: loopOf({ hung: 1, 'rejected-relay': 1 }) }))
+      w.write(`${config.runDir('E02')}/result.json`, JSON.stringify({ ...blockedResult, epic: 'E02', usage: null, loop: loopOf({ hung: 2 }) }))
       w.scenario.answers = {
         list: async (wd, prompt) => {
-          const cmd = prompt.match(/`(timeout [^`]*reports\.sh)`/)[1]
+          const cmd = prompt.match(/`(timeout [^`]*reports\.sh[^`]*)`/)[1]
           const r = await bash(cmd, wd.repo, wd.env)
           return { paths: r.out.split('\n').filter(Boolean) }
         },
@@ -571,20 +701,26 @@ const scenarios = {
             risk: size.risk || (rep.triage ? rep.triage.risk : null),
             actual: size.actual || null,
             attempts: rep.attempts ?? null,
+            usage: rep.usage || null,
+            loop: rep.loop ? { counts: rep.loop.counts, minutes: rep.loop.minutes } : null,
             causes: (rep.causes || []).map((c) => ({ kind: c.kind, step: c.step, lens: c.lens || null, what: c.what, cause: c.cause, evidence: c.evidence, start: c.start, end: c.end })),
             timing: (rep.timing || []).map((t) => ({ step: t.step, phase: t.phase, model: t.model || null, effort: t.effort || null, start: t.start, end: t.end, verdict: t.verdict || null, load: t.load || null })),
             findings: (rep.reviews || []).flatMap((rv, i) => (rv.findings || []).map((f) => ({ review: i + 1, lens: f.lens, kept: f.kept, severity: f.severity }))),
           }
         },
       }
-      const r = await w.run('retro', { checkout: w.repo })
+      const r = await w.run('retro', { checkout: w.repo, configScript: path.join(w.repo, config.workflowDir, 'config.js') })
       eq(r.runs.length, 2, 'the runs read')
       ok(r.timing && r.timing.phasesByModel, "the retro's timing gives each phase by model")
+      ok(r.tokens && r.tokens.byEpic && r.tokens.byEpic.E01 === 120000, `the retro sums tokens per epic: ${JSON.stringify(r.tokens)}`)
+      ok(r.tokens.unknown.includes('E02'), 'a run with no usage is listed as unknown')
+      ok(r.tokens.byPhase && Object.keys(r.tokens.byPhase).length, 'tokens per phase')
+      eq(r.loop.epic, ['the loop fault hung'], 'a loop fault kind in two runs is proposed; one in one run is not')
     },
   },
 
-  // 10. A relay whose poll was not final, and one that died (the tool's limit): another relay polls the same folder,
-  // and nothing costs an attempt or runs twice.
+  // 10. A relay whose poll was not final, and one that died: another relay polls the same folder, nothing costs an
+  // attempt or runs twice.
   'relay-not-final': {
     relay: {
       'freeze-tests': [(w, p, n, v) => ({ ...v, final: false }), (w, p, n, v) => v],
@@ -592,19 +728,19 @@ const scenarios = {
     },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
+      status(r, 'done')
       eq(r.attempts, 1, 'attempts')
       ok(w.labels().includes('freeze-tests-relay-2') && w.labels().includes('check-build-1-relay-2'), 'another relay polled each folder')
-      eq(fs.readdirSync(path.join(w.repo, config.runDir('E01'), 'runs/check-build-1/out')).filter((f) => /^\d+$/.test(f)).length, 4, 'the check ran once')
+      eq(fs.readdirSync(path.join(w.runDir('check-build-1'), 'out')).filter((f) => /^\d+$/.test(f)).length, 4, 'the check ran once')
       eq(stale(w), [], 'no folder moved aside')
     },
   },
 
-  // 11. Relay failures (none, then a result without its reads) are retried as relays alone, a bounded number of times,
-  // before any attempt is spent; past the bound the run counts as lost and the build stops as the runner's.
+  // 11. Relay failures (none, a result missing a run) are retried as relays alone, a bounded number of times, before
+  // any attempt is spent; past the bound the run is lost and the build stops as the runner's.
   'relay-bounded': {
     relay: {
-      'check-build-1': ['dead', (w, p, n, v) => ({ ...v, reads: [] }), (w, p, n, v) => v],
+      'check-build-1': ['dead', (w, p, n, v) => ({ ...v, runs: v.runs.slice(1) }), (w, p, n, v) => v],
       'done-check': 'dead',
     },
     async test(w) {
@@ -612,58 +748,123 @@ const scenarios = {
       eq(w.labels().filter((l) => l === 'build-1').length, 1, 'one implementer call')
       ok(w.labels().includes('check-build-1-relay-3'), 'a third relay on the check')
       eq(r.status, 'escalate', 'the done check, whose relays all died, stops the build')
-      ok(/runner did not report|relays/.test(r.why), `the stop is the runner's: ${r.why}`)
       eq(r.attempts, 1, 'attempts')
     },
   },
 
-  // 12. A slow check (output that keeps moving, past more than one poll window) is done, never hung.
+  // A relay that changed a stamp, or copied one character wrong, is caught by run.sh's sig: another relay polls.
+  tampered: {
+    relay: { 'freeze-tests': [(w, p, n, v) => ({ ...v, runs: v.runs.map((x) => [x[0], x[1], x[2], x[3] + 1, x[4], x[5], x[6]]) }), (w, p, n, v) => v] },
+    slip: { 'red-test-author-1': 0 },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      ok(w.labels().includes('freeze-tests-relay-2') && w.labels().includes('red-test-author-1-relay-2'), 'each bad relay was polled again')
+      ok(r.causes.filter((c) => /sig/.test(c.what)).length >= 2, 'both are retries the runner caused')
+    },
+  },
+
+  // 12. A slow check (output that keeps moving past more than one poll window) is done, never hung.
   slow: {
-    env: { LOOP_WATCH_QUIET: '3', LOOP_WATCH_WAIT: '2', LOOP_RUN_WAIT: '2' },
+    env: HANG,
     before: { 'build-1': (w) => w.mode('check', 'slow') },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
+      status(r, 'done')
       eq(r.checkRuns[0].verdict, 'done', "the check's verdict")
       ok(relayOf(w, 'check-build-1')[0].polls.length >= 2, 'the check took more than one poll')
     },
   },
 
-  // 14. A hung check (an environment verdict) runs again once, under a label of its own, and costs no attempt.
-  'hung-once': {
-    env: { LOOP_WATCH_QUIET: '3', LOOP_WATCH_WAIT: '2', LOOP_RUN_WAIT: '2' },
+  // A check busy on the CPU with no output at all is slow, not hung.
+  busy: {
+    env: HANG,
+    before: { 'build-1': (w) => w.mode('check', 'busy') },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      eq(r.checkRuns[0].verdict, 'done', "the check's verdict")
+    },
+  },
+
+  // The same, busy in a session of its own (as bwrap --new-session runs cargo): its CPU is still the run's.
+  'busy-setsid': {
+    env: HANG,
+    before: { 'build-1': (w) => w.mode('check', 'busy-setsid') },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      eq(r.checkRuns[0].verdict, 'done', "the check's verdict")
+    },
+  },
+
+  // The loop's own faults: a rejected relay and a hung check run again are each in loop.faults, counted, with the
+  // relay retry that followed the rejection.
+  'loop-faults': {
+    env: HANG,
+    relay: { 'freeze-tests': [(w, p, n, v) => ({ ...v, final: false }), (w, p, n, v) => v] },
     before: { 'build-1': (w) => w.mode('check', 'hang-once') },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
+      status(r, 'done')
+      eq(r.loop.counts, { 'rejected-relay': 1, 'relay-retry': 1, hung: 1 }, 'the fault counts')
+      ok(r.loop.faults.find((f) => f.kind === 'hung').at, 'the hung run has its stamps')
+      ok(r.loop.minutes > 0, 'the minutes lost')
+      eq(r.loop.agents, 2, 'the agents the faults cost')
+      ok(r.loop.relays.includes('freeze-tests-relay-2'), "every relay's label")
+      ok(/^loop: /.test(r.loop.summary) && r.loop.summary !== 'loop: clean', 'the summary')
+    },
+  },
+
+  // 14. A hung check runs again once, under a label of its own, and costs no attempt.
+  'hung-once': {
+    env: HANG,
+    before: { 'build-1': (w) => w.mode('check', 'hang-once') },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
       eq(r.attempts, 1, 'attempts')
       ok(w.labels().includes('check-build-1-rerun'), 'the check ran again')
       ok(r.timing.some((t) => t.verdict === 'hung'), 'the hung run is in the timing')
     },
   },
 
-  // A driver that starts late (after start stopped waiting for it) is waited on: start says it is still starting, the
-  // poll waits for it, and nothing is moved aside or started twice.
-  'late-start': {
-    env: { LOOP_RUN_START_DELAY: '2', LOOP_RUN_START_WAIT: '5' },
+  // A check hung twice stops the build with the cause environment: no attempt, no fix round.
+  'env-twice': {
+    env: HANG,
+    before: { 'build-1': (w) => w.mode('check', 'hang') },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
+      status(r, 'escalate')
+      eq(lastCause(r).cause, 'environment', 'the cause')
+      ok(!w.labels().includes('build-2'), 'no other attempt')
       eq(r.attempts, 1, 'attempts')
-      ok(w.relays.some((x) => /still starting/.test(x.started.out)), 'a start said it was still starting')
-      eq(stale(w), [], 'no folder moved aside')
-      ok(!w.labels().some((l) => /-relay-\d+$|-rerun$/.test(l)), 'no relay or run repeated')
     },
   },
 
-  // The fix round answers two of four kept findings: the other two are unfixed in the result; at medium risk, below
-  // its threshold, the build is done; at high risk, at its threshold, it stops.
+  // Review's check hung twice (its own rerun): the build stops with the cause environment; feat adds no check.
+  'review-env-twice': {
+    env: HANG,
+    relay: { 'tree-hash': 'dead' },
+    before: { 'lens:correctness': (w) => w.mode('check', 'hang') },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'escalate')
+      eq(lastCause(r).cause, 'environment', 'the cause')
+      ok(!fs.existsSync(path.join(w.repo, config.runDir('E01'), 'review-1-checks')), 'feat ran no checks of its own')
+      ok(!w.labels().some((l) => /^fix-/.test(l)), 'no fix round')
+      eq(w.runDirs('checks(-rerun)?', path.join(w.repo, config.runDir('E01'), 'review-1', 'runs')).length, 2, 'two full checks')
+    },
+  },
+
+  // The fix round answers two of four kept findings: the other two are unfixed; at medium risk the build is done; at
+  // high risk, whose threshold they meet, it stops.
   unfixed: {
     answers: {
       triage: (w) => triage(w, { triggers: [{ trigger: config.trigger, where: 'x' }] }),
-      'lens:correctness': (w) => w.stamped({ findings: [{ severity: 'medium', file: config.code, line: 1, what: 'F1', why: 'w', evidence: 'e' }] }),
-      'lens:docs': (w) => w.stamped({ findings: [0, 1].map((i) => ({ severity: 'low', file: config.code, line: 2, what: `F${i + 2}`, why: 'w', evidence: 'e' })) }),
-      'lens:security': (w) => w.stamped({ findings: [{ severity: 'medium', file: config.code, line: 3, what: 'F4', why: 'w', evidence: 'e' }] }),
+      'lens:correctness': (w) => w.stamped({ findings: [finding('medium', 'F1')] }),
+      'lens:docs': (w) => w.stamped({ findings: [finding('low', 'F2'), finding('low', 'F3')] }),
+      'lens:security': (w) => w.stamped({ findings: [finding('medium', 'F4')] }),
       'fix-1-1': (w) => w.stamped({ answers: [{ id: 'F2', outcome: 'fixed', how: 'h' }, { id: 'F3', outcome: 'fixed', how: 'h' }], files: [config.code], objections: [] }),
     },
     async test(w) {
@@ -679,29 +880,42 @@ const scenarios = {
     },
   },
 
-  // A review whose checks gave no result runs again once: never a fix round.
-  'review-null-checks': {
-    relay: { 'tree-hash': ['dead', 'dead', 'dead', (w, p, n, v) => v], checks: ['dead', 'dead', 'dead', (w, p, n, v) => v] },
+  // One threshold: at low risk a high finding the last review keeps, with no round left, is below it: done, unfixed.
+  'threshold-low': {
+    risk: 'low',
+    answers: {
+      'lens:correctness': [(w) => w.stamped({ findings: [finding('critical', 'bad')] }), (w) => w.stamped({ findings: [finding('high', 'worse')] })],
+      'fix-1-1': (w) => w.stamped({ answers: [{ id: 'F1', outcome: 'fixed', how: 'h' }], files: [config.code], objections: [] }),
+    },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
-      ok(!w.labels().some((l) => /^fix-/.test(l)), 'no fix round')
-      ok(fs.existsSync(path.join(w.repo, config.runDir('E01'), 'review-1-again')), 'the review ran again')
+      status(r, 'done')
+      eq(r.unfixed.map((f) => f.severity), ['high'], 'the unfixed finding')
     },
   },
 
-  // A comparison of the frozen tests that gives no result is the runner's failure: no attempt spent, no objection
-  // dropped as changed tests.
-  'null-hashes': {
-    answers: {
-      'build-1': (w) => w.stamped({ summary: 'objects', files: [], uncertainties: [], objections: [{ test: config.tests[0], constraint: 'c', why_not_required: 'w', simpler_design: 's' }] }),
+  // A review whose checks gave no result runs its checks alone again (never its lenses, never a fix round); its next
+  // run stops the unsettled one first.
+  'review-null-checks': {
+    relay: { 'tree-hash': ['dead', 'dead', 'dead', (w, p, n, v) => v], checks: 'dead' },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      ok(!w.labels().some((l) => /^fix-/.test(l)), 'no fix round')
+      eq(w.labels().filter((l) => l === 'lens:correctness').length, 1, 'the lenses ran once')
+      ok(fs.existsSync(path.join(w.repo, config.runDir('E01'), 'review-1-checks')), 'the checks ran again alone')
+      ok(w.calls.find((c) => c.label === 'checks').prompt.includes('run.sh stop '), "review's next run stops the unsettled one first")
     },
+  },
+
+  // A comparison of the frozen tests that gives no result is the runner's failure: no attempt spent.
+  'null-hashes': {
+    answers: { 'build-1': (w) => objects(w) },
     relay: { 'objected-build-1': 'dead' },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'escalate', 'status')
+      status(r, 'escalate')
       ok(/could not be compared/.test(r.why), `the stop is the runner's: ${r.why}`)
-      ok(!r.causes.some((c) => /changed the test files/.test(c.what)), 'no attempt counted as changing the tests')
       ok(!w.labels().includes('build-2'), 'no attempt spent')
     },
   },
@@ -711,34 +925,140 @@ const scenarios = {
     answers: { 'test-author-1': (w) => author(w, config.tests, [config.oddTest]), 'test-author-1-forms': (w) => author(w) },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
+      status(r, 'done')
       ok(w.labels().includes('test-author-1-forms'), 'the author was asked again')
     },
   },
 
-  // The done check reuses the last passing full check while the tree is unchanged, and accepts every check form.
+  // The done check reuses the last passing full check while the tree is unchanged, and runs every other form.
   'done-reuse': {
     answers: { triage: (w) => triage(w, { done_check: { holds: true, why: 'w', commands: [config.check, ...config.extraChecks] } }) },
     async test(w) {
-      const r = await w.feat({ done_when: [config.check, ...config.extraChecks].map((c) => `\`${c}\``).join(' and ') + ' pass' })
-      eq(r.status, 'done', 'status')
+      const r = await w.feat({ done_when: `${[config.check, ...config.extraChecks].map((c) => `\`${c}\``).join(' and ')} pass` })
+      status(r, 'done')
       ok(r.doneCheck[0].reused === true, 'the full check was reused')
       eq(r.doneCheck.length, 1 + config.extraChecks.length, 'every done check command reported')
       ok(r.doneCheck.slice(1).every((x) => x.verdict === 'done' && x.exit === 0), 'the other forms ran and passed')
     },
   },
 
-  // A relay that changed a stamp, or cut a read, is caught by run.sh's sig and byte counts, and another relay polls.
-  tampered: {
-    relay: {
-      'freeze-tests': [(w, p, n, v) => ({ ...v, runs: v.runs.map((x) => ({ ...x, start: '2026-01-01T00:00:00Z' })) }), (w, p, n, v) => v],
-      'red-test-author-1': [(w, p, n, v) => ({ ...v, reads: v.reads.map((x) => ({ ...x, text: x.text.slice(40) })) }), (w, p, n, v) => v],
+  // A check that fails through every attempt stops the build.
+  'check-fails': {
+    before: { 'build-1': (w) => w.mode('check', 'fail') },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'escalate')
+      eq(r.attempts, 3, 'attempts')
+    },
+  },
+
+  // An upheld objection, end to end: the narrowed test's red run in a copy of the code before the build, the refreeze,
+  // the touched-file check, then the build.
+  'objection-upheld': {
+    answers: upheld,
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      ok(r.objections[0].narrowed, 'the narrowed tests are in the report')
+      ok(w.labels().includes('red-narrow-build-1-1'), 'the narrowed tests ran red')
+      ok(!r.leftovers || !r.leftovers.length, 'the copy of the code was removed')
+    },
+  },
+
+  // The same in a checkout whose path holds + @ and ,: the commands run.
+  'odd-path': {
+    dirName: 'odd+path@x,y',
+    answers: upheld,
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+    },
+  },
+
+  // A command the workflow will not give an agent (a # in the checkout's path) stops the build with the cause workflow,
+  // a report and all.
+  thrown: {
+    dirName: 'odd#path',
+    answers: upheld,
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'escalate')
+      eq(lastCause(r).cause, 'workflow', 'the cause')
+      ok('attempts' in r && Array.isArray(r.timing), 'the report has its attempts and timing')
+    },
+  },
+
+  // A build that passed but left no change against HEAD (it committed its work) is the workflow's stop, never the code's.
+  'empty-diff': {
+    answers: {
+      'build-1': (w) => {
+        const b = builds(w)
+        git(w.repo, 'add', '-A')
+        git(w.repo, 'commit', '-q', '-m', 'committed by the builder')
+        return b
+      },
     },
     async test(w) {
       const r = await w.feat()
-      eq(r.status, 'done', 'status')
-      ok(w.labels().includes('freeze-tests-relay-2') && w.labels().includes('red-test-author-1-relay-2'), 'each tampered relay was polled again')
-      ok(r.causes.some((c) => /sig/.test(c.what)) && r.causes.some((c) => /cut or changed/.test(c.what)), 'both are retries the runner caused')
+      status(r, 'escalate')
+      eq(lastCause(r).cause, 'workflow', 'the cause')
+      ok(/no change/.test(r.why), `the why: ${r.why}`)
+    },
+  },
+
+  // A driver that starts late is waited on: nothing moved aside or started twice.
+  'late-start': {
+    env: { LOOP_RUN_START_DELAY: '2', LOOP_RUN_START_WAIT: '5' },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      eq(r.attempts, 1, 'attempts')
+      ok(w.relays.some((x) => /still starting/.test(x.started.text)), 'a start said it was still starting')
+      eq(stale(w), [], 'no folder moved aside')
+    },
+  },
+
+  // A driver that died before it started is no run forever: past the deadline the poll is final, the next relay's start
+  // moves the folder aside and starts again.
+  'die-once': {
+    env: { LOOP_RUN_START_DEADLINE: '3', LOOP_RUN_START_WAIT: '5', LOOP_RUN_WAIT: '2' },
+    async test(w) {
+      w.env.LOOP_RUN_DIE_ONCE = path.join(w.dir, 'died')
+      const r = await w.feat()
+      status(r, 'done')
+      ok(w.labels().includes('loop-relay-2'), 'another relay started the run again')
+      eq(stale(w).length, 1, 'the dead start was moved aside')
+    },
+  },
+
+  // A run that edits the loop's own files mid-run does not load them: feat and review run from the run's copy.
+  'frozen-loop': {
+    answers: {
+      'build-1': (w) => {
+        w.write(`${config.workflowDir}/${config.scripts.review}`, "throw new Error('review.js edited mid-run')\n")
+        w.write(`${config.workflowDir}/run.sh`, '#!/usr/bin/env bash\nexit 3\n', 0o755)
+        return builds(w)
+      },
+    },
+    async test(w) {
+      const r = await w.feat()
+      status(r, 'done')
+      ok(w.loaded.some((f) => f.includes('/loop/')), 'review ran from the copy')
+    },
+  },
+
+  // Another project's config (a pytest-like red rule, a CPU source of its own) runs the same core: red by its rule, and
+  // a silent check whose CPU source moves is not hung.
+  'alt-config': {
+    configFile: 'config.alt.js',
+    env: { ...HANG, ...config.altEnv },
+    before: { 'build-1': (w) => w.mode('check', 'sleep8') },
+    async test(w) {
+      w.write(`${config.workflowDir}/config.alt.js`, `export const meta = { name: 'alt:config', description: 'another project' }\nreturn ${JSON.stringify(config.altProject)}\n`)
+      const r = await w.feat()
+      status(r, 'done')
+      eq(relayOf(w, 'red-test-author-1')[0].result.runs.map((x) => x[6]), ['red', 'red'], 'red by the pytest-like rule')
+      eq(r.checkRuns[0].verdict, 'done', 'the silent check, its CPU source moving, is not hung')
     },
   },
 }

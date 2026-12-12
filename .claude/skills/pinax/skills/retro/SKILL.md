@@ -44,10 +44,14 @@ $ARGUMENTS
    `scriptPath: "<checkout>/.claude/skills/pinax/workflows/retro.js"` when the name is unknown:
 
    ```
-   Workflow({ name: "pinax:retro", args: { checkout: "<checkout>" } })
+   Workflow({ name: "pinax:retro",
+              args: { checkout: "<checkout>", configScript: "<checkout>/.claude/skills/pinax/workflows/config.js" } })
    ```
 
-   Wait for its completion notification. Write the result to `<run-dir>/result.json`.
+   Wait for its completion notification. Write the result to `<run-dir>/result.json`. Its `tokens` sums each run's
+   `usage` per epic, and per phase and per cause by time share (runs without usage are listed in `tokens.unknown`). Its
+   `loop` counts each loop fault kind across runs; a kind seen in two runs or more is a candidate guardrail for the loop
+   itself (`loop.epic` names them: together, a loop epic to build).
 3. **Leave it**: commit nothing, and change nothing the workflow did not: the guardrails it wrote stay uncommitted in
    `docs/design/decisions/`, for the session that runs the build to accept or reject.
 

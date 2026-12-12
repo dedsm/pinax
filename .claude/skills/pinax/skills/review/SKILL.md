@@ -35,9 +35,7 @@ $ARGUMENTS
 2. **Size**: `--size`, else the story's epic size (`scripts/dev story <story>`), else the size the change measures
    (`.claude/skills/pinax/workflows/bin/measure.sh`: XS up to 3 files, S up to 10, M beyond).
 3. **Risk**: `--risk` and each `--trigger`, else judge them from the diff yourself: the risk (low, medium or high) and the
-   triggers the change meets, from feat's fixed list (its `TRIAGE` schema: secrets or keys (gpg, git-crypt); writes
-   outside the repository; git config or history; deletions or anything irreversible; encryption, the commit gate or
-   the hooks; the build workflows themselves; the Nix package or module; code no test covers). Any trigger adds the
+   triggers the change meets, from the project's list (`triggers` in `.claude/skills/pinax/workflows/config.js`). Any trigger adds the
    security lens. Nobody is asked: the build runs unattended.
 4. **Run directory**: `<run-dir>` = `<checkout>/tmp/pinax/review-<date +%Y%m%d-%H%M%S>`, made with `mkdir -p`.
 5. **Run**: this skill authorizes the Workflow tool. Call it by name, or with
@@ -48,7 +46,8 @@ $ARGUMENTS
               args: { checkout: "<checkout>", runDir: "<run-dir>", size: "<XS|S|M>",
                       risk: { level: "<low|medium|high>", triggers: [<each trigger, or none>] },
                       target: "<local | base...head>",
-                      story: "<the story's absolute path, or omit>" } })
+                      story: "<the story's absolute path, or omit>",
+                      configScript: "<checkout>/.claude/skills/pinax/workflows/config.js" } })
    ```
 
    Wait for its completion notification. Write the result to `<run-dir>/result.json`.

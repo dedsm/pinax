@@ -33,6 +33,13 @@
 #       Stops the run in <dir> if it is still going (one no poll saw to a
 #       verdict), so a second run never shares the worktree with it.
 #
+# The CPU time a run moves by: by default the sum over its process tree (its
+# session and every descendant by parent pid). LOOP_WATCH_CPU, when start is
+# given it (run.sh passes the project's CPU source, config.js's cpu), names a
+# command instead, run with bash from the directory start ran in, with the
+# run's session id as $1, whose last line is a number: any change is a move
+# (a compose project's CPU, say).
+#
 # LOOP_WATCH_WAIT, LOOP_WATCH_QUIET and LOOP_WATCH_LIMIT override poll's
 # defaults: for the workflows' offline tests (workflows/test/), never for a
 # build.
@@ -59,13 +66,22 @@ die() {
     exit 2
 }
 
-# Each process in the run's session (its leader's pid is the session id), one
-# line each: its pid, its state and its CPU time in clock ticks (utime, stime
-# and its reaped children's). One read of /proc, by one awk.
+# Each process of the run, one line each: its pid, its state and its CPU time
+# in clock ticks (utime, stime and its reaped children's). The run's processes
+# are those in its session (its leader's pid is the session id) and every
+# descendant of one of them by parent pid, whatever its session: a sandbox
+# (bwrap --new-session, as scripts/dev runs one) starts its command in a
+# session of its own, and a cargo there, busy and silent, is still the run's.
+# One read of /proc, by one awk.
 scan() {
     # A process that ends while cat reads /proc is skipped.
     cat /proc/[0-9]*/stat 2>/dev/null |
-        awk -v sid="$sid" '{ s = $0; sub(/.*\) /, "", s); split(s, f, " "); if (f[4] == sid) print $1, f[1], f[12] + f[13] + f[14] + f[15] }' ||
+        awk -v sid="$sid" '
+            { s = $0; sub(/.*\) /, "", s); split(s, f, " "); p = $1; st[p] = f[1]; pp[p] = f[2]; t[p] = f[12] + f[13] + f[14] + f[15]; if (f[4] == sid) mine[p] = 1 }
+            END {
+                do { more = 0; for (p in pp) if (!(p in mine) && (pp[p] in mine)) { mine[p] = 1; more = 1 } } while (more)
+                for (p in mine) print p, st[p], t[p]
+            }' | sort -n ||
         true
 }
 
@@ -79,7 +95,17 @@ pids_of() {
     done <<<"$1"
 }
 
-# The CPU time in a scan, summed. Any change is a move.
+# The CPU time now: the project's CPU source's last line when it names one,
+# else the CPU time in a scan, summed. Any change is a move.
+cpu_now() {
+    local source=''
+    [[ -s $dir/cpu-source ]] && source=$(<"$dir/cpu-source")
+    if [[ -n $source ]]; then
+        (cd "$(<"$dir/cwd")" && bash -c "$source" _ "$sid" 2>/dev/null | tail -n 1) || true
+    else
+        ticks_of "$1"
+    fi
+}
 ticks_of() {
     local pid state ticks total=0
     while read -r pid state ticks; do
@@ -187,6 +213,8 @@ start() {
     mkdir -- "$dir" 2>/dev/null || die "$dir could not be made (it must not be there yet): give each run a new directory of its own"
     dir=$(cd "$dir" && pwd)
     echo "$EPOCHSECONDS" >"$dir/started"
+    printf '%s' "${LOOP_WATCH_CPU:-}" >"$dir/cpu-source"
+    pwd >"$dir/cwd"
     : >"$dir/output"
     # The leader writes its pid (the session id), runs the command under the
     # run's own limit with no input and its output in the file, then writes its
@@ -225,7 +253,7 @@ poll() {
     # Where the CPU time stood at the last look, and when it last moved: kept
     # in the run's directory, so a quiet spell runs on from one poll to the
     # next.
-    proc_sig=$(ticks_of "$(scan)")
+    proc_sig=$(cpu_now "$(scan)")
     proc_moved=$EPOCHSECONDS
     if [[ -s $dir/cpu ]]; then
         read -r sig since <"$dir/cpu"
@@ -245,7 +273,7 @@ poll() {
             final "hung: the run's processes are gone, and it left no exit status"
         fi
 
-        sig=$(ticks_of "$procs")
+        sig=$(cpu_now "$procs")
         if [[ $sig != "$proc_sig" ]]; then
             proc_sig=$sig
             proc_moved=$now
