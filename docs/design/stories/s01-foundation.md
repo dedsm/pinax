@@ -6,7 +6,7 @@ The pinax binary runs with a controllable clock and picks its store; the archite
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E01) `pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). FixedClock from PINAX_NOW (date-only = 12:00 local; an offset is converted to local time; `pinax: clock overridden` on stderr). Real-store guard (fixed clock + default store path → RealStoreGuard). Usage errors exit 2. `scripts/dev test|check`. Nix package and flake checks. The tests crate with a minimal support library.
+- **AC1** `test`: (E01, E38, E39) `pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). FixedClock from PINAX_NOW (date-only = 12:00 local; an offset is converted to local time; `pinax: clock overridden` on stderr). Real-store guard (fixed clock + default store path → RealStoreGuard). Usage errors exit 2. `scripts/dev test|check`. Nix package and flake checks. The tests crate with a minimal support library.
 - **AC2** `test`: (E02) tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (Cargo deps equal `reads`), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now()), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context; and a passing tree.
 - **AC3** `test`: (E03) `pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping.
 
@@ -16,33 +16,50 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ## Epics
 
-### E01: Workspace, dev script, clock, today, --store
+### E01: Dates and the clock
 
-`pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). FixedClock from PINAX_NOW (date-only = 12:00 local; an offset is converted to local time; `pinax: clock overridden` on stderr). Real-store guard (fixed clock + default store path → RealStoreGuard). Usage errors exit 2. `scripts/dev test|check`. Nix package and flake checks. The tests crate with a minimal support library.
+The kernel's date types and its Clock port; the clock adapter crate with SystemClock (the local time zone) and FixedClock, parsed from a PINAX_NOW value: `YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]`, a date alone meaning 12:00 local, an offset or `Z` converted to local time, anything else refused with what was expected. Brain parses BRAIN_NOW with Python's `fromisoformat`, which accepts `Z`, so Pinax does too (the harness's DEFAULT_NOW ends in `Z`), and the glossary's grammar says so. Pick the date-time library here and prove TZ/TZDIR handling, a fixed time in a DST gap included (notes.md §1.3). The seam is the two crates' public API: no binary yet, so their tests live under each crate's `tests/`.
 
-Ports (brain.py lines): 365–389, 390–512 (clock part), 9361–9366, 15094–15156, 15639–15656.
+Ports (brain.py lines): 390–512 (clock part).
 
-Brain tests to cover: test_fast_clock, test_fast_store_flag, test_fast_suite_rules (as a scripts/dev check rule: no sleeps in tests), test_fast_harness (support parts).
+Brain tests to cover: test_fast_clock (the parsing and local-time cases).
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: nothing
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/clock.rs && scripts/dev test tests/tests/store_flag.rs && scripts/dev check`
+- **Done when**: `scripts/dev test crates/pinax-kernel/tests/date.rs && scripts/dev test crates/pinax-clock/tests/fixed.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
     - `Cargo.toml`
-    - `flake.nix`
-    - `nix/package.nix`
-    - `scripts/dev`
+    - `docs/design/architecture/glossary.md`
     - `crates/pinax-kernel/Cargo.toml`
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/clock.rs`
     - `crates/pinax-kernel/src/date.rs`
+    - `crates/pinax-kernel/tests/date.rs`
     - `crates/pinax-clock/Cargo.toml`
     - `crates/pinax-clock/src/lib.rs`
     - `crates/pinax-clock/src/system.rs`
     - `crates/pinax-clock/src/fixed.rs`
+    - `crates/pinax-clock/tests/fixed.rs`
+
+### E38: today, --store and the real-store guard
+
+`pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). The composition root picks FixedClock when PINAX_NOW is set (E01's parser; `pinax: clock overridden` on stderr) and SystemClock otherwise. Real-store guard (fixed clock + default store path → RealStoreGuard, exit 1; the RefusalCode enum arrives in E03, so this epic's refusal is a local type the root maps). Usage errors exit 2. The tests crate's minimal support library: a way to run with PINAX_DIR unset (the default path and the guard), and the time zone each run sees.
+
+Ports (brain.py lines): 365–389, 9361–9366, 15094–15156, 15639–15656.
+
+Brain tests to cover: test_fast_clock (the binary's cases), test_fast_store_flag, test_fast_harness (support parts).
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E01
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/clock.rs && scripts/dev test tests/tests/store_flag.rs && scripts/dev check`
+- **Files**:
+    - `Cargo.lock`
+    - `scripts/dev`
     - `crates/pinax-cli/Cargo.toml`
     - `crates/pinax-cli/src/main.rs`
     - `crates/pinax-cli/src/args.rs`
@@ -56,6 +73,27 @@ Brain tests to cover: test_fast_clock, test_fast_store_flag, test_fast_suite_rul
     - `tests/tests/clock.rs`
     - `tests/tests/store_flag.rs`
 
+### E39: No sleeps in tests, and the flake's checks
+
+A `scripts/dev check` rule, `scripts/check.d/no-sleep`: it fails, naming file and line, when test code (anything under `tests/`, a crate's `tests/`, or a `#[cfg(test)]` module) sleeps (`thread::sleep`, `tokio::time::sleep`, a `sleep` process) or reads the real clock (`SystemTime::now`, `Instant::now`). It scans the tree given as its argument, the checkout by default, so a test can run it on fixture trees. The flake gains a check that runs the packaged binary (`pinax today` under PINAX_NOW, with --store pointing into the build directory) besides building it, so CI's `nix flake check` proves the package runs.
+
+Ports (brain.py lines): — (brain's suite-rule scan, as a check).
+
+Brain tests to cover: test_fast_suite_rules (no sleeps in tests).
+
+Also: fixtures: tests/fixtures/suite-rules/{clean,sleeping,real-clock}/**
+
+- **Size**: S
+- **Status**: open
+- **Depends on**: E38
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/suite_rules.rs && scripts/dev check`
+- **Files**:
+    - `scripts/check.d/no-sleep`
+    - `flake.nix`
+    - `nix/package.nix`
+    - `tests/tests/suite_rules.rs`
+
 ### E02: Architecture enforcement
 
 tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (Cargo deps equal `reads`), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now()), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context; and a passing tree.
@@ -68,7 +106,7 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E01
+- **Depends on**: E38
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev check`
 - **Files**:

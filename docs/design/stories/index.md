@@ -26,7 +26,7 @@ Epic ids are unique across all stories.
 
 | Story | Title | Epics |
 |---|---|---|
-| [S1](s01-foundation.md) | The binary, the clock, enforced boundaries and the store files | E01, E02, E03 |
+| [S1](s01-foundation.md) | The binary, the clock, enforced boundaries and the store files | E01, E38, E39, E02, E03 |
 | [S2](s02-configuration.md) | The store configuration | E04, E05 |
 | [S3](s03-git-and-crypt-state.md) | Git and the encryption state | E06 |
 | [S4](s04-pages-and-links.md) | Pages and links | E07, E08 |
