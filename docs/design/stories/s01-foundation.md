@@ -30,6 +30,7 @@ Brain tests to cover: test_fast_clock, test_fast_store_flag, test_fast_suite_rul
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/clock.rs && scripts/dev test tests/tests/store_flag.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `Cargo.toml`
     - `flake.nix`
     - `nix/package.nix`
@@ -71,6 +72,7 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `docs/design/architecture/architecture.toml`
     - `Cargo.toml`
     - `scripts/dev`
@@ -101,6 +103,7 @@ Brain tests to cover: test_fast_encryption (locked-read cases), version cases of
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/version.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/relpath.rs`
     - `crates/pinax-kernel/src/store.rs`

@@ -29,6 +29,7 @@ Brain tests to cover: test_fast_config (registry, validation, near-miss, TOML er
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/config_check.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/difflib.rs`
     - `crates/pinax-config/Cargo.toml`

@@ -29,6 +29,7 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-activity/Cargo.toml`
     - `crates/pinax-activity/clippy.toml`
     - `crates/pinax-activity/src/lib.rs`

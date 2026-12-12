@@ -30,6 +30,7 @@ Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tre
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check.rs && scripts/dev test tests/tests/fields.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/finding.rs`
     - `crates/pinax-pages/src/lib.rs`

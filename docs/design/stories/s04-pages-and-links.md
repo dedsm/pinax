@@ -29,6 +29,7 @@ Brain tests to cover: test_fast_fields (codec, normalize), test_fast_dates (pars
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/frontmatter.rs && scripts/dev test tests/tests/normalize.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/date.rs`
     - `crates/pinax-pages/Cargo.toml`
@@ -67,6 +68,7 @@ Also: fixtures: tests/fixtures/golden/links.json
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/links.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-links/Cargo.toml`
     - `crates/pinax-links/clippy.toml`
     - `crates/pinax-links/src/lib.rs`

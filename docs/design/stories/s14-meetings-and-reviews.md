@@ -31,6 +31,7 @@ Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/series_shape.rs && scripts/dev test tests/tests/neutral.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-meetings/Cargo.toml`
     - `crates/pinax-meetings/clippy.toml`
     - `crates/pinax-meetings/src/lib.rs`

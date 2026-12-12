@@ -57,6 +57,7 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/commit.rs && scripts/dev test tests/tests/commit_messages.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/message.rs`
     - `crates/pinax-commits/Cargo.toml`

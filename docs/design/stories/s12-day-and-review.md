@@ -32,6 +32,7 @@ Brain tests to cover: test_fast_dstask, mv-hint cases of test_fast_series.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/dstask.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-promises/Cargo.toml`
     - `crates/pinax-promises/clippy.toml`
     - `crates/pinax-promises/src/lib.rs`
@@ -65,6 +66,7 @@ Brain tests to cover: test_fast_day (sections, pick, limits), test_fast_contract
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_state.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-attention/Cargo.toml`
     - `crates/pinax-attention/clippy.toml`
     - `crates/pinax-attention/src/lib.rs`

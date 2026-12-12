@@ -30,6 +30,7 @@ Brain tests to cover: test_slow_encryption, test_fast_encryption (unlock), test_
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt.rs && scripts/dev test tests/tests/auto_unlock.rs && scripts/dev test tests/tests/procedures.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-gitcrypt/Cargo.toml`
     - `crates/pinax-gitcrypt/src/lib.rs`
     - `crates/pinax-gitcrypt/src/cli.rs`
@@ -62,6 +63,7 @@ Brain tests to cover: test_fast_encryption (key resolution), verify-key cases of
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/verify_key.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-gpg/Cargo.toml`
     - `crates/pinax-gpg/src/lib.rs`
     - `crates/pinax-gpg/src/colons.rs`

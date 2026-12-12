@@ -28,6 +28,7 @@ Brain tests to cover: test_slow_hooks (where --hook), test_slow_encryption (wher
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/workspaces.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-workspaces/Cargo.toml`
     - `crates/pinax-workspaces/clippy.toml`
     - `crates/pinax-workspaces/src/lib.rs`

@@ -28,6 +28,7 @@ Brain tests to cover: test_fast_capture_line, test_slow_capture (plain capture a
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/capture.rs && scripts/dev test tests/tests/log.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-capture/Cargo.toml`
     - `crates/pinax-capture/clippy.toml`
     - `crates/pinax-capture/src/lib.rs`

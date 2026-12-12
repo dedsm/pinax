@@ -28,6 +28,7 @@ Brain tests to cover: test_fast_run, test_fast_encryption (state, remedies), tes
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/run.rs && scripts/dev test tests/tests/encrypt_status.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
     - `crates/pinax-exec/Cargo.toml`
     - `crates/pinax-exec/src/lib.rs`
     - `crates/pinax-exec/src/run.rs`
