@@ -4,6 +4,7 @@
 set -uo pipefail
 (($# == 1 || $# == 2)) || { echo "usage: diff.sh <out> [<range>]" >&2; exit 2; }
 out=$1
+mkdir -p "$(dirname "$out")" || exit
 if (($# == 2)); then
     git diff "$2" >"$out"
     exit

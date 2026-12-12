@@ -47,6 +47,7 @@ const RUN = obj({ exit: { type: 'integer' }, output: str, start: str, end: str, 
 const DIFF = obj({
   head_before: str,
   head_after: str,
+  diff_exit: { type: 'integer' },
   files: { type: 'array', items: str },
 })
 const FINDINGS = obj({
@@ -133,13 +134,14 @@ const diffFile = `${args.runDir}/diff.patch`
 const diffCmd = local ? `.claude/skills/pinax/workflows/bin/diff.sh ${diffFile}` : `.claude/skills/pinax/workflows/bin/diff.sh ${diffFile} ${args.target}`
 const head = timed(LIMIT, 'git rev-parse HEAD')
 const diff = await agent(
-  `From ${args.checkout}, run each shell command below with the Bash tool, in the foreground: each runs under \`timeout\`, which ends it at its limit, so never run one in the background and never wait on a shell. ${TOOL_TIMEOUT} First run \`${head}\` and keep it as head_before; then run exactly\n\n${timed(LIMIT, diffCmd)}\n\nthen \`${head}\` again as head_after, and list the changed paths (\`${timed(LIMIT, local ? 'git status --porcelain' : `git diff --name-only ${args.target}`)}\`). Run nothing else and change nothing but ${diffFile}.`,
+  `From ${args.checkout}, run each shell command below with the Bash tool, in the foreground: each runs under \`timeout\`, which ends it at its limit, so never run one in the background and never wait on a shell. ${TOOL_TIMEOUT} First run \`${head}\` and keep it as head_before; then run exactly\n\n${timed(LIMIT, diffCmd)}\n\nthen \`${head}\` again as head_after, and list the changed paths (\`${timed(LIMIT, local ? 'git status --porcelain' : `git diff --name-only ${args.target}`)}\`). Report the diff command's exit code as diff_exit, and as files every path the status command prints (an untracked directory as it prints it), none left out. Run nothing else and change nothing but ${diffFile}.`,
   { label: 'diff', phase: 'Diff', schema: DIFF, effort: 'low', model: 'haiku' },
 )
 if (!diff) throw new Error('the diff was not taken')
 if (diff.head_before !== diff.head_after) {
   throw new Error(`HEAD moved while the diff was taken (${diff.head_before} → ${diff.head_after}): review again`)
 }
+if (diff.diff_exit !== 0) throw new Error(`the diff command failed (exit ${diff.diff_exit}): nothing was reviewed`)
 if (!diff.files.length) return { head: diff.head_after, size: args.size, risk: risk.level, triggers, lenses, findings: [], notRun: [], checks: null, assessment: 'nothing to review', timing }
 
 phase('Lenses')
