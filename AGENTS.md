@@ -68,6 +68,13 @@ Never read or write `~/brain` or any real store, and never run brain against one
    (`pinax_spec::Sandbox`: its own home, GnuPG home, git identity, store path and fixed clock). Unit tests inside a
    crate cover its domain with in-memory adapters. No test sleeps, reads the real clock, or touches anything outside
    its sandbox. A helper several tests need goes into the harness once.
+10. **Established libraries and tools before our own code.** Before writing a parser, a format, a matcher, a scanner,
+   a check or a test helper, look for a maintained crate or a feature of the tools already in use (clippy lints and
+   `disallowed-methods`, cargo, rustfmt, the Nix checks) and use it; follow the ecosystem's usual practice. Tests use
+   `insta` for golden output (text and `--json` that must match brain byte for byte) and `proptest` for grammars and
+   codecs, beside the harness. Write our own only when no library gives brain's exact behaviour (CPython's difflib
+   matcher, notes.md §1.2, is the known case) or the one there is would cross a boundary rule, and say why in a
+   comment where it is written (D-003).
 
 ## Commands
 
