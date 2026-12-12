@@ -1,0 +1,57 @@
+//! The argv surface: the global flags and the verbs, parsed by clap. Flags are exact, never abbreviated (decision
+//! d-001); a usage error is clap's, on stderr, exit 2.
+
+use std::ffi::OsString;
+
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+
+/// A local-first second brain that coding agents keep.
+#[derive(Debug, Parser)]
+#[command(name = "pinax", version, subcommand_required = true)]
+pub struct Cli {
+    /// The store for this run (before the verb), as PINAX_DIR sets it; wins over PINAX_DIR.
+    ///
+    /// Taken as given, an empty value included: the root refuses an empty one (`--store needs a path`, exit 1) as
+    /// brain does, where clap's own check would make it a usage error.
+    #[arg(long, value_name = "PATH")]
+    pub store: Option<OsString>,
+
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+/// The verbs.
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store.
+    Today,
+}
+
+/// A parsed command line, with the verb's name as clap knows it: the one source of a verb's name, for refusals that
+/// name it (brain's guard names `args.cmd`, argparse's own).
+#[derive(Debug)]
+pub struct Invocation {
+    pub cli: Cli,
+    pub verb: String,
+}
+
+impl Invocation {
+    /// The process's arguments, parsed; a usage error is clap's, on stderr, exit 2 (as `Cli::parse` gives it).
+    pub fn parse() -> Invocation {
+        let matches = Cli::command().get_matches();
+        // `subcommand_required` holds: a match without a verb never gets here.
+        let verb = matches.subcommand_name().unwrap_or_default().to_owned();
+        let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.format(&mut Cli::command()).exit());
+        Invocation { cli, verb }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_command_line_is_well_formed() {
+        Cli::command().debug_assert();
+    }
+}

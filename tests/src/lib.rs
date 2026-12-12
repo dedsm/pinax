@@ -6,8 +6,15 @@
 //! The clock is fixed: every run sees `PINAX_NOW` (an RFC 3339 instant, `DEFAULT_NOW` unless the test sets another
 //! with `Sandbox::at`), so no test races real time.
 //!
+//! The environment each run sees is the sandbox's alone (`env`): a test may remove a variable (`Sandbox::without`,
+//! for a run with no `PINAX_DIR`, which reaches the default store) or pick the local time zone (`Sandbox::in_zone`).
+//! Where the stores are is `store`: the sandbox's own (`PINAX_DIR`) and the default one under its home.
+//!
 //! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
 //! by the epic that first needs them.
+
+mod env;
+mod store;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,7 +27,9 @@ pub const DEFAULT_NOW: &str = "2026-01-15T09:00:00Z";
 pub struct Sandbox {
     dir: tempfile::TempDir,
     now: String,
-    extra: Vec<(String, String)>,
+    /// Changes to the environment every run sees, in the order the test made them: a value set, or `None` for a
+    /// variable removed.
+    extra: Vec<(String, Option<String>)>,
 }
 
 /// What one command did.
@@ -104,7 +113,7 @@ impl Sandbox {
 
     /// The same sandbox, with one more variable set for every later run.
     pub fn with_env(mut self, key: &str, value: &str) -> Sandbox {
-        self.extra.push((key.into(), value.into()));
+        self.extra.push((key.into(), Some(value.into())));
         self
     }
 
@@ -114,11 +123,6 @@ impl Sandbox {
 
     pub fn home(&self) -> PathBuf {
         self.root().join("home")
-    }
-
-    /// Where the store is (`PINAX_DIR`); it does not exist until a test or `pinax init` makes it.
-    pub fn store(&self) -> PathBuf {
-        self.root().join("store")
     }
 
     fn command(&self, program: &Path, cwd: &Path) -> Command {
@@ -139,7 +143,10 @@ impl Sandbox {
             .env("LANG", "C.UTF-8")
             .env("TMPDIR", root);
         for (k, v) in &self.extra {
-            c.env(k, v);
+            match v {
+                Some(v) => c.env(k, v),
+                None => c.env_remove(k),
+            };
         }
         c
     }

@@ -1,12 +1,12 @@
 //! The pinax command: the composition root, where every context meets its adapters.
 
-use clap::Parser;
+mod args;
+mod cmd;
+mod root;
 
-/// A local-first second brain that coding agents keep.
-#[derive(Parser)]
-#[command(name = "pinax", version)]
-struct Cli {}
+use std::process::ExitCode;
 
-fn main() {
-    Cli::parse();
+fn main() -> ExitCode {
+    // A usage error is clap's: its message on stderr, exit 2.
+    root::run(args::Invocation::parse())
 }

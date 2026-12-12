@@ -31,5 +31,5 @@ jobs:
           restore-keys: cargo-${{ matrix.os }}-
       - name: scripts/dev check
         run: nix develop -c scripts/dev check
-      - name: the package builds
-        run: nix build .#pinax --print-build-logs
+      - name: the flake's checks (the package builds and runs)
+        run: nix flake check --print-build-logs

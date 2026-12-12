@@ -3,7 +3,7 @@
 One line per term that crosses contexts or clashes. Owner in brackets.
 
 ## Terms
-- **store** — the git repository Pinax manages; chosen by --store > PINAX_DIR > ~/pinax. [cli]
+- **store** — the git repository Pinax manages; chosen by --store PATH (before the verb; absolute, `~` expanded; empty refused with `pinax: --store needs a path`) > PINAX_DIR (empty means unset) > ~/pinax; --store over a PINAX_DIR naming another store warns `warning: --store PATH wins over PINAX_DIR=VALUE`. [cli]
 - **page** — a markdown file with frontmatter in a bucket; the unit everything else refers to. [Pages]
 - **slug / stem** — a page's filename without .md; stems are store-unique. A *slug* may carry subdirectories (`resources/x/y`). [Pages]
 - **page ref** — how a page is named to the user: a bare stem unless ambiguous, else a store path. [Pages]
@@ -76,7 +76,7 @@ Shim: `#!/bin/sh\n# pinax-hook {name} v1\nexec {pinax} hook {name} "$@"\n` in th
 Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pinax health --hook`, `pinax notify --claim` (0 due, 3 not due) then `pinax health --notify`.
 
 ### Test seam
-PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]] picks the FixedClock (date alone means 12:00 local; a date and time without an offset is local time as given, even in a daylight saving gap or overlap; an offset or `Z` is converted to local time in the zone TZ and TZDIR name, as the C library reads them; any other value is refused, naming the grammar). stderr announces `pinax: clock overridden`. When it is in force, a store at the default path is refused, and commit verbs are refused unless the store's git config has `pinax.fixedClockCommits=true`. Nothing else is test-only.
+PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]] picks the FixedClock (date alone means 12:00 local; a date and time without an offset is local time as given, even in a daylight saving gap or overlap; an offset or `Z` is converted to local time in the zone TZ and TZDIR name, as the C library reads them; any other value is refused, naming the grammar: `pinax: PINAX_NOW='…' is not an ISO date-time (YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]])`, exit 1); an empty value is no override. stderr announces `pinax: clock overridden (PINAX_NOW, today = YYYY-MM-DD)`, once. When it is in force, a store at the default path (however it is named: --store, PINAX_DIR or neither) is refused for every command before it reads anything (RealStoreGuard, exit 1: `pinax: refusing `VERB` on the default store PATH: …`, naming --store as the remedy), and commit verbs are refused unless the store's git config has `pinax.fixedClockCommits=true`. Nothing else is test-only.
 
 ### Rename table (brain v22 → pinax)
 | brain | pinax |

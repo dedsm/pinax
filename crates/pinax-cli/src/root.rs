@@ -1,0 +1,299 @@
+//! The composition root: reads the environment once, picks the store and the clock, applies the real-store guard,
+//! and runs the verb (brain.py's `main`, `brain_dir`, `_apply_store_flag`, `_clock` and `_real_store_guard`).
+//!
+//! The order is brain's: the `--store` flag is checked (and its warning given) first, then the clock is chosen (and a
+//! fixed one announced), then the store is settled and the guard applied, all before the verb reads anything.
+
+use std::ffi::{OsStr, OsString};
+use std::fmt;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use path_clean::PathClean;
+use pinax_clock::fixed::{FixedClock, NowError};
+use pinax_clock::system::{LocalZone, SystemClock};
+use pinax_kernel::clock::Clock;
+
+use crate::args::{Cli, Command, Invocation};
+use crate::cmd;
+
+/// The variable that names the store when `--store` does not.
+const STORE_VAR: &str = "PINAX_DIR";
+
+/// The variable that fixes the clock: the one test seam.
+const NOW_VAR: &str = "PINAX_NOW";
+
+/// The default store, under the home directory.
+const DEFAULT_STORE: &str = "pinax";
+
+/// What the process was started with, read once: everything below is computed from these values.
+#[derive(Debug)]
+struct Environment {
+    /// PINAX_DIR, unset or empty meaning none.
+    store_var: Option<OsString>,
+    /// PINAX_NOW, unset or empty meaning the system clock.
+    now_var: Option<OsString>,
+    /// The home directory, which holds the default store and which `~` names.
+    home: Option<PathBuf>,
+    /// The working directory, against which a relative store path is read.
+    cwd: PathBuf,
+}
+
+/// Why a run stops before its verb: brain's `die` cases at the root. A local type until the kernel's RefusalCode
+/// (E03) takes them over; every one exits 1.
+#[derive(Debug)]
+enum Refusal {
+    /// `--store` with an empty or blank value.
+    EmptyStoreFlag,
+    /// A PINAX_NOW value outside its grammar.
+    BadNow(NowError),
+    /// No store named and no home directory to find the default one in.
+    NoHome,
+    /// The fixed clock is in force and the store is the default one (RealStoreGuard).
+    RealStoreGuard { verb: String, store: PathBuf },
+}
+
+/// The clock a run uses.
+enum RunClock {
+    System(SystemClock),
+    Fixed(FixedClock),
+}
+
+/// The store a run reaches.
+#[derive(Debug, PartialEq, Eq)]
+struct Store {
+    /// Absolute, `~` expanded, `.` and `..` read lexically.
+    path: PathBuf,
+    /// Whether it is the default store's path, however it was named.
+    is_default: bool,
+}
+
+/// Runs the parsed command line and returns the process's exit status.
+pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
+    let env = Environment::read();
+    match prepare(&cli, &name, &env, &mut io::stderr()) {
+        Ok(clock) => verb(&cli.command, &clock),
+        Err(refusal) => {
+            eprintln!("pinax: {refusal}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// Everything before the verb: the `--store` check and its warning, the clock and its announcement, the store and
+/// the guard. Notes go to `notes` (stderr).
+fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> Result<RunClock, Refusal> {
+    let flag = match cli.store.as_deref() {
+        Some(raw) => {
+            let path = store_flag(raw, env)?;
+            if let Some(var) = env.store_var.as_deref()
+                && !same_path(&absolute(Path::new(var), &env.cwd), &path)
+            {
+                // A note that cannot be written changes nothing about the run.
+                let _ = writeln!(
+                    notes,
+                    "warning: --store {} wins over {STORE_VAR}={}",
+                    path.display(),
+                    Path::new(var).display()
+                );
+            }
+            Some(path)
+        }
+        None => None,
+    };
+    let clock = choose_clock(env)?;
+    if let RunClock::Fixed(fixed) = &clock {
+        let _ = writeln!(notes, "pinax: clock overridden ({NOW_VAR}, today = {})", fixed.today());
+    }
+    let store = choose_store(flag, env)?;
+    if matches!(clock, RunClock::Fixed(_)) && store.is_default {
+        return Err(Refusal::RealStoreGuard { verb: verb.to_owned(), store: store.path });
+    }
+    Ok(clock)
+}
+
+/// Runs the verb on the chosen clock; a failure to write its output is an internal error (exit 2).
+fn verb(command: &Command, clock: &RunClock) -> ExitCode {
+    let clock: &dyn Clock = match clock {
+        RunClock::System(c) => c,
+        RunClock::Fixed(c) => c,
+    };
+    match cmd::run(command, clock, &mut io::stdout().lock()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("pinax: writing the output: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+impl Environment {
+    fn read() -> Environment {
+        let nonempty = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty());
+        Environment {
+            store_var: nonempty(STORE_VAR),
+            now_var: nonempty(NOW_VAR),
+            home: std::env::home_dir().filter(|h| !h.as_os_str().is_empty()),
+            // With no working directory, a relative path is read from the root: it reaches no store by accident.
+            cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
+        }
+    }
+
+    fn default_store(&self) -> Option<PathBuf> {
+        self.home.as_deref().map(|home| absolute(&home.join(DEFAULT_STORE), &self.cwd))
+    }
+}
+
+/// The store `--store` names: absolute, `~` expanded; an empty or blank value is refused.
+fn store_flag(raw: &OsStr, env: &Environment) -> Result<PathBuf, Refusal> {
+    if raw.to_str().is_some_and(|s| s.trim().is_empty()) {
+        return Err(Refusal::EmptyStoreFlag);
+    }
+    Ok(absolute(&expand_user(Path::new(raw), env.home.as_deref()), &env.cwd))
+}
+
+/// `--store` > PINAX_DIR > the default store, and whether the one chosen is at the default path.
+fn choose_store(flag: Option<PathBuf>, env: &Environment) -> Result<Store, Refusal> {
+    let default = env.default_store();
+    let path = match (flag, env.store_var.as_deref(), &default) {
+        (Some(path), _, _) => path,
+        (None, Some(var), _) => absolute(Path::new(var), &env.cwd),
+        (None, None, Some(default)) => default.clone(),
+        (None, None, None) => return Err(Refusal::NoHome),
+    };
+    let is_default = default.as_deref().is_some_and(|d| same_path(d, &path));
+    Ok(Store { path, is_default })
+}
+
+/// The fixed clock PINAX_NOW names, in the zone TZ and TZDIR name, or the system clock when it is unset or empty.
+fn choose_clock(env: &Environment) -> Result<RunClock, Refusal> {
+    let Ok(zone) = LocalZone::from_env();
+    match env.now_var.as_deref() {
+        None => Ok(RunClock::System(SystemClock::new(zone))),
+        Some(raw) => FixedClock::parse(&raw.to_string_lossy(), &zone).map(RunClock::Fixed).map_err(Refusal::BadNow),
+    }
+}
+
+/// `~` and `~/…` under `home` (Python's `expanduser`, for the current user); any other path, `~user` included, as
+/// it is. The home directory is the one the environment was read with, never looked up again.
+fn expand_user(path: &Path, home: Option<&Path>) -> PathBuf {
+    shellexpand::path::tilde_with_context(path, || home).into_owned()
+}
+
+/// `path` made absolute against `cwd`, read lexically as Python's `os.path.abspath` reads it: repeated and trailing
+/// slashes and `.` dropped, `..` taking off the component before it (never past the root). `std::path::absolute`
+/// would keep the `..` and read the process's working directory rather than the one the environment was read with.
+fn absolute(path: &Path, cwd: &Path) -> PathBuf {
+    cwd.join(path).clean()
+}
+
+/// Whether two absolute paths name the same store: compared as brain's `_store_key` compares them, with symlinks
+/// resolved as far as the path exists (Python's non-strict `Path.resolve`), so a link to the default store is the
+/// default store and the real-store guard refuses it.
+fn same_path(a: &Path, b: &Path) -> bool {
+    store_key(a).components().eq(store_key(b).components())
+}
+
+/// `path` with every symlink resolved in its longest leading part that exists, the rest kept as written. Neither
+/// `std::fs::canonicalize` (it needs the whole path to exist) nor a crate we found resolves part of a path, so this
+/// walks the ancestors to the first that canonicalizes (D-003).
+fn store_key(path: &Path) -> PathBuf {
+    for ancestor in path.ancestors() {
+        if let Ok(real) = std::fs::canonicalize(ancestor) {
+            let rest = path.strip_prefix(ancestor).unwrap_or(Path::new(""));
+            return real.join(rest).clean();
+        }
+    }
+    path.to_path_buf()
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Refusal::EmptyStoreFlag => write!(f, "--store needs a path"),
+            Refusal::BadNow(e) => write!(f, "{e}"),
+            Refusal::NoHome => write!(
+                f,
+                "no home directory, so no default store (~/{DEFAULT_STORE}): pass --store (or set {STORE_VAR}) to \
+                 the store you mean"
+            ),
+            Refusal::RealStoreGuard { verb, store } => write!(
+                f,
+                "refusing `{verb}` on the default store {}: the clock is fixed ({NOW_VAR} is set) — pass --store (or \
+                 set {STORE_VAR}) to the store you mean, or unset {NOW_VAR} for the real one",
+                store.display()
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env(store_var: Option<&str>, home: Option<&str>) -> Environment {
+        Environment {
+            store_var: store_var.map(OsString::from),
+            now_var: None,
+            home: home.map(PathBuf::from),
+            cwd: PathBuf::from("/work/dir"),
+        }
+    }
+
+    #[test]
+    fn absolute_reads_dots_and_slashes_lexically() {
+        let cwd = Path::new("/work/dir");
+        assert_eq!(absolute(Path::new("store"), cwd), Path::new("/work/dir/store"));
+        assert_eq!(absolute(Path::new("../store/"), cwd), Path::new("/work/store"));
+        assert_eq!(absolute(Path::new("/a//b/./c/"), cwd), Path::new("/a/b/c"));
+        assert_eq!(absolute(Path::new("/../../a"), cwd), Path::new("/a"));
+    }
+
+    #[test]
+    fn the_tilde_is_the_home_directory() {
+        let home = Some(Path::new("/home/me"));
+        assert_eq!(expand_user(Path::new("~"), home), Path::new("/home/me"));
+        assert_eq!(expand_user(Path::new("~/s"), home), Path::new("/home/me/s"));
+        assert_eq!(expand_user(Path::new("a/~"), home), Path::new("a/~"));
+        assert_eq!(expand_user(Path::new("~other/s"), home), Path::new("~other/s"));
+        assert_eq!(expand_user(Path::new("~/s"), None), Path::new("~/s"));
+    }
+
+    #[test]
+    fn the_flag_wins_then_the_variable_then_the_default() {
+        let e = env(Some("/var/store"), Some("/home/me"));
+        let flag = Some(PathBuf::from("/flag/store"));
+        assert_eq!(choose_store(flag, &e).ok(), Some(Store { path: PathBuf::from("/flag/store"), is_default: false }));
+        assert_eq!(choose_store(None, &e).ok(), Some(Store { path: PathBuf::from("/var/store"), is_default: false }));
+        let e = env(None, Some("/home/me"));
+        assert_eq!(
+            choose_store(None, &e).ok(),
+            Some(Store { path: PathBuf::from("/home/me/pinax"), is_default: true })
+        );
+    }
+
+    #[test]
+    fn the_default_path_is_the_default_store_however_it_is_named() {
+        let e = env(Some("/home/me/./pinax/"), Some("/home/me"));
+        assert!(choose_store(None, &e).is_ok_and(|s| s.is_default));
+        let e = env(Some("/home/other/pinax"), Some("/home/me"));
+        assert!(choose_store(Some(PathBuf::from("/home/me/pinax")), &e).is_ok_and(|s| s.is_default));
+    }
+
+    #[test]
+    fn no_store_and_no_home_is_refused() {
+        assert!(matches!(choose_store(None, &env(None, None)), Err(Refusal::NoHome)));
+        assert!(choose_store(None, &env(Some("/s"), None)).is_ok_and(|s| !s.is_default));
+    }
+
+    #[test]
+    fn a_blank_flag_is_refused() {
+        let e = env(None, Some("/home/me"));
+        for raw in ["", " ", "\t"] {
+            assert!(matches!(store_flag(OsStr::new(raw), &e), Err(Refusal::EmptyStoreFlag)), "{raw:?}");
+        }
+        assert_eq!(store_flag(OsStr::new("~/s"), &e).ok(), Some(PathBuf::from("/home/me/s")));
+        assert_eq!(store_flag(OsStr::new("rel"), &e).ok(), Some(PathBuf::from("/work/dir/rel")));
+    }
+}

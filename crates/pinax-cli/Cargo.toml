@@ -12,6 +12,13 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+path-clean.workspace = true
+pinax-clock = { path = "../pinax-clock" }
+pinax-kernel = { path = "../pinax-kernel" }
+shellexpand.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
 
 [lints]
 workspace = true

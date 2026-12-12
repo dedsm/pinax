@@ -48,9 +48,25 @@
         };
       });
 
-      checks = forAll (pkgs: {
-        package = self.packages.${pkgs.stdenv.hostPlatform.system}.pinax;
-      });
+      checks = forAll (
+        pkgs:
+        let
+          pinax = self.packages.${pkgs.stdenv.hostPlatform.system}.pinax;
+        in
+        {
+          package = pinax;
+          # The packaged binary runs: `pinax today` on the fixed clock, with --store in the build directory (the
+          # real-store guard refuses the default store under PINAX_NOW).
+          runs = pkgs.runCommand "pinax-runs" { nativeBuildInputs = [ pinax ]; } ''
+            today=$(PINAX_NOW=2030-01-02 TZ=UTC pinax --store "$PWD/store" today)
+            if [ "$today" != 2030-01-02 ]; then
+              echo "pinax today printed '$today', not 2030-01-02" >&2
+              exit 1
+            fi
+            touch "$out"
+          '';
+        }
+      );
 
       formatter = forAll (pkgs: pkgs.nixfmt);
     };

@@ -55,7 +55,7 @@ Ports (brain.py lines): 365–389, 9361–9366, 15094–15156, 15639–15656.
 Brain tests to cover: test_fast_clock (the binary's cases), test_fast_store_flag, test_fast_harness (support parts).
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E01
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/clock.rs && scripts/dev test tests/tests/store_flag.rs && scripts/dev check`
