@@ -493,7 +493,9 @@ const treeHash = (r) => {
   const m = r && r.verdict === 'done' && r.exit === 0 ? r.output.match(/\b[0-9a-f]{64}\b/) : null
   return m ? m[0] : null
 }
-const same = (a, b) => !!a && !!b && JSON.stringify(a.hashes) === JSON.stringify(b.hashes)
+// The same files with the same hashes, in whatever order the agent listed them.
+const keyed = (r) => JSON.stringify(r.hashes.map((h) => `${norm(h.path)}\0${h.hash}`).sort())
+const same = (a, b) => !!a && !!b && keyed(a) === keyed(b)
 // A run that was hung or timed out failed, but never on an assertion: it is not red.
 const isRed = (runs) => !!runs && runs.every((r) => r.verdict === 'done' && r.exit !== 0 && !TIMED_OUT.includes(r.exit) && !NOT_RED.test(r.output))
 
