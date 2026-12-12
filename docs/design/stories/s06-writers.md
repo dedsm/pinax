@@ -23,6 +23,8 @@ Ports (brain.py lines): 3905–4467 (minus shape branches).
 
 Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), test_fast_dates (event prefix), test_fast_horizon (new goal), new cases in test_slow_encryption.
 
+Edge: about 1,260 lines.
+
 - **Size**: M
 - **Status**: open
 - **Depends on**: E11
@@ -35,6 +37,7 @@ Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), t
     - `crates/pinax-pages/src/skeleton.rs`
     - `crates/pinax-pages/src/new.rs`
     - `crates/pinax-pages/src/shapes.rs`
+    - `crates/pinax-cli/src/args.rs` — `new KIND [SLUG]` and its flags
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/new.rs`
@@ -58,6 +61,7 @@ Brain tests to cover: test_fast_fields (set/unset/tag), test_fast_plan (set/unse
     - `crates/pinax-pages/src/set.rs`
     - `crates/pinax-pages/src/done.rs`
     - `crates/pinax-pages/src/tag.rs`
+    - `crates/pinax-cli/src/args.rs` — `set`, `unset`, `done`, `tag`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/set.rs`

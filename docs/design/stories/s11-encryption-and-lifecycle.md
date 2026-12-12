@@ -6,9 +6,9 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E22) unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + update-index --refresh), --lock (refused with cachetextconv), --repoint, --deep (gate deep findings), --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
+- **AC1** `test`: (E22, E23) unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + update-index --refresh), --lock (refused with cachetextconv), --repoint, --deep (gate deep findings), --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
 - **AC2** `test`: (E23) gpg colon-listing parsing in one place. Recipient key resolution. `--verify-key` (the key opens the store key).
-- **AC3** `test`: (E24) embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. `pinax clone URL [DIR] [--key-file F]`.
+- **AC3** `test`: (E24, E44) embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. `pinax clone URL [DIR] [--key-file F]`.
 
 ## Reference
 
@@ -16,19 +16,19 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ## Epics
 
-### E22: Encryption II: git-crypt adapter, encrypt --unlock|--lock|--repoint|--deep, auto-unlock
+### E22: Encryption II: git-crypt adapter, unlock, --key-file, auto-unlock
 
-unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + update-index --refresh), --lock (refused with cachetextconv), --repoint, --deep (gate deep findings), --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
+unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s with std File::lock/try_lock; every command waits for an unlock in progress), re-smudge through the git adapter, --key-file, auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY). --lock, --repoint and --deep move to E23; procedures to E44.
 
-Ports (brain.py lines): 12918–13170, 13171–13358, 14262–14296.
+Ports (brain.py lines): 12918–13019 (re-smudge), 13071–13170 (the unlock lock), 13171–13248 (unlock), 14262–14296 (auto-unlock).
 
-Brain tests to cover: test_slow_encryption, test_fast_encryption (unlock), test_slow_procedures (conflict procedure from the shipped encryption.md).
+Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unlock, re-smudge, --key-file, auto-unlock).
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: E21
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/encrypt.rs && scripts/dev test tests/tests/auto_unlock.rs && scripts/dev test tests/tests/procedures.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/unlock.rs && scripts/dev test tests/tests/auto_unlock.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-gitcrypt/Cargo.toml`
@@ -37,49 +37,60 @@ Brain tests to cover: test_slow_encryption, test_fast_encryption (unlock), test_
     - `crates/pinax-encryption/src/lib.rs`
     - `crates/pinax-encryption/src/ports.rs`
     - `crates/pinax-encryption/src/unlock.rs`
-    - `crates/pinax-encryption/src/lock.rs`
-    - `crates/pinax-encryption/src/repoint.rs`
-    - `crates/pinax-encryption/src/filters.rs`
     - `crates/pinax-encryption/src/auto_unlock.rs`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/classes.rs`
+    - `crates/pinax-git/src/lib.rs`
+    - `crates/pinax-git/src/repo.rs` — update-index --refresh for re-smudge
+    - `crates/pinax-cli/Cargo.toml` — pinax-gitcrypt
+    - `crates/pinax-cli/src/args.rs` — `--unlock`, `--key-file`
+    - `crates/pinax-cli/src/root.rs` — waiting on an unlock in progress; auto-unlock by class
     - `crates/pinax-cli/src/cmd/encrypt.rs`
-    - `tests/src/crypt.rs`
-    - `tests/tests/encrypt.rs`
+    - `tests/src/crypt.rs` — a passphrase-less GnuPG key; a locked clone
+    - `tests/tests/unlock.rs`
     - `tests/tests/auto_unlock.rs`
-    - `tests/tests/procedures.rs`
 
-### E23: Encryption III: gpg adapter, encrypt --verify-key
+### E23: Encryption III: --lock, --repoint, --deep, gpg adapter, --verify-key
 
-gpg colon-listing parsing in one place. Recipient key resolution. `--verify-key` (the key opens the store key).
+--lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), --deep (gate deep findings), gpg colon listings parsed in one place, recipient resolution, --verify-key.
 
-Ports (brain.py lines): 12790–12807, recipient/verify parts of 12918–13170.
+The gpg colon parser is our own (no maintained crate; gpgme binds C), with a comment saying why (D-003).
 
-Brain tests to cover: test_fast_encryption (key resolution), verify-key cases of test_slow_encryption.
+Ports (brain.py lines): 12790–12807, 13020–13070 (key sample, recipient key), 13249–13258 (deep), 13289–13338 (lock, verify-key, repoint).
+
+Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryption (lock, repoint, deep, verify-key).
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: E22
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/verify_key.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/encrypt.rs && scripts/dev test tests/tests/verify_key.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-gpg/Cargo.toml`
     - `crates/pinax-gpg/src/lib.rs`
     - `crates/pinax-gpg/src/colons.rs`
     - `crates/pinax-encryption/src/lib.rs`
+    - `crates/pinax-encryption/src/ports.rs`
+    - `crates/pinax-encryption/src/lock.rs`
+    - `crates/pinax-encryption/src/repoint.rs`
+    - `crates/pinax-encryption/src/filters.rs`
     - `crates/pinax-encryption/src/keys.rs`
+    - `crates/pinax-gitcrypt/src/cli.rs`
+    - `crates/pinax-cli/Cargo.toml` — pinax-gpg
+    - `crates/pinax-cli/src/args.rs` — `--lock`, `--repoint`, `--deep`, `--verify-key`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/encrypt.rs`
+    - `tests/tests/encrypt.rs`
     - `tests/tests/verify_key.rs`
 
-### E24: Lifecycle II: manual and templates, init, clone
+### E24: Lifecycle II: the manual and init
 
-embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. `pinax clone URL [DIR] [--key-file F]`.
+embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. (`pinax clone` is E44.)
 
-Ports (brain.py lines): 12732–12917, 13785–13830 (manual constants), templates/.
+Config's registry implements ManualTable for the config keys; lifecycle builds the field and status tables itself from pages' schema (it reads kernel::manual_table and pages::schema), and the root only registers the contributors. The templates are embedded with `include_dir` (or `include_str!`) (D-003).
 
-Brain tests to cover: test_fast_manual, test_fast_docs (manual part), test_fast_placeholders, init/clone cases of test_slow_encryption and test_slow_hooks.
+Ports (brain.py lines): 12732–12898, 13785–13830 (manual constants), templates/.
+
+Brain tests to cover: test_fast_manual, test_fast_docs (manual part), test_fast_placeholders, init cases of test_slow_encryption and test_slow_hooks.
 
 Also: docs: crates/pinax-lifecycle/templates/**
 
@@ -87,22 +98,53 @@ Also: docs: crates/pinax-lifecycle/templates/**
 - **Status**: open
 - **Depends on**: E23, E21
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/init.rs && scripts/dev test tests/tests/clone.rs && scripts/dev test tests/tests/manual.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/init.rs && scripts/dev test tests/tests/manual.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
+    - `Cargo.toml` — include_dir
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/manual_table.rs`
+    - `crates/pinax-config/src/registry.rs` — config-keys ManualTable
+    - `crates/pinax-lifecycle/Cargo.toml` — pinax-config, pinax-pages, pinax-encryption, pinax-commits, include_dir
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/ports.rs`
     - `crates/pinax-lifecycle/src/manual.rs`
     - `crates/pinax-lifecycle/src/init.rs`
-    - `crates/pinax-lifecycle/src/clone.rs`
+    - `crates/pinax-lifecycle/templates/**` — store manual and scaffold (docs)
+    - `crates/pinax-encryption/src/ports.rs` — GitCrypt init and add-gpg-user
+    - `crates/pinax-gitcrypt/src/cli.rs`
+    - `crates/pinax-git/Cargo.toml` — pinax-lifecycle (RepoSetup)
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/setup.rs`
+    - `crates/pinax-cli/src/args.rs` — `init [DIR] [--gpg-key K|--no-gpg]`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/init.rs`
-    - `crates/pinax-cli/src/cmd/clone.rs`
+    - `tests/src/store.rs` — an initialised store
     - `tests/tests/init.rs`
-    - `tests/tests/clone.rs`
     - `tests/tests/manual.rs`
 
+### E44: Lifecycle III: clone and the shipped procedures
+
+`pinax clone URL [DIR] [--key-file F]`. The procedures the shipped manual describes (encryption.md's conflict procedure), run against the templates E24 ships.
+
+Ports (brain.py lines): 12899–12917.
+
+Brain tests to cover: clone cases of test_slow_encryption and test_slow_hooks, test_slow_procedures.
+
+- **Size**: S
+- **Status**: open
+- **Depends on**: E24
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/clone.rs && scripts/dev test tests/tests/procedures.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-lifecycle/src/lib.rs`
+    - `crates/pinax-lifecycle/src/clone.rs`
+    - `crates/pinax-lifecycle/src/ports.rs`
+    - `crates/pinax-git/src/setup.rs`
+    - `crates/pinax-cli/src/args.rs` — `clone URL [DIR] [--key-file F]`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/mod.rs`
+    - `crates/pinax-cli/src/cmd/clone.rs`
+    - `tests/tests/clone.rs`
+    - `tests/tests/procedures.rs`

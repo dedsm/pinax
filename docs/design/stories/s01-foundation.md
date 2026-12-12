@@ -7,7 +7,7 @@ The pinax binary runs with a controllable clock and picks its store; the archite
 ## Acceptance criteria
 
 - **AC1** `test`: (E01, E38) `pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). FixedClock from PINAX_NOW (date-only = 12:00 local; an offset is converted to local time; `pinax: clock overridden` on stderr). Real-store guard (fixed clock + default store path → RealStoreGuard). Usage errors exit 2. `scripts/dev test|check`. Nix package and flake checks. The tests crate with a minimal support library.
-- **AC2** `test`: (E02) tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (Cargo deps equal `reads`), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test; and a passing tree.
+- **AC2** `test`: (E02) tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (a crate's Pinax deps are among its `reads`, and equal them once every declared crate exists: D-004), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test, unused-read-while-building (passes with a note), unused-read-at-parity (fails); and a passing tree.
 - **AC3** `test`: (E03) `pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping.
 
 ## Reference
@@ -80,13 +80,21 @@ Brain tests to cover: test_fast_clock (the binary's cases), test_fast_store_flag
 
 ### E02: Architecture enforcement
 
-tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (Cargo deps equal `reads`), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test; and a passing tree.
+tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (a crate's Pinax deps are among its `reads`, and equal them once every declared crate exists: D-004), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test, unused-read-while-building (passes with a note), unused-read-at-parity (fails); and a passing tree.
+
+A2 (D-004): while a context that declares a `crate` has no crate directory yet, a crate's dependencies on Pinax crates are among the crates of its `reads` (nothing more), and each declared read it does not use is printed as a note; once every declared crate exists, they equal its `reads` (nothing more, nothing less) and an unused read fails. Contexts with no `crate` key (tooling, acceptance, docs) never hold the switch back. Fixtures prove both modes: `unused-read-while-building` (a declared crate missing: passes with a note) and `unused-read-at-parity` (every declared crate present: fails).
+
+clippy.toml is generated for each non-adapter context crate and for the tests crate; tooling crates (xtask, tools/*) get none. Bans follow `uses` and name specific paths (std::process::Command, never ExitCode). The tests crate keeps std::fs, std::process and std::env (the harness spawns processes and writes temp dirs) and is banned only std::thread::sleep and the real clock. cli keeps std::env.
+
+scripts/dev builds archcheck with pinax-cli and exports PINAX_ARCHCHECK for tests/tests/archcheck.rs.
+
+Established libraries (D-003): `cargo_metadata` for A2, `globset` for A1, `toml` + serde for the declaration and `syn` for A3. The bans stay clippy `disallowed-*`.
 
 Ports (brain.py lines): — (new).
 
 Brain tests to cover: test_fast_suite_rules (no sleeps in tests, as a clippy ban); otherwise new (replaces brain's suite-rule scans with architecture rules).
 
-Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-public-surface,domain-depends-on-adapter,io-outside-an-adapter,code-outside-every-context,sleep-in-a-test}/**
+Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-public-surface,domain-depends-on-adapter,io-outside-an-adapter,code-outside-every-context,sleep-in-a-test,unused-read-while-building,unused-read-at-parity}/**
 
 - **Size**: M
 - **Status**: open
@@ -96,8 +104,11 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
 - **Files**:
     - `Cargo.lock`
     - `docs/design/architecture/architecture.toml`
+    - `docs/design/decisions/d-004-reads-arrive-with-their-crates.md` — A2 as a subset rule
     - `Cargo.toml`
     - `scripts/dev`
+    - `scripts/check.d/archcheck` — runs archcheck (A1–A5, clippy.toml drift) in `scripts/dev check`
+    - `nix/package.nix` — the fileset gains `../tools`
     - `tools/archcheck/Cargo.toml`
     - `tools/archcheck/src/main.rs`
     - `tools/archcheck/src/declaration.rs`
@@ -114,7 +125,7 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
 
 ### E03: Store files, typed refusals, version
 
-`pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping.
+`pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping. The in-memory store lives in store.rs behind `testing`.
 
 Ports (brain.py lines): 3345–3420 (worktree read), 3421–3436 (read path), 7433–7466.
 
@@ -130,7 +141,6 @@ Brain tests to cover: test_fast_encryption (locked-read cases), version cases of
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/relpath.rs`
     - `crates/pinax-kernel/src/store.rs`
-    - `crates/pinax-kernel/src/memory_store.rs`
     - `crates/pinax-kernel/src/refusal.rs`
     - `crates/pinax-fs/Cargo.toml`
     - `crates/pinax-fs/src/lib.rs`
@@ -139,6 +149,8 @@ Brain tests to cover: test_fast_encryption (locked-read cases), version cases of
     - `crates/pinax-lifecycle/clippy.toml`
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/version.rs`
+    - `crates/pinax-cli/Cargo.toml` — pinax-fs, pinax-lifecycle
+    - `crates/pinax-cli/src/args.rs` — `version`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/main.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`

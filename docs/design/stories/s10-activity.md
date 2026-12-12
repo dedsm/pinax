@@ -7,7 +7,7 @@ Pinax knows when each page last had substantive activity, from git history, with
 ## Acceptance criteria
 
 - **AC1** `test`: (E19) last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: E20.)
-- **AC2** `test`: (E20) rename pairing (similarity ratio ≥ 0.5 with the quick prefilters). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
+- **AC2** `test`: (E20) rename pairing (similarity ratio ≥ 0.5). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
 
 ## Reference
 
@@ -19,13 +19,17 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: E20.)
 
+History comes from git's `-z` output (`log --raw -z`) instead of a port of `_git_unquote` (D-003).
+
 Ports (brain.py lines): 6993–7168, 7605–7926 (minus cache/budget), 11990–12016.
 
 Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-rename parts).
 
+Fallback split: the domain (fold, substance, clock over an in-memory History, crate tests) apart from git history, effective, the command and q --stale (edge, about 1,290 lines).
+
 - **Size**: M
 - **Status**: open
-- **Depends on**: E17, E11
+- **Depends on**: E17, E43
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity.rs && scripts/dev check`
 - **Files**:
@@ -38,17 +42,21 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
     - `crates/pinax-activity/src/substance.rs`
     - `crates/pinax-activity/src/clock.rs`
     - `crates/pinax-activity/src/effective.rs`
+    - `crates/pinax-git/Cargo.toml` — pinax-activity
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/history.rs`
+    - `crates/pinax-cli/Cargo.toml` — pinax-activity
+    - `crates/pinax-cli/src/args.rs` — `activity [--json]`, `q --stale N`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/activity.rs`
     - `crates/pinax-cli/src/cmd/q.rs`
+    - `tests/src/git.rs` — a commit at a given date (GIT_AUTHOR_DATE / GIT_COMMITTER_DATE)
     - `tests/tests/activity.rs`
 
 ### E20: Activity II: renames, cache, budget, activity --warm
 
-rename pairing (similarity ratio ≥ 0.5 with the quick prefilters). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
+rename pairing (similarity ratio ≥ 0.5 by kernel::difflib's ratio (D-003)). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
 
 Ports (brain.py lines): 7169–7347, cache/budget parts of 7605–7860, 11985–11989.
 
@@ -64,8 +72,12 @@ Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_act
     - `crates/pinax-activity/src/renames.rs`
     - `crates/pinax-activity/src/cache.rs`
     - `crates/pinax-activity/src/budget.rs`
+    - `crates/pinax-kernel/src/clock.rs` — elapsed time on the Clock port
+    - `crates/pinax-clock/src/system.rs`
+    - `crates/pinax-clock/src/fixed.rs`
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/activity_cache.rs`
+    - `crates/pinax-cli/src/args.rs` — `activity --warm`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/activity.rs`
     - `tests/tests/activity_renames.rs`

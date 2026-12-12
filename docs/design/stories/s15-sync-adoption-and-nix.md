@@ -24,16 +24,23 @@ Ports (brain.py lines): 13763–14156 (minus adoption).
 
 Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_slow_config / test_slow_gate_clock.
 
+Edge: about 1,250 lines.
+
 - **Size**: M
 - **Status**: open
 - **Depends on**: E24, E34, E30
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/sync.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
+    - `crates/pinax-lifecycle/Cargo.toml` — pinax-capture, pinax-links
     - `crates/pinax-lifecycle/src/lib.rs`
+    - `crates/pinax-lifecycle/src/ports.rs`
     - `crates/pinax-lifecycle/src/sync_plan.rs`
     - `crates/pinax-lifecycle/src/sync_apply.rs`
     - `crates/pinax-lifecycle/src/migrations.rs`
+    - `crates/pinax-git/src/setup.rs` — untrack ignored files
+    - `crates/pinax-cli/src/args.rs` — `sync [--dry-run]`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/sync.rs`
@@ -52,6 +59,8 @@ Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_
 - Refuses brain stores below v22 ("run brain sync first"), plain stores, and dirty trees.
 - History stays readable: brain mechanical commits stay mechanical, and brain-gate messages stay generated.
 
+The harness builds the brain-v22 repository (git, git-crypt, brain-form commits) from the fixture files; a fixture cannot hold a .git directory.
+
 Ports (brain.py lines): 13763–14156 (structure of a sync), every renamed constant in the glossary table.
 
 Brain tests to cover: test_slow_sync (migration pattern), test_slow_activity (history with brain messages), test_slow_crypt_gate (released blobs).
@@ -60,13 +69,19 @@ Also: fixtures: tests/fixtures/stores/brain-v22/**
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E35
+- **Depends on**: E35, E46
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/adopt.rs && scripts/dev check`
 - **Files**:
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/adopt.rs`
     - `crates/pinax-lifecycle/src/legacy.rs`
+    - `crates/pinax-lifecycle/src/sync_plan.rs`
+    - `crates/pinax-lifecycle/src/sync_apply.rs`
+    - `crates/pinax-lifecycle/src/version.rs` — reads .brain-version
+    - `crates/pinax-kernel/src/message.rs` — the adopt subject
+    - `docs/design/architecture/glossary.md` — the new mechanical subject (rule 7)
+    - `crates/pinax-workspaces/src/hook.rs` — the enclosing store accepts .brain-version (notes §1.11)
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/sync.rs`
     - `tests/src/store.rs`
@@ -85,25 +100,28 @@ what brain.nix plus agent-harness/default.nix do:
 - No herdr mod.
 - `scripts/dev check --nix` runs `nix flake check` (module eval test + hook-script tests + package checks).
 
+package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths E06 reads. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks.
+
 Ports (brain.py lines): brain.nix (462 lines), agent-harness/default.nix (brain parts).
 
 Brain tests to cover: brain.nix hookTests and notifyTests.
 
-Also: docs: skills/pinax/SKILL.md
-
 - **Size**: M
 - **Status**: open
-- **Depends on**: E35, E29, E30
+- **Depends on**: E35, E29, E46
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`
 - **Files**:
     - `flake.nix`
+    - `flake.lock` — home-manager input for the module eval test
     - `nix/package.nix`
     - `nix/git-crypt.nix`
     - `nix/git-crypt-short-files.patch`
     - `nix/hm-module.nix`
     - `nix/session-hooks.nix`
     - `nix/notifier.nix`
+    - `nix/antigravity.nix` — plugin.json and hooks.json via builtins.toJSON
     - `nix/checks.nix`
+    - `skills/pinax/SKILL.md` — it lives under skills/, not docs/
     - `scripts/dev`
 

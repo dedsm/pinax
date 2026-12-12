@@ -34,6 +34,7 @@ Brain tests to cover: test_fast_fields (mv), test_fast_plan (mv), mv cases of te
     - `crates/pinax-links/src/hooks.rs`
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/event.rs`
+    - `crates/pinax-cli/src/args.rs` — `mv P DEST [--event] [--parent P]`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/mv.rs`

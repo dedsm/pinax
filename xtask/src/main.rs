@@ -167,10 +167,11 @@ fn blockers(epic: &Epic, done: &HashMap<&str, bool>) -> Vec<String> {
     why
 }
 
-/// Fixtures (anything under a fixtures/ directory) and docs (anything under docs/) count toward no size.
+/// Fixtures (anything under a fixtures/ directory), docs (anything under docs/) and `Cargo.lock` (cargo writes it)
+/// count toward no size.
 fn counts(entry: &str) -> bool {
     let path = entry.split_whitespace().next().unwrap_or("");
-    !(path.starts_with("docs/") || path.contains("/fixtures/") || path.starts_with("fixtures/"))
+    !(path == "Cargo.lock" || path.starts_with("docs/") || path.contains("/fixtures/") || path.starts_with("fixtures/"))
 }
 
 fn load_all() -> Result<Vec<Story>> {
@@ -250,12 +251,22 @@ fn parse(path: &Path) -> Result<Story> {
                         "Open decisions" => epic.open_decisions = value,
                         "Done when" => epic.done_when = value,
                         "Files" => {
+                            // An entry is `path` — what changes: the path is its code span, and the words after it
+                            // (on this line or the next) are for people, never part of the path.
+                            let mut spanned = false;
                             while let Some(next) = lines.peek() {
                                 let t = next.trim_start();
                                 if next.starts_with("    ") && t.starts_with("- ") {
-                                    epic.files.push(t[2..].replace('`', "").trim().to_string());
+                                    let item = &t[2..];
+                                    let span = item.strip_prefix('`').and_then(|r| r.split_once('`')).map(|(p, _)| p);
+                                    spanned = span.is_some();
+                                    epic.files.push(span.unwrap_or(item).trim().to_string());
                                     lines.next();
                                 } else if next.starts_with("        ") {
+                                    if spanned {
+                                        lines.next();
+                                        continue;
+                                    }
                                     if let Some(last) = epic.files.last_mut() {
                                         last.push(' ');
                                         last.push_str(t);

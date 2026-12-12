@@ -8,7 +8,7 @@ Every commit goes through the gate on the staged tree, `pinax commit` commits ex
 
 - **AC1** `test`: (E16) `pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
 - **AC2** `test`: (E17) `pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
-- **AC3** `test`: (E18) G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Deep findings (used by E22). Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
+- **AC3** `test`: (E18) G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Deep findings (used by E23). Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
 - **AC4** `test`: (E21) `pinax hooks --install|--check` (shim text, core.hooksPath problems, brain shims replaced). `pinax hook pre-commit` (silent staged reindex, then check --staged), `commit-msg`, `pre-push`, `post-commit` (push per PINAX_AUTOPUSH / PINAX_HOOK_PUSH=defer; on rejection pull --rebase; abort on conflict; warm per hooks.warm). PINAX_DIR from show-toplevel. Remote port: push, rebase, abort, fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at.
 
 ## Reference
@@ -21,9 +21,13 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
 
+The FixedClockCommit refusal (unless `pinax.fixedClockCommits=true`) for check --staged, at the verb, before the git adapter's own refusal (E06) is reached. Paths come from git's `-z` output (`diff --cached -z`) instead of a port of `_git_unquote` (D-003).
+
 Ports (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches), 3437–3454.
 
 Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_gate_clock (refusal), test_slow_config (staged config).
+
+Edge: about 1,220 lines.
 
 - **Size**: M
 - **Status**: open
@@ -31,16 +35,21 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check_staged.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
+    - `docs/design/architecture/glossary.md` — the test seam names the verbs the fixed clock refuses
     - `crates/pinax-gate/src/lib.rs`
     - `crates/pinax-gate/src/ports.rs`
     - `crates/pinax-gate/src/staged.rs`
     - `crates/pinax-gate/src/raw_rule.rs`
+    - `crates/pinax-git/Cargo.toml` — pinax-gate (git implements StagedTree)
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/snapshot.rs`
     - `crates/pinax-git/src/staged.rs`
     - `crates/pinax-git/src/diff.rs`
+    - `crates/pinax-cli/src/args.rs` — `check --staged`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/check.rs`
+    - `tests/src/git.rs` — a store that opts in to fixed-clock commits
     - `tests/tests/check_staged.rs`
 
 ### E17: Commits I: write-set, staging, message language, commit, reindex --staged
@@ -59,7 +68,7 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-kernel/src/lib.rs`
-    - `crates/pinax-kernel/src/message.rs`
+    - `crates/pinax-kernel/src/message.rs` — completes the message enum begun in E15
     - `crates/pinax-commits/Cargo.toml`
     - `crates/pinax-commits/clippy.toml`
     - `crates/pinax-commits/src/lib.rs`
@@ -67,22 +76,28 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
     - `crates/pinax-commits/src/writeset.rs`
     - `crates/pinax-commits/src/commit.rs`
     - `crates/pinax-commits/src/reindex_staged.rs`
+    - `crates/pinax-git/Cargo.toml` — pinax-commits (git implements Index)
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/index.rs`
+    - `crates/pinax-cli/Cargo.toml` — pinax-commits
+    - `crates/pinax-cli/src/args.rs` — `commit -m MSG [--log E] [paths] [--paths-from-stdin]`, `reindex --staged`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/commit.rs`
     - `crates/pinax-cli/src/cmd/reindex.rs`
+    - `tests/src/git.rs` — the opted-in store from E16, with staged foreign paths
     - `tests/tests/commit.rs`
     - `tests/tests/commit_messages.rs`
 
 ### E18: Gate III: encryption and push rules, check --commit-msg, check --pre-push
 
-G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Deep findings (used by E22). Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
+G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Deep findings (used by E23). Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
 
 Ports (brain.py lines): 2725–3106.
 
 Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_fast_gate (G7), gate cases of test_slow_encryption.
+
+Edge: about 1,240 lines.
 
 - **Size**: M
 - **Status**: open
@@ -98,6 +113,8 @@ Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_f
     - `crates/pinax-gate/src/deep.rs`
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/objects.rs`
+    - `crates/pinax-cli/src/args.rs` — `--commit-msg F`, `--pre-push`
+    - `crates/pinax-cli/src/root.rs` — PushRange and History wiring
     - `crates/pinax-cli/src/cmd/check.rs`
     - `tests/src/crypt.rs`
     - `tests/tests/encryption_rules.rs`
@@ -110,6 +127,8 @@ Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_f
 Ports (brain.py lines): 12417–12731, 8485–8513, 9534–9572 (remote state).
 
 Brain tests to cover: test_fast_hooks, test_slow_hooks.
+
+Fallback split: post-commit and the Remote port (post_commit.rs, remote.rs, git remote.rs, hook_post_commit.rs) into their own epic (edge, about 1,370 lines).
 
 - **Size**: M
 - **Status**: open
@@ -125,10 +144,12 @@ Brain tests to cover: test_fast_hooks, test_slow_hooks.
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/hooks_dir.rs`
     - `crates/pinax-git/src/remote.rs`
+    - `crates/pinax-cli/src/args.rs` — `hooks`, `hook NAME`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/hooks.rs`
     - `crates/pinax-cli/src/cmd/hook.rs`
+    - `tests/src/git.rs` — a bare remote for push, rebase and conflict cases
     - `tests/tests/hooks.rs`
     - `tests/tests/hook_post_commit.rs`
 
