@@ -93,7 +93,9 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 - `scripts/dev check [--nix]`: formatting, clippy with warnings denied, every test, and `scripts/check.d/*`; `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
 - `scripts/dev story <story | next> [--epic <id>]`: the next ready epic, as JSON.
 - `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox. Never run a bare
-  `cargo`: an agent's shell has no dev shell, and `scripts/dev` enters it.
+  `cargo`: it runs outside the sandbox. An agent's shell may have the dev shell's tools on its PATH (a
+  checkout can pin direnv's PATH in its ignored `.claude/settings.local.json`) or none; `scripts/dev` enters the dev
+  shell and the sandbox either way.
 
 `test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
 network, no agents, no display. Crates are fetched before the sandbox starts. A test that needs the network is wrong.
