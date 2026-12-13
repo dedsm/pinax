@@ -151,7 +151,17 @@ pub fn retired(name: &str) -> Option<&'static RetiredKey> {
 /// The names one level below `prefix` (every top-level name for an empty one), sorted: `limits` → `active`,
 /// `focus`, `tracking`. A retired key's names are among them, so a file that holds one is not told it is unknown.
 pub fn children(prefix: &str) -> Vec<&'static str> {
-    let names = REGISTRY.iter().map(|k| k.key).chain(RETIRED.iter().map(|k| k.key));
+    below(prefix, REGISTRY.iter().map(|k| k.key).chain(RETIRED.iter().map(|k| k.key)))
+}
+
+/// The names one level below `prefix` that lead to a key in force, sorted: the near-miss suggestions, which never
+/// point at a retired key.
+pub fn live_children(prefix: &str) -> Vec<&'static str> {
+    below(prefix, REGISTRY.iter().map(|k| k.key))
+}
+
+/// The names one level below `prefix` among `names`, sorted and once each.
+fn below(prefix: &str, names: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
     let mut names: Vec<&'static str> = names
         .filter_map(|name| {
             let rest = if prefix.is_empty() { Some(name) } else { name.strip_prefix(prefix)?.strip_prefix('.') };
@@ -517,6 +527,8 @@ mod tests {
         assert!(top.windows(2).all(|w| w[0] < w[1]), "{top:?}");
         assert!(top.contains(&"limits") && top.contains(&"session") && top.contains(&"ui"));
         assert_eq!(children("ui"), ["hide", "order", "show"]);
+        assert!(!live_children("").contains(&"ui") && live_children("ui").is_empty());
+        assert_eq!(live_children("limits"), children("limits"));
         assert!(children("limit").is_empty());
     }
 

@@ -142,7 +142,7 @@ pub(crate) fn flatten<'t>(
     for (name, value) in table {
         let path = if prefix.is_empty() { name.clone() } else { format!("{prefix}.{name}") };
         if !children.contains(&name.as_str()) {
-            let suggestion = difflib::close_matches(name, &children, 1, NEAR_MISS)
+            let suggestion = difflib::close_matches(name, &registry::live_children(prefix), 1, NEAR_MISS)
                 .first()
                 .map(|near| if prefix.is_empty() { (*near).to_owned() } else { format!("{prefix}.{near}") });
             errors.push(place.error(Problem::Unknown { path, table: value.is_table(), suggestion }));
@@ -619,6 +619,8 @@ mod tests {
         );
         assert_eq!(found.values.keys().copied().collect::<Vec<_>>(), ["quiet.focus"]);
         assert_eq!(errors("[ui]\nbogus = 1\n"), ["pinax.toml: ui.bogus: unknown key"]);
+        assert_eq!(errors("[ui]\nordr = []\n"), ["pinax.toml: ui.ordr: unknown key"]);
+        assert_eq!(errors("[uii]\nx = 1\n"), ["pinax.toml: uii: unknown table"]);
     }
 
     #[test]
