@@ -1,0 +1,16 @@
+[package]
+name = "pinax-lifecycle"
+description = "Pinax's store lifecycle: the store format version and the store's stamp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-kernel = { path = "../pinax-kernel" }
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true

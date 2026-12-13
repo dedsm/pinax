@@ -139,7 +139,7 @@ Ports (brain.py lines): 3345–3420 (worktree read), 3421–3436 (read path), 74
 Brain tests to cover: test_fast_encryption (locked-read cases), version cases of test_slow_encryption.
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E02
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/version.rs && scripts/dev check`

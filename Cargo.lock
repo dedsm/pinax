@@ -355,6 +355,7 @@ dependencies = [
  "pinax-clock",
  "pinax-fs",
  "pinax-kernel",
+ "pinax-lifecycle",
  "shellexpand",
 ]
 
@@ -372,12 +373,20 @@ name = "pinax-fs"
 version = "0.1.0"
 dependencies = [
  "path-clean",
+ "pinax-kernel",
  "tempfile",
 ]
 
 [[package]]
 name = "pinax-kernel"
 version = "0.1.0"
+
+[[package]]
+name = "pinax-lifecycle"
+version = "0.1.0"
+dependencies = [
+ "pinax-kernel",
+]
 
 [[package]]
 name = "pinax-spec"

@@ -5,7 +5,6 @@
 //! fixed one announced), then the store is settled and the guard applied, all before the verb reads anything.
 
 use std::ffi::{OsStr, OsString};
-use std::fmt;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -13,11 +12,12 @@ use std::process::ExitCode;
 use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
-use pinax_fs::store::store_key;
+use pinax_fs::store::{DiskStore, store_key};
 use pinax_kernel::clock::Clock;
+use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use crate::args::{Cli, Command, Invocation};
-use crate::cmd;
+use crate::cmd::{self, Context};
 
 /// The variable that names the store when `--store` does not.
 const STORE_VAR: &str = "PINAX_DIR";
@@ -41,18 +41,39 @@ struct Environment {
     cwd: PathBuf,
 }
 
-/// Why a run stops before its verb: brain's `die` cases at the root. A local type until the kernel's RefusalCode
-/// (E03) takes them over; every one exits 1.
-#[derive(Debug)]
-enum Refusal {
-    /// `--store` with an empty or blank value.
-    EmptyStoreFlag,
-    /// A PINAX_NOW value outside its grammar.
-    BadNow(NowError),
-    /// No store named and no home directory to find the default one in.
-    NoHome,
-    /// The fixed clock is in force and the store is the default one (RealStoreGuard).
-    RealStoreGuard { verb: String, store: PathBuf },
+// Why a run stops before its verb: brain's `die` cases at the root, each a kernel Refusal with its code.
+
+/// `--store` with an empty or blank value.
+fn empty_store_flag() -> Refusal {
+    Refusal::new(RefusalCode::MissingArgument, "--store needs a path")
+}
+
+/// A PINAX_NOW value outside its grammar.
+fn bad_now(e: NowError) -> Refusal {
+    Refusal::new(RefusalCode::BadValue, e.to_string())
+}
+
+/// No store named and no home directory to find the default one in.
+fn no_home() -> Refusal {
+    Refusal::new(
+        RefusalCode::NoStore,
+        format!(
+            "no home directory, so no default store (~/{DEFAULT_STORE}): pass --store (or set {STORE_VAR}) to the \
+             store you mean"
+        ),
+    )
+}
+
+/// The fixed clock is in force and the store is the default one.
+fn real_store_guard(verb: &str, store: &Path) -> Refusal {
+    Refusal::new(
+        RefusalCode::RealStoreGuard,
+        format!(
+            "refusing `{verb}` on the default store {}: the clock is fixed ({NOW_VAR} is set) — pass --store (or set \
+             {STORE_VAR}) to the store you mean, or unset {NOW_VAR} for the real one",
+            store.display()
+        ),
+    )
 }
 
 /// The clock a run uses.
@@ -74,17 +95,17 @@ struct Store {
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
     match prepare(&cli, &name, &env, &mut io::stderr()) {
-        Ok(clock) => verb(&cli.command, &clock),
+        Ok((clock, store)) => verb(&cli.command, &clock, &store),
         Err(refusal) => {
             eprintln!("pinax: {refusal}");
-            ExitCode::from(1)
+            ExitCode::from(refusal.exit_status())
         }
     }
 }
 
 /// Everything before the verb: the `--store` check and its warning, the clock and its announcement, the store and
 /// the guard. Notes go to `notes` (stderr).
-fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> Result<RunClock, Refusal> {
+fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> Result<(RunClock, Store), Refusal> {
     let flag = match cli.store.as_deref() {
         Some(raw) => {
             let path = store_flag(raw, env)?;
@@ -109,19 +130,21 @@ fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> R
     }
     let store = choose_store(flag, env)?;
     if matches!(clock, RunClock::Fixed(_)) && store.is_default {
-        return Err(Refusal::RealStoreGuard { verb: verb.to_owned(), store: store.path });
+        return Err(real_store_guard(verb, &store.path));
     }
-    Ok(clock)
+    Ok((clock, store))
 }
 
-/// Runs the verb on the chosen clock; a failure to write its output is an internal error (exit 2).
-fn verb(command: &Command, clock: &RunClock) -> ExitCode {
+/// Runs the verb on the chosen clock and store, with its exit status; a failure to write its output is an internal
+/// error (exit 2).
+fn verb(command: &Command, clock: &RunClock, store: &Store) -> ExitCode {
     let clock: &dyn Clock = match clock {
         RunClock::System(c) => c,
         RunClock::Fixed(c) => c,
     };
-    match cmd::run(command, clock, &mut io::stdout().lock()) {
-        Ok(()) => ExitCode::SUCCESS,
+    let files = DiskStore::new(&store.path);
+    match cmd::run(command, &Context { clock, files: &files }, &mut io::stdout().lock()) {
+        Ok(status) => ExitCode::from(status),
         Err(e) => {
             eprintln!("pinax: writing the output: {e}");
             ExitCode::from(2)
@@ -149,7 +172,7 @@ impl Environment {
 /// The store `--store` names: absolute, `~` expanded; an empty or blank value is refused.
 fn store_flag(raw: &OsStr, env: &Environment) -> Result<PathBuf, Refusal> {
     if raw.to_str().is_some_and(|s| s.trim().is_empty()) {
-        return Err(Refusal::EmptyStoreFlag);
+        return Err(empty_store_flag());
     }
     Ok(absolute(&expand_user(Path::new(raw), env.home.as_deref()), &env.cwd))
 }
@@ -161,7 +184,7 @@ fn choose_store(flag: Option<PathBuf>, env: &Environment) -> Result<Store, Refus
         (Some(path), _, _) => path,
         (None, Some(var), _) => absolute(Path::new(var), &env.cwd),
         (None, None, Some(default)) => default.clone(),
-        (None, None, None) => return Err(Refusal::NoHome),
+        (None, None, None) => return Err(no_home()),
     };
     let is_default = default.as_deref().is_some_and(|d| same_path(d, &path));
     Ok(Store { path, is_default })
@@ -172,7 +195,7 @@ fn choose_clock(env: &Environment) -> Result<RunClock, Refusal> {
     let Ok(zone) = LocalZone::from_env();
     match env.now_var.as_deref() {
         None => Ok(RunClock::System(SystemClock::new(zone))),
-        Some(raw) => FixedClock::parse(&raw.to_string_lossy(), &zone).map(RunClock::Fixed).map_err(Refusal::BadNow),
+        Some(raw) => FixedClock::parse(&raw.to_string_lossy(), &zone).map(RunClock::Fixed).map_err(bad_now),
     }
 }
 
@@ -195,26 +218,6 @@ fn absolute(path: &Path, cwd: &Path) -> PathBuf {
 /// system itself.
 fn same_path(a: &Path, b: &Path) -> bool {
     store_key(a).components().eq(store_key(b).components())
-}
-
-impl fmt::Display for Refusal {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Refusal::EmptyStoreFlag => write!(f, "--store needs a path"),
-            Refusal::BadNow(e) => write!(f, "{e}"),
-            Refusal::NoHome => write!(
-                f,
-                "no home directory, so no default store (~/{DEFAULT_STORE}): pass --store (or set {STORE_VAR}) to \
-                 the store you mean"
-            ),
-            Refusal::RealStoreGuard { verb, store } => write!(
-                f,
-                "refusing `{verb}` on the default store {}: the clock is fixed ({NOW_VAR} is set) — pass --store (or \
-                 set {STORE_VAR}) to the store you mean, or unset {NOW_VAR} for the real one",
-                store.display()
-            ),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -272,7 +275,7 @@ mod tests {
 
     #[test]
     fn no_store_and_no_home_is_refused() {
-        assert!(matches!(choose_store(None, &env(None, None)), Err(Refusal::NoHome)));
+        assert!(choose_store(None, &env(None, None)).is_err_and(|r| r.code() == RefusalCode::NoStore));
         assert!(choose_store(None, &env(Some("/s"), None)).is_ok_and(|s| !s.is_default));
     }
 
@@ -280,7 +283,8 @@ mod tests {
     fn a_blank_flag_is_refused() {
         let e = env(None, Some("/home/me"));
         for raw in ["", " ", "\t"] {
-            assert!(matches!(store_flag(OsStr::new(raw), &e), Err(Refusal::EmptyStoreFlag)), "{raw:?}");
+            let refused = store_flag(OsStr::new(raw), &e).map_err(|r| (r.code(), r.to_string()));
+            assert_eq!(refused, Err((RefusalCode::MissingArgument, "--store needs a path".to_owned())), "{raw:?}");
         }
         assert_eq!(store_flag(OsStr::new("~/s"), &e).ok(), Some(PathBuf::from("/home/me/s")));
         assert_eq!(store_flag(OsStr::new("rel"), &e).ok(), Some(PathBuf::from("/work/dir/rel")));

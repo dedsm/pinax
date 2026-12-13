@@ -25,6 +25,8 @@ pub struct Cli {
 pub enum Command {
     /// Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store.
     Today,
+    /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal.
+    Version,
 }
 
 /// A parsed command line, with the verb's name as clap knows it: the one source of a verb's name, for refusals that

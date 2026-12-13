@@ -16,6 +16,7 @@ path-clean.workspace = true
 pinax-clock = { path = "../pinax-clock" }
 pinax-fs = { path = "../pinax-fs" }
 pinax-kernel = { path = "../pinax-kernel" }
+pinax-lifecycle = { path = "../pinax-lifecycle" }
 shellexpand.workspace = true
 
 [dev-dependencies]
