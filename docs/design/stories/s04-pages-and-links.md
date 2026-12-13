@@ -21,6 +21,8 @@ Byte-exact parse and serialise (notes §1.1) as grammar tests: proptest round tr
 
 The frontmatter codec stays our own (brain's byte quirks; serde_yaml would change the bytes), with a comment saying why (D-003).
 
+E07 also refuses a `schema.extra_fields` item that is already a built-in field, which E04 left out because Configuration does not read the field registry: brain's `"<item>" is already a built-in field` (brain.py 905–906, test_fast_config's `extra_fields` cases with `title` and `quiet_days`), reported by `pinax config --check` beside the registry's own errors.
+
 Ports (brain.py lines): 122–389, 1436–1561.
 
 Brain tests to cover: test_fast_fields (codec), test_fast_dates (parsing).
@@ -46,6 +48,8 @@ Brain tests to cover: test_fast_fields (codec), test_fast_dates (parsing).
     - `crates/pinax-pages/src/slug.rs`
     - `crates/pinax-pages/tests/frontmatter.rs`
     - `crates/pinax-pages/tests/fields.rs`
+    - `crates/pinax-cli/src/cmd/config.rs` — the built-in field refusal of `schema.extra_fields`
+    - `tests/tests/config_check.rs`
 
 ### E41: Pages II: discovery, resolution, normalize
 
