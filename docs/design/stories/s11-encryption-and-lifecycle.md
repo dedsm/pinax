@@ -86,7 +86,7 @@ Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryptio
 
 embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. (`pinax clone` is E44.)
 
-Config's registry implements ManualTable for the config keys; lifecycle builds the field and status tables itself from pages' schema (it reads kernel::manual_table and pages::schema), and the root only registers the contributors. The templates are embedded with `include_dir` (or `include_str!`) (D-003).
+Config's registry implements ManualTable for the config keys; lifecycle builds the field and status tables itself from pages' schema (it reads kernel::manual_table and pages::schema), and the root only registers the contributors. The templates are embedded with `include_dir` (or `include_str!`) (D-003). The new store's pinax.toml is `config::scaffold::text()` (E05), the text `config --defaults` prints, never a template kept beside it.
 
 Ports (brain.py lines): 12732–12898, 13785–13830 (manual constants), templates/.
 
@@ -110,7 +110,7 @@ Also: docs: crates/pinax-lifecycle/templates/**
     - `crates/pinax-lifecycle/src/ports.rs`
     - `crates/pinax-lifecycle/src/manual.rs`
     - `crates/pinax-lifecycle/src/init.rs`
-    - `crates/pinax-lifecycle/templates/**` — store manual and scaffold (docs)
+    - `crates/pinax-lifecycle/templates/**` — store manual (docs); no pinax.toml template
     - `crates/pinax-encryption/src/ports.rs` — GitCrypt init and add-gpg-user
     - `crates/pinax-gitcrypt/src/cli.rs`
     - `crates/pinax-git/Cargo.toml` — pinax-lifecycle (RepoSetup)

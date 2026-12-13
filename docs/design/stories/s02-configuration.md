@@ -56,6 +56,8 @@ Fallback split: move the TOML syntax-error positions out (edge, about 1,200 line
 
 layered resolution default < pinax.toml < local.toml `[stores."<abs path>"]` (key resolves symlinks). Local-only and machine keys (incl. new activity.budget_seconds, hooks.warm). Retired keys ui.order/show/hide accepted with a warning. contexts.meetings/workspaces = auto|on|off. `config` (effective values and their source), `config --json`, `config --defaults` (scaffold text rendered from the registry; also the source of the store's pinax.toml). E05 parses and shows contexts.* (auto|on|off); resolving `auto` against a store comes with E30 and E31.
 
+Not in E05: brain's built-in rows (`_builtin_rules`, brain.py:1408–1420: `log.max_lines / log.keep_entries`, `inbox.age_days`, `log.quiet_days`, `digest.age_days / digest.min_size`, `page.oversize_lines`, `now.max_lines / now.stale_days`, `snooze.days`, shape tags, encryption scope), which `config` prints after the keys as `built-in (not configurable)` and its JSON lists under `builtin`. Each is a constant of a context not built yet (Capture, Attention, Workspaces, Pages, Encryption), which Configuration does not read; until they exist, the table has no such rows and `builtin` is `[]`. The rows come to `config` from their owners, through the composition root, once the last of them lands: a follow-up for David to place in a story.
+
 Ports (brain.py lines): 1036–1160, 1358–1435, 11908–11989, 12017–12068 (minus --page).
 
 Brain tests to cover: test_fast_config (layers, defaults, local), test_slow_config (non-git parts).
