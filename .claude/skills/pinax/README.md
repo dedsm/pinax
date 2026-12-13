@@ -28,7 +28,7 @@ change to the stories and docs alone takes a shorter path: the gate and one spec
 The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured costs in Proofhouse's
 `docs/platform/development/index.md`), taken whole and adapted: Pinax has no pull requests, so `push` sends a HEAD with
 its ready record to `origin/main` and `ci` watches GitHub's runs for it; red reads nextest's JUnit report
-(`scripts/dev test --junit`); a story's Files stand for its Touches; the criteria naming an epic are those whose text
+(`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; a story's Files stand for its Touches; the criteria naming an epic are those whose text
 opens with its id. It replaced a Workflow-tool loop of 13 to 41 agents an epic (relays, a triage, a test author, an
 implementer, review lenses and an arbiter), whose harness and relays cost more than the builds.
 

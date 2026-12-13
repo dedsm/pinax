@@ -58,8 +58,9 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    brain's that the epic's criteria do not reach. Commit them alone, each path added by name:
    `git commit -m "test(<crate without pinax- | build>): <what>" -m "<why, one sentence>" -m "Epic: <id>"`.
 3. **Red**: `node .claude/skills/pinax/loop/loop.mjs red`. It runs the tests the tests commit holds once, through
-   `scripts/dev test --junit`, and reads nextest's JUnit report: red when at least one test failed (it built, ran and
-   panicked, an assertion's or an unwrap's) and none errored; tests that do not build are not red. Not red: fix the
+   `scripts/dev test --junit`, and reads its JUnit report (nextest's, and node's for the loop's own tests): red when
+   at least one test failed (Rust: it built, ran and panicked, an assertion's or an unwrap's; the loop's tests: an
+   AssertionError) and none errored; tests that do not build are not red. Not red: fix the
    tests in a new tests-only commit, and run it again; red proves the last of the tests-only commits the epic opens
    with. Once red, a test fixed in a later commit keeps the proof, and the gate lists it for the reviewer. At high risk
    `next` then asks for a reviewer of the tests commit before the build (step 6, its kind `tests`). An epic that

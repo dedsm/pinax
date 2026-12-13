@@ -8,7 +8,8 @@
 #       (tests/tests/<name>.rs), one test in it (tests/tests/<name>.rs::<test name>), a crate's integration test file
 #       (crates/<name>/tests/<file>.rs), a crate (crates/<name>, or any path inside it), or the build loop's own tests
 #       (.claude/skills/pinax/test, run with node --test). Exits with nextest's status: 100 a test failed, 101 the
-#       tests did not build. --junit writes nextest's JUnit report of the run to <file> (the loop's red step reads it).
+#       tests did not build. --junit writes the run's JUnit report to <file> (the loop's red step reads it): nextest's,
+#       node's for the loop's own tests, or both merged into one.
 #       Doctests run in check, not here.
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
@@ -82,9 +83,20 @@ inside_test() {
         exprs+=("$expr")
         pkgs+=(-p "$pkg")
     done
-    local status=0
+    local status=0 node_report=
+    if [[ -n $junit ]]; then
+        mkdir -p "$(dirname "$junit")"
+        rm -f "$junit"
+    fi
     if ((${#loop_tests[@]})); then
-        node --test "${loop_tests[@]}" || status=1
+        local report=()
+        if [[ -n $junit ]]; then
+            # Its JUnit report to a file, its readable one to the terminal; beside Rust tests the two reports merge below.
+            node_report=$junit
+            ((${#exprs[@]})) && node_report=$junit.node.xml
+            report=(--test-reporter=junit "--test-reporter-destination=$node_report" --test-reporter=spec --test-reporter-destination=stdout)
+        fi
+        node --test "${report[@]}" "${loop_tests[@]}" || status=1
     fi
     ((${#exprs[@]})) || return "$status"
     # The pinax and archcheck binaries the black-box tests drive.
@@ -97,8 +109,22 @@ inside_test() {
     local ran=0
     cargo "${args[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
-        mkdir -p "$(dirname "$junit")"
         cp target/nextest/junit/junit.xml "$junit"
+    fi
+    if [[ -n $node_report && -f $node_report ]]; then
+        # One report holding both runs' test cases: each file's <testsuites> body, inside one <testsuites>.
+        # shellcheck disable=SC2016 # the ${…} below is JavaScript's, for node, never the shell's
+        node -e '
+            const fs = require("fs")
+            const body = (f) => {
+                if (!fs.existsSync(f)) return ""
+                const s = fs.readFileSync(f, "utf8")
+                return s.slice(s.indexOf(">", s.indexOf("<testsuites")) + 1, s.lastIndexOf("</testsuites>"))
+            }
+            const [rust, node] = process.argv.slice(1)
+            fs.writeFileSync(rust, `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>${body(rust)}${body(node)}</testsuites>\n`)
+        ' "$junit" "$node_report"
+        rm -f "$node_report"
     fi
     ((ran)) && return "$ran"
     return "$status"

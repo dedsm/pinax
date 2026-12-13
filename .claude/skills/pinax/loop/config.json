@@ -16,7 +16,7 @@
   "docsPaths": ["docs/**", "AGENTS.md", "CLAUDE.md", "**/README.md"],
   "docsSkip": ["docs/design/stories/**"],
   "specPaths": ["docs/**", "AGENTS.md"],
-  "testPaths": "^tests/|^crates/[^/]+/tests/",
+  "testPaths": "^tests/|^crates/[^/]+/tests/|^\\.claude/skills/pinax/test/",
   "story": {
     "touches": "files",
     "criteria": "^\\(([^)]*)\\)",
@@ -24,12 +24,12 @@
     "estimates": false
   },
   "red": {
-    "tests": "^tests/tests/[^/]+\\.rs$|^crates/[^/]+/tests/[^/]+\\.rs$",
+    "tests": "^tests/tests/[^/]+\\.rs$|^crates/[^/]+/tests/[^/]+\\.rs$|^\\.claude/skills/pinax/test/[^/]+\\.test\\.mjs$",
     "fixtures": [],
     "junit": ["--junit", "{file}"],
     "report": "tmp/red/junit.xml",
     "buildFailed": [101],
-    "assertion": "^test failure with exit code 101\\n[\\s\\S]*panicked at ",
+    "assertion": "^test failure with exit code 101\\n[\\s\\S]*panicked at |^testCodeFailure\\n[\\s\\S]*cause: AssertionError",
     "notAssertion": "expected tools/archcheck's binary at|is PINAX_BIN built\\?"
   },
   "measure": {

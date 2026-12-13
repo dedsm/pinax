@@ -255,6 +255,30 @@ test('a harness that cannot find its binary is not red', () => {
   assert.match(red.out, /none failed on an assertion/)
 })
 
+// node --test's JUnit report: a test case, no suite around it, its failure's cause written out.
+const nodeJunit = (name, cause) =>
+  `<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n<testcase name="${name}" classname="test" file="/x/.claude/skills/pinax/test/x.test.mjs" failure="m"><failure type="testCodeFailure" message="m">[Error [ERR_TEST_FAILURE]: m] {\n  code: 'ERR_TEST_FAILURE',\n  failureType: 'testCodeFailure',\n  cause: ${cause}: m\n}</failure></testcase>\n</testsuites>\n`
+
+test("the loop's own node tests are red on a failed assertion", () => {
+  const w = world('node-red')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ '.claude/skills/pinax/test/x.test.mjs': "import test from 'node:test'\n" }, 'test(build): the loop does the thing')
+  w.answers({ 'junit.xml': nodeJunit('does the thing', 'AssertionError [ERR_ASSERTION]'), 'test.exit': '1' })
+  const red = w.loop('red')
+  assert.equal(red.status, 0, red.out + red.err)
+  assert.match(fs.readFileSync(path.join(w.fake, 'calls'), 'utf8'), /\.claude\/skills\/pinax\/test\/x\.test\.mjs/)
+})
+
+test("a loop test that throws a plain error is not red", () => {
+  const w = world('node-error')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ '.claude/skills/pinax/test/x.test.mjs': "import test from 'node:test'\n" }, 'test(build): the loop does the thing')
+  w.answers({ 'junit.xml': nodeJunit('does the thing', 'Error'), 'test.exit': '1' })
+  const red = w.loop('red')
+  assert.equal(red.status, 1)
+  assert.match(red.out, /none failed on an assertion/)
+})
+
 test('a tests commit holding code is refused', () => {
   const w = world('strays')
   assert.equal(w.loop('brief', 'S1', 'E01').status, 0)

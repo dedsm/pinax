@@ -92,7 +92,8 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 
 - `scripts/dev test [--junit <file>] <path>…`: tests at a black-box test file (`tests/tests/<name>.rs`), one test
   (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it), in one cargo-nextest run (doctests run in
-  `check`); `--junit` writes its JUnit report, which the loop's red step reads.
+  `check`); `--junit` writes its JUnit report (nextest's, node's for the loop's own tests, or both in one), which the loop's
+  red step reads.
 - `scripts/dev check [--nix]`: formatting, clippy with warnings denied, every test, and `scripts/check.d/*`; `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
 - `scripts/dev story <story | next> [--epic <id>]`: the next ready epic, as JSON.
 - `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox. Never run a bare
