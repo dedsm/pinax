@@ -68,6 +68,9 @@ NoStore, NotARepository, StoreLocked, StorePlain, UnlockInProgress, KeyUnavailab
 ### Store format v23
 = brain v22 with: pinax.toml, .pinax-version = 23, pinax markers/messages/marks, manual text renamed. Paths, frontmatter grammar, buckets, raw/, raw/inbox/, log.md, workspaces.md, mocs/* and .gitkeep text unchanged.
 
+### Version
+`pinax version` prints one line, `cli v23, store <shown>`: `vN` when the working `.pinax-version` reads as a whole number (Python's `int` in base 10, as brain reads it: whitespace around it dropped, an optional sign, ASCII digits with single underscores between them, leading zeros allowed, any size), `unknown (locked)` when it is still git-crypt's ciphertext (it starts with `\0GITCRYPT\0`), and `unstamped` otherwise (no store, no stamp, a stamp that cannot be read, is not UTF-8 or is not a number). It exits 0 only when the store's version is 23, and 1 otherwise (version skew, unstamped, locked).
+
 ### Contracts
 pinax.day/1, pinax.health/1, pinax.links/1, pinax.series/1, pinax.prep/1, pinax.meetings/1, pinax.evidence/1, pinax.perf/1, pinax.reviews/1. Shapes = brain v22's with `schema` renamed. `actions` lists are always []. Uncontracted --json outputs (q, links lint, review, where, encrypt --status, config, activity) keep brain's shapes.
 
