@@ -18,6 +18,7 @@
 //! by the epic that first needs them.
 
 mod env;
+mod machine;
 mod store;
 
 use std::fs;
