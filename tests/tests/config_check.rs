@@ -464,7 +464,10 @@ fn the_store_flag_names_the_store_checked() {
     std::fs::create_dir_all(&other).expect("the other store");
     std::fs::write(other.join(CONFIG), "[quiet]\nfocus = 5\n").expect("its config");
     let flag = other.display().to_string();
-    passed(s.pinax(&["--store", &flag, "config", "--check"]));
+    // The root's warning that --store wins over PINAX_DIR is on stderr: only the verdict is this test's.
+    let run = s.pinax(&["--store", &flag, "config", "--check"]).ok();
+    assert_eq!(run.stdout, "config ok\n", "stderr:\n{}", run.stderr);
+    assert!(!run.stderr.contains("error:"), "stderr:\n{}", run.stderr);
 }
 
 #[test]
