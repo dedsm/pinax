@@ -1,0 +1,19 @@
+[package]
+name = "pinax-config"
+description = "Pinax's configuration: the registry of the store's keys, and the validation of pinax.toml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-kernel = { path = "../pinax-kernel" }
+regex.workspace = true
+# The document's order is the order its errors are reported in, as brain's dicts keep it.
+toml = { workspace = true, features = ["preserve_order"] }
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true

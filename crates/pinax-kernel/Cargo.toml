@@ -1,12 +1,13 @@
 [package]
 name = "pinax-kernel"
-description = "Pinax's shared kernel: the value types and ports every context reads (dates, the clock)"
+description = "Pinax's shared kernel: the value types and ports every context reads (dates, the clock, the sequence matcher)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
+similar.workspace = true
 
 [lints]
 workspace = true

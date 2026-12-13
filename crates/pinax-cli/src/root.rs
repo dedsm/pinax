@@ -135,15 +135,16 @@ fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> R
     Ok((clock, store))
 }
 
-/// Runs the verb on the chosen clock and store, with its exit status; a failure to write its output is an internal
-/// error (exit 2).
+/// Runs the verb on the chosen clock and store, its output on stdout and its report on stderr, with its exit status;
+/// a failure to write either is an internal error (exit 2).
 fn verb(command: &Command, clock: &RunClock, store: &Store) -> ExitCode {
     let clock: &dyn Clock = match clock {
         RunClock::System(c) => c,
         RunClock::Fixed(c) => c,
     };
     let files = DiskStore::new(&store.path);
-    match cmd::run(command, &Context { clock, files: &files }, &mut io::stdout().lock()) {
+    let cx = Context { clock, files: &files };
+    match cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr().lock()) {
         Ok(status) => ExitCode::from(status),
         Err(e) => {
             eprintln!("pinax: writing the output: {e}");

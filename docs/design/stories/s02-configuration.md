@@ -26,7 +26,7 @@ Brain tests to cover: test_fast_config (registry, validation, near-miss, TOML er
 Fallback split: move the TOML syntax-error positions out (edge, about 1,200 lines).
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E03
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/config_check.rs && scripts/dev check`

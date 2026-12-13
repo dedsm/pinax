@@ -16,11 +16,15 @@ clap = { version = "4", features = ["derive"] }
 globset = "0.4"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 path-clean = "1"
+# pinax-config: the registry's value patterns (brain's `re.fullmatch`), shown in its messages as written.
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 # `~` expansion on paths (`path`), with the home directory passed in rather than looked up (no `tilde`, so no `dirs`).
 shellexpand = { version = "3", default-features = false, features = ["base-0", "path"] }
 syn = { version = "3", default-features = false, features = ["full", "parsing", "visit"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# kernel::difflib (D-003): the sequence matcher behind the near-miss suggestions (ratio, get_close_matches).
+similar = "2"
 tempfile = "3"
 toml = "1"
 

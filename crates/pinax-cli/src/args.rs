@@ -27,6 +27,18 @@ pub enum Command {
     Today,
     /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal.
     Version,
+    /// The store's settings (pinax.toml).
+    Config(ConfigArgs),
+}
+
+/// `config`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct ConfigArgs {
+    /// Validate pinax.toml: every error on stderr, exit 1 on any.
+    ///
+    /// Required until the table of effective values (`config` alone, E05) exists.
+    #[arg(long, required = true)]
+    pub check: bool,
 }
 
 /// A parsed command line, with the verb's name as clap knows it: the one source of a verb's name, for refusals that
