@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use path_clean::PathClean;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles, plaintext};
+use pinax_kernel::store::{ReadError, StoreFiles};
 
 /// `path` with every symlink resolved in its longest leading part that exists, the rest kept as written: brain's
 /// `_store_key` (brain.py:1134, Python's non-strict `Path.resolve`), so two names of one store compare equal and a
@@ -22,8 +22,8 @@ pub fn store_key(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
-/// The store's working tree on disk, at the root the composition root chose: the disk StoreFiles. A file that is
-/// still git-crypt's ciphertext reads as `ReadError::Locked` (brain's `_read_store`, brain.py:7433).
+/// The store's working tree on disk, at the root the composition root chose: the disk StoreFiles. It provides the
+/// raw bytes; the port reads ciphertext as `ReadError::Locked` (brain's `_read_store`, brain.py:7433).
 #[derive(Clone, Debug)]
 pub struct DiskStore {
     root: PathBuf,
@@ -38,9 +38,9 @@ impl DiskStore {
 }
 
 impl StoreFiles for DiskStore {
-    fn read_bytes(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+    fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
         match std::fs::read(self.root.join(path.as_str())) {
-            Ok(bytes) => plaintext(bytes),
+            Ok(bytes) => Ok(bytes),
             // brain's `exists()` is false for these: no file, a dangling link, a parent that is not a directory.
             Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Err(ReadError::Missing),
             Err(e) => Err(ReadError::Unreadable(e.to_string())),
@@ -79,6 +79,7 @@ mod tests {
         std::fs::write(dir.path().join("part.md"), &CRYPT_HEADER[..9]).expect("part of the header");
         let store = DiskStore::new(dir.path());
         assert_eq!(store.read_bytes(&path("a.md")), Err(ReadError::Locked));
+        assert!(store.read_raw(&path("a.md")).is_ok_and(|raw| raw.starts_with(CRYPT_HEADER)));
         assert_eq!(store.read_bytes(&path("part.md")), Ok(CRYPT_HEADER[..9].to_vec()));
     }
 

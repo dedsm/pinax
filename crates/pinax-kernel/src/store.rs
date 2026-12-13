@@ -2,7 +2,8 @@
 //!
 //! Every read of a store file comes through it, as every read in brain comes through `_read_store` (brain.py:7433):
 //! a file that is still git-crypt's ciphertext (a locked checkout, or one file left encrypted) is never handed over
-//! as bytes or parsed as text; it is `ReadError::Locked`. The fs adapter implements the port on disk; a context's
+//! as bytes or parsed as text; it is `ReadError::Locked`. Only `read_raw`, for a reader that looks for ciphertext,
+//! sees it. The fs adapter implements the port on disk; a context's
 //! domain tests hold a `MemoryStore`.
 
 use std::fmt;
@@ -26,10 +27,19 @@ pub enum ReadError {
 }
 
 /// The files of a store's working tree, by their paths from its root.
+///
+/// An implementation provides `read_raw` alone; the ciphertext rule is the trait's own, in `read_bytes` and
+/// `read_text`, so no implementation can hand ciphertext to the domain as bytes.
 pub trait StoreFiles {
-    /// The bytes of the file at `path`. An implementation hands what it read to `plaintext`, so ciphertext is
-    /// `ReadError::Locked`, never bytes.
-    fn read_bytes(&self, path: &RelPath) -> Result<Vec<u8>, ReadError>;
+    /// The bytes of the file at `path` as they are, ciphertext included: what an implementation provides, and what a
+    /// reader that only looks for ciphertext uses (brain's header tests). Every other read is `read_bytes` or
+    /// `read_text`.
+    fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError>;
+
+    /// The bytes of the file at `path`; ciphertext is `ReadError::Locked`, never bytes.
+    fn read_bytes(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+        plaintext(self.read_raw(path)?)
+    }
 
     /// The file at `path` as UTF-8 text, strictly decoded.
     fn read_text(&self, path: &RelPath) -> Result<String, ReadError> {
@@ -42,9 +52,8 @@ pub fn is_ciphertext(bytes: &[u8]) -> bool {
     bytes.starts_with(CRYPT_HEADER)
 }
 
-/// The bytes a StoreFiles implementation read, or `ReadError::Locked` when they are ciphertext: the one place the
-/// rule is written, so the disk and the in-memory store keep it alike.
-pub fn plaintext(bytes: Vec<u8>) -> Result<Vec<u8>, ReadError> {
+/// The bytes a store file holds, or `ReadError::Locked` when they are ciphertext: the one place the rule is written.
+fn plaintext(bytes: Vec<u8>) -> Result<Vec<u8>, ReadError> {
     if is_ciphertext(&bytes) { Err(ReadError::Locked) } else { Ok(bytes) }
 }
 
@@ -68,7 +77,7 @@ pub use memory::MemoryStore;
 mod memory {
     use std::collections::BTreeMap;
 
-    use super::{ReadError, StoreFiles, plaintext};
+    use super::{ReadError, StoreFiles};
     use crate::relpath::RelPath;
 
     /// What the in-memory store holds at a path.
@@ -78,8 +87,7 @@ mod memory {
         Unreadable(String),
     }
 
-    /// A store's files in memory: the in-memory StoreFiles a context's domain tests hold. It keeps the port's rules
-    /// (ciphertext is `Locked`) as the disk adapter does.
+    /// A store's files in memory: the in-memory StoreFiles a context's domain tests hold.
     #[derive(Clone, Debug, Default)]
     pub struct MemoryStore {
         files: BTreeMap<RelPath, Entry>,
@@ -105,11 +113,11 @@ mod memory {
     }
 
     impl StoreFiles for MemoryStore {
-        fn read_bytes(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+        fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
             match self.files.get(path) {
                 None => Err(ReadError::Missing),
                 Some(Entry::Unreadable(why)) => Err(ReadError::Unreadable(why.clone())),
-                Some(Entry::File(bytes)) => plaintext(bytes.clone()),
+                Some(Entry::File(bytes)) => Ok(bytes.clone()),
             }
         }
     }
@@ -133,6 +141,7 @@ mod tests {
             .with(path("part.md"), &CRYPT_HEADER[..9]);
         assert_eq!(store.read_bytes(&path("a.md")), Err(ReadError::Locked));
         assert_eq!(store.read_text(&path("a.md")), Err(ReadError::Locked));
+        assert!(store.read_raw(&path("a.md")).is_ok_and(|raw| is_ciphertext(&raw)));
         assert_eq!(store.read_bytes(&path("header.md")), Err(ReadError::Locked));
         assert_eq!(store.read_bytes(&path("part.md")), Ok(CRYPT_HEADER[..9].to_vec()));
     }
