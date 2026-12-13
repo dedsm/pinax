@@ -1,6 +1,6 @@
 [package]
 name = "pinax-config"
-description = "Pinax's configuration: the registry of the store's keys, and the validation of pinax.toml"
+description = "Pinax's configuration: the registry of the store's keys, the validation of pinax.toml and local.toml, their layers, the scaffold and the context switches"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
