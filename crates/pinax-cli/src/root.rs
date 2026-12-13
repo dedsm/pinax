@@ -12,6 +12,7 @@ use std::process::ExitCode;
 use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
+use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, store_key};
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -25,6 +26,9 @@ const STORE_VAR: &str = "PINAX_DIR";
 /// The variable that fixes the clock: the one test seam.
 const NOW_VAR: &str = "PINAX_NOW";
 
+/// The variable that names the configuration home, which holds this machine's local.toml.
+const CONFIG_HOME_VAR: &str = "XDG_CONFIG_HOME";
+
 /// The default store, under the home directory.
 const DEFAULT_STORE: &str = "pinax";
 
@@ -37,6 +41,8 @@ struct Environment {
     now_var: Option<OsString>,
     /// The home directory, which holds the default store and which `~` names.
     home: Option<PathBuf>,
+    /// XDG_CONFIG_HOME, unset or empty meaning none: where local.toml is, `~/.config` without it.
+    config_home: Option<PathBuf>,
     /// The working directory, against which a relative store path is read.
     cwd: PathBuf,
 }
@@ -95,7 +101,7 @@ struct Store {
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
     match prepare(&cli, &name, &env, &mut io::stderr()) {
-        Ok((clock, store)) => verb(&cli.command, &clock, &store),
+        Ok((clock, store)) => verb(&cli.command, &clock, &store, &env),
         Err(refusal) => {
             eprintln!("pinax: {refusal}");
             ExitCode::from(refusal.exit_status())
@@ -137,13 +143,14 @@ fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> R
 
 /// Runs the verb on the chosen clock and store, its output on stdout and its report on stderr, with its exit status;
 /// a failure to write either is an internal error (exit 2).
-fn verb(command: &Command, clock: &RunClock, store: &Store) -> ExitCode {
+fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -> ExitCode {
     let clock: &dyn Clock = match clock {
         RunClock::System(c) => c,
         RunClock::Fixed(c) => c,
     };
     let files = DiskStore::new(&store.path);
-    let cx = Context { clock, files: &files };
+    let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
+    let cx = Context { clock, store: &store.path, files: &files, machine: &machine };
     match cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr().lock()) {
         Ok(status) => ExitCode::from(status),
         Err(e) => {
@@ -160,6 +167,7 @@ impl Environment {
             store_var: nonempty(STORE_VAR),
             now_var: nonempty(NOW_VAR),
             home: std::env::home_dir().filter(|h| !h.as_os_str().is_empty()),
+            config_home: nonempty(CONFIG_HOME_VAR).map(PathBuf::from),
             // With no working directory, a relative path is read from the root: it reaches no store by accident.
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
         }
@@ -230,6 +238,7 @@ mod tests {
             store_var: store_var.map(OsString::from),
             now_var: None,
             home: home.map(PathBuf::from),
+            config_home: None,
             cwd: PathBuf::from("/work/dir"),
         }
     }

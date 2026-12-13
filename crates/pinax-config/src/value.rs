@@ -39,6 +39,36 @@ impl Value {
             _ => None,
         }
     }
+
+    /// The value as TOML writes it (brain's `_fmt_default`): a string quoted with `\` and `"` escaped, a list of
+    /// them in brackets, a date bare; `(unset)` for a date that is unset.
+    pub fn toml(&self) -> String {
+        match self {
+            Value::Int(n) => n.to_string(),
+            Value::Bool(b) => b.to_string(),
+            Value::Str(s) => quoted(s),
+            Value::List(items) => format!("[{}]", items.iter().map(|i| quoted(i)).collect::<Vec<_>>().join(", ")),
+            Value::Date(Some(d)) => d.to_string(),
+            Value::Date(None) => UNSET.to_owned(),
+        }
+    }
+
+    /// The value as `config` shows it (brain's `_fmt_value`): a string bare unless it is empty, anything else as TOML
+    /// writes it.
+    pub fn shown(&self) -> String {
+        match self {
+            Value::Str(s) if !s.is_empty() => s.clone(),
+            other => other.toml(),
+        }
+    }
+}
+
+/// How a value that is not set is shown.
+const UNSET: &str = "(unset)";
+
+/// `s` as a TOML basic string, as brain writes one: only `\` and `"` escaped.
+fn quoted(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 /// The name of a TOML value's type, as brain's messages name Python's (`got boolean`, `got table`): a date alone is a
@@ -66,6 +96,24 @@ mod tests {
     fn parsed(text: &str) -> toml::Value {
         let table: toml::Table = text.parse().expect("TOML");
         table.get("v").cloned().expect("a value named v")
+    }
+
+    #[test]
+    fn a_value_is_written_as_toml_and_shown_as_config_shows_it() {
+        let date = Date { year: 2026, month: 1, day: 5 };
+        let cases = [
+            (Value::Int(3), "3", "3"),
+            (Value::Bool(false), "false", "false"),
+            (Value::Str(String::new()), "\"\"", "\"\""),
+            (Value::Str("a\"b\\c".into()), "\"a\\\"b\\\\c\"", "a\"b\\c"),
+            (Value::List(vec![]), "[]", "[]"),
+            (Value::List(vec!["a".into(), "b".into()]), "[\"a\", \"b\"]", "[\"a\", \"b\"]"),
+            (Value::Date(Some(date)), "2026-01-05", "2026-01-05"),
+            (Value::Date(None), "(unset)", "(unset)"),
+        ];
+        for (value, toml, shown) in cases {
+            assert_eq!((value.toml().as_str(), value.shown().as_str()), (toml, shown), "{value:?}");
+        }
     }
 
     #[test]

@@ -27,18 +27,22 @@ pub enum Command {
     Today,
     /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal.
     Version,
-    /// The store's settings (pinax.toml).
+    /// The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from.
     Config(ConfigArgs),
 }
 
 /// `config`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct ConfigArgs {
-    /// Validate pinax.toml: every error on stderr, exit 1 on any.
-    ///
-    /// Required until the table of effective values (`config` alone, E05) exists.
-    #[arg(long, required = true)]
+    /// Validate pinax.toml and local.toml: every error on stderr, exit 1 on any.
+    #[arg(long)]
     pub check: bool,
+    /// The settings in force as JSON.
+    #[arg(long)]
+    pub json: bool,
+    /// Print the scaffold: every store key and its default, commented out (a new store's pinax.toml).
+    #[arg(long)]
+    pub defaults: bool,
 }
 
 /// A parsed command line, with the verb's name as clap knows it: the one source of a verb's name, for refusals that

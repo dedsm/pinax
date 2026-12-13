@@ -1,24 +1,29 @@
-//! The validation of pinax.toml against the registry (brain.py's `_parse_toml`, `_flatten_config`,
-//! `_validate_config_values`, `_check_value`, `_cross_key_errors`, and `_config_from_texts` for the store's file).
+//! The validation of a configuration file against the registry (brain.py's `_parse_toml`, `_flatten_config`,
+//! `_validate_config_values`, `_check_value`, `_cross_key_errors`, and `_config_from_texts` for the store's file;
+//! local.toml's own frame is `local`).
 //!
 //! Every problem is found and reported, in brain's order: first the names the registry lacks (with the closest known
 //! one at the 0.6 cutoff) and the values where a table goes, then the per-machine keys, then the values off their
 //! rule, each group in the order the file holds them; then, only when all of those are fine, the rules between keys.
-//! A file that cannot be read at all is never the defaults: `Check::Unavailable`.
+//! A retired key is no problem: it is set aside with a warning. A file that cannot be read at all is never the
+//! defaults: `Unavailable`.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use pinax_kernel::difflib;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles};
+use pinax_kernel::store::ReadError;
 
-use crate::registry::{self, ConfigKey, Items, Rule, Scope};
+use crate::registry::{self, ConfigKey, Items, RetiredKey, Rule, Scope};
 use crate::toml_error::{self, SyntaxError};
 use crate::value::{Value, toml_type};
 
 /// The store's configuration file's name.
-const STORE_NAME: &str = "pinax.toml";
+pub(crate) const STORE_NAME: &str = "pinax.toml";
+
+/// The machine's configuration file's name.
+pub(crate) const LOCAL_NAME: &str = "local.toml";
 
 /// The store's configuration file.
 pub const STORE_FILE: RelPath = RelPath::from_static(STORE_NAME);
@@ -26,72 +31,78 @@ pub const STORE_FILE: RelPath = RelPath::from_static(STORE_NAME);
 /// The cutoff of the near-miss suggestion for an unknown name.
 const NEAR_MISS: f32 = 0.6;
 
-/// What `config --check` found in the store's pinax.toml.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Check {
-    /// No file, or a valid one.
-    Valid,
-    /// A file with these problems, in the order found.
-    Invalid(Vec<ConfigError>),
-    /// A file that could not be read at all.
-    Unavailable(Unavailable),
-}
-
-impl Check {
-    /// The exit status of a check that found this: 0 when valid, 1 otherwise.
-    pub fn exit_status(&self) -> u8 {
-        match self {
-            Check::Valid => 0,
-            Check::Invalid(_) | Check::Unavailable(_) => 1,
-        }
-    }
-}
-
-/// Checks the store's pinax.toml, read from `files`.
-pub fn check(files: &dyn StoreFiles) -> Check {
-    match files.read_text(&STORE_FILE) {
-        Err(ReadError::Missing) => Check::Valid,
-        Err(ReadError::Locked) => Check::Unavailable(Unavailable::Locked),
-        Err(e @ (ReadError::NotText | ReadError::Unreadable(_))) => Check::Unavailable(Unavailable::Unreadable(e)),
-        Ok(text) => match validate(&text) {
-            Ok(_) => Check::Valid,
-            Err(errors) => Check::Invalid(errors),
-        },
-    }
-}
-
-/// Why pinax.toml could not be read (brain's `ConfigUnavailable`).
+/// Why a configuration file could not be read at all (brain's `ConfigUnavailable`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unavailable {
     /// It is still git-crypt's ciphertext.
-    Locked,
+    Locked { file: &'static str },
     /// It is not text, or not a file that can be read.
-    Unreadable(ReadError),
+    Unreadable { file: &'static str, error: ReadError },
+}
+
+impl Unavailable {
+    /// The text of the file `file`, read as `read` says, `None` when there is no such file (brain's
+    /// `_read_text_or_none`).
+    pub(crate) fn text_of(file: &'static str, read: Result<String, ReadError>) -> Result<Option<String>, Unavailable> {
+        match read {
+            Ok(text) => Ok(Some(text)),
+            Err(ReadError::Missing) => Ok(None),
+            Err(ReadError::Locked) => Err(Unavailable::Locked { file }),
+            Err(error) => Err(Unavailable::Unreadable { file, error }),
+        }
+    }
 }
 
 impl fmt::Display for Unavailable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Unavailable::Locked => write!(f, "{STORE_NAME}: still ciphertext — run `pinax encrypt --unlock`"),
-            Unavailable::Unreadable(ReadError::Unreadable(why)) => write!(f, "{STORE_NAME}: cannot be read: {why}"),
-            Unavailable::Unreadable(other) => write!(f, "{STORE_NAME}: cannot be read: {other}"),
+            Unavailable::Locked { file } => write!(f, "{file}: still ciphertext — run `pinax encrypt --unlock`"),
+            Unavailable::Unreadable { file, error: ReadError::Unreadable(why) } => {
+                write!(f, "{file}: cannot be read: {why}")
+            }
+            Unavailable::Unreadable { file, error } => write!(f, "{file}: cannot be read: {error}"),
         }
     }
 }
 
-/// The values a valid pinax.toml sets, by key, each of the type its rule gives.
+/// The values a valid file sets, by key, each of the type its rule gives.
 pub type StoreValues = BTreeMap<&'static str, Value>;
 
-/// The values `text` sets, or every problem it has.
-pub fn validate(text: &str) -> Result<StoreValues, Vec<ConfigError>> {
-    let table: toml::Table = text.parse().map_err(|e| vec![ConfigError::syntax(toml_error::locate(text, &e))])?;
-    let mut problems = Vec::new();
+/// What the validation of pinax.toml found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Validated {
+    /// The values it sets: none unless it has no problem, since a file with a problem contributes nothing.
+    pub values: StoreValues,
+    /// Its problems, in the order found.
+    pub errors: Vec<ConfigError>,
+    /// The retired keys it holds.
+    pub warnings: Vec<ConfigWarning>,
+}
+
+impl Validated {
+    /// Whether the file has no problem.
+    pub fn is_valid(&self) -> bool {
+        self.errors.is_empty()
+    }
+}
+
+/// What the store's pinax.toml, holding `text`, sets, its problems and its warnings.
+pub fn validate(text: &str) -> Validated {
+    let place = Place::store();
+    let mut found = Validated { values: StoreValues::new(), errors: Vec::new(), warnings: Vec::new() };
+    let table: toml::Table = match text.parse() {
+        Ok(table) => table,
+        Err(e) => {
+            found.errors.push(syntax(STORE_NAME, text, &e));
+            return found;
+        }
+    };
     let mut flat = Vec::new();
-    flatten(&table, "", &mut flat, &mut problems);
+    flatten(&table, "", &place, &mut flat, &mut found.errors, &mut found.warnings);
     for local in registry::keys().iter().filter(|k| k.scope == Scope::LocalOnly) {
         if flat.iter().any(|(k, _)| k.key == local.key) {
             flat.retain(|(k, _)| k.key != local.key);
-            problems.push(Problem::NotAStoreKey { key: local.key });
+            found.errors.push(place.error(Problem::NotAStoreKey { key: local.key }));
         }
     }
     let mut values = StoreValues::new();
@@ -100,22 +111,32 @@ pub fn validate(text: &str) -> Result<StoreValues, Vec<ConfigError>> {
             Ok(value) => {
                 values.insert(key.key, value);
             }
-            Err(why) => problems.push(Problem::BadValue { key: key.key, why }),
+            Err(why) => found.errors.push(place.error(Problem::BadValue { key: key.key, why })),
         }
     }
-    if problems.is_empty() {
-        problems.extend(cross_key(&values).into_iter().map(Problem::Rule));
+    if found.errors.is_empty() {
+        found.errors.extend(cross_key(&values).into_iter().map(|broken| place.error(Problem::Rule(broken))));
     }
-    if problems.is_empty() { Ok(values) } else { Err(problems.into_iter().map(ConfigError::store).collect()) }
+    if found.errors.is_empty() {
+        found.values = values;
+    }
+    found
 }
 
-/// The leaf values of `table`, found under `prefix`, in the document's order, with a problem for every name the
-/// registry lacks and every value where a table goes.
-fn flatten<'t>(
+/// The syntax error `err` that parsing `text`, the file `file`, gave.
+pub(crate) fn syntax(file: &'static str, text: &str, err: &toml::de::Error) -> ConfigError {
+    ConfigError { place: Place { file, table: None }, problem: Problem::Syntax(toml_error::locate(text, err)) }
+}
+
+/// The leaf values of `table`, found under `prefix` of the file at `place`, in the document's order, with an error
+/// for every name the registry lacks and every value where a table goes, and a warning for every retired key.
+pub(crate) fn flatten<'t>(
     table: &'t toml::Table,
     prefix: &str,
+    place: &Place,
     out: &mut Vec<(&'static ConfigKey, &'t toml::Value)>,
-    problems: &mut Vec<Problem>,
+    errors: &mut Vec<ConfigError>,
+    warnings: &mut Vec<ConfigWarning>,
 ) {
     let children = registry::children(prefix);
     for (name, value) in table {
@@ -124,19 +145,21 @@ fn flatten<'t>(
             let suggestion = difflib::close_matches(name, &children, 1, NEAR_MISS)
                 .first()
                 .map(|near| if prefix.is_empty() { (*near).to_owned() } else { format!("{prefix}.{near}") });
-            problems.push(Problem::Unknown { path, table: value.is_table(), suggestion });
+            errors.push(place.error(Problem::Unknown { path, table: value.is_table(), suggestion }));
         } else if let Some(key) = registry::key(&path) {
             out.push((key, value));
+        } else if let Some(key) = registry::retired(&path) {
+            warnings.push(ConfigWarning { place: place.clone(), key });
         } else if let toml::Value::Table(inner) = value {
-            flatten(inner, &path, out, problems);
+            flatten(inner, &path, place, out, errors, warnings);
         } else {
-            problems.push(Problem::NotATable { path, got: toml_type(value) });
+            errors.push(place.error(Problem::NotATable { path, got: toml_type(value) }));
         }
     }
 }
 
 /// `raw` as a value of `key`, or why it is not one (brain's `_check_value`).
-fn check_value(key: &ConfigKey, raw: &toml::Value) -> Result<Value, ValueError> {
+pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value) -> Result<Value, ValueError> {
     let wrong = |expected| ValueError::Type { expected, got: toml_type(raw) };
     match &key.rule {
         Rule::Int { lo, hi } => {
@@ -218,26 +241,62 @@ fn cross_key(values: &StoreValues) -> Vec<RuleBroken> {
     broken
 }
 
-/// A problem with a configuration file, and the file it is in.
+/// Where in a configuration file a problem is: the file, and in local.toml the table of a store other than this one
+/// (this store's own table is named by the file alone, brain's short form).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Place {
+    file: &'static str,
+    table: Option<String>,
+}
+
+impl Place {
+    /// The store's pinax.toml.
+    pub(crate) fn store() -> Place {
+        Place { file: STORE_NAME, table: None }
+    }
+
+    /// local.toml, outside any store's table, or in this store's own.
+    pub(crate) fn local() -> Place {
+        Place { file: LOCAL_NAME, table: None }
+    }
+
+    /// local.toml's table for the store named `path`.
+    pub(crate) fn local_table(path: &str) -> Place {
+        Place { file: LOCAL_NAME, table: Some(path.to_owned()) }
+    }
+
+    /// `problem`, here.
+    pub(crate) fn error(&self, problem: Problem) -> ConfigError {
+        ConfigError { place: self.clone(), problem }
+    }
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: ", self.file)?;
+        match &self.table {
+            Some(path) => write!(f, "stores.\"{path}\": "),
+            None => Ok(()),
+        }
+    }
+}
+
+/// A problem with a configuration file, and where it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigError {
-    /// The file's name, as the message starts with it.
-    file: &'static str,
+    place: Place,
     problem: Problem,
 }
 
 impl ConfigError {
-    fn store(problem: Problem) -> ConfigError {
-        ConfigError { file: STORE_NAME, problem }
-    }
-
-    fn syntax(error: SyntaxError) -> ConfigError {
-        ConfigError::store(Problem::Syntax(error))
-    }
-
     /// What is wrong.
     pub fn problem(&self) -> &Problem {
         &self.problem
+    }
+
+    /// The name of the file it is in.
+    pub fn file(&self) -> &'static str {
+        self.place.file
     }
 }
 
@@ -245,10 +304,30 @@ impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.problem {
             Problem::Syntax(SyntaxError { line, column, message }) => {
-                write!(f, "{}:{line}:{column}: {message}", self.file)
+                write!(f, "{}:{line}:{column}: {message}", self.place.file)
             }
-            problem => write!(f, "{}: {problem}", self.file),
+            problem => write!(f, "{}{problem}", self.place),
         }
+    }
+}
+
+/// A retired key a file holds, and where (brain's `Config.warnings`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfigWarning {
+    place: Place,
+    key: &'static RetiredKey,
+}
+
+impl ConfigWarning {
+    /// The retired key.
+    pub fn key(&self) -> &'static RetiredKey {
+        self.key
+    }
+}
+
+impl fmt::Display for ConfigWarning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}{}: retired, ignored — {}", self.place, self.key.key, self.key.why)
     }
 }
 
@@ -263,6 +342,16 @@ pub enum Problem {
     NotATable { path: String, got: &'static str },
     /// A per-machine key in the store's file.
     NotAStoreKey { key: &'static str },
+    /// A store's key in local.toml.
+    NotAMachineKey { key: &'static str },
+    /// A table at the top of local.toml other than `stores`.
+    LocalTable { name: String },
+    /// A value where local.toml has a store's table.
+    TableExpected { got: &'static str },
+    /// A store named in local.toml by a path that is not absolute.
+    NotAbsolute,
+    /// A second table in local.toml for a store another one names.
+    SameStore { other: String },
     /// A value off its key's rule.
     BadValue { key: &'static str, why: ValueError },
     /// A rule between keys broken.
@@ -288,9 +377,46 @@ impl fmt::Display for Problem {
                     "{key}: not a store key — it is per machine: set it under [stores.\"<path>\".{table}] in local.toml"
                 )
             }
+            Problem::NotAMachineKey { key } => write!(
+                f,
+                "{key}: not a machine key — a store's table in {LOCAL_NAME} holds only {}",
+                machine_keys_named()
+            ),
+            Problem::LocalTable { name } => {
+                write!(f, "{name}: unknown table — {LOCAL_NAME} holds [stores.\"<absolute store path>\"] tables")
+            }
+            Problem::TableExpected { got } => write!(f, "expected a table, got {got}"),
+            Problem::NotAbsolute => {
+                f.write_str("not an absolute path — name the store by its absolute path (no ~, no relative path)")
+            }
+            Problem::SameStore { other } => write!(f, "names the same store as stores.\"{other}\""),
             Problem::BadValue { key, why } => write!(f, "{key}: {why}"),
             Problem::Rule(broken) => broken.fmt(f),
         }
+    }
+}
+
+/// The keys a store's table in local.toml may hold, as its refusal names them: the local-only keys, then the machine
+/// keys, a table of several keys that are all machine keys as `table.*` (brain's `tasks.enabled, session.agent and
+/// notify.*`).
+fn machine_keys_named() -> String {
+    let keys = registry::keys();
+    let table = |key: &str| key.rsplit_once('.').map_or("", |(t, _)| t).to_owned();
+    let mut names: Vec<String> =
+        keys.iter().filter(|k| k.scope == Scope::LocalOnly).map(|k| k.key.to_owned()).collect();
+    for k in keys.iter().filter(|k| k.scope == Scope::Machine) {
+        let t = table(k.key);
+        let mut siblings = keys.iter().filter(|o| table(o.key) == t);
+        let whole = siblings.clone().count() > 1 && siblings.all(|o| o.scope == Scope::Machine);
+        let name = if whole { format!("{t}.*") } else { k.key.to_owned() };
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    match names.split_last() {
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+        None => String::new(),
     }
 }
 
@@ -358,12 +484,10 @@ impl fmt::Display for RuleBroken {
 
 #[cfg(test)]
 mod tests {
-    use pinax_kernel::store::{CRYPT_HEADER, MemoryStore};
-
     use super::*;
 
     fn errors(text: &str) -> Vec<String> {
-        validate(text).err().unwrap_or_default().iter().map(ToString::to_string).collect()
+        validate(text).errors.iter().map(ToString::to_string).collect()
     }
 
     /// A TOML value of `text`, written as the value of `v`.
@@ -449,8 +573,9 @@ mod tests {
 
     #[test]
     fn a_valid_file_gives_its_values_typed() {
-        let values =
-            validate("[quiet]\nordinary = 10\n[reviews]\ncycle = \"6m\"\nanchor = 2026-01-05\n").expect("valid");
+        let found = validate("[quiet]\nordinary = 10\n[reviews]\ncycle = \"6m\"\nanchor = 2026-01-05\n");
+        assert!(found.is_valid(), "{found:?}");
+        let values = found.values;
         assert_eq!(values.get("quiet.ordinary"), Some(&Value::Int(10)));
         assert_eq!(values.get("reviews.cycle"), Some(&Value::Str("6m".into())));
         let anchor = values.get("reviews.anchor").and_then(Value::as_date).map(|d| d.to_string());
@@ -471,19 +596,53 @@ mod tests {
     }
 
     #[test]
-    fn the_check_reads_the_store_file() {
-        let at = |text: &[u8]| check(&MemoryStore::new().with(STORE_FILE, text));
-        assert_eq!(check(&MemoryStore::new()), Check::Valid);
-        assert_eq!(at(b"[quiet]\nfocus = 5\n"), Check::Valid);
-        assert!(matches!(at(b"[quiet]\nfocus = -5\n"), Check::Invalid(e) if e.len() == 1));
-        assert_eq!(at(CRYPT_HEADER), Check::Unavailable(Unavailable::Locked));
-        assert_eq!(at(b"\xff"), Check::Unavailable(Unavailable::Unreadable(ReadError::NotText)));
-        let unreadable = check(&MemoryStore::new().with_unreadable(STORE_FILE, "Is a directory"));
-        assert_eq!(unreadable.exit_status(), 1);
-        let Check::Unavailable(why) = unreadable else { panic!("{unreadable:?}") };
-        assert_eq!(why.to_string(), "pinax.toml: cannot be read: Is a directory");
-        let Check::Unavailable(why) = at(b"\xff") else { panic!("not unavailable") };
-        assert_eq!(why.to_string(), "pinax.toml: cannot be read: not UTF-8 text");
-        assert_eq!(Check::Valid.exit_status(), 0);
+    fn a_file_with_a_problem_sets_nothing() {
+        let found = validate("[quiet]\nfocus = 5\nordinary = true\n");
+        assert!(!found.is_valid());
+        assert!(found.values.is_empty());
+        let found = validate("[tasks]\nowed_tag = \"x\"\nwaiting_tag = \"x\"\n");
+        assert_eq!(found.errors.len(), 1);
+        assert!(found.values.is_empty());
+    }
+
+    #[test]
+    fn a_retired_key_is_a_warning_and_sets_nothing() {
+        let found = validate("[ui]\norder = [\"today\"]\nhide = 3\n[quiet]\nfocus = 5\n");
+        assert!(found.is_valid(), "{found:?}");
+        let warned: Vec<String> = found.warnings.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            warned,
+            [
+                "pinax.toml: ui.order: retired, ignored — brain's views are not part of Pinax; delete it",
+                "pinax.toml: ui.hide: retired, ignored — brain's views are not part of Pinax; delete it",
+            ]
+        );
+        assert_eq!(found.values.keys().copied().collect::<Vec<_>>(), ["quiet.focus"]);
+        assert_eq!(errors("[ui]\nbogus = 1\n"), ["pinax.toml: ui.bogus: unknown key"]);
+    }
+
+    #[test]
+    fn the_machine_keys_are_named_as_brain_names_them_with_pinaxs_added() {
+        assert_eq!(
+            machine_keys_named(),
+            "tasks.enabled, session.agent, notify.*, activity.budget_seconds and hooks.warm"
+        );
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_says_why() {
+        let text = |r| Unavailable::text_of(LOCAL_NAME, r);
+        assert_eq!(text(Ok("x".into())), Ok(Some("x".into())));
+        assert_eq!(text(Err(ReadError::Missing)), Ok(None));
+        let why = |r| text(r).err().map(|e| e.to_string());
+        assert_eq!(
+            why(Err(ReadError::Locked)).as_deref(),
+            Some("local.toml: still ciphertext — run `pinax encrypt --unlock`")
+        );
+        assert_eq!(why(Err(ReadError::NotText)).as_deref(), Some("local.toml: cannot be read: not UTF-8 text"));
+        assert_eq!(
+            why(Err(ReadError::Unreadable("Is a directory".into()))).as_deref(),
+            Some("local.toml: cannot be read: Is a directory")
+        );
     }
 }

@@ -18,6 +18,8 @@ pinax-config = { path = "../pinax-config" }
 pinax-fs = { path = "../pinax-fs" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
+serde.workspace = true
+serde_json.workspace = true
 shellexpand.workspace = true
 
 [dev-dependencies]

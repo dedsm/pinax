@@ -61,7 +61,7 @@ Ports (brain.py lines): 1036–1160, 1358–1435, 11908–11989, 12017–12068 (
 Brain tests to cover: test_fast_config (layers, defaults, local), test_slow_config (non-git parts).
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E04
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/config.rs && scripts/dev check`

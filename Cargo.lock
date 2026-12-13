@@ -357,6 +357,8 @@ dependencies = [
  "pinax-fs",
  "pinax-kernel",
  "pinax-lifecycle",
+ "serde",
+ "serde_json",
  "shellexpand",
 ]
 
@@ -383,6 +385,7 @@ name = "pinax-fs"
 version = "0.1.0"
 dependencies = [
  "path-clean",
+ "pinax-config",
  "pinax-kernel",
  "tempfile",
 ]
