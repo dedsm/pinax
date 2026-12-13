@@ -13,12 +13,14 @@ tally measures what the cache lifetime should be, and a retro or a specs-only ch
   share of calls times the role's dollars (proposal P2).
 - **AC2** `check`: (E48) The brief reports a spec gap when an epic's Files change the published language (a command,
   flag, exit or refusal code, store file, contract or hook protocol, by a path table in the loop's config) and do not
-  list `docs/design/architecture/glossary.md`; the stories index says the rule (proposal P3).
+  list `docs/design/architecture/glossary.md` (proposal P3).
 - **AC3** `check`: (E48) The tally records, for each build, the builder's longest wait between two requests and what
   its cache writes would have cost at the 5-minute rate against what they cost, so a later retro can choose the cache
   lifetime from five runs (proposal P4).
 - **AC4** `check`: (E48) A specs-only change sent through the loop (a retro's proposals, a story edit) is reported as
   what it is, not as a feat build: `health`, the tally's builds and the retro rhythm count landed epics only.
+- **AC5** `doc`: (E48) The stories index says that an epic whose Files change the published language lists the
+  glossary too (proposal P3).
 
 ## Reference
 
@@ -31,11 +33,12 @@ needs now.
 ### E48: Loop I: honest move pricing, the glossary gap, the cache-lifetime measure, specs runs apart
 
 The S1 retro's accepted proposals P2, P3 and P4, and the fault it met: its own specs-only run was filed as a feat run
-and counted in `health`.
+and counted in `health`. It needs no other epic's code; it is built right after E04 by name
+(`/pinax:feat S16 E48`), since `scripts/dev story next` takes the first ready epic in story order.
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E04
+- **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Files**:
