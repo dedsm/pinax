@@ -243,9 +243,15 @@ impl Sandbox {
 
     /// Writes `text` at `rel` under the store, making its directories.
     pub fn write(&self, rel: &str, text: &str) {
+        self.write_bytes(rel, text.as_bytes());
+    }
+
+    /// Writes `bytes` at `rel` under the store, making its directories: a file that is not text (git-crypt's
+    /// ciphertext, bytes that are not UTF-8).
+    pub fn write_bytes(&self, rel: &str, bytes: &[u8]) {
         let p = self.store().join(rel);
         fs::create_dir_all(p.parent().expect("a parent")).expect("directories");
-        fs::write(p, text).expect("a file written");
+        fs::write(p, bytes).expect("a file written");
     }
 
     /// The file at `rel` under the store.
