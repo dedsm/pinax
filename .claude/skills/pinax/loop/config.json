@@ -70,7 +70,13 @@
   "models": {
     "builder": {
       "model": "opus",
-      "effort": { "low": "medium", "medium": "high", "high": "high" }
+      "effort": { "low": "medium", "medium": "high", "high": "high" },
+      "trial": {
+        "sizes": ["XS", "S"],
+        "effort": "medium",
+        "builds": 5,
+        "from": "Proofhouse's retro proposal P7, accepted by David on 2026-12-13, ported on his word the same day"
+      }
     },
     "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "fix": "sonnet", "spec": "opus" }
   },

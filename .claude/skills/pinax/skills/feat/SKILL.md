@@ -42,15 +42,20 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    (an open decision, a dependency not done, an epic already done): stop and say why. Otherwise it prints, and keeps
    in its record, the epic, the criteria naming it, its done check's commands, a fact sheet per domain its Files fall
    in (each crate, the tests crate, the docs…: paths, files, lines, seams, tests, who depends on it, past epics), the
-   risk from the paths it touches with each trigger, and the models: yours (Opus, at the risk's effort) and each
-   reviewer's. A flag (a done check long enough to prescribe its proofs) never stops the build: your report says so.
+   risk from the paths it touches with each trigger, and the models: yours (Opus, at the risk's effort, or the effort
+   trial's for an XS or S epic) and each reviewer's. A flag (a done check long enough to prescribe its proofs) never
+   stops the build: your report says so.
    Read the fact sheet and the epic's section of its story before any file; read a file only for what they do not
    say. Brain is the reference for what the epic does (AGENTS.md, "The reference behaviour"): read it read-only.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
    harness, `pinax_spec::Sandbox`); a helper several tests need goes into the harness (`tests/src/lib.rs`). The tests
    commit holds test paths alone (`tests/`, `crates/<crate>/tests/`), and they must build against the code as it is:
    a test that does not compile is not red. A test of a crate's own API that does not exist yet goes with the code, in
-   that crate's unit tests. Commit them alone, each path added by name:
+   that crate's unit tests. Brain's own tests are where the cases come from: before writing one, find brain's tests
+   and goldens for the epic's commands (`tests/test_*.py` and `tests/golden/*.json` beside `brain.py`; grep them
+   for the command, never read them whole) and port their cases, renamed by the glossary's table; a golden of the
+   published language becomes an `insta` snapshot. Invent a case only where brain has none, and leave out a case of
+   brain's that the epic's criteria do not reach. Commit them alone, each path added by name:
    `git commit -m "test(<crate without pinax- | build>): <what>" -m "<why, one sentence>" -m "Epic: <id>"`.
 3. **Red**: `node .claude/skills/pinax/loop/loop.mjs red`. It runs the tests the tests commit holds once, through
    `scripts/dev test --junit`, and reads nextest's JUnit report: red when at least one test failed (it built, ran and

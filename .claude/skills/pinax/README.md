@@ -58,7 +58,9 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `measure`, `sizes`: what the size counts and each size's line cap; `specs`: the done check's word cap.
 - `risk`, `deletions`: the path table that sets the risk (no model rates it); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
-- `models`: the builder's model and effort by risk, each reviewer's model; `prices`: dollars per million tokens, dated;
+- `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
+  builds, which the tally judges by review findings), each reviewer's model; `prices`: dollars per million tokens,
+  dated;
   `health`: the baseline per size (Proofhouse's, provisional until Pinax's own five runs of a size set it), the
   threshold and the retro's rhythm (`retro`).
 - `ci`: how many runs a push makes, how long to wait for them to appear and to end.
