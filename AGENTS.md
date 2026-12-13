@@ -16,9 +16,11 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `xtask/` | The story reader |
 | `tools/archcheck/` | The declaration's check: A1-A5 on the tree (paths, reads, surfaces, adapters, generated files), and the generator of every non-adapter crate's `clippy.toml`. After changing the declaration, regenerate them with `scripts/dev cargo run -q -p archcheck -- --write` |
 | `scripts/dev` | Every command the build loop runs: `story`, `test`, `check` |
-| `scripts/check.d/` | The conformance checks `scripts/dev check` runs: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the generated `clippy.toml` files' freshness) |
+| `scripts/check.d/` | The conformance checks `scripts/dev check` runs: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the generated `clippy.toml` files' freshness), `loop` (the build loop's own tests) |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell |
-| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro` |
+| `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` uses |
+| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`); `README.md` says how it works |
+| `.claude/agents/pinax-reader.md` | The read-only agent the loop's reviewers and retro proposer run as |
 
 ## The reference behaviour
 
@@ -88,8 +90,9 @@ Never read or write `~/brain` or any real store, and never run brain against one
 
 Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 
-- `scripts/dev test <path>…`: tests at a black-box test file (`tests/tests/<name>.rs`), one test
-  (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it).
+- `scripts/dev test [--junit <file>] <path>…`: tests at a black-box test file (`tests/tests/<name>.rs`), one test
+  (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it), in one cargo-nextest run (doctests run in
+  `check`); `--junit` writes its JUnit report, which the loop's red step reads.
 - `scripts/dev check [--nix]`: formatting, clippy with warnings denied, every test, and `scripts/check.d/*`; `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
 - `scripts/dev story <story | next> [--epic <id>]`: the next ready epic, as JSON.
 - `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox. Never run a bare
@@ -114,6 +117,7 @@ a red run is fixed before the next epic starts.
 ## Never
 
 - Read, write or run anything against `~/brain`, `~/pinax`, `~/.gnupg` or a real GnuPG agent.
-- Edit a frozen test (feat freezes them by hash) to make code pass; object instead.
+- Weaken a test the loop's red step proved to make code pass. A test that is wrong is changed in a commit of its own,
+  which the gate lists for the reviewer.
 - Edit `clippy.toml` or another generated file by hand.
 - Add a dependency between context crates the declaration does not allow.

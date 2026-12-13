@@ -1,0 +1,145 @@
+// review.mjs: a reviewer's brief, its findings and their answers. The brief is the script's, the findings the
+// reviewer's own (read from its transcript in Claude Code's records, never retold by the builder), and each answer
+// is the builder's: a commit that fixes the finding, or a reason in writing. A rejected critical or high finding
+// stops the build for David.
+import path from 'node:path'
+import { SEVERE, findingsOf, reviewBrief, reviewRecords } from './brief.mjs'
+import {
+  agentOf,
+  base,
+  commits,
+  config,
+  currentEpic,
+  finalJson,
+  git,
+  head,
+  now,
+  options,
+  readJson,
+  readLines,
+  recordsOf,
+  refuse,
+  sessionId,
+  top,
+  writeJson,
+} from './lib.mjs'
+
+const SEVERITIES = ['critical', 'high', 'medium', 'low']
+
+// Whether every finding of a record is answered and none waits for David.
+const settle = (record) => {
+  const all = (record.reviews || []).flatMap((v) => v.findings || [])
+  record.settled = all.every((f) => f.answer && !f.answer.stopped)
+  return record
+}
+
+const brief = (root, cfg, epic, rest) => {
+  const [kind] = rest
+  if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec>')
+  const made = reviewBrief(root, cfg, epic, kind)
+  const rel = path.relative(root, made.file)
+  return {
+    data: { epic, kind, ...made, file: rel },
+    text: `Start a fresh reviewer with the Agent tool, as subagent_type pinax-reader on ${made.model}, its description "review: ${kind}", its prompt only: Read ${rel} and do what it says.`,
+    epic,
+  }
+}
+
+const record = (root, cfg, epic, rest, opts) => {
+  const [kind, agentId] = rest
+  if (!kind || !agentId) refuse('usage: review record <kind> <agent id> [--session <id>]')
+  const agent = agentOf(root, sessionId(opts.session), agentId)
+  // A review is the script's: a read-only reviewer, told only to read the brief the script wrote for this kind.
+  if (agent.meta.agentType !== 'pinax-reader') {
+    refuse(`the agent ${agent.id} ran as ${agent.meta.agentType || 'an unknown type'}, not pinax-reader: start the reviewer as the read-only type`)
+  }
+  const first = readLines(agent.transcript).find((l) => l.type === 'user' && l.message)
+  const said = first ? (typeof first.message.content === 'string' ? first.message.content : JSON.stringify(first.message.content)) : ''
+  // Told that and nothing else: `Read <the brief> and do what it says.`, as review brief prints it.
+  const told = said.trim().match(new RegExp(`^Read (?:\\S*/)?(review-brief-${kind}-[0-9a-f]{12})\\.md and do what it says\\.$`))
+  if (!told) {
+    refuse(`the agent ${agent.id} was not told only to read a ${kind} brief the script wrote ("Read <brief> and do what it says."): its brief is the script's alone`)
+  }
+  const briefed = readJson(path.join(recordsOf(root, cfg, epic), `${told[1]}.json`))
+  if (!briefed) refuse(`no record of the brief ${told[1]}: run review brief ${kind}, and start the reviewer on it`)
+  const { data, model } = finalJson(agent.transcript)
+  if (!data || !Array.isArray(data.findings)) {
+    return {
+      status: 1,
+      text: `the reviewer ${agent.id} ended with no findings block (a fenced JSON {"findings": [...]}): ask it again, or start another`,
+      epic,
+    }
+  }
+  // The findings are the commit's the reviewer was briefed on, not whatever HEAD is now.
+  const tip = briefed.head
+  const dir = recordsOf(root, cfg, epic)
+  const records = reviewRecords(root, cfg, epic)
+  let n = findingsOf(records).length
+  const findings = data.findings.map((f) => ({
+    id: `R${++n}`,
+    severity: SEVERITIES.includes(String(f.severity).toLowerCase()) ? String(f.severity).toLowerCase() : 'medium',
+    title: String(f.title || '').trim(),
+    where: String(f.where || '').trim(),
+    why: String(f.why || '').trim(),
+    answer: null,
+  }))
+  const file = path.join(dir, `review-${tip}.json`)
+  const existing = records.find((r) => r.head === tip)
+  const out = existing
+    ? { ...existing }
+    : { head: tip, base: base(root, cfg), at: now(), reviews: [], settled: false }
+  delete out.file
+  out.reviews = [
+    ...(out.reviews || []).filter((v) => v.agent !== agent.id),
+    { kind, agent: agent.id, model: model || agent.meta.model || null, at: now(), findings },
+  ]
+  writeJson(file, settle(out))
+  const text = findings.length
+    ? findings.map((f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.why}`).join('\n')
+    : `the ${kind} reviewer found nothing`
+  return { data: { epic, head: tip, kind, agent: agent.id, findings }, text, epic, fields: { findings: findings.length } }
+}
+
+const answer = (root, cfg, epic, rest, opts) => {
+  const [id] = rest
+  if (!id || (!opts.fixed && !opts.reject) || (opts.fixed && opts.reject)) {
+    refuse('usage: review answer <id> --fixed <commit> | --reject <why>')
+  }
+  const records = reviewRecords(root, cfg, epic)
+  const holder = records.find((r) => findingsOf([r]).some((f) => f.id === id))
+  if (!holder) refuse(`no finding ${id} in ${epic}'s reviews`)
+  const finding = findingsOf([holder]).find((f) => f.id === id)
+  if (opts.fixed) {
+    const sha = git(['rev-parse', '--verify', '-q', `${opts.fixed}^{commit}`], { cwd: root, allow: true })
+    if (!sha) refuse(`no commit ${opts.fixed}`)
+    const ancestor = git(['merge-base', '--is-ancestor', sha, 'HEAD'], { cwd: root, allow: true }) !== null
+    if (!ancestor) refuse(`${opts.fixed} is not on this branch`)
+    if (sha === holder.head || git(['merge-base', '--is-ancestor', sha, holder.head], { cwd: root, allow: true }) !== null) {
+      refuse(`${opts.fixed} is not after the review of ${holder.head.slice(0, 12)}: a fix is a commit made since`)
+    }
+    finding.answer = { fixed: sha, at: now() }
+  } else {
+    const stopped = SEVERE.has(finding.severity)
+    finding.answer = { rejected: String(opts.reject), at: now(), ...(stopped ? { stopped: true } : {}) }
+  }
+  const out = { ...holder }
+  const name = out.file
+  delete out.file
+  writeJson(path.join(recordsOf(root, cfg, epic), name), settle(out))
+  const text = finding.answer.stopped
+    ? `${id} is ${finding.severity} and rejected: the build stops here for David; message him with the finding and your reason`
+    : `${id} answered`
+  return { data: { epic, finding }, text, epic }
+}
+
+export const review = async (args) => {
+  const [sub, ...rest0] = args
+  const { positional: rest, opts } = options(rest0)
+  const root = top()
+  const cfg = config()
+  const epic = currentEpic(root, cfg, opts.epic)
+  if (sub === 'brief') return brief(root, cfg, epic, rest)
+  if (sub === 'record') return record(root, cfg, epic, rest, opts)
+  if (sub === 'answer') return answer(root, cfg, epic, rest, opts)
+  refuse('usage: review <brief|record|answer> …')
+}

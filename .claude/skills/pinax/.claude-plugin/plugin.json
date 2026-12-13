@@ -1,7 +1,12 @@
 {
   "name": "pinax",
-  "description": "Pinax's build loop: /pinax:feat builds a story's next ready epic, /pinax:review reviews a change, /pinax:retro looks back over every feat run and proposes a guardrail for what repeats",
-  "author": { "name": "David De Sousa" },
+  "description": "Pinax's build loop: /pinax:feat builds a story's next ready epic in one session, with scripts for every fact and step (brief, red, gate, review, push, CI, report); /pinax:review reviews an epic's change with fresh read-only reviewers; /pinax:retro tallies every run and proposes the loop's next move",
+  "author": {
+    "name": "David De Sousa"
+  },
   "license": "MIT",
-  "keywords": ["pinax", "skills"]
+  "keywords": [
+    "pinax",
+    "skills"
+  ]
 }

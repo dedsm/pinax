@@ -1,22 +1,18 @@
 ---
-description: Review a change with read-only lenses chosen by its size and its risk, one verifier, and the checks
-argument-hint: '[<base>...<head>] [--size=XS|S|M] [--risk=low|medium|high] [--trigger=<trigger>]… [--story=<story id or path>]'
+description: Review an epic's change with fresh read-only reviewers the loop's script briefs, and record their findings
+argument-hint: '--story=<story id or path> --epic=<epic id> [--kind=general|docs|security|tests|fix]'
 ---
 
-Runs the `pinax:review` workflow (`.claude/skills/pinax/workflows/review.js`): read-only lenses by size and
-risk, in parallel (the size's: XS correctness, S adds docs, M adds architecture; any risk trigger adds security), then
-one verifier that keeps or drops each finding against the code, then `scripts/dev check`, watched (feat alone hands
-it a `passed` check with the working tree's hash, which it reports as reused while the tree is unchanged; run from
-here, it always runs the check). No debate and no tie-breaks. This skill writes the inputs, runs it and reports what it
-decided; it never reviews or re-judges anything itself.
+Reviews the change an epic's commits make ahead of `origin/main` (each with its `Epic: <id>` trailer), as
+`/pinax:feat`'s review step does, run on its own: each reviewer is a fresh agent the session did not brief, read-only,
+whose brief a script writes from the epic, the criteria naming it, the scripts' facts and the diff, and whose findings
+a script reads from the reviewer's own transcript. This skill starts the reviewers and records what they found; it
+never reviews, retells or re-judges anything itself. The scripts are the build loop's
+(`.claude/skills/pinax/loop/loop.mjs`, run with `node`, as `origin/main` has them).
 
-The lenses run on their own models (review's `ROLES`: correctness, architecture and security Opus at high, docs Sonnet
-at medium), the verifier on Opus at high, and the runner that relays run.sh on Sonnet at low; each step of the result's
-`timing` records its model and effort. The diff and the checks go through `run.sh` as feat's commands do (see
-`/pinax:feat`): the run directory is made first, the diff (`bin/diff.sh`) writes the patch and the list of changed
-files, untracked files included, and a runner with no valid report is followed by another on the same directory, at
-most twice. A diff that could not be taken, or a directory that could not be made, stops the review with an error: a
-change is never passed as "nothing to review" because a command failed.
+Which reviewers: the general one always (correctness, each criterion's clauses mapped to an assertion, architecture,
+docs); the docs one when the change touches the docs; the security one at high risk, on the paths that raised it. A
+`tests` reviewer reads a tests commit before the build, and a `fix` reviewer the fixes since the last review.
 
 ## Current state
 
@@ -30,46 +26,26 @@ $ARGUMENTS
 
 ## Sequence
 
-1. **Target**: a `<base>...<head>` range when given; otherwise the uncommitted changes, untracked files included; with
-   none, `HEAD~1...HEAD`. Resolve a range to commit ids before launching (`git rev-parse <base>` and `git rev-parse
-   <head>`, each its own command), and pass `<base id>...<head id>`.
-2. **Size**: `--size`, else the story's epic size (`scripts/dev story <story>`), else the size the change measures
-   (`.claude/skills/pinax/workflows/bin/measure.sh`: XS up to 3 files, S up to 10, M beyond).
-3. **Risk**: `--risk` and each `--trigger`, else judge them from the diff yourself: the risk (low, medium or high) and the
-   triggers the change meets, from the project's list (`triggers` in `.claude/skills/pinax/workflows/config.js`). Any trigger adds the
-   security lens. Nobody is asked: the build runs unattended.
-4. **Run directory**: `<run-dir>` = `<checkout>/tmp/pinax/review-<date +%Y%m%d-%H%M%S>`, made with `mkdir -p`.
-5. **Run**: this skill authorizes the Workflow tool. Call it by name, or with
-   `scriptPath: "<checkout>/.claude/skills/pinax/workflows/review.js"` when the name is unknown:
-
-   ```
-   Workflow({ name: "pinax:review",
-              args: { checkout: "<checkout>", runDir: "<run-dir>", size: "<XS|S|M>",
-                      risk: { level: "<low|medium|high>", triggers: [<each trigger, or none>] },
-                      target: "<local | base...head>",
-                      story: "<the story's absolute path, or omit>",
-                      configScript: "<checkout>/.claude/skills/pinax/workflows/config.js" } })
-   ```
-
-   Wait for its completion notification. Write the result to `<run-dir>/result.json`.
+1. **The epic**: `node .claude/skills/pinax/loop/loop.mjs brief <story> <epic id>` keeps the epic, the criteria
+   naming it, its done check, the facts and the risk in the epic's records (it also takes an epic its story marks
+   done, from the brief it was built from).
+2. **Who reviews**: `--kind` when given; else `node .claude/skills/pinax/loop/loop.mjs next --epic <epic id>` names
+   the reviewers still due.
+3. **Briefs**: for each kind, `node .claude/skills/pinax/loop/loop.mjs review brief <kind> --epic <epic id>` writes the
+   brief and names its model.
+4. **Reviewers**: start each with the Agent tool, in parallel, as `subagent_type: pinax-reader` (it reads and changes
+   nothing), on the model its brief names, its description `review: <kind>`, its prompt only
+   `Read <the brief's absolute path> and do what it says.`
+5. **Record**: as each ends,
+   `node .claude/skills/pinax/loop/loop.mjs review record <kind> <agent id> --epic <epic id>`: the findings, in the
+   reviewer's own words, numbered R1, R2, …
 
 ## Report
 
-```markdown
-## Review: <target> (<size>, <risk> risk<, its triggers>: <lenses>)
-
-**Assessment**: <assessment> · **Checks**: <passed | failed: the failing lines>
-
-### Findings
-- [ ] **Fn — <severity>** — `file:line` — <what> · <why> (<lens>)
-
-### Dropped
-<each dropped finding, with the verifier's evidence>
-
-### Not run
-<lenses that did not answer; or none>
-```
+The findings as `review record` printed them, each with its id and severity, and which reviewers found nothing. Each
+finding is answered by the builder (`review answer <id> --fixed <commit>` or `--reject "<why>"`); a critical or high
+finding rejected stops the build for David.
 
 ## Never
 
-- Never edit the result, change a finding's verdict or severity, or report a better assessment than the workflow's.
+- Never edit a record, change a finding's severity, or report fewer findings than the reviewers gave.

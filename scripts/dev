@@ -3,10 +3,13 @@
 #
 #   scripts/dev story <story id | path | next> [--epic <id>]
 #       The story and the epic to build, as JSON; exit 1 with the reasons when nothing is ready.
-#   scripts/dev test <path>…
-#       The tests at each path, in the sandbox: a black-box test file (tests/tests/<name>.rs), one test in it
-#       (tests/tests/<name>.rs::<test name>), a crate (crates/<name>, or any path inside it), or the build loop's
-#       harness (.claude/skills/pinax/workflows/test, or ::<scenario> for one).
+#   scripts/dev test [--junit <file>] <path>…
+#       The tests at each path, in the sandbox, in one cargo-nextest run: a black-box test file
+#       (tests/tests/<name>.rs), one test in it (tests/tests/<name>.rs::<test name>), a crate's integration test file
+#       (crates/<name>/tests/<file>.rs), a crate (crates/<name>, or any path inside it), or the build loop's own tests
+#       (.claude/skills/pinax/test, run with node --test). Exits with nextest's status: 100 a test failed, 101 the
+#       tests did not build. --junit writes nextest's JUnit report of the run to <file> (the loop's red step reads it).
+#       Doctests run in check, not here.
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
 #   scripts/dev check [--nix]
@@ -31,7 +34,7 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]] && ! command -v cargo >/dev/null; then
 fi
 
 usage() {
-    sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -45,39 +48,55 @@ package_of() {
 }
 
 inside_test() {
-    # The pinax and archcheck binaries, unless every path is the loop's harness (it needs no Rust, and runs while the
-    # workspace does not compile).
-    local p only_harness=1
-    for p in "$@"; do [[ ${p%%::*} == .claude/skills/pinax/workflows/test* ]] || only_harness=0; done
-    ((only_harness)) || cargo build --offline -q -p pinax-cli -p archcheck
-    export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
-    local failed=0 path name test
+    local junit=
+    if [[ ${1-} == --junit ]]; then
+        (($# >= 3)) || usage
+        junit=$2
+        shift 2
+    fi
+    # One nextest filterset for every Rust path (each test file a binary, each crate a package), so one run, and one
+    # JUnit report, covers them all; the loop's own tests run with node.
+    local p path name pkg expr loop_tests=() exprs=() pkgs=()
     for p in "$@"; do
         path=${p%%::*}
         name=
         [[ $p == *::* ]] && name=${p#*::}
-        if [[ ${path%/} == .claude/skills/pinax/workflows/test ]]; then
-            # The build loop's own harness: every scenario, or the one named after ::.
-            node .claude/skills/pinax/workflows/test/run.mjs ${name:+"$name"} || failed=1
-        elif [[ $path == tests/tests/*.rs ]]; then
-            [[ -f $path ]] || { echo "scripts/dev: no test file $path" >&2; failed=1; continue; }
-            test=$(basename "$path" .rs)
-            if [[ -n $name ]]; then
-                cargo test --offline -p pinax-spec --test "$test" -- "$name" --exact || failed=1
-            else
-                cargo test --offline -p pinax-spec --test "$test" || failed=1
-            fi
+        if [[ ${path%/} == .claude/skills/pinax/test* ]]; then
+            # A folder is every test file in it (node --test takes files, not folders).
+            if [[ -d $path ]]; then loop_tests+=("${path%/}"/*.test.mjs); else loop_tests+=("$path"); fi
+            continue
+        elif [[ $path == tests/tests/*.rs || $path == crates/*/tests/*.rs ]]; then
+            [[ -f $path ]] || { echo "scripts/dev: no test file $path" >&2; return 2; }
+            pkg=$(package_of "$path") || return 2
+            expr="binary_id($pkg::$(basename "$path" .rs))"
         else
-            local pkg
-            pkg=$(package_of "$path") || { failed=1; continue; }
-            if [[ -n $name ]]; then
-                cargo test --offline -p "$pkg" -- "$name" || failed=1
-            else
-                cargo test --offline -p "$pkg" || failed=1
-            fi
+            pkg=$(package_of "$path") || return 2
+            expr="package($pkg)"
         fi
+        [[ -n $name ]] && expr="($expr & test(=$name))"
+        exprs+=("$expr")
+        pkgs+=(-p "$pkg")
     done
-    return "$failed"
+    local status=0
+    if ((${#loop_tests[@]})); then
+        node --test "${loop_tests[@]}" || status=1
+    fi
+    ((${#exprs[@]})) || return "$status"
+    # The pinax and archcheck binaries the black-box tests drive.
+    cargo build --offline -q -p pinax-cli -p archcheck || return 101
+    export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
+    local filter
+    filter=$(IFS='|'; echo "${exprs[*]}")
+    local args=(nextest run --config-file scripts/nextest.toml --offline --no-fail-fast --no-tests=warn "${pkgs[@]}" -E "$filter")
+    [[ -n $junit ]] && args+=(--profile junit) && rm -f target/nextest/junit/junit.xml
+    local ran=0
+    cargo "${args[@]}" || ran=$?
+    if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
+        mkdir -p "$(dirname "$junit")"
+        cp target/nextest/junit/junit.xml "$junit"
+    fi
+    ((ran)) && return "$ran"
+    return "$status"
 }
 
 inside_check() {

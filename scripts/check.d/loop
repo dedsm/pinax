@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The build loop's own tests (.claude/skills/pinax/test), offline: throwaway clones under tmp/loop-test/, a stand-in
+# for scripts/dev and gh, and the check that every file of the checkout is in a domain of the loop's map.
+set -euo pipefail
+node --test .claude/skills/pinax/test/*.test.mjs

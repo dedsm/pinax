@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+// loop.mjs <step> [args] [--json]: the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run
+// on the host with node. Ported from Proofhouse's packs/sdlc/loop/ (at 6945572); Pinax's specifics are in config.json.
+//
+// The steps run as origin/main has them, never as the branch changes them (AC17): this file, as the branch has it,
+// takes origin/main's copy of its own folder into the records (<records>/loop/<commit>/) and runs that, which names
+// the commit and its digest in every record. PINAX_LOOP=branch runs the branch's own copy instead, for a change
+// built while origin/main has no loop, and every record says so. `domains` runs as the tree has it: it is a check.
+//
+//   brief <story> [<epic>]       the epic, its criteria, its done check, its facts, its risk, and the next step
+//   next                         the one next step, from the branch's state
+//   red                          the tests commit, proven failing on an assertion
+//   gate                         the formatter, the full check, the done check's commands, the size: a record per commit
+//   review brief <kind>          a reviewer's brief, written by the script (general, docs, security, tests, fix;
+//                                spec for a change to the specs alone)
+//   review record <kind> <agent> the reviewer's findings, read from its own transcript
+//   review answer <id> --fixed <commit> | --reject <why>
+//   ready                        the gate's record for HEAD and a settled review, or why not: push asks it
+//   push                         HEAD to the base's branch, only with HEAD's ready record (never forced)
+//   ci                           the CI runs of the pushed HEAD, watched to their end
+//   report [--status <s>]        the run's report from Claude Code's records, and its one line
+//   tally | health               the loop's health over every worktree's reports; health says when the retro is due
+//   retro record <agent>         the retro's proposals, read from its proposer's transcript, into the project's list
+//   retro decide <id> --accept <epic> | --drop <reason>   David's decision on a proposal, in that list
+//   domains [--walk] [ignored…]  each file in no domain; exits 1 when there is one
+//   domains --touches <file>     each Touches entry of the file's JSON list that names no domain; exits 1 when one does
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { HERE, Stop, config, currentEpic, event, git, now, refuse, run, top } from './lib.mjs'
+
+const NO_REEXEC = new Set(['domains'])
+// The steps whose every run is an event in the epic's record, however it ends: the report reads them.
+const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'report'])
+
+const reexec = (args) => {
+  const root = top()
+  const cfg = config()
+  const rel = path.relative(root, HERE)
+  if (rel.startsWith('..')) refuse(`the loop at ${HERE} is not inside ${root}`)
+  const commit = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
+  if (!commit) refuse(`no ${cfg.base} here: fetch it (git fetch origin) before the loop runs`)
+  const listed = git(['ls-tree', '-r', '--name-only', commit, '--', rel], { cwd: root, allow: true })
+  if (!listed || !listed.split('\n').includes(`${rel}/loop.mjs`)) {
+    refuse(
+      `${cfg.base} holds no loop at ${rel}: the loop runs as ${cfg.base} has it. To build the loop itself before it ` +
+        'is there, run with PINAX_LOOP=branch, and every record will say the branch ran it',
+    )
+  }
+  // Taken from git on every run, never reused: a copy edited in the records judges nothing.
+  const dest = path.join(root, cfg.records, 'loop', commit)
+  {
+    const staging = `${dest}.tmp-${process.pid}`
+    fs.rmSync(staging, { recursive: true, force: true })
+    for (const file of listed.split('\n').filter(Boolean)) {
+      const target = path.join(staging, path.relative(rel, file))
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      const blob = run(['git', 'cat-file', 'blob', `${commit}:${file}`], { cwd: root })
+      if (blob.status !== 0) refuse(`cannot read ${file} at ${commit}: ${blob.stderr}`)
+      fs.writeFileSync(target, blob.stdout)
+    }
+    fs.mkdirSync(path.dirname(dest), { recursive: true })
+    fs.rmSync(dest, { recursive: true, force: true })
+    fs.renameSync(staging, dest)
+  }
+  const done = spawnSync(process.execPath, [path.join(dest, 'loop.mjs'), ...args], {
+    stdio: 'inherit',
+    env: { ...process.env, LOOP_RUNNING: '1', LOOP_SOURCE: cfg.base, LOOP_COMMIT: commit },
+  })
+  process.exit(done.status === null ? 3 : done.status)
+}
+
+const STEPS = {
+  brief: () => import('./brief.mjs').then((m) => m.brief),
+  next: () => import('./brief.mjs').then((m) => m.next),
+  red: () => import('./red.mjs').then((m) => m.red),
+  gate: () => import('./gate.mjs').then((m) => m.gate),
+  ready: () => import('./gate.mjs').then((m) => m.ready),
+  push: () => import('./gate.mjs').then((m) => m.push),
+  ci: () => import('./gate.mjs').then((m) => m.ci),
+  review: () => import('./review.mjs').then((m) => m.review),
+  report: () => import('./report.mjs').then((m) => m.report),
+  tally: () => import('./tally.mjs').then((m) => m.tally),
+  health: () => import('./tally.mjs').then((m) => m.health),
+  retro: () => import('./tally.mjs').then((m) => m.retro),
+  domains: () => import('./domains.mjs').then((m) => m.domains),
+}
+
+const main = async () => {
+  const argv = process.argv.slice(2)
+  const asJson = argv.includes('--json')
+  const args = argv.filter((a) => a !== '--json')
+  const [step, ...rest] = args
+  if (!step || !STEPS[step]) {
+    console.error(`usage: loop.mjs <${Object.keys(STEPS).join('|')}> [args] [--json]`)
+    process.exit(2)
+  }
+  // A run that says it is origin/main's copy is that copy, where reexec put it, or it is refused.
+  if (process.env.LOOP_RUNNING && process.env.LOOP_SOURCE !== 'branch' && !NO_REEXEC.has(step)) {
+    const want = path.join(top(), config().records, 'loop', String(process.env.LOOP_COMMIT || ''))
+    if (path.resolve(HERE) !== path.resolve(want)) refuse(`this loop at ${HERE} is not ${config().base}'s copy at ${want}`)
+  }
+  if (!NO_REEXEC.has(step) && !process.env.LOOP_RUNNING) {
+    if (process.env.PINAX_LOOP === 'branch') {
+      process.env.LOOP_RUNNING = '1'
+      process.env.LOOP_SOURCE = 'branch'
+      process.env.LOOP_COMMIT = git(['rev-parse', 'HEAD'], { cwd: top() })
+    } else return reexec(argv)
+  }
+  const at = now()
+  const record = (status, epic, fields = {}) => {
+    if (!EVENTS.has(step)) return
+    try {
+      const root = top()
+      const cfg = config()
+      const which = epic || currentEpic(root, cfg, null)
+      event(root, cfg, which, step === 'review' ? `review ${rest[0] || ''}`.trim() : step, {
+        at,
+        end: now(),
+        exit: status,
+        ...fields,
+      })
+    } catch {
+      // No epic to record against (a refused brief): nothing to record.
+    }
+  }
+  try {
+    const fn = await STEPS[step]()
+    const { status = 0, data, text, epic, fields } = await fn(rest)
+    record(status, epic, fields)
+    if (text) (asJson ? process.stderr : process.stdout).write(`${text.replace(/\n?$/, '\n')}`)
+    if (asJson && data !== undefined) process.stdout.write(`${JSON.stringify(data, null, 2)}\n`)
+    process.exit(status)
+  } catch (e) {
+    if (e instanceof Stop) {
+      if (e.status === 3) record(3, null, { why: e.message })
+      else if (step !== 'brief') record(e.status, null, { why: e.message })
+      process.stderr.write(`loop ${step}: ${e.message}\n`)
+      if (asJson && e.data) process.stdout.write(`${JSON.stringify(e.data, null, 2)}\n`)
+      process.exit(e.status)
+    }
+    record(3, null, { why: String(e && e.message) })
+    process.stderr.write(`loop ${step}: the loop failed: ${e && e.stack ? e.stack : e}\n`)
+    process.exit(3)
+  }
+}
+
+main()

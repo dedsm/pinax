@@ -1,0 +1,673 @@
+// lib.mjs: what the build loop's scripts share. Every fact comes from git, the tools and the scripts' own records,
+// never from a model's word. Exit statuses, for every step: 0 done, 1 the change failed the step (a verdict),
+// 2 refused (out of turn, or a usage error), 3 the loop's own fault (a command it could not start, a crash).
+import { spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+
+export const HERE = path.dirname(fileURLToPath(import.meta.url))
+const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
+export const config = () => JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'))
+
+export class Stop extends Error {
+  constructor(status, message, data = null) {
+    super(message)
+    this.status = status
+    this.data = data
+  }
+}
+export const refuse = (message, data) => {
+  throw new Stop(2, message, data)
+}
+export const fault = (message, data) => {
+  throw new Stop(3, message, data)
+}
+
+// A program run to its end, its argv as given (no shell): its status, its output, and whether it could start at all.
+export const run = (argv, { cwd = process.cwd(), input, env, timeout } = {}) => {
+  const done = spawnSync(argv[0], argv.slice(1), {
+    cwd,
+    input,
+    env: env || process.env,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    ...(timeout ? { timeout } : {}),
+  })
+  return {
+    status: done.error ? null : done.status,
+    stdout: done.stdout || '',
+    stderr: done.stderr || '',
+    error: done.error ? String(done.error.message || done.error) : null,
+  }
+}
+
+export const git = (args, { cwd = process.cwd(), allow = false, input } = {}) => {
+  const done = run(['git', ...args], { cwd, input })
+  if (done.status !== 0 && !allow) fault(`git ${args.join(' ')} failed: ${(done.stderr || done.error || '').trim()}`)
+  return done.status === 0 ? done.stdout.replace(/\n$/, '') : null
+}
+
+export const top = (cwd = process.cwd()) => {
+  const root = git(['rev-parse', '--show-toplevel'], { cwd, allow: true })
+  if (!root) refuse(`${cwd} is not in a git work tree: run the loop from the worktree that builds the epic`)
+  return root
+}
+
+// The loop that runs: its source (origin/main, or the branch when PINAX_LOOP=branch asked for it), the commit it
+// was taken from, and a digest of its files, which every record names.
+export const loopInfo = () => {
+  const hash = crypto.createHash('sha256')
+  for (const name of fs.readdirSync(HERE).sort()) {
+    const file = path.join(HERE, name)
+    if (!fs.statSync(file).isFile()) continue
+    hash.update(`${name}\0`)
+    hash.update(fs.readFileSync(file))
+    hash.update('\0')
+  }
+  return {
+    source: process.env.LOOP_SOURCE || 'branch',
+    commit: process.env.LOOP_COMMIT || null,
+    digest: hash.digest('hex'),
+  }
+}
+
+// A glob over repository paths: ** any depth, * within one segment, ? one character.
+const globCache = new Map()
+export const globRe = (glob) => {
+  if (!globCache.has(glob)) {
+    let re = ''
+    for (let i = 0; i < glob.length; i++) {
+      const c = glob[i]
+      if (c === '*' && glob[i + 1] === '*') {
+        if (glob[i + 2] === '/') {
+          re += '(?:.*/)?'
+          i += 2
+        } else {
+          re += '.*'
+          i += 1
+        }
+      } else if (c === '*') re += '[^/]*'
+      else if (c === '?') re += '[^/]'
+      else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    }
+    globCache.set(glob, new RegExp(`^${re}$`))
+  }
+  return globCache.get(glob)
+}
+export const matches = (globs, file) => globs.some((g) => globRe(g).test(file))
+
+export const readJson = (file, fallback = null) => {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return fallback
+  }
+}
+export const writeJson = (file, data) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`)
+}
+export const readLines = (file) => {
+  let text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch {
+    return []
+  }
+  const out = []
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    try {
+      out.push(JSON.parse(line))
+    } catch {
+      // A line cut short (a session still writing) is no record.
+    }
+  }
+  return out
+}
+// When a record is written, to the millisecond, and never the same or earlier than the last stamp this process gave:
+// the loop's records are read in the order they were written, two in the same second among them.
+let lastStamp = 0
+export const now = () => {
+  lastStamp = Math.max(Date.now(), lastStamp + 1)
+  return new Date(lastStamp).toISOString()
+}
+// Records oldest first by their `at`, read as times, so a stamp from before the loop kept milliseconds
+// ("…:00Z") sorts before one of the same second that keeps them ("…:00.500Z"); a record with no time sorts last.
+const timeOf = (r) => {
+  const t = Date.parse(r && r.at)
+  return Number.isFinite(t) ? t : Infinity
+}
+export const byTime = (a, b) => {
+  const [x, y] = [timeOf(a), timeOf(b)]
+  return x === y ? 0 : x < y ? -1 : 1
+}
+
+// An estimate as the lines of code and of tests it adds ("about 20 lines of code and 30 of tests", "added" after it
+// or not), as the gate measures them; null when it states them otherwise, which the brief names as a gap.
+export const estimateOf = (text) => {
+  const m = String(text || '').match(/\babout ([\d,]+) lines of code and ([\d,]+) (?:lines )?of tests\b/)
+  return m ? { code: Number(m[1].replaceAll(',', '')), tests: Number(m[2].replaceAll(',', '')) } : null
+}
+
+// The machine as a run starts: its CPUs' busy and idle time, and its load. `spentSince` gives the run's wall time,
+// the busy CPU seconds of every CPU over it (the run's own when nothing else ran, which the load at its start says),
+// and the one-minute load at its start and end.
+export const machine = () => {
+  const cpus = os.cpus()
+  const busy = cpus.reduce((n, c) => n + c.times.user + c.times.nice + c.times.sys + c.times.irq, 0)
+  return { at: Date.now(), busy, cpus: cpus.length, load: os.loadavg()[0] }
+}
+export const spentSince = (start) => {
+  const end = machine()
+  const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places
+  return {
+    wall_seconds: round((end.at - start.at) / 1000, 3),
+    cpu_seconds: round(Math.max(0, end.busy - start.busy) / 1000, 3),
+    load: { start: round(start.load, 2), end: round(end.load, 2) },
+    cpus: end.cpus,
+  }
+}
+
+// The branch against its base: the base's commit, where the branch left it, and each commit since, oldest first,
+// with its Epic: trailer, its tree and the paths it changed (D for a deletion). Once the change has landed and the
+// base was fetched, HEAD is in the base: where the branch left it is then the base its push's record names,
+// so the change's commits, and its report, are the same after the landing as before it. Pinax has no pull requests:
+// the record is push.json, which `push` writes. A brief written since that record starts the next epic: the landed
+// change is history, and the base is where HEAD is.
+export const base = (root, cfg) => {
+  const tip = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
+  if (!tip) refuse(`no ${cfg.base} here: fetch it (git fetch origin) before the loop runs`)
+  const from = git(['merge-base', 'HEAD', tip], { cwd: root })
+  const at = head(root)
+  if (from !== at) return from
+  const folders = listDirs(allRecords(root, cfg)).map((d) => path.join(allRecords(root, cfg), d))
+  const mtime = (file) => (fs.existsSync(file) ? fs.statSync(file).mtimeMs : -Infinity)
+  const lastBrief = Math.max(-Infinity, ...folders.map((d) => mtime(path.join(d, 'brief.json'))))
+  for (const dir of folders) {
+    const file = path.join(dir, 'push.json')
+    const pull = readJson(file)
+    if (pull && pull.head === at && pull.base && lastBrief <= mtime(file)) return pull.base
+  }
+  return from
+}
+export const head = (root) => git(['rev-parse', 'HEAD'], { cwd: root })
+
+// Whether `tip` has landed: the base fetched from its remote first (the config's base, `<remote>/<branch>`), so a
+// push made elsewhere is known with no fetch by hand. A fetch that fails (the remote out of reach) leaves
+// the base as it was, and the answer is what that base holds.
+export const landed = (root, cfg, tip) => {
+  const [remote, ...rest] = String(cfg.base).split('/')
+  const branch = rest.join('/')
+  if (remote && branch) {
+    run(['git', 'fetch', '--quiet', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`], {
+      cwd: root,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      timeout: 120000,
+    })
+  }
+  return run(['git', 'merge-base', '--is-ancestor', tip, cfg.base], { cwd: root }).status === 0
+}
+export const commits = (root, from) => {
+  const out = git(['log', '--reverse', '--format=%x1e%H%x1f%T%x1f%B%x1f', '--name-status', '--no-renames', `${from}..HEAD`], {
+    cwd: root,
+  })
+  return out
+    .split('\x1e')
+    .filter((s) => s.trim())
+    .map((chunk) => {
+      const [sha, tree, body, rest] = chunk.split('\x1f')
+      const trailer = body.match(/^Epic:\s*(\S+)\s*$/m)
+      const files = (rest || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => {
+          const [status, ...p] = l.split('\t')
+          return { status: status[0], path: p.join('\t') }
+        })
+      return { sha: sha.trim(), tree, subject: body.split('\n')[0], epic: trailer ? trailer[1] : null, files }
+    })
+}
+export const dirty = (root) =>
+  git(['status', '--porcelain', '--untracked-files=all'], { cwd: root })
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => l.slice(3))
+
+// The records of an epic, in the worktree's records folder (git ignores it).
+export const recordsOf = (root, cfg, epic) => path.join(root, cfg.records, epic)
+export const allRecords = (root, cfg) => path.join(root, cfg.records)
+
+// A change to the specs alone: commits since the base, every path they change a story or a docs page (the config's
+// specPaths). It goes out with no epic, under records of its own named after its first commit; `others` are the
+// paths that keep a change off that path.
+export const SPEC = 'spec-'
+export const isSpec = (epic) => String(epic).startsWith(SPEC)
+export const specChange = (root, cfg) => {
+  const mine = commits(root, base(root, cfg))
+  if (!mine.length) return null
+  const paths = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].sort()
+  const others = paths.filter((p) => !matches(cfg.specPaths || [], p))
+  return { id: `${SPEC}${mine[0].sha.slice(0, 12)}`, commits: mine, paths, others }
+}
+
+// The epic the branch builds: a change to the specs alone, by its paths; else the Epic: trailer of its last commit
+// since the base that has one, else, before any commit, the epic of the latest brief in the records. Commits with no
+// epic that touch more than the specs are refused, their paths named, whatever brief the records still hold.
+export const currentEpic = (root, cfg, given) => {
+  if (given) return given
+  const spec = specChange(root, cfg)
+  if (spec && !spec.others.length) return spec.id
+  const trailed = (spec ? spec.commits : []).filter((c) => c.epic)
+  if (trailed.length) return trailed[trailed.length - 1].epic
+  const briefs = listDirs(allRecords(root, cfg))
+    .map((d) => path.join(allRecords(root, cfg), d, 'brief.json'))
+    .filter((f) => fs.existsSync(f))
+    .sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs)
+  if (briefs.length && !spec) return path.basename(path.dirname(briefs[briefs.length - 1]))
+  if (spec) {
+    refuse(
+      `no epic, and no change to the specs alone: ${spec.others.join(', ')} ${spec.others.length > 1 ? 'are' : 'is'} ` +
+        'beyond the stories and docs a change with no epic may touch: brief its epic, or send the specs on their own',
+    )
+  }
+  refuse('no epic: run brief <story> <epic> first')
+}
+export const listDirs = (dir) => {
+  try {
+    return fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+  } catch {
+    return []
+  }
+}
+
+// One line per run of a step in the epic's events, which the report reads: when it ran, how it ended, the session.
+export const event = (root, cfg, epic, step, fields) => {
+  const file = path.join(recordsOf(root, cfg, epic), 'events.jsonl')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const entry = { step, ...fields, session: process.env.CLAUDE_CODE_SESSION_ID || null, loop: loopInfo() }
+  fs.appendFileSync(file, `${JSON.stringify(entry)}\n`)
+}
+
+// The launcher, run with the arguments the config names; a launcher that cannot run (it is missing, or it exits 126
+// or 127, as one that cannot reach Docker does) is the loop's own fault.
+export const launch = (root, cfg, args) => {
+  const done = run([path.join(root, cfg.launcher), ...args], { cwd: root })
+  if (done.status === null || done.status === 126 || done.status === 127) {
+    fault(`the launcher could not run \`${args.join(' ')}\`: ${(done.error || done.stderr).trim().slice(-500)}`)
+  }
+  return done
+}
+
+// The failures in the JUnit reports a run of the checks left in a folder (the runner's .run/junit/<id>.xml), written
+// since `since` (milliseconds): each failed check, named by its report's file as the runner names it, never by the
+// tool's own suite (ruff's names each file, pytest's is `pytest`), with the first lines of what it found, read with a
+// real XML parser. A failure the tool reported says where (its testcase's file or class) and what (its name: a test,
+// a rule code) before its text; one the runner wrote for the whole check (its classname the check's id) is its text
+// alone. An advisory check's failures fail nothing, and are left out.
+export const junitFailures = (dir, since = 0, { lines = 12 } = {}) => {
+  let names = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml'))
+  } catch {
+    return []
+  }
+  const out = []
+  for (const name of names.sort()) {
+    const file = path.join(dir, name)
+    if (fs.statSync(file).mtimeMs + 1000 < since) continue
+    const check = name.replace(/\.xml$/, '')
+    const found = []
+    let advisory = false
+    let testcase = null
+    let inside = null
+    const parser = sax.parser(true)
+    parser.onopentag = ({ name: tag, attributes }) => {
+      if (tag === 'property' && attributes.name === 'advisory' && attributes.value === 'true') advisory = true
+      if (tag === 'testcase') testcase = attributes
+      if (tag === 'failure' || tag === 'error') {
+        const where = (testcase && (testcase.file || testcase.classname)) || ''
+        const own = !where || where === check
+        inside = { text: '', message: attributes.message || '', head: own ? '' : `${where}: ${testcase?.name || ''}` }
+        found.push(inside)
+      }
+    }
+    parser.ontext = parser.oncdata = (text) => {
+      if (inside) inside.text += text
+    }
+    parser.onclosetag = (tag) => {
+      if (tag === 'failure' || tag === 'error') inside = null
+      if (tag === 'testcase') testcase = null
+    }
+    try {
+      parser.write(fs.readFileSync(file, 'utf8')).close()
+    } catch {
+      out.push({ check, findings: [`its report ${name} could not be read`], more: 0 })
+      continue
+    }
+    if (advisory || !found.length) continue
+    const findings = found
+      .flatMap((f) => {
+        const body = (f.text.trim() || f.message).split('\n').map((l) => l.trimEnd()).filter((l) => l.trim())
+        return f.head ? [`${f.head}: ${body[0] || f.message}`, ...body.slice(1, 3)] : body
+      })
+      .filter((l) => l.trim())
+    out.push({ check, findings: findings.slice(0, lines), more: Math.max(0, findings.length - lines) })
+  }
+  return out
+}
+// The fast checks the config names for a step (precheck.red, precheck.gate), run once through the launcher in `where`
+// before the slow work: what each that failed found, from its own report, so a commit message or a lint finding the
+// full check would refuse is named in seconds. Empty when they pass, or when the config names none.
+export const precheck = (where, cfg, step) => {
+  const ids = cfg.precheck?.[step] || []
+  if (!ids.length) return { command: null, failures: [] }
+  const since = Date.now()
+  const args = ['check', ...ids]
+  const done = launch(where, cfg, args)
+  if (done.status === 0) return { command: args.join(' '), exit: 0, failures: [] }
+  const failures = junitFailures(path.join(where, '.run', 'junit'), since)
+  const tail = `${done.stdout}\n${done.stderr}`.trim().split('\n').slice(-12)
+  return { command: args.join(' '), exit: done.status, failures: failures.length ? failures : [{ check: ids.join(', '), findings: tail, more: 0 }] }
+}
+export const saidOf = (failures) =>
+  failures.map((f) => `${f.check} failed: ${f.findings.join(' | ')}${f.more ? ` (and ${f.more} more lines)` : ''}`)
+
+// The size of base..HEAD (or ..`to`): hand-written lines of code and of tests, added and changed, and the lines
+// deleted, each path the config skips left out; bounded by the epic's size. An epic that reshapes the tests alone has
+// its test lines measured as its code.
+export const measure = (root, cfg, from, size, { testsOnly: only = false, to = 'HEAD' } = {}) => {
+  const tests = new RegExp(cfg.measure.tests)
+  const skip = new RegExp(cfg.measure.skip)
+  const out = { code: 0, tests: 0, deleted: 0, skipped: 0 }
+  const numstat = git(['diff', '--numstat', '--no-renames', `${from}..${to}`], { cwd: root })
+  for (const line of numstat.split('\n').filter(Boolean)) {
+    const [added, removed, file] = line.split('\t')
+    if (added === '-') continue
+    const a = Number(added)
+    const r = Number(removed)
+    if (skip.test(file)) out.skipped += a
+    else if (tests.test(file)) out.tests += a
+    else out.code += a
+    if (!skip.test(file)) out.deleted += r
+  }
+  if (only) {
+    out.code += out.tests
+    out.tests = 0
+  }
+  const limit = cfg.sizes[size] || null
+  return { declared: size || null, ...out, tests_only: only, limit, over: limit !== null && out.code + out.tests > limit }
+}
+
+// The risk the paths raise: each trigger whose globs a path matches, with the paths; deleted paths raise the
+// deletions trigger. The level is the highest trigger's, low with none.
+export const LEVELS = ['low', 'medium', 'high']
+export const higher = (a, b) => (LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b)
+export const riskOf = (cfg, paths0, deleted0 = []) => {
+  // A page of the docs raises nothing: a runbook about secrets is not a secret.
+  const prose = (p) => matches(cfg.docsPaths || [], p)
+  const paths = paths0.filter((p) => !prose(p))
+  const deleted = deleted0.filter((p) => !prose(p))
+  const triggers = []
+  for (const row of cfg.risk || []) {
+    const hit = paths.filter((p) => matches(row.paths, p))
+    if (hit.length) triggers.push({ trigger: row.trigger, level: row.level, paths: hit })
+  }
+  if (deleted.length && cfg.deletions) triggers.push({ ...cfg.deletions, paths: deleted })
+  return { level: triggers.reduce((l, t) => higher(l, t.level), 'low'), triggers }
+}
+
+// The epic's tests commit: the last of the commits it opens with that hold test paths alone (a commit of tests that
+// were not red is followed by another, and red proves that one), with every test path they hold; null before any.
+// Given the epic's records folder, it is instead the last of them red has a record of, found by its commit or by its
+// tree (a tests commit reworded holds the same tests): a test fixed in a later tests commit leaves that proof standing,
+// and the gate lists the test among those changed since. `count` is always every leading tests commit; `index` is
+// where the tests commit is among the epic's commits.
+export const testsCommitOf = (cfg, mine, dir = null) => {
+  if (!mine.length) return null
+  const testPaths = new RegExp(cfg.testPaths)
+  let n = 0
+  while (n < mine.length && mine[n].files.every((f) => testPaths.test(f.path))) n++
+  const leading = mine.slice(0, Math.max(n, 1))
+  let index = leading.length - 1
+  let proof = null
+  if (dir && n) {
+    for (let i = leading.length - 1; i >= 0 && !proof; i--) {
+      proof = redRecord(dir, leading[i])
+      if (proof) index = i
+    }
+  }
+  const commit = leading[index]
+  const paths = [...new Set(leading.flatMap((c) => c.files.filter((f) => f.status !== 'D').map((f) => f.path)))]
+  return {
+    ...commit,
+    sha: commit.sha,
+    files: n ? commit.files : mine[0].files,
+    paths,
+    count: leading.length,
+    index,
+    red: proof,
+    first: mine[0],
+  }
+}
+
+// Red's record of a tests commit: the one named after it, else one made at a commit with the same tree.
+export const redRecord = (dir, commit) => {
+  const own = readJson(path.join(dir, `red-${commit.sha}.json`))
+  if (own) return own
+  if (!commit.tree) return null
+  let names = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => /^red-[0-9a-f]{40}\.json$/.test(n))
+  } catch {
+    return null
+  }
+  const same = names.map((n) => readJson(path.join(dir, n))).filter((r) => r && r.tree === commit.tree)
+  return same.sort(byTime).pop() || null
+}
+
+// An epic that reshapes the tests alone: past the tests commits it opens with, every path its commits change is a test
+// or a fixture, its own story aside (where it is marked done, the brief's story_path). It has no red, since no test
+// should fail, and its test lines are measured as its code; a commit that changes any other path, another story's
+// included, makes it a build again, which red proves.
+export const testsOnly = (cfg, mine, storyPath = null) => {
+  const leading = testsCommitOf(cfg, mine)
+  if (!leading || mine.length <= leading.count) return false
+  const testPaths = new RegExp(cfg.testPaths)
+  return mine.every((c) => c.files.every((f) => testPaths.test(f.path) || (storyPath && f.path === storyPath)))
+}
+
+// The risk now: the brief's, and the branch's diff as it is, the higher winning.
+export const riskNow = (root, cfg, said, mine) => {
+  const changed = mine.flatMap((c) => c.files)
+  const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
+  const fromDiff = riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
+  const level = higher(said?.risk?.level || 'low', fromDiff.level)
+  const triggers = [...fromDiff.triggers, ...(said?.risk?.triggers || []).filter((t) => !fromDiff.triggers.some((d) => d.trigger === t.trigger))]
+  return { ...(said?.risk || {}), level, diff: fromDiff.level, triggers }
+}
+
+// The project's files: git's list where git is there, else a walk of the tree (a check's copy) that leaves out what
+// the config ignores and the folders named.
+export const files = (root, cfg, { walk = false, ignored = [] } = {}) => {
+  const ignore = [...(cfg.domains?.ignore || []), ...ignored.flatMap((d) => [`${d}/**`, `**/${d}/**`])]
+  let list = null
+  if (!walk) {
+    const out = git(['ls-files', '-z'], { cwd: root, allow: true })
+    if (out !== null) list = out.split('\0').filter(Boolean)
+  }
+  if (list === null) {
+    list = []
+    const visit = (dir, rel) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const r = rel ? `${rel}/${e.name}` : e.name
+        if (matches(ignore, r) || matches(ignore, `${r}/`)) continue
+        if (e.isDirectory()) {
+          if (ignored.includes(e.name) || e.name === '.git') continue
+          visit(path.join(dir, e.name), r)
+        } else if (e.isFile()) list.push(r)
+      }
+    }
+    visit(root, '')
+  }
+  return list.filter((f) => fs.existsSync(path.join(root, f)) && !matches(ignore, f)).sort()
+}
+
+// The domain map: each derived domain once per directory its `each` glob finds, then each declared one. A domain is
+// its name, the names Touches may call it by, its path globs and the strings that show another domain depends on it.
+export const domains = (cfg, list) => {
+  const out = []
+  const dirs = new Set()
+  for (const f of list) {
+    const parts = f.split('/')
+    for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'))
+  }
+  for (const rule of cfg.domains?.derived || []) {
+    const re = globRe(rule.each)
+    for (const dir of [...dirs].sort()) {
+      if (!re.test(dir)) continue
+      const name = dir.split('/').pop()
+      // {ident}: the name as a Rust path segment (pinax-fs → pinax_fs), for the refs that show a crate in use.
+      const fill = (s) => s.replaceAll('{name}', name).replaceAll('{ident}', name.replaceAll('-', '_'))
+      out.push({
+        name: fill(rule.name),
+        aliases: (rule.aliases || []).map(fill),
+        paths: rule.paths.map(fill),
+        refs: (rule.refs || []).map(fill),
+      })
+    }
+  }
+  for (const d of cfg.domains?.declared || []) out.push({ aliases: [], refs: [], ...d })
+  return out
+}
+export const inNoDomain = (map, list) => list.filter((f) => !map.some((d) => matches(d.paths, f)))
+
+// The domains a Touches entry names, by its head (what comes before the first colon outside a code span or a
+// parenthesis): each name in it (joined by commas or "and") a domain's name or one of its aliases, case and a leading
+// "the" aside; a name that carries its path in a parenthesis or a code span is the domain the path is in. Empty when
+// the head names none, or names one no domain answers to.
+const plain = (s) =>
+  String(s)
+    .toLowerCase()
+    .replace(/^the\s+/, '')
+    .replace(/`/g, '')
+    .trim()
+const headOf = (entry) => {
+  let depth = 0
+  let code = false
+  const text = String(entry)
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (c === '`') code = !code
+    else if (!code && c === '(') depth++
+    else if (!code && c === ')') depth = Math.max(0, depth - 1)
+    else if (!code && !depth && c === ':') return text.slice(0, i)
+  }
+  return text
+}
+const byName = (map, name) => map.find((d) => [d.name, ...d.aliases].some((n) => plain(n) === plain(name))) || null
+const byPath = (map, named) => {
+  const file = named.replace(/^\.\//, '').replace(/\/$/, '')
+  return map.find((d) => matches(d.paths, file) || matches(d.paths, `${file}/x`)) || null
+}
+const bare = (part) => part.replace(/\([^()]*\)|`[^`]*`/g, ' ').replace(/\s+/g, ' ').trim()
+export const touchedAll = (map, entry) => {
+  // A name that itself holds "and" (the docs and AGENTS.md) is taken whole first.
+  const whole = byName(map, bare(headOf(entry)))
+  if (whole) return [whole]
+  const found = []
+  for (const part of headOf(entry).split(/,\s*|\s+and\s+/)) {
+    const paths = [...part.matchAll(/\(([^()]*)\)|`([^`]*)`/g)].map((m) => (m[1] ?? m[2]).replace(/`/g, '').trim())
+    const d = byName(map, bare(part)) || paths.map((p) => byPath(map, p)).find(Boolean) || null
+    if (!d) return []
+    if (!found.includes(d)) found.push(d)
+  }
+  return found
+}
+export const touched = (map, entry) => touchedAll(map, entry)[0] || null
+
+// Each line of a file's text, for a domain's size.
+export const lineCount = (root, file) => {
+  try {
+    const text = fs.readFileSync(path.join(root, file), 'utf8')
+    return text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0
+  } catch {
+    return 0
+  }
+}
+
+// A model's prices from the config's (dollars per million tokens), by its id or its dated id; null when it has none.
+export const priceOf = (prices, model) => {
+  const models = (prices && prices.models) || {}
+  if (models[model]) return models[model]
+  const key = Object.keys(models).find((k) => String(model).startsWith(`${k}-`) && /^\d{8}$/.test(String(model).slice(k.length + 1)))
+  return key ? models[key] : null
+}
+
+// Claude Code's records of this checkout: its project directory under $CLAUDE_CONFIG_DIR/projects (by default
+// ~/.claude/projects), named after its path, every character but a letter or a digit made `-`.
+export const projectDir = (root) => {
+  const home = process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || '', '.claude')
+  return path.join(home, 'projects', root.replace(/[^A-Za-z0-9]/g, '-'))
+}
+export const sessionId = (given) => {
+  const id = given || process.env.CLAUDE_CODE_SESSION_ID
+  if (!id) refuse('no session: run it in the Claude Code session that built the epic, or give --session <id>')
+  return id
+}
+
+// An agent of the session: its meta and its transcript.
+export const agentOf = (root, session, agent) => {
+  const folder = path.join(projectDir(root), session, 'subagents')
+  const id = agent.replace(/^agent-/, '')
+  const transcript = path.join(folder, `agent-${id}.jsonl`)
+  if (!fs.existsSync(transcript)) refuse(`no agent ${id} in this session's records (${folder})`)
+  return { id, transcript, meta: readJson(path.join(folder, `agent-${id}.meta.json`), {}) }
+}
+
+// The JSON an agent's last message ends with, in a ```json fence: what the agent itself said, read from its own
+// transcript, never retold.
+export const finalJson = (transcript) => {
+  const lines = readLines(transcript)
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = lines[i].message
+    if (lines[i].type !== 'assistant' || !m || !Array.isArray(m.content)) continue
+    // Its text, and what it handed back to its caller (a subagent may end by a hand-back tool, its report the input).
+    const text = m.content
+      .map((b) => (b && b.type === 'text' ? b.text : b && b.type === 'tool_use' && /handback/i.test(b.name || '') ? String(b.input?.message || b.input?.report || '') : ''))
+      .filter(Boolean)
+      .join('\n')
+    const fences = [...text.matchAll(/```json\s*\n([\s\S]*?)\n```/g)]
+    if (!fences.length) continue
+    try {
+      return { data: JSON.parse(fences[fences.length - 1][1]), model: m.model || null }
+    } catch {
+      return { data: null, model: m.model || null }
+    }
+  }
+  return { data: null, model: null }
+}
+
+// Options after the positional arguments: --name value, or --flag alone for the names in `flags`.
+export const options = (args, flags = []) => {
+  const positional = []
+  const opts = {}
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a.startsWith('--')) {
+      const name = a.slice(2)
+      if (flags.includes(name)) opts[name] = true
+      else if (i + 1 < args.length) opts[name] = args[++i]
+      else refuse(`--${name} needs a value`)
+    } else positional.push(a)
+  }
+  return { positional, opts }
+}

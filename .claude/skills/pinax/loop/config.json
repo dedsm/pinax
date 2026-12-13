@@ -1,0 +1,98 @@
+{
+  "about": "The build loop's Pinax specifics, which every script beside this file reads. The scripts are Proofhouse's packs/sdlc/loop/ (at 6945572), adapted for a project that pushes to main with no pull requests; the scripts run as origin/main has them, this file with them, so a branch never changes what judges it. .claude/skills/pinax/README.md says what each key means.",
+  "base": "origin/main",
+  "launcher": "scripts/dev",
+  "records": "tmp/loop",
+  "stories": "docs/design/stories",
+  "proposals": "docs/design/proposals.json",
+  "commands": {
+    "fmt": ["cargo", "fmt", "--all"],
+    "check": ["check"],
+    "test": ["test"]
+  },
+  "precheck": {},
+  "doneCommand": "^scripts/dev (?:test|check)(?: [A-Za-z0-9_./:=-]+)*$",
+  "home": ".claude/skills/pinax/loop",
+  "docsPaths": ["docs/**", "AGENTS.md", "CLAUDE.md", "**/README.md"],
+  "docsSkip": ["docs/design/stories/**"],
+  "specPaths": ["docs/**", "AGENTS.md"],
+  "testPaths": "^tests/|^crates/[^/]+/tests/",
+  "story": {
+    "touches": "files",
+    "criteria": "^\\(([^)]*)\\)",
+    "done": "status is done, not open$",
+    "estimates": false
+  },
+  "red": {
+    "tests": "^tests/tests/[^/]+\\.rs$|^crates/[^/]+/tests/[^/]+\\.rs$",
+    "fixtures": [],
+    "junit": ["--junit", "{file}"],
+    "report": "tmp/red/junit.xml",
+    "buildFailed": [101],
+    "assertion": "^test failure with exit code 101\\n[\\s\\S]*panicked at ",
+    "notAssertion": "expected tools/archcheck's binary at|is PINAX_BIN built\\?"
+  },
+  "measure": {
+    "tests": "^tests/|^crates/[^/]+/tests/",
+    "skip": "^docs/|(^|/)fixtures/|(^|/)vendor/|^\\.claude/|(^|/)Cargo\\.lock$|(^|/)flake\\.lock$|(^|/)clippy\\.toml$|\\.(md|json|jsonl|snap)$"
+  },
+  "sizes": { "XS": 100, "S": 400, "M": 1200 },
+  "specs": { "doneWords": 250 },
+  "risk": [
+    { "trigger": "the encryption state, git-crypt or gpg", "level": "high", "paths": ["crates/pinax-encryption/**", "crates/pinax-gitcrypt/**", "crates/pinax-gpg/**", "nix/git-crypt*", "nix/**/git-crypt*"] },
+    { "trigger": "the commit gate or a commit's write set", "level": "high", "paths": ["crates/pinax-gate/**", "crates/pinax-commits/**", "crates/pinax-git/**"] },
+    { "trigger": "the real-store guard or the store's selection", "level": "medium", "paths": ["crates/pinax-cli/src/root.rs", "crates/pinax-fs/src/store.rs"] },
+    { "trigger": "the sandbox, the dev commands or CI", "level": "medium", "paths": ["scripts/**", "flake.nix", "flake.lock", "nix/**", ".github/**", ".envrc"] },
+    { "trigger": "the architecture declaration or its check", "level": "medium", "paths": ["docs/design/architecture/architecture.toml", "tools/archcheck/**", "**/clippy.toml"] },
+    { "trigger": "the loop's own scripts", "level": "medium", "paths": [".claude/**"] }
+  ],
+  "deletions": { "trigger": "deletions", "level": "medium" },
+  "domains": {
+    "derived": [
+      { "each": "crates/*", "name": "the {name} crate", "aliases": ["{name}"], "paths": ["crates/{name}/**"], "refs": ["{ident}::", "{name} = "] }
+    ],
+    "declared": [
+      { "name": "the tests crate", "aliases": ["the harness", "the black-box tests", "pinax-spec"], "paths": ["tests/**"], "refs": ["pinax_spec"] },
+      { "name": "archcheck", "aliases": ["the declaration's check", "tools/archcheck"], "paths": ["tools/archcheck/**"], "refs": ["PINAX_ARCHCHECK", "-p archcheck"] },
+      { "name": "the story reader", "aliases": ["xtask"], "paths": ["xtask/**"], "refs": ["-p xtask"] },
+      { "name": "the architecture declaration", "aliases": ["the declaration", "the glossary"], "paths": ["docs/design/architecture/**"], "refs": ["architecture.toml"] },
+      { "name": "the stories", "paths": ["docs/design/stories/**"], "refs": [] },
+      { "name": "the docs", "aliases": ["the docs and AGENTS.md"], "paths": ["docs/**", "AGENTS.md", "CLAUDE.md", "README.md", "LICENSE"], "refs": [] },
+      { "name": "the dev commands", "aliases": ["scripts/dev", "the sandbox"], "paths": ["scripts/**"], "refs": ["scripts/dev"] },
+      { "name": "nix", "aliases": ["the flake", "the package", "the dev shell"], "paths": ["nix/**", "flake.nix", "flake.lock", ".envrc"], "refs": [] },
+      { "name": "the loop", "aliases": ["the build loop", "the skills"], "paths": [".claude/**"], "refs": [".claude/skills/pinax/"] },
+      { "name": "CI", "paths": [".github/**"], "refs": [] },
+      { "name": "the workspace", "aliases": ["the workspace's config"], "paths": ["Cargo.toml", "Cargo.lock", "rustfmt.toml", ".gitignore"], "refs": [] }
+    ],
+    "seams": ["crates/*/src/lib.rs", "tests/src/lib.rs", "crates/pinax-cli/src/args.rs", "docs/design/architecture/glossary.md", "docs/design/architecture/architecture.toml", "scripts/dev", "**/SKILL.md", ".claude/skills/pinax/loop/loop.mjs"],
+    "ignore": [".git/**", ".git", "tmp/**", "target/**", "result", ".direnv/**", ".claude/settings.local.json", "**/node_modules/**"]
+  },
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": { "low": "medium", "medium": "high", "high": "high" }
+    },
+    "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "fix": "sonnet", "spec": "opus" }
+  },
+  "prices": {
+    "read": "2026-12-13",
+    "from": "https://www.anthropic.com/pricing#api (dollars per million tokens), as Proofhouse's loop config read them",
+    "models": {
+      "claude-opus-5-5": { "input": 5, "output": 25, "cache_read": 0.5, "cache_write_5m": 6.25, "cache_write_1h": 10 },
+      "claude-sonnet-5-5": { "input": 3, "output": 15, "cache_read": 0.3, "cache_write_5m": 3.75, "cache_write_1h": 6 },
+      "claude-haiku-5-5": { "input": 1, "output": 5, "cache_read": 0.1, "cache_write_5m": 1.25, "cache_write_1h": 2 }
+    }
+  },
+  "health": {
+    "baseline": {
+      "M": { "dollars": 12.92, "minutes": 64, "provisional": true, "from": "Proofhouse's eight M builds on its loop, until Pinax's first five M builds set its own" },
+      "S": { "dollars": 9.2, "minutes": 35.3, "provisional": true, "from": "Proofhouse's one S build on its loop, until Pinax's first five S builds set its own" },
+      "XS": { "dollars": 5.81, "minutes": 29.4, "provisional": true, "from": "Proofhouse's XS builds on its loop, until Pinax's first five XS builds set its own" }
+    },
+    "settle": 5,
+    "threshold": 1.25,
+    "last": 20
+  },
+  "retro": { "every": 5, "judge": { "before": 10, "after": 10, "least": 5 } },
+  "ci": { "runs": 1, "appear": 180, "timeout": 3600 }
+}

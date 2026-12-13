@@ -32,6 +32,7 @@
               cargo
               rustc
               clippy
+              cargo-nextest
               rustfmt
               rust-analyzer
               git

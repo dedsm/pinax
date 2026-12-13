@@ -1,0 +1,5 @@
+# cargo-nextest's config, which scripts/dev passes with --config-file: `scripts/dev test` runs every targeted test
+# through nextest, and `--junit <file>` (the build loop's red step) asks for the JUnit report this profile writes
+# (target/nextest/junit/junit.xml), which the loop reads instead of printed text.
+[profile.junit.junit]
+path = "junit.xml"
