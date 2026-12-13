@@ -1,9 +1,10 @@
 //! The validation of pinax.toml against the registry (brain.py's `_parse_toml`, `_flatten_config`,
 //! `_validate_config_values`, `_check_value`, `_cross_key_errors`, and `_config_from_texts` for the store's file).
 //!
-//! Every problem is found and reported, in the order the file holds them: unknown names (with the closest known one
-//! at the 0.6 cutoff), values off their rule, per-machine keys, then, when the values are all valid, the rules between
-//! keys. A file that cannot be read at all is never the defaults: `Check::Unavailable`.
+//! Every problem is found and reported, in brain's order: first the names the registry lacks (with the closest known
+//! one at the 0.6 cutoff) and the values where a table goes, then the per-machine keys, then the values off their
+//! rule, each group in the order the file holds them; then, only when all of those are fine, the rules between keys.
+//! A file that cannot be read at all is never the defaults: `Check::Unavailable`.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -72,7 +73,8 @@ impl fmt::Display for Unavailable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Unavailable::Locked => write!(f, "{STORE_NAME}: still ciphertext — run `pinax encrypt --unlock`"),
-            Unavailable::Unreadable(why) => write!(f, "{STORE_NAME}: cannot be read: {why}"),
+            Unavailable::Unreadable(ReadError::Unreadable(why)) => write!(f, "{STORE_NAME}: cannot be read: {why}"),
+            Unavailable::Unreadable(other) => write!(f, "{STORE_NAME}: cannot be read: {other}"),
         }
     }
 }
@@ -476,8 +478,12 @@ mod tests {
         assert!(matches!(at(b"[quiet]\nfocus = -5\n"), Check::Invalid(e) if e.len() == 1));
         assert_eq!(at(CRYPT_HEADER), Check::Unavailable(Unavailable::Locked));
         assert_eq!(at(b"\xff"), Check::Unavailable(Unavailable::Unreadable(ReadError::NotText)));
-        let unreadable = MemoryStore::new().with_unreadable(STORE_FILE, "Is a directory");
-        assert_eq!(check(&unreadable).exit_status(), 1);
+        let unreadable = check(&MemoryStore::new().with_unreadable(STORE_FILE, "Is a directory"));
+        assert_eq!(unreadable.exit_status(), 1);
+        let Check::Unavailable(why) = unreadable else { panic!("{unreadable:?}") };
+        assert_eq!(why.to_string(), "pinax.toml: cannot be read: Is a directory");
+        let Check::Unavailable(why) = at(b"\xff") else { panic!("not unavailable") };
+        assert_eq!(why.to_string(), "pinax.toml: cannot be read: not UTF-8 text");
         assert_eq!(Check::Valid.exit_status(), 0);
     }
 }

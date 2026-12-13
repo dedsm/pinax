@@ -36,6 +36,14 @@ mod tests {
     }
 
     #[test]
+    fn two_thirds_alike_passes_a_cutoff_of_0_6_and_not_0_8() {
+        // `dew` and `due`: 2·2 / 6, two thirds.
+        assert!((ratio("dew", "due") - 2.0 / 3.0).abs() < 1e-6);
+        assert_eq!(close_matches("dew", &["day", "due"], 1, 0.6), ["due"]);
+        assert!(close_matches("dew", &["day", "due"], 1, 0.8).is_empty());
+    }
+
+    #[test]
     fn nothing_close_enough_is_no_match() {
         let tables = ["day", "due", "limits", "meetings", "notify", "quiet", "reviews", "schema", "tasks", "verify"];
         assert!(close_matches("zzz", &tables, 1, 0.6).is_empty());
