@@ -28,9 +28,14 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$here"
 
 # An agent's shell has no direnv: enter the flake's dev shell once, here, so every command finds cargo, git-crypt,
-# gnupg and dstask from the flake and never from the caller's profile.
-if [[ -z ${PINAX_DEV_SHELL:-} ]] && ! command -v cargo >/dev/null; then
-    exec env PINAX_DEV_SHELL=1 nix develop --quiet --option warn-dirty false "$here" -c "$here/scripts/dev" "$@"
+# gnupg and dstask from the flake and never from the caller's profile. A shell that carries an older dev shell's PATH
+# (pinned before the flake gained a tool) lacks that tool: every one this script runs is checked, not cargo alone.
+if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
+    for tool in cargo cargo-nextest git-crypt gpg dstask node; do
+        if ! command -v "$tool" >/dev/null; then
+            exec env PINAX_DEV_SHELL=1 nix develop --quiet --option warn-dirty false "$here" -c "$here/scripts/dev" "$@"
+        fi
+    done
 fi
 
 usage() {
