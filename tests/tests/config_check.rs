@@ -158,6 +158,13 @@ fn an_unknown_nested_table_suggests_the_closest_one() {
 }
 
 #[test]
+fn a_name_two_thirds_alike_is_close_enough() {
+    // `dew` and `due` share two of their three characters, in order: a ratio of 0.67, over the cutoff of 0.6 (and
+    // under 0.8, the fields' cutoff).
+    refused("[dew]\nwindow_days = 1\n", &["pinax.toml: dew: unknown table — did you mean 'due'?"]);
+}
+
+#[test]
 fn an_unknown_name_with_no_close_one_suggests_nothing() {
     refused("[zzz]\nx = 1\n", &["pinax.toml: zzz: unknown table"]);
     refused("zzz = 1\n", &["pinax.toml: zzz: unknown key"]);
