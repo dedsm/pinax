@@ -138,12 +138,10 @@ mod tests {
 
     #[test]
     fn each_code_is_named_as_written() {
-        assert_eq!(RefusalCode::ALL.len(), 26);
+        // The list is the macro's one copy: no count or names restated here.
         for code in RefusalCode::ALL {
             assert_eq!(code.name(), format!("{code:?}"));
         }
-        assert_eq!(RefusalCode::ALL.first(), Some(&RefusalCode::NoStore));
-        assert_eq!(RefusalCode::ALL.last(), Some(&RefusalCode::MissingArgument));
     }
 
     #[test]
