@@ -46,3 +46,4 @@ Epic ids are unique across all stories.
 | [S13](s13-workspaces.md) | Workspaces | E30, E46 |
 | [S14](s14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | E31, E32, E47, E33, E34 |
 | [S15](s15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module | E35, E37, E36 |
+| [S16](s16-build-loop.md) | The build loop | E48 |

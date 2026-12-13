@@ -17,7 +17,9 @@
       "title": "The tally prices a fact-sheet move by the requests it removes, not by calls share x role dollars",
       "why": "Facts given by a script still enter the context, are written to the cache and are re-read; only the extra requests go away. Pricing by share overstates the move about 6 times and would steer the next retro wrong.",
       "arithmetic": "The tally's moves: builder 19/52 x $5.64 = $2.06, general reviewer 18/19 x $1.12 = $1.06, docs reviewer 4/5 x $0.17 = $0.14, total $3.26. Priced by removed requests (cache reads of each read request plus its output): about $0.37 + $0.11 for the builder, $0.05-0.10 for the general reviewer, about $0.02 for the docs reviewer, total about $0.55. Even the read outputs' whole carried cost in the tally's shell table is only $0.69 (cat $0.4813 + sed $0.1151 + grep $0.0771 + ls $0.0165).",
-      "state": "open"
+      "state": "accepted",
+      "epic": "E48",
+      "decided": "2026-12-13T22:46:57.163Z"
     },
     {
       "id": "P3",
@@ -26,7 +28,9 @@
       "title": "An epic that changes the published language lists docs/design/architecture/glossary.md in its Files; the brief reports a gap when it doesn't",
       "why": "E03's 19 Touches included args.rs, refusal.rs and cmd/version.rs but not the glossary. Finding R1 (docs reviewer) was the missing output and exit rule of `pinax version` (AGENTS.md rule 7), and R4 was a test copying the glossary's refusal-code list. A gap in the brief makes the glossary part of the plan, not a fix after review.",
       "arithmetic": "1 of 4 findings (25%) came from this omission. The fix cost the builder 2 requests at a context of about 160k tokens (22:21:16, 22:21:23): about 320k cache reads = $0.16, plus about 650 output tokens = $0.02, plus a commit after review (cc8e809). The check costs no tokens. Keep the docs reviewer: at $0.17 it found R1.",
-      "state": "open"
+      "state": "accepted",
+      "epic": "E48",
+      "decided": "2026-12-13T22:46:57.443Z"
     },
     {
       "id": "P4",
@@ -35,7 +39,9 @@
       "title": "The tally records the builder's longest wait between requests and what its cache writes would cost at the 5-minute rate, to decide the cache lifetime",
       "why": "Every builder cache write was billed at the 1-hour rate, yet no wait in the run needed it: the longest was 3m47s (the CI wait, 22:21:59-22:25:46), the next 1m34s (the review wait). The reviewers already use the 5-minute rate. The lifetime is a Claude Code setting for the session, so the loop would have to change how it launches the session; which setting does it still needs checking. One run is too few to switch on.",
       "arithmetic": "135,731 builder cache-write tokens x $10/M (1h) = $1.357 against x $6.25/M (5m) = $0.848, a saving of $0.51 a build (9% of the builder's $5.64, 7% of the run). A 5-minute expiry rewrites about 165k tokens x $6.25/M = $1.03, so the 5-minute rate stays cheaper while fewer than about 1 build in 2 waits over 5 minutes. Decision rule: after 5 runs, switch if fewer than 2 had a wait over 300 s.",
-      "state": "open"
+      "state": "accepted",
+      "epic": "E48",
+      "decided": "2026-12-13T22:46:57.898Z"
     }
   ]
 }
