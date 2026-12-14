@@ -1,18 +1,21 @@
 ---
-description: Tally every feat run with a script, and have one agent propose what to change in the loop next
+description: Tally every landed epic's run with a script, and have one agent propose what to change in the loop next
 argument-hint: ''
 ---
 
-Looks back over every `/pinax:feat` run's report in every worktree of this clone (each epic's
-`tmp/loop/<epic>/report.json`), and proposes the loop's next move. The tally is a script's,
+Looks back over every landed epic's `/pinax:feat` report in every worktree of this clone (each epic's
+`tmp/loop/<epic>/report.json`; a stopped run and a change to the specs alone count not), and proposes the loop's
+next move. The tally is a script's,
 `node .claude/skills/pinax/loop/loop.mjs tally`, the same every time: health by size against each size's baseline
 (provisional, from Proofhouse's builds, until each size has five Pinax runs) and the measures that crossed their
 threshold; where each role's work went, ranked by dollars and split by kind of token (cache writes, cache reads,
 input, output), with its turns, its tool calls and the share of them that read facts a script could give, the shell's
 reads included; the builder's shell commands by kind, with the tokens each output carries into later turns; each
 role's model and effort judged on the builds before and after the last change of either ("too early" until enough
-builds ran); each epic's size measured again with today's rule; the moves, each with its arithmetic; and every past
-proposal with its state. It reads each run's own transcripts for what a report does not keep. No reader agents read the
+builds ran); each epic's size measured again with today's rule; the moves, each priced by the requests it would remove (their cache
+reads and output, less the cache write of the facts added), with its arithmetic; each build's cache lifetime (the
+builder's longest wait between two requests, and its cache writes as billed against the 5-minute rate), summed over the
+last few builds; and every past proposal with its state. It reads each run's own transcripts for what a report does not keep. No reader agents read the
 reports.
 
 One agent judges what the tally cannot: it proposes what to change, each proposal with the arithmetic that justifies
