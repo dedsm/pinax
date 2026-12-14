@@ -62,7 +62,7 @@ Two outcomes, bundled for the series state they both show; the reviewers judge e
 - `pinax meet REF [--date --topic --prep --list --series]`: topics (carried/struck/ticked; id date#sha1[:6]), series state, meeting bodies, text output. Topic ids use the `sha1` crate (D-003).
 - `pinax reindex` keeps `mocs/meetings.md`: one line per series (its title through an alias, who it is with, the cadence, the last and the next meeting), through the GeneratedFile provider point E11 opened. It depends on the pages alone, never on the date, and a planned meeting makes it stale. It arrives with the series state it shows.
 
-A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end): the first date pinax adds to, so kernel date arithmetic moves onto jiff::civil (no clock) here: a refactor this epic needs, which changes neither the date grammar nor the PINAX_NOW handling E01 pinned.
+A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end), on the kernel's date arithmetic (E43).
 
 Ports (brain.py lines): 5332–5814, 3732–3770, 624–645 (cadence arithmetic).
 
@@ -75,8 +75,6 @@ Brain tests to cover: test_fast_series (meet, meetings.md), test_slow_series (me
 - **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev test tests/tests/meetings_md.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
-    - `crates/pinax-kernel/Cargo.toml` — jiff
-    - `crates/pinax-kernel/src/date.rs` — cadence arithmetic on jiff::civil
     - `crates/pinax-kernel/tests/date.rs` — cadence cases
     - `crates/pinax-meetings/Cargo.toml` — sha1
     - `crates/pinax-meetings/src/lib.rs`
@@ -108,7 +106,7 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
 - **Status**: open
 - **Depends on**: E32
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/meet_contracts.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/meet_contracts.rs && scripts/dev test tests/tests/meet_day.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-meetings/Cargo.toml` — pinax-attention
@@ -122,6 +120,7 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
     - `crates/pinax-cli/src/root.rs` — the DatedSource and TokenSource registrations
     - `crates/pinax-cli/src/cmd/meet.rs`
     - `tests/tests/meet_contracts.rs`
+    - `tests/tests/meet_day.rs` — meeting items and the `meetings` token in day and health
 
 ### E33: Meetings IV: evidence
 

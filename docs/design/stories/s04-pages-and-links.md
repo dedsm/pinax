@@ -9,7 +9,7 @@ Pages are read and written byte for byte as brain writes them, `pinax normalize`
 - **AC1** `test`: (E41) `pinax normalize [paths]` rewrites frontmatter byte for byte as brain does (see notes §1.1), by the schema enums and the field registry: synonyms, sorted tags, owner, bare parent/with/subject wrapped, scaffold dates, gitkeep text. It finds the pages git sees (cached+others+exclude-standard, a walk when git cannot say; hidden dirs and tmp/ out), and is refused when the store is locked or plain.
 - **AC2** `test`: (E41) `pinax config --check` refuses a `schema.extra_fields` item that is already a built-in field, beside the registry's own errors.
 - **AC3** `test`: (E08) `pinax links [--strict] [--json]` (broken/ambiguous links, exempt files and dirs, verbatim spans). `pinax links --to P`: the pages that link to P, P resolved by slug or path (NotFound/Ambiguous).
-- **AC4** `test`: (E42) `pinax links --to P --json` (pinax.links/1) with its StoreHead. Contract schemas generated from the Views types, printed by the cli crate's `pinax-schemas` bin; the support library validates every --json document against them and compares goldens.
+- **AC4** `test`: (E42) `pinax links --to P --json` (pinax.links/1) with its StoreHead. Each contract's JSON schema is derived from its one definition and shipped with the binary; every --json document validates against it, and the published output matches its golden.
 
 ## Reference
 
@@ -26,7 +26,7 @@ Two outcomes, bundled for the field registry they share; the reviewers judge eac
 
 What normalize runs on arrives with it: the frontmatter codec, byte-exact with brain (notes §1.1), the schema enums, the field registry, page refs, and page discovery through the git adapter. The codec's whole grammar cannot be shown through the binary: proptest round trips and brain's quirk cases cover it in the pages crate's own tests, written with the code, and the black-box tests show it through normalize. The frontmatter codec stays our own (brain's byte quirks; serde_yaml would change the bytes), with a comment saying why (D-003). The walk fallback uses `walkdir` or `ignore` (D-003).
 
-Page resolution (slug or path; NotFound/Ambiguous) arrives with the first command that names a page (E08), the Slug newtype with the first that takes a new slug (E12), and the kernel's date arithmetic on jiff::civil with the first that adds to a date (E32).
+Page resolution (slug or path; NotFound/Ambiguous) arrives with the first command that names a page (E08), the Slug newtype with the first that takes a new slug (E12), and the kernel's date arithmetic on jiff::civil with the first that adds to a date (E43, `q --due-within`).
 
 Ports (brain.py lines): 122–389, 1436–1561, 1562–1699, 1722–1738, 4680–4751.
 

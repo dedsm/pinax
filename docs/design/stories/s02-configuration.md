@@ -25,7 +25,6 @@ Ports (brain.py lines): 662–1035.
 
 Brain tests to cover: test_fast_config (registry, validation, near-miss, TOML errors).
 
-Fallback split: move the TOML syntax-error positions out (edge, about 1,200 lines).
 
 - **Size**: M
 - **Status**: done

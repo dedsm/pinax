@@ -50,6 +50,8 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
 
 ### E23: Encryption III: --lock, --repoint, --deep, gpg adapter, --verify-key
 
+Four outcomes, bundled for the `encrypt` verb's arguments and command, which they share: `--lock`, `--repoint`, `--verify-key` (with the gpg adapter) and `--deep` (with the gate's deep findings). The reviewers judge each, and a revert takes them whole.
+
 --lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), --deep (gate deep findings), gpg colon listings parsed in one place, recipient resolution, --verify-key. gpg is found here, by PINAX_GPG > baked path > PATH; PINAX_GPG is new in pinax (brain runs the gpg on PATH) and joins the glossary's tool row.
 
 The gate's deep findings arrive here, with `--deep`, the one verb that shows them: P1's blob check over every local ref (refs/stash and refs/notes/* included), its message check over branches and remote-tracking refs, plus G5, each finding naming the ref it came from; a locked store or a missing repository is a finding of its own, never a clean check. The gate reads history through its History port, which the git adapter implements here.

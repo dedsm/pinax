@@ -7,7 +7,7 @@ Every commit goes through the gate on the staged tree, `pinax commit` commits ex
 ## Acceptance criteria
 
 - **AC1** `test`: (E16) `pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. The index is the one git commits: in a commit hook on the store, `git commit -a` and `git commit <paths>` name it in GIT_INDEX_FILE (`index.lock`, a temporary index), which the git adapter, clearing a caller's repository variables since E40, keeps for the staged reads when the hook's repository is the store's own; a hook test whose bad page is staged only by `-a` shows it. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
-- **AC2** `test`: (E17) `pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
+- **AC2** `test`: (E17) `pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Refuses on version skew with E16's verdict, as brain does (brain.py 12316). Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
 - **AC3** `test`: (E18) G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
 - **AC4** `test`: (E21) `pinax hooks --install|--check` (shim text, core.hooksPath problems, brain shims replaced). `pinax hook pre-commit` (silent staged reindex, then check --staged), `commit-msg`, `pre-push`, `post-commit` (push per PINAX_AUTOPUSH / PINAX_HOOK_PUSH=defer; on rejection pull --rebase; abort on conflict; warm per hooks.warm). PINAX_DIR from show-toplevel. Remote port: push, rebase, abort.
 
@@ -21,13 +21,15 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
 
+Skew and stamp-drop errors arrive here, in the staged gate where brain raises them (brain.py 3166–3172): a store stamped newer than the binary, and a change that would leave a stamped store with no stamp it can read, comparing HEAD's, the index's and the working stamp (3393–3407). Lifecycle owns the verdicts and their remedies; the root wraps each as a finding.
+
 The added-lines filter on the state lint and the unknown-field errors arrives here, with the staged tree that has added lines (E09 no longer opens it ahead of this epic).
 
 The FixedClockCommit refusal (unless `pinax.fixedClockCommits=true`) for check --staged, at the verb, before the git adapter's own refusal (E17) is reached. Paths come from git's `-z` output (`diff --cached -z`) instead of a port of `_git_unquote` (D-003).
 
 Ports (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches), 3437–3454.
 
-Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_gate_clock (refusal), test_slow_config (staged config).
+Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_gate_clock (refusal, skew parts), test_slow_config (staged config).
 
 - **Size**: M
 - **Status**: open
@@ -52,6 +54,8 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/check.rs`
     - `tests/src/git.rs` — a store that opts in to fixed-clock commits
+    - `crates/pinax-lifecycle/src/lib.rs`
+    - `crates/pinax-lifecycle/src/skew.rs` — skew and stamp-drop verdicts
     - `tests/tests/check_staged.rs`
 
 ### E17: Commits I: write-set, staging, message language, commit, reindex --staged

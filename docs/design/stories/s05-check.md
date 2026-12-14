@@ -6,9 +6,9 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E09) `pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules. FindingSource composition. FieldRule hook.
+- **AC1** `test`: (E09) `pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules.
 - **AC2** `test`: (E10) in `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings, parent cycles.
-- **AC3** `test`: (E53) in `check`: skew and stamp-drop errors, the version note. `pinax version --stamp` (a writer).
+- **AC3** `test`: (E53) in `check`: the version note (a store behind or unstamped gets a note, never an error). `pinax version --stamp` (a writer).
 - **AC4** `test`: (E11, E43) `pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. `pinax q` with every filter except --stale (E19), and `--json`.
 
 ## Reference
@@ -87,33 +87,32 @@ Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_
     - `tests/tests/horizon.rs`
     - `tests/tests/parent_cycles.rs`
 
-### E53: Version skew in check, and version --stamp
+### E53: The version note in check, and version --stamp
 
 Two outcomes, bundled for the store's stamp they share; the reviewers judge each, and a revert takes both:
 
-- In `check`: skew and stamp-drop errors (a store newer than the binary; a change that would leave a stamped store with no stamp it can read), and the version note (a store behind or unstamped gets a note, never an error).
+- In `check`: the version note (a store behind or unstamped gets a note, never an error), as brain gives it in a working-tree check (brain.py 3327–3335).
 - `pinax version --stamp` (a writer) stamps `.pinax-version` with the format the binary writes.
 
-Lifecycle's skew and stamp-drop verdicts carry their own message, severity and remedy (lifecycle owns those rules); lifecycle does not read kernel::finding, so the root only wraps each verdict as a finding, with no logic of its own.
+Lifecycle's verdict on the stamp carries its own message, severity and remedy (lifecycle owns that rule); lifecycle does not read kernel::finding, so the root only wraps the verdict as a finding, with no logic of its own. The skew and stamp-drop errors are not here: brain raises them only in the staged gate and in commit (3166–3172, 12316), so they arrive with E16.
 
-Ports (brain.py lines): 3345–3436.
+Ports (brain.py lines): 3327–3335, and the stamp parts of 3345–3436.
 
-Brain tests to cover: test_slow_gate_clock (skew parts).
+Brain tests to cover: the version note and `version --stamp` cases of test_slow_gate_clock.
 
 - **Size**: S
 - **Status**: open
 - **Depends on**: E09
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/skew.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/version_stamp.rs && scripts/dev check`
 - **Files**:
     - `crates/pinax-lifecycle/src/lib.rs`
-    - `crates/pinax-lifecycle/src/skew.rs`
     - `crates/pinax-lifecycle/src/stamp.rs`
     - `crates/pinax-cli/src/args.rs` — `version --stamp` (class: writer)
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/version.rs`
-    - `crates/pinax-cli/src/cmd/check.rs` — the skew source in check
-    - `tests/tests/skew.rs`
+    - `crates/pinax-cli/src/cmd/check.rs` — the version note in check
+    - `tests/tests/version_stamp.rs`
 
 ### E11: Links II: reindex [--check]
 
@@ -144,6 +143,8 @@ Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_
 
 `pinax q` with every filter except --stale (E19), and --json in brain's page-JSON shape.
 
+`--due-within` is the first filter that adds to a date (brain.py 3829), so the kernel's date arithmetic arrives here, on jiff::civil (no clock), as D-003 weighed: a refactor this epic needs, which changes neither the date grammar nor the PINAX_NOW handling E01 pinned. E19, E45, E28 and E32 use it.
+
 Ports (brain.py lines): 3771–3904.
 
 Brain tests to cover: q cases of test_fast_horizon, test_fast_dates, test_fast_series, test_slow_encryption.
@@ -154,6 +155,9 @@ Brain tests to cover: q cases of test_fast_horizon, test_fast_dates, test_fast_s
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/query.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.lock`
+    - `crates/pinax-kernel/Cargo.toml` — jiff
+    - `crates/pinax-kernel/src/date.rs` — date arithmetic on jiff::civil
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/query.rs`
     - `crates/pinax-cli/src/args.rs` — `q` and its filters
