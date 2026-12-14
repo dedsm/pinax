@@ -2,7 +2,7 @@
 //! required) and a clone of one without the key (locked). The key is git-crypt's own symmetric key: nothing here
 //! needs GnuPG.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::Sandbox;
 
@@ -17,6 +17,17 @@ pub const GITATTRIBUTES: &str = "# pinax: every file is encrypted with git-crypt
 /// A page every encrypted store holds.
 pub const PAGE: &str = "projects/p.md";
 
+/// The absolute path of the git-crypt on PATH. A walk of PATH's directories, as the shell's `command -v` does: the
+/// one lookup the harness needs is not worth a crate (D-003).
+#[track_caller]
+pub fn git_crypt() -> PathBuf {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path)
+        .map(|dir| dir.join("git-crypt"))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| panic!("no git-crypt on PATH"))
+}
+
 impl Sandbox {
     /// Makes `dir` an unlocked git-crypt store: a git repository, `git-crypt init` (its key in the git directory and
     /// the filter it configures), `filter.git-crypt.required`, the fixed `.gitattributes`, a stamp and a page, all
@@ -26,6 +37,17 @@ impl Sandbox {
         self.git_init_at(dir);
         let run = self.command(Path::new("git-crypt"), dir).arg("init").output().expect("git-crypt runs");
         assert!(run.status.success(), "git-crypt init: {}", String::from_utf8_lossy(&run.stderr));
+        // git-crypt writes the filter with the path it was started by, which is bare when PATH found it: the store
+        // gets the absolute one, as `pinax init` sets it.
+        let gc = git_crypt();
+        let gc = gc.to_str().expect("UTF-8");
+        for (key, verb) in [
+            ("filter.git-crypt.clean", "clean"),
+            ("filter.git-crypt.smudge", "smudge"),
+            ("diff.git-crypt.textconv", "diff"),
+        ] {
+            self.git_in(dir, &["config", key, &format!("\"{gc}\" {verb}")]).ok();
+        }
         self.git_in(dir, &["config", "filter.git-crypt.required", "true"]).ok();
         for (rel, text) in [(".gitattributes", GITATTRIBUTES), (".pinax-version", "23\n"), (PAGE, "# p\n")] {
             let p = dir.join(rel);
