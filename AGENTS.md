@@ -16,7 +16,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `xtask/` | The story reader |
 | `tools/archcheck/` | The declaration's check: A1-A5 on the tree (paths, reads, surfaces, adapters, generated files), and the generator of every non-adapter crate's `clippy.toml`. After changing the declaration, regenerate them with `scripts/dev cargo run -q -p archcheck -- --write` |
 | `scripts/dev` | Every command the build loop runs: `story`, `test`, `check` |
-| `scripts/check.d/` | The conformance checks `scripts/dev check` runs: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the generated `clippy.toml` files' freshness), `loop` (the build loop's own tests) |
+| `scripts/check.d/` | The conformance checks `scripts/dev check` runs: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the generated `clippy.toml` files' freshness), `loop` (the build loop's own tests), `tools` (`.github/tools.env`, the versions the flake pins that CI's macOS job installs without Nix, generated with `nix develop -c scripts/check.d/tools --write`) |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` uses |
 | `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`); `README.md` says how it works |

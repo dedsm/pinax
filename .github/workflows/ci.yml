@@ -8,13 +8,14 @@ on:
 permissions:
   contents: read
 
+# Three jobs side by side, so a run takes as long as the slowest. Linux runs the check in the flake's dev shell and
+# builds the package. macOS runs the same check with the tools the flake pins installed without Nix (.github/tools.env,
+# generated from the dev shell and checked by scripts/check.d/tools, which runs in this job too), since Nix's setup
+# cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 jobs:
-  check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  linux:
+    name: check (linux, nix)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
@@ -27,9 +28,79 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-${{ matrix.os }}-
+          key: cargo-linux-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-linux-
       - name: scripts/dev check
         run: nix develop -c scripts/dev check
+      - name: the flake's checks (the package builds and runs)
+        run: nix flake check --print-build-logs
+
+  macos:
+    name: check (macos)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the tool versions the flake pins
+        run: grep -v '^#' .github/tools.env >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST }}
+          components: clippy, rustfmt
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+      - name: a bin directory on PATH
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - id: gitcrypt
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/git-crypt
+          key: git-crypt-macos-${{ env.GIT_CRYPT }}-${{ hashFiles('nix/git-crypt-short-files.patch') }}
+      - name: git-crypt, patched as nix/git-crypt.nix patches it
+        if: steps.gitcrypt.outputs.cache-hit != 'true'
+        run: |
+          src=$RUNNER_TEMP/git-crypt
+          git clone -q --depth 1 --branch "$GIT_CRYPT" https://github.com/AGWA/git-crypt "$src"
+          patch -d "$src" -p1 < nix/git-crypt-short-files.patch
+          ssl=$(brew --prefix openssl@3)
+          make -C "$src" -j"$(sysctl -n hw.ncpu)" ENABLE_MAN=no \
+            CXXFLAGS="-Wall -pedantic -Wno-long-long -O2 -std=c++11 -I$ssl/include" \
+            LDFLAGS="-L$ssl/lib -lcrypto"
+          cp "$src/git-crypt" "$HOME/.local/bin/git-crypt"
+      - name: dstask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$DSTASK" -R naggie/dstask -p dstask-darwin-arm64 -O "$HOME/.local/bin/dstask"
+          chmod +x "$HOME/.local/bin/dstask"
+      - name: gnupg, and a bash newer than macOS's 3.2 (scripts/dev expands arrays that may be empty under set -u)
+        run: |
+          command -v gpg >/dev/null || brew install gnupg
+          [[ $(bash -c 'echo "${BASH_VERSINFO[0]}"') -ge 5 ]] || brew install bash
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-macos-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-macos-${{ env.RUST }}-
+      - name: scripts/dev check
+        run: scripts/dev check
+
+  macos-package:
+    name: package (macos, nix)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = false
       - name: the flake's checks (the package builds and runs)
         run: nix flake check --print-build-logs
