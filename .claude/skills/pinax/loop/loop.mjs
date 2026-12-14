@@ -17,7 +17,8 @@
 //   review answer <id> --fixed <commit> | --reject <why>
 //   ready                        the gate's record for HEAD and a settled review, or why not: push asks it
 //   push                         HEAD to the base's branch, only with HEAD's ready record (never forced)
-//   ci                           the CI runs of the pushed HEAD, watched to their end
+//   ci                           the CI runs of the pushed head, followed for 240 s at most: passed, failed or
+//                                still running (then next names ci again)
 //   report [--status <s>]        the run's report from Claude Code's records, and its one line
 //   tally | health               the loop's health over every worktree's reports; health says when the retro is due
 //   retro record <agent>         the retro's proposals, read from its proposer's transcript, into the project's list
