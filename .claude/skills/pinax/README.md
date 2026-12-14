@@ -57,8 +57,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   `estimates`: false, the stories state none).
 - `measure`, `sizes`: what the size counts and each size's line cap; `specs`: the done check's word cap.
 - `published`: the glossary's path and the path table of the published language (commands and flags, exit and refusal
-  codes, store files, contracts, the hook protocol, the test seam): an epic whose Files hit a row and leave out the
-  glossary gets a gap in its brief (AGENTS.md rule 7).
+  codes, store files, contracts, the hook protocol, the test seam), each row the paths of the context the architecture
+  declaration gives that part to: an epic whose Files hit a row and leave out the glossary gets a gap in its brief
+  (AGENTS.md rule 7).
 - `risk`, `deletions`: the path table that sets the risk (no model rates it); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of

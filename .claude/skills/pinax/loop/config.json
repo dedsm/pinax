@@ -52,9 +52,9 @@
     "paths": [
       { "what": "commands and flags", "paths": ["crates/pinax-cli/src/args.rs", "crates/pinax-cli/src/cmd/**"] },
       { "what": "exit statuses and refusal codes", "paths": ["crates/pinax-kernel/src/refusal.rs", "crates/pinax-cli/src/main.rs"] },
-      { "what": "store files and their format", "paths": ["crates/pinax-kernel/src/store.rs", "crates/pinax-config/src/registry.rs", "crates/pinax-config/src/scaffold.rs", "crates/pinax-lifecycle/src/version.rs", "templates/**"] },
-      { "what": "contracts", "paths": ["schemas/**", "crates/*/src/**/contract*.rs"] },
-      { "what": "the hook protocol", "paths": ["crates/pinax-hooks/**", "crates/*/src/**/hook*.rs"] },
+      { "what": "store files and their format", "paths": ["crates/pinax-kernel/src/store.rs", "crates/pinax-config/src/registry.rs", "crates/pinax-config/src/scaffold.rs", "crates/pinax-lifecycle/**"] },
+      { "what": "contracts", "paths": ["crates/pinax-views/**"] },
+      { "what": "the hook protocol", "paths": ["crates/pinax-commits/**", "crates/*/src/**/hook*.rs"] },
       { "what": "the test seam", "paths": ["crates/pinax-clock/src/fixed.rs"] }
     ]
   },
