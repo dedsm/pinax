@@ -35,6 +35,14 @@ Epic ids are unique across all stories.
 
 ## Slicing
 
+One epic is one outcome (Proofhouse's `sdlc.one-purpose`): one acceptance criterion, or criteria that only make sense
+together. The test: if a part could ship and be useful alone, or be reverted alone, it is another outcome and another
+epic. Small outcomes that edit the same files may share an epic as a declared bundle: its text names each outcome
+and says they are bundled for the files they share, its criteria name each, the reviewers judge each, and a revert
+takes the bundle whole. A fix, a feature and a refactor never share an epic, except a refactor the feature needs, which
+its text declares with what must not change. Every split pays a build's fixed cost again (a brief, the tests, the
+reviews, the full checks, CI): an outcome is split only by the size rule, into thinner outcomes, never by layer.
+
 Every epic is a vertical slice: it ends with something a person or an agent can run through `pinax` and see (a
 command, its output, its exit code, a store file, a contract, a hook), and its done check runs the black-box tests
 that show it. No epic builds plumbing alone: a process runner, an adapter, a port, a codec or a kernel type arrives
