@@ -15,11 +15,15 @@
 //! cargo) with the sandbox's environment and the Rust toolchain's.
 //!
 //! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
-//! by the epic that first needs them.
+//! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked and locked (`crypt`).
 
+mod crypt;
 mod env;
+mod git;
 mod machine;
 mod store;
+
+pub use crypt::{CRYPT_HEADER, GITATTRIBUTES, PAGE};
 
 use std::fs;
 use std::path::{Path, PathBuf};

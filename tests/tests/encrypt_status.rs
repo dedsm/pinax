@@ -1,0 +1,310 @@
+//! `pinax encrypt --status [--json]`: the store's encryption state (off, plain, locked or unlocked), what it rests on
+//! and its remedy, through the git that PINAX_GIT names (else the one on PATH); and the refusal each state gives the
+//! commands that read pages, applied by the root before the command reads anything (brain.py's `_crypt_state`,
+//! `_filter_problem`, `_encrypt_status` and `_state_refusal`; brain's test_slow_encryption status cases).
+
+use std::os::unix::fs::PermissionsExt;
+
+use pinax_spec::{CRYPT_HEADER, GITATTRIBUTES, PAGE, Run, Sandbox};
+use serde_json::{Value, json};
+
+const NO_KEY: &str = "no key on this checkout";
+const UNLOCK: &str = "pinax encrypt --unlock (needs your GPG key)";
+const REPOINT: &str = "pinax encrypt --repoint";
+const PLAIN_REMEDY: &str = "create an encrypted store with `pinax init` and copy its content in";
+const LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
+const REPOINT_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --repoint`";
+
+/// The stderr lines that are not the fixed clock's note.
+fn said(run: &Run) -> Vec<&str> {
+    run.stderr.lines().filter(|l| !l.starts_with("pinax: clock overridden")).collect()
+}
+
+/// `encrypt --status --json`, which exits 0 whatever the state.
+fn status(s: &Sandbox) -> Value {
+    s.pinax(&["encrypt", "--status", "--json"]).ok().json()
+}
+
+/// The document `encrypt --status --json` prints for a state.
+fn doc(state: &str, detail: &str, remedy: Option<&str>) -> Value {
+    json!({"state": state, "detail": detail, "remedy": remedy, "hooks": true})
+}
+
+/// The state's name, what it rests on and its remedy, from the JSON document.
+fn state(s: &Sandbox) -> (String, String, Option<String>) {
+    let d = status(s);
+    let text = |k: &str| d[k].as_str().map(str::to_owned);
+    (text("state").unwrap_or_default(), text("detail").unwrap_or_default(), text("remedy"))
+}
+
+/// A plain store: a git repository with one commit and no sign of encryption.
+fn plain() -> Sandbox {
+    let s = Sandbox::new();
+    s.git_init();
+    s.write("projects/p.md", "# p\n");
+    s.commit_all("projects: 1 file");
+    s
+}
+
+// ------------------------------------------------------------------ the four states
+
+#[test]
+fn a_directory_that_is_no_git_repository_is_off() {
+    let s = Sandbox::new();
+    let run = s.pinax(&["encrypt", "--status"]).ok();
+    assert_eq!(run.stdout, "state: off (not a git repository)\n", "no store at all");
+    s.write("projects/p.md", "# p\n");
+    let run = s.pinax(&["encrypt", "--status"]).ok();
+    assert_eq!(run.stdout, "state: off (not a git repository)\n");
+    assert_eq!(said(&run), Vec::<&str>::new());
+    assert_eq!(status(&s), doc("off", "not a git repository", None));
+}
+
+#[test]
+fn a_repository_with_no_sign_of_encryption_is_plain() {
+    let s = plain();
+    let run = s.pinax(&["encrypt", "--status"]).ok();
+    assert_eq!(run.stdout, format!("state: plain\nremedy: {PLAIN_REMEDY}\n"));
+    let run = s.pinax(&["encrypt", "--status", "--json"]).ok();
+    assert_eq!(
+        run.stdout,
+        format!(
+            "{{\n  \"state\": \"plain\",\n  \"detail\": \"plain\",\n  \"remedy\": \"{PLAIN_REMEDY}\",\n  \
+             \"hooks\": true\n}}\n"
+        )
+    );
+    let s = Sandbox::new();
+    s.git_init();
+    assert_eq!(status(&s), doc("plain", "plain", Some(PLAIN_REMEDY)), "a repository with no commit");
+}
+
+#[test]
+fn filter_keys_in_the_global_config_do_not_make_a_plain_store_locked() {
+    let s = plain();
+    let global = s.root().join("gitconfig");
+    let global = global.to_str().expect("UTF-8");
+    for (key, verb) in [
+        ("filter.git-crypt.clean", "clean"),
+        ("filter.git-crypt.smudge", "smudge"),
+        ("diff.git-crypt.textconv", "diff"),
+    ] {
+        s.git(&["config", "--file", global, key, &format!("/usr/bin/git-crypt {verb}")]).ok();
+    }
+    s.git(&["config", "--file", global, "filter.git-crypt.required", "true"]).ok();
+    assert_eq!(state(&s).0, "plain");
+}
+
+#[test]
+fn a_store_with_its_key_and_a_filter_that_runs_is_unlocked() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let run = s.pinax(&["encrypt", "--status"]).ok();
+    assert_eq!(run.stdout, "state: unlocked\n");
+    assert_eq!(status(&s), doc("unlocked", "unlocked", None));
+    std::fs::remove_file(s.store().join(".gitattributes")).expect("removed");
+    assert_eq!(state(&s).0, "unlocked", "the key and the filter decide, not the working .gitattributes");
+}
+
+#[test]
+fn a_clone_without_the_key_is_locked() {
+    let s = Sandbox::new();
+    s.locked_store();
+    let run = s.pinax(&["encrypt", "--status"]).ok();
+    assert_eq!(run.stdout, format!("state: locked ({NO_KEY})\nremedy: {UNLOCK}\n"));
+    assert_eq!(status(&s), doc("locked", NO_KEY, Some(UNLOCK)));
+    let ga = s.store().join(".gitattributes");
+    let mut bytes = std::fs::read(&ga).expect("read");
+    bytes.push(b' ');
+    std::fs::write(&ga, bytes).expect("written");
+    assert_eq!(status(&s), doc("locked", NO_KEY, Some(UNLOCK)), "its .gitattributes one byte off");
+    std::fs::remove_file(&ga).expect("removed");
+    assert_eq!(status(&s), doc("locked", NO_KEY, Some(UNLOCK)), "its .gitattributes deleted");
+}
+
+// ------------------------------------------------------------------ each sign of encryption, alone
+
+#[test]
+fn a_working_gitattributes_that_names_the_filter_is_a_sign() {
+    let s = plain();
+    s.write(".gitattributes", "*.md filter=git-crypt diff=git-crypt\n");
+    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(UNLOCK.into())));
+    s.write(".gitattributes", "*.md filter=git-cryptx\n");
+    assert_eq!(state(&s).0, "plain", "another filter's name is no sign");
+}
+
+#[test]
+fn heads_gitattributes_that_names_the_filter_is_a_sign() {
+    let s = plain();
+    s.write(".gitattributes", GITATTRIBUTES);
+    s.commit_all("store: 1 file");
+    std::fs::remove_file(s.store().join(".gitattributes")).expect("removed");
+    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(UNLOCK.into())));
+}
+
+#[test]
+fn a_git_crypt_directory_in_head_is_a_sign() {
+    let s = plain();
+    s.write(".git-crypt/.gitattributes", "* !filter !diff\n");
+    s.commit_all("store: 1 file");
+    std::fs::remove_dir_all(s.store().join(".git-crypt")).expect("removed");
+    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(UNLOCK.into())));
+}
+
+#[test]
+fn a_tracked_file_that_is_still_ciphertext_is_a_sign() {
+    let s = plain();
+    let mut cipher = CRYPT_HEADER.to_vec();
+    cipher.extend_from_slice(b"\x01\x02 rest");
+    s.write_bytes(".gitignore", &cipher);
+    s.commit_all("store: 1 file");
+    assert_eq!(state(&s).0, "plain", "a fixed file is plaintext by rule: its bytes are no sign");
+    s.write_bytes("raw/x.md", &cipher);
+    assert_eq!(state(&s).0, "plain", "an untracked file is no sign");
+    s.commit_all("raw: 1 file");
+    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(UNLOCK.into())));
+}
+
+// ------------------------------------------------------------------ the filter, when the key is here
+
+/// An unlocked store, then each value of `key` in turn, with the detail it gives.
+#[test]
+fn a_filter_that_cannot_run_locks_a_store_whose_key_is_here() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let filter = |detail: &str| ("locked".to_owned(), format!("the git-crypt filter cannot run ({detail})"));
+    let check = |s: &Sandbox, want: (String, String)| {
+        let (state, detail, remedy) = state(s);
+        assert_eq!((state, detail), want);
+        assert_eq!(remedy.as_deref(), Some(REPOINT));
+    };
+    let clean = s.git(&["config", "--get", "filter.git-crypt.clean"]).ok().stdout.trim().to_owned();
+
+    s.git(&["config", "--unset", "filter.git-crypt.clean"]).ok();
+    check(&s, filter("filter.git-crypt.clean is not set"));
+    let run = s.pinax(&["encrypt", "--status"]).ok();
+    assert_eq!(
+        run.stdout,
+        format!(
+            "state: locked (the git-crypt filter cannot run (filter.git-crypt.clean is not set))\nremedy: {REPOINT}\n"
+        )
+    );
+
+    s.git(&["config", "filter.git-crypt.clean", "cat"]).ok();
+    check(&s, filter("filter.git-crypt.clean is not `<absolute git-crypt> clean`: 'cat'"));
+
+    s.git(&["config", "filter.git-crypt.clean", "\"/x clean"]).ok();
+    check(&s, filter("filter.git-crypt.clean cannot be read: '\"/x clean'"));
+
+    s.git(&["config", "filter.git-crypt.clean", &clean]).ok();
+    assert_eq!(state(&s).0, "unlocked", "mended");
+
+    s.git(&["config", "diff.git-crypt.textconv", "/nonexistent/git-crypt diff"]).ok();
+    check(&s, filter("diff.git-crypt.textconv names a missing program: /nonexistent/git-crypt"));
+    let textconv = clean.replace(" clean", " diff");
+    s.git(&["config", "diff.git-crypt.textconv", &textconv]).ok();
+
+    s.git(&["config", "filter.git-crypt.required", "false"]).ok();
+    check(&s, filter("filter.git-crypt.required is not true"));
+    s.git(&["config", "filter.git-crypt.required", "yes"]).ok();
+    assert_eq!(state(&s).0, "unlocked", "yes is true");
+}
+
+// ------------------------------------------------------------------ the git it runs
+
+#[test]
+fn pinax_git_names_the_git_that_runs() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let log = s.root().join("git.log");
+    let wrapper = s.root().join("bin").join("git");
+    std::fs::create_dir_all(wrapper.parent().expect("a parent")).expect("bin");
+    std::fs::write(&wrapper, format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec git \"$@\"\n", log.display()))
+        .expect("the wrapper");
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).expect("executable");
+    let s = s.with_env("PINAX_GIT", wrapper.to_str().expect("UTF-8"));
+    assert_eq!(state(&s).0, "unlocked");
+    let ran = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(!ran.is_empty(), "pinax ran the git PINAX_GIT names");
+}
+
+#[test]
+fn an_empty_pinax_git_is_the_git_on_path() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let s = s.with_env("PINAX_GIT", "");
+    assert_eq!(state(&s).0, "unlocked");
+}
+
+#[test]
+fn a_git_that_does_not_run_gives_its_remedy() {
+    let s = plain().with_env("PINAX_GIT", "/nonexistent/git");
+    let (state, detail, remedy) = state(&s);
+    assert_eq!(state, "locked");
+    assert!(detail.starts_with("git does not run") && detail.contains("/nonexistent/git"), "{detail}");
+    assert_eq!(remedy.as_deref(), Some("set PINAX_GIT to a git that runs, or unset it for the git on PATH"));
+    let run = s.pinax(&["config"]).code(1);
+    let said = said(&run).join("\n");
+    assert!(said.contains("git does not run") && said.contains("PINAX_GIT"), "{said}");
+}
+
+#[test]
+fn git_variables_inherited_from_a_caller_do_not_move_the_store() {
+    let s = plain();
+    let other = s.root().join("other");
+    s.crypt_store_at(&other);
+    let s = s
+        .with_env("GIT_DIR", other.join(".git").to_str().expect("UTF-8"))
+        .with_env("GIT_WORK_TREE", other.to_str().expect("UTF-8"));
+    assert_eq!(state(&s).0, "plain", "the store's own repository, not the caller's");
+}
+
+// ------------------------------------------------------------------ the command line
+
+#[test]
+fn encrypt_needs_its_mode() {
+    let s = Sandbox::new();
+    s.pinax(&["encrypt"]).code(2);
+    s.pinax(&["encrypt", "--json"]).code(2);
+}
+
+// ------------------------------------------------------------------ the refusal table
+
+#[test]
+fn a_locked_store_refuses_the_commands_that_read_pages() {
+    let s = Sandbox::new();
+    s.locked_store();
+    for args in [&["config"][..], &["config", "--json"], &["config", "--check"]] {
+        let run = s.pinax(args).code(1);
+        assert_eq!(run.stdout, "", "{args:?}");
+        assert_eq!(said(&run), [LOCKED_REFUSAL], "{args:?}");
+    }
+}
+
+#[test]
+fn a_locked_store_still_answers_the_commands_that_read_no_page() {
+    let s = Sandbox::new();
+    s.locked_store();
+    s.pinax(&["config", "--defaults"]).ok();
+    assert_eq!(s.pinax(&["today"]).ok().stdout, "2026-01-15\n");
+    assert_eq!(s.pinax(&["version"]).code(1).stdout, "cli v23, store unknown (locked)\n");
+    s.pinax(&["encrypt", "--status"]).ok();
+}
+
+#[test]
+fn a_store_whose_filter_cannot_run_refuses_with_the_repoint_remedy() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    s.git(&["config", "--unset", "filter.git-crypt.clean"]).ok();
+    let run = s.pinax(&["config"]).code(1);
+    assert_eq!(said(&run), [REPOINT_REFUSAL]);
+}
+
+#[test]
+fn plain_unlocked_and_off_stores_are_read() {
+    plain().pinax(&["config"]).ok();
+    let s = Sandbox::new();
+    s.crypt_store();
+    s.pinax(&["config"]).ok();
+    assert!(s.read(PAGE).starts_with("# p"), "the page is plaintext in an unlocked store");
+    Sandbox::new().pinax(&["config"]).ok();
+}
