@@ -40,7 +40,8 @@ paths from the architecture declaration instead of a copy.
   `scripts/dev check` (a crate's own tests, under `crates/*/`), and the spec reviewer judges slicing by the story
   format's "Slicing": each epic a vertical slice seen through `pinax`, its tests naming no crate's internals.
 - **AC12** `check`: (E50) Each context of the architecture declaration names the published-language parts it owns;
-  the loop's glossary gap reads them from there, its own copy is gone, and `scripts/dev check` fails when what the
+  the loop's glossary gap reads them from there, and the loop reads the declaration only through what archcheck derives
+  from it (E49's own reader of the declaration's names and paths goes too), its own copy is gone, and `scripts/dev check` fails when what the
   loop reads is stale against the declaration (proposal P8).
 - **AC13** `doc`: (E50) A decision record says why the declaration gains the published parts each context owns.
 
@@ -101,7 +102,9 @@ by name (`/pinax:feat S16 E49`); S3's E40 depends on it.
 
 The S2 retro's proposal P8. The loop's table of which paths are published language is a second copy of what the
 declaration gives each context (AGENTS.md rule 4), and it drifted: E48's review found rows naming paths no context
-declares, and it still misses local.toml's files. A change to the declaration: a decision record in the same change
+declares, and it still misses local.toml's files. E49 had to read the declaration's contexts with a reader of its own (no TOML
+library in the loop); archcheck already parses the declaration, so the loop takes what archcheck derives. A change to
+the declaration: a decision record in the same change
 and a review with the architecture lens. Built by name (`/pinax:feat S16 E50`); it needs no code but E49's.
 
 - **Size**: M
@@ -117,7 +120,7 @@ and a review with the architecture lens. Built by name (`/pinax:feat S16 E50`); 
     - `tests/tests/archcheck.rs` — what the loop reads, stale against the declaration
     - `tests/fixtures/archcheck/` — a stale published table
     - `scripts/check.d/archcheck`
-    - `.claude/skills/pinax/loop/brief.mjs` — the glossary gap from the declaration
+    - `.claude/skills/pinax/loop/brief.mjs` — the glossary gap and the contexts an epic reaches, from archcheck
     - `.claude/skills/pinax/loop/config.json` — its copy removed
     - `.claude/skills/pinax/test/loop.test.mjs`
     - `.claude/skills/pinax/README.md`
