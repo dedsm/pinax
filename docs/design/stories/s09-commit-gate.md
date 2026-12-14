@@ -127,6 +127,8 @@ Edge: about 1,240 lines.
 
 `pinax hooks --install|--check` (shim text, core.hooksPath problems, brain shims replaced). `pinax hook pre-commit` (silent staged reindex, then check --staged), `commit-msg`, `pre-push`, `post-commit` (push per PINAX_AUTOPUSH / PINAX_HOOK_PUSH=defer; on rejection pull --rebase; abort on conflict; warm per hooks.warm). PINAX_DIR from show-toplevel. Remote port: push, rebase, abort, fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at.
 
+The hooks check joins the crypt state here (brain's `_crypt_state(hooks=True)`): E40's state carries `hooks` and the `pinax hooks --install first, then …` remedy, judged true until this epic, whose root passes the hooks' problems through `CryptState::with_hooks`. A locked store without its hooks then says hooks first, in `encrypt --status` and in every refusal (brain's "a hookless clone says hooks first"): `tests/tests/encrypt_status.rs`'s locked-clone expectations change with it.
+
 Ports (brain.py lines): 12417–12731, 8485–8513, 9534–9572 (remote state).
 
 Brain tests to cover: test_fast_hooks, test_slow_hooks.
@@ -152,6 +154,8 @@ Fallback split: post-commit and the Remote port (post_commit.rs, remote.rs, git 
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/hooks.rs`
     - `crates/pinax-cli/src/cmd/hook.rs`
+    - `crates/pinax-cli/src/cmd/mod.rs` — the crypt state's hooks check
+    - `tests/tests/encrypt_status.rs` — a hookless locked store says hooks first
     - `tests/src/git.rs` — a bare remote for push, rebase and conflict cases
     - `tests/tests/hooks.rs`
     - `tests/tests/hook_post_commit.rs`

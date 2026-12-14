@@ -1,8 +1,10 @@
 //! The composition root: reads the environment once, picks the store and the clock, applies the real-store guard,
-//! and runs the verb (brain.py's `main`, `brain_dir`, `_apply_store_flag`, `_clock` and `_real_store_guard`).
+//! finds git, applies the crypt state's refusal table, and runs the verb (brain.py's `main`, `brain_dir`,
+//! `_apply_store_flag`, `_clock`, `_real_store_guard`, `_tool` and `_state_refusal`).
 //!
 //! The order is brain's: the `--store` flag is checked (and its warning given) first, then the clock is chosen (and a
-//! fixed one announced), then the store is settled and the guard applied, all before the verb reads anything.
+//! fixed one announced), then the store is settled and the guard applied, then the verb's class is refused by the
+//! store's crypt state when the table says so, all before the verb reads anything.
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
@@ -12,8 +14,11 @@ use std::process::ExitCode;
 use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
+use pinax_encryption::refusal::{CommandClass, refusal};
+use pinax_exec::tool::Tool;
 use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, store_key};
+use pinax_git::repo::Repo;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -32,6 +37,13 @@ const CONFIG_HOME_VAR: &str = "XDG_CONFIG_HOME";
 /// The default store, under the home directory.
 const DEFAULT_STORE: &str = "pinax";
 
+/// The variable that names the git to run.
+const GIT_VAR: &str = "PINAX_GIT";
+
+/// The git the build baked in: the Nix package sets `PINAX_BAKED_GIT` when it compiles pinax (E36); a dev build has
+/// none, and finds git on PATH.
+const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
+
 /// What the process was started with, read once: everything below is computed from these values.
 #[derive(Debug)]
 struct Environment {
@@ -45,6 +57,8 @@ struct Environment {
     config_home: Option<PathBuf>,
     /// The working directory, against which a relative store path is read.
     cwd: PathBuf,
+    /// PINAX_GIT, unset or empty meaning none: the git to run.
+    git_var: Option<OsString>,
 }
 
 // Why a run stops before its verb: brain's `die` cases at the root, each a kernel Refusal with its code.
@@ -150,7 +164,17 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     };
     let files = DiskStore::new(&store.path);
     let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
-    let cx = Context { clock, store: &store.path, files: &files, machine: &machine };
+    let git = Tool::find("git", GIT_VAR, env.git_var.as_deref(), BAKED_GIT);
+    let repo = Repo::new(git, store.path.clone());
+    let cx = Context { clock, store: &store.path, files: &files, machine: &machine, repo: &repo, revisions: &repo };
+    // The table, before the verb reads anything: only a class it can refuse costs a look at the repository.
+    let class = command.class();
+    if class != CommandClass::Other
+        && let Some(refused) = refusal(class, &cx.crypt_state())
+    {
+        eprintln!("pinax: {refused}");
+        return ExitCode::from(refused.exit_status());
+    }
     match cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr().lock()) {
         Ok(status) => ExitCode::from(status),
         Err(e) => {
@@ -170,6 +194,7 @@ impl Environment {
             config_home: nonempty(CONFIG_HOME_VAR).map(PathBuf::from),
             // With no working directory, a relative path is read from the root: it reaches no store by accident.
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
+            git_var: nonempty(GIT_VAR),
         }
     }
 
@@ -240,6 +265,7 @@ mod tests {
             home: home.map(PathBuf::from),
             config_home: None,
             cwd: PathBuf::from("/work/dir"),
+            git_var: None,
         }
     }
 

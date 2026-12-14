@@ -4,6 +4,7 @@
 use std::ffi::OsString;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use pinax_encryption::refusal::CommandClass;
 
 /// A local-first second brain that coding agents keep.
 #[derive(Debug, Parser)]
@@ -29,6 +30,31 @@ pub enum Command {
     Version,
     /// The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from.
     Config(ConfigArgs),
+    /// The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy.
+    Encrypt(EncryptArgs),
+}
+
+impl Command {
+    /// What the verb does with the store, which decides what a locked or plain store refuses it (the encryption
+    /// context's table). Each verb states its class here, once, beside its name.
+    pub fn class(&self) -> CommandClass {
+        match self {
+            Command::Today | Command::Version | Command::Encrypt(_) => CommandClass::Other,
+            Command::Config(args) if args.defaults => CommandClass::Other,
+            Command::Config(_) => CommandClass::PageReader,
+        }
+    }
+}
+
+/// `encrypt`'s flags: `--status`, its one mode so far, is required.
+#[derive(Debug, clap::Args)]
+pub struct EncryptArgs {
+    /// Unlocked, locked or plain, why, and the remedy.
+    #[arg(long, required = true)]
+    pub status: bool,
+    /// With --status: the state as JSON.
+    #[arg(long)]
+    pub json: bool,
 }
 
 /// `config`'s flags.
@@ -71,5 +97,17 @@ mod tests {
     #[test]
     fn the_command_line_is_well_formed() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn each_verb_states_its_class() {
+        let class = |argv: &[&str]| Cli::try_parse_from(argv).map(|c| c.command.class()).ok();
+        assert_eq!(class(&["pinax", "config"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "config", "--json"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "config", "--defaults"]), Some(CommandClass::Other));
+        assert_eq!(class(&["pinax", "encrypt", "--status"]), Some(CommandClass::Other));
+        assert_eq!(class(&["pinax", "today"]), Some(CommandClass::Other));
+        assert_eq!(class(&["pinax", "version"]), Some(CommandClass::Other));
+        assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

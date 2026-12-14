@@ -3,6 +3,7 @@
 //! exit status.
 
 mod config;
+mod encrypt;
 mod json;
 mod today;
 mod version;
@@ -11,8 +12,10 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use pinax_config::ports::MachineConfig;
+use pinax_encryption::ports::RepoProbe;
+use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_kernel::clock::Clock;
-use pinax_kernel::store::StoreFiles;
+use pinax_kernel::store::{Revisions, StoreFiles};
 
 use crate::args::Command;
 
@@ -26,6 +29,17 @@ pub struct Context<'a> {
     pub files: &'a dyn StoreFiles,
     /// This machine's configuration.
     pub machine: &'a dyn MachineConfig,
+    /// The store's repository.
+    pub repo: &'a dyn RepoProbe,
+    /// The store's paths at HEAD and in the index.
+    pub revisions: &'a dyn Revisions,
+}
+
+impl Context<'_> {
+    /// The store's crypt state. The hooks check joins it with the hooks (E21): until then it passes.
+    pub fn crypt_state(&self) -> CryptState {
+        crypt_state(self.store, self.repo, self.revisions, self.files)
+    }
 }
 
 /// Runs `command`, writing what it prints to `out` and what it reports to `err`; its exit status.
@@ -34,5 +48,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Today => today::run(cx.clock, out).map(|()| 0),
         Command::Version => version::run(cx.files, out),
         Command::Config(args) => config::run(args, cx, out, err),
+        Command::Encrypt(args) => encrypt::run(args, &cx.crypt_state(), out),
     }
 }

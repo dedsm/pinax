@@ -13,5 +13,5 @@ similar.workspace = true
 workspace = true
 
 [features]
-# The in-memory port implementations domain tests hold (StoppedClock, MemoryStore), for other crates' tests.
+# The in-memory port implementations domain tests hold (StoppedClock, MemoryStore, MemoryRevisions), for other crates' tests.
 testing = []

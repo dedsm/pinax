@@ -1,0 +1,18 @@
+[package]
+name = "pinax-git"
+description = "Pinax's git adapter: the one place git runs, behind the ports of the contexts that read a repository"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-encryption = { path = "../pinax-encryption" }
+pinax-exec = { path = "../pinax-exec" }
+pinax-kernel = { path = "../pinax-kernel" }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

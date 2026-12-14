@@ -25,12 +25,14 @@ Ports (brain.py lines): 513–661 (processes, tools), 7348–7432, 7467–7604, 
 Brain tests to cover: test_fast_run, test_slow_tools (git, git-crypt), test_fast_encryption (state, remedies), test_fast_remedies, test_slow_encryption (status cases).
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E03, E49 (the loop it is built with)
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt_status.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.toml` — shlex, wait-timeout, sha1_smol
     - `Cargo.lock`
+    - `crates/pinax-kernel/Cargo.toml`
     - `crates/pinax-kernel/src/store.rs` — Revisions port and its in-memory implementation
     - `crates/pinax-exec/Cargo.toml`
     - `crates/pinax-exec/src/lib.rs`
@@ -52,6 +54,9 @@ Brain tests to cover: test_fast_run, test_slow_tools (git, git-crypt), test_fast
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/encrypt.rs`
+    - `crates/pinax-cli/src/cmd/config.rs` — its tests hold the new Context fields
+    - `docs/design/architecture/glossary.md` — encrypt --status, the refusal table, PINAX_GIT, the fixed .gitattributes
+    - `docs/design/stories/s09-commit-gate.md` — E21 joins the hooks check to the crypt state
     - `tests/src/lib.rs`
     - `tests/src/git.rs`
     - `tests/src/crypt.rs`

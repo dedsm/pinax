@@ -1,0 +1,22 @@
+[package]
+name = "pinax-encryption"
+description = "Pinax's encryption context: the store's crypt state and its remedies, the fixed files, and the refusal each state gives each class of command"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-kernel = { path = "../pinax-kernel" }
+shlex.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+sha1_smol.workspace = true
+
+[features]
+# The in-memory RepoProbe domain tests hold, for other crates' tests.
+testing = []
+
+[lints]
+workspace = true

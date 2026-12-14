@@ -1,0 +1,212 @@
+//! The store's repository: what the crypt state asks of it (encryption's RepoProbe) and a path as HEAD and the index
+//! hold it (the kernel's Revisions). git's output is parsed here, once, into those types.
+
+use std::collections::BTreeMap;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+use pinax_encryption::ports::{Checkout, RepoProbe};
+use pinax_exec::run::RunOutcome;
+use pinax_exec::tool::Tool;
+use pinax_kernel::relpath::RelPath;
+use pinax_kernel::store::{Revision, RevisionError, Revisions};
+
+use crate::cmd::Git;
+
+/// The repository at a store's path, reached through the git `tool` names.
+#[derive(Debug)]
+pub struct Repo {
+    git: Git,
+}
+
+impl Repo {
+    /// The repository at `store`, which git (found as `tool` says) is run on.
+    pub fn new(tool: Tool, store: PathBuf) -> Repo {
+        Repo { git: Git::new(tool, store) }
+    }
+
+    /// The output of a git command that must exit 0, or why it did not.
+    fn output<I, S>(&self, args: I) -> Result<Vec<u8>, RevisionError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<std::ffi::OsStr>,
+    {
+        let out = self.git.run(args);
+        let why = out.detail().map(str::to_owned);
+        out.ok().ok_or_else(|| RevisionError(why.unwrap_or_default()))
+    }
+
+    /// A blob's bytes, by its id.
+    fn blob(&self, id: &str) -> Result<Vec<u8>, RevisionError> {
+        self.output(["cat-file", "blob", id])
+    }
+}
+
+/// One entry of `git ls-tree -z` (`<mode> SP <type> SP <id> TAB <path>`) or `git ls-files -s -z`
+/// (`<mode> SP <id> SP <stage> TAB <path>`): its three words and its path.
+fn entries(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
+    bytes.split(|b| *b == 0).filter_map(|record| {
+        let record = std::str::from_utf8(record).ok()?;
+        let (meta, path) = record.split_once('\t')?;
+        let mut words = meta.split(' ');
+        Some(([words.next()?, words.next()?, words.next()?], path))
+    })
+}
+
+impl Revisions for Repo {
+    fn at_head(&self, path: &RelPath) -> Result<Revision, RevisionError> {
+        let listing = self.output(["ls-tree", "-z", "HEAD", "--", path.as_str()])?;
+        let Some(([_, kind, id], _)) = entries(&listing).find(|(_, p)| *p == path.as_str()) else {
+            return Ok(Revision::Missing);
+        };
+        match kind {
+            "blob" => self.blob(id).map(Revision::Blob),
+            _ => Ok(Revision::Tree),
+        }
+    }
+
+    fn in_index(&self, path: &RelPath) -> Result<Option<Vec<u8>>, RevisionError> {
+        let listing = self.output(["ls-files", "-s", "-z", "--", path.as_str()])?;
+        match entries(&listing).find(|([_, _, stage], p)| *stage == "0" && *p == path.as_str()) {
+            Some(([_, id, _], _)) => self.blob(id).map(Some),
+            None => Ok(None),
+        }
+    }
+}
+
+impl RepoProbe for Repo {
+    fn checkout(&self) -> Checkout {
+        if !self.git.store().join(".git").exists() {
+            return Checkout::NotARepository;
+        }
+        let out = self.git.run(["rev-parse", "--absolute-git-dir"]);
+        if out.did_not_run() {
+            let detail = out.detail().unwrap_or_default().to_owned();
+            return Checkout::GitDoesNotRun { detail, remedy: self.git.tool().remedy() };
+        }
+        let gitdir = out.ok().map(|b| String::from_utf8_lossy(&b).trim().to_owned()).filter(|d| !d.is_empty());
+        match gitdir {
+            Some(dir) => Checkout::Repository { has_key: Path::new(&dir).join("git-crypt/keys/default").is_file() },
+            None => Checkout::NoGitDir,
+        }
+    }
+
+    fn crypt_config(&self) -> BTreeMap<String, String> {
+        let out = self.git.run(["config", "-z", "--get-regexp", r"^(filter|diff)\.git-crypt\."]);
+        let RunOutcome::Ok(out) = out else {
+            return BTreeMap::new();
+        };
+        // Each record is `<key>\n<value>`, or `<key>` alone for a key set without a value; later scopes win, as
+        // they do in git.
+        String::from_utf8_lossy(&out.stdout)
+            .split('\0')
+            .filter_map(|record| {
+                let (key, value) = record.split_once('\n').unwrap_or((record, ""));
+                (!key.is_empty()).then(|| (key.to_lowercase(), value.to_owned()))
+            })
+            .collect()
+    }
+
+    fn is_executable(&self, path: &Path) -> bool {
+        std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    }
+
+    fn tracked_files(&self) -> Vec<RelPath> {
+        let Some(listing) = self.git.run(["ls-files", "-z"]).ok() else {
+            return Vec::new();
+        };
+        // A path that is not UTF-8 or not a store path names no page and holds no sign Pinax reads.
+        listing
+            .split(|b| *b == 0)
+            .filter_map(|p| std::str::from_utf8(p).ok())
+            .filter_map(|p| RelPath::new(p).ok())
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use super::*;
+
+    /// A repository in a temporary directory, with `files` committed.
+    fn repo(files: &[(&str, &str)]) -> (tempfile::TempDir, Repo) {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let git = |args: &[&str]| {
+            let ok = Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@pinax.invalid", "-c", "commit.gpgsign=false"])
+                .args(args)
+                .current_dir(dir.path())
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .status()
+                .expect("git runs")
+                .success();
+            assert!(ok, "git {args:?}");
+        };
+        git(&["init", "-q"]);
+        for (rel, text) in files {
+            let p = dir.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("a parent")).expect("directories");
+            std::fs::write(p, text).expect("written");
+        }
+        if !files.is_empty() {
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "-m", "x"]);
+        }
+        let repo = Repo::new(Tool::find("git", "PINAX_GIT", None, None), dir.path().to_path_buf());
+        (dir, repo)
+    }
+
+    fn path(text: &str) -> RelPath {
+        RelPath::new(text).expect("a store path")
+    }
+
+    #[test]
+    fn head_and_the_index_hold_a_path() {
+        let (dir, repo) = repo(&[(".gitattributes", "* x\n"), (".git-crypt/a", "k\n"), ("tab\tname.md", "t\n")]);
+        assert_eq!(repo.at_head(&path(".gitattributes")), Ok(Revision::Blob(b"* x\n".to_vec())));
+        assert_eq!(repo.at_head(&path(".git-crypt")), Ok(Revision::Tree));
+        assert_eq!(repo.at_head(&path("none.md")), Ok(Revision::Missing));
+        assert_eq!(repo.at_head(&path("tab\tname.md")), Ok(Revision::Blob(b"t\n".to_vec())));
+        assert_eq!(repo.at_head(&path("*")), Ok(Revision::Missing), "a path is literal, never a pattern");
+        std::fs::write(dir.path().join(".gitattributes"), "* y\n").expect("written");
+        Command::new("git").args(["add", ".gitattributes"]).current_dir(dir.path()).status().expect("git add");
+        assert_eq!(repo.in_index(&path(".gitattributes")), Ok(Some(b"* y\n".to_vec())));
+        assert_eq!(repo.at_head(&path(".gitattributes")), Ok(Revision::Blob(b"* x\n".to_vec())));
+        assert_eq!(repo.in_index(&path("none.md")), Ok(None));
+        let tracked = repo.tracked_files();
+        assert!(tracked.contains(&path(".git-crypt/a")) && tracked.contains(&path("tab\tname.md")), "{tracked:?}");
+    }
+
+    #[test]
+    fn a_repository_with_no_commit_has_no_head() {
+        let (_dir, repo) = repo(&[]);
+        assert!(repo.at_head(&path(".gitattributes")).is_err());
+        assert_eq!(repo.checkout(), Checkout::Repository { has_key: false });
+    }
+
+    #[test]
+    fn the_checkout_and_the_filter_config() {
+        let (dir, repo) = repo(&[("a.md", "a\n")]);
+        let set = |k: &str, v: &str| {
+            Command::new("git").args(["config", k, v]).current_dir(dir.path()).status().expect("git config");
+        };
+        set("filter.git-crypt.Clean", "/x clean");
+        set("diff.git-crypt.textconv", "/x diff");
+        set("filter.other.clean", "cat");
+        let config = repo.crypt_config();
+        assert_eq!(config.get("filter.git-crypt.clean").map(String::as_str), Some("/x clean"));
+        assert_eq!(config.get("diff.git-crypt.textconv").map(String::as_str), Some("/x diff"));
+        assert!(!config.contains_key("filter.other.clean"));
+        std::fs::create_dir_all(dir.path().join(".git/git-crypt/keys")).expect("directories");
+        std::fs::write(dir.path().join(".git/git-crypt/keys/default"), "k").expect("key");
+        assert_eq!(repo.checkout(), Checkout::Repository { has_key: true });
+        let none = Repo::new(Tool::find("git", "PINAX_GIT", None, None), dir.path().join("sub"));
+        assert_eq!(none.checkout(), Checkout::NotARepository);
+        let broken =
+            Repo::new(Tool::find("git", "PINAX_GIT", Some("/nonexistent/git".as_ref()), None), dir.path().into());
+        assert!(matches!(broken.checkout(), Checkout::GitDoesNotRun { .. }));
+    }
+}

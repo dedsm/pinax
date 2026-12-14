@@ -144,9 +144,10 @@ mod tests {
 
     use pinax_config::ports::MachineConfig;
     use pinax_config::validate::STORE_FILE;
+    use pinax_encryption::ports::{Checkout, MemoryRepo};
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
-    use pinax_kernel::store::{MemoryStore, ReadError};
+    use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
 
     use super::*;
 
@@ -165,7 +166,16 @@ mod tests {
     fn run_with(store: &MemoryStore, check: bool, json: bool) -> (String, String, u8) {
         let date = Date::new(2026, 1, 15).expect("a date");
         let clock = StoppedClock(LocalDateTime::new(date, 9, 0, 0).expect("a time"));
-        let cx = Context { clock: &clock, store: Path::new("/s"), files: store, machine: &NoMachine };
+        let repo = MemoryRepo::new(Checkout::NotARepository);
+        let revisions = MemoryRevisions::without_head();
+        let cx = Context {
+            clock: &clock,
+            store: Path::new("/s"),
+            files: store,
+            machine: &NoMachine,
+            repo: &repo,
+            revisions: &revisions,
+        };
         let args = ConfigArgs { check, json, defaults: false };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let status = run(&args, &cx, &mut out, &mut err).expect("written");

@@ -23,10 +23,16 @@ shellexpand = { version = "3", default-features = false, features = ["base-0", "
 syn = { version = "3", default-features = false, features = ["full", "parsing", "visit"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# pinax-encryption's tests: git's blob id of a fixed file's bytes (SHA-1 over `blob <len>\0<bytes>`).
+sha1_smol = "1"
+# pinax-encryption (D-003): a filter command split into words as Python's `shlex.split` splits it.
+shlex = "2"
 # kernel::difflib (D-003): the sequence matcher behind the near-miss suggestions (ratio, get_close_matches).
 similar = "2"
 tempfile = "3"
 toml = "1"
+# pinax-exec (D-003): waiting for a child process with a timeout, which std::process::Child cannot do.
+wait-timeout = "0.2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

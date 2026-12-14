@@ -355,7 +355,10 @@ dependencies = [
  "path-clean",
  "pinax-clock",
  "pinax-config",
+ "pinax-encryption",
+ "pinax-exec",
  "pinax-fs",
+ "pinax-git",
  "pinax-kernel",
  "pinax-lifecycle",
  "serde",
@@ -382,11 +385,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinax-encryption"
+version = "0.1.0"
+dependencies = [
+ "pinax-kernel",
+ "sha1_smol",
+ "shlex",
+]
+
+[[package]]
+name = "pinax-exec"
+version = "0.1.0"
+dependencies = [
+ "wait-timeout",
+]
+
+[[package]]
 name = "pinax-fs"
 version = "0.1.0"
 dependencies = [
  "path-clean",
  "pinax-config",
+ "pinax-kernel",
+ "tempfile",
+]
+
+[[package]]
+name = "pinax-git"
+version = "0.1.0"
+dependencies = [
+ "pinax-encryption",
+ "pinax-exec",
  "pinax-kernel",
  "tempfile",
 ]
@@ -557,6 +586,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha1_smol"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbfa15b3dddfee50a0fff136974b3e1bde555604ba463834a7eb7deb6417705d"
+
+[[package]]
 name = "shellexpand"
 version = "3.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -565,6 +600,12 @@ dependencies = [
  "bstr",
  "os_str_bytes",
 ]
+
+[[package]]
+name = "shlex"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "similar"
@@ -683,6 +724,15 @@ name = "utf8parse"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
+
+[[package]]
+name = "wait-timeout"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09ac3b126d3914f9849036f826e054cbabdc8519970b8998ddaf3b5bd3c65f11"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "windows-link"

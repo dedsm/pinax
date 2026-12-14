@@ -1,4 +1,5 @@
-//! The StoreFiles port: the one way the domain reads a file of the store's working tree.
+//! The StoreFiles port: the one way the domain reads a file of the store's working tree; and the Revisions port, the
+//! one way it reads a path as git holds it (at HEAD, in the index).
 //!
 //! Every read of a store file comes through it, as every read in brain comes through `_read_store` (brain.py:7433):
 //! a file that is still git-crypt's ciphertext (a locked checkout, or one file left encrypted) is never handed over
@@ -70,14 +71,52 @@ impl fmt::Display for ReadError {
 
 impl std::error::Error for ReadError {}
 
+/// What HEAD holds at a path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Revision {
+    /// Nothing: HEAD has no entry there.
+    Missing,
+    /// A file (a blob: a regular file, an executable or a symbolic link), its bytes as git stores them: the clean
+    /// filter's output, so ciphertext for a path git-crypt encrypts.
+    Blob(Vec<u8>),
+    /// A directory (a tree), or a submodule: an entry with no bytes of its own.
+    Tree,
+}
+
+/// Why a revision could not be read: no HEAD yet (a repository with no commit), or git could not say. The text is
+/// git's (or the runner's) own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RevisionError(pub String);
+
+impl fmt::Display for RevisionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for RevisionError {}
+
+/// A store's paths as git holds them: at HEAD and in the index, by their paths from the store's root. The git
+/// adapter implements it; a context's domain tests hold a `MemoryRevisions`.
+///
+/// The bytes are git's as it stores them, never smudged: ciphertext stays ciphertext, and only a reader that knows
+/// the path is plaintext by rule (the fixed files) reads them as text.
+pub trait Revisions {
+    /// What HEAD holds at `path`.
+    fn at_head(&self, path: &RelPath) -> Result<Revision, RevisionError>;
+
+    /// The bytes the index holds at `path` (stage 0), or `None` when the index has no file there.
+    fn in_index(&self, path: &RelPath) -> Result<Option<Vec<u8>>, RevisionError>;
+}
+
 #[cfg(any(test, feature = "testing"))]
-pub use memory::MemoryStore;
+pub use memory::{MemoryRevisions, MemoryStore};
 
 #[cfg(any(test, feature = "testing"))]
 mod memory {
     use std::collections::BTreeMap;
 
-    use super::{ReadError, StoreFiles};
+    use super::{ReadError, Revision, RevisionError, Revisions, StoreFiles};
     use crate::relpath::RelPath;
 
     /// What the in-memory store holds at a path.
@@ -121,6 +160,55 @@ mod memory {
             }
         }
     }
+
+    /// A repository's HEAD and index in memory: the in-memory Revisions a context's domain tests hold. With no HEAD
+    /// (`without_head`), every read at HEAD fails, as it does in a repository with no commit.
+    #[derive(Clone, Debug)]
+    pub struct MemoryRevisions {
+        head: Option<BTreeMap<RelPath, Revision>>,
+        index: BTreeMap<RelPath, Vec<u8>>,
+    }
+
+    impl Default for MemoryRevisions {
+        fn default() -> MemoryRevisions {
+            MemoryRevisions { head: Some(BTreeMap::new()), index: BTreeMap::new() }
+        }
+    }
+
+    impl MemoryRevisions {
+        /// A HEAD and an index with nothing in them.
+        pub fn new() -> MemoryRevisions {
+            MemoryRevisions::default()
+        }
+
+        /// A repository with no commit: no HEAD to read.
+        pub fn without_head() -> MemoryRevisions {
+            MemoryRevisions { head: None, index: BTreeMap::new() }
+        }
+
+        /// The same repository, with HEAD holding `revision` at `path`.
+        pub fn with_head(mut self, path: RelPath, revision: Revision) -> MemoryRevisions {
+            self.head.get_or_insert_with(BTreeMap::new).insert(path, revision);
+            self
+        }
+
+        /// The same repository, with the index holding `bytes` at `path`.
+        pub fn with_index(mut self, path: RelPath, bytes: impl Into<Vec<u8>>) -> MemoryRevisions {
+            self.index.insert(path, bytes.into());
+            self
+        }
+    }
+
+    impl Revisions for MemoryRevisions {
+        fn at_head(&self, path: &RelPath) -> Result<Revision, RevisionError> {
+            let head = self.head.as_ref().ok_or_else(|| RevisionError("no HEAD".to_owned()))?;
+            Ok(head.get(path).cloned().unwrap_or(Revision::Missing))
+        }
+
+        fn in_index(&self, path: &RelPath) -> Result<Option<Vec<u8>>, RevisionError> {
+            Ok(self.index.get(path).cloned())
+        }
+    }
 }
 
 #[cfg(test)]
@@ -152,6 +240,20 @@ mod tests {
         assert_eq!(store.read_text(&path("ok.md")), Ok("é\n".to_owned()));
         assert_eq!(store.read_text(&path("bad.md")), Err(ReadError::NotText));
         assert_eq!(store.read_bytes(&path("bad.md")), Ok(b"\xff\n".to_vec()));
+    }
+
+    #[test]
+    fn revisions_read_head_and_the_index() {
+        let revs = MemoryRevisions::new()
+            .with_head(path(".gitattributes"), Revision::Blob(b"* x\n".to_vec()))
+            .with_head(path(".git-crypt"), Revision::Tree)
+            .with_index(path("a.md"), "a\n");
+        assert_eq!(revs.at_head(&path(".gitattributes")), Ok(Revision::Blob(b"* x\n".to_vec())));
+        assert_eq!(revs.at_head(&path(".git-crypt")), Ok(Revision::Tree));
+        assert_eq!(revs.at_head(&path("a.md")), Ok(Revision::Missing));
+        assert_eq!(revs.in_index(&path("a.md")), Ok(Some(b"a\n".to_vec())));
+        assert_eq!(revs.in_index(&path("b.md")), Ok(None));
+        assert!(MemoryRevisions::without_head().at_head(&path("a.md")).is_err());
     }
 
     #[test]
