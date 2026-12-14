@@ -95,6 +95,33 @@ fn filter_keys_in_the_global_config_do_not_make_a_plain_store_locked() {
 }
 
 #[test]
+fn the_filter_is_read_from_every_scope_the_global_config_included() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let global = s.root().join("gitconfig");
+    let global = global.to_str().expect("UTF-8");
+    let clean = s.git(&["config", "--get", "filter.git-crypt.clean"]).ok().stdout.trim().to_owned();
+    s.git(&["config", "--file", global, "filter.git-crypt.clean", &clean]).ok();
+    s.git(&["config", "--unset", "filter.git-crypt.clean"]).ok();
+    assert_eq!(state(&s).0, "unlocked", "the global config's clean filter is the one in force");
+}
+
+#[test]
+fn a_repository_git_cannot_place_is_locked_with_the_check_remedy() {
+    let s = Sandbox::new();
+    s.write(".git", "gitdir: /nonexistent/repository\n");
+    let store = s.store();
+    assert_eq!(
+        state(&s),
+        (
+            "locked".into(),
+            "git cannot say where the repository is".into(),
+            Some(format!("check the repository: git -C {} status", store.display()))
+        )
+    );
+}
+
+#[test]
 fn a_store_with_its_key_and_a_filter_that_runs_is_unlocked() {
     let s = Sandbox::new();
     s.crypt_store();
@@ -156,8 +183,9 @@ fn a_tracked_file_that_is_still_ciphertext_is_a_sign() {
     let mut cipher = CRYPT_HEADER.to_vec();
     cipher.extend_from_slice(b"\x01\x02 rest");
     s.write_bytes(".gitignore", &cipher);
-    s.commit_all("store: 1 file");
-    assert_eq!(state(&s).0, "plain", "a fixed file is plaintext by rule: its bytes are no sign");
+    s.write_bytes(".gitattributes", &cipher);
+    s.commit_all("store: 2 files");
+    assert_eq!(state(&s).0, "plain", "the fixed files are plaintext by rule: their bytes are no sign");
     s.write_bytes("raw/x.md", &cipher);
     assert_eq!(state(&s).0, "plain", "an untracked file is no sign");
     s.commit_all("raw: 1 file");
@@ -263,8 +291,10 @@ fn git_variables_inherited_from_a_caller_do_not_move_the_store() {
 #[test]
 fn encrypt_needs_its_mode() {
     let s = Sandbox::new();
-    s.pinax(&["encrypt"]).code(2);
-    s.pinax(&["encrypt", "--json"]).code(2);
+    for args in [&["encrypt"][..], &["encrypt", "--json"]] {
+        let run = s.pinax(args).code(2);
+        assert!(run.stderr.contains("--status"), "the usage error names the mode: {args:?}\n{}", run.stderr);
+    }
 }
 
 // ------------------------------------------------------------------ the refusal table
