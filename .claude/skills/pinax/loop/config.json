@@ -37,7 +37,6 @@
     "skip": "^docs/|(^|/)fixtures/|(^|/)vendor/|^\\.claude/(?!skills/pinax/(?:loop|test)/)|(^|/)Cargo\\.lock$|(^|/)flake\\.lock$|(^|/)clippy\\.toml$|\\.(md|json|jsonl|snap)$"
   },
   "specs": { "doneWords": 250 },
-  "declaration": "docs/design/architecture/architecture.toml",
   "blackBox": {
     "check": "^scripts/dev check(?: --nix)?$",
     "tests": "^tests(?:/tests)?/?$|^tests/tests/[^/ ]+\\.rs(?:::\\S+)?$|^\\.claude/skills/pinax/test(?:/[^/ ]+\\.test\\.mjs)?/?$"
@@ -51,17 +50,6 @@
     { "trigger": "the loop's own scripts", "level": "medium", "paths": [".claude/**"] }
   ],
   "deletions": { "trigger": "deletions", "level": "medium" },
-  "published": {
-    "glossary": "docs/design/architecture/glossary.md",
-    "paths": [
-      { "what": "commands and flags", "paths": ["crates/pinax-cli/src/args.rs", "crates/pinax-cli/src/cmd/**"] },
-      { "what": "exit statuses and refusal codes", "paths": ["crates/pinax-kernel/src/refusal.rs", "crates/pinax-cli/src/main.rs"] },
-      { "what": "store files and their format", "paths": ["crates/pinax-kernel/src/store.rs", "crates/pinax-config/src/registry.rs", "crates/pinax-config/src/scaffold.rs", "crates/pinax-lifecycle/**"] },
-      { "what": "contracts", "paths": ["crates/pinax-views/**"] },
-      { "what": "the hook protocol", "paths": ["crates/pinax-commits/**", "crates/*/src/**/hook*.rs"] },
-      { "what": "the test seam", "paths": ["crates/pinax-clock/src/fixed.rs"] }
-    ]
-  },
   "domains": {
     "derived": [
       { "each": "crates/*", "name": "the {name} crate", "aliases": ["{name}"], "paths": ["crates/{name}/**"], "refs": ["{ident}::", "{name} = "] }

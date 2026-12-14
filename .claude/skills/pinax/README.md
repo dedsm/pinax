@@ -59,14 +59,9 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `measure`: what the size counts: the lines of code and of tests an epic adds, the loop's own scripts and tests
   among them, which the gate and the review brief report as one number. No line count refuses or flags an epic: its
   size is what it risks and holds (S16's AC9). `specs`: the done check's word cap.
-- `declaration`: the architecture declaration, whose contexts the brief names for an epic's Files, beside its size.
 - `blackBox`: what an epic's done check may run, its full check (`check`) and the black-box tests (`tests`: the
   harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
   (the stories index's "Slicing"). The spec reviewer judges slicing by the same section.
-- `published`: the glossary's path and the path table of the published language (commands and flags, exit and refusal
-  codes, store files, contracts, the hook protocol, the test seam), each row the paths of the context the architecture
-  declaration gives that part to: an epic whose Files hit a row and leave out the glossary gets a gap in its brief
-  (AGENTS.md rule 7).
 - `risk`, `deletions`: the path table that sets the risk (no model rates it); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
@@ -80,6 +75,17 @@ Everything that is Pinax's own is in `loop/config.json`:
   the step waits (`timeout`, 240 s: no builder's wait outlives a 5-minute cache). A run still going then is reported as
   still running, and `next` names `ci` again. Once an epic's pushed head is in the base and the base has moved past
   it, `next` says the epic landed and points at `scripts/dev story next`.
+
+## declaration.json
+
+The architecture declaration as the loop reads it: `loop/declaration.json`, which `tools/archcheck` derives from
+`docs/design/architecture/architecture.toml` (`archcheck --write`) and `scripts/dev check` fails when it is stale, so
+the loop keeps no copy of the declaration and no TOML reader of its own (D-005). It holds the glossary's path and each
+context's id, name, paths and the parts of the published language the context owns (commands and flags, exit
+statuses, refusal codes, store and machine files, contracts, the hook protocol, the test seam), each with its paths.
+The brief names the contexts an epic's Files reach, beside its size; and an epic whose Files hit a published part and
+leave out the glossary gets a gap in its brief (AGENTS.md rule 7). Like `config.json`, it is read as the loop that
+runs has it: `origin/main`'s.
 
 ## What the report and the tally measure
 

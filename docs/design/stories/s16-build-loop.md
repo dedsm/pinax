@@ -109,7 +109,7 @@ archcheck derives. A change to the declaration: a decision record in the same ch
 architecture lens. Built by name (`/pinax:feat S16 E50`); it needs no code but E49's.
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E49
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`

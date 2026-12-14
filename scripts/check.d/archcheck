@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# The architecture declaration enforced (tools/archcheck): A1-A4 on the checkout, and A5, every generated clippy.toml
-# as the declaration generates it (a hand edit or a missing file fails; `archcheck --write` regenerates them).
+# The architecture declaration enforced (tools/archcheck): A1-A4 on the checkout, and A5, every generated file as the
+# declaration generates it: the clippy.toml files and the build loop's table of the declaration
+# (.claude/skills/pinax/loop/declaration.json, which the loop's brief reads instead of a copy of its own; D-005). A
+# hand edit, a stale or a missing file fails; `archcheck --write` regenerates them.
 # Run by `scripts/dev check`, which builds archcheck and names it in PINAX_ARCHCHECK.
 set -euo pipefail
 

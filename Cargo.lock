@@ -74,6 +74,7 @@ dependencies = [
  "cargo_metadata",
  "globset",
  "serde",
+ "serde_json",
  "syn 3.0.10",
  "toml",
 ]

@@ -1,6 +1,7 @@
-//! The architecture declaration (`docs/design/architecture/architecture.toml`), parsed into types once: the contexts,
-//! what each owns on disk (`paths`, `crate`), publishes (`surface`), reads and uses. Keys archcheck does not judge
-//! (`owns`, `implements`, `ports`, `[project]`, `[[port]]`) are left to their readers.
+//! The architecture declaration (`docs/design/architecture/architecture.toml`), parsed into types once: the glossary
+//! the project names, and the contexts: what each owns on disk (`paths`, `crate`), offers other crates (`surface`),
+//! owns of the published language (`published`), reads and uses. Keys archcheck does not judge (`owns`,
+//! `implements`, `ports`, the rest of `[project]`, `[[port]]`) are left to their readers.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -19,13 +20,22 @@ pub const ACCEPTANCE: &str = "acceptance";
 
 #[derive(Debug, Deserialize)]
 pub struct Declaration {
+    pub project: Project,
     #[serde(rename = "context")]
     pub contexts: Vec<Context>,
+}
+
+/// The `[project]` keys archcheck reads.
+#[derive(Debug, Deserialize)]
+pub struct Project {
+    /// The published language's document, from the tree's root: where a change to a published part is described.
+    pub glossary: String,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Context {
     pub id: String,
+    pub name: String,
     pub kind: Kind,
     /// The crate directory, from the tree's root; none for the areas that are not runtime code.
     #[serde(rename = "crate")]
@@ -34,6 +44,9 @@ pub struct Context {
     /// The modules other contexts may import.
     #[serde(default)]
     pub surface: Vec<String>,
+    /// The parts of the published language this context owns, each with the paths (within its own) that hold it.
+    #[serde(default)]
+    pub published: Vec<Published>,
     pub reads: Reads,
     #[serde(default)]
     pub uses: Vec<String>,
@@ -49,6 +62,29 @@ pub enum Kind {
     Interface,
     Adapter,
     Tooling,
+}
+
+/// A part of the published language (AGENTS.md rule 7; the glossary's "Published language" sections) and the paths of
+/// one context that hold it: a change to one of them changes the published language.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Published {
+    pub part: Part,
+    pub paths: Vec<String>,
+}
+
+/// The parts of the published language, declared once: their names in the declaration (kebab-case) and their words
+/// for a reader (`Display`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Part {
+    Commands,
+    ExitStatuses,
+    RefusalCodes,
+    Files,
+    Contracts,
+    HookProtocol,
+    TestSeam,
 }
 
 /// The contexts a context reads: a list, each with the modules of its surface that are read, or every other context
@@ -165,6 +201,20 @@ pub enum ReadOf<'a> {
     Nothing,
 }
 
+impl fmt::Display for Part {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Part::Commands => "commands and flags",
+            Part::ExitStatuses => "exit statuses",
+            Part::RefusalCodes => "refusal codes",
+            Part::Files => "store and machine files and their format",
+            Part::Contracts => "contracts",
+            Part::HookProtocol => "the hook protocol",
+            Part::TestSeam => "the test seam",
+        })
+    }
+}
+
 impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
@@ -182,7 +232,8 @@ impl fmt::Display for Kind {
 mod tests {
     use super::*;
 
-    const KERNEL: &str = "[[context]]\nid = \"kernel\"\nkind = \"supporting\"\npattern = \"shared-kernel\"\n\
+    const KERNEL: &str = "[project]\nglossary = \"docs/glossary.md\"\n\
+                          [[context]]\nid = \"kernel\"\nname = \"Kernel\"\nkind = \"supporting\"\npattern = \"shared-kernel\"\n\
                           crate = \"crates/pinax-kernel\"\npaths = [\"crates/pinax-kernel/**\"]\nsurface = [\"date\"]\n\
                           reads = []\n";
 
@@ -193,7 +244,7 @@ mod tests {
     #[test]
     fn reads_are_a_list_or_every_context() {
         let d = with(
-            "[[context]]\nid = \"cli\"\nkind = \"interface\"\npattern = \"composition root\"\npaths = []\n\
+            "[[context]]\nid = \"cli\"\nname = \"Cli\"\nkind = \"interface\"\npattern = \"composition root\"\npaths = []\n\
              reads = \"all contexts and adapters\"\n",
         )
         .expect("the declaration parses");
@@ -202,14 +253,16 @@ mod tests {
         assert!(!cli.is_domain());
         assert!(d.context("kernel").is_some_and(Context::is_domain));
         assert!(
-            with("[[context]]\nid = \"x\"\nkind = \"core\"\npattern = \"p\"\npaths = []\nreads = \"some\"\n").is_err()
+            with("[[context]]\nid = \"x\"\nname = \"X\"\nkind = \"core\"\npattern = \"p\"\npaths = []\nreads = \"some\"\n").is_err()
         );
     }
 
     #[test]
     fn a_read_names_a_declared_context_and_modules_of_its_surface() {
         let read = |r: &str| {
-            with(&format!("[[context]]\nid = \"x\"\nkind = \"core\"\npattern = \"p\"\npaths = []\nreads = [{r}]\n"))
+            with(&format!(
+                "[[context]]\nid = \"x\"\nname = \"X\"\nkind = \"core\"\npattern = \"p\"\npaths = []\nreads = [{r}]\n"
+            ))
         };
         assert!(read("{ context = \"kernel\", surface = [\"date\"] }").is_ok());
         assert!(

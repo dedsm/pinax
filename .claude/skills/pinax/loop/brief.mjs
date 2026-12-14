@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
+  HERE,
   LEVELS,
   base,
   byTime,
@@ -184,40 +185,25 @@ const blackBox = (cfg, command) => {
   return launcher === cfg.launcher && step === cfg.commands.test[0] && paths.length > 0 && paths.every((p) => tests.test(p))
 }
 
-// The contexts of the architecture declaration (the config's `declaration`) the paths reach, by name, in the
-// declaration's order. Read with a reader of its own for the two keys it needs, each `[[context]]` table's `name` and
-// `paths` (basic strings, an array over one line or several): the loop runs on the host's node with no packages, and
-// a full TOML parser vendored for two keys would be more code than this (AGENTS.md rule 10, D-003). Empty when the
-// declaration cannot be read.
-export const contextsOf = (root, cfg, paths) => {
-  if (!cfg.declaration || !paths.length) return []
-  let text = ''
-  try {
-    text = fs.readFileSync(path.join(root, cfg.declaration), 'utf8')
-  } catch {
-    return []
-  }
-  const strings = (s) => [...s.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`))
-  const reached = []
-  for (const table of text.split(/^\[\[context\]\][ \t]*(?:#.*)?$/m).slice(1)) {
-    const body = table.split(/^\[/m)[0].replace(/^\s*#.*$/gm, '')
-    const name = body.match(/^name\s*=\s*("(?:[^"\\]|\\.)*")/m)
-    const list = body.match(/^paths\s*=\s*\[([^\]]*)\]/m)
-    if (!name || !list) continue
-    const globs = strings(list[1].replace(/#.*$/gm, ''))
-    if (paths.some((p) => matches(globs, p))) reached.push(JSON.parse(name[1]))
-  }
-  return reached
-}
+// The loop's table of the architecture declaration (declaration.json, beside this file, as the loop that runs has it):
+// the glossary, and each context's id, name, paths and the parts of the published language it owns. tools/archcheck
+// derives it from docs/design/architecture/architecture.toml and `scripts/dev check` fails when it is stale, so the
+// loop keeps no copy of the declaration and no TOML reader of its own (AGENTS.md rule 4, D-005). Null when it cannot
+// be read: then no context is reached and no glossary gap is found.
+export const declarationTable = () => readJson(path.join(HERE, 'declaration.json'))
+
+// The contexts of the declaration the paths reach, by name, in the declaration's order.
+export const contextsOf = (table, paths) =>
+  (table?.contexts || []).filter((c) => paths.some((p) => matches(c.paths || [], p))).map((c) => c.name)
 
 // A change to the published language whose Files leave out the glossary (AGENTS.md rule 7, the first retro's P3): the
-// rows of the config's published table the Files hit, named with their paths, when the glossary is not listed; null
-// when it is, when no row is hit, or when the story's Touches are not paths.
-const glossaryGap = (cfg, listed) => {
-  const table = cfg.published
-  if (!table || !listed.length || listed.includes(table.glossary)) return null
-  const hits = (table.paths || [])
-    .map((row) => ({ what: row.what, paths: listed.filter((p) => matches(row.paths, p)) }))
+// published parts of the table's contexts the Files hit, named with their paths, when the glossary is not listed;
+// null when it is, when no part is hit, or when the story's Files are not paths.
+const glossaryGap = (table, listed) => {
+  if (!table?.glossary || !listed.length || listed.includes(table.glossary)) return null
+  const hits = (table.contexts || [])
+    .flatMap((c) => c.published || [])
+    .map((row) => ({ what: row.what, paths: listed.filter((p) => matches(row.paths || [], p)) }))
     .filter((h) => h.paths.length)
   if (!hits.length) return null
   return (
@@ -282,10 +268,11 @@ export const brief = async (args) => {
     ? null
     : `the estimate "${String(epic.estimate || '').replace(/\s+/g, ' ').trim()}" states no lines of code and of tests added, as the gate measures them`
   if (estimateGap) gaps.push(estimateGap)
-  const glossary = glossaryGap(cfg, listed)
+  const table = declarationTable()
+  const glossary = glossaryGap(table, listed)
   if (glossary) gaps.push(glossary)
   const sheet = named.map((d) => facts(root, cfg, map, list, d, past))
-  const contexts = contextsOf(root, cfg, listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f))))
+  const contexts = contextsOf(table, listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f))))
 
   // From the paths Touches names: the domains' every path, or, for a story whose Touches are paths, those paths alone
   // (a domain as wide as the command line would make every epic that adds a command as risky as its riskiest file).

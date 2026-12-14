@@ -1,5 +1,6 @@
-//! A1: every path of the tree is in exactly one context's `paths`. The tree's paths are what git sees: tracked files
-//! and the untracked ones it does not ignore, so a new file is judged before it is committed.
+//! A1: every path of the tree is in exactly one context's `paths`, and each context's `published` parts name paths of
+//! its own. The tree's paths are what git sees: tracked files and the untracked ones it does not ignore, so a new file
+//! is judged before it is committed.
 
 use std::path::Path;
 use std::process::Command;
@@ -63,5 +64,43 @@ pub fn check(files: &[String], owners: &Owners, report: &mut Report) {
                 report.cross(Rule::A1, format!("{path}: in the paths of more than one context ({})", many.join(", ")))
             }
         }
+    }
+}
+
+/// A1 for the published parts: a context owns the parts it publishes, so each of their globs lies within its own
+/// `paths`. No glob library decides whether one glob's paths are all another's, so each is judged by what it can name:
+/// the path it reads as with each wildcard a plain name (`crates/*/src/hook.rs` is `crates/x/src/hook.rs`, which is no
+/// one context's), and every file of the tree it matches.
+pub fn check_published(declaration: &Declaration, files: &[String], owners: &Owners, report: &mut Report) {
+    for c in &declaration.contexts {
+        for p in &c.published {
+            for pattern in &p.paths {
+                let outside = |path: &str| owners.of(path) != [c.id.as_str()];
+                let Ok(matcher) = glob(pattern).map(|g| g.compile_matcher()) else {
+                    report.cross(Rule::A1, format!("{} publishes {pattern:?} ({}): not a glob", c.id, p.part));
+                    continue;
+                };
+                if outside(&sample(pattern)) || files.iter().any(|f| matcher.is_match(f) && outside(f)) {
+                    report.cross(Rule::A1, format!("{} publishes {pattern} ({}), outside its paths", c.id, p.part));
+                }
+            }
+        }
+    }
+}
+
+/// The path a glob reads as with each wildcard (`**`, `*`, `?`) a plain name.
+fn sample(pattern: &str) -> String {
+    pattern.replace("**", "x").replace(['*', '?'], "x")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wildcard_reads_as_a_plain_name() {
+        assert_eq!(sample("crates/pinax-cli/src/cmd/**"), "crates/pinax-cli/src/cmd/x");
+        assert_eq!(sample("crates/*/src/**/hook?.rs"), "crates/x/src/x/hookx.rs");
+        assert_eq!(sample("crates/pinax-cli/src/args.rs"), "crates/pinax-cli/src/args.rs");
     }
 }

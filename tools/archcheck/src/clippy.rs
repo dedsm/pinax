@@ -318,7 +318,11 @@ pub fn write(root: &Path, generated: &[Generated], ws: &Workspace) -> Result<Vec
     for change in changes(generated, ws, &on_disk(root)) {
         match change {
             Change::Write(g) => {
-                std::fs::write(root.join(&g.file), &g.text).map_err(|e| format!("writing {}: {e}", g.file))?;
+                let to = root.join(&g.file);
+                if let Some(dir) = to.parent() {
+                    std::fs::create_dir_all(dir).map_err(|e| format!("making {}: {e}", dir.display()))?;
+                }
+                std::fs::write(to, &g.text).map_err(|e| format!("writing {}: {e}", g.file))?;
                 changed.push(format!("wrote {}", g.file));
             }
             Change::Delete(f) => {
