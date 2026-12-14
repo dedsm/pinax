@@ -33,11 +33,15 @@
     "notAssertion": "expected tools/archcheck's binary at|is PINAX_BIN built\\?"
   },
   "measure": {
-    "tests": "^tests/|^crates/[^/]+/tests/",
-    "skip": "^docs/|(^|/)fixtures/|(^|/)vendor/|^\\.claude/|(^|/)Cargo\\.lock$|(^|/)flake\\.lock$|(^|/)clippy\\.toml$|\\.(md|json|jsonl|snap)$"
+    "tests": "^tests/|^crates/[^/]+/tests/|^\\.claude/skills/pinax/test/",
+    "skip": "^docs/|(^|/)fixtures/|(^|/)vendor/|^\\.claude/(?!skills/pinax/(?:loop|test)/)|(^|/)Cargo\\.lock$|(^|/)flake\\.lock$|(^|/)clippy\\.toml$|\\.(md|json|jsonl|snap)$"
   },
-  "sizes": { "XS": 100, "S": 400, "M": 1200 },
   "specs": { "doneWords": 250 },
+  "declaration": "docs/design/architecture/architecture.toml",
+  "blackBox": {
+    "check": "^scripts/dev check(?: --nix)?$",
+    "tests": "^tests(?:/tests)?/?$|^tests/tests/[^/ ]+\\.rs(?:::\\S+)?$|^\\.claude/skills/pinax/test(?:/[^/ ]+\\.test\\.mjs)?/?$"
+  },
   "risk": [
     { "trigger": "the encryption state, git-crypt or gpg", "level": "high", "paths": ["crates/pinax-encryption/**", "crates/pinax-gitcrypt/**", "crates/pinax-gpg/**", "nix/git-crypt*", "nix/**/git-crypt*"] },
     { "trigger": "the commit gate or a commit's write set", "level": "high", "paths": ["crates/pinax-gate/**", "crates/pinax-commits/**", "crates/pinax-git/**"] },
@@ -112,5 +116,5 @@
   },
   "retro": { "every": 5, "judge": { "before": 10, "after": 10, "least": 5 } },
   "cache": { "builds": 5, "wait": 300, "from": "the first retro's P4: after 5 builds, the builder's cache goes to the 5-minute rate if fewer than 2 waited over 300 s" },
-  "ci": { "runs": 1, "appear": 180, "timeout": 3600 }
+  "ci": { "runs": 1, "appear": 180, "timeout": 240, "poll": 15 }
 }

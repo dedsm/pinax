@@ -18,6 +18,7 @@ import {
   higher,
   isSpec,
   landed,
+  landedPush,
   launch,
   lineCount,
   loopInfo,
@@ -151,20 +152,11 @@ const facts = (root, cfg, map, list, domain, past) => {
   }
 }
 
-// What the brief flags in the spec, and still briefs (the first retro's proposals 3 and 4): an estimate past its size's
-// cap, which splits before it is built, and a done check long enough to prescribe its proofs (sdlc.slim-specs).
-const flagsOf = (cfg, epic) => {
+// What the brief flags in the spec, and still briefs: a done check long enough to prescribe its proofs
+// (sdlc.slim-specs), and one that runs more than the black-box tests and the full check (the story format's
+// "Slicing", S16's AC11). No line count flags an epic: its size is what it risks and holds (AC9).
+const flagsOf = (cfg, epic, commands) => {
   const flags = []
-  const est = estimateOf(epic.estimate)
-  const cap = cfg.sizes[epic.size]
-  if (est && cap) {
-    const { code, tests } = est
-    if (code + tests > cap) {
-      flags.push(
-        `the estimate, about ${code + tests} lines (${code} of code and ${tests} of tests), is past size ${epic.size}'s cap of ${cap}: split it into thin slices before it is built (sdlc.one-purpose)`,
-      )
-    }
-  }
   const words = String(epic.done_when || '').split(/\s+/).filter(Boolean).length
   const most = cfg.specs?.doneWords
   if (most && words > most) {
@@ -172,7 +164,50 @@ const flagsOf = (cfg, epic) => {
       `the done check runs to ${words} words, past ${most}: long enough to prescribe its proofs; state the outcomes and their seams (sdlc.slim-specs)`,
     )
   }
+  const beyond = commands.filter((c) => !blackBox(cfg, c))
+  if (beyond.length) {
+    flags.push(
+      `the done check runs ${beyond.map((c) => `\`${c}\``).join(', ')}, beyond the black-box tests and the full check: an epic is a vertical slice seen through the binary, its done check the black-box tests that show it and never a crate's own tests (docs/design/stories/index.md, "Slicing")`,
+    )
+  }
   return flags
+}
+
+// Whether a done check's command is the full check or runs black-box tests alone: the launcher's check, or its test
+// step on paths the config's blackBox.tests names (the harness's tests, and the loop's own, its black box).
+const blackBox = (cfg, command) => {
+  const rules = cfg.blackBox
+  if (!rules) return true
+  if (new RegExp(rules.check).test(command)) return true
+  const [launcher, step, ...paths] = command.split(/\s+/)
+  const tests = new RegExp(rules.tests)
+  return launcher === cfg.launcher && step === cfg.commands.test[0] && paths.length > 0 && paths.every((p) => tests.test(p))
+}
+
+// The contexts of the architecture declaration (the config's `declaration`) the paths reach, by name, in the
+// declaration's order. Read with a reader of its own for the two keys it needs, each `[[context]]` table's `name` and
+// `paths` (basic strings, an array over one line or several): the loop runs on the host's node with no packages, and
+// a full TOML parser vendored for two keys would be more code than this (AGENTS.md rule 10, D-003). Empty when the
+// declaration cannot be read.
+export const contextsOf = (root, cfg, paths) => {
+  if (!cfg.declaration || !paths.length) return []
+  let text = ''
+  try {
+    text = fs.readFileSync(path.join(root, cfg.declaration), 'utf8')
+  } catch {
+    return []
+  }
+  const strings = (s) => [...s.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`))
+  const reached = []
+  for (const table of text.split(/^\[\[context\]\][ \t]*(?:#.*)?$/m).slice(1)) {
+    const body = table.split(/^\[/m)[0].replace(/^\s*#.*$/gm, '')
+    const name = body.match(/^name\s*=\s*("(?:[^"\\]|\\.)*")/m)
+    const list = body.match(/^paths\s*=\s*\[([^\]]*)\]/m)
+    if (!name || !list) continue
+    const globs = strings(list[1].replace(/#.*$/gm, ''))
+    if (paths.some((p) => matches(globs, p))) reached.push(JSON.parse(name[1]))
+  }
+  return reached
 }
 
 // A change to the published language whose Files leave out the glossary (AGENTS.md rule 7, the first retro's P3): the
@@ -250,6 +285,7 @@ export const brief = async (args) => {
   const glossary = glossaryGap(cfg, listed)
   if (glossary) gaps.push(glossary)
   const sheet = named.map((d) => facts(root, cfg, map, list, d, past))
+  const contexts = contextsOf(root, cfg, listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f))))
 
   // From the paths Touches names: the domains' every path, or, for a story whose Touches are paths, those paths alone
   // (a domain as wide as the command line would make every epic that adds a command as risky as its riskiest file).
@@ -269,9 +305,9 @@ export const brief = async (args) => {
     epic,
     criteria: criteria.map((c) => ({ label: c.label, tag: c.tag || c.code, text: c.text })),
     done_commands: saved && !out.epic ? saved.done_commands : doneCommands(root, cfg, out.path, epic.id),
+    contexts,
     domains: sheet,
     gaps,
-    flags: flagsOf(cfg, epic),
     risk: { level, touches: fromTouches.level, diff: fromDiff.level, spec, triggers },
     models: {
       builder: builderFor(cfg, level, epic, past, saved),
@@ -280,11 +316,12 @@ export const brief = async (args) => {
     loop: loopInfo(),
     at: now(),
   }
+  record.flags = flagsOf(cfg, epic, record.done_commands)
   writeJson(path.join(recordsOf(root, cfg, epic.id), 'brief.json'), record)
   record.next = state(root, cfg, epic.id)
   writeJson(path.join(recordsOf(root, cfg, epic.id), 'brief.json'), record)
   const text = [
-    `${epic.id}: ${epic.title} (${epic.size}, risk ${level}${spec ? `, the spec says ${spec}` : ''})`,
+    `${epic.id}: ${epic.title} (${epic.size}, risk ${level}${spec ? `, the spec says ${spec}` : ''}; contexts: ${contexts.join(', ') || 'none the declaration names'})`,
     `criteria: ${record.criteria.map((c) => c.label).join(', ') || 'none'}`,
     `done check: ${record.done_commands.join('; ') || 'no commands'}`,
     ...sheet.map(
@@ -332,7 +369,8 @@ const outgoing = (root, cfg, dir, epic, tip) => {
   const pushed = readJson(path.join(dir, 'push.json'))
   if (!pushed || pushed.head !== tip || !landed(root, cfg, tip)) return go('push', 'ready: push HEAD', `${ENTRY} push`)
   const ci = readJson(path.join(dir, 'ci.json'))
-  if (cfg.ci && (!ci || ci.head !== tip)) return go('ci', 'pushed: watch its CI runs to their end (in the background: they outlast a shell call)', `${ENTRY} ci`)
+  if (cfg.ci && (!ci || ci.head !== tip)) return go('ci', `pushed: follow its CI runs (ci returns within ${cfg.ci.timeout || 240} s; run it again while they go on)`, `${ENTRY} ci`)
+  if (cfg.ci && ci.running && ci.ok !== false) return go('ci', `CI is still running at ${tip.slice(0, 12)}: run ci again`, `${ENTRY} ci`)
   if (cfg.ci && !ci.ok) return go('stop', `CI failed at ${tip.slice(0, 12)}: ${(ci.why || []).join('; ')}: fix it in a commit of its own before the next epic`)
   return go('report', `${epic} landed: write the run's report`, `${ENTRY} report --status landed`)
 }
@@ -369,7 +407,12 @@ export const state = (root, cfg, epic) => {
   const from = base(root, cfg)
   const mine = commits(root, from).filter((c) => c.epic === epic)
   const tip = head(root)
-  if (!mine.length) return go('tests', `no commit of ${epic} yet: commit its tests alone, with the Epic: trailer`, 'git commit')
+  if (!mine.length) {
+    // Its push is in the base and the base has moved past it: the epic landed, and the next one is the story reader's.
+    const pushed = landedPush(root, cfg, epic)
+    if (pushed) return go('done', `${epic} landed at ${pushed.head.slice(0, 12)}: build the next ready epic`, `${cfg.launcher} story next`)
+    return go('tests', `no commit of ${epic} yet: commit its tests alone, with the Epic: trailer`, 'git commit')
+  }
   const testsCommit = testsCommitOf(cfg, mine, dir)
   const testPaths = new RegExp(cfg.testPaths)
   const strays = testsCommit.files.filter((f) => !testPaths.test(f.path)).map((f) => f.path)
@@ -434,7 +477,7 @@ const FOCUS = {
   tests:
     'The tests commit alone, before any code is written: does each test observe the seam the criterion names, and would each criterion below be proven once these tests pass? Map each clause to a test, or mark it unproven.',
   fix: 'The fixes alone: the diff since the last review, against the findings and the answers listed below. Is each fixed finding fixed, without breaking anything else?',
-  spec: 'The specs alone: the stories and docs this change touches, judged by the story format (docs/design/stories/index.md) and AGENTS.md. Each story, epic and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each epic is one outcome within size M, its dependencies and open decisions stated, and a constraint David decided is kept. Each docs page it changes is true of the code as it stands, and its links resolve. The change holds no code: do not judge any.',
+  spec: 'The specs alone: the stories and docs this change touches, judged by the story format (docs/design/stories/index.md) and AGENTS.md. Each story, epic and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each epic is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the story format\'s "Slicing": each epic a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no epic of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own epics, whose black box is the loop\'s scripts, are the one exception). Each docs page it changes is true of the code as it stands, and its links resolve. The change holds no code: do not judge any.',
 }
 
 // What a reviewer of an epic that reshapes the tests alone judges besides its focus: it had no red to prove anything.
@@ -532,7 +575,7 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     '',
     `## The epic`,
     '',
-    `${said.epic.id}, size ${said.epic.size}, risk ${risk.level} (from Touches ${risk.touches}, from the diff ${risk.diff}${risk.spec ? `, the spec ${risk.spec}` : ''}).`,
+    `${said.epic.id}, size ${said.epic.size}, risk ${risk.level} (from Touches ${risk.touches}, from the diff ${risk.diff}${risk.spec ? `, the spec ${risk.spec}` : ''}); the declaration's contexts its Files reach: ${(said.contexts || []).join(', ') || 'none'}.`,
     '',
     `Done when: ${said.epic.done_when}`,
     '',
@@ -549,7 +592,7 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     '',
     `- The commits: ${mine.map((c) => `${c.sha.slice(0, 12)} ${c.subject}`).join('; ')}. The tests commit is ${testsCommit.slice(0, 12)}.`,
     `- Red: ${only ? 'none: the epic changes the tests alone, its story aside, so no test should fail' : red ? `${red.ok ? 'red' : 'not red'} at ${testsCommit.slice(0, 12)}: failed on an assertion ${red.failed.filter((f) => f.assertion).map((f) => f.test).join(', ') || 'none'}; already passing ${red.passed.length}` : 'not run'}.`,
-    `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}; size ${gate.size.code} lines of code and ${gate.size.tests} of tests (${gate.size.deleted} deleted, limit ${gate.size.limit}${gate.size.over ? ', over' : ''}); test files changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
+    `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test files changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(said.domains || []).map((d) => `- Domain ${d.name}: ${d.paths.join(', ')}; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}.`),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),

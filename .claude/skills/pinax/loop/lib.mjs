@@ -215,6 +215,12 @@ export const landed = (root, cfg, tip) => {
   }
   return run(['git', 'merge-base', '--is-ancestor', tip, cfg.base], { cwd: root }).status === 0
 }
+// An epic's push, once its head is in the base: the push record, or null while it is not pushed or not landed. A
+// landed epic is history: `next` points at the next ready epic, never at building it again.
+export const landedPush = (root, cfg, epic) => {
+  const pushed = readJson(path.join(recordsOf(root, cfg, epic), 'push.json'))
+  return pushed?.head && landed(root, cfg, pushed.head) ? pushed : null
+}
 export const commits = (root, from) => {
   const out = git(['log', '--reverse', '--format=%x1e%H%x1f%T%x1f%B%x1f', '--name-status', '--no-renames', `${from}..HEAD`], {
     cwd: root,
@@ -390,8 +396,9 @@ export const saidOf = (failures) =>
   failures.map((f) => `${f.check} failed: ${f.findings.join(' | ')}${f.more ? ` (and ${f.more} more lines)` : ''}`)
 
 // The size of base..HEAD (or ..`to`): hand-written lines of code and of tests, added and changed, and the lines
-// deleted, each path the config skips left out; bounded by the epic's size. An epic that reshapes the tests alone has
-// its test lines measured as its code.
+// deleted, each path the config skips left out (the loop's own scripts and tests are measured). Its one number is
+// `lines`, code and tests together; no line count refuses or flags an epic, whose size is what it risks and holds
+// (S16's AC9). An epic that reshapes the tests alone has its test lines measured as its code.
 export const measure = (root, cfg, from, size, { testsOnly: only = false, to = 'HEAD' } = {}) => {
   const tests = new RegExp(cfg.measure.tests)
   const skip = new RegExp(cfg.measure.skip)
@@ -411,8 +418,7 @@ export const measure = (root, cfg, from, size, { testsOnly: only = false, to = '
     out.code += out.tests
     out.tests = 0
   }
-  const limit = cfg.sizes[size] || null
-  return { declared: size || null, ...out, tests_only: only, limit, over: limit !== null && out.code + out.tests > limit }
+  return { declared: size || null, lines: out.code + out.tests, ...out, tests_only: only }
 }
 
 // The risk the paths raise: each trigger whose globs a path matches, with the paths; deleted paths raise the

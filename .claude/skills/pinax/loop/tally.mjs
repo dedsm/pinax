@@ -45,7 +45,7 @@ const FACT_TOOLS = new Set(['Read', 'Grep', 'Glob', 'LS'])
 const SHELL_READS = new Set([
   'cat', 'head', 'tail', 'sed', 'awk', 'grep', 'rg', 'find', 'ls', 'wc', 'tree', 'jq', 'less', 'stat', 'file', 'diff',
   'git show', 'git diff', 'git log', 'git status', 'git blame', 'git ls-files', 'git ls-tree', 'git grep',
-  'git rev-parse', 'git cat-file',
+  'git rev-parse', 'git cat-file', 'rtk read',
 ])
 // The words that only wrap a command, and the commands whose kind is their first argument too.
 const WRAPPERS = new Set(['rtk', 'bypass', 'env', 'command', 'exec', 'time', 'nice'])
@@ -99,7 +99,8 @@ export const reports = (root, cfg) => {
 const sizeOf = (r) => r.size?.declared || r.size?.size || null
 
 // A shell command's kind: its program, past any `cd …`, variables and wrappers, with its subcommand for git and the
-// launchers, and the script (and the loop's step) for node and python.
+// launchers, and the script (and the loop's step) for node and python. rtk wraps a command, but `rtk read <file>` is
+// rtk's own file reader: its kind is `rtk read`, a read (S16's AC10), never the shell's `read`.
 export const shellKind = (command) => {
   const segments = String(command || '')
     .replace(/\\\n/g, ' ')
@@ -109,6 +110,7 @@ export const shellKind = (command) => {
   const bare = (s) => /^cd(\s|$)/.test(s) || s.split(/\s+/).every((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))
   let words = (segments.find((s) => !bare(s)) || '').split(/\s+/).filter((w) => w && !/^[<>]|^\d?>/.test(w))
   while (words.length) {
+    if (path.basename(words[0]) === 'rtk' && words[1] === 'read') return 'rtk read'
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]) || WRAPPERS.has(words[0])) words = words.slice(1)
     else if (words[0] === 'timeout') {
       words = words.slice(1)

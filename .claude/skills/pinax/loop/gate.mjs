@@ -131,7 +131,7 @@ export const gate = async () => {
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
     ...why.map((w) => `  - ${w}`),
     ...(only ? ['  the epic changes the tests alone: no red, its test lines measured as its code'] : []),
-    `  size: ${size.code} lines of code and ${size.tests} of tests, ${size.deleted} deleted (limit ${size.limit}${size.over ? ', over: reported, not refused' : ''})`,
+    `  size: ${size.lines} lines, code and tests together (${size.deleted} deleted)`,
     `  test files changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
     ...(suite ? [`  the full check: ${suite.wall_seconds} s wall, ${suite.cpu_seconds} CPU s on ${suite.cpus} CPUs, load ${suite.load.start} at its start and ${suite.load.end} at its end`] : []),
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
@@ -221,8 +221,10 @@ export const push = async () => {
   return { data: record, text: `pushed ${tip.slice(0, 12)} to ${cfg.base}`, epic, fields: { commit: tip } }
 }
 
-// CI on the pushed HEAD, from GitHub's own records through gh: every run made for the commit, watched to its end, and
-// passed only when each concluded success. A red run stops the next epic until a commit of its own fixes it.
+// CI on the pushed HEAD, from GitHub's own records through gh: every run made for the commit, followed for the
+// config's ci.timeout seconds at most (240: no builder's wait outlives a 5-minute cache, S16's AC7), and passed only
+// when each concluded success. A run still going then is reported as still running, and `next` names ci again. A red
+// run stops the next epic until a commit of its own fixes it.
 export const ci = async () => {
   const root = top()
   const cfg = config()
@@ -232,6 +234,10 @@ export const ci = async () => {
   const tip = head(root)
   const pushed = readJson(path.join(dir, 'push.json'))
   if (!pushed || pushed.head !== tip) refuse(`HEAD ${tip.slice(0, 12)} is not pushed: run push`)
+  const started = Date.now()
+  const bound = cfg.ci.timeout || 240
+  const deadline = started + bound * 1000
+  const poll = cfg.ci.poll || 15
   const gh = (args, timeout) => {
     const done = run(['gh', ...args], { cwd: root, timeout })
     if (done.status === null || done.status === 126 || done.status === 127) fault(`gh ${args[0]} ${args[1]} could not run: ${(done.error || done.stderr).trim()}`)
@@ -242,23 +248,28 @@ export const ci = async () => {
     if (done.status !== 0) fault(`gh run list failed: ${done.stderr.trim()}`)
     return JSON.parse(done.stdout || '[]')
   }
-  const until = Date.now() + (cfg.ci.appear || 180) * 1000
+  // Waits a poll's length, never past the bound: whether there is time left to look again.
+  const wait = (until) => {
+    const left = (Math.min(until, deadline) - Date.now()) / 1000
+    if (left <= 0) return false
+    run(['sleep', String(Math.min(poll, left))])
+    return true
+  }
+  const appear = started + (cfg.ci.appear || 180) * 1000
   let runs = list()
-  while (runs.length < (cfg.ci.runs || 1) && Date.now() < until) {
-    run(['sleep', '10'])
-    runs = list()
-  }
-  if (!runs.length) fault(`no CI run appeared for ${tip.slice(0, 12)} within ${cfg.ci.appear || 180} s`)
-  for (const r of runs.filter((x) => x.status !== 'completed')) {
-    gh(['run', 'watch', String(r.databaseId), '--interval', '30'], (cfg.ci.timeout || 3600) * 1000)
-  }
-  runs = list()
-  const failed = runs.filter((r) => r.status !== 'completed' || r.conclusion !== 'success')
-  const why = failed.map((r) => `${r.name} ${r.status === 'completed' ? r.conclusion : r.status} (${r.url})`)
-  const record = { head: tip, ok: !failed.length, why, runs, at: now() }
+  while (runs.length < (cfg.ci.runs || 1) && Date.now() < appear && wait(appear)) runs = list()
+  if (!runs.length) fault(`no CI run appeared for ${tip.slice(0, 12)} within ${Math.round((Date.now() - started) / 1000)} s`)
+  while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = list()
+  const running = runs.filter((r) => r.status !== 'completed')
+  const failed = runs.filter((r) => r.status === 'completed' && r.conclusion !== 'success')
+  const why = failed.map((r) => `${r.name} ${r.conclusion} (${r.url})`)
+  // A red run is a verdict as soon as it ends, whatever else still runs; a run still going leaves the verdict open.
+  const ok = failed.length ? false : running.length ? null : true
+  const record = { head: tip, ok, running: running.length > 0, why, runs, at: now() }
   writeJson(path.join(dir, 'ci.json'), record)
-  const text = [`CI at ${tip.slice(0, 12)}: ${record.ok ? 'passed' : 'failed'}`, ...runs.map((r) => `  ${r.name}: ${r.conclusion || r.status} ${r.url}`)].join('\n')
-  return { status: record.ok ? 0 : 1, data: record, text, epic, fields: { commit: tip, ok: record.ok } }
+  const verdict = ok === true ? 'passed' : ok === false ? 'failed' : `still running after ${Math.round((Date.now() - started) / 1000)} s: run ci again`
+  const text = [`CI at ${tip.slice(0, 12)}: ${verdict}`, ...runs.map((r) => `  ${r.name}: ${r.conclusion || r.status} ${r.url}`)].join('\n')
+  return { status: ok === false ? 1 : 0, data: record, text, epic, fields: { commit: tip, ok, running: record.running } }
 }
 
 export { git }

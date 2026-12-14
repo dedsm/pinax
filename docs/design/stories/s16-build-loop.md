@@ -81,7 +81,7 @@ check that ran a crate's own tests in crates that did not exist yet, which no te
 by name (`/pinax:feat S16 E49`); S3's E40 depends on it.
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E48
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

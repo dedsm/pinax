@@ -42,9 +42,10 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    (an open decision, a dependency not done, an epic already done): stop and say why. Otherwise it prints, and keeps
    in its record, the epic, the criteria naming it, its done check's commands, a fact sheet per domain its Files fall
    in (each crate, the tests crate, the docs…: paths, files, lines, seams, tests, who depends on it, past epics), the
-   risk from the paths it touches with each trigger, and the models: yours (Opus, at the risk's effort, or the effort
-   trial's for an XS or S epic) and each reviewer's. A flag (a done check long enough to prescribe its proofs) never
-   stops the build: your report says so.
+   risk from the paths it touches with each trigger, the contexts of the architecture declaration its Files reach,
+   and the models: yours (Opus, at the risk's effort, or the effort trial's for an XS or S epic) and each reviewer's.
+   A flag (a done check long enough to prescribe its proofs, or one that runs more than the black-box tests and
+   `scripts/dev check`: the stories index's "Slicing") never stops the build: your report says so.
    Read the fact sheet and the epic's section of its story before any file; read a file only for what they do not
    say. Brain is the reference for what the epic does (AGENTS.md, "The reference behaviour"): read it read-only.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
@@ -73,7 +74,9 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    trailer: `git commit -m "<type>(<crate>): <what>" -m "<why, one sentence>" -m "Epic: <id>"`.
 5. **Gate**: `node .claude/skills/pinax/loop/loop.mjs gate`, on a clean tree. Once per commit: the formatter must
    change nothing, the full check (`scripts/dev check`) runs once, each command of the done check runs, the size is
-   measured, the epic must be marked done in its story, and every test file changed since the red commit is listed.
+   measured (one number: the lines of code and of tests together, the loop's own included; no line count refuses or
+   flags an epic, whose size is what it risks and holds), the epic must be marked done in its story, and every test
+   file changed since the red commit is listed.
    Failed: it names what failed; fix, commit, gate again. Never run the full check another way to stand in for it.
 6. **Review**: for each reviewer `next` names (general always; docs when the change touches the docs; security at high
    risk), `node .claude/skills/pinax/loop/loop.mjs review brief <kind>` writes the reviewer's brief from the epic, the
@@ -92,10 +95,11 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    settled. It writes the ready record `push` looks for.
 9. **Push**: `node .claude/skills/pinax/loop/loop.mjs push`: HEAD to `origin/main`, only with its ready record, never
    forced.
-10. **CI**: `node .claude/skills/pinax/loop/loop.mjs ci`, with the Bash tool's `run_in_background` (CI on Linux and
-    macOS outlasts a shell call), and wait for its notification; never poll. It watches every run GitHub made for
-    HEAD to its end. A red run stops the build: `next` says `stop`; it is fixed in a commit of its own before the next
-    epic.
+10. **CI**: `node .claude/skills/pinax/loop/loop.mjs ci`, in the foreground with the Bash tool's timeout at 300000:
+    it follows every run GitHub made for HEAD and returns within 240 s, so no wait outlives a 5-minute cache. A run
+    still going is reported as still running and `next` names `ci` again: run it again, until it says passed or
+    failed. A red run stops the build: `next` says `stop`; it is fixed in a commit of its own before the next epic.
+    Once the epic has landed and the base moved past it, `next` says so and points at `scripts/dev story next`.
 11. **Report**: `node .claude/skills/pinax/loop/loop.mjs report --status landed` (or `--status stopped` when the build
     stops anywhere: a report is written however the run ends). It reads this session's own records and its
     reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults. Then

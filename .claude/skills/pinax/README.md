@@ -55,7 +55,13 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `story`: how Pinax's story reader maps onto the loop (`touches`: the epic's field that stands for Touches;
   `criteria`: the pattern of the epic ids a criterion opens with; `done`: the reason the reader gives for a done epic;
   `estimates`: false, the stories state none).
-- `measure`, `sizes`: what the size counts and each size's line cap; `specs`: the done check's word cap.
+- `measure`: what the size counts: the lines of code and of tests an epic adds, the loop's own scripts and tests
+  among them, which the gate and the review brief report as one number. No line count refuses or flags an epic: its
+  size is what it risks and holds (S16's AC9). `specs`: the done check's word cap.
+- `declaration`: the architecture declaration, whose contexts the brief names for an epic's Files, beside its size.
+- `blackBox`: what an epic's done check may run, its full check (`check`) and the black-box tests (`tests`: the
+  harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
+  (the stories index's "Slicing"). The spec reviewer judges slicing by the same section.
 - `published`: the glossary's path and the path table of the published language (commands and flags, exit and refusal
   codes, store files, contracts, the hook protocol, the test seam), each row the paths of the context the architecture
   declaration gives that part to: an epic whose Files hit a row and leave out the glossary gets a gap in its brief
@@ -69,7 +75,10 @@ Everything that is Pinax's own is in `loop/config.json`:
   threshold and the retro's rhythm (`retro`).
 - `cache`: the cache-lifetime measure: over how many recent builds the tally sums it (`builds`), and the wait in
   seconds a 5-minute cache would not outlive (`wait`).
-- `ci`: how many runs a push makes, how long to wait for them to appear and to end.
+- `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
+  the step waits (`timeout`, 240 s: no builder's wait outlives a 5-minute cache). A run still going then is reported as
+  still running, and `next` names `ci` again. Once an epic's pushed head is in the base and the base has moved past
+  it, `next` says the epic landed and points at `scripts/dev story next`.
 
 ## What the report and the tally measure
 
@@ -78,8 +87,8 @@ line's first word too); a specs-only run counts the session's work from its firs
 task before it. For the builder it records the longest wait between two requests and its cache writes as billed
 against the 5-minute rate. The tally, `health` and the retro's rhythm count landed epics alone, never a stopped run or
 a specs-only one. The tally prices a move that would give a role its facts from a script by the requests it would
-remove (those whose every tool call reads facts: their cache reads and output at the role's prices, less the cache
-write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
+remove (those whose every tool call reads facts, a file read through `rtk read` among them: their cache reads and
+output at the role's prices, less the cache write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
 cache lifetime from.
 
 ## Tests
