@@ -6,7 +6,7 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E25) task reading (`dstask show-open --`, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled). Task dates in their own offset. Person tags. Owed/waiting classification. Task context. `mv` retag hints. `capture --item`. Support: dstask stub.
+- **AC1** `test`: (E25) task reading (`dstask show-open --`, dstask found by PINAX_DSTASK > baked path > PATH, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled). Task dates in their own offset. Person tags. Owed/waiting classification. Task context. `mv` retag hints. `capture --item`. Support: dstask stub.
 - **AC2** `test`: (E26, E45) dated items (pages, milestones, tasks), owed/waiting with alert thresholds, quiet with resolved thresholds, limits and balance, pick and reasons, flags, workload tokens. The pinax.day/1 document with `actions: []`. Store tokens come in E27.
 - **AC3** `test`: (E27) store tokens (encryption, version_drift, hooks, config, inbox, log_quiet, log_size, undigested, digest_drift, unreadable, links, now_rot, behind/ahead, dstask, clock, locked). Locked/empty documents. `pinax day [--full] [--no-dstask]` text from the same view. `pinax health [--stale --no-fetch --json --class --hook --notify]` (pinax.health/1; exit 0/1/2). Day and health goldens.
 - **AC4** `test`: (E28) `pinax review [--stale N] [--log N] [--json]` and `review --since N` (the weekly cut). Text and JSON come from one ReviewView.

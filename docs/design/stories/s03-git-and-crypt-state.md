@@ -6,7 +6,7 @@ Pinax tells a store's encryption state (unlocked, locked, plain), with `pinax en
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E40) `pinax encrypt --status [--json]`: the state Off/Plain/Locked/Unlocked with its remedy and the filter problems, the fixed files and released blob ids, through git and git-crypt found by PINAX_GIT/PINAX_GITCRYPT/PINAX_GPG/PINAX_DSTASK > baked path > PATH, a missing tool's remedy. The command-class refusal table, applied by the root to every later command. Support: git with a fixed identity, gnupg + git-crypt keys.
+- **AC1** `test`: (E40) `pinax encrypt --status [--json]`: the state Off/Plain/Locked/Unlocked with its remedy and the filter problems, the fixed files and released blob ids, through git found by PINAX_GIT > baked path > PATH, and the remedy when that git does not run. The command-class refusal table, applied by the root to every later command. Support: git with a fixed identity, gnupg + git-crypt keys.
 
 ## Reference
 
@@ -16,9 +16,9 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ### E40: The encryption state: encrypt --status, the refusal table, and the git and process plumbing it runs on
 
-`pinax encrypt --status [--json]`. CryptState Off/Plain/Locked/Unlocked with remedies and filter problems; RepoProbe implemented by git. Fixed files and released blob ids. The command-class refusal table, applied by the root to every command. Each verb's class is `Command::class()` in args.rs, beside `Command::name()`, so later verbs change only args.rs. Harness: git with a fixed identity, a GnuPG key, a git-crypt store.
+`pinax encrypt --status [--json]`. CryptState Off/Plain/Locked/Unlocked with remedies and filter problems (git-crypt's filter as git config names it, never run). Fixed files and released blob ids. The command-class refusal table, applied by the root to every command; each command states its class once, beside its name, so a later verb joins the table by stating its own. Harness: git with a fixed identity, a GnuPG key, a git-crypt store.
 
-The plumbing arrives with this first command that needs it: running a process (RunOutcome Ok/Unavailable/TimedOut), tool resolution (PINAX_GIT/PINAX_GITCRYPT/PINAX_GPG/PINAX_DSTASK > baked path, a compile-time `option_env!` the Nix package sets in E36 and unset in dev builds, > PATH), the git adapter (the one place git runs, clearing inherited GIT_* variables), and Revisions (a path's bytes at HEAD and in the index, as status reads HEAD's `.gitattributes`), in-memory in kernel store.rs. A tool PINAX_GIT or PINAX_GITCRYPT points at that does not run gives its remedy, black-box. A process that times out cannot be shown through the binary: the exec crate's own tests cover it, written with the code. The git adapter's refusal of commit-recording verbs under the fixed clock arrives with the first verb that commits (E17).
+The plumbing arrives with this first command that needs it: running a process (RunOutcome Ok/Unavailable/TimedOut), finding a tool (its PINAX_* variable > a baked path the Nix package sets in E36, unset in dev builds, > PATH; git's here, git-crypt's in E22, gpg's in E23, dstask's in E25, each with the first verb that runs it), the git adapter (the one place git runs, clearing inherited GIT_* variables), and reading a path's bytes at HEAD and in the index, as status reads HEAD's `.gitattributes`. A git that PINAX_GIT points at and that does not run gives its remedy, black-box. A process that times out cannot be shown through the binary: the exec crate's own tests cover it, written with the code. The git adapter's refusal of commit-recording verbs under the fixed clock arrives with the first verb that commits (E17).
 
 Ports (brain.py lines): 513–661 (processes, tools), 7348–7432, 7467–7604, 13339–13358 (status), 14157–14261, 14297–14343 (minus auto-unlock).
 
@@ -26,12 +26,11 @@ Brain tests to cover: test_fast_run, test_slow_tools (git, git-crypt), test_fast
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E03
+- **Depends on**: E03, E49 (the loop it is built with)
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt_status.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
-    - `docs/design/architecture/glossary.md` — PINAX_GPG in the tool row
     - `crates/pinax-kernel/src/store.rs` — Revisions port and its in-memory implementation
     - `crates/pinax-exec/Cargo.toml`
     - `crates/pinax-exec/src/lib.rs`

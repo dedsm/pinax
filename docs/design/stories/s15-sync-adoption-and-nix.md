@@ -100,7 +100,7 @@ what brain.nix plus agent-harness/default.nix do:
 - No herdr mod.
 - `scripts/dev check --nix` runs `nix flake check` (module eval test + hook-script tests + package checks).
 
-package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths E06 reads. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks.
+package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths E40, E22, E23 and E25 read. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks.
 
 Ports (brain.py lines): brain.nix (462 lines), agent-harness/default.nix (brain parts).
 

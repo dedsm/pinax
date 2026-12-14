@@ -6,7 +6,7 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E22, E23) unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + update-index --refresh), --lock (refused with cachetextconv), --repoint, --deep (gate deep findings), --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
+- **AC1** `test`: (E22, E23) git-crypt is found here, by PINAX_GITCRYPT > baked path > PATH (E40 found git the same way). unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + update-index --refresh), --lock (refused with cachetextconv), --repoint, --deep (gate deep findings), --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
 - **AC2** `test`: (E23) gpg colon-listing parsing in one place. Recipient key resolution. `--verify-key` (the key opens the store key).
 - **AC3** `test`: (E24, E44) embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. `pinax clone URL [DIR] [--key-file F]`.
 
@@ -50,7 +50,7 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
 
 ### E23: Encryption III: --lock, --repoint, --deep, gpg adapter, --verify-key
 
---lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), --deep (gate deep findings), gpg colon listings parsed in one place, recipient resolution, --verify-key.
+--lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), --deep (gate deep findings), gpg colon listings parsed in one place, recipient resolution, --verify-key. gpg is found here, by PINAX_GPG > baked path > PATH; PINAX_GPG is new in pinax (brain runs the gpg on PATH) and joins the glossary's tool row.
 
 The gpg colon parser is our own (no maintained crate; gpgme binds C), with a comment saying why (D-003).
 

@@ -50,7 +50,9 @@ add it.
 A crate's own tests (unit tests in its `src/`, a `tests/` of its own) cover what the binary cannot show: a
 timeout, a codec's grammar with proptest, a refusal an earlier one always pre-empts. They are written with the code,
 the reviewers read them, and they are never an epic's done check. The build loop's own epics (S16) are the one
-exception: their black box is the loop's scripts, driven by `.claude/skills/pinax/test/`.
+exception: their black box is the loop's scripts, driven by `.claude/skills/pinax/test/`. The loop is one capability,
+so an epic of it carries the proposals a retro has David accept together, each a behaviour of the loop, and is split
+only by what it risks: a change to the declaration goes apart, with its decision record (E50).
 
 ## Stories
 

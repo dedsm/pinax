@@ -46,7 +46,7 @@ paths from the architecture declaration instead of a copy.
 
 ## Reference
 
-The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro; P5 to P9, from the S2 retro). The loop:
+The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro; P5 to P9, from the S2 retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line count refuses or flags an epic (AC9). The loop:
 `.claude/skills/pinax/README.md`. Proofhouse's loop is the design it follows; this story changes only what Pinax
 needs now.
 
@@ -78,7 +78,7 @@ and counted in `health`. It needs no other epic's code; it is built right after 
 The S2 retro's accepted proposals P5, P6, P7 and P9, with P7 as David decided it (an epic's size is what it risks
 and holds, never its lines), and the slicing rule of the story format that S3's E06 showed the loop lacked: a done
 check that ran a crate's own tests in crates that did not exist yet, which no tests-only commit could make red. Built
-by name (`/pinax:feat S16 E49`) before S3's E40.
+by name (`/pinax:feat S16 E49`); S3's E40 depends on it.
 
 - **Size**: M
 - **Status**: open
@@ -86,13 +86,13 @@ by name (`/pinax:feat S16 E49`) before S3's E40.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Files**:
-    - `.claude/skills/pinax/loop/loop.mjs` — the ci step's bound
+    - `.claude/skills/pinax/loop/loop.mjs` — next names ci again while a run goes on
     - `.claude/skills/pinax/loop/lib.mjs` — a landed epic
-    - `.claude/skills/pinax/loop/gate.mjs` — one size number, no line refusal
+    - `.claude/skills/pinax/loop/gate.mjs` — the ci step's bound; one size number, no line refusal
     - `.claude/skills/pinax/loop/brief.mjs` — the contexts an epic reaches; the done check's black-box flag; the spec focus
     - `.claude/skills/pinax/loop/review.mjs` — the size in the review brief
     - `.claude/skills/pinax/loop/tally.mjs` — rtk read
-    - `.claude/skills/pinax/loop/config.json` — measure, sizes
+    - `.claude/skills/pinax/loop/config.json` — ci.timeout, measure, sizes
     - `.claude/skills/pinax/skills/feat/SKILL.md` — the ci step's repeat; size
     - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
     - `.claude/skills/pinax/README.md`
@@ -102,18 +102,19 @@ by name (`/pinax:feat S16 E49`) before S3's E40.
 The S2 retro's proposal P8. The loop's table of which paths are published language is a second copy of what the
 declaration gives each context (AGENTS.md rule 4), and it drifted: E48's review found rows naming paths no context
 declares, and it still misses local.toml's files. A change to the declaration: a decision record in the same change
-and a review with the architecture lens. Built by name (`/pinax:feat S16 E50`) after S3's E40.
+and a review with the architecture lens. Built by name (`/pinax:feat S16 E50`); it needs no code but E49's.
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: E49
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tools/archcheck && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Files**:
     - `docs/design/architecture/architecture.toml` — each context's published parts
     - `docs/design/decisions/d-005-published-parts-in-the-declaration.md`
     - `tools/archcheck/src/main.rs`
-    - `tools/archcheck/tests/archcheck.rs`
+    - `tools/archcheck/src/declaration.rs` — the published parts a context owns
+    - `tests/tests/archcheck.rs` — what the loop reads, stale against the declaration
     - `tests/fixtures/archcheck/` — a stale published table
     - `scripts/check.d/archcheck`
     - `.claude/skills/pinax/loop/brief.mjs` — the glossary gap from the declaration
