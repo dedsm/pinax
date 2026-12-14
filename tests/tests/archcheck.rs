@@ -518,6 +518,14 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("views", "contracts", "crates/pinax-views/**");
     has("commits", "hook-protocol", "crates/pinax-commits/**");
     has("clock", "test-seam", "crates/pinax-clock/src/fixed.rs");
+    // The contexts whose crates are still to come own store files the glossary pins too (Store format v23): the
+    // frontmatter grammar, buckets and .gitkeep text, the pinax markers and generated files, raw/inbox and log.md,
+    // workspaces.md, meetings.md.
+    has("pages", "files", "crates/pinax-pages/src/frontmatter.rs");
+    has("links", "files", "crates/pinax-links/src/region.rs");
+    has("capture", "files", "crates/pinax-capture/src/log.rs");
+    has("workspaces", "files", "crates/pinax-workspaces/src/file.rs");
+    has("meetings", "files", "crates/pinax-meetings/src/generated.rs");
 }
 
 #[test]
