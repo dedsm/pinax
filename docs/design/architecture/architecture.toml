@@ -78,6 +78,10 @@ owns = [
   "body skeletons; writers new/set/unset/done/tag/normalize as typed WriteSets; GITKEEP text",
   "q filters and page JSON",
 ]
+published = [
+  { part = "files", paths = ["crates/pinax-pages/src/frontmatter.rs", "crates/pinax-pages/src/schema.rs",
+                             "crates/pinax-pages/src/new.rs"] },
+]
 reads = [
   { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib"] },
   { context = "config", surface = ["resolved", "registry"] },
@@ -101,6 +105,10 @@ owns = [
   "generated regions (pinax marker; brain marker recognised) and generated files index.md, people.md, orgs.md",
   "GeneratedFile provider point (Meetings adds meetings.md)",
   "relocation (mv): store-unique stem, link rewrite outside verbatim spans, RelocationHook (retag hints, neutral rename)",
+]
+published = [
+  { part = "files", paths = ["crates/pinax-links/src/region.rs", "crates/pinax-links/src/generated.rs",
+                             "crates/pinax-links/src/index.rs", "crates/pinax-links/src/directory.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
@@ -270,6 +278,10 @@ owns = [
   "log.md: newest-first insert, append, --for slices incl. archives",
   "rotate-log: limits, per-year archives, the commit line it prints",
 ]
+published = [
+  { part = "files", paths = ["crates/pinax-capture/src/capture.rs", "crates/pinax-capture/src/log.rs",
+                             "crates/pinax-capture/src/rotate.rs"] },
+]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "store", "finding", "refusal", "message"] },
   { context = "pages", surface = ["page", "resolve", "frontmatter"] },
@@ -339,7 +351,10 @@ owns = [
   "workspaces.md format; suggestions and snooze (30 days); where/track/ignore/snooze; where --hook text",
   "claim field rule and claim-uniqueness finding",
 ]
-published = [{ part = "hook-protocol", paths = ["crates/pinax-workspaces/src/hook.rs"] }]
+published = [
+  { part = "files", paths = ["crates/pinax-workspaces/src/file.rs"] },
+  { part = "hook-protocol", paths = ["crates/pinax-workspaces/src/hook.rs"] },
+]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
   { context = "pages", surface = ["page", "rules", "resolve"] },
@@ -363,6 +378,10 @@ owns = [
   "series (with, cadence, grace), meetings, topics (date#sha1[:6]; carried/struck/ticked), meet procedures, meetings.md",
   "N1/N2 rules and v20 findings; evidence lines (prepend-only successors); perf reviews (window, collect, region)",
   "review cycles; meeting and review dated items; review_missing token",
+]
+published = [
+  { part = "files", paths = ["crates/pinax-meetings/src/generated.rs", "crates/pinax-meetings/src/topics.rs",
+                             "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/perf.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "store", "finding", "refusal"] },

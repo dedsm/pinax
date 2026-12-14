@@ -39,7 +39,17 @@
       "paths": [
         "crates/pinax-pages/**"
       ],
-      "published": []
+      "published": [
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-pages/src/frontmatter.rs",
+            "crates/pinax-pages/src/schema.rs",
+            "crates/pinax-pages/src/new.rs"
+          ]
+        }
+      ]
     },
     {
       "id": "links",
@@ -47,7 +57,18 @@
       "paths": [
         "crates/pinax-links/**"
       ],
-      "published": []
+      "published": [
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-links/src/region.rs",
+            "crates/pinax-links/src/generated.rs",
+            "crates/pinax-links/src/index.rs",
+            "crates/pinax-links/src/directory.rs"
+          ]
+        }
+      ]
     },
     {
       "id": "gate",
@@ -138,7 +159,17 @@
       "paths": [
         "crates/pinax-capture/**"
       ],
-      "published": []
+      "published": [
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-capture/src/capture.rs",
+            "crates/pinax-capture/src/log.rs",
+            "crates/pinax-capture/src/rotate.rs"
+          ]
+        }
+      ]
     },
     {
       "id": "promises",
@@ -172,6 +203,13 @@
       ],
       "published": [
         {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-workspaces/src/file.rs"
+          ]
+        },
+        {
           "part": "hook-protocol",
           "what": "the hook protocol",
           "paths": [
@@ -186,7 +224,18 @@
       "paths": [
         "crates/pinax-meetings/**"
       ],
-      "published": []
+      "published": [
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-meetings/src/generated.rs",
+            "crates/pinax-meetings/src/topics.rs",
+            "crates/pinax-meetings/src/evidence.rs",
+            "crates/pinax-meetings/src/perf.rs"
+          ]
+        }
+      ]
     },
     {
       "id": "views",
