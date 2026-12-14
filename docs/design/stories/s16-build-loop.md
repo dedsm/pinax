@@ -4,7 +4,10 @@
 
 The loop's own changes, from the retros' proposals David accepted, are built through `/pinax:feat` like any epic: the
 tally prices its moves honestly, the brief catches a published-language change whose Files leave out the glossary, the
-tally measures what the cache lifetime should be, and a retro or a specs-only change never counts as a build.
+tally measures what the cache lifetime should be, and a retro or a specs-only change never counts as a build. The
+loop never waits on CI past a short cache's lifetime, knows a landed epic, judges an epic's size by what it risks and
+holds rather than its lines, keeps every epic a black-box slice, counts every read, and takes the published language's
+paths from the architecture declaration instead of a copy.
 
 ## Acceptance criteria
 
@@ -24,10 +27,26 @@ tally measures what the cache lifetime should be, and a retro or a specs-only ch
   glossary too (proposal P3).
 - **AC6** `check`: (E48) A brief written right after another epic landed (HEAD equal to `origin/main`, no brief of
   its own yet) takes its risk from its own Files, never from the previous epic's diff.
+- **AC7** `check`: (E49) The ci step returns within 240 s: a run still going is reported as still running, and
+  `next` names ci again (proposal P5).
+- **AC8** `check`: (E49) Once an epic's pushed head is in the base, `next` says the epic landed and points at the
+  next ready epic, never at rebuilding it (proposal P6).
+- **AC9** `check`: (E49) The gate reports one size number, the lines of code and of tests together, for the
+  builder and the review brief; it measures the loop's own scripts and tests too; and no line count refuses or flags
+  an epic. The brief reports the contexts an epic's Files reach, from the declaration, beside its size (proposal P7,
+  as David decided: size is what an epic risks and holds, not lines).
+- **AC10** `check`: (E49) The tally counts a file read through `rtk read` as a read (proposal P9).
+- **AC11** `check`: (E49) The brief flags an epic of Pinax whose done check runs anything but black-box tests and
+  `scripts/dev check` (a crate's own tests, under `crates/*/`), and the spec reviewer judges slicing by the story
+  format's "Slicing": each epic a vertical slice seen through `pinax`, its tests naming no crate's internals.
+- **AC12** `check`: (E50) Each context of the architecture declaration names the published-language parts it owns;
+  the loop's glossary gap reads them from there, its own copy is gone, and `scripts/dev check` fails when what the
+  loop reads is stale against the declaration (proposal P8).
+- **AC13** `doc`: (E50) A decision record says why the declaration gains the published parts each context owns.
 
 ## Reference
 
-The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro). The loop:
+The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro; P5 to P9, from the S2 retro). The loop:
 `.claude/skills/pinax/README.md`. Proofhouse's loop is the design it follows; this story changes only what Pinax
 needs now.
 
@@ -53,3 +72,51 @@ and counted in `health`. It needs no other epic's code; it is built right after 
     - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
     - `.claude/skills/pinax/README.md` — the new config key and measures
     - `docs/design/stories/index.md` — the glossary rule for Files
+
+### E49: Loop II: a short CI wait, landed epics, size by what an epic holds, black-box slices, rtk reads
+
+The S2 retro's accepted proposals P5, P6, P7 and P9, with P7 as David decided it (an epic's size is what it risks
+and holds, never its lines), and the slicing rule of the story format that S3's E06 showed the loop lacked: a done
+check that ran a crate's own tests in crates that did not exist yet, which no tests-only commit could make red. Built
+by name (`/pinax:feat S16 E49`) before S3's E40.
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E48
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `.claude/skills/pinax/loop/loop.mjs` — the ci step's bound
+    - `.claude/skills/pinax/loop/lib.mjs` — a landed epic
+    - `.claude/skills/pinax/loop/gate.mjs` — one size number, no line refusal
+    - `.claude/skills/pinax/loop/brief.mjs` — the contexts an epic reaches; the done check's black-box flag; the spec focus
+    - `.claude/skills/pinax/loop/review.mjs` — the size in the review brief
+    - `.claude/skills/pinax/loop/tally.mjs` — rtk read
+    - `.claude/skills/pinax/loop/config.json` — measure, sizes
+    - `.claude/skills/pinax/skills/feat/SKILL.md` — the ci step's repeat; size
+    - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
+    - `.claude/skills/pinax/README.md`
+
+### E50: Loop III: the published language's paths from the declaration
+
+The S2 retro's proposal P8. The loop's table of which paths are published language is a second copy of what the
+declaration gives each context (AGENTS.md rule 4), and it drifted: E48's review found rows naming paths no context
+declares, and it still misses local.toml's files. A change to the declaration: a decision record in the same change
+and a review with the architecture lens. Built by name (`/pinax:feat S16 E50`) after S3's E40.
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E49
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tools/archcheck && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `docs/design/architecture/architecture.toml` — each context's published parts
+    - `docs/design/decisions/d-005-published-parts-in-the-declaration.md`
+    - `tools/archcheck/src/main.rs`
+    - `tools/archcheck/tests/archcheck.rs`
+    - `tests/fixtures/archcheck/` — a stale published table
+    - `scripts/check.d/archcheck`
+    - `.claude/skills/pinax/loop/brief.mjs` — the glossary gap from the declaration
+    - `.claude/skills/pinax/loop/config.json` — its copy removed
+    - `.claude/skills/pinax/test/loop.test.mjs`
+    - `.claude/skills/pinax/README.md`
