@@ -167,9 +167,70 @@ const world = (name) => {
     fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
     fs.writeFileSync(path.join(folder, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'pinax-reader' }))
   }
+  // The session's own transcript, as Claude Code records it, and a run's report in the records, as `report` wrote one.
+  const transcript = (lines) => {
+    const folder = path.join(claude, 'projects', work.replace(/[^A-Za-z0-9]/g, '-'))
+    fs.mkdirSync(folder, { recursive: true })
+    fs.writeFileSync(path.join(folder, 'session-1.jsonl'), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
+  }
+  const report = (epic, data) => {
+    fs.mkdirSync(path.join(work, 'tmp', 'loop', epic), { recursive: true })
+    fs.writeFileSync(path.join(work, 'tmp', 'loop', epic, 'report.json'), JSON.stringify(data))
+  }
   const records = path.join(work, 'tmp', 'loop', 'E01')
-  return { work, remote, fake, sh, loop, commit, answers, reviewer, records, write }
+  return { work, remote, fake, sh, loop, commit, answers, reviewer, records, write, transcript, report }
 }
+
+// A transcript's lines: a request of the builder's (its usage, its content blocks) and a tool's result.
+const request = (id, at, usage, content = [{ type: 'text', text: 'ok' }]) => ({
+  type: 'assistant',
+  timestamp: at,
+  message: { id, role: 'assistant', model: 'claude-opus-5-5', content, usage },
+})
+const toolResult = (id, at, text) => ({ type: 'user', timestamp: at, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text }] } })
+// A request's usage, its cache writes all at the 1-hour rate, as the builder's are.
+const usage = (cacheRead, output, cacheWrite) => ({
+  input_tokens: 10,
+  output_tokens: output,
+  cache_read_input_tokens: cacheRead,
+  cache_creation_input_tokens: cacheWrite,
+  cache_creation: { ephemeral_1h_input_tokens: cacheWrite, ephemeral_5m_input_tokens: 0 },
+})
+// A build's three requests: one that only reads a file (2,000 characters back), one that runs the tests, one that ends
+// the turn after a wait of 400 s; 1,600 tokens of cache writes, all at the 1-hour rate.
+const buildLines = (at) => [
+  request('m1', at(0), usage(200000, 400, 1000), [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'crates/x.rs' } }]),
+  toolResult('t1', at(1), 'x'.repeat(2000)),
+  request('m2', at(60), usage(300000, 100, 500), [{ type: 'tool_use', id: 't2', name: 'Bash', input: { command: 'scripts/dev test tests/tests/a.rs' } }]),
+  toolResult('t2', at(61), 'ok'),
+  request('m3', at(460), usage(310000, 50, 100)),
+]
+// A run's report as `report` writes it: its builder's usage and its one agent, the session.
+const reportOf = (epic, { status = 'landed', size = 'S', dollars = 10, start, end, at }) => ({
+  epic,
+  status,
+  head: null,
+  at,
+  session: 'session-1',
+  size: { declared: size, code: 10, tests: 10 },
+  review: { findings: 0 },
+  usage: {
+    dollars,
+    minutes: 8,
+    agents: [{ id: 'session-1', label: 'session', role: 'builder', model: 'claude-opus-5-5', start, end }],
+    roles: {
+      builder: {
+        model: 'claude-opus-5-5',
+        effort: 'high',
+        tokens: { input: 30, output: 550, cache_read: 810000, cache_write: 1600 },
+        dollars,
+        requests: 3,
+        tools: { Read: 1, Bash: 1 },
+        failures: 0,
+      },
+    },
+  },
+})
 
 const RED = junit([['works', 'assertion `left == right` failed']])
 
@@ -344,4 +405,126 @@ test('the steps run as origin/main has the loop, never as the branch edits it', 
 test('every file of this checkout is in a domain of the loop map', () => {
   const done = spawnSync(process.execPath, [path.join(LOOP, 'loop.mjs'), 'domains'], { cwd: CHECKOUT, encoding: 'utf8' })
   assert.equal(done.status, 0, done.stdout + done.stderr)
+})
+
+test('the tally prices a move by the requests it would remove, not by its share of the calls', () => {
+  const w = world('tally-moves')
+  const t0 = Date.parse('2026-12-01T10:00:00Z')
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  w.transcript(buildLines(at))
+  w.report('E01', reportOf('E01', { start: at(0), end: at(460), at: at(470) }))
+  const tally = w.loop('tally', '--json')
+  assert.equal(tally.status, 0, tally.err)
+  const move = JSON.parse(tally.out).moves.find((m) => m.role === 'builder')
+  assert.ok(move, `a move for the builder: ${tally.err}`)
+  // The one request that only read: its 200,000 cache-read tokens at $0.5/M and 400 output tokens at $25/M, less the
+  // 1-hour cache write of the 500 tokens of facts it read ($10/M): $0.1 + $0.01 - $0.005. Its share of the calls
+  // (1 of 2) times the builder's $10 would say $5.
+  assert.equal(move.dollars, 0.105, move.arithmetic)
+  assert.match(move.arithmetic, /\b1 of 3 requests\b/)
+  assert.doesNotMatch(move.arithmetic, /\$5\.00/)
+})
+
+test("the tally records each build's longest wait and its cache writes at the 5-minute rate", () => {
+  const w = world('tally-cache')
+  const t0 = Date.parse('2026-12-01T10:00:00Z')
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  w.transcript(buildLines(at))
+  w.report('E01', reportOf('E01', { start: at(0), end: at(460), at: at(470) }))
+  const tally = w.loop('tally', '--json')
+  assert.equal(tally.status, 0, tally.err)
+  const builds = JSON.parse(tally.out).cache?.builds || []
+  const build = builds.find((b) => b.epic === 'E01')
+  assert.ok(build, `the build's cache measure: ${JSON.stringify(builds)}`)
+  assert.equal(build.longest_wait_seconds, 400)
+  // 1,600 tokens written at the 1-hour rate ($10/M), against the 5-minute rate ($6.25/M).
+  assert.deepEqual(build.cache_writes, { tokens: 1600, dollars: 0.016, at_5m: 0.01 })
+  assert.match(tally.err, /cache lifetime over the last 1 build: 1 waited over 300 s \(longest 400 s\); builder cache writes \$0\.02, \$0\.01 at the 5-minute rate/)
+})
+
+test("a build's report records the builder's longest wait and its cache writes at the 5-minute rate", () => {
+  const w = world('report-cache')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  const t0 = Date.now() + 60000
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  w.transcript(buildLines(at))
+  const report = w.loop('report', '--status', 'stopped')
+  assert.equal(report.status, 0, report.err)
+  const builder = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).usage.roles.builder
+  assert.equal(builder.longest_wait_seconds, 400)
+  assert.deepEqual(builder.cache_writes, { tokens: 1600, dollars: 0.016, at_5m: 0.01 })
+})
+
+test('a change to the specs alone is reported as specs, counting its own work since it began', () => {
+  const w = world('spec-report')
+  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  const t0 = Date.now() + 60000
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  // Work from before the change began (a retro, an earlier task) is not the change's.
+  w.transcript([request('before', '2020-01-01T00:00:00Z', usage(900000, 9000, 9000)), ...buildLines(at)])
+  const report = w.loop('report', '--status', 'landed')
+  assert.equal(report.status, 0, report.err)
+  assert.match(report.out, /^specs spec-[0-9a-f]{12} landed: /m)
+  assert.doesNotMatch(report.out, /\bfeat\b/)
+  const dir = fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-'))
+  const said = JSON.parse(fs.readFileSync(path.join(w.work, 'tmp', 'loop', dir, 'report.json'), 'utf8'))
+  assert.equal(said.kind, 'specs')
+  assert.equal(said.usage.roles.builder.requests, 3, 'only the requests since the change began')
+})
+
+test('health, the builds and the retro rhythm count landed epics only', () => {
+  const w = world('landed-only')
+  const run = (epic, status, dollars, minute) =>
+    w.report(epic, reportOf(epic, { status, dollars, start: `2026-12-01T10:${minute}:00Z`, end: `2026-12-01T10:${minute}:30Z`, at: `2026-12-01T10:${minute}:40Z` }))
+  run('E01', 'landed', 10, '01')
+  run('E02', 'stopped', 100, '02')
+  run('spec-0123456789ab', 'landed', 50, '03')
+  const health = w.loop('health', '--json')
+  assert.equal(health.status, 0, health.err)
+  assert.match(JSON.parse(health.out).line, /over the last 1 runs: S 1 run \$10\.00/)
+  const tally = JSON.parse(w.loop('tally', '--json').out)
+  assert.equal(tally.runs, 1, 'one build: a stopped run and a specs-only one are none')
+  assert.equal(tally.landed, 1)
+  assert.equal(tally.retro.landed_since, 1)
+})
+
+test('the brief reports a gap when the Files change the published language without the glossary', () => {
+  const w = world('glossary-gap')
+  const files = ['crates/pinax-cli/src/args.rs', 'tests/tests/a.rs']
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, files } } })
+  const without = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(without.status, 0, without.err)
+  const gaps = JSON.parse(without.out).gaps
+  assert.ok(
+    gaps.some((g) => /published language/.test(g) && /crates\/pinax-cli\/src\/args\.rs/.test(g) && /docs\/design\/architecture\/glossary\.md/.test(g)),
+    `a glossary gap: ${JSON.stringify(gaps)}`,
+  )
+  assert.match(without.err, /^gap: .*published language/m)
+
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, files: [...files, 'docs/design/architecture/glossary.md'] } } })
+  const listed = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  assert.deepEqual(listed.gaps, [], 'no gap once the glossary is listed')
+})
+
+test("a brief written right after another epic landed takes its risk from its own Files, not that epic's diff", () => {
+  const w = world('after-landing')
+  const before = w.sh(['git', 'rev-parse', 'HEAD'])
+  w.write('crates/pinax-gate/src/lib.rs', 'pub fn gate() {}\n')
+  w.sh(['git', 'add', 'crates/pinax-gate/src/lib.rs'])
+  w.sh(['git', 'commit', '-q', '-m', 'feat(gate): the gate', '-m', 'Why.', '-m', 'Epic: E00'])
+  w.sh(['git', 'push', '-q', 'origin', 'main'])
+  const landedAt = w.sh(['git', 'rev-parse', 'HEAD'])
+  const e00 = path.join(w.work, 'tmp', 'loop', 'E00')
+  fs.mkdirSync(e00, { recursive: true })
+  fs.writeFileSync(path.join(e00, 'brief.json'), '{}')
+  fs.writeFileSync(path.join(e00, 'push.json'), JSON.stringify({ head: landedAt, base: before }))
+  const past = new Date(Date.now() - 3600000)
+  fs.utimesSync(path.join(e00, 'brief.json'), past, past)
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const risk = JSON.parse(brief.out).risk
+  assert.equal(risk.level, 'low', JSON.stringify(risk.triggers))
+  assert.equal(risk.diff, 'low')
 })
