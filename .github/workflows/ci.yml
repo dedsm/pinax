@@ -21,12 +21,6 @@ jobs:
         with:
           extra_nix_config: |
             accept-flake-config = false
-      # The Nix store between runs: without it every run fetches nixpkgs' source (53 s on macOS), the toolchain,
-      # and builds the patched git-crypt again. The key changes only with the flake's inputs.
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'nix/**') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
       - uses: actions/cache@v4
         with:
           path: |
