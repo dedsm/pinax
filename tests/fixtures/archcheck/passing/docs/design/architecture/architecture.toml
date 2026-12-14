@@ -1,8 +1,9 @@
 # A planted tree for tools/archcheck (tests/tests/archcheck.rs): the passing one. Its contexts copy the real
 # declaration's ids, kinds, patterns and keys for the same roles (a shared kernel, a core context, an adapter, the
 # composition root, tooling, acceptance and docs), so whatever reads the real declaration reads this one.
-# Every rule holds: each path is in exactly one context, each crate's Pinax dependencies equal its reads (every
-# declared crate exists), imports go through declared surfaces, and no domain crate depends on an adapter.
+# Every rule holds: each path is in exactly one context, each published part names paths of its own context, each
+# crate's Pinax dependencies equal its reads (every declared crate exists), imports go through declared surfaces, and
+# no domain crate depends on an adapter.
 
 [project]
 name = "pinax"
@@ -13,6 +14,7 @@ env_prefix = "PINAX_"
 contract_prefix = "pinax."
 default_store = "~/pinax"
 architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program; one composition root"
+glossary = "docs/design/architecture/glossary.md"
 
 # ---------------------------------------------------------------- shared kernel
 [[context]]
@@ -28,6 +30,7 @@ owns = [
   "RelPath: store-relative path newtype",
   "StoreFiles port",
 ]
+published = [{ part = "refusal-codes", paths = ["crates/pinax-kernel/src/refusal.rs"] }]
 reads = []
 uses = []
 
@@ -69,6 +72,10 @@ surface = []
 owns = [
   "argv surface, exit statuses",
   "choosing adapters",
+]
+published = [
+  { part = "commands", paths = ["crates/pinax-cli/src/args.rs", "crates/pinax-cli/src/cmd/**"] },
+  { part = "exit-statuses", paths = ["crates/pinax-cli/src/main.rs"] },
 ]
 reads = "all contexts and adapters"
 uses = ["argv", "environment", "stdout/stderr", "exit status", "current_exe"]
