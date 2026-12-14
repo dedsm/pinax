@@ -39,17 +39,18 @@ paths from the architecture declaration instead of a copy.
 - **AC11** `check`: (E49) The brief flags an epic of Pinax whose done check runs anything but black-box tests and
   `scripts/dev check` (a crate's own tests, under `crates/*/`), and the spec reviewer judges slicing by the story
   format's "Slicing": each epic a vertical slice seen through `pinax`, its tests naming no crate's internals.
-- **AC12** `check`: (E50) Each context of the architecture declaration names the published-language parts it owns;
-  the loop's glossary gap reads them from there, and the loop reads the declaration only through what archcheck derives
-  from it (E49's own reader of the declaration's names and paths goes too), its own copy is gone, and `scripts/dev check` fails when what the
-  loop reads is stale against the declaration (proposal P8).
+- **AC12** `check`: (E50) Each context of the architecture declaration names the published-language parts it owns.
+  The brief's glossary gap and the contexts it reports beside an epic's size follow a table archcheck derives from the
+  declaration, never a copy kept in the loop's config, and `scripts/dev check` fails when that table is stale against
+  the declaration (proposal P8).
 - **AC13** `doc`: (E50) A decision record says why the declaration gains the published parts each context owns.
 
 ## Reference
 
-The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro; P5 to P9, from the S2 retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line count refuses or flags an epic (AC9). The loop:
-`.claude/skills/pinax/README.md`. Proofhouse's loop is the design it follows; this story changes only what Pinax
-needs now.
+The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro; P5 to P9, from the S2
+retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line
+count refuses or flags an epic (AC9). The loop: `.claude/skills/pinax/README.md`. Proofhouse's loop is the design it
+follows; this story changes only what Pinax needs now.
 
 ## Epics
 
@@ -102,10 +103,10 @@ by name (`/pinax:feat S16 E49`); S3's E40 depends on it.
 
 The S2 retro's proposal P8. The loop's table of which paths are published language is a second copy of what the
 declaration gives each context (AGENTS.md rule 4), and it drifted: E48's review found rows naming paths no context
-declares, and it still misses local.toml's files. E49 had to read the declaration's contexts with a reader of its own (no TOML
-library in the loop); archcheck already parses the declaration, so the loop takes what archcheck derives. A change to
-the declaration: a decision record in the same change
-and a review with the architecture lens. Built by name (`/pinax:feat S16 E50`); it needs no code but E49's.
+declares, and it still misses local.toml's files. E49 also read the declaration's contexts with a reader of its own
+(no TOML library in the loop); archcheck already parses the declaration, so the loop takes both from the table
+archcheck derives. A change to the declaration: a decision record in the same change and a review with the
+architecture lens. Built by name (`/pinax:feat S16 E50`); it needs no code but E49's.
 
 - **Size**: M
 - **Status**: open
@@ -118,9 +119,10 @@ and a review with the architecture lens. Built by name (`/pinax:feat S16 E50`); 
     - `tools/archcheck/src/main.rs`
     - `tools/archcheck/src/declaration.rs` — the published parts a context owns
     - `tests/tests/archcheck.rs` — what the loop reads, stale against the declaration
-    - `tests/fixtures/archcheck/` — a stale published table
+    - `tests/fixtures/archcheck/` — a stale derived table
+    - `.claude/skills/pinax/loop/declaration.json` — the table archcheck derives (generated: contexts, paths, published parts)
     - `scripts/check.d/archcheck`
     - `.claude/skills/pinax/loop/brief.mjs` — the glossary gap and the contexts an epic reaches, from archcheck
-    - `.claude/skills/pinax/loop/config.json` — its copy removed
+    - `.claude/skills/pinax/loop/config.json` — its published table and its declaration key removed
     - `.claude/skills/pinax/test/loop.test.mjs`
     - `.claude/skills/pinax/README.md`
