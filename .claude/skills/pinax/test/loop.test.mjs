@@ -528,3 +528,22 @@ test("a brief written right after another epic landed takes its risk from its ow
   assert.equal(risk.level, 'low', JSON.stringify(risk.triggers))
   assert.equal(risk.diff, 'low')
 })
+
+test("a change to the specs alone counts its own editing from before its first commit", () => {
+  const w = world('spec-editing')
+  const story = 'docs/design/stories/s01-a.md'
+  w.write(story, `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', story])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  const edit = { type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: path.join(w.work, story), old_string: 'a', new_string: 'b' } }
+  w.transcript([
+    request('retro', '2020-01-01T00:00:00Z', usage(900000, 9000, 9000)),
+    request('edit', '2020-01-01T00:10:00Z', usage(1000, 10, 10), [edit]),
+    toolResult('e1', '2020-01-01T00:10:01Z', 'ok'),
+    request('after', '2020-01-01T00:11:00Z', usage(1000, 10, 10)),
+  ])
+  assert.equal(w.loop('report', '--status', 'landed').status, 0)
+  const dir = fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-'))
+  const said = JSON.parse(fs.readFileSync(path.join(w.work, 'tmp', 'loop', dir, 'report.json'), 'utf8'))
+  assert.equal(said.usage.roles.builder.requests, 2, 'the edit of its story and what followed, not the retro before it')
+})

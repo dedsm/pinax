@@ -107,6 +107,23 @@ const measure = (transcript, since, prices, unpriced) => {
   }
 }
 
+// When the session first wrote one of a change's paths, at or after `after`: the first tool call that edits or writes
+// it (its file_path), or a shell command naming it; NaN when none did.
+const WRITERS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+const firstWrite = (transcript, paths, after) => {
+  for (const line of readLines(transcript)) {
+    const t = ms(line.timestamp)
+    if (line.type !== 'assistant' || !Array.isArray(line.message?.content) || (Number.isFinite(after) && !(t >= after))) continue
+    for (const b of line.message.content) {
+      if (!b || b.type !== 'tool_use') continue
+      const file = WRITERS.has(b.name) ? String(b.input?.file_path || b.input?.notebook_path || '') : ''
+      const command = b.name === 'Bash' ? String(b.input?.command || '') : ''
+      if (paths.some((p) => (file && (file === p || file.endsWith(`/${p}`))) || command.includes(p))) return t
+    }
+  }
+  return NaN
+}
+
 // Each event of every epic in this worktree, with its epic.
 const everyEvent = (root, cfg) =>
   listDirs(allRecords(root, cfg)).flatMap((epic) =>
@@ -123,12 +140,19 @@ export const report = async (args) => {
   const said = readJson(path.join(dir, 'brief.json'), {})
   const events = readLines(path.join(dir, 'events.jsonl'))
   const others = everyEvent(root, cfg).filter((e) => e.epic !== epic && e.step === 'report' && e.session === session)
-  // A change to the specs alone is what it is, never a feat build, and its work began with its first commit: the
-  // session's work before it (a retro, an earlier task) is not the change's.
+  // A change to the specs alone is what it is, never a feat build, and its work began when the session first wrote one
+  // of its paths, or with its first commit when that came first: the session's work before it (a retro, an earlier
+  // task) is not the change's.
   const kind = isSpec(epic) ? 'specs' : 'feat'
+  const after = others.length ? Math.max(...others.map((e) => ms(e.end))) : -Infinity
   const change = kind === 'specs' ? specChange(root, cfg) : null
-  const began = change && change.id === epic ? ms(git(['log', '-1', '--format=%aI', change.commits[0].sha], { cwd: root })) : NaN
-  const since = Math.max(others.length ? Math.max(...others.map((e) => ms(e.end))) : -Infinity, Number.isFinite(began) ? began : -Infinity)
+  let began = NaN
+  if (change && change.id === epic) {
+    const committed = ms(git(['log', '-1', '--format=%aI', change.commits[0].sha], { cwd: root }))
+    const wrote = firstWrite(path.join(projectDir(root), `${session}.jsonl`), change.paths, after)
+    began = Math.min(...[committed, wrote].filter(Number.isFinite))
+  }
+  const since = Math.max(after, Number.isFinite(began) ? began : -Infinity)
 
   const project = projectDir(root)
   const unpriced = new Set()
