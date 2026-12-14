@@ -92,7 +92,8 @@ const junit = (cases) =>
     .join('\n')}\n</testsuite>\n</testsuites>\n`
 
 // A world: the clone, its remote, the fakes' folder and Claude Code's records, each test's own.
-const world = (name) => {
+// A config tweak, given, edits the loop's config.json before it is committed as origin/main has it.
+const world = (name, { config: tweak } = {}) => {
   const dir = path.join(BASE, name)
   fs.rmSync(dir, { recursive: true, force: true })
   const remote = path.join(dir, 'remote.git')
@@ -127,6 +128,12 @@ const world = (name) => {
     fs.writeFileSync(path.join(work, rel), text, mode ? { mode } : undefined)
   }
   fs.cpSync(LOOP, path.join(work, '.claude/skills/pinax/loop'), { recursive: true })
+  if (tweak) {
+    const file = path.join(work, '.claude/skills/pinax/loop/config.json')
+    const cfg = JSON.parse(fs.readFileSync(file, 'utf8'))
+    tweak(cfg)
+    fs.writeFileSync(file, JSON.stringify(cfg, null, 2))
+  }
   write('scripts/dev', FAKE_DEV, 0o755)
   write('docs/design/stories/s01-a.md', STORY)
   write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
@@ -546,4 +553,181 @@ test("a change to the specs alone counts its own editing from before its first c
   const dir = fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-'))
   const said = JSON.parse(fs.readFileSync(path.join(w.work, 'tmp', 'loop', dir, 'report.json'), 'utf8'))
   assert.equal(said.usage.roles.builder.requests, 2, 'the edit of its story and what followed, not the retro before it')
+})
+
+// An epic taken through its build to the base: brief, tests, red, code, gate, an empty review, ready, push.
+const pushEpic = (w) => {
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  assert.equal(w.loop('gate').status, 0)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
+  w.reviewer('a1', path.join(w.records, file), [])
+  assert.equal(w.loop('review', 'record', 'general', 'a1').status, 0)
+  assert.equal(w.loop('ready').status, 0)
+  const pushed = w.loop('push')
+  assert.equal(pushed.status, 0, pushed.err)
+}
+
+test('the ci step returns while a run goes on, says it is still running, and next names ci again', () => {
+  const w = world('ci-running', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
+  pushEpic(w)
+  w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'in_progress', conclusion: '', url: 'https://ci/9' }] })
+  const started = Date.now()
+  const ci = w.loop('ci')
+  const took = (Date.now() - started) / 1000
+  assert.equal(ci.status, 0, ci.out + ci.err)
+  assert.match(ci.out, /still running/)
+  assert.ok(took < 30, `the ci step returned within its bound, not when the run ended: ${took} s`)
+  const next = JSON.parse(w.loop('next', '--json').out)
+  assert.equal(next.step, 'ci', next.why)
+  assert.match(next.why, /still running/)
+
+  w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/9' }] })
+  const again = w.loop('ci')
+  assert.equal(again.status, 0, again.out + again.err)
+  assert.match(again.out, /passed/)
+  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'report')
+})
+
+test("once an epic's pushed head is in the base, next says it landed and points at the next ready epic", () => {
+  const w = world('landed')
+  pushEpic(w)
+  assert.equal(w.loop('ci').status, 0)
+  assert.equal(w.loop('report', '--status', 'landed').status, 0)
+  // The base moves past the epic's push: another change lands on main.
+  w.write('docs/design/stories/index.md', '# Stories\n')
+  w.sh(['git', 'add', 'docs/design/stories/index.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): the index', '-m', 'Why.'])
+  w.sh(['git', 'push', '-q', 'origin', 'main'])
+  for (const args of [[], ['--epic', 'E01']]) {
+    const next = JSON.parse(w.loop('next', ...args, '--json').out)
+    assert.equal(next.epic, 'E01')
+    assert.equal(next.step, 'done', `${args.join(' ')}: ${next.why}`)
+    assert.match(next.why, /E01 landed/)
+    assert.match(next.run, /^scripts\/dev story next$/)
+  }
+})
+
+test("the gate reports one size, code and tests together, measures the loop's own scripts and tests, and no line count refuses or flags", () => {
+  const w = world('size')
+  // An estimate past the size's old cap flags nothing: the size is what an epic risks and holds, not its lines.
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, estimate: 'about 900 lines of code and 400 of tests' } } })
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  assert.deepEqual(JSON.parse(brief.out).flags, [], 'no line count flags an epic')
+  w.commit({ '.claude/skills/pinax/test/x.test.mjs': "import test from 'node:test'\ntest('x', () => {})\n" }, 'test(build): the loop does the thing')
+  w.answers({ 'junit.xml': nodeJunit('does the thing', 'AssertionError [ERR_ASSERTION]'), 'test.exit': '1' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  const code = Array.from({ length: 500 }, (_, i) => `export const x${i} = ${i}\n`).join('')
+  w.commit({ '.claude/skills/pinax/loop/x.mjs': code, 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(build): the thing')
+  const gate = w.loop('gate', '--json')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  assert.equal(JSON.parse(gate.out).size.lines, 502, "the loop's 500 lines of code and 2 of tests, together")
+  assert.match(gate.err, /^ {2}size: 502 lines, code and tests together/m)
+  assert.doesNotMatch(gate.err, /\blimit\b|\bover\b/, 'no cap is set against the size')
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
+  const said = fs.readFileSync(path.join(w.records, file), 'utf8')
+  assert.match(said, /size 502 lines, code and tests together/)
+  assert.doesNotMatch(said, /\blimit\b/)
+})
+
+test('the brief reports the contexts the Files reach, from the declaration, beside the size', () => {
+  const w = world('contexts')
+  w.write(
+    'docs/design/architecture/architecture.toml',
+    [
+      '[project]',
+      'name = "pinax"',
+      '',
+      '[[context]]',
+      'id = "kernel"',
+      'name = "Kernel"',
+      'paths = ["crates/pinax-kernel/**"]',
+      'reads = []',
+      '',
+      '[[context]]',
+      'id = "views"',
+      'name = "Views"',
+      'paths = ["crates/pinax-views/**"]',
+      'reads = [',
+      '  { context = "kernel", surface = ["date"] },',
+      ']',
+      '',
+      '[[context]]',
+      'id = "new"',
+      'name = "New things"',
+      'paths = [',
+      '  "crates/pinax-new/**",  # a comment',
+      ']',
+      '',
+      '[[context]]',
+      'id = "acceptance"',
+      'name = "Acceptance"',
+      'paths = ["tests/**"]',
+      '',
+    ].join('\n'),
+  )
+  w.sh(['git', 'add', 'docs/design/architecture/architecture.toml'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): the declaration', '-m', 'Why.'])
+  w.sh(['git', 'push', '-q', 'origin', 'main'])
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  assert.deepEqual(JSON.parse(brief.out).contexts, ['Kernel', 'New things', 'Acceptance'], 'in the declaration, in its order')
+  assert.match(brief.err, /^E01: A thing \(S, risk [a-z]+; contexts: Kernel, New things, Acceptance\)/m)
+})
+
+test('the tally counts a file read through rtk read as a read', () => {
+  const w = world('rtk-read')
+  const t0 = Date.parse('2026-12-01T10:00:00Z')
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  const lines = buildLines(at)
+  lines[0] = request('m1', at(0), usage(200000, 400, 1000), [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'rtk read crates/x.rs' } }])
+  w.transcript(lines)
+  w.report('E01', reportOf('E01', { start: at(0), end: at(460), at: at(470) }))
+  const tally = w.loop('tally', '--json')
+  assert.equal(tally.status, 0, tally.err)
+  const move = JSON.parse(tally.out).moves.find((m) => m.role === 'builder')
+  assert.ok(move, `a move for the builder: ${tally.err}`)
+  assert.match(move.arithmetic, /\b1 of 3 requests only read facts \(1 reads, 1 through the shell\)/)
+})
+
+test("the brief flags a done check that runs a crate's own tests, not the black-box tests", () => {
+  const w = world('slicing')
+  const plain = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  assert.deepEqual(plain.flags, [], 'black-box tests and the full check flag nothing')
+  w.write('docs/design/stories/s01-a.md', STORY.replace('`scripts/dev test tests/tests/a.rs && scripts/dev check`', '`scripts/dev test crates/pinax-new && scripts/dev check`'))
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a crate done check', '-m', 'Why.'])
+  w.sh(['git', 'push', '-q', 'origin', 'main'])
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const flags = JSON.parse(brief.out).flags
+  assert.ok(
+    flags.some((f) => /scripts\/dev test crates\/pinax-new/.test(f) && /black-box/.test(f) && /Slicing/.test(f)),
+    `a slicing flag: ${JSON.stringify(flags)}`,
+  )
+  assert.match(brief.err, /^flag: .*black-box/m)
+})
+
+test("the spec reviewer judges slicing by the story format's Slicing", () => {
+  const w = world('spec-slicing')
+  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  const made = w.loop('review', 'brief', 'spec')
+  assert.equal(made.status, 0, made.err)
+  const dir = fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-'))
+  const file = fs.readdirSync(path.join(w.work, 'tmp', 'loop', dir)).find((n) => /^review-brief-spec-[0-9a-f]{12}\.md$/.test(n))
+  const said = fs.readFileSync(path.join(w.work, 'tmp', 'loop', dir, file), 'utf8')
+  assert.match(said, /"Slicing"/)
+  assert.match(said, /vertical slice/)
+  assert.match(said, /names no crate's internals/)
 })
