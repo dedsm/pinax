@@ -22,11 +22,11 @@ pub enum CommandClass {
 
 /// The refusal `class` gets in a store in `state`, or `None` when the command runs.
 pub fn refusal(class: CommandClass, state: &CryptState) -> Option<Refusal> {
-    let refused = match (class, state) {
-        (CommandClass::Writer, CryptState::Locked(_) | CryptState::Plain) => true,
-        (CommandClass::PageReader, CryptState::Locked(_)) => true,
-        _ => false,
-    };
+    let refused = matches!(
+        (class, state),
+        (CommandClass::Writer, CryptState::Locked(_) | CryptState::Plain)
+            | (CommandClass::PageReader, CryptState::Locked(_))
+    );
     refused.then(|| state_refusal(state)).flatten()
 }
 
