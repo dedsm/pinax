@@ -11,7 +11,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{Revision, Revisions, StoreFiles, is_ciphertext};
+use pinax_kernel::store::{CRYPT_HEADER, Revision, Revisions, StoreFiles, is_ciphertext};
 
 use crate::fixed::{CRYPT_DIR, is_plaintext_path};
 use crate::ports::{Checkout, RepoProbe};
@@ -166,13 +166,14 @@ fn names_the_filter(text: &str) -> bool {
     text.lines().any(|line| line.split_whitespace().any(|word| word == "filter=git-crypt"))
 }
 
-/// A tracked file that is not plaintext by rule still starts with git-crypt's header in the working tree.
+/// A tracked file that is not plaintext by rule still starts with git-crypt's header in the working tree (its first
+/// ten bytes read, a regular file only).
 fn has_ciphertext_file(probe: &dyn RepoProbe, files: &dyn StoreFiles) -> bool {
     probe
         .tracked_files()
         .iter()
         .filter(|p| !is_plaintext_path(p))
-        .any(|p| files.read_raw(p).is_ok_and(|bytes| is_ciphertext(&bytes)))
+        .any(|p| files.read_prefix(p, CRYPT_HEADER.len()).is_ok_and(|bytes| is_ciphertext(&bytes)))
 }
 
 impl CryptState {
@@ -309,7 +310,7 @@ fn py_repr(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use pinax_kernel::store::{CRYPT_HEADER, MemoryRevisions, MemoryStore};
+    use pinax_kernel::store::{MemoryRevisions, MemoryStore};
 
     use super::*;
     use crate::ports::MemoryRepo;

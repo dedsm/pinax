@@ -37,6 +37,15 @@ pub trait StoreFiles {
     /// `read_text`.
     fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError>;
 
+    /// At most the first `len` bytes of the file at `path`, as they are, ciphertext included: what a reader that
+    /// only tests for git-crypt's header reads (brain's 10-byte read), so a large file is never read whole. An
+    /// implementation that can read less than the whole file provides it, and reads only regular files.
+    fn read_prefix(&self, path: &RelPath, len: usize) -> Result<Vec<u8>, ReadError> {
+        let mut bytes = self.read_raw(path)?;
+        bytes.truncate(len);
+        Ok(bytes)
+    }
+
     /// The bytes of the file at `path`; ciphertext is `ReadError::Locked`, never bytes.
     fn read_bytes(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
         plaintext(self.read_raw(path)?)
@@ -232,6 +241,8 @@ mod tests {
         assert!(store.read_raw(&path("a.md")).is_ok_and(|raw| is_ciphertext(&raw)));
         assert_eq!(store.read_bytes(&path("header.md")), Err(ReadError::Locked));
         assert_eq!(store.read_bytes(&path("part.md")), Ok(CRYPT_HEADER[..9].to_vec()));
+        assert_eq!(store.read_prefix(&path("a.md"), CRYPT_HEADER.len()), Ok(CRYPT_HEADER.to_vec()));
+        assert_eq!(store.read_prefix(&path("part.md"), 100), Ok(CRYPT_HEADER[..9].to_vec()));
     }
 
     #[test]

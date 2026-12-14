@@ -1,6 +1,6 @@
 //! The store on disk: its identity (`store_key`) and its files (`DiskStore`, the disk StoreFiles).
 
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
 use path_clean::PathClean;
@@ -39,12 +39,29 @@ impl DiskStore {
 
 impl StoreFiles for DiskStore {
     fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
-        match std::fs::read(self.root.join(path.as_str())) {
-            Ok(bytes) => Ok(bytes),
-            // brain's `exists()` is false for these: no file, a dangling link, a parent that is not a directory.
-            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Err(ReadError::Missing),
-            Err(e) => Err(ReadError::Unreadable(e.to_string())),
+        std::fs::read(self.root.join(path.as_str())).map_err(read_error)
+    }
+
+    fn read_prefix(&self, path: &RelPath, len: usize) -> Result<Vec<u8>, ReadError> {
+        // Only a regular file (through any link): a FIFO would block the open and a device never end.
+        let p = self.root.join(path.as_str());
+        let meta = std::fs::metadata(&p).map_err(read_error)?;
+        if !meta.is_file() {
+            return Err(ReadError::Unreadable("not a regular file".to_owned()));
         }
+        let mut bytes = Vec::with_capacity(len);
+        let file = std::fs::File::open(&p).map_err(read_error)?;
+        file.take(len as u64).read_to_end(&mut bytes).map_err(read_error)?;
+        Ok(bytes)
+    }
+}
+
+/// A failed read as the port says it: brain's `exists()` is false for no file, a dangling link and a parent that
+/// is not a directory; anything else is unreadable, for the system's reason.
+fn read_error(e: std::io::Error) -> ReadError {
+    match e.kind() {
+        ErrorKind::NotFound | ErrorKind::NotADirectory => ReadError::Missing,
+        _ => ReadError::Unreadable(e.to_string()),
     }
 }
 
@@ -68,6 +85,19 @@ mod tests {
         assert_eq!(store.read_text(&path("projects/p1.md")), Ok("# P1\n".to_owned()));
         assert_eq!(store.read_text(&path("bad.md")), Err(ReadError::NotText));
         assert_eq!(store.read_bytes(&path("bad.md")), Ok(b"\xff".to_vec()));
+    }
+
+    #[test]
+    fn a_prefix_is_read_from_regular_files_only() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        std::fs::write(dir.path().join("a.md"), "0123456789abc").expect("a file");
+        std::os::unix::fs::symlink("/dev/zero", dir.path().join("zero")).expect("a link");
+        std::os::unix::fs::symlink("a.md", dir.path().join("link.md")).expect("a link");
+        let store = DiskStore::new(dir.path());
+        assert_eq!(store.read_prefix(&path("a.md"), 10), Ok(b"0123456789".to_vec()));
+        assert_eq!(store.read_prefix(&path("link.md"), 4), Ok(b"0123".to_vec()));
+        assert_eq!(store.read_prefix(&path("zero"), 10), Err(ReadError::Unreadable("not a regular file".to_owned())));
+        assert_eq!(store.read_prefix(&path("none.md"), 10), Err(ReadError::Missing));
     }
 
     #[test]
