@@ -75,8 +75,10 @@ Never read or write `~/brain` or any real store, and never run brain against one
 8. **Tactical patterns only where invariants need protecting**: the commit gate, the encryption state and the write
    set of a commit. Elsewhere, plain functions over plain types.
 9. **Tests are black-box first.** Behaviour is specified by `tests/tests/*.rs`, driving the binary through the harness
-   (`pinax_spec::Sandbox`: its own home, GnuPG home, git identity, store path and fixed clock). Unit tests inside a
-   crate cover its domain with in-memory adapters. No test sleeps, reads the real clock, or touches anything outside
+   (`pinax_spec::Sandbox`: its own home, GnuPG home, git identity, store path and fixed clock). An epic is a vertical
+   slice whose done check is black-box tests: they specify behaviour, never structure, which comes from the
+   declaration (`docs/design/stories/index.md`, "Slicing"). Unit tests inside a crate cover its domain with
+   in-memory adapters, and what the binary cannot show. No test sleeps, reads the real clock, or touches anything outside
    its sandbox. A helper several tests need goes into the harness once.
 10. **Established libraries and tools before our own code.** Before writing a parser, a format, a matcher, a scanner,
    a check or a test helper, look for a maintained crate or a feature of the tools already in use (clippy lints and

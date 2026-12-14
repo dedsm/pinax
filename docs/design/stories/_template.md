@@ -8,7 +8,7 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: <a behaviour a black-box test proves: the command, the store, the output, the exit code>
+- **AC1** `test`: <a behaviour a black-box test proves through `pinax`: the command, the store, the output, the exit code>
 - **AC2** `check`: <something `scripts/dev check` proves: a conformance check, a lint>
 
 ## Reference
@@ -18,9 +18,11 @@ pinax deliberately does differently, with why.>
 
 ## Epics
 
-### S<n>.1: <title>
+### S<n>.1: <title: the capability a person or an agent gets>
 
-- **Size**: XS | S | M
+<What the slice delivers through `pinax`, and the plumbing that arrives with it (index.md, "Slicing").>
+
+- **Size**: XS | S | M (index.md: what it risks and holds, not lines)
 - **Status**: open
 - **Depends on**: nothing | S<m>.<k>, …
 - **Open decisions**: none

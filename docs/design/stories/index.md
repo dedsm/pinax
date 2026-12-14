@@ -10,18 +10,22 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
   `test` (a black-box test), `check` (`scripts/dev check`), `doc` (a document), `person` (only the owner can check
   it). Required.
 - `## Epics`: one `### <epic id>: <title>` per epic, built in order, each with these fields:
-  - **Size**: XS: up to 3 files and one context's crate. S: up to 10 files, about 400 lines, and one context's crate.
-    M: up to 25 files, about 1,200 lines, and at most two contexts' crates; the kernel types they add, the adapters
+  - **Size**: what the epic risks and holds, never its line count. XS: one behaviour, one context's crate, no
+    change to the published language beyond a message. S: one behaviour or a small family of them in one context's
+    crate. M: one capability a person or an agent uses (a command or a family of commands, a contract, a hook), in at
+    most two contexts' crates, adding at most one outside program's adapter. The kernel types they add, the adapters
     implementing their ports, the composition root's wiring of their verbs (crates/pinax-cli), the harness, and a
     contributor a third context's crate registers through a port it already has (a ManualTable, a FindingSource, a
     port method the epic needs: a file or two, no logic of that context's own) do not count as more. The same holds
-    for XS and S. Docs, fixtures and `Cargo.lock` (cargo writes it) count toward
-    neither. Anything bigger is split before it is built.
+    for XS and S. An epic is split when it holds two capabilities a person could use apart, reaches a third
+    context's logic, or adds two outside programs. The gate reports the lines an epic adds (code and tests); a
+    count is never a reason to refuse or to split.
   - **Status**: `open` until `/pinax:feat` builds it, then `done`.
   - **Depends on**: epic ids, from any story, that must be done first, or `nothing`.
   - **Open decisions**: `none`, or what must be decided first (the epic is not ready until then).
-  - **Done when**: the commands that prove the epic, run on the branch after the build: `scripts/dev test <path>…`
-    or `scripts/dev check` (`scripts/dev check --nix` adds the Nix module checks, from E36).
+  - **Done when**: the commands that prove the epic, run on the branch after the build: the black-box tests that
+    show what it delivers (`scripts/dev test tests/tests/<name>.rs`…), then `scripts/dev check`
+    (`scripts/dev check --nix` adds the Nix module checks, from E36). Never a crate's own tests (see "Slicing").
   - **Files**: every file the epic adds or changes, one per line, `path` — what changes. An epic that changes a
     `Cargo.toml` (a new crate, a dependency) lists `Cargo.lock` too. An epic that changes the published language (a
     command, flag, exit or refusal code, store file, contract or hook protocol) lists
@@ -29,13 +33,32 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
 
 Epic ids are unique across all stories.
 
+## Slicing
+
+Every epic is a vertical slice: it ends with something a person or an agent can run through `pinax` and see (a
+command, its output, its exit code, a store file, a contract, a hook), and its done check runs the black-box tests
+that show it. No epic builds plumbing alone: a process runner, an adapter, a port, a codec or a kernel type arrives
+with the first command that needs it, inside that command's epic.
+
+The tests an epic is built from specify behaviour, never structure. They drive the binary through the harness
+(AGENTS.md rule 9), so the build loop's red step proves a behaviour is missing, not that a module is. Which crates,
+ports and adapters the code uses comes from the architecture declaration (`architecture.toml`), checked by
+archcheck; an epic's Files say where the change is expected to land, for the builder and the reviewers, and no
+test names a crate's internals. If the code turns out not to need a file or a crate the Files name, it does not
+add it.
+
+A crate's own tests (unit tests in its `src/`, a `tests/` of its own) cover what the binary cannot show: a
+timeout, a codec's grammar with proptest, a refusal an earlier one always pre-empts. They are written with the code,
+the reviewers read them, and they are never an epic's done check. The build loop's own epics (S16) are the one
+exception: their black box is the loop's scripts, driven by `.claude/skills/pinax/test/`.
+
 ## Stories
 
 | Story | Title | Epics |
 |---|---|---|
 | [S1](s01-foundation.md) | The binary, the clock, enforced boundaries and the store files | E01, E38, E02, E03 |
 | [S2](s02-configuration.md) | The store configuration | E04, E05 |
-| [S3](s03-git-and-crypt-state.md) | Git and the encryption state | E06, E40 |
+| [S3](s03-git-and-crypt-state.md) | Git and the encryption state | E40 |
 | [S4](s04-pages-and-links.md) | Pages and links | E07, E41, E08, E42 |
 | [S5](s05-check.md) | Checking a store | E09, E10, E11, E43 |
 | [S6](s06-writers.md) | Writing pages | E12, E13 |
@@ -48,4 +71,4 @@ Epic ids are unique across all stories.
 | [S13](s13-workspaces.md) | Workspaces | E30, E46 |
 | [S14](s14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | E31, E32, E47, E33, E34 |
 | [S15](s15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module | E35, E37, E36 |
-| [S16](s16-build-loop.md) | The build loop | E48 |
+| [S16](s16-build-loop.md) | The build loop | E48, E49, E50 |
