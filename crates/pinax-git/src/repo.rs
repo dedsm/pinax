@@ -130,21 +130,29 @@ mod tests {
 
     use super::*;
 
+    /// `git <args>` in `dir`, in an environment of its own: only PATH kept (to find git), no global or system
+    /// configuration, and none of the caller's variables, so a GIT_DIR or GIT_INDEX_FILE the caller exports never
+    /// moves the test's writes onto another repository.
+    fn git(dir: &Path, args: &[&str]) {
+        let mut c = Command::new("git");
+        c.env_clear().env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", "/dev/null").env("HOME", dir);
+        if let Some(path) = std::env::var_os("PATH") {
+            c.env("PATH", path);
+        }
+        let ok = c
+            .args(["-c", "user.name=t", "-c", "user.email=t@pinax.invalid", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(dir)
+            .status()
+            .expect("git runs")
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
     /// A repository in a temporary directory, with `files` committed.
     fn repo(files: &[(&str, &str)]) -> (tempfile::TempDir, Repo) {
         let dir = tempfile::tempdir().expect("a temporary directory");
-        let git = |args: &[&str]| {
-            let ok = Command::new("git")
-                .args(["-c", "user.name=t", "-c", "user.email=t@pinax.invalid", "-c", "commit.gpgsign=false"])
-                .args(args)
-                .current_dir(dir.path())
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .status()
-                .expect("git runs")
-                .success();
-            assert!(ok, "git {args:?}");
-        };
+        let git = |args: &[&str]| git(dir.path(), args);
         git(&["init", "-q"]);
         for (rel, text) in files {
             let p = dir.path().join(rel);
@@ -172,7 +180,7 @@ mod tests {
         assert_eq!(repo.at_head(&path("tab\tname.md")), Ok(Revision::Blob(b"t\n".to_vec())));
         assert_eq!(repo.at_head(&path("*")), Ok(Revision::Missing), "a path is literal, never a pattern");
         std::fs::write(dir.path().join(".gitattributes"), "* y\n").expect("written");
-        Command::new("git").args(["add", ".gitattributes"]).current_dir(dir.path()).status().expect("git add");
+        git(dir.path(), &["add", ".gitattributes"]);
         assert_eq!(repo.in_index(&path(".gitattributes")), Ok(Some(b"* y\n".to_vec())));
         assert_eq!(repo.at_head(&path(".gitattributes")), Ok(Revision::Blob(b"* x\n".to_vec())));
         assert_eq!(repo.in_index(&path("none.md")), Ok(None));
@@ -190,9 +198,7 @@ mod tests {
     #[test]
     fn the_checkout_and_the_filter_config() {
         let (dir, repo) = repo(&[("a.md", "a\n")]);
-        let set = |k: &str, v: &str| {
-            Command::new("git").args(["config", k, v]).current_dir(dir.path()).status().expect("git config");
-        };
+        let set = |k: &str, v: &str| git(dir.path(), &["config", k, v]);
         set("filter.git-crypt.Clean", "/x clean");
         set("diff.git-crypt.textconv", "/x diff");
         set("filter.other.clean", "cat");
