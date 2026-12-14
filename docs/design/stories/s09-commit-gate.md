@@ -21,7 +21,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
 
-The FixedClockCommit refusal (unless `pinax.fixedClockCommits=true`) for check --staged, at the verb, before the git adapter's own refusal (E06) is reached. Paths come from git's `-z` output (`diff --cached -z`) instead of a port of `_git_unquote` (D-003).
+The FixedClockCommit refusal (unless `pinax.fixedClockCommits=true`) for check --staged, at the verb, before the git adapter's own refusal (E17) is reached. Paths come from git's `-z` output (`diff --cached -z`) instead of a port of `_git_unquote` (D-003).
 
 Ports (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches), 3437–3454.
 
@@ -56,6 +56,8 @@ Edge: about 1,220 lines.
 
 `pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
 
+The git adapter gets its first commit-recording verb here, and with it refuses every such verb (commit, commit-tree, merge, cherry-pick, revert, rebase, pull, am: brain.py's GIT_COMMIT_VERBS, 404–405) with FixedClockCommit while the root says the fixed clock is in force and the store has not opted in (`pinax.fixedClockCommits=true`), as brain refuses in `_run` (580–581), so no later verb can slip past. `pinax commit` refuses earlier, at the verb, so the adapter's refusal cannot be shown through the binary: pinax-git's own tests cover it, written with the code.
+
 Ports (brain.py lines): 12069–12416, 3598–3633 (--staged).
 
 Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, test_slow_gate_clock (commit refusal), test_fast_clock (commit refusal).
@@ -79,6 +81,7 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
     - `crates/pinax-git/Cargo.toml` — pinax-commits (git implements Index)
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/index.rs`
+    - `crates/pinax-git/src/policy.rs` — commit-recording verbs refused under the fixed clock, with its tests
     - `crates/pinax-cli/Cargo.toml` — pinax-commits
     - `crates/pinax-cli/src/args.rs` — `commit -m MSG [--log E] [paths] [--paths-from-stdin]`, `reindex --staged`
     - `crates/pinax-cli/src/root.rs`
