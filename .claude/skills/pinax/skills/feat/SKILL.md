@@ -70,7 +70,8 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
 4. **Build**: write the code that makes the tests pass, without weakening a test; a test that is wrong is changed in a
    commit of its own, and the gate lists it. Mark the epic `done` in its story (`- **Status**: done`). Format with
    `scripts/dev cargo fmt --all` and run the narrow tests as you go (`scripts/dev test <path>`); after changing the
-   declaration, regenerate the clippy files (`scripts/dev cargo run -q -p archcheck -- --write`). Commit with the
+   declaration, regenerate the files archcheck derives from it, the clippy files and the loop's
+   `declaration.json` (`scripts/dev cargo run -q -p archcheck -- --write`). Commit with the
    trailer: `git commit -m "<type>(<crate>): <what>" -m "<why, one sentence>" -m "Epic: <id>"`.
 5. **Gate**: `node .claude/skills/pinax/loop/loop.mjs gate`, on a clean tree. Once per commit: the formatter must
    change nothing, the full check (`scripts/dev check`) runs once, each command of the done check runs, the size is
