@@ -15,8 +15,9 @@ paths from the architecture declaration instead of a copy.
   remove (their cache reads and output at the role's prices, and the cache write of the facts added), not by the
   share of calls times the role's dollars (proposal P2).
 - **AC2** `check`: (E48) The brief reports a spec gap when an epic's Files change the published language (a command,
-  flag, exit or refusal code, store file, contract or hook protocol, by a path table in the loop's config) and do not
-  list `docs/design/architecture/glossary.md` (proposal P3).
+  flag, exit or refusal code, store file, contract or hook protocol: by a path table in the loop's config, which E50
+  replaces with the published parts each context of the declaration owns, AC12) and do not list
+  `docs/design/architecture/glossary.md` (proposal P3).
 - **AC3** `check`: (E48) The tally records, for each build, the builder's longest wait between two requests and what
   its cache writes would have cost at the 5-minute rate against what they cost, so a later retro can choose the cache
   lifetime from five runs (proposal P4).
