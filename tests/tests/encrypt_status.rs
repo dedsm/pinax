@@ -61,6 +61,14 @@ fn a_directory_that_is_no_git_repository_is_off() {
 }
 
 #[test]
+fn a_store_inside_another_repository_is_off_when_it_has_no_git_of_its_own() {
+    let s = Sandbox::new();
+    s.git_init_at(s.root());
+    s.write("projects/p.md", "# p\n");
+    assert_eq!(status(&s), doc("off", "not a git repository", None), "the parent's repository is not the store's");
+}
+
+#[test]
 fn a_repository_with_no_sign_of_encryption_is_plain() {
     let s = plain();
     let run = s.pinax(&["encrypt", "--status"]).ok();
@@ -238,6 +246,28 @@ fn a_filter_that_cannot_run_locks_a_store_whose_key_is_here() {
 }
 
 // ------------------------------------------------------------------ the git it runs
+
+#[test]
+fn status_reads_the_filter_and_never_runs_it() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let log = s.root().join("filter.log");
+    let filter = s.root().join("bin").join("git-crypt");
+    std::fs::create_dir_all(filter.parent().expect("a parent")).expect("bin");
+    std::fs::write(&filter, format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 1\n", log.display())).expect("the filter");
+    std::fs::set_permissions(&filter, std::fs::Permissions::from_mode(0o755)).expect("executable");
+    let filter = filter.to_str().expect("UTF-8");
+    for (key, verb) in [
+        ("filter.git-crypt.clean", "clean"),
+        ("filter.git-crypt.smudge", "smudge"),
+        ("diff.git-crypt.textconv", "diff"),
+    ] {
+        s.git(&["config", key, &format!("{filter} {verb}")]).ok();
+    }
+    assert_eq!(state(&s).0, "unlocked", "a filter that names an executable by absolute path can run");
+    s.pinax(&["config"]).ok();
+    assert!(!log.exists(), "the filter ran: {}", std::fs::read_to_string(&log).unwrap_or_default());
+}
 
 #[test]
 fn pinax_git_names_the_git_that_runs() {
