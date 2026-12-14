@@ -18,6 +18,7 @@ import {
   git,
   head,
   isSpec,
+  landedPush,
   launch,
   loopInfo,
   machine,
@@ -231,9 +232,13 @@ export const ci = async () => {
   if (!cfg.ci) refuse('the config names no CI')
   const epic = currentEpic(root, cfg, null)
   const dir = recordsOf(root, cfg, epic)
-  const tip = head(root)
+  const at = head(root)
   const pushed = readJson(path.join(dir, 'push.json'))
-  if (!pushed || pushed.head !== tip) refuse(`HEAD ${tip.slice(0, 12)} is not pushed: run push`)
+  // HEAD as pushed; or, once the base has moved past an epic that landed (none of its commits left since the base),
+  // the head it pushed: a landed epic's CI is followed all the same.
+  const past = pushed && pushed.head !== at && !commits(root, base(root, cfg)).some((c) => c.epic === epic) && landedPush(root, cfg, epic)
+  if (!pushed || (pushed.head !== at && !past)) refuse(`HEAD ${at.slice(0, 12)} is not pushed: run push`)
+  const tip = pushed.head
   const started = Date.now()
   const bound = cfg.ci.timeout || 240
   const deadline = started + bound * 1000

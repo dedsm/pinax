@@ -408,9 +408,20 @@ export const state = (root, cfg, epic) => {
   const mine = commits(root, from).filter((c) => c.epic === epic)
   const tip = head(root)
   if (!mine.length) {
-    // Its push is in the base and the base has moved past it: the epic landed, and the next one is the story reader's.
+    // Its push is in the base and the base has moved past it: the epic landed. Its CI and its report are still asked
+    // for, at the pushed head, and a red run still stops the next epic; then the next one is the story reader's.
     const pushed = landedPush(root, cfg, epic)
-    if (pushed) return go('done', `${epic} landed at ${pushed.head.slice(0, 12)}: build the next ready epic`, `${cfg.launcher} story next`)
+    if (pushed) {
+      const at = pushed.head.slice(0, 12)
+      const ci = readJson(path.join(dir, 'ci.json'))
+      if (cfg.ci && (!ci || ci.head !== pushed.head || (ci.running && ci.ok !== false))) {
+        return go('ci', `${epic} landed at ${at}, its CI not yet seen to its end: run ci (it follows the pushed head)`, `${ENTRY} ci`)
+      }
+      if (cfg.ci && !ci.ok) return go('stop', `CI failed at ${at}: ${(ci.why || []).join('; ')}: fix it in a commit of its own before the next epic`)
+      const report = readJson(path.join(dir, 'report.json'))
+      if (!report || report.status !== 'landed') return go('report', `${epic} landed at ${at}: write the run's report`, `${ENTRY} report --status landed`)
+      return go('done', `${epic} landed at ${at}: build the next ready epic`, `${cfg.launcher} story next`)
+    }
     return go('tests', `no commit of ${epic} yet: commit its tests alone, with the Epic: trailer`, 'git commit')
   }
   const testsCommit = testsCommitOf(cfg, mine, dir)
