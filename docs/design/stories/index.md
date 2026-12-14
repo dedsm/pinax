@@ -23,7 +23,9 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
   - **Done when**: the commands that prove the epic, run on the branch after the build: `scripts/dev test <path>…`
     or `scripts/dev check` (`scripts/dev check --nix` adds the Nix module checks, from E36).
   - **Files**: every file the epic adds or changes, one per line, `path` — what changes. An epic that changes a
-    `Cargo.toml` (a new crate, a dependency) lists `Cargo.lock` too.
+    `Cargo.toml` (a new crate, a dependency) lists `Cargo.lock` too. An epic that changes the published language (a
+    command, flag, exit or refusal code, store file, contract or hook protocol) lists
+    `docs/design/architecture/glossary.md` too; the brief reports a gap when it does not.
 
 Epic ids are unique across all stories.
 

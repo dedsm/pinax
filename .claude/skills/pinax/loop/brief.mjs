@@ -76,7 +76,7 @@ export const doneCommands = (root, cfg, storyPath, epicId) => {
   // As the base commit has the story, so a branch never drops a command from its own gate; a story the branch adds
   // is read as the branch has it.
   const rel = path.relative(root, path.resolve(root, storyPath))
-  let text = git(['show', `${base(root, cfg)}:${rel}`], { cwd: root, allow: true }) || ''
+  let text = git(['show', `${base(root, cfg, epicId)}:${rel}`], { cwd: root, allow: true }) || ''
   if (!text) {
     try {
       text = fs.readFileSync(path.resolve(root, storyPath), 'utf8')
@@ -175,6 +175,22 @@ const flagsOf = (cfg, epic) => {
   return flags
 }
 
+// A change to the published language whose Files leave out the glossary (AGENTS.md rule 7, the first retro's P3): the
+// rows of the config's published table the Files hit, named with their paths, when the glossary is not listed; null
+// when it is, when no row is hit, or when the story's Touches are not paths.
+const glossaryGap = (cfg, listed) => {
+  const table = cfg.published
+  if (!table || !listed.length || listed.includes(table.glossary)) return null
+  const hits = (table.paths || [])
+    .map((row) => ({ what: row.what, paths: listed.filter((p) => matches(row.paths, p)) }))
+    .filter((h) => h.paths.length)
+  if (!hits.length) return null
+  return (
+    `the Files change the published language (${hits.map((h) => `${h.what}: ${h.paths.join(', ')}`).join('; ')}) ` +
+    `and do not list ${table.glossary}: list it, and say there what changes (AGENTS.md rule 7)`
+  )
+}
+
 // The reviewers a risk calls for, each with its model: the general one and the docs part at every risk, and at high
 // risk one on the triggered paths (security) and one on the tests before the build.
 const reviewersFor = (cfg, level) => {
@@ -231,12 +247,15 @@ export const brief = async (args) => {
     ? null
     : `the estimate "${String(epic.estimate || '').replace(/\s+/g, ' ').trim()}" states no lines of code and of tests added, as the gate measures them`
   if (estimateGap) gaps.push(estimateGap)
+  const glossary = glossaryGap(cfg, listed)
+  if (glossary) gaps.push(glossary)
   const sheet = named.map((d) => facts(root, cfg, map, list, d, past))
 
   // From the paths Touches names: the domains' every path, or, for a story whose Touches are paths, those paths alone
   // (a domain as wide as the command line would make every epic that adds a command as risky as its riskiest file).
   const fromTouches = riskOf(cfg, listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f))))
-  const from = base(root, cfg)
+  // The epic's own base: right after another epic landed, before this one has a brief, that epic's diff is not this one's.
+  const from = base(root, cfg, epic.id)
   const changed = commits(root, from).flatMap((c) => c.files)
   const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
   const fromDiff = riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
@@ -272,7 +291,7 @@ export const brief = async (args) => {
       (d) =>
         `domain ${d.name}: ${d.files} files, ${d.lines.code} lines of code and ${d.lines.tests} of tests; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}; ${d.past.length} past epics`,
     ),
-    ...gaps.map((g) => (g === estimateGap ? `gap: ${g}` : `gap: Touches names no domain in "${g}"`)),
+    ...gaps.map((g) => (g === estimateGap || g === glossary ? `gap: ${g}` : `gap: Touches names no domain in "${g}"`)),
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.trial ? ` (the effort trial on ${cfg.models.builder.trial.sizes.join(' and ')} builds)` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,

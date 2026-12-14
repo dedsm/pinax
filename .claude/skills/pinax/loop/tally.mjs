@@ -11,9 +11,11 @@ import path from 'node:path'
 import {
   agentOf,
   byTime,
+  cacheLifetime,
   config,
   finalJson,
   git,
+  landedEpic,
   measure,
   now,
   options,
@@ -148,12 +150,14 @@ const sessionFile = (session) => {
 }
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => (b && b.type === 'text' ? b.text : '')).join('') : '')
 
-// The tool calls of one transcript, its lines from start to end: each with its tool, its command (Bash), the tokens of
-// its output, and those tokens times the requests after its own, which read that output again.
+// The tool calls of one transcript, its lines from start to end: each with its tool, its command (Bash), the request
+// that made it (`at`, its index among the requests), the tokens of its output, and those tokens times the requests after
+// its own, which read that output again; and the requests themselves, in order, each with its time, model and usage.
 const callsOf = (file, start, end) => {
   const from = Date.parse(start)
   const to = Date.parse(end) + 1000
   const order = new Map()
+  const requests = []
   const uses = new Map()
   const sizes = new Map()
   for (const line of readLines(file)) {
@@ -164,7 +168,10 @@ const callsOf = (file, start, end) => {
     if (!m || !Array.isArray(m.content)) continue
     if (line.type === 'assistant' && m.usage && m.model !== '<synthetic>') {
       const key = m.id || line.requestId || line.uuid
-      if (!order.has(key)) order.set(key, order.size)
+      if (!order.has(key)) {
+        order.set(key, order.size)
+        requests.push({ at: t, model: m.model, usage: m.usage })
+      }
       for (const b of m.content) {
         if (b && b.type === 'tool_use') uses.set(b.id, { name: b.name || '?', command: b.name === 'Bash' ? String(b.input?.command || '') : null, at: order.get(key) })
       }
@@ -172,13 +179,15 @@ const callsOf = (file, start, end) => {
       for (const b of m.content) if (b && b.type === 'tool_result') sizes.set(b.tool_use_id, textOf(b.content).length)
     }
   }
-  return [...uses.entries()].map(([id, u]) => {
+  const calls = [...uses.entries()].map(([id, u]) => {
     const tokens = Math.ceil((sizes.get(id) || 0) / CHARS_PER_TOKEN)
     return { ...u, tokens, carried: tokens * Math.max(0, order.size - u.at - 1) }
   })
+  return { calls, requests }
 }
 
-// Each role's tool calls in a report, read from the run's own transcripts: null for a role whose transcripts are gone.
+// Each role's tool calls and requests in a report, read from the run's own transcripts, a call's `at` the index of its
+// request in the role's list: none for a role whose transcripts are gone.
 const transcriptsOf = (r) => {
   const file = sessionFile(r.session)
   const byRole = {}
@@ -186,10 +195,50 @@ const transcriptsOf = (r) => {
   for (const a of r.usage?.agents || []) {
     const own = a.role === 'builder' ? file : path.join(path.dirname(file), r.session, 'subagents', `agent-${a.id}.jsonl`)
     if (!fs.existsSync(own)) continue
-    const calls = a.role === 'builder' ? callsOf(own, a.start, a.end) : callsOf(own, null, null)
-    ;(byRole[a.role] = byRole[a.role] || []).push(...calls)
+    const { calls, requests } = a.role === 'builder' ? callsOf(own, a.start, a.end) : callsOf(own, null, null)
+    const x = (byRole[a.role] = byRole[a.role] || { calls: [], requests: [] })
+    x.calls.push(...calls.map((c) => ({ ...c, at: c.at + x.requests.length })))
+    x.requests.push(...requests)
   }
   return byRole
+}
+
+const readsFacts = (c) => FACT_TOOLS.has(c.name) || (c.command !== null && shellReads(shellKind(c.command), c.command))
+
+// What giving a role its facts from a script would save in one build (the first retro's P2): the requests it would
+// remove, those whose every tool call reads facts, priced by their cache reads and output at the role's prices; less the
+// cache write of the facts added (what those reads returned, which still enters the context, at the cache rate the
+// role's requests were written at). The facts are re-read by later requests either way, so their re-reads are not
+// counted. Null with no price or no transcript.
+const removedOf = (cfg, model, seen) => {
+  const p = priceOf(cfg.prices, model)
+  if (!p || !seen || !seen.requests.length) return null
+  const byRequest = new Map()
+  for (const c of seen.calls) byRequest.set(c.at, [...(byRequest.get(c.at) || []), c])
+  const hour = seen.requests.some((r) => (r.usage?.cache_creation?.ephemeral_1h_input_tokens || 0) > 0)
+  const write = hour ? p.cache_write_1h : p.cache_write_5m
+  const out = { requests: 0, of: seen.requests.length, cache_read: 0, output: 0, facts: 0 }
+  for (const [i, calls] of byRequest) {
+    if (!calls.every(readsFacts)) continue
+    const u = seen.requests[i]?.usage || {}
+    out.requests += 1
+    out.cache_read += u.cache_read_input_tokens || 0
+    out.output += u.output_tokens || 0
+    out.facts += calls.reduce((n, c) => n + c.tokens, 0)
+  }
+  out.read_dollars = (out.cache_read * p.cache_read) / 1e6
+  out.output_dollars = (out.output * p.output) / 1e6
+  out.facts_dollars = (out.facts * write) / 1e6
+  out.dollars = out.read_dollars + out.output_dollars - out.facts_dollars
+  return out
+}
+
+// A build's cache lifetime: the builder's longest wait and its cache writes against the 5-minute rate, as its report
+// recorded them, else measured from its transcript; null with neither.
+const cacheOf = (cfg, r, seen) => {
+  const own = r.usage?.roles?.builder
+  if (own && Number.isFinite(own.longest_wait_seconds) && own.cache_writes) return { longest_wait_seconds: own.longest_wait_seconds, cache_writes: own.cache_writes }
+  return seen?.requests?.length ? cacheLifetime(seen.requests, cfg.prices) : null
 }
 
 // A role's dollars by kind of token at the config's prices; the cache writes are what the role's dollars leave, as
@@ -300,7 +349,8 @@ const ABOUT =
   '`loop.mjs retro record` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.'
 
 export const tallyOf = (root, cfg) => {
-  const all = reports(root, cfg)
+  // The builds: landed epics alone, never a stopped run or a change to the specs alone.
+  const all = reports(root, cfg).filter(landedEpic)
   const last = all.slice(-(cfg.health.last || 20))
   // Health by size against the baseline.
   const health = {}
@@ -338,10 +388,23 @@ export const tallyOf = (root, cfg) => {
   // every read, the shell's included where the run's transcripts are still there.
   const roles = new Map()
   const shell = new Map()
+  const cache = []
   for (const r of last) {
     const seen = transcriptsOf(r)
+    const lifetime = cacheOf(cfg, r, seen.builder)
+    if (lifetime) cache.push({ epic: r.epic, ...lifetime, over: lifetime.longest_wait_seconds > cfg.cache.wait })
     for (const [role, v] of Object.entries(r.usage?.roles || {})) {
-      const x = roles.get(role) || { role, dollars: 0, tokens: 0, turns: 0, tools: {}, builds: 0, reads: { calls: 0, shell: 0, from_transcripts: 0 }, by_kind: Object.fromEntries(KINDS.map((k) => [k, 0])) }
+      const x = roles.get(role) || {
+        role,
+        dollars: 0,
+        tokens: 0,
+        turns: 0,
+        tools: {},
+        builds: 0,
+        reads: { calls: 0, shell: 0, from_transcripts: 0 },
+        removed: { builds: 0, requests: 0, of: 0, cache_read: 0, output: 0, facts: 0, read_dollars: 0, output_dollars: 0, facts_dollars: 0, dollars: 0 },
+        by_kind: Object.fromEntries(KINDS.map((k) => [k, 0])),
+      }
       x.dollars += v.dollars || 0
       x.tokens += Object.values(v.tokens || {}).reduce((a, b) => a + b, 0)
       x.turns += v.requests || 0
@@ -349,7 +412,12 @@ export const tallyOf = (root, cfg) => {
       x.builds += 1
       const kinds = byKindOf(cfg, v)
       if (kinds) for (const k of KINDS) x.by_kind[k] += kinds[k]
-      const calls = seen[role]
+      const calls = seen[role]?.calls
+      const removed = removedOf(cfg, v.model, seen[role])
+      if (removed) {
+        x.removed.builds += 1
+        for (const k of Object.keys(x.removed).filter((k) => k !== 'builds')) x.removed[k] += removed[k]
+      }
       if (calls) {
         const shellReads0 = calls.filter((c) => c.command !== null && shellReads(shellKind(c.command), c.command)).length
         x.reads.shell += shellReads0
@@ -382,7 +450,8 @@ export const tallyOf = (root, cfg) => {
         dollars: round(x.dollars),
         by_kind: Object.fromEntries(KINDS.map((k) => [k, round(x.by_kind[k], 4)])),
         calls,
-        scriptable: { calls: x.reads.calls, share: round(share, 3), dollars: round(x.dollars * share) },
+        // Priced by the requests the move would remove, never by the share of calls times the role's dollars.
+        scriptable: { calls: x.reads.calls, share: round(share, 3), dollars: round(x.removed.dollars, 4) },
       }
     })
     .sort((a, b) => b.dollars - a.dollars)
@@ -390,13 +459,37 @@ export const tallyOf = (root, cfg) => {
     .map((k) => ({ ...k, carried_dollars: round(k.carried_dollars, 4) }))
     .sort((a, b) => b.carried_tokens - a.carried_tokens || b.calls - a.calls)
   const moves = ranked
-    .filter((x) => x.scriptable.dollars > 0)
+    .filter((x) => x.removed.dollars > 0)
+    .sort((a, b) => b.removed.dollars - a.removed.dollars)
     .slice(0, 3)
-    .map((x) => ({
-      role: x.role,
-      what: `give the ${x.role} the facts it reads from a script (the brief's fact sheet, widened) instead of ${x.scriptable.calls} reads and searches`,
-      arithmetic: `${x.scriptable.calls} of ${x.calls} tool calls (${Math.round(x.scriptable.share * 100)}%) read facts, ${x.reads.shell} of them through the shell; ${money(x.dollars)} over ${x.builds} builds, so about ${money(x.scriptable.dollars / x.builds)} a build at that share`,
-    }))
+    .map((x) => {
+      const m = x.removed
+      return {
+        role: x.role,
+        what: `give the ${x.role} the facts it reads from a script (the brief's fact sheet, widened) instead of ${x.scriptable.calls} reads and searches`,
+        dollars: round(m.dollars, 4),
+        per_build: round(m.dollars / m.builds, 4),
+        arithmetic:
+          `${m.requests} of ${m.of} requests only read facts (${x.reads.calls} reads, ${x.reads.shell} through the shell); removing them saves ` +
+          `their ${grouped(m.cache_read)} cache-read tokens (${money(m.read_dollars)}) and ${grouped(m.output)} output tokens (${money(m.output_dollars)}), ` +
+          `less the cache write of the ${grouped(m.facts)} tokens of facts added (${money(m.facts_dollars)}): ${money(m.dollars)} over ${m.builds} ` +
+          `build${m.builds === 1 ? '' : 's'}, about ${money(m.dollars / m.builds)} a build`,
+      }
+    })
+
+  // The cache lifetime the builder needs, measured on every build for the retro to choose from (the first retro's P4):
+  // over the last few builds, how many waited longer than a 5-minute cache lives, and what their cache writes cost
+  // against the 5-minute rate.
+  const recent = cache.slice(-cfg.cache.builds)
+  const waits = {
+    builds: cache,
+    last: recent.length,
+    wait: cfg.cache.wait,
+    over: recent.filter((b) => b.over).length,
+    longest: recent.length ? Math.max(...recent.map((b) => b.longest_wait_seconds)) : null,
+    dollars: round(recent.reduce((n, b) => n + b.cache_writes.dollars, 0), 4),
+    at_5m: round(recent.reduce((n, b) => n + b.cache_writes.at_5m, 0), 4),
+  }
 
   // Each role's model and effort judged on the builds before and after their last change, by the failures it caused.
   // A role's effort is its report's, or for the builder the brief's its report carries; an effort a report does not
@@ -470,7 +563,7 @@ export const tallyOf = (root, cfg) => {
   // When the retro is due: every few landed epics since the last retro, or a threshold newly crossed.
   const retros = readLines(path.join(shared(root), 'retros.jsonl'))
   const lastRetro = retros[retros.length - 1] || { landed: 0, crossed: [] }
-  const landed = all.filter((r) => r.status === 'landed').length
+  const landed = all.length
   const since = landed - (lastRetro.landed || 0)
   const keys = crossed.map((c) => `${c.size} ${c.measure}`)
   const fresh = keys.filter((k) => !(lastRetro.crossed || []).includes(k))
@@ -482,7 +575,7 @@ export const tallyOf = (root, cfg) => {
     every: cfg.retro.every,
     proposals: cfg.proposals,
   }
-  return { runs: last.length, landed, health, crossed, line, roles: ranked, shell: shellKinds, moves, models, trial, specs, proposals: list, states, retro }
+  return { runs: last.length, landed, health, crossed, line, roles: ranked, shell: shellKinds, moves, cache: waits, models, trial, specs, proposals: list, states, retro }
 }
 
 export const tally = async () => {
@@ -502,6 +595,9 @@ export const tally = async () => {
     }),
     ...(t.trial ? [`trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`] : []),
     ...t.moves.map((m) => `move: ${m.what}: ${m.arithmetic}`),
+    t.cache.last
+      ? `cache lifetime over the last ${t.cache.last} build${t.cache.last === 1 ? '' : 's'}: ${t.cache.over} waited over ${t.cache.wait} s (longest ${t.cache.longest} s); builder cache writes ${money(t.cache.dollars)}, ${money(t.cache.at_5m)} at the 5-minute rate`
+      : 'cache lifetime: no build measured yet',
     `proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`,
     `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`,
   ].join('\n')

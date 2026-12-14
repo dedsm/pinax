@@ -178,8 +178,9 @@ export const spentSince = (start) => {
 // base was fetched, HEAD is in the base: where the branch left it is then the base its push's record names,
 // so the change's commits, and its report, are the same after the landing as before it. Pinax has no pull requests:
 // the record is push.json, which `push` writes. A brief written since that record starts the next epic: the landed
-// change is history, and the base is where HEAD is.
-export const base = (root, cfg) => {
+// change is history, and the base is where HEAD is. Given the epic asking, one with no brief of its own yet (its brief
+// being written) is the next epic already: another epic's push record is not its base.
+export const base = (root, cfg, epic = null) => {
   const tip = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
   if (!tip) refuse(`no ${cfg.base} here: fetch it (git fetch origin) before the loop runs`)
   const from = git(['merge-base', 'HEAD', tip], { cwd: root })
@@ -188,7 +189,9 @@ export const base = (root, cfg) => {
   const folders = listDirs(allRecords(root, cfg)).map((d) => path.join(allRecords(root, cfg), d))
   const mtime = (file) => (fs.existsSync(file) ? fs.statSync(file).mtimeMs : -Infinity)
   const lastBrief = Math.max(-Infinity, ...folders.map((d) => mtime(path.join(d, 'brief.json'))))
+  const fresh = epic && !fs.existsSync(path.join(recordsOf(root, cfg, epic), 'brief.json'))
   for (const dir of folders) {
+    if (fresh && path.basename(dir) !== epic) continue
     const file = path.join(dir, 'push.json')
     const pull = readJson(file)
     if (pull && pull.head === at && pull.base && lastBrief <= mtime(file)) return pull.base
@@ -248,6 +251,11 @@ export const allRecords = (root, cfg) => path.join(root, cfg.records)
 // paths that keep a change off that path.
 export const SPEC = 'spec-'
 export const isSpec = (epic) => String(epic).startsWith(SPEC)
+// What a run is: a feat build of an epic, or a change to the specs alone (a retro's proposals, a story edit). A landed
+// epic is a feat run that landed: health, the tally's builds and the retro's rhythm count those alone, never a stopped
+// run or a specs-only one. A report from before the kind was written is known by its epic's name.
+export const runKind = (r) => r.kind || (isSpec(r.epic) ? 'specs' : 'feat')
+export const landedEpic = (r) => r.status === 'landed' && runKind(r) === 'feat'
 export const specChange = (root, cfg) => {
   const mine = commits(root, base(root, cfg))
   if (!mine.length) return null
@@ -610,6 +618,28 @@ export const priceOf = (prices, model) => {
   if (models[model]) return models[model]
   const key = Object.keys(models).find((k) => String(model).startsWith(`${k}-`) && /^\d{8}$/.test(String(model).slice(k.length + 1)))
   return key ? models[key] : null
+}
+
+// What a role's cache lifetime cost, from its requests ({at, model, usage}, in order): the longest wait between two
+// requests (seconds), which a 5-minute cache would not have outlived, and its cache writes as billed (each token at its
+// own cache's rate) against all of them at the 5-minute rate. A request of a model with no price adds tokens alone.
+export const cacheLifetime = (requests, prices) => {
+  const times = requests.map((r) => r.at).filter(Number.isFinite)
+  let wait = 0
+  for (let i = 1; i < times.length; i++) wait = Math.max(wait, times[i] - times[i - 1])
+  const out = { tokens: 0, dollars: 0, at_5m: 0 }
+  for (const r of requests) {
+    const u = r.usage || {}
+    const tokens = u.cache_creation_input_tokens || 0
+    const hour = Math.min(tokens, u.cache_creation?.ephemeral_1h_input_tokens || 0)
+    out.tokens += tokens
+    const p = priceOf(prices, r.model)
+    if (!p) continue
+    out.dollars += ((tokens - hour) * p.cache_write_5m + hour * p.cache_write_1h) / 1e6
+    out.at_5m += (tokens * p.cache_write_5m) / 1e6
+  }
+  const round = (n) => Math.round(n * 1e4) / 1e4
+  return { longest_wait_seconds: Math.round(wait / 1000), cache_writes: { tokens: out.tokens, dollars: round(out.dollars), at_5m: round(out.at_5m) } }
 }
 
 // Claude Code's records of this checkout: its project directory under $CLAUDE_CONFIG_DIR/projects (by default

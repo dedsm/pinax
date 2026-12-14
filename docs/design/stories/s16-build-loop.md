@@ -40,7 +40,7 @@ and counted in `health`. It needs no other epic's code; it is built right after 
 (`/pinax:feat S16 E48`), since `scripts/dev story next` takes the first ready epic in story order.
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

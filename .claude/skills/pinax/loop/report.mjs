@@ -4,8 +4,9 @@
 // names) and each agent it started (<session>/subagents/agent-<id>.jsonl and its meta), and the epic's own records
 // (its events, gates, red and review records). It writes <records>/<epic>/report.json and prints one line, last.
 //
-// The session counts from the end of the last report it wrote for another epic (or its start) to now; an agent counts
-// when it started in that span. A request counts once, though a transcript writes one line per content block: by its
+// The session counts from the end of the last report it wrote for another epic (or its start) to now, and a change to
+// the specs alone from its first commit at the earliest; an agent counts when it started in that span. The report says
+// which a run is: a feat build or a specs-only change (`kind`, and the line's first word). A request counts once, though a transcript writes one line per content block: by its
 // message's id. Dollars are each request's tokens at its model's prices (the config's, dated); a model with no price
 // has tokens and no dollars, and is named. A request Claude Code made up itself (model <synthetic>) counts not.
 import fs from 'node:fs'
@@ -14,11 +15,14 @@ import { reviewRecords, state } from './brief.mjs'
 import {
   allRecords,
   base,
+  cacheLifetime,
   commits,
   config,
   currentEpic,
   estimateOf,
+  git,
   head,
+  isSpec,
   listDirs,
   loopInfo,
   now,
@@ -30,6 +34,7 @@ import {
   recordsOf,
   riskNow,
   sessionId,
+  specChange,
   top,
   writeJson,
 } from './lib.mjs'
@@ -118,7 +123,12 @@ export const report = async (args) => {
   const said = readJson(path.join(dir, 'brief.json'), {})
   const events = readLines(path.join(dir, 'events.jsonl'))
   const others = everyEvent(root, cfg).filter((e) => e.epic !== epic && e.step === 'report' && e.session === session)
-  const since = others.length ? Math.max(...others.map((e) => ms(e.end))) : NaN
+  // A change to the specs alone is what it is, never a feat build, and its work began with its first commit: the
+  // session's work before it (a retro, an earlier task) is not the change's.
+  const kind = isSpec(epic) ? 'specs' : 'feat'
+  const change = kind === 'specs' ? specChange(root, cfg) : null
+  const began = change && change.id === epic ? ms(git(['log', '-1', '--format=%aI', change.commits[0].sha], { cwd: root })) : NaN
+  const since = Math.max(others.length ? Math.max(...others.map((e) => ms(e.end))) : -Infinity, Number.isFinite(began) ? began : -Infinity)
 
   const project = projectDir(root)
   const unpriced = new Set()
@@ -165,6 +175,9 @@ export const report = async (args) => {
   }
   if (roles.builder) {
     roles.builder.failures = failures
+    // How long the builder waited between two requests at most, and its cache writes as billed against the 5-minute
+    // rate: what the retro chooses the cache lifetime from (the first retro's P4).
+    Object.assign(roles.builder, cacheLifetime(builder.list, cfg.prices))
     // A transcript that names no effort: the one the brief set the builder.
     roles.builder.effort = roles.builder.effort || said.models?.builder?.effort || null
   }
@@ -225,11 +238,12 @@ export const report = async (args) => {
     : null
   const agents = entries.filter((e) => e.role !== 'builder').length
   const line =
-    `feat ${epic} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min, ` +
+    `${kind} ${epic} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min, ` +
     `${agents} agents, ${usage.full_checks} full checks, ${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
     `${usage.unpriced.length ? `; no price for ${usage.unpriced.join(', ')}` : ''}${missing ? `; ${missing}` : ''}`
   const out = {
     epic,
+    kind,
     story: said.story || null,
     status,
     head: tip,
@@ -257,5 +271,5 @@ export const report = async (args) => {
     line,
   }
   writeJson(path.join(dir, 'report.json'), out)
-  return { data: out, text: line, epic, fields: { status } }
+  return { data: out, text: line, epic, fields: { status, kind } }
 }

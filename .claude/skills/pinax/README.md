@@ -56,6 +56,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   `criteria`: the pattern of the epic ids a criterion opens with; `done`: the reason the reader gives for a done epic;
   `estimates`: false, the stories state none).
 - `measure`, `sizes`: what the size counts and each size's line cap; `specs`: the done check's word cap.
+- `published`: the glossary's path and the path table of the published language (commands and flags, exit and refusal
+  codes, store files, contracts, the hook protocol, the test seam): an epic whose Files hit a row and leave out the
+  glossary gets a gap in its brief (AGENTS.md rule 7).
 - `risk`, `deletions`: the path table that sets the risk (no model rates it); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
@@ -63,7 +66,20 @@ Everything that is Pinax's own is in `loop/config.json`:
   dated;
   `health`: the baseline per size (Proofhouse's, provisional until Pinax's own five runs of a size set it), the
   threshold and the retro's rhythm (`retro`).
+- `cache`: the cache-lifetime measure: over how many recent builds the tally sums it (`builds`), and the wait in
+  seconds a 5-minute cache would not outlive (`wait`).
 - `ci`: how many runs a push makes, how long to wait for them to appear and to end.
+
+## What the report and the tally measure
+
+A run's report says what the run is (`kind`: `feat` for an epic's build, `specs` for a change to the specs alone, the
+line's first word too); a specs-only run counts the session's work from its first commit on, never the retro or the
+task before it. For the builder it records the longest wait between two requests and its cache writes as billed
+against the 5-minute rate. The tally, `health` and the retro's rhythm count landed epics alone, never a stopped run or
+a specs-only one. The tally prices a move that would give a role its facts from a script by the requests it would
+remove (those whose every tool call reads facts: their cache reads and output at the role's prices, less the cache
+write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
+cache lifetime from.
 
 ## Tests
 
