@@ -243,19 +243,22 @@ export const ci = async () => {
   const bound = cfg.ci.timeout || 240
   const deadline = started + bound * 1000
   const poll = cfg.ci.poll || 15
+  // The most one `gh run list` may take: the waits leave it room, so the step returns within its bound, gh included.
+  const call = 30
   const gh = (args, timeout) => {
     const done = run(['gh', ...args], { cwd: root, timeout })
     if (done.status === null || done.status === 126 || done.status === 127) fault(`gh ${args[0]} ${args[1]} could not run: ${(done.error || done.stderr).trim()}`)
     return done
   }
   const list = () => {
-    const done = gh(['run', 'list', '--commit', tip, '--json', 'databaseId,name,status,conclusion,url', '--limit', '50'], 60000)
+    const done = gh(['run', 'list', '--commit', tip, '--json', 'databaseId,name,status,conclusion,url', '--limit', '50'], call * 1000)
     if (done.status !== 0) fault(`gh run list failed: ${done.stderr.trim()}`)
     return JSON.parse(done.stdout || '[]')
   }
-  // Waits a poll's length, never past the bound: whether there is time left to look again.
+  // Waits a poll's length, never so long that the look after it could pass the bound: whether there is time to look
+  // again.
   const wait = (until) => {
-    const left = (Math.min(until, deadline) - Date.now()) / 1000
+    const left = (Math.min(until, deadline - call * 1000) - Date.now()) / 1000
     if (left <= 0) return false
     run(['sleep', String(Math.min(poll, left))])
     return true
