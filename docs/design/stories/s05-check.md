@@ -6,9 +6,10 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E09) `pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), parent cycles, link lint, PERSONAL.md rules. FindingSource composition. FieldRule hook. Added-lines filter parameter (fed by E16).
-- **AC2** `test`: (E10) in `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings, skew and stamp-drop errors, the version note. `pinax version --stamp` (a writer).
-- **AC3** `test`: (E11, E43) `pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. `pinax q` with every filter except --stale (E19), and `--json`.
+- **AC1** `test`: (E09) `pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules. FindingSource composition. FieldRule hook.
+- **AC2** `test`: (E10) in `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings, parent cycles.
+- **AC3** `test`: (E53) in `check`: skew and stamp-drop errors, the version note. `pinax version --stamp` (a writer).
+- **AC4** `test`: (E11, E43) `pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. `pinax q` with every filter except --stale (E19), and `--json`.
 
 ## Reference
 
@@ -18,13 +19,13 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ### E09: Page validation and check (working tree)
 
-`pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), parent cycles, link lint, PERSONAL.md rules. FindingSource composition. FieldRule hook. Added-lines filter parameter (fed by E16).
+`pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules. FindingSource composition. FieldRule hook.
 
-Ports (brain.py lines): 2487–2724, 3109–3342 (working-tree path).
+Parent cycles arrive with the horizon rules that walk the same parents (E10). Judging added lines only arrives with the staged tree that has them (E16), not as a parameter ahead of it.
+
+Ports (brain.py lines): 2445–2486 (field values), 2487–2724, 3109–3342 (working-tree path).
 
 Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tree cases), test_fast_config (check of config), check cases of test_slow_config.
-
-Fallback split: move field near-miss, with/subject person refs, PERSONAL.md and the FieldRule hook (field_findings.rs, personal.rs, rules.rs, tests/tests/fields.rs) into their own epic (edge, about 1,330 lines).
 
 - **Size**: M
 - **Status**: open
@@ -54,37 +55,64 @@ Fallback split: move field near-miss, with/subject person refs, PERSONAL.md and 
     - `tests/tests/check.rs`
     - `tests/tests/fields.rs`
 
-### E10: Page rules II, version skew, version --stamp
+### E10: Page state in check: state lint, milestones, horizon and parent cycles
 
-in `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings, skew and stamp-drop errors, the version note. `pinax version --stamp` (a writer). Lifecycle's skew and stamp-drop verdicts carry their own message, severity and remedy (lifecycle owns those rules); lifecycle does not read kernel::finding, so the root only wraps each verdict as a finding, with no logic of its own.
+In `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings (a goal's horizon against the goal it sits under), and parent cycles. The gate runs pages' state lint.
 
-Ports (brain.py lines): 1946–2162, 6735–6892, 3345–3436.
+The reference graph (a page's parent, its ancestors and descendants) arrives here, with the first rules that walk it.
 
-Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_dates (milestones), test_slow_gate_clock (skew parts).
+Version skew, the stamp-drop error, the version note and `pinax version --stamp` are E53: Lifecycle's rules and a writer of their own, apart from the Pages and Links rules here.
 
-Fallback split: state lint (+gate) apart from milestones, horizon, skew and --stamp (edge, about 1,270 lines).
+Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent cycles), 6735–6892.
+
+Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_dates (milestones), test_fast_fields (ancestors and parent cycles).
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: E09
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/state_lint.rs && scripts/dev test tests/tests/milestones.rs && scripts/dev test tests/tests/horizon.rs && scripts/dev test tests/tests/skew.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/state_lint.rs && scripts/dev test tests/tests/milestones.rs && scripts/dev test tests/tests/horizon.rs && scripts/dev test tests/tests/parent_cycles.rs && scripts/dev check`
 - **Files**:
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/statelint.rs`
     - `crates/pinax-pages/src/milestones.rs`
     - `crates/pinax-pages/src/horizon.rs`
+    - `crates/pinax-links/src/lib.rs`
+    - `crates/pinax-links/src/graph.rs` — parent, ancestors, descendants, parent cycles
     - `crates/pinax-gate/src/worktree.rs` — gate runs pages' state lint (gate reads pages statelint)
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/check.rs` — state lint, milestone, horizon and parent-cycle sources in check
+    - `tests/tests/state_lint.rs`
+    - `tests/tests/milestones.rs`
+    - `tests/tests/horizon.rs`
+    - `tests/tests/parent_cycles.rs`
+
+### E53: Version skew in check, and version --stamp
+
+Two outcomes, bundled for the store's stamp they share; the reviewers judge each, and a revert takes both:
+
+- In `check`: skew and stamp-drop errors (a store newer than the binary; a change that would leave a stamped store with no stamp it can read), and the version note (a store behind or unstamped gets a note, never an error).
+- `pinax version --stamp` (a writer) stamps `.pinax-version` with the format the binary writes.
+
+Lifecycle's skew and stamp-drop verdicts carry their own message, severity and remedy (lifecycle owns those rules); lifecycle does not read kernel::finding, so the root only wraps each verdict as a finding, with no logic of its own.
+
+Ports (brain.py lines): 3345–3436.
+
+Brain tests to cover: test_slow_gate_clock (skew parts).
+
+- **Size**: S
+- **Status**: open
+- **Depends on**: E09
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/skew.rs && scripts/dev check`
+- **Files**:
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/skew.rs`
     - `crates/pinax-lifecycle/src/stamp.rs`
     - `crates/pinax-cli/src/args.rs` — `version --stamp` (class: writer)
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/version.rs`
-    - `crates/pinax-cli/src/cmd/check.rs` — state lint, milestone, horizon and skew sources in check
-    - `tests/tests/state_lint.rs`
-    - `tests/tests/milestones.rs`
-    - `tests/tests/horizon.rs`
+    - `crates/pinax-cli/src/cmd/check.rs` — the skew source in check
     - `tests/tests/skew.rs`
 
 ### E11: Links II: reindex [--check]

@@ -19,7 +19,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax config --check` validates pinax.toml: unknown keys with a did-you-mean (close-match cutoff 0.6), type/enum/range errors, cross-key errors, TOML syntax errors with normalised line:column, typed exit status. kernel::difflib over `similar` (ratio, get_close_matches; D-003), cutoff 0.6. TOML syntax-error positions come from the `toml` crate's error span, not a hand-written parser.
 
-Not in E04: brain's refusal of a `schema.extra_fields` item that is already a built-in field (`"title" is already a built-in field`, test_fast_config's `extra_fields` cases). The built-in fields are the Pages context's field registry, which Configuration does not read; E07 builds that registry and adds the refusal.
+Not in E04: brain's refusal of a `schema.extra_fields` item that is already a built-in field (`"title" is already a built-in field`, test_fast_config's `extra_fields` cases). The built-in fields are the Pages context's field registry, which Configuration does not read; E41 builds that registry and adds the refusal.
 
 Ports (brain.py lines): 662–1035.
 

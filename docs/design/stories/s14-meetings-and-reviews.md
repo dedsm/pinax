@@ -6,10 +6,11 @@ Series and meetings with carried topics, evidence lines and performance reviews,
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E31) derived neutral ids. Sensitive set. `new resource --series --with P [--cadence --grace-days --dstask-tag]`. `mv --neutral` with the N2 split. v20/N1/N2 findings in check. meetings.md generated file. ContextOff when switched off.
-- **AC2** `test`: (E32, E47) `pinax meet REF [--date --topic --prep --list --series --json]`: topics (carried/struck/ticked; id date#sha1[:6]), series state, meeting bodies. pinax.series/1, prep/1, meetings/1. Meeting items and the `meetings` token in day/health through DatedSource/TokenSource.
-- **AC3** `test`: (E33) `new resource --evidence [--subject P]`. `pinax evidence WORDS [--page --from --date]`. `evidence --list --json` (pinax.evidence/1). Evidence line format and prepend-only successors in check.
-- **AC4** `test`: (E34) `new resource --perf-review --due D [--subject P]`. `pinax perf [REF] [--write --json --list --new]` (pinax.perf/1, pinax.reviews/1). Review cycles (reviews.cycle/anchor, review_cycle/review_anchor). The review_missing token. The Prepare section in day.
+- **AC1** `test`: (E31) derived neutral ids. Sensitive set. `new resource --series --with P [--cadence --grace-days --dstask-tag]`. `mv --neutral` with the N2 split. v20/N1/N2 findings in check. ContextOff when switched off.
+- **AC2** `test`: (E32) `pinax meet REF [--date --topic --prep --list --series]`: topics (carried/struck/ticked; id date#sha1[:6]), series state, meeting bodies. meetings.md generated file: one line per series with its cadence, last and next meeting.
+- **AC3** `test`: (E47) `meet --json`: pinax.series/1, prep/1, meetings/1. Meeting items and the `meetings` token in day/health through DatedSource/TokenSource.
+- **AC4** `test`: (E33) `new resource --evidence [--subject P]`. `pinax evidence WORDS [--page --from --date]`. `evidence --list --json` (pinax.evidence/1). Evidence line format and prepend-only successors in check.
+- **AC5** `test`: (E34) `new resource --perf-review --due D [--subject P]`. `pinax perf [REF] [--write --json --list --new]` (pinax.perf/1, pinax.reviews/1). Review cycles (reviews.cycle/anchor, review_cycle/review_anchor). The review_missing token. The Prepare section in day.
 
 ## Reference
 
@@ -17,17 +18,17 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ## Epics
 
-### E31: Meetings I: neutral ids, series shape, new --series, mv --neutral, N1/N2, meetings.md
+### E31: Meetings I: neutral ids, series shape, new --series, mv --neutral, N1/N2
 
-derived neutral ids. Sensitive set. `new resource --series --with P [--cadence --grace-days --dstask-tag]`. `mv --neutral` with the N2 split. v20/N1/N2 findings in check. meetings.md generated file. ContextOff when switched off.
+derived neutral ids. Sensitive set. `new resource --series --with P [--cadence --grace-days --dstask-tag]`. `mv --neutral` with the N2 split. v20/N1/N2 findings in check. ContextOff when switched off.
+
+meetings.md lists each series' last and next meeting, which the series state gives; it arrives with that state (E32).
 
 Neutral ids use the `sha2` crate and `data-encoding` for base32 (D-003).
 
-Ports (brain.py lines): 5213–5331, 6043–6133, 3732–3770, neutral parts of 4946–5192, series branch of 4206–4367.
+Ports (brain.py lines): 5213–5331, 6043–6133, neutral parts of 4946–5192, series branch of 4206–4367.
 
 Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series (mv --neutral, N2 commits).
-
-Edge: about 1,180 lines.
 
 - **Size**: M
 - **Status**: open
@@ -44,7 +45,6 @@ Edge: about 1,180 lines.
     - `crates/pinax-meetings/src/sensitive.rs`
     - `crates/pinax-meetings/src/series.rs`
     - `crates/pinax-meetings/src/rules.rs`
-    - `crates/pinax-meetings/src/generated.rs`
     - `crates/pinax-meetings/src/relocate.rs`
     - `crates/pinax-cli/Cargo.toml` — pinax-meetings
     - `crates/pinax-cli/src/args.rs` — `new --series --with --cadence --grace-days --dstask-tag`, `mv --neutral`
@@ -55,35 +55,48 @@ Edge: about 1,180 lines.
     - `tests/tests/series_shape.rs`
     - `tests/tests/neutral.rs`
 
-### E32: Meetings II: topics, series state, meet
+### E32: Meetings II: topics, series state, meet, meetings.md
 
-`pinax meet REF [--date --topic --prep --list --series]`: topics (carried/struck/ticked; id date#sha1[:6]), series state, meeting bodies, text output. Topic ids use the `sha1` crate (D-003).
+Two outcomes, bundled for the series state they both show; the reviewers judge each, and a revert takes both:
 
-Ports (brain.py lines): 5332–5814.
+- `pinax meet REF [--date --topic --prep --list --series]`: topics (carried/struck/ticked; id date#sha1[:6]), series state, meeting bodies, text output. Topic ids use the `sha1` crate (D-003).
+- `pinax reindex` keeps `mocs/meetings.md`: one line per series (its title through an alias, who it is with, the cadence, the last and the next meeting), through the GeneratedFile provider point E11 opened. It depends on the pages alone, never on the date, and a planned meeting makes it stale. It arrives with the series state it shows.
 
-Brain tests to cover: test_fast_series (meet), test_slow_series (meet).
+A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end): the first date pinax adds to, so kernel date arithmetic moves onto jiff::civil (no clock) here: a refactor this epic needs, which changes neither the date grammar nor the PINAX_NOW handling E01 pinned.
+
+Ports (brain.py lines): 5332–5814, 3732–3770, 624–645 (cadence arithmetic).
+
+Brain tests to cover: test_fast_series (meet, meetings.md), test_slow_series (meet, meetings.md in a commit), test_fast_dates (cadence arithmetic).
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: E31, E27
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev test tests/tests/meetings_md.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
+    - `crates/pinax-kernel/Cargo.toml` — jiff
+    - `crates/pinax-kernel/src/date.rs` — cadence arithmetic on jiff::civil
+    - `crates/pinax-kernel/tests/date.rs` — cadence cases
     - `crates/pinax-meetings/Cargo.toml` — sha1
     - `crates/pinax-meetings/src/lib.rs`
     - `crates/pinax-meetings/src/topics.rs`
     - `crates/pinax-meetings/src/state.rs`
     - `crates/pinax-meetings/src/meet.rs`
+    - `crates/pinax-meetings/src/generated.rs` — meetings.md
     - `crates/pinax-cli/src/args.rs` — `meet`
-    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/root.rs` — the GeneratedFile registration
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/meet.rs`
     - `tests/tests/meet.rs`
+    - `tests/tests/meetings_md.rs`
 
-### E47: Meetings III: series/prep/meetings contracts, meeting items, the meetings token
+### E47: Meetings III: series/prep/meetings contracts, and meetings in the day and health
 
-`meet --json`: pinax.series/1, prep/1, meetings/1. Meeting items and the `meetings` token in day/health through DatedSource/TokenSource.
+Two outcomes, bundled for the meetings view they both render; the reviewers judge each, and a revert takes both:
+
+- `meet --json`: pinax.series/1, prep/1, meetings/1.
+- Meeting items and the `meetings` token in day/health through DatedSource/TokenSource.
 
 Ports (brain.py lines): 8298–8332, 10734–10794.
 
@@ -110,7 +123,7 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
     - `crates/pinax-cli/src/cmd/meet.rs`
     - `tests/tests/meet_contracts.rs`
 
-### E33: Meetings III: evidence
+### E33: Meetings IV: evidence
 
 `new resource --evidence [--subject P]`. `pinax evidence WORDS [--page --from --date]`. `evidence --list --json` (pinax.evidence/1). Evidence line format and prepend-only successors in check.
 
@@ -119,8 +132,6 @@ Ports (brain.py lines): 5830–6042, 6213–6306, 10795–10867.
 Brain tests to cover: test_fast_reviews (evidence), test_fast_contracts (evidence golden), test_fast_fields (evidence fields).
 
 Also: fixtures: tests/fixtures/golden/evidence
-
-Edge: about 1,170 lines.
 
 - **Size**: M
 - **Status**: open
@@ -142,7 +153,7 @@ Edge: about 1,170 lines.
     - `crates/pinax-cli/src/cmd/new.rs`
     - `tests/tests/evidence.rs`
 
-### E34: Meetings IV: perf reviews and cycles
+### E34: Meetings V: perf reviews and cycles
 
 `new resource --perf-review --due D [--subject P]`. `pinax perf [REF] [--write --json --list --new]` (pinax.perf/1, pinax.reviews/1). Review cycles (reviews.cycle/anchor, review_cycle/review_anchor). The review_missing token. The Prepare section in day.
 
@@ -151,8 +162,6 @@ Ports (brain.py lines): 6134–6212, 6307–6552, 8333–8359, 10868–10960.
 Brain tests to cover: test_fast_reviews, test_fast_contracts (perf/reviews goldens).
 
 Also: fixtures: tests/fixtures/golden/{perf,reviews}
-
-Fallback split: cycles, reviews/1, review_missing and Prepare (cycles.rs, prepare.rs, tests/tests/reviews.rs) into their own epic (edge, about 1,380 lines).
 
 - **Size**: M
 - **Status**: open

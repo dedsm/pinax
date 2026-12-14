@@ -19,11 +19,11 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax new KIND SLUG` with --title --status --attention --summary --next --due --horizon --parent --tags --person --org --event --digest-of. Slug whitelist, event date prefix from the clock, store-unique stems, body skeletons, typed WriteSet with plan output, ShapeCreator hook (shape flags arrive in E31/E33/E34).
 
+The Slug newtype arrives here, with the first command that takes a new slug.
+
 Ports (brain.py lines): 3905–4467 (minus shape branches).
 
 Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), test_fast_dates (event prefix), test_fast_horizon (new goal), new cases in test_slow_encryption.
-
-Edge: about 1,260 lines.
 
 - **Size**: M
 - **Status**: open
@@ -32,6 +32,7 @@ Edge: about 1,260 lines.
 - **Done when**: `scripts/dev test tests/tests/new.rs && scripts/dev check`
 - **Files**:
     - `crates/pinax-pages/src/lib.rs`
+    - `crates/pinax-pages/src/slug.rs`
     - `crates/pinax-pages/src/plan.rs`
     - `crates/pinax-pages/src/coerce.rs`
     - `crates/pinax-pages/src/skeleton.rs`
@@ -70,4 +71,3 @@ Brain tests to cover: test_fast_fields (set/unset/tag), test_fast_plan (set/unse
     - `crates/pinax-cli/src/cmd/tag.rs`
     - `tests/tests/set.rs`
     - `tests/tests/tag.rs`
-

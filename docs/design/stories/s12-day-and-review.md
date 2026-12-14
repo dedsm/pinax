@@ -6,11 +6,12 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E25) task reading (`dstask show-open --`, dstask found by PINAX_DSTASK > baked path > PATH, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled). Task dates in their own offset. Person tags. Owed/waiting classification. Task context. `mv` retag hints. `capture --item`. Support: dstask stub.
-- **AC2** `test`: (E26, E45) dated items (pages, milestones, tasks), owed/waiting with alert thresholds, quiet with resolved thresholds, limits and balance, pick and reasons, flags, workload tokens. The pinax.day/1 document with `actions: []`. Store tokens come in E27.
-- **AC3** `test`: (E27) store tokens (encryption, version_drift, hooks, config, inbox, log_quiet, log_size, undigested, digest_drift, unreadable, links, now_rot, behind/ahead, dstask, clock, locked). Locked/empty documents. `pinax day [--full] [--no-dstask]` text from the same view. `pinax health [--stale --no-fetch --json --class --hook --notify]` (pinax.health/1; exit 0/1/2). Day and health goldens.
-- **AC4** `test`: (E28) `pinax review [--stale N] [--log N] [--json]` and `review --since N` (the weekly cut). Text and JSON come from one ReviewView.
-- **AC5** `test`: (E29) `pinax notify [--claim] [--status]`: slots from notify.days/at, local time across DST changes, ledger XDG_STATE_HOME/pinax/notify.json under flock, repeat always|change with `new:` markers, token ids sha256(key\0count)[:16]. Exit 0 due / 3 not due / 1 error.
+- **AC1** `test`: (E25) task reading (`dstask show-open --`, dstask found by PINAX_DSTASK > baked path > PATH, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled). `mv` retag hints. `capture --item`. Support: dstask stub.
+- **AC2** `test`: (E45) `pinax day [--json] [--full] [--no-dstask]`: dated items (pages, milestones), quiet with resolved thresholds, limits and balance, pick and reasons, flags, workload tokens. The pinax.day/1 document with `actions: []`, and the text from the same view. Store tokens come in E27, tasks' sections in E52.
+- **AC3** `test`: (E52) in the day: task dates in their own offset, person tags, owed/waiting with alert thresholds, task items among the dated items, task context.
+- **AC4** `test`: (E27) store tokens (encryption, version_drift, hooks, config, inbox, log_quiet, log_size, undigested, digest_drift, unreadable, links, now_rot, behind/ahead, dstask, clock, locked). Locked/empty documents. `pinax health [--stale --no-fetch --json --class --hook --notify]` (pinax.health/1; exit 0/1/2). Day and health goldens.
+- **AC5** `test`: (E28) `pinax review [--stale N] [--log N] [--json]` and `review --since N` (the weekly cut). Text and JSON come from one ReviewView.
+- **AC6** `test`: (E29) `pinax notify [--claim] [--status]`: slots from notify.days/at, local time across DST changes, ledger XDG_STATE_HOME/pinax/notify.json under flock, repeat always|change with `new:` markers, token ids sha256(key\0count)[:16]. Exit 0 due / 3 not due / 1 error.
 
 ## Reference
 
@@ -18,13 +19,20 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ## Epics
 
-### E25: Promises: dstask
+### E25: dstask: mv retag hints and capture --item
 
-task reading (`dstask show-open --`, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled). Task dates in their own offset. Person tags. Owed/waiting classification. Task context. `mv` retag hints. `capture --item`. Support: dstask stub.
+Two outcomes, bundled for the dstask read they share; the reviewers judge each, and a revert takes both:
 
-Ports (brain.py lines): 6600–6684, 8384–8418, 14774–14829, 5193–5212.
+- `pinax mv` of a person or series page with no `dstask_tag` prints, for each open task tagged with its old stem, the `dstask <id> modify -<old> +<new>` line that retags it, and says so when dstask cannot be read (through the RelocationHook E14 left for it).
+- `pinax capture --item dstask:<uuid>` records the item, and a capture given no --about is about the page its task's project names, when one page carries that name.
 
-Brain tests to cover: test_fast_dstask, mv-hint cases of test_fast_series.
+The task read arrives with them: `dstask show-open --`, dstask found by PINAX_DSTASK > baked path > PATH, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled. Support: dstask stub.
+
+What the day makes of the tasks (task dates in their own offset, person tags, owed/waiting classification, task context) is E52: nothing shows it before the day does, and the day's own epic holds two contexts already.
+
+Ports (brain.py lines): 6600–6649, 5193–5212, 14829–14842 (a capture item's project page).
+
+Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of test_fast_series, capture --item cases of test_slow_capture, the dstask-context case of test_slow_day (`show-open --`).
 
 - **Size**: M
 - **Status**: open
@@ -39,8 +47,6 @@ Brain tests to cover: test_fast_dstask, mv-hint cases of test_fast_series.
     - `crates/pinax-promises/src/ports.rs`
     - `crates/pinax-promises/src/task.rs`
     - `crates/pinax-promises/src/read.rs`
-    - `crates/pinax-promises/src/people.rs`
-    - `crates/pinax-promises/src/context.rs`
     - `crates/pinax-promises/src/retag.rs`
     - `crates/pinax-dstask/Cargo.toml`
     - `crates/pinax-dstask/src/lib.rs`
@@ -55,75 +61,89 @@ Brain tests to cover: test_fast_dstask, mv-hint cases of test_fast_series.
     - `tests/src/dstask.rs`
     - `tests/tests/dstask.rs`
 
-### E26: Attention I: quiet, limits, items, pick, tokens
+### E45: day: the workload briefing, as text and as pinax.day/1
 
-dated items, owed/waiting with alert thresholds, quiet with resolved thresholds, limits and balance, pick and reasons, flags, the token table, workload tokens, as pure functions. The seam is pinax-attention's API with in-memory inputs.
+`pinax day [--json] [--full] [--no-dstask]`: the workload briefing from pages, milestones and the task read's state: dated items with their due states, quiet pages with their resolved thresholds, limits and balance, the pick and its reasons, flags, the token table and the workload tokens, in brain's order (notes §1.8). `--json` is the pinax.day/1 document with `actions: []`; the text renders the same view. Store tokens come in E27; what the tasks owe and are owed comes in E52.
 
-Ports (brain.py lines): 7927–8003, 8155–8297, 8360–8484, 8514–8526.
+Attention's quiet, limits, pick and token rules are pure functions over values (AGENTS.md rule 2); the attention crate's own tests cover pick and limits with in-memory inputs, written with the code, and the black-box tests show them through `pinax day`.
 
-Brain tests to cover: test_fast_day (sections, pick, limits).
+Ports (brain.py lines): 7927–8003, 8155–8297, 8360–8383, 8419–8484, 8514–8526, 8617–8921 (workload parts), 9583–9612, 9965–10113 (the day document and its text).
+
+Brain tests to cover: test_fast_day (sections, pick, limits, the text), test_fast_contracts (day schema), test_slow_day (workload parts), the source-state cases of test_fast_dstask that read the day.
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E25, E21, E20, E10
+- **Depends on**: E25, E21, E20, E10, E51
 - **Open decisions**: none
-- **Done when**: `scripts/dev test crates/pinax-attention/tests/pick.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/day_state.rs && scripts/dev test tests/tests/day.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-attention/Cargo.toml`
     - `crates/pinax-attention/clippy.toml`
     - `crates/pinax-attention/src/lib.rs`
+    - `crates/pinax-attention/src/ports.rs`
     - `crates/pinax-attention/src/quiet.rs`
     - `crates/pinax-attention/src/limits.rs`
     - `crates/pinax-attention/src/item.rs`
     - `crates/pinax-attention/src/pick.rs`
     - `crates/pinax-attention/src/token.rs`
-    - `crates/pinax-attention/tests/pick.rs`
-
-### E45: Attention II: the briefing, pinax.day/1, day --json
-
-The workload briefing over E26's functions, read from pages, milestones and tasks through attention's ports. The pinax.day/1 document with `actions: []`; `pinax day --json`. Store tokens come in E27.
-
-Ports (brain.py lines): 8617–8921 (workload parts), 9583–9612, 9965–9974.
-
-Brain tests to cover: test_fast_contracts (day schema), test_slow_day (workload parts).
-
-- **Size**: M
-- **Status**: open
-- **Depends on**: E26
-- **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/day_state.rs && scripts/dev check`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-attention/src/lib.rs`
-    - `crates/pinax-attention/src/ports.rs`
     - `crates/pinax-attention/src/briefing.rs`
+    - `crates/pinax-attention/tests/pick.rs` — pick and limits over in-memory inputs
     - `crates/pinax-views/Cargo.toml` — pinax-attention
     - `crates/pinax-views/src/lib.rs`
     - `crates/pinax-views/src/contract.rs` — pinax.day/1
     - `crates/pinax-views/src/day.rs`
+    - `crates/pinax-views/src/day_text.rs`
     - `crates/pinax-cli/Cargo.toml` — pinax-attention
-    - `crates/pinax-cli/src/args.rs` — `day [--json]`
+    - `crates/pinax-cli/src/args.rs` — `day [--json] [--full] [--no-dstask]`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/day.rs`
     - `tests/tests/day_state.rs`
+    - `tests/tests/day.rs`
 
-### E27: Attention II: store tokens, hygiene, day text, health
+### E52: Tasks in the day: owed, waiting, their people and their context
 
-store tokens (encryption, version_drift, hooks, config, inbox, log_quiet, log_size, undigested, digest_drift, unreadable, links, now_rot, behind/ahead, dstask, clock, locked). Locked/empty documents. `pinax day [--full] [--no-dstask]` text from the same view. `pinax health [--stale --no-fetch --json --class --hook --notify]` (pinax.health/1; exit 0/1/2). Day and health goldens.
+In `pinax day [--json]`: the tasks I owe (`tasks.owed_tag`) and those owed to me (`tasks.waiting_tag`), only open ones, keyed by uuid and showing dstask's id, each with its people (a person page's `dstask_tag`, else its filename stem; a series' tag stands for the people it is `with`), its dates in their own offset, and its context (the page its dstask `project:` names when one page carries that name, the pages that mention it with their dates and the mentioning line, its creation date). An owed task alerts past the smallest non-zero `owed_alert_days` among its people (a person without one takes the store's), else the store's. Tasks with due dates join the dated items.
 
-Ports (brain.py lines): 6566–6575, 6893–6992, 8527–8616, 9512–9711, 9977–10113.
+Nothing shows these before the day does, so they arrive after it, as a thinner outcome of their own: Promises' logic and Attention's.
 
-Brain tests to cover: test_fast_day, test_fast_contracts (day/health goldens), test_slow_day, health parts of test_fast_config / test_fast_gate / test_fast_horizon / test_slow_config / test_slow_encryption.
+Ports (brain.py lines): 6650–6672 (task dates), 8384–8418 (person tags, the owed threshold, task age), 14774–14828 (task mentions and context), the task parts of 8256–8297 (dated items).
 
-Also: fixtures: tests/fixtures/golden/{day,day-minimal,day-plain,health}.json
-
-Fallback split: day text (day_text.rs, cmd/day.rs, tests/tests/day.rs) into its own epic (edge, about 1,330 lines).
+Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and waiting sections; People: a task matches a person or a series by tag; a task item), test_fast_day (a task's project page, sources and creation date).
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E45
+- **Depends on**: E45, E25
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/day_tasks.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-promises/src/lib.rs`
+    - `crates/pinax-promises/src/task.rs` — task dates in their own offset
+    - `crates/pinax-promises/src/people.rs`
+    - `crates/pinax-promises/src/context.rs`
+    - `crates/pinax-attention/src/lib.rs`
+    - `crates/pinax-attention/src/item.rs` — tasks among the dated items
+    - `crates/pinax-attention/src/briefing.rs` — the owe and owed sections, owed alerts
+    - `crates/pinax-cli/src/root.rs`
+    - `tests/src/dstask.rs` — tasks with people, projects and mentions
+    - `tests/tests/day_tasks.rs`
+
+### E27: health and the store tokens
+
+store tokens (encryption, version_drift, hooks, config, inbox, log_quiet, log_size, undigested, digest_drift, unreadable, links, now_rot, behind/ahead, dstask, clock, locked), in the day and in health. Locked/empty documents. `pinax health [--stale --no-fetch --json --class --hook --notify]` (pinax.health/1; exit 0/1/2). Day and health goldens.
+
+The remote's state arrives here, with the first command that shows it: fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at, as methods of the Remote port E21 opens for the hooks' push. The day's text arrived with its JSON (E45).
+
+Ports (brain.py lines): 6566–6575, 6893–6992, 8485–8513 (git and remote sources), 8527–8616, 9512–9711 (incl. 9534–9572, the remote state).
+
+Brain tests to cover: test_fast_day (store tokens), test_fast_contracts (day/health goldens), test_slow_day, health parts of test_fast_config / test_fast_gate / test_fast_horizon / test_slow_config / test_slow_encryption, the source-state and timeout cases of test_fast_dstask that read health.
+
+Also: fixtures: tests/fixtures/golden/{day,day-minimal,day-plain,health}.json
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E45, E52
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day.rs && scripts/dev test tests/tests/health.rs && scripts/dev check`
 - **Files**:
@@ -133,14 +153,16 @@ Fallback split: day text (day_text.rs, cmd/day.rs, tests/tests/day.rs) into its 
     - `crates/pinax-attention/src/health.rs`
     - `crates/pinax-views/src/lib.rs`
     - `crates/pinax-views/src/contract.rs` — pinax.health/1
-    - `crates/pinax-views/src/day_text.rs`
     - `crates/pinax-views/src/health.rs`
-    - `crates/pinax-cli/src/args.rs` — `day --full --no-dstask`; `health` and its flags
+    - `crates/pinax-commits/src/ports.rs` — the Remote port's fetch, ahead/behind and fetched_at
+    - `crates/pinax-commits/src/remote.rs`
+    - `crates/pinax-git/src/remote.rs`
+    - `crates/pinax-cli/src/args.rs` — `health` and its flags
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/day.rs`
+    - `crates/pinax-cli/src/cmd/day.rs` — locked and empty documents
     - `crates/pinax-cli/src/cmd/health.rs`
-    - `tests/tests/day.rs`
+    - `tests/tests/day.rs` — store tokens in the day; locked and empty documents
     - `tests/tests/health.rs`
 
 ### E28: Attention III: review
@@ -197,4 +219,3 @@ Brain tests to cover: test_fast_notify.
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/notify.rs`
     - `tests/tests/notify.rs`
-

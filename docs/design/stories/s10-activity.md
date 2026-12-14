@@ -2,12 +2,13 @@
 
 ## When it is done
 
-Pinax knows when each page last had substantive activity, from git history, with brain's rename pairing, cache and time budget.
+Pinax knows when each page last had substantive activity, from git history, with brain's rename pairing, cache and time budget, and `pinax config --page P` shows a page's settings, the layers they resolve through, and its activity.
 
 ## Acceptance criteria
 
 - **AC1** `test`: (E19) last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: E20.)
 - **AC2** `test`: (E20) rename pairing (similarity ratio ≥ 0.5). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
+- **AC3** `test`: (E51) `pinax config --page P [--json]`: each per-page setting the page takes, the layer that sets it and the chain of layers that could (inheritance through its ancestors), its dates, and its activity date with the clock's state.
 
 ## Reference
 
@@ -24,8 +25,6 @@ History comes from git's `-z` output (`log --raw -z`) instead of a port of `_git
 Ports (brain.py lines): 6993–7168, 7605–7926 (minus cache/budget), 11990–12016.
 
 Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-rename parts).
-
-Fallback split: the domain (fold, substance, clock over an in-memory History, crate tests) apart from git history, effective, the command and q --stale (edge, about 1,290 lines).
 
 - **Size**: M
 - **Status**: open
@@ -83,3 +82,25 @@ Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_act
     - `tests/tests/activity_renames.rs`
     - `tests/tests/activity_cache.rs`
 
+### E51: config --page P: a page's settings, their chain, and its activity
+
+`pinax config --page P [--json]`: for one page with frontmatter, each per-page setting it takes (quiet_days and lead_days for a work kind, lead_days for a page with a due date, owed_alert_days, review_cycle and review_anchor for a person, grace_days for a series), the value that applies and the layer it comes from, and the chain of layers that could set it, the one that applies marked (field inheritance through the page's ancestors, with brain's quiet_days rule). Beside them: the page's kind, status, attention and dates, its activity date and the evidence for it with the clock's state when that is not ok, and a person's or series' dstask tag (its own, else the filename stem). A page without frontmatter is refused.
+
+Field inheritance arrives here, with the first command that shows it; the day's quiet thresholds (E45) and the owed alerts (E52) read it. The page is resolved as E08 resolves it; the activity is E19's clock, unbounded by the time budget (E20).
+
+Ports (brain.py lines): 2374–2444 (resolved fields and inheritance), cmd_config --page branch (11910–11968).
+
+Brain tests to cover: config --page cases of test_fast_config.
+
+- **Size**: S
+- **Status**: open
+- **Depends on**: E20, E10
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/config_page.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-links/src/lib.rs`
+    - `crates/pinax-links/src/inherit.rs`
+    - `crates/pinax-cli/src/args.rs` — `config --page P`
+    - `crates/pinax-cli/src/root.rs`
+    - `crates/pinax-cli/src/cmd/config.rs`
+    - `tests/tests/config_page.rs`

@@ -2,12 +2,14 @@
 
 ## When it is done
 
-Pages are read and written byte for byte as brain writes them, `pinax normalize` rewrites frontmatter canonically, and `pinax links` reports the link graph.
+Pages are read and written byte for byte as brain writes them, `pinax normalize` rewrites frontmatter canonically, `pinax links` reports the link lint and a page's backlinks, and `pinax links --to P --json` gives them as pinax.links/1.
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E07, E41) byte-exact parse/serialise (see notes §1.1). Schema enums and the field registry. Discovery (git ls-files cached+others+exclude-standard, walk fallback; hidden dirs and tmp/ out). Resolution (slug/path; NotFound/Ambiguous). Page refs. Slug newtype. `pinax normalize [paths]` (synonyms, sorted tags, owner, bare parent/with/subject wrapped, scaffold dates, gitkeep text), refused when the store is locked or plain.
-- **AC2** `test`: (E08, E42) `pinax links [--strict] [--json]` (broken/ambiguous links, exempt files and dirs, verbatim spans). `pinax links --to P --json` (pinax.links/1). StoreHead. `config --page P` (inheritance through ancestors). Contract schemas generated from the Views types, printed by the cli crate's `pinax-schemas` bin; the support library validates every --json document against them and compares goldens.
+- **AC1** `test`: (E41) `pinax normalize [paths]` rewrites frontmatter byte for byte as brain does (see notes §1.1), by the schema enums and the field registry: synonyms, sorted tags, owner, bare parent/with/subject wrapped, scaffold dates, gitkeep text. It finds the pages git sees (cached+others+exclude-standard, a walk when git cannot say; hidden dirs and tmp/ out), and is refused when the store is locked or plain.
+- **AC2** `test`: (E41) `pinax config --check` refuses a `schema.extra_fields` item that is already a built-in field, beside the registry's own errors.
+- **AC3** `test`: (E08) `pinax links [--strict] [--json]` (broken/ambiguous links, exempt files and dirs, verbatim spans). `pinax links --to P`: the pages that link to P, P resolved by slug or path (NotFound/Ambiguous).
+- **AC4** `test`: (E42) `pinax links --to P --json` (pinax.links/1) with its StoreHead. Contract schemas generated from the Views types, printed by the cli crate's `pinax-schemas` bin; the support library validates every --json document against them and compares goldens.
 
 ## Reference
 
@@ -15,29 +17,29 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ## Epics
 
-### E07: Pages I: schema, field registry, frontmatter codec, slugs
+### E41: normalize, with the page codec, the schema and page discovery it runs on
 
-Byte-exact parse and serialise (notes §1.1) as grammar tests: proptest round trips plus brain's quirk cases. Schema enums, the field registry, the Slug newtype, page refs. Kernel date arithmetic moves onto jiff::civil (no clock). The seam is pinax-pages' API; tests live under crates/pinax-pages/tests/.
+Two outcomes, bundled for the field registry they share; the reviewers judge each, and a revert takes both:
 
-The frontmatter codec stays our own (brain's byte quirks; serde_yaml would change the bytes), with a comment saying why (D-003).
+- `pinax normalize [paths]` rewrites each page's frontmatter canonically (synonyms, sorted tags, owner, bare parent/with/subject wrapped, scaffold dates, gitkeep text), byte for byte as brain writes it, and is refused when the store is locked or plain. With no paths it reads every page git sees (cached+others+exclude-standard, a walk when git cannot say; hidden dirs and tmp/ out).
+- `pinax config --check` refuses a `schema.extra_fields` item that is already a built-in field, which E04 left out because Configuration does not read the field registry: brain's `"<item>" is already a built-in field` (brain.py 905–906, test_fast_config's `extra_fields` cases with `title` and `quiet_days`), reported beside the registry's own errors.
 
-E07 also refuses a `schema.extra_fields` item that is already a built-in field, which E04 left out because Configuration does not read the field registry: brain's `"<item>" is already a built-in field` (brain.py 905–906, test_fast_config's `extra_fields` cases with `title` and `quiet_days`), reported by `pinax config --check` beside the registry's own errors.
+What normalize runs on arrives with it: the frontmatter codec, byte-exact with brain (notes §1.1), the schema enums, the field registry, page refs, and page discovery through the git adapter. The codec's whole grammar cannot be shown through the binary: proptest round trips and brain's quirk cases cover it in the pages crate's own tests, written with the code, and the black-box tests show it through normalize. The frontmatter codec stays our own (brain's byte quirks; serde_yaml would change the bytes), with a comment saying why (D-003). The walk fallback uses `walkdir` or `ignore` (D-003).
 
-Ports (brain.py lines): 122–389, 1436–1561.
+Page resolution (slug or path; NotFound/Ambiguous) arrives with the first command that names a page (E08), the Slug newtype with the first that takes a new slug (E12), and the kernel's date arithmetic on jiff::civil with the first that adds to a date (E32).
 
-Brain tests to cover: test_fast_fields (codec), test_fast_dates (parsing).
+Ports (brain.py lines): 122–389, 1436–1561, 1562–1699, 1722–1738, 4680–4751.
+
+Brain tests to cover: test_fast_fields (codec, normalize), test_fast_dates (parsing), normalize cases of test_fast_encryption and test_slow_encryption, test_fast_config (`extra_fields` cases).
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E05
+- **Depends on**: E05, E40
 - **Open decisions**: none
-- **Done when**: `scripts/dev test crates/pinax-pages/tests/frontmatter.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/normalize.rs && scripts/dev test tests/tests/config_check.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
-    - `Cargo.toml` — workspace deps proptest, regex
-    - `crates/pinax-kernel/Cargo.toml` — jiff
-    - `crates/pinax-kernel/src/lib.rs`
-    - `crates/pinax-kernel/src/date.rs`
+    - `Cargo.toml` — workspace deps proptest, regex, walkdir or ignore
     - `crates/pinax-pages/Cargo.toml`
     - `crates/pinax-pages/clippy.toml`
     - `crates/pinax-pages/src/lib.rs`
@@ -45,35 +47,11 @@ Brain tests to cover: test_fast_fields (codec), test_fast_dates (parsing).
     - `crates/pinax-pages/src/fields.rs`
     - `crates/pinax-pages/src/frontmatter.rs`
     - `crates/pinax-pages/src/page.rs`
-    - `crates/pinax-pages/src/slug.rs`
-    - `crates/pinax-pages/tests/frontmatter.rs`
-    - `crates/pinax-pages/tests/fields.rs`
-    - `crates/pinax-cli/src/cmd/config.rs` — the built-in field refusal of `schema.extra_fields`
-    - `tests/tests/config_check.rs`
-
-### E41: Pages II: discovery, resolution, normalize
-
-Discovery through the git adapter's PageUniverse (ls-files cached+others+exclude-standard, walk fallback; hidden dirs and tmp/ out). Resolution (slug or path; NotFound/Ambiguous). `pinax normalize [paths]` (synonyms, sorted tags, owner, bare parent/with/subject wrapped, scaffold dates, gitkeep text), refused when the store is locked or plain.
-
-The walk fallback uses `walkdir` or `ignore` (D-003).
-
-Ports (brain.py lines): 1562–1738, 4680–4751.
-
-Brain tests to cover: test_fast_fields (normalize), normalize cases of test_fast_encryption and test_slow_encryption.
-
-- **Size**: M
-- **Status**: open
-- **Depends on**: E07, E40
-- **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/normalize.rs && scripts/dev check`
-- **Files**:
-    - `Cargo.lock`
-    - `Cargo.toml` — walkdir or ignore
-    - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/ports.rs`
     - `crates/pinax-pages/src/discover.rs`
-    - `crates/pinax-pages/src/resolve.rs`
     - `crates/pinax-pages/src/normalize.rs`
+    - `crates/pinax-pages/tests/frontmatter.rs` — the codec's grammar: proptest round trips and brain's quirk cases
+    - `crates/pinax-pages/tests/fields.rs` — the field registry
     - `crates/pinax-git/Cargo.toml` — pinax-pages, walkdir
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/universe.rs`
@@ -82,25 +60,29 @@ Brain tests to cover: test_fast_fields (normalize), normalize cases of test_fast
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/normalize.rs`
+    - `crates/pinax-cli/src/cmd/config.rs` — the built-in field refusal of `schema.extra_fields`
     - `tests/tests/normalize.rs`
+    - `tests/tests/config_check.rs`
 
-### E08: Links I: wikilinks, verbatim spans, link lint, reference graph, links, config --page
+### E08: links: the link lint and a page's backlinks
 
-`pinax links [--strict] [--json]` (broken/ambiguous links, exempt files and dirs, verbatim spans). `config --page P` (inheritance through ancestors).
+`pinax links [--strict] [--json]`: broken and ambiguous internal links, exempt files and dirs, links inside verbatim spans left alone; it fails on errors, and on warnings with --strict. `pinax links --to P`: the pages that link to P, one per line, or the line that says none do.
+
+P is resolved by slug or path, as every later command that names a page resolves it: NotFound and Ambiguous are refusals with brain's messages. Resolution arrives here, with the first command that names a page.
 
 Wikilinks use `regex`. Consider `pulldown-cmark` for verbatim spans only if it matches brain; indented code blocks differ, so the spans are probably our own, with a comment saying why (D-003).
 
-Ports (brain.py lines): 1739–1945, 2268–2486, cmd_config --page branch.
+The reference graph arrives with the parent cycles and horizon rules of `check` (E10), field inheritance with `config --page` (E51), a capability of its own whose output carries the activity clock.
 
-Brain tests to cover: test_fast_fields (link targets), links cases of test_fast_gate, config --page cases of test_fast_config.
+Ports (brain.py lines): 1700–1721 (resolution), 1739–1945, 2241–2265 (the link lint), 2266–2291 (links and its --to text), 10621–10636 (backlinks).
 
-Fallback split: move graph.rs, inherit.rs, cmd/config.rs and config_page.rs into a "Links II" epic (edge, about 1,390 lines).
+Brain tests to cover: test_fast_fields (link targets), links cases of test_fast_gate.
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: E41
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/links.rs && scripts/dev test tests/tests/config_page.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/links.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-links/Cargo.toml`
@@ -108,17 +90,15 @@ Fallback split: move graph.rs, inherit.rs, cmd/config.rs and config_page.rs into
     - `crates/pinax-links/src/lib.rs`
     - `crates/pinax-links/src/verbatim.rs`
     - `crates/pinax-links/src/wikilink.rs`
-    - `crates/pinax-links/src/lint.rs`
-    - `crates/pinax-links/src/graph.rs`
-    - `crates/pinax-links/src/inherit.rs`
+    - `crates/pinax-links/src/lint.rs` — the link lint; backlinks
+    - `crates/pinax-pages/src/lib.rs`
+    - `crates/pinax-pages/src/resolve.rs` — a page by slug or path; NotFound/Ambiguous
     - `crates/pinax-cli/Cargo.toml` — pinax-links
-    - `crates/pinax-cli/src/args.rs` — `links [--strict] [--json]`, `config --page P`
+    - `crates/pinax-cli/src/args.rs` — `links [--to P] [--strict] [--json]`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/links.rs`
-    - `crates/pinax-cli/src/cmd/config.rs`
     - `tests/tests/links.rs`
-    - `tests/tests/config_page.rs`
 
 ### E42: Views I: StoreHead, links --to P --json (pinax.links/1), contract schemas, the contract harness
 
@@ -149,7 +129,7 @@ Also: fixtures: tests/fixtures/golden/**
     - `crates/pinax-views/src/links.rs`
     - `crates/pinax-cli/src/bin/pinax-schemas.rs` — prints every contract schema
     - `crates/pinax-cli/Cargo.toml` — pinax-views
-    - `crates/pinax-cli/src/args.rs` — `links --to P`
+    - `crates/pinax-cli/src/args.rs` — `links --to P --json`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/links.rs`
     - `tests/Cargo.toml` — jsonschema, insta

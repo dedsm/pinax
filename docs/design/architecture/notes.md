@@ -3,7 +3,7 @@
 ## 1. Hard parts (brain.py lines)
 
 ### 1.1 Frontmatter codec, byte parity (1436–1561)
-The quirks below are the format specification. Write them down as grammar tests in E07.
+The quirks below are the format specification. Write them down as grammar tests in E41.
 - A page must start with `---\n`. The end is `find("\n---", 3)`, which also matches `\n----`.
 - Key regex `^([A-Za-z0-9_-]+):\s?(.*)$`. `#` comment lines are skipped. Rejected lines are recorded with line number +2.
 - Block lists use `^\s*-\s+` and split on the first `-`. Inline `[a, b]` splits on commas with no quote awareness. `_unquote` strips only matching outer quotes and does no escapes.

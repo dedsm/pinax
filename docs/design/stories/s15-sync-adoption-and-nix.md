@@ -24,8 +24,6 @@ Ports (brain.py lines): 13763–14156 (minus adoption).
 
 Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_slow_config / test_slow_gate_clock.
 
-Edge: about 1,250 lines.
-
 - **Size**: M
 - **Status**: open
 - **Depends on**: E24, E34, E30
