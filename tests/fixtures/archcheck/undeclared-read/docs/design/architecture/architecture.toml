@@ -9,6 +9,7 @@ adopts = "brain store format v22"
 env_prefix = "PINAX_"
 contract_prefix = "pinax."
 default_store = "~/pinax"
+glossary = "docs/design/architecture/glossary.md"
 architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program; one composition root"
 
 # ---------------------------------------------------------------- shared kernel
