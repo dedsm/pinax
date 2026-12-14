@@ -56,7 +56,8 @@ Brain tests to cover: test_fast_run, test_slow_tools (git, git-crypt), test_fast
     - `crates/pinax-cli/src/cmd/encrypt.rs`
     - `crates/pinax-cli/src/cmd/config.rs` — its tests hold the new Context fields
     - `docs/design/architecture/glossary.md` — encrypt --status, the refusal table, PINAX_GIT, the fixed .gitattributes
-    - `docs/design/stories/s09-commit-gate.md` — E21 joins the hooks check to the crypt state
+    - `docs/design/stories/s09-commit-gate.md` — E21 joins the hooks check to the crypt state; E16 honours a hook's index
+    - `crates/pinax-fs/src/store.rs` — StoreFiles::read_prefix on disk: the ciphertext sign reads ten bytes
     - `tests/src/lib.rs`
     - `tests/src/git.rs`
     - `tests/src/crypt.rs`

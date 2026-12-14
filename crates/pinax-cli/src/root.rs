@@ -40,8 +40,8 @@ const DEFAULT_STORE: &str = "pinax";
 /// The variable that names the git to run.
 const GIT_VAR: &str = "PINAX_GIT";
 
-/// The git the build baked in: the Nix package sets `PINAX_BAKED_GIT` when it compiles pinax (E36); a dev build has
-/// none, and finds git on PATH.
+/// The git the build baked in, `PINAX_BAKED_GIT` at compile time: none in a dev build, which finds git on PATH. The
+/// Nix package sets PINAX_GIT in its wrapper until E36 compiles the path in here instead.
 const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
 
 /// What the process was started with, read once: everything below is computed from these values.
