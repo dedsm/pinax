@@ -166,7 +166,17 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
     let git = Tool::find("git", GIT_VAR, env.git_var.as_deref(), BAKED_GIT);
     let repo = Repo::new(git, store.path.clone());
-    let cx = Context { clock, store: &store.path, files: &files, machine: &machine, repo: &repo, revisions: &repo };
+    let cx = Context {
+        clock,
+        store: &store.path,
+        cwd: &env.cwd,
+        files: &files,
+        writer: &files,
+        universe: &repo,
+        machine: &machine,
+        repo: &repo,
+        revisions: &repo,
+    };
     // The table, before the verb reads anything: only a class it can refuse costs a look at the repository.
     let class = command.class();
     if class != CommandClass::Other

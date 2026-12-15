@@ -16,6 +16,8 @@ clap = { version = "4", features = ["derive"] }
 globset = "0.4"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 path-clean = "1"
+# pinax-pages' tests: the frontmatter codec's round trips over generated pages.
+proptest = "1"
 # pinax-config: the registry's value patterns (brain's `re.fullmatch`), shown in its messages as written.
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 # `~` expansion on paths (`path`), with the home directory passed in rather than looked up (no `tilde`, so no `dirs`).
@@ -35,6 +37,8 @@ tempfile = "3"
 toml = "1"
 # pinax-exec (D-003): waiting for a child process with a timeout, which std::process::Child cannot do.
 wait-timeout = "0.2"
+# pinax-git (D-003): the walk of the store when git cannot say which files it sees.
+walkdir = "2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

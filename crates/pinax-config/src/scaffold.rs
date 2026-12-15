@@ -42,7 +42,7 @@ fn valid(key: &ConfigKey) -> Option<String> {
         Rule::Choice { choices } => Some(format!("one of {}", choices.join(", "))),
         Rule::List(list) => match &list.items {
             Items::Subset(of) => Some(format!("any of {}", of.join(", "))),
-            Items::Matching(pattern) => Some(format!("each matching {pattern}")),
+            Items::Matching(pattern) | Items::FieldName(pattern) => Some(format!("each matching {pattern}")),
             Items::Any => None,
         },
         Rule::Date => Some("a TOML date".to_owned()),
@@ -79,7 +79,7 @@ mod tests {
             })
             .collect();
         let uncommented = lines.join("\n");
-        let found = crate::validate::validate(&uncommented);
+        let found = crate::validate::validate(&uncommented, crate::validate::BuiltinFields::default());
         assert!(found.is_valid(), "{found:?}\n{uncommented}");
         let defaults = Resolved::defaults();
         for (key, value) in &found.values {

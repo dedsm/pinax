@@ -9,7 +9,9 @@ use std::io::{self, Write};
 
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::scaffold;
+use pinax_config::validate::BuiltinFields;
 use pinax_config::value::Value;
+use pinax_pages::fields;
 use serde::Serialize;
 
 use super::{Context, json};
@@ -23,7 +25,8 @@ pub fn run(args: &ConfigArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         out.write_all(scaffold::text().as_bytes())?;
         return Ok(0);
     }
-    let config = match resolved::load(cx.files, cx.machine, cx.store) {
+    let builtin: Vec<&str> = fields::names().collect();
+    let config = match resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin)) {
         Ok(config) => config,
         Err(why) => {
             writeln!(err, "error: {why}")?;
@@ -147,7 +150,9 @@ mod tests {
     use pinax_encryption::ports::{Checkout, MemoryRepo};
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
-    use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
+    use pinax_kernel::relpath::RelPath;
+    use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError, StoreWriter, WriteError};
+    use pinax_pages::ports::MemoryUniverse;
 
     use super::*;
 
@@ -163,6 +168,15 @@ mod tests {
         }
     }
 
+    /// A store config never writes to.
+    struct NoWrites;
+
+    impl StoreWriter for NoWrites {
+        fn write(&self, path: &RelPath, _: &[u8]) -> Result<(), WriteError> {
+            panic!("config wrote {path}")
+        }
+    }
+
     fn run_with(store: &MemoryStore, check: bool, json: bool) -> (String, String, u8) {
         let date = Date::new(2026, 1, 15).expect("a date");
         let clock = StoppedClock(LocalDateTime::new(date, 9, 0, 0).expect("a time"));
@@ -171,7 +185,10 @@ mod tests {
         let cx = Context {
             clock: &clock,
             store: Path::new("/s"),
+            cwd: Path::new("/"),
             files: store,
+            writer: &NoWrites,
+            universe: &MemoryUniverse::default(),
             machine: &NoMachine,
             repo: &repo,
             revisions: &revisions,

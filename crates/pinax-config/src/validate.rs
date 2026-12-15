@@ -65,6 +65,19 @@ impl fmt::Display for Unavailable {
     }
 }
 
+/// The frontmatter fields built into the CLI, which `schema.extra_fields` may not name again (brain's
+/// `"<item>" is already a built-in field`). They are the Pages context's field registry, which Configuration does
+/// not read: the caller passes them in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BuiltinFields<'a>(pub &'a [&'a str]);
+
+impl BuiltinFields<'_> {
+    /// Whether `name` is one of them.
+    fn contains(&self, name: &str) -> bool {
+        self.0.contains(&name)
+    }
+}
+
 /// The values a valid file sets, by key, each of the type its rule gives.
 pub type StoreValues = BTreeMap<&'static str, Value>;
 
@@ -86,8 +99,9 @@ impl Validated {
     }
 }
 
-/// What the store's pinax.toml, holding `text`, sets, its problems and its warnings.
-pub fn validate(text: &str) -> Validated {
+/// What the store's pinax.toml, holding `text`, sets, its problems and its warnings; `builtin` are the frontmatter
+/// fields built into the CLI.
+pub fn validate(text: &str, builtin: BuiltinFields<'_>) -> Validated {
     let place = Place::store();
     let mut found = Validated { values: StoreValues::new(), errors: Vec::new(), warnings: Vec::new() };
     let table: toml::Table = match text.parse() {
@@ -107,7 +121,7 @@ pub fn validate(text: &str) -> Validated {
     }
     let mut values = StoreValues::new();
     for (key, raw) in flat {
-        match check_value(key, raw) {
+        match check_value(key, raw, builtin) {
             Ok(value) => {
                 values.insert(key.key, value);
             }
@@ -158,8 +172,9 @@ pub(crate) fn flatten<'t>(
     }
 }
 
-/// `raw` as a value of `key`, or why it is not one (brain's `_check_value`).
-pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value) -> Result<Value, ValueError> {
+/// `raw` as a value of `key`, or why it is not one (brain's `_check_value`), `builtin` being the frontmatter fields
+/// built into the CLI.
+pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFields<'_>) -> Result<Value, ValueError> {
     let wrong = |expected| ValueError::Type { expected, got: toml_type(raw) };
     match &key.rule {
         Rule::Int { lo, hi } => {
@@ -207,10 +222,13 @@ pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value) -> Result<Value, V
                     Items::Subset(of) if !of.contains(&s) => {
                         return Err(ValueError::ItemChoice { item: s.to_owned(), choices: of });
                     }
-                    Items::Matching(pattern) if !pattern.matches(s) => {
+                    Items::Matching(pattern) | Items::FieldName(pattern) if !pattern.matches(s) => {
                         return Err(ValueError::ItemPattern { item: s.to_owned(), pattern: pattern.to_string() });
                     }
-                    Items::Subset(_) | Items::Matching(_) => {}
+                    Items::FieldName(_) if builtin.contains(s) => {
+                        return Err(ValueError::BuiltinField { item: s.to_owned() });
+                    }
+                    Items::Subset(_) | Items::Matching(_) | Items::FieldName(_) => {}
                 }
                 items.push(s.to_owned());
             }
@@ -423,16 +441,46 @@ fn machine_keys_named() -> String {
 /// Why a value is off its key's rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ValueError {
-    Type { expected: &'static str, got: &'static str },
-    Range { lo: i64, hi: i64, got: i64 },
-    Choice { choices: &'static [&'static str], got: String },
-    Pattern { value: String, pattern: String },
-    NotADate { got: &'static str },
+    Type {
+        expected: &'static str,
+        got: &'static str,
+    },
+    Range {
+        lo: i64,
+        hi: i64,
+        got: i64,
+    },
+    Choice {
+        choices: &'static [&'static str],
+        got: String,
+    },
+    Pattern {
+        value: String,
+        pattern: String,
+    },
+    NotADate {
+        got: &'static str,
+    },
     Empty,
-    ItemType { index: usize, got: &'static str },
-    ItemBlank { index: usize },
-    ItemChoice { item: String, choices: &'static [&'static str] },
-    ItemPattern { item: String, pattern: String },
+    ItemType {
+        index: usize,
+        got: &'static str,
+    },
+    ItemBlank {
+        index: usize,
+    },
+    ItemChoice {
+        item: String,
+        choices: &'static [&'static str],
+    },
+    ItemPattern {
+        item: String,
+        pattern: String,
+    },
+    /// An item that names a frontmatter field built into the CLI.
+    BuiltinField {
+        item: String,
+    },
 }
 
 impl fmt::Display for ValueError {
@@ -453,6 +501,7 @@ impl fmt::Display for ValueError {
                 write!(f, "item \"{item}\" is not one of {}", choices.join(", "))
             }
             ValueError::ItemPattern { item, pattern } => write!(f, "item \"{item}\" does not match {pattern}"),
+            ValueError::BuiltinField { item } => write!(f, "\"{item}\" is already a built-in field"),
         }
     }
 }
@@ -485,6 +534,32 @@ impl fmt::Display for RuleBroken {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The validation with no frontmatter field built in.
+    fn validate(text: &str) -> Validated {
+        super::validate(text, BuiltinFields::default())
+    }
+
+    /// The check of one value, with no frontmatter field built in.
+    fn check_value(key: &ConfigKey, raw: &toml::Value) -> Result<Value, ValueError> {
+        super::check_value(key, raw, BuiltinFields::default())
+    }
+
+    #[test]
+    fn an_extra_field_may_not_name_a_built_in_one() {
+        let builtin = BuiltinFields(&["title", "quiet_days"]);
+        let errors = |text| super::validate(text, builtin).errors.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(errors("[schema]\nextra_fields = [\"alias_of\"]\n"), Vec::<String>::new());
+        assert_eq!(
+            errors("[schema]\nextra_fields = [\"alias_of\", \"quiet_days\", \"title\"]\n"),
+            ["pinax.toml: schema.extra_fields: \"quiet_days\" is already a built-in field"]
+        );
+        assert_eq!(
+            errors("[schema]\nextra_fields = [\"Title\", \"title\"]\n"),
+            ["pinax.toml: schema.extra_fields: item \"Title\" does not match [a-z][a-z0-9_]*"]
+        );
+        assert!(validate("[schema]\nextra_fields = [\"title\"]\n").is_valid(), "none built in, none refused");
+    }
 
     fn errors(text: &str) -> Vec<String> {
         validate(text).errors.iter().map(ToString::to_string).collect()

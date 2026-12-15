@@ -1,0 +1,22 @@
+[package]
+name = "pinax-pages"
+description = "Pinax's pages: the page schema, the field registry, the frontmatter codec, page discovery and the writers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-kernel = { path = "../pinax-kernel" }
+strum.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The in-memory port implementations domain tests hold (MemoryUniverse), for other crates' tests.
+testing = []

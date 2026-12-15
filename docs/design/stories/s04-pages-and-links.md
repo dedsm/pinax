@@ -33,7 +33,7 @@ Ports (brain.py lines): 122–389, 1436–1561, 1562–1699, 1722–1738, 4680�
 Brain tests to cover: test_fast_fields (codec, normalize), test_fast_dates (parsing), normalize cases of test_fast_encryption and test_slow_encryption, test_fast_config (`extra_fields` cases).
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E05, E40
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/normalize.rs && scripts/dev test tests/tests/config_check.rs && scripts/dev check`

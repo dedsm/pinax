@@ -13,7 +13,9 @@ use pinax_kernel::store::{ReadError, StoreFiles, is_ciphertext};
 use crate::local;
 use crate::ports::MachineConfig;
 use crate::registry::{self, ConfigKey};
-use crate::validate::{self, ConfigError, ConfigWarning, LOCAL_NAME, STORE_FILE, STORE_NAME, Unavailable};
+use crate::validate::{
+    self, BuiltinFields, ConfigError, ConfigWarning, LOCAL_NAME, STORE_FILE, STORE_NAME, Unavailable,
+};
 use crate::value::Value;
 
 pub use crate::layer::Layer;
@@ -63,16 +65,18 @@ impl Resolved {
     }
 
     /// The configuration of the store at `store` whose pinax.toml holds `store_text` and whose machine's local.toml
-    /// holds `local_text` (`None`: no such file), store paths matched as `machine` resolves them.
+    /// holds `local_text` (`None`: no such file), store paths matched as `machine` resolves them; `builtin` are the
+    /// frontmatter fields built into the CLI.
     pub fn resolve(
         store_text: Option<&str>,
         local_text: Option<&str>,
         store: &Path,
         machine: &dyn MachineConfig,
+        builtin: BuiltinFields<'_>,
     ) -> Resolved {
         let mut resolved = Resolved::defaults();
         if let Some(text) = store_text {
-            let found = validate::validate(text);
+            let found = validate::validate(text, builtin);
             resolved.apply(&found.values, Layer::Store);
             resolved.errors = found.errors;
             resolved.warnings = found.warnings;
@@ -150,9 +154,15 @@ impl Resolved {
     }
 }
 
-/// The configuration of the store at `store`, whose files are `files`, on the machine `machine`: pinax.toml read
-/// first, then local.toml; a file that cannot be read at all stops it.
-pub fn load(files: &dyn StoreFiles, machine: &dyn MachineConfig, store: &Path) -> Result<Resolved, Unavailable> {
+/// The configuration of the store at `store`, whose files are `files`, on the machine `machine`, `builtin` being the
+/// frontmatter fields built into the CLI: pinax.toml read first, then local.toml; a file that cannot be read at all
+/// stops it.
+pub fn load(
+    files: &dyn StoreFiles,
+    machine: &dyn MachineConfig,
+    store: &Path,
+    builtin: BuiltinFields<'_>,
+) -> Result<Resolved, Unavailable> {
     let store_text = Unavailable::text_of(STORE_NAME, files.read_text(&STORE_FILE))?;
     let local = machine.read_local().and_then(|bytes| {
         if is_ciphertext(&bytes) {
@@ -161,7 +171,7 @@ pub fn load(files: &dyn StoreFiles, machine: &dyn MachineConfig, store: &Path) -
         String::from_utf8(bytes).map_err(|_| ReadError::NotText)
     });
     let local_text = Unavailable::text_of(LOCAL_NAME, local)?;
-    Ok(Resolved::resolve(store_text.as_deref(), local_text.as_deref(), store, machine))
+    Ok(Resolved::resolve(store_text.as_deref(), local_text.as_deref(), store, machine, builtin))
 }
 
 #[cfg(test)]
@@ -193,7 +203,7 @@ mod tests {
     }
 
     fn resolve(store: Option<&str>, local: Option<&str>) -> Resolved {
-        Resolved::resolve(store, local, Path::new(STORE), &none())
+        Resolved::resolve(store, local, Path::new(STORE), &none(), BuiltinFields::default())
     }
 
     #[test]
@@ -249,12 +259,20 @@ mod tests {
     fn loading_reads_both_files_and_stops_on_one_that_cannot_be_read() {
         let files = MemoryStore::new().with(STORE_FILE, "[quiet]\nfocus = 5\n");
         let local = Machine(Ok(b"[stores.\"/stores/s\".notify]\nenabled = false\n".to_vec()));
-        let r = load(&files, &local, Path::new(STORE)).expect("both read");
+        let r = load(&files, &local, Path::new(STORE), BuiltinFields::default()).expect("both read");
         assert_eq!((r.source("quiet.focus"), r.source("notify.enabled")), (Layer::Store, Layer::Local));
-        assert_eq!(load(&MemoryStore::new(), &none(), Path::new(STORE)), Ok(Resolved::defaults()));
+        assert_eq!(
+            load(&MemoryStore::new(), &none(), Path::new(STORE), BuiltinFields::default()),
+            Ok(Resolved::defaults())
+        );
         let locked = MemoryStore::new().with(STORE_FILE, CRYPT_HEADER);
-        assert_eq!(load(&locked, &none(), Path::new(STORE)), Err(Unavailable::Locked { file: "pinax.toml" }));
-        let why = |machine: Machine| load(&files, &machine, Path::new(STORE)).err().map(|e| e.to_string());
+        assert_eq!(
+            load(&locked, &none(), Path::new(STORE), BuiltinFields::default()),
+            Err(Unavailable::Locked { file: "pinax.toml" })
+        );
+        let why = |machine: Machine| {
+            load(&files, &machine, Path::new(STORE), BuiltinFields::default()).err().map(|e| e.to_string())
+        };
         assert_eq!(
             why(Machine(Ok(CRYPT_HEADER.to_vec()))).as_deref(),
             Some("local.toml: still ciphertext — run `pinax encrypt --unlock`")
@@ -265,7 +283,7 @@ mod tests {
             Some("local.toml: cannot be read: Is a directory")
         );
         let unreadable = MemoryStore::new().with_unreadable(STORE_FILE, "Is a directory");
-        let e = load(&unreadable, &none(), Path::new(STORE)).err().map(|e| e.to_string());
+        let e = load(&unreadable, &none(), Path::new(STORE), BuiltinFields::default()).err().map(|e| e.to_string());
         assert_eq!(e.as_deref(), Some("pinax.toml: cannot be read: Is a directory"));
     }
 }

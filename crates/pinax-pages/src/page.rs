@@ -1,0 +1,132 @@
+//! A page: its frontmatter fields, in the order the page holds them, and the body after them (brain.py's `Page`); and
+//! a page reference as a frontmatter field writes it (`[[target]]`).
+//!
+//! A page is read and written by the frontmatter codec (`frontmatter`); this is the value it reads into and writes
+//! from.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+/// A frontmatter field's value: one line of text, or a list (inline `[a, b]` or a block of `- item` lines).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Value {
+    Text(String),
+    List(Vec<String>),
+}
+
+/// A frontmatter line nothing could read: neither `key: value`, a comment, nor an item of the block list above it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reject {
+    /// Its line in the file, from 1 (the opening `---` is line 1).
+    pub line: usize,
+    /// The line as written.
+    pub text: String,
+}
+
+/// A page with frontmatter.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Page {
+    /// Each key's value; a key the page holds twice has its last.
+    fields: BTreeMap<String, Value>,
+    /// The keys in the order the page holds them, a key held twice listed twice.
+    order: Vec<String>,
+    /// The line of each key's first `key:`, from 1.
+    key_lines: BTreeMap<String, usize>,
+    /// The frontmatter lines nothing could read.
+    rejects: Vec<Reject>,
+    /// Everything after the closing `---` line.
+    body: String,
+}
+
+impl Page {
+    /// A page of `fields` (key, value and the line of its `key:`, in the page's order), `rejects` and `body`.
+    pub(crate) fn new(read: Vec<(String, Value, usize)>, rejects: Vec<Reject>, body: String) -> Page {
+        let mut page = Page { fields: BTreeMap::new(), order: Vec::new(), key_lines: BTreeMap::new(), rejects, body };
+        for (key, value, line) in read {
+            page.key_lines.entry(key.clone()).or_insert(line);
+            page.order.push(key.clone());
+            page.fields.insert(key, value);
+        }
+        page
+    }
+
+    /// The value of `key`.
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.fields.get(key)
+    }
+
+    /// The text of `key`, when it holds text rather than a list.
+    pub fn text(&self, key: &str) -> Option<&str> {
+        match self.fields.get(key) {
+            Some(Value::Text(s)) => Some(s),
+            _ => None,
+        }
+    }
+
+    /// Sets `key` to `value`: in its place when the page holds it, else after the keys it holds (a field of the
+    /// registry is written in the registry's place either way).
+    pub fn set(&mut self, key: &str, value: Value) {
+        if self.fields.insert(key.to_owned(), value).is_none() {
+            self.order.push(key.to_owned());
+        }
+    }
+
+    /// The keys in the page's order, a key held twice listed twice.
+    pub fn order(&self) -> &[String] {
+        &self.order
+    }
+
+    /// The line of `key`'s first `key:` in the file, from 1.
+    pub fn key_line(&self, key: &str) -> Option<usize> {
+        self.key_lines.get(key).copied()
+    }
+
+    /// The frontmatter lines nothing could read.
+    pub fn rejects(&self) -> &[Reject] {
+        &self.rejects
+    }
+
+    /// Everything after the closing `---` line.
+    pub fn body(&self) -> &str {
+        &self.body
+    }
+
+    /// Whether the page has a value for `key`.
+    pub fn has(&self, key: &str) -> bool {
+        self.fields.contains_key(key)
+    }
+}
+
+/// A reference to a page as a frontmatter field writes it: `[[target]]`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PageRef(String);
+
+impl PageRef {
+    /// The reference to `target` (a slug, a store path without `.md`, or either with `|label` or `#heading`).
+    pub fn to(target: &str) -> PageRef {
+        PageRef(format!("[[{target}]]"))
+    }
+
+    /// Whether `value` is already written as a reference: it holds `[[` (brain's test, which leaves anything holding a
+    /// link as it is).
+    pub fn is_written(value: &str) -> bool {
+        value.contains("[[")
+    }
+
+    /// The reference as written.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for PageRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl From<PageRef> for String {
+    fn from(r: PageRef) -> String {
+        r.0
+    }
+}

@@ -4,8 +4,9 @@
 //! store with its own document; every other command runs whatever the state.
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_kernel::relpath::RelPath;
 
-use crate::state::{Cause, CryptState, HOOKS_INSTALL};
+use crate::state::{Cause, CryptState, HOOKS_INSTALL, Remedy};
 
 /// What a command does with the store, as far as its crypt state goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,14 @@ pub fn refusal(class: CommandClass, state: &CryptState) -> Option<Refusal> {
             | (CommandClass::PageReader, CryptState::Locked(_))
     );
     refused.then(|| state_refusal(state)).flatten()
+}
+
+/// The refusal of a command that met a file still ciphertext at `path` in a store the table let it run in (one file
+/// left encrypted): brain's `main`, catching `StoreLocked`.
+pub fn still_ciphertext(path: &RelPath) -> Refusal {
+    let unlock = Remedy::Unlock { hooks_first: false };
+    let (command, note) = unlock.command().map_or(("pinax encrypt --unlock", ""), |(c, n, _)| (c, n));
+    Refusal::new(RefusalCode::StoreLocked, format!("{path} is still ciphertext — run `{command}`{note}"))
 }
 
 /// The refusal a locked or plain store gives (brain's `_state_message`), naming its remedy.
@@ -133,6 +142,16 @@ mod tests {
                 RefusalCode::StoreLocked,
                 "cannot tell whether the store is locked (git does not run (/x/git: not found)): set PINAX_GIT".into()
             ))
+        );
+    }
+
+    #[test]
+    fn a_file_still_ciphertext_names_the_unlock() {
+        let refused = still_ciphertext(&RelPath::from_static("projects/x.md"));
+        assert_eq!(refused.code(), RefusalCode::StoreLocked);
+        assert_eq!(
+            refused.message(),
+            "projects/x.md is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)"
         );
     }
 }

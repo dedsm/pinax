@@ -5,6 +5,7 @@
 mod config;
 mod encrypt;
 mod json;
+mod normalize;
 mod today;
 mod version;
 
@@ -15,7 +16,8 @@ use pinax_config::ports::MachineConfig;
 use pinax_encryption::ports::RepoProbe;
 use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_kernel::clock::Clock;
-use pinax_kernel::store::{Revisions, StoreFiles};
+use pinax_kernel::store::{Revisions, StoreFiles, StoreWriter};
+use pinax_pages::ports::PageUniverse;
 
 use crate::args::Command;
 
@@ -25,8 +27,14 @@ pub struct Context<'a> {
     pub clock: &'a dyn Clock,
     /// The run's store's path: absolute, as the root settled it.
     pub store: &'a Path,
+    /// The working directory, against which a path an argument names is read.
+    pub cwd: &'a Path,
     /// The files of the run's store.
     pub files: &'a dyn StoreFiles,
+    /// The writing of the run's store's files.
+    pub writer: &'a dyn StoreWriter,
+    /// The store's files a page may be among.
+    pub universe: &'a dyn PageUniverse,
     /// This machine's configuration.
     pub machine: &'a dyn MachineConfig,
     /// The store's repository.
@@ -49,5 +57,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Version => version::run(cx.files, out),
         Command::Config(args) => config::run(args, cx, out, err),
         Command::Encrypt(args) => encrypt::run(args, &cx.crypt_state(), out),
+        Command::Normalize(args) => normalize::run(args, cx, out, err),
     }
 }

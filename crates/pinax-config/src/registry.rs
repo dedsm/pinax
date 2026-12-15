@@ -99,6 +99,9 @@ pub enum Items {
     Subset(&'static [&'static str]),
     /// A string matching this.
     Matching(Pattern),
+    /// A frontmatter field's name: a string matching this, and not a field built into the CLI (which the caller
+    /// names: the field registry is the Pages context's).
+    FieldName(Pattern),
 }
 
 /// A regular expression a whole value must match (Python's `re.fullmatch`), shown in messages as written.
@@ -418,7 +421,7 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             rule: Rule::List(ListRule {
                 nonempty: false,
                 nonblank: false,
-                items: Items::Matching(Pattern::new(r"[a-z][a-z0-9_]*")),
+                items: Items::FieldName(Pattern::new(r"[a-z][a-z0-9_]*")),
             }),
             default: list(&[]),
             scope: Scope::Store,

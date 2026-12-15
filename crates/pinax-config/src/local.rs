@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use crate::ports::MachineConfig;
 use crate::registry::Scope;
 use crate::validate::{
-    self, ConfigError, ConfigWarning, LOCAL_NAME, Place, Problem, StoreValues, check_value, flatten,
+    self, BuiltinFields, ConfigError, ConfigWarning, LOCAL_NAME, Place, Problem, StoreValues, check_value, flatten,
 };
 
 /// What local.toml gives this store.
@@ -130,7 +130,8 @@ fn machine_values(table: &toml::Table, place: &Place, layer: &mut LocalLayer) ->
             layer.errors.push(place.error(Problem::NotAMachineKey { key: key.key }));
             continue;
         }
-        match check_value(key, raw) {
+        // A store's table holds machine keys only, so no frontmatter field's name reaches this check.
+        match check_value(key, raw, BuiltinFields::default()) {
             Ok(value) => {
                 good.insert(key.key, value);
             }

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 14e7f498055faa08e6395adb9ed61cec3a1bdb29e685b802204551d41e605130 # shrinks to (_, src, _) = ([("tags", List([""]))], "---\ntags:\n  - \"\"\n---\n", "")

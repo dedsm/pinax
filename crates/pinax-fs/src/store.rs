@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use path_clean::PathClean;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles};
+use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, WriteError};
 
 /// `path` with every symlink resolved in its longest leading part that exists, the rest kept as written: brain's
 /// `_store_key` (brain.py:1134, Python's non-strict `Path.resolve`), so two names of one store compare equal and a
@@ -56,6 +56,12 @@ impl StoreFiles for DiskStore {
     }
 }
 
+impl StoreWriter for DiskStore {
+    fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
+        std::fs::write(self.root.join(path.as_str()), bytes).map_err(|e| WriteError(e.to_string()))
+    }
+}
+
 /// A failed read as the port says it: brain's `exists()` is false for no file, a dangling link and a parent that
 /// is not a directory; anything else is unreadable, for the system's reason.
 fn read_error(e: std::io::Error) -> ReadError {
@@ -85,6 +91,17 @@ mod tests {
         assert_eq!(store.read_text(&path("projects/p1.md")), Ok("# P1\n".to_owned()));
         assert_eq!(store.read_text(&path("bad.md")), Err(ReadError::NotText));
         assert_eq!(store.read_bytes(&path("bad.md")), Ok(b"\xff".to_vec()));
+    }
+
+    #[test]
+    fn files_are_written_under_the_root() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        std::fs::create_dir(dir.path().join("projects")).expect("a directory");
+        let store = DiskStore::new(dir.path());
+        assert_eq!(store.write(&path("projects/p.md"), b"one"), Ok(()));
+        assert_eq!(store.write(&path("projects/p.md"), b"two"), Ok(()));
+        assert_eq!(store.read_text(&path("projects/p.md")), Ok("two".to_owned()));
+        assert!(store.write(&path("none/p.md"), b"x").is_err(), "no directory is made");
     }
 
     #[test]

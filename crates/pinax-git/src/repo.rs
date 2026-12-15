@@ -16,7 +16,7 @@ use crate::cmd::Git;
 /// The repository at a store's path, reached through the git `tool` names.
 #[derive(Debug)]
 pub struct Repo {
-    git: Git,
+    pub(crate) git: Git,
 }
 
 impl Repo {
@@ -125,7 +125,7 @@ impl RepoProbe for Repo {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::process::Command;
 
     use super::*;
@@ -133,7 +133,7 @@ mod tests {
     /// `git <args>` in `dir`, in an environment of its own: only PATH kept (to find git), no global or system
     /// configuration, and none of the caller's variables, so a GIT_DIR or GIT_INDEX_FILE the caller exports never
     /// moves the test's writes onto another repository.
-    fn git(dir: &Path, args: &[&str]) {
+    pub(crate) fn git(dir: &Path, args: &[&str]) {
         let mut c = Command::new("git");
         c.env_clear().env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", "/dev/null").env("HOME", dir);
         if let Some(path) = std::env::var_os("PATH") {
@@ -150,7 +150,7 @@ mod tests {
     }
 
     /// A repository in a temporary directory, with `files` committed.
-    fn repo(files: &[(&str, &str)]) -> (tempfile::TempDir, Repo) {
+    pub(crate) fn repo(files: &[(&str, &str)]) -> (tempfile::TempDir, Repo) {
         let dir = tempfile::tempdir().expect("a temporary directory");
         let git = |args: &[&str]| git(dir.path(), args);
         git(&["init", "-q"]);

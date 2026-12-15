@@ -1,5 +1,6 @@
-//! The StoreFiles port: the one way the domain reads a file of the store's working tree; and the Revisions port, the
-//! one way it reads a path as git holds it (at HEAD, in the index).
+//! The StoreFiles port: the one way the domain reads a file of the store's working tree; the StoreWriter port, the one
+//! way a computed write set reaches it; and the Revisions port, the one way it reads a path as git holds it (at HEAD,
+//! in the index).
 //!
 //! Every read of a store file comes through it, as every read in brain comes through `_read_store` (brain.py:7433):
 //! a file that is still git-crypt's ciphertext (a locked checkout, or one file left encrypted) is never handed over
@@ -55,6 +56,25 @@ pub trait StoreFiles {
     fn read_text(&self, path: &RelPath) -> Result<String, ReadError> {
         String::from_utf8(self.read_bytes(path)?).map_err(|_| ReadError::NotText)
     }
+}
+
+/// Why a store file was not written: the system's reason.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WriteError(pub String);
+
+impl fmt::Display for WriteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for WriteError {}
+
+/// Writing the files of a store's working tree, by their paths from its root: how a write set a context computed is
+/// applied. The fs adapter implements it on disk.
+pub trait StoreWriter {
+    /// Replaces the file at `path` with `bytes`, making it when it is not there.
+    fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError>;
 }
 
 /// Whether `bytes` are git-crypt's ciphertext: they start with its header.

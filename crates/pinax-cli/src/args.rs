@@ -2,6 +2,7 @@
 //! d-001); a usage error is clap's, on stderr, exit 2.
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use pinax_encryption::refusal::CommandClass;
@@ -32,6 +33,9 @@ pub enum Command {
     Config(ConfigArgs),
     /// The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy.
     Encrypt(EncryptArgs),
+    /// Repair-on-drift in place: rewrite pages' frontmatter canonically (synonyms, sorted tags, owner, references,
+    /// scaffold dates) and fill empty .gitkeep files.
+    Normalize(NormalizeArgs),
 }
 
 impl Command {
@@ -42,6 +46,7 @@ impl Command {
             Command::Today | Command::Version | Command::Encrypt(_) => CommandClass::Other,
             Command::Config(args) if args.defaults => CommandClass::Other,
             Command::Config(_) => CommandClass::PageReader,
+            Command::Normalize(_) => CommandClass::Writer,
         }
     }
 }
@@ -55,6 +60,13 @@ pub struct EncryptArgs {
     /// With --status: the state as JSON.
     #[arg(long)]
     pub json: bool,
+}
+
+/// `normalize`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct NormalizeArgs {
+    /// The files to normalize, from the working directory; none: every page, and every empty .gitkeep.
+    pub paths: Vec<PathBuf>,
 }
 
 /// `config`'s flags.
@@ -108,6 +120,8 @@ mod tests {
         assert_eq!(class(&["pinax", "encrypt", "--status"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "today"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "version"]), Some(CommandClass::Other));
+        assert_eq!(class(&["pinax", "normalize"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "normalize", "a.md", "b.md"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }
