@@ -256,28 +256,6 @@ kind). A change to the declaration: D-005 amended in the same change, and a revi
     - `.claude/skills/pinax/loop/declaration.json` — regenerated
     - `.claude/skills/pinax/README.md`
 
-### E61: Loop IX: the story reader reads a wrapped criterion and Files entry whole
-
-A fix found while E58 and E60 were written and built: `scripts/dev story` keeps only the first line of a criterion
-that wraps (the stories wrap them by two spaces, the reader takes four), so every brief since S1 has carried its
-criteria cut short; and it keeps only the first line of a Files list whose entry wraps by six spaces (it takes eight).
-The reviewers read the story itself, which limited the harm. Built by name before E58 (`/pinax:feat S16 E61`), whose
-criteria all wrap.
-
-- A criterion or a field that wraps onto lines indented under it is read whole, joined by single spaces.
-- A Files entry that wraps onto lines indented deeper than its dash is one entry, its path still its code span.
-- A nested list item is never taken for a continuation, and a story whose criteria the reader cut is a fault its
-  tests show.
-
-- **Size**: XS
-- **Risk**: medium: it changes how the story reader reads every story (`xtask/**`, no trigger in the table), so every brief and readiness answer, and no product code.
-- **Status**: open
-- **Depends on**: nothing
-- **Open decisions**: none
-- **Done when**: `scripts/dev test xtask && scripts/dev check`
-- **Files**:
-    - `xtask/src/main.rs` — continuation lines for criteria, fields and Files entries; its unit tests over planted story text
-
 ### E60: Loop VIII: three faults in what the loop records closed
 
 Three faults Pinax's loop shares with Proofhouse's, which Proofhouse met while building the changes E58 and E59 port
@@ -304,6 +282,32 @@ behaviour is proven through the loop's scripts, its black box.
     - `.claude/skills/pinax/loop/red.mjs` — a failure in a test's setup is not red
     - `.claude/skills/pinax/loop/config.json` — red's setup failures
     - `.claude/skills/pinax/test/loop.test.mjs` — each fault's test
+
+### E61: Loop IX: the story reader reads a wrapped criterion and Files entry whole
+
+A fix found while E58 and E60 were written and built: `scripts/dev story` keeps only the first line of a criterion
+that wraps (the stories wrap them by two spaces, the reader takes four), so every brief of an S16 epic, the one story
+that wraps its criteria, has carried them cut short; and it keeps only the first line of a Files list whose entry wraps by six spaces (it takes eight).
+The reviewers read the story itself, which limited the harm. Built by name before E58 (`/pinax:feat S16 E61`), whose
+criteria all wrap. Its black box is the story reader's own binary, run on a planted stories tree by an integration test
+in `xtask/tests/`, as `scripts/dev story` runs it: the story reader is tooling outside `pinax` and outside the loop's
+scripts, so neither the specification nor the loop's tests can drive it.
+
+- A criterion or a field that wraps onto lines indented under it is read whole, joined by single spaces.
+- A Files entry that wraps onto lines indented deeper than its dash is one entry, its path still its code span.
+- `scripts/dev story` prints each criterion as the story writes it, all its lines joined, and a nested list item under
+  a criterion or a field is never joined to it.
+
+- **Size**: XS
+- **Risk**: medium: it changes how the story reader reads every story (`xtask/**`, no trigger in the table), so every brief and readiness answer, and no product code.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test xtask/tests/story.rs && scripts/dev check`
+- **Files**:
+    - `xtask/src/main.rs` — continuation lines for criteria, fields and Files entries
+    - `xtask/tests/story.rs` — the reader run on planted stories: wrapped criteria, fields and Files entries, nested items
+    - `xtask/Cargo.toml` — a temporary directory for the planted tree, if the test needs a crate for it
 
 ### E58: Loop VI: loop changes judged on cost, time and quality, and each build's forecast
 
