@@ -1,7 +1,8 @@
 //! The architecture declaration (`docs/design/architecture/architecture.toml`), parsed into types once: the glossary
 //! the project names, and the contexts: what each owns on disk (`paths`, `crate`), offers other crates (`surface`),
 //! owns of the published language (`published`), reads and uses. Keys archcheck does not judge (`owns`,
-//! `implements`, `ports`, the rest of `[project]`, `[[port]]`) are left to their readers.
+//! `implements`, `ports`, `switch`, the rest of `[project]`, `[[port]]`) are left to their readers; a context's keys
+//! are all known here, so a misspelt one is refused rather than dropped unread.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -33,6 +34,7 @@ pub struct Project {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Context {
     pub id: String,
     pub name: String,
@@ -51,6 +53,15 @@ pub struct Context {
     #[serde(default)]
     pub uses: Vec<String>,
     pub pattern: String,
+    // The keys archcheck reads nowhere, known so that `deny_unknown_fields` refuses only a key no reader knows.
+    #[serde(default, rename = "owns")]
+    _owns: Vec<String>,
+    #[serde(default, rename = "implements")]
+    _implements: Vec<String>,
+    #[serde(default, rename = "ports")]
+    _ports: Vec<String>,
+    #[serde(default, rename = "switch")]
+    _switch: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -73,9 +84,10 @@ pub struct Published {
     pub paths: Vec<String>,
 }
 
-/// The parts of the published language, declared once: their names in the declaration (kebab-case) and their words
-/// for a reader (`Display`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize)]
+/// The parts of the published language, declared once: their names in the declaration (kebab-case), their words
+/// for a reader (`Display`), and the list of them all (`VARIANTS`), which the loop's table carries so no reader keeps
+/// a copy. Each is a kind of fact the glossary pins: together they express all of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize, strum::VariantArray)]
 #[serde(rename_all = "kebab-case")]
 pub enum Part {
     Commands,
@@ -83,6 +95,12 @@ pub enum Part {
     RefusalCodes,
     Files,
     Contracts,
+    /// Text and `--json` output pinned outside the contracts: the version line, the encryption state, the
+    /// uncontracted `--json` shapes.
+    Output,
+    /// Commit messages and marks: the mechanical subjects and trailer, the gate's mark.
+    Messages,
+    Environment,
     HookProtocol,
     TestSeam,
 }
@@ -209,6 +227,9 @@ impl fmt::Display for Part {
             Part::RefusalCodes => "refusal codes",
             Part::Files => "store and machine files and their format",
             Part::Contracts => "contracts",
+            Part::Output => "text and --json output outside the contracts",
+            Part::Messages => "commit messages and marks",
+            Part::Environment => "environment variables",
             Part::HookProtocol => "the hook protocol",
             Part::TestSeam => "the test seam",
         })
@@ -269,5 +290,16 @@ mod tests {
             read("{ context = \"kernel\", surface = [\"relpath\"] }").is_err_and(|e| e.contains("not in the surface"))
         );
         assert!(read("{ context = \"nowhere\", surface = [] }").is_err_and(|e| e.contains("not a declared context")));
+    }
+
+    #[test]
+    fn a_context_holds_only_the_keys_its_readers_know() {
+        let keys = |k: &str| {
+            with(&format!(
+                "[[context]]\nid = \"x\"\nname = \"X\"\nkind = \"optional\"\npattern = \"p\"\npaths = []\nreads = []\n{k}\n"
+            ))
+        };
+        assert!(keys("owns = [\"a\"]\nimplements = []\nports = [\"P\"]\nswitch = \"contexts.x\"").is_ok());
+        assert!(keys("publishes = []").is_err_and(|e| e.contains("publishes")));
     }
 }

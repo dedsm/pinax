@@ -25,6 +25,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # pinax-encryption's tests: git's blob id of a fixed file's bytes (SHA-1 over `blob <len>\0<bytes>`).
 sha1_smol = "1"
+# tools/archcheck: every part of the published language, listed from its enum (`VariantArray`), so no copy is kept.
+strum = { version = "0.27", features = ["derive"] }
 # pinax-encryption (D-003): a filter command split into words as Python's `shlex.split` splits it.
 shlex = "2"
 # kernel::difflib (D-003): the sequence matcher behind the near-miss suggestions (ratio, get_close_matches).

@@ -1,13 +1,13 @@
-//! A1: every path of the tree is in exactly one context's `paths`, and each context's `published` parts name paths of
-//! its own. The tree's paths are what git sees: tracked files and the untracked ones it does not ignore, so a new file
-//! is judged before it is committed.
+//! A1: every path of the tree is in exactly one context's `paths`; each context's `published` parts name files of its
+//! own, once they are written; and the glossary the declaration names is a file of the tree. The tree's paths are what
+//! git sees: tracked files and the untracked ones it does not ignore, so a new file is judged before it is committed.
 
 use std::path::Path;
 use std::process::Command;
 
 use globset::{Glob, GlobBuilder, GlobSet, GlobSetBuilder};
 
-use crate::declaration::Declaration;
+use crate::declaration::{Context, Declaration};
 use crate::report::{Report, Rule};
 
 /// The files git sees in the tree at `root`, relative to it, sorted.
@@ -71,6 +71,10 @@ pub fn check(files: &[String], owners: &Owners, report: &mut Report) {
 /// `paths`. No glob library decides whether one glob's paths are all another's, so each is judged by what it can name:
 /// the path it reads as with each wildcard a plain name (`crates/*/src/hook.rs` is `crates/x/src/hook.rs`, which is no
 /// one context's), and every file of the tree it matches.
+///
+/// And each glob names a file of the tree, or a rename would silence the glossary gap the loop's brief reads from it.
+/// As D-004 treats a read, a glob that names no file is a note while what it names is not written yet (the context's
+/// crate, or a module its `surface` declares) and a crossing once it is, or when the context has no crate to wait for.
 pub fn check_published(declaration: &Declaration, files: &[String], owners: &Owners, report: &mut Report) {
     for c in &declaration.contexts {
         for p in &c.published {
@@ -83,8 +87,46 @@ pub fn check_published(declaration: &Declaration, files: &[String], owners: &Own
                 if outside(&sample(pattern)) || files.iter().any(|f| matcher.is_match(f) && outside(f)) {
                     report.cross(Rule::A1, format!("{} publishes {pattern} ({}), outside its paths", c.id, p.part));
                 }
+                if files.iter().any(|f| matcher.is_match(f)) {
+                    continue;
+                }
+                match unwritten(c, pattern, files) {
+                    Some(what) => report.note(format!(
+                        "{} publishes {pattern} ({}), which names no file while {what} is not written",
+                        c.id, p.part
+                    )),
+                    None => report
+                        .cross(Rule::A1, format!("{} publishes {pattern} ({}), which names no file", c.id, p.part)),
+                }
             }
         }
+    }
+}
+
+/// What a published glob of `c` names that is not written yet, if anything: its crate, when no file of the tree is in
+/// it; else the module of its surface the glob lies in (`<crate>/src/<module>.rs` or `<crate>/src/<module>/…`), when
+/// no file of that module is written.
+fn unwritten(c: &Context, pattern: &str, files: &[String]) -> Option<String> {
+    let krate = c.krate.as_deref()?;
+    let written = |prefix: &str| files.iter().any(|f| f.starts_with(prefix));
+    if !written(&format!("{krate}/")) {
+        return Some(format!("its crate {krate}"));
+    }
+    let src = format!("{krate}/src/");
+    let first = pattern.strip_prefix(&src)?.split('/').next()?;
+    let module = first.strip_suffix(".rs").unwrap_or(first);
+    let declared = c.surface.iter().any(|m| m == module);
+    let file = format!("{src}{module}.rs");
+    (declared && !files.contains(&file) && !written(&format!("{src}{module}/")))
+        .then(|| format!("the module {module} of its surface"))
+}
+
+/// A1 for the glossary: the published language's document the declaration names is a file of the tree, so the
+/// glossary gap names a file an epic can list.
+pub fn check_glossary(declaration: &Declaration, files: &[String], report: &mut Report) {
+    let glossary = &declaration.project.glossary;
+    if !files.contains(glossary) {
+        report.cross(Rule::A1, format!("the glossary {glossary} the declaration names is no file of the tree"));
     }
 }
 

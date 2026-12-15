@@ -70,8 +70,10 @@ Never read or write `~/brain` or any real store, and never run brain against one
    render one computed view. An id that must not duplicate is derived. The clock comes from the clock port; the
    binary's composition root picks the fixed clock when `PINAX_NOW` is set (the one test seam, part of the published
    language). No `if testing` branch anywhere else.
-7. **The published language is pinned.** A change to a command, flag, exit or refusal code, store file, contract or
-   hook protocol updates `docs/design/architecture/glossary.md` and, for a contract, bumps its version.
+7. **The published language is pinned.** A change to a command or flag, an exit status, a refusal code, a store or
+   machine file, a contract, text or `--json` output pinned outside the contracts, a commit message or mark, an
+   environment variable, the hook protocol or the test seam updates `docs/design/architecture/glossary.md` and, for a
+   contract, bumps its version. The declaration's `published` key names which context's paths hold each (D-005).
 8. **Tactical patterns only where invariants need protecting**: the commit gate, the encryption state and the write
    set of a commit. Elsewhere, plain functions over plain types.
 9. **Tests are black-box first.** Behaviour is specified by `tests/tests/*.rs`, driving the binary through the harness

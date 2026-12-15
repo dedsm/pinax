@@ -1,8 +1,11 @@
 # Pinax architecture declaration: the single source of truth.
 # tools/archcheck enforces it (`scripts/dev check`):
-#   A1 every tracked path (and every untracked one git does not ignore) is in exactly one context's `paths`, and each
-#      context's `published` parts (the parts of the published language it owns: commands, exit-statuses,
-#      refusal-codes, files, contracts, hook-protocol, test-seam) name paths within its own `paths` (D-005)
+#   A1 every tracked path (and every untracked one git does not ignore) is in exactly one context's `paths`; each
+#      context's `published` parts (the parts of the published language it owns, archcheck's `Part`, listed in the
+#      loop's table) name files within its own `paths`: a glob that names no file is a note while the context's crate,
+#      or the module of its surface it names, is not written yet, and a crossing once it is or when the context has no
+#      crate; a part may be split between contexts, an adapter's included; and `[project] glossary` is a file of the
+#      tree (D-005). A context holds only the keys archcheck knows: any other is refused
 #   A2 the crate dependencies in a Cargo.toml (normal, dev, build) equal the crates of the contexts in its `reads`
 #      (plus the toolkit for adapters that list `processes` in `uses`); nothing more, nothing less.
 #      While a context here that declares a `crate` has no crate directory yet, only "nothing more": an unused declared read is a note (D-004)
@@ -53,6 +56,7 @@ published = [
   { part = "exit-statuses", paths = ["crates/pinax-kernel/src/refusal.rs"] },
   { part = "refusal-codes", paths = ["crates/pinax-kernel/src/refusal.rs"] },
   { part = "files", paths = ["crates/pinax-kernel/src/store.rs"] },
+  { part = "messages", paths = ["crates/pinax-kernel/src/message.rs"] },
 ]
 reads = []
 uses = []
@@ -81,6 +85,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-pages/src/frontmatter.rs", "crates/pinax-pages/src/schema.rs",
                              "crates/pinax-pages/src/new.rs"] },
+  { part = "output", paths = ["crates/pinax-pages/src/query.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib"] },
@@ -132,6 +137,10 @@ owns = [
   "G2 plaintext/mode, G3 decrypt failure/double encryption/empty, G4 fixed bytes, G5 attribute sources, G6 generated messages, G7 conflict markers",
   "P1 pre-push blob and message findings; deep findings over history; the gate mark `pinax-gate:`",
 ]
+published = [
+  { part = "exit-statuses", paths = ["crates/pinax-gate/src/verdict.rs"] },
+  { part = "messages", paths = ["crates/pinax-gate/src/push.rs", "crates/pinax-gate/src/deep.rs"] },
+]
 reads = [
   { context = "kernel", surface = ["relpath", "finding", "refusal", "message", "store"] },
   { context = "pages", surface = ["page", "frontmatter", "validate", "statelint"] },
@@ -156,7 +165,10 @@ owns = [
   "command-class refusal table (writers, page readers, contract reads) by crypt state",
   "unlock/lock/repoint/verify-key procedures, re-smudge, auto-unlock policy",
 ]
-published = [{ part = "files", paths = ["crates/pinax-encryption/src/fixed.rs"] }]
+published = [
+  { part = "files", paths = ["crates/pinax-encryption/src/fixed.rs"] },
+  { part = "output", paths = ["crates/pinax-encryption/src/state.rs"] },
+]
 reads = [{ context = "kernel", surface = ["relpath", "store", "refusal"] }]
 uses = []
 ports = ["RepoProbe", "GitCrypt", "Keyring"]
@@ -175,7 +187,10 @@ owns = [
   "hook protocol: shim text, installed/missing problems, pre-commit/commit-msg/pre-push/post-commit behaviour",
   "remote sync: push, rebase on rejection, abort on conflict, fetch with timeout, ahead/behind, fetched_at",
 ]
-published = [{ part = "hook-protocol", paths = ["crates/pinax-commits/**"] }]
+published = [
+  { part = "hook-protocol", paths = ["crates/pinax-commits/**"] },
+  { part = "environment", paths = ["crates/pinax-commits/src/post_commit.rs", "crates/pinax-commits/src/remote.rs"] },
+]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "clock"] },
   { context = "links", surface = ["index", "directory", "generated"] },
@@ -198,6 +213,10 @@ owns = [
   "activity clock: last substantive change per page from history (fold, substance, net diff, rename pairing >= 0.5)",
   "mechanical commits ignored (pinax and brain forms); uncommitted changes count today",
   "effective activity (areas include descendants); cache v2 content; time budget and partial state",
+]
+published = [
+  { part = "files", paths = ["crates/pinax-activity/src/cache.rs"] },
+  { part = "output", paths = ["crates/pinax-activity/src/clock.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "date", "clock", "difflib", "message"] },
@@ -224,6 +243,8 @@ owns = [
 ]
 published = [
   { part = "hook-protocol", paths = ["crates/pinax-attention/src/health.rs", "crates/pinax-attention/src/notify.rs"] },
+  { part = "exit-statuses", paths = ["crates/pinax-attention/src/health.rs", "crates/pinax-attention/src/notify.rs"] },
+  { part = "files", paths = ["crates/pinax-attention/src/notify.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "finding", "manual_table"] },
@@ -323,7 +344,11 @@ owns = [
   "the shipped manual and templates (generated tables from ManualTable contributors)",
   "init and clone procedures; sync plan/apply; judgment migrations; brain v22 adoption",
 ]
-published = [{ part = "files", paths = ["crates/pinax-lifecycle/**"] }]
+published = [
+  { part = "files", paths = ["crates/pinax-lifecycle/**"] },
+  { part = "output", paths = ["crates/pinax-lifecycle/src/version.rs"] },
+  { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs"] },
+]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "manual_table", "clock"] },
   { context = "config", surface = ["scaffold", "registry"] },
@@ -354,6 +379,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-workspaces/src/file.rs"] },
   { part = "hook-protocol", paths = ["crates/pinax-workspaces/src/hook.rs"] },
+  { part = "output", paths = ["crates/pinax-workspaces/src/claims.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
@@ -429,7 +455,7 @@ crate = "crates/pinax-fs"
 paths = ["crates/pinax-fs/**"]
 surface = ["store", "machine", "ledger"]
 implements = ["kernel::StoreFiles", "config::MachineConfig", "attention::NotifyLedger"]
-published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs"] }]
+published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs", "crates/pinax-fs/src/ledger.rs"] }]
 reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "config", surface = ["ports"] },
          { context = "attention", surface = ["ports"] }]
 uses = ["file system", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
@@ -446,6 +472,7 @@ surface = ["repo", "universe", "snapshot", "staged", "diff", "index", "objects",
 implements = ["kernel::Revisions", "pages::PageUniverse", "encryption::RepoProbe", "gate::StagedTree",
               "gate::PushRange", "gate::History", "commits::Index", "commits::HooksDir", "commits::Remote",
               "activity::History", "activity::ActivityCache", "workspaces::DirProbe", "lifecycle::RepoSetup"]
+published = [{ part = "files", paths = ["crates/pinax-git/src/activity_cache.rs"] }]
 reads = [{ context = "kernel", surface = ["store", "relpath", "message"] }, { context = "pages", surface = ["ports"] },
          { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
@@ -462,6 +489,7 @@ crate = "crates/pinax-gitcrypt"
 paths = ["crates/pinax-gitcrypt/**"]
 surface = ["cli"]
 implements = ["encryption::GitCrypt"]
+published = [{ part = "files", paths = ["crates/pinax-gitcrypt/src/cli.rs"] }]
 reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
 uses = ["git-crypt (patched for files under 22 bytes)", "processes", "flock (.git/pinax/unlock.lock)"]
 
@@ -510,6 +538,7 @@ pattern = "adapter toolkit (shared by the program adapters; not a port)"
 crate = "crates/pinax-exec"
 paths = ["crates/pinax-exec/**"]
 surface = ["run", "tool"]
+published = [{ part = "environment", paths = ["crates/pinax-exec/src/tool.rs"] }]
 reads = []
 uses = ["processes", "PATH"]
 
@@ -531,6 +560,7 @@ published = [
   { part = "commands", paths = ["crates/pinax-cli/src/args.rs", "crates/pinax-cli/src/cmd/**"] },
   { part = "exit-statuses", paths = ["crates/pinax-cli/src/main.rs"] },
   { part = "test-seam", paths = ["crates/pinax-cli/src/root.rs"] },
+  { part = "environment", paths = ["crates/pinax-cli/src/root.rs"] },
 ]
 reads = "all contexts and adapters"
 uses = ["argv", "environment", "stdout/stderr", "exit status", "current_exe"]

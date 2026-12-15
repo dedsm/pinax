@@ -92,9 +92,9 @@ Everything that is Pinax's own is in `loop/config.json`:
 
 The architecture declaration as the loop reads it: `loop/declaration.json`, which `tools/archcheck` derives from
 `docs/design/architecture/architecture.toml` (`archcheck --write`) and `scripts/dev check` fails when it is stale, so
-the loop keeps no copy of the declaration and no TOML reader of its own (D-005). It holds the glossary's path and each
-context's id, name, paths and the parts of the published language the context owns (commands and flags, exit
-statuses, refusal codes, store and machine files, contracts, the hook protocol, the test seam), each with its paths.
+the loop keeps no copy of the declaration and no TOML reader of its own (D-005). It holds the glossary's path, every
+part of the published language with its words (`parts`), and each context's id, name, paths and the parts the context
+owns, each with its paths.
 The brief names the contexts an epic's Files reach, beside its size; and an epic whose Files hit a published part and
 leave out the glossary gets a gap in its brief (AGENTS.md rule 7). Like `config.json`, it is read as the loop that
 runs has it: `origin/main`'s.

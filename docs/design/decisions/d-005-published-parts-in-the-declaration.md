@@ -26,9 +26,9 @@ parses with the `toml` crate. The S2 retro's proposal P8, accepted on 2026-12-14
 ## Decision
 
 Each context of `docs/design/architecture/architecture.toml` names the parts of the published language it owns in a
-`published` key: a list of `{ part, paths }`, the part one of a closed set (`commands`, `exit-statuses`,
-`refusal-codes`, `files`, `contracts`, `hook-protocol`, `test-seam`, archcheck's `Part` enum, which also gives each
-part's words), the paths globs within the context's own `paths`. `[project]` names the glossary (`glossary`).
+`published` key: a list of `{ part, paths }`, the part one of a closed set (archcheck's `Part` enum, which also gives
+each part's words and the list of them all that the loop's table carries; see "Amended" below), the paths globs within
+the context's own `paths`. `[project]` names the glossary (`glossary`).
 archcheck holds the published paths to their context under A1: a glob, read with each wildcard a plain name, and every
 file it matches, must belong to that context alone. So a part is owned where its code is, and a row naming a path no
 context declares, or a path across contexts, cannot be written.
@@ -40,6 +40,34 @@ for the contexts an epic's Files reach and for the glossary gap; `config.json` l
 `declaration` key, and the loop loses its TOML reader. The table sits in the loop's folder so it is read as the
 loop that runs has it (`origin/main`'s), like `config.json`: a branch never changes what judges it.
 
+## Amended (E54)
+
+The review of this change with the architecture lens, run after it landed, found the declaration short of what the
+glossary pins and archcheck too lenient to keep it so. E54 amends the decision:
+
+- **The parts express everything the glossary pins.** Besides `commands`, `exit-statuses`, `refusal-codes`, `files`,
+  `contracts`, `hook-protocol` and `test-seam`, a context may publish `output` (text and `--json` output pinned
+  outside the contracts: the version line, the encryption state, the `--json` shapes of q, where, activity…),
+  `messages` (the commit message language: mechanical subjects and trailer, the gate's mark `pinax-gate:`) and
+  `environment` (the `PINAX_*` variables). archcheck's table lists every part with its words (`parts`), so neither the
+  loop's README nor the tests keep a copy, and the checkout's test holds that each part has a context publishing it.
+  AGENTS.md rule 7 names the same parts.
+- **A part may be split between contexts, and an adapter may publish.** A part is a kind of fact, not one owner's:
+  the exit statuses are the kernel's codes, the cli's mapping, the gate's verdict and attention's health and notify
+  rules; a file's format may be a core context's while its place is an adapter's (the activity cache: activity and
+  the git adapter; the notify ledger: attention and the fs adapter; the unlock lock: the git-crypt adapter). Each
+  context publishes the paths of its own that hold its share.
+- **A published glob names files.** A glob that matches no file of the tree would let a rename or another module
+  layout silence the glossary gap. As D-004 treats a read, it is a note while what it names is not written yet, the
+  context's crate or a module its `surface` declares (the kernel's `message`, the fs adapter's `ledger`, the git
+  adapter's `activity_cache`), and an A1 crossing once that is written, or at once for a context with no crate. A
+  module renamed while its old name stays in the surface would read as not written yet; the imports of its new name
+  then cross A3 until the surface is changed, which is a change to the declaration.
+- **The declaration refuses what it would otherwise drop.** A context's keys are all known to archcheck (those it
+  judges, and `owns`, `implements`, `ports`, `switch`, kept for their readers): any other key is refused, as an
+  unknown part is, so a misspelt `published` is never read as none. The glossary `[project]` names must be a file of
+  the tree (A1).
+
 ## Rejected
 
 - **Keep the table in the loop's config, and check it against the declaration.** A check comparing two copies is
@@ -50,8 +78,18 @@ loop that runs has it (`origin/main`'s), like `config.json`: a branch never chan
   it would be a second TOML parser, partial, beside archcheck's real one.
 - **A `published` key per part at the top of the declaration, each naming contexts.** The fact is which paths of a
   context are published; keeping it on the context keeps the paths beside the `paths` they must lie within.
+- **A published glob that names no file always a crossing (E54).** Most contexts' crates are not written yet, and the
+  kernel's surface declares modules to come: the declaration could not say who will own those parts until their code
+  exists, and an epic creating them would get no glossary gap.
+- **Every part published by some context as an archcheck rule (E54).** It would make every planted declaration under
+  `tests/fixtures/archcheck/` publish every part with files to match; the checkout's black-box test holds it of the
+  real declaration, from the table's own list of parts.
 
 ## Costs
+
+E54: archcheck prints a note per published glob whose crate or module is still to come (as many as the contexts not
+yet built), and the declaration's contexts must list `owns`, `implements`, `ports` and `switch` as archcheck knows them;
+a new key is a change to archcheck. The workspace gains `strum` for the list of parts.
 
 The declaration gains a key and archcheck a module (the table) and an A1 check; every planted declaration under
 `tests/fixtures/archcheck/` names its glossary. A change to the declaration's contexts or published parts now also

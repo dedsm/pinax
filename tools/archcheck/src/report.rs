@@ -4,7 +4,8 @@ use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rule {
-    /// Every tracked path is in exactly one context's `paths`.
+    /// Every tracked path is in exactly one context's `paths`; published parts name files of their own context; the
+    /// glossary is a file of the tree.
     A1,
     /// A crate's dependencies on Pinax crates are among its reads, and equal them at parity (D-004).
     A2,
@@ -12,7 +13,7 @@ pub enum Rule {
     A3,
     /// No domain crate depends on an adapter crate.
     A4,
-    /// Every generated clippy.toml is what the declaration generates.
+    /// Every generated file (the clippy.toml files, the loop's table) is what the declaration generates.
     A5,
 }
 

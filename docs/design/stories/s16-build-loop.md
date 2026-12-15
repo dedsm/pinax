@@ -201,7 +201,7 @@ kind). A change to the declaration: D-005 amended in the same change, and a revi
 - No hand-kept copy of the parts remains in the loop's README or the tests.
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E50, E57
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`

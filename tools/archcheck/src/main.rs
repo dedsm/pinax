@@ -7,7 +7,8 @@
 //!
 //! Exit 2 is a usage error or a tree it cannot read (no declaration, cargo or git failing).
 //!
-//! A1 every path is in exactly one context's `paths`, and each context's published parts in its own (paths.rs). A2 a crate's dependencies on Pinax crates are among
+//! A1 every path is in exactly one context's `paths`, each context's published parts name files of its own (a note
+//! while what they name is not written yet), and the glossary is a file of the tree (paths.rs). A2 a crate's dependencies on Pinax crates are among
 //! its reads, and equal them once every declared crate exists (deps.rs, D-004). A3 imports go through declared
 //! surfaces (surface.rs). A4 no domain crate depends on an adapter (deps.rs). A5 the clippy.toml bans (clippy.rs) and
 //! the build loop's table of the declaration (table.rs) are what the declaration generates.
@@ -73,6 +74,7 @@ fn run(root: &Path, write: bool) -> Result<bool, String> {
     let mut report = Report::default();
     paths::check(&files, &owners, &mut report);
     paths::check_published(&declaration, &files, &owners, &mut report);
+    paths::check_glossary(&declaration, &files, &mut report);
     deps::check_reads(&declaration, &ws, &mut report);
     deps::check_adapters(&declaration, &ws, &mut report);
     surface::check(root, &declaration, &ws, &files, &mut report);
