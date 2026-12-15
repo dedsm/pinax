@@ -26,6 +26,8 @@ Two outcomes, bundled for the field registry they share; the reviewers judge eac
 
 What normalize runs on arrives with it: the frontmatter codec, byte-exact with brain (notes §1.1), the schema enums, the field registry, page refs, and page discovery through the git adapter. The codec's whole grammar cannot be shown through the binary: proptest round trips and brain's quirk cases cover it in the pages crate's own tests, written with the code, and the black-box tests show it through normalize. The frontmatter codec stays our own (brain's byte quirks; serde_yaml would change the bytes), with a comment saying why (D-003). The walk fallback uses `walkdir` or `ignore` (D-003).
 
+Two departures from brain, because a writer reaches only its store's files (brain's behaviour here is a bug): a path named outside the store is refused (`pinax: <path> is not in the store <store>`, BadValue), where brain rewrote it, and a file whose link leads out of the store is no file of it (brain wrote through a page link); and a page that cannot be read stops the run before any file is written, where brain had written the pages before it (the write set is computed whole, then applied: D-006).
+
 Page resolution (slug or path; NotFound/Ambiguous) arrives with the first command that names a page (E08), the Slug newtype with the first that takes a new slug (E12), and the kernel's date arithmetic on jiff::civil with the first that adds to a date (E43, `q --due-within`).
 
 Ports (brain.py lines): 122–389, 1436–1561, 1562–1699, 1722–1738, 4680–4751.
