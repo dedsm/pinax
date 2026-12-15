@@ -75,6 +75,7 @@ Brain tests to cover: test_fast_series (meet, meetings.md), test_slow_series (me
 - **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev test tests/tests/meetings_md.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
+    - `crates/pinax-kernel/src/date.rs` — adding months, clamped to the month's end (brain.py 624–645)
     - `crates/pinax-kernel/tests/date.rs` — cadence cases
     - `crates/pinax-meetings/Cargo.toml` — sha1
     - `crates/pinax-meetings/src/lib.rs`

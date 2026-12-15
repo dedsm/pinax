@@ -8,7 +8,7 @@
 
 - **AC1** `test`: (E09) `pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules.
 - **AC2** `test`: (E10) in `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings, parent cycles.
-- **AC3** `test`: (E53) in `check`: the version note (a store behind or unstamped gets a note, never an error). `pinax version --stamp` (a writer).
+- **AC3** `test`: (E53) in `check`: the version note (a store whose stamp differs from the format the binary writes, behind, newer or unstamped, gets a note, never an error). `pinax version --stamp` (a writer).
 - **AC4** `test`: (E11, E43) `pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. `pinax q` with every filter except --stale (E19), and `--json`.
 
 ## Reference
@@ -91,14 +91,14 @@ Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_
 
 Two outcomes, bundled for the store's stamp they share; the reviewers judge each, and a revert takes both:
 
-- In `check`: the version note (a store behind or unstamped gets a note, never an error), as brain gives it in a working-tree check (brain.py 3327–3335).
+- In `check`: the version note, whenever the store's stamp differs from the format the binary writes (behind, newer: "rebuild this machine", or unstamped), a note and never an error (brain.py 3327–3335). E16 gives the same note from the staged stamp.
 - `pinax version --stamp` (a writer) stamps `.pinax-version` with the format the binary writes.
 
 Lifecycle's verdict on the stamp carries its own message, severity and remedy (lifecycle owns that rule); lifecycle does not read kernel::finding, so the root only wraps the verdict as a finding, with no logic of its own. The skew and stamp-drop errors are not here: brain raises them only in the staged gate and in commit (3166–3172, 12316), so they arrive with E16.
 
 Ports (brain.py lines): 3327–3335, and the stamp parts of 3345–3436.
 
-Brain tests to cover: the version note and `version --stamp` cases of test_slow_gate_clock.
+Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (line 33) and test_slow_encryption (line 661); the note's cases in a working-tree check.
 
 - **Size**: S
 - **Status**: open

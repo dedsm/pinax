@@ -21,7 +21,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
 
-Skew and stamp-drop errors arrive here, in the staged gate where brain raises them (brain.py 3166–3172): a store stamped newer than the binary, and a change that would leave a stamped store with no stamp it can read, comparing HEAD's, the index's and the working stamp (3393–3407). Lifecycle owns the verdicts and their remedies; the root wraps each as a finding.
+Skew and stamp-drop errors arrive here, in the staged gate where brain raises them (brain.py 3166–3172): a store stamped newer than the binary, and a change that would leave a stamped store with no stamp it can read, comparing HEAD's, the index's and the working stamp (3393–3407); and the version note (E53) from the staged stamp. Lifecycle owns the verdicts and their remedies; the root wraps each as a finding.
 
 The added-lines filter on the state lint and the unknown-field errors arrives here, with the staged tree that has added lines (E09 no longer opens it ahead of this epic).
 
@@ -29,7 +29,7 @@ The FixedClockCommit refusal (unless `pinax.fixedClockCommits=true`) for check -
 
 Ports (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches), 3437–3454.
 
-Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_gate_clock (refusal, skew parts), test_slow_config (staged config).
+Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_gate_clock (refusal), test_slow_commit's VersionSkew (the note from the staged stamp, a newer store refused, the hook blocking a commit, a garbled or deleted stamp), test_fast_commit_msg's Skew, test_slow_config (staged config).
 
 - **Size**: M
 - **Status**: open
@@ -60,13 +60,13 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
 
 ### E17: Commits I: write-set, staging, message language, commit, reindex --staged
 
-`pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
+`pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Refuses on version skew with E16's verdict, as brain does (brain.py 12316). Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
 
 The git adapter gets its first commit-recording verb here, and with it refuses every such verb (commit, commit-tree, merge, cherry-pick, revert, rebase, pull, am: brain.py's GIT_COMMIT_VERBS, 404–405) with FixedClockCommit while the root says the fixed clock is in force and the store has not opted in (`pinax.fixedClockCommits=true`), as brain refuses in `_run` (580–581), so no later verb can slip past. `pinax commit` refuses earlier, at the verb, so the adapter's refusal cannot be shown through the binary: pinax-git's own tests cover it, written with the code.
 
 Ports (brain.py lines): 12069–12416, 3598–3633 (--staged).
 
-Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, test_slow_gate_clock (commit refusal), test_fast_clock (commit refusal).
+Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, test_slow_gate_clock (commit refusal), test_fast_clock (commit refusal), test_slow_commit's VersionSkew (commit refuses).
 
 - **Size**: M
 - **Status**: open
