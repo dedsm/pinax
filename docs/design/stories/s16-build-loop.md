@@ -289,10 +289,10 @@ A fix found while E58 and E60 were written and built: `scripts/dev story` keeps 
 that wraps (the stories wrap them by two spaces, the reader takes four), so every brief of an S16 epic, the one story
 that wraps its criteria, has carried them cut short; and it keeps only the first line of a Files list whose entry wraps by six spaces (it takes eight).
 The reviewers read the story itself, which limited the harm. Built by name before E58 (`/pinax:feat S16 E61`), whose
-criteria all wrap. Its black box is the story reader's own binary, run on a planted stories tree from `tests/tests/`
-through the harness, as the build's other tool, archcheck, is driven: `scripts/dev` builds it and names it to the
-tests (`PINAX_XTASK`), and the harness finds it. A first build stopped at red because the loop takes no test under
-`xtask/tests/`; the harness's seam needs no change to the loop.
+criteria all wrap. Its black box is `scripts/dev story`'s own command, `cargo run -p xtask -- story`, run by
+`tests/tests/story.rs` on a planted stories tree, as the archcheck tests run cargo on theirs. It needs no binary built
+beforehand (and builds in a target directory of its own, never waiting on the cargo that runs the tests), so red sees the reader's answers, never a missing binary, and neither `scripts/dev` nor the loop changes.
+A first build stopped at red because the loop takes no test under `xtask/tests/`.
 
 - A criterion or a field that wraps onto lines indented under it is read whole, joined by single spaces.
 - A Files entry that wraps onto lines indented deeper than its dash is one entry, its path still its code span.
@@ -300,7 +300,7 @@ tests (`PINAX_XTASK`), and the harness finds it. A first build stopped at red be
   a criterion or a field is never joined to it.
 
 - **Size**: XS
-- **Risk**: medium: it changes how the story reader reads every story (`xtask/**`, no trigger in the table) and the dev commands (`scripts/**`, a medium trigger), so every brief and readiness answer, and no product code.
+- **Risk**: medium: it changes how the story reader reads every story (`xtask/**`, no trigger in the table), so every brief and readiness answer, and no product code.
 - **Status**: open
 - **Depends on**: nothing
 - **Open decisions**: none
@@ -308,8 +308,6 @@ tests (`PINAX_XTASK`), and the harness finds it. A first build stopped at red be
 - **Files**:
     - `xtask/src/main.rs` — continuation lines for criteria, fields and Files entries
     - `tests/tests/story.rs` — the reader run on planted stories: wrapped criteria, fields and Files entries, nested items
-    - `tests/src/lib.rs` — the story reader's binary (`PINAX_XTASK`), found as archcheck's is
-    - `scripts/dev` — builds xtask with the binaries the black-box tests drive, and names it
 
 ### E58: Loop VI: loop changes judged on cost, time and quality, and each build's forecast
 
