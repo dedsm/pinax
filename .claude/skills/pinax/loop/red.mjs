@@ -46,15 +46,13 @@ const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
 // paths run, so the proof can be run again from the record.
 //
 // What counts as a failure on an assertion is the config's (red.assertion, a regular expression over the failure's
-// type, message and text; red.notAssertion, what never counts): for Rust under nextest, a test that compiled, ran and
-// panicked. By default, pytest's: `assert …`, AssertionError or Failed.
+// type, message and text): for Rust under nextest, a test that compiled, ran and panicked. By default, pytest's: `assert …`, AssertionError or Failed.
 //
 // A failure raised while the test was being set up (red.setup: what was being set up, and a regular expression over
 // the failure's text, Pinax's harness's own panics: its sandbox, git identity, GnuPG home, the binary) is neither: it
 // proves nothing of the code, so it is kept apart, named by what it was setting up, and the run is not red.
 const report = (file, paths, cfg) => {
   const assertionRe = cfg.red.assertion ? new RegExp(cfg.red.assertion, 'm') : null
-  const notAssertionRe = cfg.red.notAssertion ? new RegExp(cfg.red.notAssertion, 'm') : null
   const setupRules = (cfg.red.setup || []).map((r) => ({ what: r.what, re: new RegExp(r.match, 'm') }))
   const modules = paths.map((p) => [p.replace(/\.py$/, '').replaceAll('/', '.'), p])
   const nodeId = (classname, name) => {
@@ -94,7 +92,7 @@ const report = (file, paths, cfg) => {
           continue
         }
         const assertion = assertionRe
-          ? assertionRe.test(whole) && !(notAssertionRe && notAssertionRe.test(whole))
+          ? assertionRe.test(whole)
           : /^(assert\b|AssertionError\b|Failed\b|Failed:)/.test(message)
         out.failed.push({ test: current.test, assertion, message })
       }
