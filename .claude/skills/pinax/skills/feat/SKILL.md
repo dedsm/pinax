@@ -61,7 +61,9 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
 3. **Red**: `node .claude/skills/pinax/loop/loop.mjs red`. It runs the tests the tests commit holds once, through
    `scripts/dev test --junit`, and reads its JUnit report (nextest's, and node's for the loop's own tests): red when
    at least one test failed (Rust: it built, ran and panicked, an assertion's or an unwrap's; the loop's tests: an
-   AssertionError) and none errored; tests that do not build are not red. Not red: fix the
+   AssertionError), none errored and none failed while it was set up (its sandbox, git identity, GnuPG home, or the
+   binary: the harness's own panics the config's `red.setup` names, each named in red's output); tests that do not
+   build are not red. Not red: fix the
    tests in a new tests-only commit, and run it again; red proves the last of the tests-only commits the epic opens
    with. Once red, a test fixed in a later commit keeps the proof, and the gate lists it for the reviewer. At high risk
    `next` then asks for a reviewer of the tests commit before the build (step 6, its kind `tests`). An epic that
