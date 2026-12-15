@@ -67,7 +67,7 @@ It stays whole though a person could use meet and the day's meetings apart: the 
 
 A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end), on the kernel's date arithmetic (E43).
 
-Ports (brain.py lines): 5332–5814, 3732–3770, 624–645 (cadence arithmetic), 8074–8093 (a series' actions), 8298–8332 (meeting items), 10690–10733 (a series' entry and the series list), 10734–10794 (the series, prep and meetings documents).
+Ports (brain.py lines): 5332–5814, 3732–3770, 624–645 (cadence arithmetic), 8298–8332 (meeting items), 10690–10733 (a series' entry and the series list; its `actions` are always `[]`, D-001), 10734–10794 (the series, prep and meetings documents).
 
 Brain tests to cover: test_fast_series (meet, meetings.md), test_slow_series (meet, meetings.md in a commit), test_fast_dates (cadence arithmetic), test_fast_contracts (series/prep/meetings goldens).
 

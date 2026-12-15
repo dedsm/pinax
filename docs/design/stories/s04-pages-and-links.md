@@ -72,7 +72,7 @@ Three outcomes, bundled as the modes of one command, `links`; the reviewers judg
 - `pinax links --to P`: the pages that link to P, one per line, or the line that says none do.
 - `pinax links --to P --json`: the same backlinks as the pinax.links/1 document, with its StoreHead. The text and the JSON render one computed view (AGENTS.md rule 6).
 
-It stays whole though the lint and the backlinks could be used apart: they are modes of one command, and its first contract alone would pay a build's fixed cost for about 60 lines of brain (10293–10311, 10400–10406, the links document of 10637–10733).
+It stays whole though the lint and the backlinks could be used apart: they are modes of one command, and its first contract alone would pay a build's fixed cost for about 50 lines of brain (10293–10311, 10400–10406, the links document of 10637–10662).
 
 P is resolved by slug or path, as every later command that names a page resolves it: NotFound and Ambiguous are refusals with brain's messages. Resolution arrives here, with the first command that names a page.
 
@@ -80,11 +80,11 @@ Wikilinks use `regex`. Consider `pulldown-cmark` for verbatim spans only if it m
 
 The reference graph arrives with the parent cycles and horizon rules of `check` (E10), field inheritance with `config --page` (E51), a capability of its own whose output carries the activity clock.
 
-pinax.links/1 is the first contract, and what every contract stands on arrives with it: each contract's JSON schema is derived from its one definition and shipped with the binary (D-001 §11: printed by the composition root, never committed), every `--json` document the tests see validates against its schema, and the published output matches its golden under tests/fixtures/golden/. Every `--json` output, the lint's included, matches Python's `json.dumps(indent=2)` byte for byte, non-ASCII escaped (notes §1.12).
+pinax.links/1 is the first contract, and what every contract stands on arrives with it: each contract's JSON schema is derived from its one definition and shipped with the binary (D-001 §11: printed by the composition root, never committed), every `--json` document the tests see validates against its schema, and the published output matches its golden under tests/fixtures/golden/. Every `--json` output, the lint's included, matches Python's `json.dumps(indent=2)` byte for byte, non-ASCII escaped or kept as brain's call site for that output does (notes §1.12: the writers' output keeps it, brain.py 14703).
 
 Established libraries (D-003): `schemars`, `jsonschema`, `insta`; one `serde_json::ser::Formatter` for Python-compatible output, never a hand-written JSON writer.
 
-Ports (brain.py lines): 1700–1721 (resolution), 1739–1945, 2241–2265 (the link lint), 2266–2291 (links and its --to text), 10621–10636 (backlinks), 10293–10311 (StoreHead), 10400–10406 (the document head), 10637–10733 (the links document).
+Ports (brain.py lines): 1700–1721 (resolution), 1739–1945, 2241–2265 (the link lint), 2266–2291 (links and its --to text), 10621–10636 (backlinks), 10293–10311 (StoreHead), 10400–10406 (the document head), 10637–10662 (the links document).
 
 Brain tests to cover: test_fast_fields (link targets), links cases of test_fast_gate, test_fast_contracts (links), test_fast_readmodels (links --to).
 
