@@ -44,7 +44,7 @@ surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib",
 owns = [
   "calendar dates and local date-times as newtypes; month/cadence arithmetic (end-of-month clamp; Nd/Nw/Nm)",
   "RelPath: store-relative path newtype (no absolute paths, no `..`)",
-  "StoreFiles port + in-memory store; Revisions port (a path's bytes at HEAD / index)",
+  "StoreFiles port + in-memory store; StoreWriter port (a write set applied to the working tree, D-006); Revisions port (a path's bytes at HEAD / index)",
   "Clock port + StoppedClock (the in-memory clock domain tests hold)",
   "Finding {severity, rule, path, line, message} and FindingSource trait",
   "RefusalCode enum (the published refusal codes) and exit-status mapping",
@@ -460,7 +460,7 @@ pattern = "adapter"
 crate = "crates/pinax-fs"
 paths = ["crates/pinax-fs/**"]
 surface = ["store", "machine", "ledger"]
-implements = ["kernel::StoreFiles", "config::MachineConfig", "attention::NotifyLedger"]
+implements = ["kernel::StoreFiles", "kernel::StoreWriter", "config::MachineConfig", "attention::NotifyLedger"]
 published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs", "crates/pinax-fs/src/ledger.rs"] }]
 reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "config", surface = ["ports"] },
          { context = "attention", surface = ["ports"] }]
@@ -484,7 +484,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "message"] }, { co
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
          { context = "exec", surface = ["run", "tool"] }]
-uses = ["git", "processes", "file system (.git/pinax)"]
+uses = ["git", "processes", "file system (.git/pinax; the store's files PageUniverse lists, and its walk, D-006)"]
 
 [[context]]
 id = "gitcrypt"
@@ -605,6 +605,10 @@ uses = []
 # ---------------------------------------------------------------- ports
 [[port]]
 name = "StoreFiles"
+defined_in = "kernel"
+adapters = ["fs (disk)", "kernel (in-memory)"]
+[[port]]
+name = "StoreWriter"
 defined_in = "kernel"
 adapters = ["fs (disk)", "kernel (in-memory)"]
 [[port]]

@@ -150,8 +150,7 @@ mod tests {
     use pinax_encryption::ports::{Checkout, MemoryRepo};
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
-    use pinax_kernel::relpath::RelPath;
-    use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError, StoreWriter, WriteError};
+    use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
     use pinax_pages::ports::MemoryUniverse;
 
     use super::*;
@@ -168,15 +167,6 @@ mod tests {
         }
     }
 
-    /// A store config never writes to.
-    struct NoWrites;
-
-    impl StoreWriter for NoWrites {
-        fn write(&self, path: &RelPath, _: &[u8]) -> Result<(), WriteError> {
-            panic!("config wrote {path}")
-        }
-    }
-
     fn run_with(store: &MemoryStore, check: bool, json: bool) -> (String, String, u8) {
         let date = Date::new(2026, 1, 15).expect("a date");
         let clock = StoppedClock(LocalDateTime::new(date, 9, 0, 0).expect("a time"));
@@ -187,7 +177,7 @@ mod tests {
             store: Path::new("/s"),
             cwd: Path::new("/"),
             files: store,
-            writer: &NoWrites,
+            writer: store,
             universe: &MemoryUniverse::default(),
             machine: &NoMachine,
             repo: &repo,

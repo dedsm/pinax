@@ -145,7 +145,9 @@ pub use memory::{MemoryRevisions, MemoryStore};
 mod memory {
     use std::collections::BTreeMap;
 
-    use super::{ReadError, Revision, RevisionError, Revisions, StoreFiles};
+    use std::cell::RefCell;
+
+    use super::{ReadError, Revision, RevisionError, Revisions, StoreFiles, StoreWriter, WriteError};
     use crate::relpath::RelPath;
 
     /// What the in-memory store holds at a path.
@@ -158,7 +160,7 @@ mod memory {
     /// A store's files in memory: the in-memory StoreFiles a context's domain tests hold.
     #[derive(Clone, Debug, Default)]
     pub struct MemoryStore {
-        files: BTreeMap<RelPath, Entry>,
+        files: RefCell<BTreeMap<RelPath, Entry>>,
     }
 
     impl MemoryStore {
@@ -169,24 +171,36 @@ mod memory {
 
         /// The same store, with `bytes` at `path`.
         pub fn with(mut self, path: RelPath, bytes: impl Into<Vec<u8>>) -> MemoryStore {
-            self.files.insert(path, Entry::File(bytes.into()));
+            self.files.get_mut().insert(path, Entry::File(bytes.into()));
             self
         }
 
         /// The same store, with a file at `path` that cannot be read, for `why`.
         pub fn with_unreadable(mut self, path: RelPath, why: &str) -> MemoryStore {
-            self.files.insert(path, Entry::Unreadable(why.to_owned()));
+            self.files.get_mut().insert(path, Entry::Unreadable(why.to_owned()));
             self
         }
     }
 
     impl StoreFiles for MemoryStore {
         fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
-            match self.files.get(path) {
+            match self.files.borrow().get(path) {
                 None => Err(ReadError::Missing),
                 Some(Entry::Unreadable(why)) => Err(ReadError::Unreadable(why.clone())),
                 Some(Entry::File(bytes)) => Ok(bytes.clone()),
             }
+        }
+    }
+
+    /// Writing replaces the file in memory; a file that cannot be read cannot be written either.
+    impl StoreWriter for MemoryStore {
+        fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
+            let mut files = self.files.borrow_mut();
+            if let Some(Entry::Unreadable(why)) = files.get(path) {
+                return Err(WriteError(why.clone()));
+            }
+            files.insert(path.clone(), Entry::File(bytes.to_vec()));
+            Ok(())
         }
     }
 
@@ -285,6 +299,16 @@ mod tests {
         assert_eq!(revs.in_index(&path("a.md")), Ok(Some(b"a\n".to_vec())));
         assert_eq!(revs.in_index(&path("b.md")), Ok(None));
         assert!(MemoryRevisions::without_head().at_head(&path("a.md")).is_err());
+    }
+
+    #[test]
+    fn the_memory_store_is_written_in_place() {
+        let store = MemoryStore::new().with(path("a.md"), "one").with_unreadable(path("dir"), "Is a directory");
+        assert_eq!(store.write(&path("a.md"), b"two"), Ok(()));
+        assert_eq!(store.write(&path("new.md"), b"new"), Ok(()));
+        assert_eq!(store.read_text(&path("a.md")), Ok("two".to_owned()));
+        assert_eq!(store.read_text(&path("new.md")), Ok("new".to_owned()));
+        assert_eq!(store.write(&path("dir"), b"x"), Err(WriteError("Is a directory".to_owned())));
     }
 
     #[test]

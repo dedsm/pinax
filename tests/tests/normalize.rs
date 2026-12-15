@@ -415,3 +415,19 @@ fn a_page_still_ciphertext_stops_it_before_anything_is_written() {
     assert_eq!(run.stdout, "");
     assert_eq!(s.read("projects/a.md"), drift);
 }
+
+#[test]
+fn a_link_out_of_the_store_is_never_written_through() {
+    let s = Sandbox::new();
+    let outside = s.root().join("outside");
+    std::fs::create_dir_all(&outside).expect("a directory");
+    let drift = "---\ntitle: X\nkind: project\nstatus: wip\n---\n\nbody\n";
+    std::fs::write(outside.join("empty"), "").expect("a file written");
+    std::fs::write(outside.join("x.md"), drift).expect("a file written");
+    s.write("projects/in.md", drift);
+    std::os::unix::fs::symlink(outside.join("empty"), s.store().join("projects/.gitkeep")).expect("a link");
+    std::os::unix::fs::symlink(outside.join("x.md"), s.store().join("projects/out.md")).expect("a link");
+    assert_eq!(normalize(&s, &[]), lines(&["projects/in.md"]));
+    assert_eq!(std::fs::read_to_string(outside.join("empty")).expect("read"), "");
+    assert_eq!(std::fs::read_to_string(outside.join("x.md")).expect("read"), drift);
+}
