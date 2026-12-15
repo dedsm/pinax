@@ -8,8 +8,8 @@ tally measures what the cache lifetime should be, and a retro or a specs-only ch
 loop never waits on CI past a short cache's lifetime, knows a landed epic, judges an epic's size by what it risks and
 holds rather than its lines, keeps every epic a black-box slice, counts every read, and takes the published language's
 paths from the architecture declaration instead of a copy, holding every published part to the files and to the glossary.
-The tally sees every landed build at its true cost, a rebase or a runner shortage never costs a build its records or
-its verdict, the gate shows every test change made after red, and a change to the declaration is reviewed with the
+The tally sees every landed build at its true cost, a rebase that leaves the change as it was keeps its red proof and its
+reviews, a runner shortage never reads as a failure, the gate shows every test change made after red, and a change to the declaration is reviewed with the
 architecture lens.
 
 ## Acceptance criteria
@@ -55,9 +55,9 @@ architecture lens.
 - **AC15** `check`: (E57) Every landed run's report is also kept in the clone's shared git directory, so the tally
   reads a build whose worktree is gone; a spec run is charged from its first edit of a changed path or its first commit,
   never from a shell command that only names the path (proposal P10).
-- **AC16** `check`: (E57) A rebase that leaves a change byte-identical keeps its red proof and its reviews (matched by
-  `git patch-id --stable`); a spec run is known by its first commit's patch-id; a change pushed outside `loop.mjs push`
-  still gets its CI verdict and report once it is in the base. The gate runs again on the rebased head (proposal P11).
+- **AC16** `check`: (E57) After a rebase that leaves a change byte-identical, `next` asks for neither red nor the
+  reviews again, and a spec run keeps its records; a change pushed outside `loop.mjs push` still gets its CI verdict
+  and report once it is in the base. The gate runs again on the rebased head (proposal P11).
 - **AC17** `check`: (E57) `ci` reads each run's jobs: a job cancelled before any step ran, for want of a runner, is
   rerun once and the verdict stays open, never "CI failed"; its text shows each job queued, running or done
   (proposal P12).
@@ -71,7 +71,7 @@ architecture lens.
 ## Reference
 
 The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro; P5 to P9, from the S2
-retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line
+retro; P10 to P14, from the S3 retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line
 count refuses or flags an epic (AC9). The loop: `.claude/skills/pinax/README.md`. Proofhouse's loop is the design it
 follows; this story changes only what Pinax needs now.
 
@@ -158,8 +158,8 @@ before E54, so E54's change to the declaration is the first the architecture rev
 
 - The tally reads a build whose worktree is gone: every landed report is also kept in the clone's shared git directory
   (P10); a spec run is charged for its own work, from its first edit of a changed path or its first commit.
-- Red and review records survive a rebase that leaves the change byte-identical, matched by its patch-id; the gate runs
-  again; a spec run keyed by its first commit's patch-id; a hand push still reaches its CI verdict and report (P11).
+- A rebase that leaves the change byte-identical keeps its red proof, its reviews and a spec run's records; the gate
+  runs again; a hand push still reaches its CI verdict and report (P11).
 - `ci` tells a job that never ran for want of a runner from a failure, reruns it once and keeps the verdict open, and
   shows each job queued, running or done (P12).
 - The gate's list of test changes since red includes fixtures and the harness (P13).
