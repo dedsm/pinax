@@ -163,7 +163,7 @@ Ports (brain.py lines): 12899–12917.
 Brain tests to cover: clone cases of test_slow_encryption and test_slow_hooks, test_slow_procedures.
 
 - **Size**: S
-- **Risk**: medium: clone brings a store to a new machine through E22's unlock and E24's setup, changing neither, but a wrong step leaves the clone locked or without hooks.
+- **Risk**: medium: clone brings a store to a new machine through E22's unlock and E24's setup, changing neither, but a wrong step leaves the clone locked or without hooks; the table rates its git adapter change (`setup.rs`) high, and medium is the call because clone runs E24's setup rather than defining it.
 - **Status**: open
 - **Depends on**: E24
 - **Open decisions**: none

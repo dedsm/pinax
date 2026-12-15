@@ -30,7 +30,7 @@ Ports (brain.py lines): 13359–13762 (identity, claims, workspaces.md, where, s
 Brain tests to cover: track cases of test_slow_encryption (on a locked store), test_slow_hooks (where --hook), test_slow_encryption (where on locked), test_fast_remedies; otherwise new (brain has no direct test of identity and claims).
 
 - **Size**: M
-- **Risk**: medium: track writes claims into pages and workspaces.md, and where --hook is the text every session start is told.
+- **Risk**: medium: track writes claims into pages and workspaces.md, and where --hook is the text every session start is told; its git adapter file (`probe.rs`, under a high trigger) only probes a workspace's repository, read-only.
 - **Status**: open
 - **Depends on**: E27, E09
 - **Open decisions**: none

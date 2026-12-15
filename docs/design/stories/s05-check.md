@@ -69,7 +69,7 @@ Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent
 Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_dates (milestones), test_fast_fields (ancestors and parent cycles).
 
 - **Size**: M
-- **Risk**: medium: it adds error findings to check's verdict, which the gate will run on every commit, touching the gate only to run the pages' state lint.
+- **Risk**: high: it changes what the gate runs (`crates/pinax-gate/src/worktree.rs`, a high trigger), adding the pages' state lint's errors to the verdict every commit will meet, the logic of Gate (AGENTS.md rule 8).
 - **Status**: open
 - **Depends on**: E09
 - **Open decisions**: none

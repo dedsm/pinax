@@ -27,10 +27,11 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
     The loop's risk table (`.claude/skills/pinax/loop/config.json`, `risk`) lists known factors it weighs, and the
     logic of Gate, Encryption or Commits (AGENTS.md rule 8) is high. Low is for an epic that changes nothing a person
     relies on beyond its own new command. It is declared once the epic's work starts, in a change to the specs that
-    lands before the build, and `/pinax:feat`'s brief reads it as `origin/main` has it and, from E59, refuses an epic
-    without it (D-007). The declared risk sets the builder's effort and, at high, a reviewer of the tests before the
-    code. Once the code is in, the general reviewer re-rates it with a reason, never below what the diff's paths
-    trigger, and the re-rating sets the security reviewer and the reviewer of the fixes.
+    lands before the build. From E59 (D-007), `/pinax:feat`'s brief reads it as `origin/main` has it and refuses an
+    epic without it; the declared risk sets the builder's effort and, at high, a reviewer of the tests before the code;
+    and once the code is in, the general reviewer re-rates it with a reason, never below what the diff's paths
+    trigger, the re-rating setting the security reviewer and the reviewer of the fixes. Until E59 lands, the risk is
+    the higher of what the Files' paths and the diff's trigger in the risk table.
   - **Status**: `open` until `/pinax:feat` builds it, then `done`.
   - **Depends on**: epic ids, from any story, that must be done first, or `nothing`.
   - **Open decisions**: `none`, or what must be decided first (the epic is not ready until then).
@@ -93,4 +94,4 @@ only by what it risks: a change to the declaration goes apart, with its decision
 | [S13](s13-workspaces.md) | Workspaces | E30 |
 | [S14](s14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | E31, E32, E33, E34 |
 | [S15](s15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module | E35, E37, E36 |
-| [S16](s16-build-loop.md) | The build loop | E48, E49, E50, E57, E54, E58, E59 |
+| [S16](s16-build-loop.md) | The build loop | E48, E49, E50, E57, E54, E60, E58, E59 |

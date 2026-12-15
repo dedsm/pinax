@@ -27,7 +27,7 @@ Ports (brain.py lines): 6993–7168, 7605–7926 (minus cache/budget), 11990–1
 Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-rename parts).
 
 - **Size**: M
-- **Risk**: low: a read of git history into a new command and a new q filter, writing nothing.
+- **Risk**: low: a read of git history into a new command and a new q filter, writing nothing; its git adapter files (`crates/pinax-git/**`, a high trigger) add a read of the log, not the write set or the gate.
 - **Status**: open
 - **Depends on**: E17, E43
 - **Open decisions**: none
@@ -63,7 +63,7 @@ Ports (brain.py lines): 7169–7347, cache/budget parts of 7605–7860, 11985–
 Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_activity (rename pairing).
 
 - **Size**: M
-- **Risk**: medium: it extends the Clock port and the fixed clock that every command and test reads (the PINAX_NOW seam), and writes a cache under .git/pinax/.
+- **Risk**: medium: it extends the Clock port and the fixed clock that every command and test reads (the PINAX_NOW seam), and writes a cache under .git/pinax/; its git adapter file (`activity_cache.rs`, under a high trigger) holds that cache outside the store's commits, not their write set.
 - **Status**: open
 - **Depends on**: E19
 - **Open decisions**: none
