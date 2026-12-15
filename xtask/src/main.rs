@@ -148,30 +148,15 @@ fn blockers(epic: &Epic, done: &HashMap<&str, bool>) -> Vec<String> {
     if !matches!(epic.open_decisions.to_lowercase().as_str(), "none" | "") {
         why.push(format!("waits on open decisions: {}", epic.open_decisions));
     }
-    let bound = match epic.size.as_str() {
-        "XS" => 3,
-        "S" => 10,
-        "M" => 25,
-        other => {
-            why.push(format!("size must be XS, S or M, not {other:?}: split it"));
-            return why;
-        }
-    };
-    let counted = epic.files.iter().filter(|f| counts(f)).count();
-    if counted > bound {
-        why.push(format!("{counted} files entries, over the {} bound of {bound}: split it", epic.size));
+    // A size is a judgement of what the epic risks and holds (stories/index.md), so no count of its Files bounds it.
+    if !matches!(epic.size.as_str(), "XS" | "S" | "M") {
+        why.push(format!("size must be XS, S or M, not {:?}: split it", epic.size));
+        return why;
     }
     if epic.done_when.trim().is_empty() {
         why.push("no done check".into());
     }
     why
-}
-
-/// Fixtures (anything under a fixtures/ directory), docs (anything under docs/) and `Cargo.lock` (cargo writes it)
-/// count toward no size.
-fn counts(entry: &str) -> bool {
-    let path = entry.split_whitespace().next().unwrap_or("");
-    !(path == "Cargo.lock" || path.starts_with("docs/") || path.contains("/fixtures/") || path.starts_with("fixtures/"))
 }
 
 fn load_all() -> Result<Vec<Story>> {
