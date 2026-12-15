@@ -1,9 +1,9 @@
 # A planted tree for tools/archcheck (tests/tests/archcheck.rs): the passing one. Its contexts copy the real
 # declaration's ids, kinds, patterns and keys for the same roles (a shared kernel, a core context, an adapter, the
 # composition root, tooling, acceptance and docs), so whatever reads the real declaration reads this one.
-# Every rule holds: each path is in exactly one context, each published part names paths of its own context, each
-# crate's Pinax dependencies equal its reads (every declared crate exists), imports go through declared surfaces, and
-# no domain crate depends on an adapter.
+# Every rule holds: each path is in exactly one context, each published part names files of its own context, the
+# glossary it names is a file of the tree, each crate's Pinax dependencies equal its reads (every declared crate
+# exists), imports go through declared surfaces, and no domain crate depends on an adapter.
 
 [project]
 name = "pinax"

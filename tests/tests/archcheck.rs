@@ -11,7 +11,11 @@
 //!   failing nothing. A3: a crate imports another's modules only through that crate's declared `surface`, and only
 //!   the modules its own `reads` name. A4: no domain crate depends on an adapter crate. A5: every generated file
 //!   (the clippy.toml files and the loop's table) is what the declaration generates (a hand edit or a missing file
-//!   is drift). A1 also holds each context's `published` parts to its own `paths`.
+//!   is drift). A1 also holds each context's `published` parts to its own `paths` and to the files of the tree: a
+//!   published path that names no file fails once its context's crate exists, and is a note while the crate, or the
+//!   module of its surface the path names, is not written yet; and the glossary the declaration names is a file of
+//!   the tree. The declaration itself is refused (exit 2) when a context holds a key archcheck does not know or a
+//!   published part is not one of the parts.
 //! - `archcheck --write` writes the generated files: a clippy.toml for each crate of a non-adapter context and one
 //!   for the tests crate, none for an adapter or a tooling crate (xtask, tools/*); and the build loop's table of the
 //!   declaration (`.claude/skills/pinax/loop/declaration.json`: the glossary, and each context's name, paths and
@@ -274,20 +278,48 @@ fn the_loops_table_is_derived_from_the_declaration() {
     passes(t.check());
 }
 
+/// The parts of the published language in a table of the declaration, each with its words.
+#[track_caller]
+fn parts(table: &serde_json::Value) -> Vec<(String, String)> {
+    let rows = table["parts"].as_array().unwrap_or_else(|| panic!("expected the table's parts:\n{table:#}"));
+    rows.iter()
+        .map(|r| match (r["part"].as_str(), r["what"].as_str()) {
+            (Some(part), Some(what)) => (part.to_owned(), what.to_owned()),
+            _ => panic!("expected each part with its words: {r:#}"),
+        })
+        .collect()
+}
+
+#[test]
+fn the_loops_table_names_every_part_of_the_published_language() {
+    // The parts the declaration may publish, whether a context publishes them or not, so a reader takes them from the
+    // table and keeps no copy: among them the environment variables and the output pinned outside the contracts (the
+    // version line, the encryption state, the --json shapes that are not contracts).
+    let t = Tree::plant("passing");
+    t.generate();
+    let table = t.json(TABLE);
+    let parts = parts(&table);
+    for part in ["commands", "refusal-codes", "environment", "output"] {
+        assert!(parts.iter().any(|(p, _)| p == part), "expected the part {part} in the table: {parts:?}");
+    }
+    let (_, cli_commands) = parts.iter().find(|(p, _)| p == "commands").expect("commands is a part");
+    assert_eq!(published(context(&table, "cli"), "commands").0, *cli_commands, "a row's words are its part's");
+}
+
 #[test]
 fn a_loop_table_stale_against_the_declaration_is_drift() {
-    // The cli comes to publish its hook text: the table, derived from the old declaration, has drifted.
+    // The cli comes to publish its main as the test seam: the table, derived from the old declaration, has drifted.
     let t = Tree::plant("passing");
     t.generate();
     t.edit(
         DECLARATION,
         CLI_PUBLISHED,
-        &format!("{CLI_PUBLISHED}\n  {{ part = \"hook-protocol\", paths = [\"crates/pinax-cli/src/hook.rs\"] }},"),
+        &format!("{CLI_PUBLISHED}\n  {{ part = \"test-seam\", paths = [\"crates/pinax-cli/src/main.rs\"] }},"),
     );
     t.track();
     crosses(t.check(), "A5", &[TABLE]);
     t.generate();
-    assert_eq!(published(context(&t.json(TABLE), "cli"), "hook-protocol").1, ["crates/pinax-cli/src/hook.rs"]);
+    assert_eq!(published(context(&t.json(TABLE), "cli"), "test-seam").1, ["crates/pinax-cli/src/main.rs"]);
     passes(t.check());
 }
 
@@ -329,6 +361,154 @@ fn a_published_glob_across_contexts_fails() {
     );
     t.generate();
     crosses(t.check(), "A1", &["cli", "crates/*/src/hook.rs"]);
+}
+
+#[test]
+fn a_published_glob_matching_another_contexts_file_fails() {
+    // The cli claims crates/x/** (which holds nothing), so crates/*/src/lib.rs reads as one of its paths; the files
+    // it matches are the kernel's, the pages' and the fs adapter's.
+    let t = Tree::plant("passing");
+    t.edit(DECLARATION, "paths = [\"crates/pinax-cli/**\"]", "paths = [\"crates/pinax-cli/**\", \"crates/x/**\"]");
+    t.edit(
+        DECLARATION,
+        CLI_PUBLISHED,
+        &format!("{CLI_PUBLISHED}\n  {{ part = \"hook-protocol\", paths = [\"crates/*/src/lib.rs\"] }},"),
+    );
+    t.generate();
+    crosses(t.check(), "A1", &["cli", "crates/*/src/lib.rs", "outside its paths"]);
+}
+
+#[test]
+fn a_published_path_that_is_not_a_glob_fails() {
+    let t = Tree::plant("passing");
+    t.edit(
+        DECLARATION,
+        CLI_PUBLISHED,
+        &format!("{CLI_PUBLISHED}\n  {{ part = \"hook-protocol\", paths = [\"crates/pinax-cli/src/[hook.rs\"] }},"),
+    );
+    t.generate();
+    crosses(t.check(), "A1", &["cli", "crates/pinax-cli/src/[hook.rs", "not a glob"]);
+}
+
+/// archcheck refused the declaration itself: exit 2, naming each of `names`.
+#[track_caller]
+fn refuses(run: Run, names: &[&str]) {
+    let run = run.code(2);
+    let said = said(&run);
+    assert!(said.contains(DECLARATION), "expected the declaration named:\n{said}");
+    for name in names {
+        assert!(said.contains(name), "expected {name:?} named:\n{said}");
+    }
+}
+
+#[test]
+fn an_unknown_part_is_refused() {
+    let t = Tree::plant("passing");
+    t.edit(
+        DECLARATION,
+        CLI_PUBLISHED,
+        &format!("{CLI_PUBLISHED}\n  {{ part = \"flags\", paths = [\"crates/pinax-cli/src/args.rs\"] }},"),
+    );
+    t.track();
+    refuses(t.check(), &["flags"]);
+}
+
+#[test]
+fn an_unknown_key_in_a_context_is_refused() {
+    // A misspelt key would otherwise be dropped unread: here the cli's published parts, under a name nothing reads.
+    let t = Tree::plant("passing");
+    t.edit(DECLARATION, "published = [\n  { part = \"commands\"", "publishes = [\n  { part = \"commands\"");
+    t.track();
+    refuses(t.check(), &["publishes"]);
+}
+
+#[test]
+fn a_glossary_that_is_no_file_fails() {
+    let t = Tree::plant("passing");
+    t.edit(
+        DECLARATION,
+        "glossary = \"docs/design/architecture/glossary.md\"",
+        "glossary = \"docs/design/glossary.md\"",
+    );
+    t.generate();
+    crosses(t.check(), "A1", &["docs/design/glossary.md"]);
+}
+
+#[test]
+fn a_published_path_that_names_no_file_fails_once_its_crate_exists() {
+    // The cli's arguments move to another module and the declaration is not told: the glossary gap would go quiet.
+    let t = Tree::plant("passing");
+    t.generate();
+    t.s.write("crates/pinax-cli/src/flags.rs", &t.read("crates/pinax-cli/src/args.rs"));
+    std::fs::remove_file(t.root().join("crates/pinax-cli/src/args.rs")).expect("args.rs removed");
+    t.edit("crates/pinax-cli/src/main.rs", "mod args;", "mod flags;");
+    t.edit("crates/pinax-cli/src/main.rs", "args::store()", "flags::store()");
+    t.track();
+    crosses(t.check(), "A1", &["cli", "crates/pinax-cli/src/args.rs", "names no file"]);
+}
+
+#[test]
+fn a_published_path_of_a_crateless_context_that_names_no_file_fails() {
+    // The docs context has no crate to wait for.
+    let t = Tree::plant("passing");
+    t.edit(
+        DECLARATION,
+        "paths = [\"docs/**\", \"README.md\", \"LICENSE\", \"AGENTS.md\", \"CLAUDE.md\", \"tmp/**\"]",
+        "paths = [\"docs/**\", \"README.md\", \"LICENSE\", \"AGENTS.md\", \"CLAUDE.md\", \"tmp/**\"]\n\
+         published = [{ part = \"files\", paths = [\"docs/manual.md\"] }]",
+    );
+    t.generate();
+    crosses(t.check(), "A1", &["docs", "docs/manual.md", "names no file"]);
+}
+
+#[test]
+fn a_published_path_is_a_note_while_its_crate_is_not_written() {
+    // config declares a crate that does not exist yet: the path it publishes is a note, as an unused read is (D-004).
+    let t = Tree::plant("passing");
+    t.append(
+        DECLARATION,
+        &CRATELESS_CONTEXT.replace(
+            "reads = []",
+            "published = [{ part = \"files\", paths = [\"crates/pinax-config/src/local.rs\"] }]\nreads = []",
+        ),
+    );
+    t.generate();
+    let run = passes(t.check());
+    let text = said(&run);
+    assert!(
+        text.contains("note:") && text.contains("crates/pinax-config/src/local.rs"),
+        "expected a note naming the path:\n{text}"
+    );
+}
+
+#[test]
+fn a_published_path_is_a_note_while_the_surface_module_it_names_is_not_written() {
+    // The kernel's surface declares a message module, not written yet: the path that publishes it is a note.
+    let t = Tree::plant("passing");
+    t.edit(
+        DECLARATION,
+        "surface = [\"date\", \"relpath\", \"store\"]",
+        "surface = [\"date\", \"relpath\", \"store\", \"message\"]",
+    );
+    t.edit(
+        DECLARATION,
+        "published = [{ part = \"refusal-codes\", paths = [\"crates/pinax-kernel/src/refusal.rs\"] }]",
+        "published = [{ part = \"refusal-codes\", paths = [\"crates/pinax-kernel/src/refusal.rs\"] },\n\
+         { part = \"commands\", paths = [\"crates/pinax-kernel/src/message.rs\"] }]",
+    );
+    t.generate();
+    let run = passes(t.check());
+    let text = said(&run);
+    assert!(
+        text.contains("note:") && text.contains("crates/pinax-kernel/src/message.rs"),
+        "expected a note naming the path:\n{text}"
+    );
+    // Once written, the module is held like any other: a path of it that names no file fails.
+    t.s.write("crates/pinax-kernel/src/message.rs", "//! The commit message language.\n");
+    t.track();
+    t.edit(DECLARATION, "\"crates/pinax-kernel/src/message.rs\"", "\"crates/pinax-kernel/src/message/mod.rs\"");
+    t.generate();
+    crosses(t.check(), "A1", &["kernel", "crates/pinax-kernel/src/message/mod.rs", "names no file"]);
 }
 
 #[test]
@@ -526,6 +706,37 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("capture", "files", "crates/pinax-capture/src/log.rs");
     has("workspaces", "files", "crates/pinax-workspaces/src/file.rs");
     has("meetings", "files", "crates/pinax-meetings/src/generated.rs");
+    // Every other fact the glossary pins, from the context that owns it (S16 AC14), an adapter's included: the commit
+    // message language and the gate's mark, the check's exit status, the activity, notify and unlock state files, the
+    // --json shapes that are not contracts, the version line, and the environment variables.
+    has("kernel", "messages", "crates/pinax-kernel/src/message.rs");
+    has("gate", "messages", "crates/pinax-gate/src/push.rs");
+    has("gate", "exit-statuses", "crates/pinax-gate/src/verdict.rs");
+    has("activity", "files", "crates/pinax-activity/src/cache.rs");
+    has("git", "files", "crates/pinax-git/src/activity_cache.rs");
+    has("fs", "files", "crates/pinax-fs/src/ledger.rs");
+    has("gitcrypt", "files", "crates/pinax-gitcrypt/src/cli.rs");
+    has("pages", "output", "crates/pinax-pages/src/query.rs");
+    has("workspaces", "output", "crates/pinax-workspaces/src/claims.rs");
+    has("encryption", "output", "crates/pinax-encryption/src/state.rs");
+    has("activity", "output", "crates/pinax-activity/src/clock.rs");
+    has("lifecycle", "output", "crates/pinax-lifecycle/src/version.rs");
+    has("cli", "environment", "crates/pinax-cli/src/root.rs");
+    has("exec", "environment", "crates/pinax-exec/src/tool.rs");
+    has("commits", "environment", "crates/pinax-commits/src/post_commit.rs");
+    // And every part of the published language has a context that publishes it.
+    for (part, what) in parts(&table) {
+        let publishers: Vec<&str> = table["contexts"]
+            .as_array()
+            .map(|all| {
+                all.iter()
+                    .filter(|c| c["published"].as_array().is_some_and(|rows| rows.iter().any(|r| r["part"] == part)))
+                    .filter_map(|c| c["id"].as_str())
+                    .collect()
+            })
+            .unwrap_or_default();
+        assert!(!publishers.is_empty(), "expected a context to publish {part} ({what})");
+    }
 }
 
 #[test]
