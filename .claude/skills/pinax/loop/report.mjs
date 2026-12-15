@@ -3,8 +3,8 @@
 // the checkout's project directory: the session's transcript (<session>.jsonl, the session CLAUDE_CODE_SESSION_ID
 // names) and each agent it started (<session>/subagents/agent-<id>.jsonl and its meta), and the epic's own records
 // (its events, gates, red and review records). It writes <records>/<epic>/report.json, keeps a copy in the clone's shared
-// git directory (pinax-loop/reports/<epic>.json), where the tally finds it once the worktree is gone (P10), and prints
-// one line, last.
+// git directory (pinax-loop/reports/<epic>--<session>.json, one per run, a session's later report replacing its
+// earlier one), where the tally finds it once the worktree is gone (P10), and prints one line, last.
 //
 // The session counts from the end of the last report it wrote for another epic (or its start) to now, and a change to
 // the specs alone from its first edit of a path it changes or its first commit, whichever came first, never from a
@@ -299,6 +299,6 @@ export const report = async (args) => {
     line,
   }
   writeJson(path.join(dir, 'report.json'), out)
-  writeJson(path.join(sharedDir(root), 'reports', `${epic}.json`), out)
+  writeJson(path.join(sharedDir(root), 'reports', `${epic}--${session}.json`), out)
   return { data: out, text: line, epic, fields: { status, kind } }
 }

@@ -344,18 +344,30 @@ export const specChange = (root, cfg) => {
 }
 
 // The epic the branch builds: a change to the specs alone, by its paths; else the Epic: trailer of its last commit
-// since the base that has one, else, before any commit, the epic of the latest brief in the records. Commits with no
-// epic that touch more than the specs are refused, their paths named, whatever brief the records still hold.
+// since the base that has one, else, before any commit, a change to the specs alone gated at HEAD since the latest
+// brief (pushed by hand, so no push record names its base), else the epic of the latest brief in the records. Commits
+// with no epic that touch more than the specs are refused, their paths named, whatever brief the records still hold.
 export const currentEpic = (root, cfg, given) => {
   if (given) return given
   const spec = specChange(root, cfg)
   if (spec && !spec.others.length) return spec.id
   const trailed = (spec ? spec.commits : []).filter((c) => c.epic)
   if (trailed.length) return trailed[trailed.length - 1].epic
+  const mtime = (f) => fs.statSync(f).mtimeMs
   const briefs = listDirs(allRecords(root, cfg))
     .map((d) => path.join(allRecords(root, cfg), d, 'brief.json'))
     .filter((f) => fs.existsSync(f))
-    .sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs)
+    .sort((a, b) => mtime(a) - mtime(b))
+  if (!spec) {
+    const at = head(root)
+    const lastBrief = briefs.length ? mtime(briefs[briefs.length - 1]) : -Infinity
+    const gated = listDirs(allRecords(root, cfg))
+      .filter(isSpec)
+      .map((d) => path.join(allRecords(root, cfg), d, `gate-${at}.json`))
+      .filter((f) => fs.existsSync(f) && mtime(f) >= lastBrief)
+      .sort((a, b) => mtime(a) - mtime(b))
+    if (gated.length) return path.basename(path.dirname(gated[gated.length - 1]))
+  }
   if (briefs.length && !spec) return path.basename(path.dirname(briefs[briefs.length - 1]))
   if (spec) {
     refuse(

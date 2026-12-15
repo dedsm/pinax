@@ -84,7 +84,7 @@ export const reports = (root, cfg) => {
   } catch {
     copies = []
   }
-  found.push(...copies.map((n) => ({ tree: kept, name: n.replace(/\.json$/, ''), file: path.join(kept, n), copy: true })))
+  found.push(...copies.map((n) => ({ tree: kept, name: n.replace(/(--.*)?\.json$/, ''), file: path.join(kept, n), copy: true })))
   const runs = new Set()
   for (const { tree, name, file, copy } of found) {
     if (!file || seen.has(fs.realpathSync(file))) continue

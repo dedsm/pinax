@@ -261,7 +261,8 @@ export const ci = async () => {
   })()
   if (!tip) refuse(`HEAD ${at.slice(0, 12)} is not pushed: run push`)
   const before = readJson(path.join(dir, 'ci.json'))
-  const reran = before?.head === tip ? [...(before.reran || [])] : []
+  // The runs rerun for want of a runner, each with the attempt it was at: a later attempt shows the rerun.
+  const reran = before?.head === tip ? (before.reran || []).map((x) => (typeof x === 'object' ? x : { id: x, attempt: null })) : []
   const started = Date.now()
   const bound = cfg.ci.timeout || 240
   const deadline = started + bound * 1000
@@ -275,7 +276,7 @@ export const ci = async () => {
     return done
   }
   const list = () => {
-    const done = gh(['run', 'list', '--commit', tip, '--json', 'databaseId,name,status,conclusion,url', '--limit', '50'], call * 1000)
+    const done = gh(['run', 'list', '--commit', tip, '--json', 'databaseId,name,status,conclusion,url,attempt', '--limit', '50'], call * 1000)
     if (done.status !== 0) fault(`gh run list failed: ${done.stderr.trim()}`)
     return JSON.parse(done.stdout || '[]')
   }
@@ -312,15 +313,19 @@ export const ci = async () => {
   const running = runs.filter((r) => r.status !== 'completed')
   const starved = runs.filter((r) => r.starved)
   const failed = runs.filter((r) => r.status === 'completed' && r.conclusion !== 'success' && !r.starved)
-  // Each starved run rerun once, its failed jobs alone; a run that starves again after its rerun waits for a person.
+  // Each starved run rerun once, its failed jobs alone; a run that starves again on a later attempt waits for a
+  // person, and one whose rerun has not shown yet (its attempt unchanged) is only waited for.
   const again = []
+  const pending = []
   for (const r of starved) {
-    if (reran.includes(r.databaseId)) {
-      again.push(r)
+    const prior = reran.find((x) => x.id === r.databaseId)
+    if (prior) {
+      if (Number.isFinite(r.attempt) && Number.isFinite(prior.attempt) && r.attempt > prior.attempt) again.push(r)
+      else pending.push(r)
       continue
     }
     const done = gh(['run', 'rerun', String(r.databaseId), '--failed'], call * 1000)
-    if (done.status === 0) reran.push(r.databaseId)
+    if (done.status === 0) reran.push({ id: r.databaseId, attempt: Number.isFinite(r.attempt) ? r.attempt : null })
     else again.push(r)
   }
   const why = failed.map((r) => `${r.name} ${r.conclusion} (${r.url})`)
@@ -333,7 +338,9 @@ export const ci = async () => {
     : starved.length
       ? again.length
         ? `${noRunners.join(', ')} had no runner again after a rerun: wait, or rerun it by hand (gh run rerun ${again.map((r) => r.databaseId).join(' ')} --failed), then run ci again`
-        : `${noRunners.join(', ')} had no runner, so its run was rerun once: run ci again`
+        : pending.length
+          ? `${noRunners.join(', ')} had no runner; its run was rerun once, its new attempt not shown yet: run ci again`
+          : `${noRunners.join(', ')} had no runner, so its run was rerun once: run ci again`
       : `still running after ${Math.round((Date.now() - started) / 1000)} s: run ci again`
   const record = { head: tip, ok, running: running.length > 0 || starved.length > 0, open, starved: noRunners, reran, why, runs, at: now() }
   writeJson(path.join(dir, 'ci.json'), record)

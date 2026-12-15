@@ -30,7 +30,8 @@ Records survive a rebase that leaves the change as it was: a red proof and a rev
 else by the patch-id (`git patch-id --stable`) of the change from its base, and a change to the specs alone is named
 after its first commit's patch-id. The gate, keyed by its commit, runs again on the rebased head. A change pushed by
 hand, as it is or as the same patches (`git cherry`), is found in the base from its newest gated head, and still gets
-its CI verdict and its report.
+its CI verdict and its report (a change to the specs alone by its gate record at HEAD); CI is followed at the base's
+commit that holds that head, so a hand push carries no commit past what the gate saw.
 
 The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured costs in Proofhouse's
 `docs/platform/development/index.md`), taken whole and adapted: Pinax has no pull requests, so `push` sends a HEAD with
@@ -103,8 +104,8 @@ runs has it: `origin/main`'s.
 A run's report says what the run is (`kind`: `feat` for an epic's build, `specs` for a change to the specs alone, the
 line's first word too); a specs-only run counts the session's work from its first edit of a path it changes or its
 first commit, whichever came first, never from a shell command that only names the path, nor the retro or the task
-before it. Each report is also kept in the clone's shared git directory (`pinax-loop/reports/<epic>.json`, beside the
-retros' dates), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose
+before it. Each report is also kept in the clone's shared git directory (`pinax-loop/reports/<epic>--<session>.json`,
+one per run, beside the retros' dates), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose
 worktree is gone is still tallied. For the builder it records the longest wait between two requests and its cache writes as billed
 against the 5-minute rate. The tally, `health` and the retro's rhythm count landed epics alone, never a stopped run or
 a specs-only one. The tally prices a move that would give a role its facts from a script by the requests it would
