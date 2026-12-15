@@ -811,6 +811,9 @@ test("a run's report is also kept in the clone's shared git directory, where the
   assert.ok(fs.existsSync(kept), `the report kept at ${kept}`)
   assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).status, 'landed')
   assert.equal(JSON.parse(w.loop('tally', '--json').out).runs, 1, 'the report and its copy are one run')
+  // Another session's run of the same epic keeps its own copy beside the first.
+  assert.equal(w.loop('report', '--status', 'stopped', '--session', 'session-2').status, 0)
+  assert.equal(fs.readdirSync(path.dirname(kept)).length, 2, 'each run of the epic is kept')
   // The worktree that built it goes, and its records with it.
   fs.rmSync(path.join(w.work, 'tmp', 'loop'), { recursive: true, force: true })
   const tally = w.loop('tally', '--json')
@@ -928,19 +931,22 @@ test('ci tells a job that never ran for want of a runner from a failure, reruns 
   assert.equal(next.step, 'ci', next.why)
   assert.match(next.why, /runner/)
 
-  // Asked again before the rerun shows: rerun no more, and still no verdict.
-  assert.equal(w.loop('ci').status, 0)
+  // Asked again before the rerun shows: rerun no more, still no verdict, and no word of a second shortage.
+  const early = w.loop('ci')
+  assert.equal(early.status, 0, early.out + early.err)
+  assert.doesNotMatch(early.out, /again after a rerun/)
   assert.equal(reruns(), 1, 'never rerun twice')
   assert.equal(nextOf(w).step, 'ci')
 
   // The rerun goes on: one job done, one still waiting for a runner.
   w.answers({
     'runs.json': [{ databaseId: 11, name: 'CI', status: 'in_progress', conclusion: '', url: 'https://ci/11' }],
-    'jobs-11.json': { jobs: [linux, { name: 'check (macos)', status: 'queued', conclusion: '', steps: [] }] },
+    'jobs-11.json': { jobs: [linux, { name: 'check (macos)', status: 'queued', conclusion: '', steps: [] }, { name: 'package (nix)', status: 'in_progress', conclusion: '', steps: [step(1)] }] },
   })
   const going = w.loop('ci')
   assert.equal(going.status, 0, going.out + going.err)
   assert.match(going.out, /check \(macos\): queued/)
+  assert.match(going.out, /package \(nix\): running/)
   assert.match(going.out, /check \(linux\): done/)
   assert.equal(nextOf(w).step, 'ci')
 
@@ -1020,4 +1026,43 @@ test('a change to the specs alone that touches the declaration needs the archite
   reviewBy(w, specDir(w), 'architecture', 'ar1')
   next = nextOf(w)
   assert.equal(next.step, 'push', next.why)
+})
+
+test('a change to the specs alone pushed by hand still gets its CI verdict and its report', () => {
+  const w = world('spec-hand-push')
+  // An epic briefed earlier in the worktree, which a landed specs change must not be taken for.
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'sp1')
+  const id = nextOf(w).epic
+  w.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  let next = nextOf(w)
+  assert.equal(next.epic, id, next.why)
+  assert.equal(next.step, 'ci', next.why)
+  assert.match(w.loop('ci').out, /passed/)
+  next = nextOf(w)
+  assert.equal(next.step, 'report', next.why)
+  const report = w.loop('report', '--status', 'landed')
+  assert.equal(report.status, 0, report.err)
+  assert.match(report.out, /^specs spec-[0-9a-f]{12} landed/m)
+  assert.equal(nextOf(w).step, 'done')
+})
+
+test('a change rebased and pushed by hand is found in the base by its patches, and its CI followed there', () => {
+  const w = world('hand-rebase')
+  pushEpic(w, { push: false })
+  w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  w.sh(['git', 'rebase', '-q', 'origin/main'])
+  w.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  const landedAt = w.sh(['git', 'rev-parse', 'HEAD'])
+  const next = nextOf(w)
+  assert.equal(next.step, 'ci', next.why)
+  const ci = w.loop('ci')
+  assert.equal(ci.status, 0, ci.out + ci.err)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(w.records, 'ci.json'), 'utf8')).head, landedAt, 'the commit that landed, not the one gated')
+  assert.equal(nextOf(w).step, 'report')
 })
