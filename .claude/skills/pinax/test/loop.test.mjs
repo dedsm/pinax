@@ -35,9 +35,13 @@ case $1 in
 esac
 `
 const FAKE_GH = `#!/usr/bin/env bash
-# A stand-in for gh: run list answers $FAKE_DIR/runs.json; run watch ends at once.
+# A stand-in for gh, each call logged in $FAKE_DIR/gh-calls: run list answers $FAKE_DIR/runs.json; run view <id> answers
+# $FAKE_DIR/jobs-<id>.json (no jobs when there is none); run rerun and run watch end at once.
+echo "$*" >> "$FAKE_DIR/gh-calls"
 case "$1 $2" in
   "run list") cat "$FAKE_DIR/runs.json" ;;
+  "run view") if [[ -f $FAKE_DIR/jobs-$3.json ]]; then cat "$FAKE_DIR/jobs-$3.json"; else echo '{"jobs":[]}'; fi ;;
+  "run rerun") exit 0 ;;
   "run watch") exit 0 ;;
   *) exit 2 ;;
 esac
@@ -188,7 +192,19 @@ const world = (name, { config: tweak, declaration } = {}) => {
     fs.writeFileSync(path.join(work, 'tmp', 'loop', epic, 'report.json'), JSON.stringify(data))
   }
   const records = path.join(work, 'tmp', 'loop', 'E01')
-  return { work, remote, fake, sh, loop, commit, answers, reviewer, records, write, transcript, report }
+  // Another change lands on the remote's main, from a clone of its own: the base moves under the build.
+  const land = (files, subject) => {
+    const other = path.join(dir, `other-${Date.now()}`)
+    sh(['git', 'clone', '-q', remote, other], dir)
+    for (const [rel, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(other, rel)), { recursive: true })
+      fs.writeFileSync(path.join(other, rel), text)
+    }
+    sh(['git', 'add', ...Object.keys(files)], other)
+    sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.'], other)
+    sh(['git', 'push', '-q', 'origin', 'main'], other)
+  }
+  return { work, remote, fake, sh, loop, commit, answers, reviewer, records, write, transcript, report, land }
 }
 
 // A transcript's lines: a request of the builder's (its usage, its content blocks) and a tool's result.
@@ -597,8 +613,9 @@ test("a change to the specs alone counts its own editing from before its first c
   assert.equal(said.usage.roles.builder.requests, 2, 'the edit of its story and what followed, not the retro before it')
 })
 
-// An epic taken through its build to the base: brief, tests, red, code, gate, an empty review, ready, push.
-const pushEpic = (w) => {
+// An epic taken through its build to the base: brief, tests, red, code, gate, an empty review, ready, push (unless
+// told to stop at ready).
+const pushEpic = (w, { push = true } = {}) => {
   assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
@@ -611,6 +628,7 @@ const pushEpic = (w) => {
   w.reviewer('a1', path.join(w.records, file), [])
   assert.equal(w.loop('review', 'record', 'general', 'a1').status, 0)
   assert.equal(w.loop('ready').status, 0)
+  if (!push) return
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.err)
 }
@@ -762,4 +780,244 @@ test("a landed epic whose CI was red, or not yet seen to its end, is not left fo
   assert.equal(next.step, 'report', next.why)
   assert.equal(w.loop('report', '--status', 'landed').status, 0)
   assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'done')
+})
+
+// A reviewer's brief of a kind, as `review brief` wrote it in a records folder: its file.
+const briefOf = (dir, kind) => {
+  const name = fs.readdirSync(dir).filter((n) => new RegExp(`^review-brief-${kind}-[0-9a-f]{12}\\.md$`).test(n)).sort((a, b) => fs.statSync(path.join(dir, a)).mtimeMs - fs.statSync(path.join(dir, b)).mtimeMs).pop()
+  assert.ok(name, `a ${kind} brief in ${dir}`)
+  return path.join(dir, name)
+}
+// A reviewer briefed, started and recorded: the brief written, the reviewer's transcript, its findings read.
+const reviewBy = (w, dir, kind, id, findings = []) => {
+  const made = w.loop('review', 'brief', kind)
+  assert.equal(made.status, 0, made.out + made.err)
+  w.reviewer(id, briefOf(dir, kind), findings)
+  const recorded = w.loop('review', 'record', kind, id)
+  assert.equal(recorded.status, 0, recorded.out + recorded.err)
+}
+const nextOf = (w, ...args) => JSON.parse(w.loop('next', ...args, '--json').out)
+const specDir = (w) => path.join(w.work, 'tmp', 'loop', fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-')))
+
+test("a run's report is also kept in the clone's shared git directory, where the tally reads it once its worktree is gone", () => {
+  const w = world('shared-report')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  const t0 = Date.now() + 60000
+  w.transcript(buildLines((s) => new Date(t0 + s * 1000).toISOString()))
+  const report = w.loop('report', '--status', 'landed')
+  assert.equal(report.status, 0, report.err)
+  const common = w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'])
+  const kept = path.join(common, 'pinax-loop', 'reports', 'E01.json')
+  assert.ok(fs.existsSync(kept), `the report kept at ${kept}`)
+  assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).status, 'landed')
+  assert.equal(JSON.parse(w.loop('tally', '--json').out).runs, 1, 'the report and its copy are one run')
+  // The worktree that built it goes, and its records with it.
+  fs.rmSync(path.join(w.work, 'tmp', 'loop'), { recursive: true, force: true })
+  const tally = w.loop('tally', '--json')
+  assert.equal(tally.status, 0, tally.err)
+  assert.equal(JSON.parse(tally.out).runs, 1, 'the build is still tallied from its kept copy')
+})
+
+test('a change to the specs alone is charged from its first edit, never from a shell command that only names its path', () => {
+  const w = world('spec-shell')
+  const story = 'docs/design/stories/s01-a.md'
+  w.write(story, `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', story])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  const read = { type: 'tool_use', id: 'r1', name: 'Bash', input: { command: `cat ${story}` } }
+  const edit = { type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: path.join(w.work, story), old_string: 'a', new_string: 'b' } }
+  w.transcript([
+    request('read', '2020-01-01T00:05:00Z', usage(900000, 9000, 9000), [read]),
+    toolResult('r1', '2020-01-01T00:05:01Z', STORY),
+    request('edit', '2020-01-01T00:10:00Z', usage(1000, 10, 10), [edit]),
+    toolResult('e1', '2020-01-01T00:10:01Z', 'ok'),
+    request('after', '2020-01-01T00:11:00Z', usage(1000, 10, 10)),
+  ])
+  assert.equal(w.loop('report', '--status', 'landed').status, 0)
+  const said = JSON.parse(fs.readFileSync(path.join(specDir(w), 'report.json'), 'utf8'))
+  assert.equal(said.usage.roles.builder.requests, 2, 'the edit and what followed, not the read before it')
+})
+
+test('a rebase that leaves the change as it was keeps its red proof and its reviews, and the gate runs again', () => {
+  const w = world('rebase')
+  // At high risk, so a reviewer reads the tests commit and another the fixes after any review's head.
+  const files = ['crates/pinax-gate/src/lib.rs', 'tests/tests/a.rs']
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, files } } })
+  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  assert.equal(brief.risk.level, 'high')
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  assert.equal(nextOf(w).step, 'review-tests')
+  reviewBy(w, w.records, 'tests', 't1')
+  w.commit({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(gate): the thing')
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, w.records, 'general', 'g1')
+  reviewBy(w, w.records, 'security', 's1')
+  assert.equal(nextOf(w).step, 'push', 'gated and reviewed')
+
+  // Another change lands; the build is rebased onto it, its own diff byte for byte the same.
+  w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  w.sh(['git', 'rebase', '-q', 'origin/main'])
+  let next = nextOf(w)
+  assert.equal(next.step, 'gate', `the new head is gated again, nothing else: ${next.why}`)
+  assert.equal(w.loop('gate').status, 0)
+  next = nextOf(w)
+  assert.equal(next.step, 'push', `neither red nor a review again: ${next.why}`)
+  const ready = w.loop('ready')
+  assert.equal(ready.status, 0, ready.out + ready.err)
+})
+
+test('a change to the specs alone keeps its records through a rebase that leaves it as it was', () => {
+  const w = world('spec-rebase')
+  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'sp1')
+  const before = nextOf(w)
+  assert.equal(before.step, 'push', before.why)
+
+  w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  w.sh(['git', 'rebase', '-q', 'origin/main'])
+  let next = nextOf(w)
+  assert.equal(next.epic, before.epic, 'the same change, under the same records')
+  assert.equal(next.step, 'gate', next.why)
+  assert.equal(w.loop('gate').status, 0)
+  next = nextOf(w)
+  assert.equal(next.step, 'push', `its review stands: ${next.why}`)
+})
+
+test('a change pushed by hand still gets its CI verdict and its report once it is in the base', () => {
+  const w = world('hand-push')
+  pushEpic(w, { push: false })
+  w.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  let next = nextOf(w)
+  assert.equal(next.step, 'ci', next.why)
+  const ci = w.loop('ci')
+  assert.equal(ci.status, 0, ci.out + ci.err)
+  assert.match(ci.out, /passed/)
+  next = nextOf(w)
+  assert.equal(next.step, 'report', next.why)
+  const report = w.loop('report', '--status', 'landed')
+  assert.equal(report.status, 0, report.err)
+  assert.match(report.out, /feat E01 landed/)
+  assert.equal(nextOf(w).step, 'done')
+})
+
+test('ci tells a job that never ran for want of a runner from a failure, reruns it once, and shows each job', () => {
+  const w = world('ci-runner', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
+  pushEpic(w)
+  const step = (n) => ({ name: `step ${n}`, number: n, status: 'completed', conclusion: 'success' })
+  const linux = { name: 'check (linux)', status: 'completed', conclusion: 'success', steps: [step(1), step(2)] }
+  w.answers({
+    'runs.json': [{ databaseId: 11, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/11' }],
+    'jobs-11.json': { jobs: [linux, { name: 'check (macos)', status: 'completed', conclusion: 'cancelled', steps: [] }] },
+  })
+  const reruns = () => (fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8').match(/^run rerun 11 --failed$/gm) || []).length
+  const ci = w.loop('ci')
+  assert.equal(ci.status, 0, ci.out + ci.err)
+  assert.match(ci.out, /check \(macos\): not run: no runner/)
+  assert.match(ci.out, /check \(linux\): done/)
+  assert.doesNotMatch(ci.out, /: failed/)
+  assert.equal(reruns(), 1, 'the run is rerun once')
+  let next = nextOf(w)
+  assert.equal(next.step, 'ci', next.why)
+  assert.match(next.why, /runner/)
+
+  // Asked again before the rerun shows: rerun no more, and still no verdict.
+  assert.equal(w.loop('ci').status, 0)
+  assert.equal(reruns(), 1, 'never rerun twice')
+  assert.equal(nextOf(w).step, 'ci')
+
+  // The rerun goes on: one job done, one still waiting for a runner.
+  w.answers({
+    'runs.json': [{ databaseId: 11, name: 'CI', status: 'in_progress', conclusion: '', url: 'https://ci/11' }],
+    'jobs-11.json': { jobs: [linux, { name: 'check (macos)', status: 'queued', conclusion: '', steps: [] }] },
+  })
+  const going = w.loop('ci')
+  assert.equal(going.status, 0, going.out + going.err)
+  assert.match(going.out, /check \(macos\): queued/)
+  assert.match(going.out, /check \(linux\): done/)
+  assert.equal(nextOf(w).step, 'ci')
+
+  w.answers({
+    'runs.json': [{ databaseId: 11, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/11' }],
+    'jobs-11.json': { jobs: [linux, { ...linux, name: 'check (macos)' }] },
+  })
+  const passed = w.loop('ci')
+  assert.equal(passed.status, 0, passed.out + passed.err)
+  assert.match(passed.out, /passed/)
+  assert.equal(nextOf(w).step, 'report')
+})
+
+test('the gate lists every test path changed since red, fixtures and the harness named as such', () => {
+  const w = world('tests-changed')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  w.commit(
+    {
+      'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n',
+      'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done'),
+      'tests/src/lib.rs': '//! harness, changed\n',
+      'tests/fixtures/archcheck/x.toml': 'x = 1\n',
+    },
+    'feat(new): the thing',
+  )
+  const gate = w.loop('gate', '--json')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  assert.deepEqual(JSON.parse(gate.out).tests_changed, ['tests/fixtures/archcheck/x.toml (fixture)', 'tests/src/lib.rs (harness)'])
+  assert.match(gate.err, /changed since the red commit: tests\/fixtures\/archcheck\/x\.toml \(fixture\), tests\/src\/lib\.rs \(harness\)/)
+})
+
+test("an epic's change to the declaration or its check needs the architecture reviewer before it is ready", () => {
+  const w = world('architecture')
+  const toml = 'docs/design/architecture/architecture.toml'
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, files: [toml, 'crates/pinax-new/src/lib.rs', 'tests/tests/a.rs'] } } })
+  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  assert.ok(brief.models.reviewers.some((r) => r.kind === 'architecture' && r.model === 'opus'), JSON.stringify(brief.models.reviewers))
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [toml]: '[contexts]\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, w.records, 'general', 'g1')
+  reviewBy(w, w.records, 'docs', 'd1')
+  let next = nextOf(w)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /architecture/)
+  assert.equal(w.loop('ready').status, 1, 'not ready before the architecture review')
+  const made = JSON.parse(w.loop('review', 'brief', 'architecture', '--json').out)
+  assert.equal(made.model, 'opus')
+  const said = fs.readFileSync(briefOf(w.records, 'architecture'), 'utf8')
+  assert.match(said, /rules 1 to 5/)
+  assert.match(said, /decision record/)
+  assert.match(said, /generated/)
+  w.reviewer('a1', briefOf(w.records, 'architecture'), [])
+  assert.equal(w.loop('review', 'record', 'architecture', 'a1').status, 0)
+  next = nextOf(w)
+  assert.equal(next.step, 'push', next.why)
+})
+
+test('a change to the specs alone that touches the declaration needs the architecture reviewer too', () => {
+  const w = world('architecture-spec')
+  const toml = 'docs/design/architecture/architecture.toml'
+  w.write(toml, '[contexts]\n')
+  w.sh(['git', 'add', toml])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): a context', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'sp1')
+  let next = nextOf(w)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /architecture/)
+  reviewBy(w, specDir(w), 'architecture', 'ar1')
+  next = nextOf(w)
+  assert.equal(next.step, 'push', next.why)
 })
