@@ -19,7 +19,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ### E09: Page validation and check (working tree)
 
-`pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules. FindingSource composition. FieldRule hook.
+`pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules.
 
 Parent cycles arrive with the horizon rules that walk the same parents (E10). Judging added lines only arrives with the staged tree that has them (E16), not as a parameter ahead of it.
 
@@ -61,7 +61,7 @@ In `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, r
 
 The reference graph (a page's parent, its ancestors and descendants) arrives here, with the first rules that walk it.
 
-Version skew, the stamp-drop error, the version note and `pinax version --stamp` are E53: Lifecycle's rules and a writer of their own, apart from the Pages and Links rules here.
+The version note and `pinax version --stamp` are E53, and the skew and stamp-drop errors E16's, in the staged gate where brain raises them: Lifecycle's rules, apart from the Pages and Links rules here.
 
 Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent cycles), 6735–6892.
 

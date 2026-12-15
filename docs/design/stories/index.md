@@ -80,7 +80,7 @@ only by what it risks: a change to the declaration goes apart, with its decision
 | [S8](s08-capture.md) | Capture and the log | E15 |
 | [S9](s09-commit-gate.md) | The commit gate, commits and hooks | E16, E17, E18, E21 |
 | [S10](s10-activity.md) | The activity clock | E19, E20, E51 |
-| [S11](s11-encryption-and-lifecycle.md) | Encryption verbs and starting a store | E22, E23, E24, E44 |
+| [S11](s11-encryption-and-lifecycle.md) | Encryption verbs and starting a store | E22, E23, E55, E24, E44 |
 | [S12](s12-day-and-review.md) | What now: promises, day, health, review and notify | E25, E45, E52, E27, E28, E29 |
 | [S13](s13-workspaces.md) | Workspaces | E30, E46 |
 | [S14](s14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | E31, E32, E47, E33, E34 |

@@ -6,9 +6,10 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E22, E23) git-crypt is found here, by PINAX_GITCRYPT > baked path > PATH (E40 found git the same way). unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + update-index --refresh), --lock (refused with cachetextconv), --repoint, --deep (the gate's deep findings over every ref, built with it), --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
+- **AC1** `test`: (E22, E23) git-crypt is found here, by PINAX_GITCRYPT > baked path > PATH (E40 found git the same way). unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + update-index --refresh), --lock (refused with cachetextconv), --repoint, --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
 - **AC2** `test`: (E23) gpg colon-listing parsing in one place. Recipient key resolution. `--verify-key` (the key opens the store key).
 - **AC3** `test`: (E24, E44) embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. `pinax clone URL [DIR] [--key-file F]`.
+- **AC4** `test`: (E55) `pinax encrypt --deep`: the gate's deep findings over every ref (P1's blob check over every local ref, refs/stash and refs/notes/* included, its message check over branches and remote-tracking refs, G5), each naming its ref; a locked store or a missing repository is a finding of its own, never a clean check.
 
 ## Reference
 
@@ -48,32 +49,25 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
     - `tests/tests/unlock.rs`
     - `tests/tests/auto_unlock.rs`
 
-### E23: Encryption III: --lock, --repoint, --deep, gpg adapter, --verify-key
+### E23: Encryption III: --lock, --repoint, gpg adapter, --verify-key
 
-Four outcomes, bundled for the `encrypt` verb's arguments and command, which they share: `--lock`, `--repoint`, `--verify-key` (with the gpg adapter) and `--deep` (with the gate's deep findings). The reviewers judge each, and a revert takes them whole.
+Three outcomes, bundled as modes of the `encrypt` command over the encryption state: `--lock`, `--repoint` and `--verify-key` (with the gpg adapter). The reviewers judge each, and a revert takes them whole. `--deep` is E55: it changes the gate's logic and ships alone.
 
---lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), --deep (gate deep findings), gpg colon listings parsed in one place, recipient resolution, --verify-key. gpg is found here, by PINAX_GPG > baked path > PATH; PINAX_GPG is new in pinax (brain runs the gpg on PATH) and joins the glossary's tool row.
-
-The gate's deep findings arrive here, with `--deep`, the one verb that shows them: P1's blob check over every local ref (refs/stash and refs/notes/* included), its message check over branches and remote-tracking refs, plus G5, each finding naming the ref it came from; a locked store or a missing repository is a finding of its own, never a clean check. The gate reads history through its History port, which the git adapter implements here.
+--lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), gpg colon listings parsed in one place, recipient resolution, --verify-key. gpg is found here, by PINAX_GPG > baked path > PATH; PINAX_GPG is new in pinax (brain runs the gpg on PATH) and joins the glossary's tool row.
 
 The gpg colon parser is our own (no maintained crate; gpgme binds C), with a comment saying why (D-003).
 
-Ports (brain.py lines): 3084–3106 (deep findings), 12790–12807, 13020–13070 (key sample, recipient key), 13249–13258 (deep), 13289–13338 (lock, verify-key, repoint).
+Ports (brain.py lines): 12790–12807, 13020–13070 (key sample, recipient key), 13289–13338 (lock, verify-key, repoint).
 
-Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryption (lock, repoint, deep, verify-key).
+Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryption (lock, repoint, verify-key).
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E22, E18
+- **Depends on**: E22
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt.rs && scripts/dev test tests/tests/verify_key.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
-    - `crates/pinax-gate/src/lib.rs`
-    - `crates/pinax-gate/src/ports.rs` — History
-    - `crates/pinax-gate/src/deep.rs`
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/objects.rs` — gate's History over every ref
     - `crates/pinax-gpg/Cargo.toml`
     - `crates/pinax-gpg/src/lib.rs`
     - `crates/pinax-gpg/src/colons.rs`
@@ -85,11 +79,34 @@ Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryptio
     - `crates/pinax-encryption/src/keys.rs`
     - `crates/pinax-gitcrypt/src/cli.rs`
     - `crates/pinax-cli/Cargo.toml` — pinax-gpg
-    - `crates/pinax-cli/src/args.rs` — `--lock`, `--repoint`, `--deep`, `--verify-key`
-    - `crates/pinax-cli/src/root.rs` — History wiring
+    - `crates/pinax-cli/src/args.rs` — `--lock`, `--repoint`, `--verify-key`
     - `crates/pinax-cli/src/cmd/encrypt.rs`
     - `tests/tests/encrypt.rs`
     - `tests/tests/verify_key.rs`
+
+### E55: Encryption IV: encrypt --deep, the gate's deep findings over history
+
+`pinax encrypt --deep` shows the gate's deep findings, the one verb that does: P1's blob check over every local ref (refs/stash and refs/notes/* included), its message check over branches and remote-tracking refs, plus G5, each finding naming the ref it came from; a locked store or a missing repository is a finding of its own, never a clean check. The gate reads history through a port the git adapter implements here.
+
+Ports (brain.py lines): 3084–3106 (deep findings), 13249–13258 (deep).
+
+Brain tests to cover: test_slow_encryption (deep).
+
+- **Size**: S
+- **Status**: open
+- **Depends on**: E22, E18
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/encrypt_deep.rs && scripts/dev check`
+- **Files**:
+    - `crates/pinax-gate/src/lib.rs`
+    - `crates/pinax-gate/src/ports.rs` — reading history
+    - `crates/pinax-gate/src/deep.rs`
+    - `crates/pinax-git/src/lib.rs`
+    - `crates/pinax-git/src/objects.rs` — history over every ref
+    - `crates/pinax-cli/src/args.rs` — `--deep`
+    - `crates/pinax-cli/src/root.rs` — the history wiring
+    - `crates/pinax-cli/src/cmd/encrypt.rs`
+    - `tests/tests/encrypt_deep.rs`
 
 ### E24: Lifecycle II: the manual and init
 

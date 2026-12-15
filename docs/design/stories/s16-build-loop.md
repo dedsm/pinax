@@ -7,7 +7,7 @@ tally prices its moves honestly, the brief catches a published-language change w
 tally measures what the cache lifetime should be, and a retro or a specs-only change never counts as a build. The
 loop never waits on CI past a short cache's lifetime, knows a landed epic, judges an epic's size by what it risks and
 holds rather than its lines, keeps every epic a black-box slice, counts every read, and takes the published language's
-paths from the architecture declaration instead of a copy.
+paths from the architecture declaration instead of a copy, holding every published part to the files and to the glossary.
 
 ## Acceptance criteria
 
@@ -45,6 +45,10 @@ paths from the architecture declaration instead of a copy.
   declaration, never a copy kept in the loop's config, and `scripts/dev check` fails when that table is stale against
   the declaration (proposal P8).
 - **AC13** `doc`: (E50) A decision record says why the declaration gains the published parts each context owns.
+- **AC14** `check`: (E54) archcheck holds a published path to an existing file once its crate exists (a note before),
+  every fact the glossary pins has a context publishing it, the parts express environment variables and the version
+  output, and archcheck refuses an unknown key in a context and a glossary path that does not exist; a black-box test
+  plants each rule's break. D-005 says a part may be split between contexts and an adapter may publish.
 
 ## Reference
 

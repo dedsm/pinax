@@ -6,7 +6,7 @@ Every commit goes through the gate on the staged tree, `pinax commit` commits ex
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E16) `pinax check --staged` refuses under the fixed clock. Pages are read from the index, decrypted through textconv, failing closed. The index is the one git commits: in a commit hook on the store, `git commit -a` and `git commit <paths>` name it in GIT_INDEX_FILE (`index.lock`, a temporary index), which the git adapter, clearing a caller's repository variables since E40, keeps for the staged reads when the hook's repository is the store's own; a hook test whose bad page is staged only by `-a` shows it. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
+- **AC1** `test`: (E16) `pinax check --staged` refuses under the fixed clock. It refuses a store stamped newer than the binary, and a change that would leave a stamped store with no stamp it can read; the version note comes from the staged stamp. Pages are read from the index, decrypted through textconv, failing closed. The index is the one git commits: in a commit hook on the store, `git commit -a` and `git commit <paths>` name it in GIT_INDEX_FILE (`index.lock`, a temporary index), which the git adapter, clearing a caller's repository variables since E40, keeps for the staged reads when the hook's repository is the store's own; a hook test whose bad page is staged only by `-a` shows it. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run.
 - **AC2** `test`: (E17) `pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Refuses on version skew with E16's verdict, as brain does (brain.py 12316). Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
 - **AC3** `test`: (E18) G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
 - **AC4** `test`: (E21) `pinax hooks --install|--check` (shim text, core.hooksPath problems, brain shims replaced). `pinax hook pre-commit` (silent staged reindex, then check --staged), `commit-msg`, `pre-push`, `post-commit` (push per PINAX_AUTOPUSH / PINAX_HOOK_PUSH=defer; on rejection pull --rebase; abort on conflict; warm per hooks.warm). PINAX_DIR from show-toplevel. Remote port: push, rebase, abort.
@@ -24,6 +24,8 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 Skew and stamp-drop errors arrive here, in the staged gate where brain raises them (brain.py 3166–3172): a store stamped newer than the binary, and a change that would leave a stamped store with no stamp it can read, comparing HEAD's, the index's and the working stamp (3393–3407); and the version note (E53) from the staged stamp. Lifecycle owns the verdicts and their remedies; the root wraps each as a finding.
 
 The added-lines filter on the state lint and the unknown-field errors arrives here, with the staged tree that has added lines (E09 no longer opens it ahead of this epic).
+
+It stays whole though it changes the logic of Gate, Pages and Lifecycle: each part is a rule of the staged check that nothing shows without it, and Gate is the one context of AGENTS.md rule 8 it changes.
 
 The FixedClockCommit refusal (unless `pinax.fixedClockCommits=true`) for check --staged, at the verb, before the git adapter's own refusal (E17) is reached. Paths come from git's `-z` output (`diff --cached -z`) instead of a port of `_git_unquote` (D-003).
 
@@ -102,7 +104,7 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
 
 G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
 
-The deep findings over history arrive with `pinax encrypt --deep`, the one verb that shows them (E23).
+The deep findings over history arrive with `pinax encrypt --deep`, the one verb that shows them (E55).
 
 Ports (brain.py lines): 2725–3106.
 
