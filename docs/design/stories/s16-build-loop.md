@@ -8,6 +8,9 @@ tally measures what the cache lifetime should be, and a retro or a specs-only ch
 loop never waits on CI past a short cache's lifetime, knows a landed epic, judges an epic's size by what it risks and
 holds rather than its lines, keeps every epic a black-box slice, counts every read, and takes the published language's
 paths from the architecture declaration instead of a copy, holding every published part to the files and to the glossary.
+The tally sees every landed build at its true cost, a rebase or a runner shortage never costs a build its records or
+its verdict, the gate shows every test change made after red, and a change to the declaration is reviewed with the
+architecture lens.
 
 ## Acceptance criteria
 
@@ -49,6 +52,21 @@ paths from the architecture declaration instead of a copy, holding every publish
   every fact the glossary pins has a context publishing it, the parts express environment variables and the version
   output, and archcheck refuses an unknown key in a context and a glossary path that does not exist; a black-box test
   plants each rule's break. D-005 says a part may be split between contexts and an adapter may publish.
+- **AC15** `check`: (E57) Every landed run's report is also kept in the clone's shared git directory, so the tally
+  reads a build whose worktree is gone; a spec run is charged from its first edit of a changed path or its first commit,
+  never from a shell command that only names the path (proposal P10).
+- **AC16** `check`: (E57) A rebase that leaves a change byte-identical keeps its red proof and its reviews (matched by
+  `git patch-id --stable`); a spec run is known by its first commit's patch-id; a change pushed outside `loop.mjs push`
+  still gets its CI verdict and report once it is in the base. The gate runs again on the rebased head (proposal P11).
+- **AC17** `check`: (E57) `ci` reads each run's jobs: a job cancelled before any step ran, for want of a runner, is
+  rerun once and the verdict stays open, never "CI failed"; its text shows each job queued, running or done
+  (proposal P12).
+- **AC18** `check`: (E57) The gate lists every test path changed since red, fixtures and the harness included and
+  named as such (proposal P13).
+- **AC19** `check`: (E57) A change, an epic's or the specs', that touches the declaration or its check
+  (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`) needs a review by an architecture reviewer (Opus) on
+  AGENTS.md rules 1 to 5, the declaration against the code, the generated files and a decision record in the same
+  change, before it is ready (proposal P14).
 
 ## Reference
 
@@ -132,6 +150,39 @@ architecture lens. Built by name (`/pinax:feat S16 E50`); it needs no code but E
     - `.claude/skills/pinax/test/loop.test.mjs`
     - `.claude/skills/pinax/README.md`
 
+### E57: Loop V: every build tallied, records that survive a rebase, honest CI, the architecture reviewer
+
+The S3 retro's proposals P10 to P14, accepted by David together, as a loop epic carries one retro's proposals. Built
+before E54, so E54's change to the declaration is the first the architecture reviewer reads, and by name
+(`/pinax:feat S16 E57`). Each behaviour is proven through the loop's scripts, its black box.
+
+- The tally reads a build whose worktree is gone: every landed report is also kept in the clone's shared git directory
+  (P10); a spec run is charged for its own work, from its first edit of a changed path or its first commit.
+- Red and review records survive a rebase that leaves the change byte-identical, matched by its patch-id; the gate runs
+  again; a spec run keyed by its first commit's patch-id; a hand push still reaches its CI verdict and report (P11).
+- `ci` tells a job that never ran for want of a runner from a failure, reruns it once and keeps the verdict open, and
+  shows each job queued, running or done (P12).
+- The gate's list of test changes since red includes fixtures and the harness (P13).
+- An architecture reviewer kind, due on any change to the declaration or its check, an epic's or the specs' (P14).
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E50
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `.claude/skills/pinax/loop/report.mjs` — the run's own span; the copy in the shared git directory
+    - `.claude/skills/pinax/loop/tally.mjs` — reports from the shared git directory
+    - `.claude/skills/pinax/loop/lib.mjs` — records matched by patch-id; a spec run's id
+    - `.claude/skills/pinax/loop/brief.mjs` — reviews matched by patch-id; the architecture reviewer due
+    - `.claude/skills/pinax/loop/gate.mjs` — ci by job, the runner-shortage rerun; fixtures and harness listed
+    - `.claude/skills/pinax/loop/review.mjs` — the architecture reviewer's brief
+    - `.claude/skills/pinax/loop/config.json` — the reviewer kind and the paths that call it
+    - `.claude/skills/pinax/test/loop.test.mjs`
+    - `.claude/skills/pinax/skills/feat/SKILL.md` — the architecture review
+    - `.claude/skills/pinax/skills/review/SKILL.md`
+    - `.claude/skills/pinax/README.md`
+
 ### E54: Loop IV: published parts held to the files and to the glossary
 
 The findings of E50's review with the architecture lens, which ran after it landed (the loop has no reviewer of that
@@ -151,7 +202,7 @@ kind). A change to the declaration: D-005 amended in the same change, and a revi
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E50
+- **Depends on**: E50, E57
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Files**:
