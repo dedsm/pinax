@@ -269,7 +269,7 @@ behaviour is proven through the loop's scripts, its black box.
 
 - **Size**: S
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger), red and review among them, and no product code.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E54
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

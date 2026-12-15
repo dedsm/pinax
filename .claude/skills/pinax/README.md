@@ -61,7 +61,9 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `testPaths`: what a tests commit may hold, and every path the gate lists when it changed after red;
   `testsChanged`: how the gate names a fixture and the harness among them; `red`: the test files red runs, how it asks for the JUnit report
   (`junit`, `report`), the exit statuses that say the tests did not build (`buildFailed`: a verdict, not red), and
-  what counts as a failure on an assertion (`assertion`, `notAssertion`).
+  what counts as a failure on an assertion (`assertion`), and what a failure raised while a test was being set up
+  looks like (`setup`: what was being set up, its sandbox, git identity, GnuPG home or the binary, and the harness's
+  panic text; such a failure is named, and the run is not red).
 - `story`: how Pinax's story reader maps onto the loop (`touches`: the epic's field that stands for Touches;
   `criteria`: the pattern of the epic ids a criterion opens with; `done`: the reason the reader gives for a done epic;
   `estimates`: false, the stories state none).

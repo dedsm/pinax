@@ -71,6 +71,24 @@ const record = (root, cfg, epic, rest, opts) => {
       epic,
     }
   }
+  // A finding with no title, or with a severity outside the four, is the reviewer's to say again: none of its block is
+  // recorded, so no finding stands at a severity nobody gave it.
+  const malformed = data.findings.flatMap((f, i) => {
+    const said = []
+    if (!f || typeof f !== 'object') return [`finding ${i + 1} is not an object`]
+    if (!String(f.title ?? '').trim()) said.push(`finding ${i + 1} has no title`)
+    if (!SEVERITIES.includes(String(f.severity ?? '').trim().toLowerCase())) {
+      said.push(`finding ${i + 1}${f.title ? ` ("${String(f.title).trim()}")` : ''} has the severity ${f.severity === undefined ? 'none' : JSON.stringify(f.severity)}, not one of ${SEVERITIES.join(', ')}`)
+    }
+    return said
+  })
+  if (malformed.length) {
+    return {
+      status: 1,
+      text: `the reviewer ${agent.id}'s findings are not recorded: ${malformed.join('; ')}: ask it for the review again, or start another`,
+      epic,
+    }
+  }
   // The findings are the commit's the reviewer was briefed on, not whatever HEAD is now.
   const tip = briefed.head
   const dir = recordsOf(root, cfg, epic)
@@ -78,8 +96,8 @@ const record = (root, cfg, epic, rest, opts) => {
   let n = findingsOf(records).length
   const findings = data.findings.map((f) => ({
     id: `R${++n}`,
-    severity: SEVERITIES.includes(String(f.severity).toLowerCase()) ? String(f.severity).toLowerCase() : 'medium',
-    title: String(f.title || '').trim(),
+    severity: String(f.severity).trim().toLowerCase(),
+    title: String(f.title).trim(),
     where: String(f.where || '').trim(),
     why: String(f.why || '').trim(),
     answer: null,

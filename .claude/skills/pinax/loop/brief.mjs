@@ -103,9 +103,12 @@ export const doneCommands = (root, cfg, storyPath, epicId) => {
   return [...new Set(found)]
 }
 
-// The risk a spec names in its done check ("Risk: high."), which may raise the paths' risk and never lower it.
+// The risk a spec names in its done check ("Risk: high."), which may raise the paths' risk and never lower it. Only a
+// sentence of its own outside a code span counts: a span that quotes the rule (`Risk: high.`) rates nothing. A span
+// stands as a word, so a sentence that ends on one still ends there.
 const specRisk = (doneWhen) => {
-  const m = String(doneWhen).match(/\bRisk:\s*(low|medium|high)\b/)
+  const prose = String(doneWhen).replace(/`[^`]*`/g, 'code')
+  const m = prose.match(/(?:^|[.!?]\s+)Risk:\s*(low|medium|high)\.(?=\s|$)/)
   return m ? m[1] : null
 }
 

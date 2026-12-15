@@ -1,6 +1,7 @@
 // red.mjs: the proof that an epic's tests failed before its code. At the tests commit, which holds test paths alone,
 // the tests it adds or changes run once, through the launcher: from pytest's own JUnit report, at least one fails on
-// an assertion and none errors (a collection or setup error is not red); one already passing is listed, never
+// an assertion, none errors (a collection or setup error is not red) and none fails while it is set up (red.setup);
+// one already passing is listed, never
 // refused. A run that fails while its report shows no failure or error is the loop's fault (exit 3), never a verdict.
 // A check's fixture case is red when the check's fixtures fail. The record names the commit and its tree, so anyone
 // can run the proof again from the history, and a tests commit reworded, or rebased as it was, keeps it. Before any test runs, the fast checks
@@ -46,10 +47,15 @@ const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
 //
 // What counts as a failure on an assertion is the config's (red.assertion, a regular expression over the failure's
 // type, message and text; red.notAssertion, what never counts): for Rust under nextest, a test that compiled, ran and
-// panicked, the harness's own setup panics aside. By default, pytest's: `assert …`, AssertionError or Failed.
+// panicked. By default, pytest's: `assert …`, AssertionError or Failed.
+//
+// A failure raised while the test was being set up (red.setup: what was being set up, and a regular expression over
+// the failure's text, Pinax's harness's own panics: its sandbox, git identity, GnuPG home, the binary) is neither: it
+// proves nothing of the code, so it is kept apart, named by what it was setting up, and the run is not red.
 const report = (file, paths, cfg) => {
   const assertionRe = cfg.red.assertion ? new RegExp(cfg.red.assertion, 'm') : null
   const notAssertionRe = cfg.red.notAssertion ? new RegExp(cfg.red.notAssertion, 'm') : null
+  const setupRules = (cfg.red.setup || []).map((r) => ({ what: r.what, re: new RegExp(r.match, 'm') }))
   const modules = paths.map((p) => [p.replace(/\.py$/, '').replaceAll('/', '.'), p])
   const nodeId = (classname, name) => {
     const found = modules.find(([m]) => classname === m || classname.startsWith(`${m}.`))
@@ -58,7 +64,7 @@ const report = (file, paths, cfg) => {
     return [found[1], ...(inner ? inner.split('.') : []), name].join('::')
   }
   const firstLine = (outcome) => (outcome.message || outcome.text).trim().split('\n')[0]
-  const out = { failed: [], errors: [], passed: [] }
+  const out = { failed: [], errors: [], setup: [], passed: [] }
   const parser = sax.parser(true)
   let current = null
   let inside = null
@@ -81,6 +87,12 @@ const report = (file, paths, cfg) => {
       if (o.kind === 'error') out.errors.push({ test: current.test, message })
       if (o.kind === 'failure') {
         const whole = `${o.type}\n${o.message}\n${o.text}`
+        const setup = setupRules.find((r) => r.re.test(whole))
+        if (setup) {
+          const line = whole.split('\n').find((l) => setup.re.test(l)) || message
+          out.setup.push({ test: current.test, what: setup.what, message: line.trim() })
+          continue
+        }
         const assertion = assertionRe
           ? assertionRe.test(whole) && !(notAssertionRe && notAssertionRe.test(whole))
           : /^(assert\b|AssertionError\b|Failed\b|Failed:)/.test(message)
@@ -108,7 +120,7 @@ const prove = (where, cfg, paths) => {
       if (m) checks.push(rule.check.replace(/\{(\d)\}/g, (_, i) => m[Number(i)]))
     }
   }
-  const out = { commands: [], failed: [], errors: [], passed: [] }
+  const out = { commands: [], failed: [], errors: [], setup: [], passed: [] }
   if (pyTests.length) {
     // The report goes under .run/, which the launcher keeps writable; a stale one is never read.
     const junit = cfg.red.report || path.join('.run', 'red', 'junit.xml')
@@ -129,11 +141,12 @@ const prove = (where, cfg, paths) => {
       fault(`the test run (exit ${done.status}) left no report red can read at ${junit}: ${why}\n${tail}`)
     }
     // A run that fails with nothing failing in its report broke outside the tests: the loop's fault, never a verdict.
-    if (done.status !== 0 && !s.failed.length && !s.errors.length) {
+    if (done.status !== 0 && !s.failed.length && !s.errors.length && !s.setup.length) {
       fault(`the test run exited ${done.status} while its report shows no failure or error:\n${tail}`)
     }
     out.failed.push(...s.failed)
     out.errors.push(...s.errors)
+    out.setup.push(...s.setup)
     out.passed.push(...s.passed)
   }
   for (const id of [...new Set(checks)]) {
@@ -189,7 +202,7 @@ export const red = async () => {
   let fast
   try {
     fast = precheck(where, cfg, 'red')
-    proof = fast.failures.length ? { commands: [], failed: [], errors: [], passed: [] } : prove(where, cfg, paths)
+    proof = fast.failures.length ? { commands: [], failed: [], errors: [], setup: [], passed: [] } : prove(where, cfg, paths)
   } finally {
     if (tree) {
       git(['worktree', 'remove', '--force', tree], { cwd: root, allow: true })
@@ -208,12 +221,14 @@ export const red = async () => {
     ? refused
     : proof.errors.length
     ? `${proof.errors.length} errored: ${proof.errors.map((e) => e.test).join(', ')}`
+    : proof.setup.length
+    ? `${proof.setup.length} failed in ${proof.setup.length === 1 ? 'its' : 'their'} setup: ${[...new Set(proof.setup.map((f) => f.what))].join(', ')}`
     : onAssertion.length
       ? `${onAssertion.length} failed on an assertion`
       : proof.failed.length
         ? 'none failed on an assertion'
         : 'none failed'
-  const ok = !refused && onAssertion.length > 0 && proof.errors.length === 0
+  const ok = !refused && onAssertion.length > 0 && proof.errors.length === 0 && proof.setup.length === 0
   const record = {
     commit: testsCommit.sha,
     tree: testsCommit.tree || null,
@@ -234,6 +249,7 @@ export const red = async () => {
     ...onAssertion.map((f) => `  failed: ${f.test}`),
     ...proof.failed.filter((f) => !f.assertion).map((f) => `  failed, not on an assertion: ${f.test}: ${f.message}`),
     ...proof.errors.map((e) => `  errored: ${e.test}: ${e.message}`),
+    ...proof.setup.map((f) => `  failed in its setup (${f.what}): ${f.test}: ${f.message}`),
     ...(proof.passed.length ? [`  already passing: ${proof.passed.length} (${proof.passed.slice(0, 5).join(', ')}${proof.passed.length > 5 ? ', …' : ''})`] : []),
   ].join('\n')
   return { status: ok ? 0 : 1, data: record, text, epic, fields: { commit: testsCommit.sha, ok } }

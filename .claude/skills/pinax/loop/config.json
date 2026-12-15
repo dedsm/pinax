@@ -31,7 +31,12 @@
     "report": "tmp/red/junit.xml",
     "buildFailed": [101],
     "assertion": "^test failure with exit code 101\\n[\\s\\S]*panicked at |^testCodeFailure\\n[\\s\\S]*cause: AssertionError",
-    "notAssertion": "expected tools/archcheck's binary at|is PINAX_BIN built\\?"
+    "setup": [
+      { "what": "the sandbox", "match": "^(?:a temporary directory|a sandbox directory): " },
+      { "what": "the git identity", "match": "^a git configuration: " },
+      { "what": "the GnuPG home", "match": "^gnupg mode: " },
+      { "what": "the binary", "match": "^pinax runs \\(is PINAX_BIN built\\?\\)|^expected tools/archcheck's binary at " }
+    ]
   },
   "measure": {
     "tests": "^tests/|^crates/[^/]+/tests/|^\\.claude/skills/pinax/test/",
