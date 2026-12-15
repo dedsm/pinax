@@ -9,6 +9,9 @@
 //! nothing else is wrong, the rules between keys. A file that is not TOML is one error at `pinax.toml:LINE:COLUMN:`,
 //! an error at the end of the text placed at the end of its last line with content. A file that cannot be read at
 //! all (still ciphertext, not text, not a file) is one error and exit 1, never the defaults.
+//!
+//! E41 adds brain's refusal of a `schema.extra_fields` item that is already a built-in frontmatter field (brain.py
+//! 905–906; test_fast_config's `extra_fields` cases), a value error like the registry's own.
 
 use pinax_spec::{Run, Sandbox};
 
@@ -333,6 +336,85 @@ fn an_extra_field_is_a_lowercase_name() {
         "[schema]\nextra_fields = [\"Bad-Name\"]\n",
         "schema.extra_fields",
         "item \"Bad-Name\" does not match [a-z][a-z0-9_]*",
+    );
+}
+
+/// Every frontmatter field built into the CLI (brain.py's `FIELDS`), in its order.
+const BUILT_IN_FIELDS: [&str; 31] = [
+    "title",
+    "kind",
+    "status",
+    "attention",
+    "progress",
+    "next",
+    "owner",
+    "created",
+    "updated",
+    "verified",
+    "started",
+    "finished",
+    "due",
+    "lead_days",
+    "horizon",
+    "quiet_days",
+    "owed_alert_days",
+    "with",
+    "cadence",
+    "grace_days",
+    "subject",
+    "dstask_tag",
+    "review_cycle",
+    "review_anchor",
+    "summary",
+    "parent",
+    "source",
+    "sha256",
+    "repos",
+    "tags",
+    "links",
+];
+
+#[test]
+fn an_extra_field_is_not_a_built_in_field() {
+    for field in BUILT_IN_FIELDS {
+        refused_value(
+            &format!("[schema]\nextra_fields = [\"{field}\"]\n"),
+            "schema.extra_fields",
+            &format!("\"{field}\" is already a built-in field"),
+        );
+    }
+}
+
+#[test]
+fn a_built_in_field_is_refused_beside_the_registry_s_own_errors() {
+    refused(
+        "[quiet]\nfocus = -1\n\n[schema]\nextra_fields = [\"alias_of\", \"quiet_days\"]\n",
+        &[
+            "pinax.toml: quiet.focus: must be between 0 and 365, got -1",
+            "pinax.toml: schema.extra_fields: \"quiet_days\" is already a built-in field",
+        ],
+    );
+}
+
+#[test]
+fn the_first_extra_field_at_fault_is_the_one_reported() {
+    refused_value(
+        "[schema]\nextra_fields = [\"title\", \"Bad-Name\"]\n",
+        "schema.extra_fields",
+        "\"title\" is already a built-in field",
+    );
+    refused_value(
+        "[schema]\nextra_fields = [\"Bad-Name\", \"title\"]\n",
+        "schema.extra_fields",
+        "item \"Bad-Name\" does not match [a-z][a-z0-9_]*",
+    );
+}
+
+#[test]
+fn a_built_in_field_stops_the_rules_between_keys() {
+    refused(
+        "[tasks]\nowed_tag = \"x\"\nwaiting_tag = \"x\"\n[schema]\nextra_fields = [\"title\"]\n",
+        &["pinax.toml: schema.extra_fields: \"title\" is already a built-in field"],
     );
 }
 
