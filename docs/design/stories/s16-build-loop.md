@@ -10,7 +10,7 @@ holds rather than its lines, keeps every epic a black-box slice, counts every re
 paths from the architecture declaration instead of a copy, holding every published part to the files and to the glossary.
 The tally sees every landed build at its true cost, a rebase that leaves the change as it was keeps its red proof and its
 reviews, a runner shortage never reads as a failure, the gate shows every test change made after red, and a change to the declaration is reviewed with the
-architecture lens.
+architecture lens. Every landed loop change is judged against what it promised, on cost, time and quality, and nothing in the loop reverts or lands without David; each build's report sets what was predicted beside what happened; and an epic's risk, and its size's reason, are declared when it is written, read from `origin/main`, and re-rated from its code.
 
 ## Acceptance criteria
 
@@ -67,13 +67,49 @@ architecture lens.
   (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`) needs a review by an architecture reviewer (Opus) on
   AGENTS.md rules 1 to 5, the declaration against the code, the generated files and a decision record in the same
   change, before it is ready (proposal P14).
+- **AC20** `check`: (E58) Before the retro's proposer proposes, a script gives it each file of the loop with the
+  guarantees it enforces (red, the gate, review, ready and push, ci, the done check, the risk floor, the judge), and
+  `retro facts` gives the same for any path. Each recorded proposal names the files it would touch, with the script's
+  facts for them, its expectations in the tally's units (a size, dollars or minutes, a change per build) and its
+  advice (obvious or design, with a reason). A block in which a proposal lacks them is refused, and none of it is
+  recorded. Every proposal waits for David, whatever its advice.
+- **AC21** `check`: (E58) Once five builds of a size have run on a landed loop change (an epic whose commits change
+  the loop), the tally sets them against that size's builds before it. It compares dollars and minutes, and three
+  quality signals: review findings per build by severity (critical and high apart), CI runs red on the pushed head,
+  and defects later found in their landed code (a fix's `Fixes-epic:` trailer). A cost or time past the health
+  threshold, or any quality signal past its own, is named a regression with both sides. Each proposal's expectations
+  are set against what was measured. Changes that share a window of builds are named as a set. Nothing reverts itself.
+- **AC22** `check`: (E58) Each build's report sets what was predicted beside what happened: the brief's risk and
+  triggers against the diff's, the declared size beside the measured lines, and the declared size's baseline against
+  the build's cost. The tally names a risk trigger predicted over or under its diff in two builds or more.
+- **AC23** `check`: (E58) The brief reads a spec's `Risk: high.` only as a sentence outside a code span.
+  `review record` refuses a finding with no title or with a severity outside critical, high, medium and low, and asks
+  for the review again. Red counts only a failed assertion as red: a failure raised while a test was being set up (its
+  sandbox, git identity, GnuPG home, or the binary) is not red, and is named.
+- **AC24** `doc`: (E58) AGENTS.md's Commits says that a fix of code an earlier epic landed carries
+  `Fixes-epic: <that epic>` beside its own `Epic:`, and the loop's README says loop changes are judged and wait for
+  David.
+- **AC25** `check`: (E59) The brief takes an epic's Risk (its level and reason) and its Size (with any reason) from
+  `origin/main`'s story, never from the checkout's. It refuses an epic with no Risk, or a Risk with no reason, naming
+  what is missing. A size with no reason is a gap it names. What runs before the code (the builder's effort, a
+  reviewer of the tests at high risk) follows the declared risk, never below what the diff already triggers or a
+  spec's own `Risk: high.`.
+- **AC26** `check`: (E59) The general reviewer is given the declared calls with their reasons, the risk the diff's
+  paths trigger, the lines measured and the contexts the diff reaches, and it re-rates the size and the risk, each
+  with a reason. `review record` refuses a general review without the re-rating. After the code, the risk is the
+  highest re-rating, never below its floors, and the security reviewer and the reviewer of the fixes follow it. The
+  spec reviewer judges each epic's calls and their reasons against the stories index.
+- **AC27** `check`: (E59) Each report holds the declared size and risk with their reasons beside the re-rated ones
+  with theirs, and the tally names a declared size or risk that its re-ratings set lower or higher in two builds or
+  more.
+- **AC28** `doc`: (E59) The stories index says how an epic declares its risk and its size's reason, and D-007 says why.
 
 ## Reference
 
 The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro; P5 to P9, from the S2
 retro; P10 to P14, from the S3 retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line
 count refuses or flags an epic (AC9). The loop: `.claude/skills/pinax/README.md`. Proofhouse's loop is the design it
-follows; this story changes only what Pinax needs now.
+follows; this story changes only what Pinax needs now. E58 and E59 are not a retro's proposals: they port Proofhouse's M0.01u (6c2ab82), M0.01zt (b3daaed), M0.01zu (4b12869) and M0.01zs (bbb9b0f, its ADR 0011), as David decided on 2026-12-15, with three faults Proofhouse met in them fixed before they could reach Pinax.
 
 ## Epics
 
@@ -216,3 +252,92 @@ kind). A change to the declaration: D-005 amended in the same change, and a revi
     - `tests/fixtures/archcheck/` — one planted break per rule
     - `.claude/skills/pinax/loop/declaration.json` — regenerated
     - `.claude/skills/pinax/README.md`
+
+### E58: Loop VI: loop changes judged on cost, time and quality, each build's forecast, three faults closed
+
+Proofhouse's M0.01u (6c2ab82), M0.01zt (b3daaed) and M0.01zu (4b12869), ported as David decided on 2026-12-15, with
+the three faults Proofhouse met in them closed before they reach Pinax. Built by name (`/pinax:feat S16 E58`). Each
+behaviour is proven through the loop's scripts, its black box. It shows a sign (several loop scripts change, red and
+review among them) and stays whole: every part either feeds the one verdict on a loop change or keeps the facts it
+reads honest, and the parts would be reverted together.
+
+- Before the retro's proposer proposes, a script gives it the loop's files and the guarantees each enforces. Each
+  proposal it records carries its files with those facts, its expectations in the tally's units and its advice. The
+  record refuses one without them. Every proposal waits for David (M0.01u).
+- The tally judges each landed loop change, an epic whose commits change the loop, once five builds of a size have run
+  on the loop it brought. It sets cost and time against that size's builds before the change, and each proposal's
+  expectations against what was measured. A run's report names the loop its brief ran on, so a build whose worktree
+  is gone is still placed (M0.01u).
+- The judge also weighs quality: findings per build by severity, CI runs red on the pushed head, and defects found
+  later in landed code, which a fix names with a `Fixes-epic:` trailer beside its `Epic:`. Any signal past its
+  threshold is a regression, whatever cost and time did. Changes that share a window of builds are judged as a set
+  (M0.01zu).
+- Each build's report sets the brief's risk, its declared size and that size's baseline beside the diff's risk, the
+  measured lines and the build's cost. The tally names a risk trigger predicted over or under its diff in two builds
+  or more, and changes nothing itself (M0.01zt).
+- Three faults closed: a spec's `Risk: high.` counts only outside a code span; a finding with no title or an unknown
+  severity is refused, never recorded; and red tells a failure raised while a test was set up from a failed
+  assertion.
+- Nothing in the loop reverts itself or lands without David.
+
+- **Size**: M
+- **Risk**: medium: it changes the loop's own scripts and skills, red and review among them, and no product code.
+- **Status**: open
+- **Depends on**: E54
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `.claude/skills/pinax/loop/tally.mjs` — retro brief and facts; proposals assessed; the changes judge, quality and sets; defects from the trailer; the misses
+    - `.claude/skills/pinax/loop/report.mjs` — the forecast; the loop the brief ran on; CI runs red after the push
+    - `.claude/skills/pinax/loop/lib.mjs` — the loop's files from its domain; the diff's own risk
+    - `.claude/skills/pinax/loop/brief.mjs` — a spec's `Risk: high.` outside code spans
+    - `.claude/skills/pinax/loop/review.mjs` — a finding without a title or a known severity refused
+    - `.claude/skills/pinax/loop/red.mjs` — a setup failure is not red
+    - `.claude/skills/pinax/loop/loop.mjs` — `retro brief`, `retro facts`
+    - `.claude/skills/pinax/loop/config.json` — the guarantees, the judge's quality thresholds and fix trailer, the misses' repeat, red's setup failures
+    - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
+    - `.claude/skills/pinax/skills/retro/SKILL.md` — brief, propose, record with expectations and advice; the changes judged
+    - `.claude/skills/pinax/skills/feat/SKILL.md` — when a fix carries `Fixes-epic:`
+    - `.claude/skills/pinax/README.md` — loop changes are judged; the new keys and measures
+    - `AGENTS.md` — Commits: the `Fixes-epic:` trailer
+
+### E59: Loop VII: an epic's size and risk declared with a reason and re-rated from its code
+
+Proofhouse's M0.01zs (bbb9b0f, its ADR 0011), ported as David decided on 2026-12-15, by D-007. Judgement makes each
+call and writes its reason. Scripts give the facts and set floors that judgement cannot go below. Built by name
+(`/pinax:feat S16 E59`), after E58, whose judge reads it as its first loop change. It stays whole: the prediction,
+the re-rating and the records that set them side by side are one call made before the code and judged after it, and
+neither half could be seen alone. Every open epic declares its risk before it lands (D-007).
+
+- The brief takes an epic's Risk and its Size, each with its reason, as `origin/main`'s story has them, never as the
+  checkout changes them. It refuses an epic with no Risk or no reason for it, naming what is missing. A size without
+  a reason is a gap. The Files' triggers are facts beside the call, never the call.
+- What runs before the code follows the declared risk. Once the code is committed, the general reviewer re-rates the
+  size and the risk, each with a reason, from the facts a script gives. Its review is not recorded without them. The
+  security reviewer and the reviewer of the fixes follow the highest re-rating, never below what the diff triggers or
+  a spec's own `Risk: high.`. The architecture reviewer is still called by paths alone.
+- The spec reviewer judges each epic's size and risk and their reasons against the stories index.
+- Each report holds the declared and re-rated calls with their reasons, and the tally names a declared size or risk
+  that its re-ratings keep moving.
+
+- **Size**: M
+- **Risk**: medium: it changes the loop's own scripts and skills and the story reader's size field, and no product
+  code.
+- **Status**: open
+- **Depends on**: E58
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `.claude/skills/pinax/loop/brief.mjs` — size and risk from `origin/main`'s story; the refusal; the general reviewer's re-rating brief; the spec reviewer's calls
+    - `.claude/skills/pinax/loop/review.mjs` — the re-rating, required of the general reviewer
+    - `.claude/skills/pinax/loop/lib.mjs` — the risk now: declared, or the highest re-rating, at its floors
+    - `.claude/skills/pinax/loop/report.mjs` — the forecast's declared and re-rated calls
+    - `.claude/skills/pinax/loop/tally.mjs` — misses: a declared call re-rated
+    - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
+    - `.claude/skills/pinax/skills/feat/SKILL.md` — the brief's refusal; the re-rating and the reviewers after it
+    - `.claude/skills/pinax/skills/review/SKILL.md` — the general reviewer re-rates
+    - `.claude/skills/pinax/skills/retro/SKILL.md` — the misses
+    - `.claude/skills/pinax/README.md`
+    - `xtask/src/main.rs` — a Size with its reason, the size before the colon
+    - `docs/design/stories/index.md` — Format: the size's reason on its line
+    - `docs/design/stories/_template.md` — the same
