@@ -712,7 +712,7 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("kernel", "messages", "crates/pinax-kernel/src/message.rs");
     has("gate", "messages", "crates/pinax-gate/src/push.rs");
     has("gate", "exit-statuses", "crates/pinax-gate/src/verdict.rs");
-    has("activity", "files", "crates/pinax-activity/src/cache.rs");
+    has("activity", "files", "crates/pinax-activity/src/clock.rs");
     has("git", "files", "crates/pinax-git/src/activity_cache.rs");
     has("fs", "files", "crates/pinax-fs/src/ledger.rs");
     has("gitcrypt", "files", "crates/pinax-gitcrypt/src/cli.rs");
@@ -721,6 +721,9 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("encryption", "output", "crates/pinax-encryption/src/state.rs");
     has("encryption", "refusal-codes", "crates/pinax-encryption/src/refusal.rs");
     has("config", "output", "crates/pinax-config/src/validate.rs");
+    has("cli", "output", "crates/pinax-cli/src/cmd/config.rs");
+    has("links", "output", "crates/pinax-links/src/lint.rs");
+    has("views", "output", "crates/pinax-views/src/review.rs");
     has("activity", "output", "crates/pinax-activity/src/clock.rs");
     has("lifecycle", "output", "crates/pinax-lifecycle/src/version.rs");
     has("cli", "environment", "crates/pinax-cli/src/root.rs");
