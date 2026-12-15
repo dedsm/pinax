@@ -26,6 +26,7 @@ Ports (brain.py lines): 9313–9360, 6673–6684 (inbox ids), 6685–6688 (the i
 Brain tests to cover: test_fast_capture_line, test_slow_capture (plain capture and refusals only).
 
 - **Size**: M
+- **Risk**: low: a new writer that only adds files under raw/, and inbox findings in check.
 - **Status**: open
 - **Depends on**: E09
 - **Open decisions**: none
@@ -60,6 +61,7 @@ Ports (brain.py lines): 9367–9511 (log, rotate-log), 6576–6603 (the recent a
 Brain tests to cover: test_fast_commit_msg (rotate line), rotate cases of test_slow_activity, the log cases of test_fast_encryption and test_slow_encryption (refused on a locked store).
 
 - **Size**: S
+- **Risk**: low: new verbs over log.md alone; rotate-log moves old entries into the yearly archives, with git keeping the text, and commits nothing itself.
 - **Status**: open
 - **Depends on**: E15, E08
 - **Open decisions**: none

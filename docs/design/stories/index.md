@@ -23,6 +23,14 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
     be reverted with the rest, or would pay a build's fixed cost for little. An epic that shows a sign and stays
     whole says why in its text, in a sentence, and the spec reviewer judges the call. The gate reports the lines an
     epic adds (code and tests) and the brief the contexts its Files reach; neither count refuses or splits an epic.
+  - **Risk**: low, medium or high, a colon, then its reason in a sentence, judged by the agent that writes the epic.
+    The loop's risk table (`.claude/skills/pinax/loop/config.json`, `risk`) lists known factors it weighs, and the
+    logic of Gate, Encryption or Commits (AGENTS.md rule 8) is high. Low is for an epic that changes nothing a person
+    relies on beyond its own new command. It is declared once the epic's work starts, in a change to the specs that
+    lands before the build, and `/pinax:feat`'s brief reads it as `origin/main` has it and, from E59, refuses an epic
+    without it (D-007). The declared risk sets the builder's effort and, at high, a reviewer of the tests before the
+    code. Once the code is in, the general reviewer re-rates it with a reason, never below what the diff's paths
+    trigger, and the re-rating sets the security reviewer and the reviewer of the fixes.
   - **Status**: `open` until `/pinax:feat` builds it, then `done`.
   - **Depends on**: epic ids, from any story, that must be done first, or `nothing`.
   - **Open decisions**: `none`, or what must be decided first (the epic is not ready until then).

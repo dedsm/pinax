@@ -26,6 +26,7 @@ Ports (brain.py lines): 12918–13019 (re-smudge), 13071–13170 (the unlock loc
 Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unlock, re-smudge, --key-file, auto-unlock).
 
 - **Size**: M
+- **Risk**: high: it is the Encryption context: the git-crypt adapter, unlock and auto-unlock, holding the unlock lock every command waits on.
 - **Status**: open
 - **Depends on**: E21
 - **Open decisions**: none
@@ -62,6 +63,7 @@ Ports (brain.py lines): 12790–12807, 13020–13070 (key sample, recipient key)
 Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryption (lock, repoint, verify-key).
 
 - **Size**: M
+- **Risk**: high: it locks and re-points a store's encryption and parses gpg's keys, where a wrong step leaves a store unreadable or encrypting to the wrong key.
 - **Status**: open
 - **Depends on**: E22
 - **Open decisions**: none
@@ -93,6 +95,7 @@ Ports (brain.py lines): 3084–3106 (deep findings), 13249–13258 (deep).
 Brain tests to cover: test_slow_encryption (deep).
 
 - **Size**: S
+- **Risk**: high: it is the one check that says whether plaintext ever reached history, so a false clean hides a leak.
 - **Status**: open
 - **Depends on**: E22, E18
 - **Open decisions**: none
@@ -121,6 +124,7 @@ Brain tests to cover: test_fast_manual, test_fast_docs (manual part), test_fast_
 Also: docs: crates/pinax-lifecycle/templates/**
 
 - **Size**: M
+- **Risk**: high: init sets up a new store's encryption (git-crypt init, the gpg user, the filters) and its hooks, so a wrong setup leaves a store that commits plaintext.
 - **Status**: open
 - **Depends on**: E23, E21
 - **Open decisions**: none
@@ -159,6 +163,7 @@ Ports (brain.py lines): 12899–12917.
 Brain tests to cover: clone cases of test_slow_encryption and test_slow_hooks, test_slow_procedures.
 
 - **Size**: S
+- **Risk**: medium: clone brings a store to a new machine through E22's unlock and E24's setup, changing neither, but a wrong step leaves the clone locked or without hooks.
 - **Status**: open
 - **Depends on**: E24
 - **Open decisions**: none

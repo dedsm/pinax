@@ -25,6 +25,7 @@ Ports (brain.py lines): 13763–14156 (minus adoption).
 Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_slow_config / test_slow_gate_clock.
 
 - **Size**: M
+- **Risk**: high: sync rewrites a whole store and commits the result itself, putting it back on failure.
 - **Status**: open
 - **Depends on**: E24, E34, E30
 - **Open decisions**: none
@@ -66,6 +67,7 @@ Brain tests to cover: test_slow_sync (migration pattern), test_slow_activity (hi
 Also: fixtures: tests/fixtures/stores/brain-v22/**
 
 - **Size**: M
+- **Risk**: high: it rewrites .gitattributes, re-points the git-crypt filters of a person's real, encrypted brain store, and commits.
 - **Status**: open
 - **Depends on**: E35, E30
 - **Open decisions**: none
@@ -107,6 +109,7 @@ Ports (brain.py lines): brain.nix (462 lines), agent-harness/default.nix (brain 
 Brain tests to cover: brain.nix hookTests and notifyTests.
 
 - **Size**: M
+- **Risk**: high: it builds the patched git-crypt every store encrypts with, and runs hooks --install and encrypt --repoint on every switch.
 - **Status**: open
 - **Depends on**: E35, E29, E30
 - **Open decisions**: none

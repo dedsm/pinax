@@ -28,6 +28,7 @@ Ports (brain.py lines): 2445–2486 (field values), 2487–2724, 3109–3342 (wo
 Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tree cases), test_fast_config (check of config), check cases of test_slow_config.
 
 - **Size**: M
+- **Risk**: high: it opens the Gate context, its verdict and G1 (a locked or plain store fails), on which the commit gate AGENTS.md rule 8 protects is built.
 - **Status**: open
 - **Depends on**: E08
 - **Open decisions**: none
@@ -68,6 +69,7 @@ Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent
 Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_dates (milestones), test_fast_fields (ancestors and parent cycles).
 
 - **Size**: M
+- **Risk**: medium: it adds error findings to check's verdict, which the gate will run on every commit, touching the gate only to run the pages' state lint.
 - **Status**: open
 - **Depends on**: E09
 - **Open decisions**: none
@@ -101,6 +103,7 @@ Ports (brain.py lines): 3327–3335, and the stamp parts of 3345–3436.
 Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (line 33) and test_slow_encryption (line 661); the note's cases in a working-tree check.
 
 - **Size**: S
+- **Risk**: low: a note that never changes check's verdict, and a new verb that writes the one stamp file; the errors that read the stamp come with E16.
 - **Status**: open
 - **Depends on**: E09
 - **Open decisions**: none
@@ -123,6 +126,7 @@ Ports (brain.py lines): 3455–3633, 3634–3731.
 Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_slow_encryption (refusals).
 
 - **Size**: M
+- **Risk**: medium: it rewrites a generated region inside the store's own index.md, people.md and orgs.md, where a wrong marker match would overwrite a person's text.
 - **Status**: open
 - **Depends on**: E10
 - **Open decisions**: none
@@ -150,6 +154,7 @@ Ports (brain.py lines): 3771–3904.
 Brain tests to cover: q cases of test_fast_horizon, test_fast_dates, test_fast_series, test_slow_encryption.
 
 - **Size**: S
+- **Risk**: low: a new read-only command; the date arithmetic it adds keeps the date grammar and PINAX_NOW handling E01's tests pin.
 - **Status**: open
 - **Depends on**: E11
 - **Open decisions**: none

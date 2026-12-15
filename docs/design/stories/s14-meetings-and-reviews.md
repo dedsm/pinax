@@ -31,6 +31,7 @@ Ports (brain.py lines): 5213–5331, 6043–6133, neutral parts of 4946–5192, 
 Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series (mv --neutral, N2 commits).
 
 - **Size**: M
+- **Risk**: high: neutral ids and the N1 and N2 rules keep a person's name out of file paths, which git-crypt leaves in plaintext, so a wrong id or rename leaks it.
 - **Status**: open
 - **Depends on**: E25, E14, E11, E17
 - **Open decisions**: none
@@ -74,6 +75,7 @@ Brain tests to cover: test_fast_series (meet, meetings.md), test_slow_series (me
 Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
 
 - **Size**: M
+- **Risk**: medium: meet writes topics into meeting pages and adds three contracts, and its item and token change what day and health report.
 - **Status**: open
 - **Depends on**: E31, E27
 - **Open decisions**: none
@@ -113,6 +115,7 @@ Brain tests to cover: test_fast_reviews (evidence), test_fast_contracts (evidenc
 Also: fixtures: tests/fixtures/golden/evidence
 
 - **Size**: M
+- **Risk**: low: a new command and its contract, with check findings on evidence pages alone.
 - **Status**: open
 - **Depends on**: E32
 - **Open decisions**: none
@@ -143,6 +146,7 @@ Brain tests to cover: test_fast_reviews, test_fast_contracts (perf/reviews golde
 Also: fixtures: tests/fixtures/golden/{perf,reviews}
 
 - **Size**: M
+- **Risk**: low: a new command and its contracts, with a token and a day section that appear only for people with review cycles.
 - **Status**: open
 - **Depends on**: E33
 - **Open decisions**: none

@@ -23,6 +23,7 @@ Ports (brain.py lines): 4752–4894, 4946–5192 (minus neutral, N2, modules).
 Brain tests to cover: test_fast_fields (mv), test_fast_plan (mv), mv cases of test_slow_commit and test_slow_encryption.
 
 - **Size**: M
+- **Risk**: medium: it moves pages and rewrites links in other pages' bodies and ref fields across the store, outside verbatim spans.
 - **Status**: open
 - **Depends on**: E13
 - **Open decisions**: none

@@ -35,6 +35,7 @@ Ports (brain.py lines): 6600–6649, 5193–5212, 14829–14842 (a capture item'
 Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of test_fast_series, capture --item cases of test_slow_capture, the dstask-context case of test_slow_day (`show-open --`).
 
 - **Size**: M
+- **Risk**: low: it reads dstask without writing to it, prints retag lines for a person to run, and gives capture one more key.
 - **Status**: open
 - **Depends on**: E14, E15
 - **Open decisions**: none
@@ -72,6 +73,7 @@ Ports (brain.py lines): 7927–8003, 8155–8297, 8360–8383, 8419–8484, 8514
 Brain tests to cover: test_fast_day (sections, pick, limits, the text), test_fast_contracts (day schema), test_slow_day (workload parts), the source-state cases of test_fast_dstask that read the day.
 
 - **Size**: M
+- **Risk**: low: a new read-only command and its contract, writing no store file.
 - **Status**: open
 - **Depends on**: E25, E21, E20, E10, E51
 - **Open decisions**: none
@@ -113,6 +115,7 @@ Ports (brain.py lines): 6650–6672 (task dates), 8384–8418 (person tags, the 
 Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and waiting sections; People: a task matches a person or a series by tag; a task item), test_fast_day (a task's project page, sources and creation date).
 
 - **Size**: M
+- **Risk**: low: new sections in the day's read-only briefing, from a dstask read E25 already made.
 - **Status**: open
 - **Depends on**: E45, E25
 - **Open decisions**: none
@@ -142,6 +145,7 @@ Brain tests to cover: test_fast_day (store tokens), test_fast_contracts (day/hea
 Also: fixtures: tests/fixtures/golden/{day,day-minimal,day-plain,health}.json
 
 - **Size**: M
+- **Risk**: medium: health's tokens and exit status are what the session hooks and the notifier act on, and it fetches from the remote.
 - **Status**: open
 - **Depends on**: E45, E52
 - **Open decisions**: none
@@ -174,6 +178,7 @@ Ports (brain.py lines): 8922–9312.
 Brain tests to cover: review cases of test_fast_day, test_fast_activity, test_fast_horizon, test_fast_dates, test_slow_activity.
 
 - **Size**: M
+- **Risk**: low: a new read-only command.
 - **Status**: open
 - **Depends on**: E27
 - **Open decisions**: none
@@ -200,6 +205,7 @@ Ports (brain.py lines): 9712–9959.
 Brain tests to cover: test_fast_notify.
 
 - **Size**: M
+- **Risk**: low: a new command with its own ledger outside the store, which only E36's timer reads.
 - **Status**: open
 - **Depends on**: E27
 - **Open decisions**: none

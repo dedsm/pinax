@@ -34,6 +34,7 @@ Ports (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches),
 Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_gate_clock (refusal), test_slow_commit's VersionSkew (the note from the staged stamp, a newer store refused, the hook blocking a commit, a garbled or deleted stamp), test_fast_commit_msg's Skew, test_slow_config (staged config).
 
 - **Size**: M
+- **Risk**: high: the staged check is the commit gate itself (AGENTS.md rule 8), reading decrypted pages through textconv and failing closed.
 - **Status**: open
 - **Depends on**: E56, E10, E53
 - **Open decisions**: none
@@ -71,6 +72,7 @@ Ports (brain.py lines): 12069–12416, 3598–3633 (--staged).
 Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, test_slow_gate_clock (commit refusal), test_fast_clock (commit refusal), test_slow_commit's VersionSkew (commit refuses).
 
 - **Size**: M
+- **Risk**: high: it is the Commits context: the write set, staging, refusing plaintext for an encrypted path, and the fixed-clock refusal of every commit verb.
 - **Status**: open
 - **Depends on**: E16
 - **Open decisions**: none
@@ -111,6 +113,7 @@ Ports (brain.py lines): 2725–3106.
 Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_fast_gate (G7), gate cases of test_slow_encryption.
 
 - **Size**: M
+- **Risk**: high: the gate's encryption and push rules decide whether plaintext can reach a commit or leave by a push.
 - **Status**: open
 - **Depends on**: E17
 - **Open decisions**: none
@@ -143,6 +146,7 @@ Ports (brain.py lines): 12417–12731.
 Brain tests to cover: test_fast_hooks, test_slow_hooks.
 
 - **Size**: M
+- **Risk**: high: it installs the hooks that make the gate run on every commit and push, and pushes and rebases a person's store by itself.
 - **Status**: open
 - **Depends on**: E18, E20
 - **Open decisions**: none

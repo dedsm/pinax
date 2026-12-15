@@ -93,6 +93,7 @@ Brain tests to cover: test_fast_fields (link targets), links cases of test_fast_
 Also: fixtures: tests/fixtures/golden/**
 
 - **Size**: M
+- **Risk**: medium: it sets the contract machinery every later --json stands on (schemas, the Python-compatible formatter byte for byte, the goldens) and changes scripts/dev, with no logic of Gate, Encryption or Commits.
 - **Status**: open
 - **Depends on**: E41
 - **Open decisions**: none

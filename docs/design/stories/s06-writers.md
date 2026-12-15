@@ -26,6 +26,7 @@ Ports (brain.py lines): 3905–4467 (minus shape branches).
 Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), test_fast_dates (event prefix), test_fast_horizon (new goal), new cases in test_slow_encryption.
 
 - **Size**: M
+- **Risk**: low: a new writer that only creates pages, refusing a stem already taken, and changes no existing page.
 - **Status**: open
 - **Depends on**: E11
 - **Open decisions**: none
@@ -53,6 +54,7 @@ Ports (brain.py lines): 4468–4737.
 Brain tests to cover: test_fast_fields (set/unset/tag), test_fast_plan (set/unset/done), test_fast_horizon (set horizon), test_fast_store_flag (set via --store), test_slow_encryption (writer refusals).
 
 - **Size**: M
+- **Risk**: medium: it rewrites the frontmatter of pages a person keeps, in place, where a wrong coercion or a lost field corrupts the page.
 - **Status**: open
 - **Depends on**: E12
 - **Open decisions**: none
