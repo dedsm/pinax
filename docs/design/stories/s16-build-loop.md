@@ -289,9 +289,10 @@ A fix found while E58 and E60 were written and built: `scripts/dev story` keeps 
 that wraps (the stories wrap them by two spaces, the reader takes four), so every brief of an S16 epic, the one story
 that wraps its criteria, has carried them cut short; and it keeps only the first line of a Files list whose entry wraps by six spaces (it takes eight).
 The reviewers read the story itself, which limited the harm. Built by name before E58 (`/pinax:feat S16 E61`), whose
-criteria all wrap. Its black box is the story reader's own binary, run on a planted stories tree by an integration test
-in `xtask/tests/`, as `scripts/dev story` runs it: the story reader is tooling outside `pinax` and outside the loop's
-scripts, so neither the specification nor the loop's tests can drive it.
+criteria all wrap. Its black box is the story reader's own binary, run on a planted stories tree from `tests/tests/`
+through the harness, as the build's other tool, archcheck, is driven: `scripts/dev` builds it and names it to the
+tests (`PINAX_XTASK`), and the harness finds it. A first build stopped at red because the loop takes no test under
+`xtask/tests/`; the harness's seam needs no change to the loop.
 
 - A criterion or a field that wraps onto lines indented under it is read whole, joined by single spaces.
 - A Files entry that wraps onto lines indented deeper than its dash is one entry, its path still its code span.
@@ -299,15 +300,16 @@ scripts, so neither the specification nor the loop's tests can drive it.
   a criterion or a field is never joined to it.
 
 - **Size**: XS
-- **Risk**: medium: it changes how the story reader reads every story (`xtask/**`, no trigger in the table), so every brief and readiness answer, and no product code.
+- **Risk**: medium: it changes how the story reader reads every story (`xtask/**`, no trigger in the table) and the dev commands (`scripts/**`, a medium trigger), so every brief and readiness answer, and no product code.
 - **Status**: open
 - **Depends on**: nothing
 - **Open decisions**: none
-- **Done when**: `scripts/dev test xtask/tests/story.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/story.rs && scripts/dev check`
 - **Files**:
     - `xtask/src/main.rs` — continuation lines for criteria, fields and Files entries
-    - `xtask/tests/story.rs` — the reader run on planted stories: wrapped criteria, fields and Files entries, nested items
-    - `xtask/Cargo.toml` — a temporary directory for the planted tree, if the test needs a crate for it
+    - `tests/tests/story.rs` — the reader run on planted stories: wrapped criteria, fields and Files entries, nested items
+    - `tests/src/lib.rs` — the story reader's binary (`PINAX_XTASK`), found as archcheck's is
+    - `scripts/dev` — builds xtask with the binaries the black-box tests drive, and names it
 
 ### E58: Loop VI: loop changes judged on cost, time and quality, and each build's forecast
 
