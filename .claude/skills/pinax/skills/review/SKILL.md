@@ -1,6 +1,6 @@
 ---
 description: Review an epic's change with fresh read-only reviewers the loop's script briefs, and record their findings
-argument-hint: '--story=<story id or path> --epic=<epic id> [--kind=general|docs|security|tests|fix]'
+argument-hint: '--story=<story id or path> --epic=<epic id> [--kind=general|docs|security|tests|fix|architecture]'
 ---
 
 Reviews the change an epic's commits make ahead of `origin/main` (each with its `Epic: <id>` trailer), as
@@ -11,8 +11,12 @@ never reviews, retells or re-judges anything itself. The scripts are the build l
 (`.claude/skills/pinax/loop/loop.mjs`, run with `node`, as `origin/main` has them).
 
 Which reviewers: the general one always (correctness, each criterion's clauses mapped to an assertion, architecture,
-docs); the docs one when the change touches the docs; the security one at high risk, on the paths that raised it. A
-`tests` reviewer reads a tests commit before the build, and a `fix` reviewer the fixes since the last review.
+docs); the docs one when the change touches the docs; the security one at high risk, on the paths that raised it; the
+architecture one (Opus) when the change, an epic's or the specs', touches the declaration or its check
+(`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`): AGENTS.md rules 1 to 5, the declaration against the
+code, the generated files and a decision record in the same change. A `tests` reviewer reads a tests commit before the
+build, and a `fix` reviewer the fixes since the last review. A review stands through a rebase that leaves the change as
+it was (the same patch-id).
 
 ## Current state
 

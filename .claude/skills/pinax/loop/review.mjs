@@ -15,6 +15,7 @@ import {
   head,
   now,
   options,
+  patchOf,
   readJson,
   readLines,
   recordsOf,
@@ -35,7 +36,7 @@ const settle = (record) => {
 
 const brief = (root, cfg, epic, rest) => {
   const [kind] = rest
-  if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec>')
+  if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec|architecture>')
   const made = reviewBrief(root, cfg, epic, kind)
   const rel = path.relative(root, made.file)
   return {
@@ -85,9 +86,11 @@ const record = (root, cfg, epic, rest, opts) => {
   }))
   const file = path.join(dir, `review-${tip}.json`)
   const existing = records.find((r) => r.head === tip)
+  // Its base and the change's patch-id from there: a rebase that leaves the change as it was keeps the review (P11).
+  const from = base(root, cfg)
   const out = existing
     ? { ...existing }
-    : { head: tip, base: base(root, cfg), at: now(), reviews: [], settled: false }
+    : { head: tip, base: from, patch: patchOf(root, from, tip), at: now(), reviews: [], settled: false }
   delete out.file
   out.reviews = [
     ...(out.reviews || []).filter((v) => v.agent !== agent.id),

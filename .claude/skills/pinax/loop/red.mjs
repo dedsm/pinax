@@ -3,7 +3,7 @@
 // an assertion and none errors (a collection or setup error is not red); one already passing is listed, never
 // refused. A run that fails while its report shows no failure or error is the loop's fault (exit 3), never a verdict.
 // A check's fixture case is red when the check's fixtures fail. The record names the commit and its tree, so anyone
-// can run the proof again from the history, and a tests commit reworded keeps it. Before any test runs, the fast checks
+// can run the proof again from the history, and a tests commit reworded, or rebased as it was, keeps it. Before any test runs, the fast checks
 // the config names (precheck.red: the commit messages, the lint) run on the tests commit: what they refuse is named,
 // no test runs, and it is not red, so a message is fixed before red proves the commit it would rewrite. An epic that reshapes the tests alone (lib.mjs testsOnly) has no red: it is refused.
 //
@@ -23,6 +23,7 @@ import {
   head,
   launch,
   now,
+  patchOf,
   precheck,
   readJson,
   recordsOf,
@@ -216,6 +217,9 @@ export const red = async () => {
   const record = {
     commit: testsCommit.sha,
     tree: testsCommit.tree || null,
+    // Its base and its patch-id from there: a rebase that leaves the tests as they were keeps this proof (P11).
+    base: from,
+    patch: patchOf(root, from, testsCommit.sha),
     epic,
     ok,
     why,

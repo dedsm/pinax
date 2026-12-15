@@ -77,10 +77,13 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    change nothing, the full check (`scripts/dev check`) runs once, each command of the done check runs, the size is
    measured (one number: the lines of code and of tests together, the loop's own included; no line count refuses or
    flags an epic, whose size is what it risks and holds), the epic must be marked done in its story, and every test
-   file changed since the red commit is listed.
+   path changed since the red commit is listed, a fixture and the harness named as such.
    Failed: it names what failed; fix, commit, gate again. Never run the full check another way to stand in for it.
+   When `origin/main` moves under the build, rebase onto it and run `next`: a rebase that leaves the change as it was
+   (the same patch-id) keeps its red proof and its reviews, and asks only for the gate again on the new head.
 6. **Review**: for each reviewer `next` names (general always; docs when the change touches the docs; security at high
-   risk), `node .claude/skills/pinax/loop/loop.mjs review brief <kind>` writes the reviewer's brief from the epic, the
+   risk; architecture, on Opus, when the change touches the declaration or its check: `architecture.toml`,
+   `tools/archcheck/**`, a `clippy.toml`), `node .claude/skills/pinax/loop/loop.mjs review brief <kind>` writes the reviewer's brief from the epic, the
    criteria, the facts and the diff, never from your notes. Start a fresh reviewer with the Agent tool, as
    `subagent_type: pinax-reader` (it reads and changes nothing), on the model the brief names, its description
    `review: <kind>`, its prompt only `Read <the brief's absolute path> and do what it says.`; start the reviewers
@@ -97,10 +100,12 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
 9. **Push**: `node .claude/skills/pinax/loop/loop.mjs push`: HEAD to `origin/main`, only with its ready record, never
    forced.
 10. **CI**: `node .claude/skills/pinax/loop/loop.mjs ci`, in the foreground with the Bash tool's timeout at 300000:
-    it follows every run GitHub made for HEAD and returns within 240 s, so no wait outlives a 5-minute cache. A run
-    still going is reported as still running and `next` names `ci` again: run it again, until it says passed or
-    failed. A red run stops the build: `next` says `stop`; it is fixed in a commit of its own before the next epic.
-    Once the epic has landed and the base moved past it, `next` says so and points at `scripts/dev story next`.
+    it follows every run GitHub made for HEAD and returns within 240 s, so no wait outlives a 5-minute cache, and shows
+    each run's jobs, queued, running or done. A run still going is reported as still running and `next` names `ci`
+    again: run it again, until it says passed or failed. A job that never ran for want of a runner is no failure: `ci`
+    reruns its run once and the verdict stays open, and `next` names `ci` again. A red run stops the build: `next` says
+    `stop`; it is fixed in a commit of its own before the next epic. Once the epic has landed and the base moved past
+    it, `next` says so and points at `scripts/dev story next`; a change pushed by hand gets its CI and its report too.
 11. **Report**: `node .claude/skills/pinax/loop/loop.mjs report --status landed` (or `--status stopped` when the build
     stops anywhere: a report is written however the run ends). It reads this session's own records and its
     reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults. Then

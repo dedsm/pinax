@@ -166,7 +166,7 @@ before E54, so E54's change to the declaration is the first the architecture rev
 - An architecture reviewer kind, due on any change to the declaration or its check, an epic's or the specs' (P14).
 
 - **Size**: M
-- **Status**: open
+- **Status**: done
 - **Depends on**: E50
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

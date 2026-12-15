@@ -11,14 +11,15 @@
 //   next                         the one next step, from the branch's state
 //   red                          the tests commit, proven failing on an assertion
 //   gate                         the formatter, the full check, the done check's commands, the size: a record per commit
-//   review brief <kind>          a reviewer's brief, written by the script (general, docs, security, tests, fix;
-//                                spec for a change to the specs alone)
+//   review brief <kind>          a reviewer's brief, written by the script (general, docs, security, tests, fix,
+//                                architecture; spec for a change to the specs alone)
 //   review record <kind> <agent> the reviewer's findings, read from its own transcript
 //   review answer <id> --fixed <commit> | --reject <why>
 //   ready                        the gate's record for HEAD and a settled review, or why not: push asks it
 //   push                         HEAD to the base's branch, only with HEAD's ready record (never forced)
-//   ci                           the CI runs of the pushed head, followed for 240 s at most: passed, failed or
-//                                still running (then next names ci again)
+//   ci                           the CI runs of the pushed head and their jobs, followed for 240 s at most: passed,
+//                                failed, or open (still running, or rerun once for want of a runner: next names ci
+//                                again)
 //   report [--status <s>]        the run's report from Claude Code's records, and its one line
 //   tally | health               the loop's health over every worktree's reports; health says when the retro is due
 //   retro record <agent>         the retro's proposals, read from its proposer's transcript, into the project's list

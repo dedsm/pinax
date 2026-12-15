@@ -13,24 +13,28 @@ import {
   currentEpic,
   domains,
   estimateOf,
+  fetchBase,
   files,
   git,
   head,
   higher,
   isSpec,
   landed,
-  landedPush,
+  landedAs,
+  landing,
   launch,
   lineCount,
   loopInfo,
   matches,
   now,
   options,
+  patchOf,
   readJson,
   recordsOf,
   refuse,
   riskNow,
   riskOf,
+  sameChange,
   specChange,
   testsCommitOf,
   testsOnly,
@@ -212,10 +216,17 @@ const glossaryGap = (table, listed) => {
   )
 }
 
-// The reviewers a risk calls for, each with its model: the general one and the docs part at every risk, and at high
-// risk one on the triggered paths (security) and one on the tests before the build.
-const reviewersFor = (cfg, level) => {
-  const kinds = ['general', 'docs', ...(level === 'high' ? ['security', 'tests'] : [])]
+// The reviewers the paths call whatever the risk: each risk row that names a reviewer (the architecture reviewer, on
+// the declaration and its check, P14) when a path matches it. Matched on the paths alone, a docs page among them (the
+// declaration is one), where the risk leaves the docs out.
+export const calledBy = (cfg, paths) => [
+  ...new Set((cfg.risk || []).filter((row) => row.reviewer && paths.some((p) => matches(row.paths, p))).map((row) => row.reviewer)),
+]
+
+// The reviewers a risk calls for, each with its model: the general one and the docs part at every risk, at high risk
+// one on the triggered paths (security) and one on the tests before the build, and those the paths call.
+const reviewersFor = (cfg, level, paths) => {
+  const kinds = ['general', 'docs', ...(level === 'high' ? ['security', 'tests'] : []), ...calledBy(cfg, paths)]
   return kinds.map((kind) => ({ kind, model: cfg.models.reviewers[kind] }))
 }
 
@@ -298,7 +309,7 @@ export const brief = async (args) => {
     risk: { level, touches: fromTouches.level, diff: fromDiff.level, spec, triggers },
     models: {
       builder: builderFor(cfg, level, epic, past, saved),
-      reviewers: reviewersFor(cfg, level),
+      reviewers: reviewersFor(cfg, level, [...new Set([...(listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f)))), ...changed.map((f) => f.path)])]),
     },
     loop: loopInfo(),
     at: now(),
@@ -346,26 +357,58 @@ const touchesDocs = (cfg, paths) => paths.some((p) => matches(cfg.docsPaths || [
 
 const go = (step, why, run = null) => ({ step, why, run: run || (step === 'stop' ? null : `${ENTRY} ${step === 'review-fix' || step === 'review-tests' ? `review brief ${step.slice(7)}` : step}`) })
 
+// Whether CI's record leaves the verdict open: a run still going, or one rerun for want of a runner; why, or null.
+const ciOpen = (ci) => (ci.ok === null || (ci.running && ci.ok !== false) ? ci.open || 'still running' : null)
+
 // The last steps, an epic's and a spec change's alike: the ready record, the push to the base's branch (Pinax has no
 // pull requests: HEAD goes to main, and only with its ready record), CI on the pushed HEAD, the report. Whether HEAD
-// landed is asked of the base, fetched first, and CI of its runs, never of anyone's word.
+// landed is asked of the base, fetched first, and CI of its runs, never of anyone's word. A change pushed by hand, as
+// it is or as the same patches, has landed all the same: its CI and its report are still asked for (P11).
 const outgoing = (root, cfg, dir, epic, tip) => {
   const report = readJson(path.join(dir, 'report.json'))
   if (report && report.status === 'landed' && report.head === tip) return go('done', `${epic} landed`, `${ENTRY} health`)
-  if (!fs.existsSync(path.join(dir, `ready-${tip}.json`))) return go('push', 'the change is gated and reviewed: run ready, then push', `${ENTRY} ready`)
   const pushed = readJson(path.join(dir, 'push.json'))
-  if (!pushed || pushed.head !== tip || !landed(root, cfg, tip)) return go('push', 'ready: push HEAD', `${ENTRY} push`)
+  let at = null
+  if (pushed?.head === tip) at = landed(root, cfg, tip) ? tip : null
+  else {
+    fetchBase(root, cfg)
+    at = landedAs(root, cfg, tip)
+  }
+  if (!at) {
+    if (!fs.existsSync(path.join(dir, `ready-${tip}.json`))) return go('push', 'the change is gated and reviewed: run ready, then push', `${ENTRY} ready`)
+    return go('push', 'ready: push HEAD', `${ENTRY} push`)
+  }
   const ci = readJson(path.join(dir, 'ci.json'))
-  if (cfg.ci && (!ci || ci.head !== tip)) return go('ci', `pushed: follow its CI runs (ci returns within ${cfg.ci.timeout || 240} s; run it again while they go on)`, `${ENTRY} ci`)
-  if (cfg.ci && ci.running && ci.ok !== false) return go('ci', `CI is still running at ${tip.slice(0, 12)}: run ci again`, `${ENTRY} ci`)
-  if (cfg.ci && !ci.ok) return go('stop', `CI failed at ${tip.slice(0, 12)}: ${(ci.why || []).join('; ')}: fix it in a commit of its own before the next epic`)
+  const where = at.slice(0, 12)
+  if (cfg.ci && (!ci || ci.head !== at)) return go('ci', `pushed: follow its CI runs (ci returns within ${cfg.ci.timeout || 240} s; run it again while they go on)`, `${ENTRY} ci`)
+  if (cfg.ci && ciOpen(ci)) return go('ci', `CI at ${where}: ${ciOpen(ci)}`, `${ENTRY} ci`)
+  if (cfg.ci && !ci.ok) return go('stop', `CI failed at ${where}: ${(ci.why || []).join('; ')}: fix it in a commit of its own before the next epic`)
   return go('report', `${epic} landed: write the run's report`, `${ENTRY} report --status landed`)
 }
 
-// A change to the specs alone: the gate, one spec reviewer, every finding answered, then out as a build goes.
+// A change none of whose commits are left since the base: landed, by the loop's push or by hand (lib.mjs landing), or
+// null. Its CI and its report are still asked for, at the head that landed, and a red run still stops the next epic;
+// then the next one is the story reader's.
+const landedState = (root, cfg, dir, epic) => {
+  const pushed = landing(root, cfg, epic)
+  if (!pushed) return null
+  const at = pushed.head.slice(0, 12)
+  const ci = readJson(path.join(dir, 'ci.json'))
+  if (cfg.ci && (!ci || ci.head !== pushed.head)) {
+    return go('ci', `${epic} landed at ${at}, its CI not yet seen to its end: run ci (it follows the pushed head)`, `${ENTRY} ci`)
+  }
+  if (cfg.ci && ciOpen(ci)) return go('ci', `${epic} landed at ${at}; CI: ${ciOpen(ci)}`, `${ENTRY} ci`)
+  if (cfg.ci && !ci.ok) return go('stop', `CI failed at ${at}: ${(ci.why || []).join('; ')}: fix it in a commit of its own before the next epic`)
+  const report = readJson(path.join(dir, 'report.json'))
+  if (!report || report.status !== 'landed') return go('report', `${epic} landed at ${at}: write the run's report`, `${ENTRY} report --status landed`)
+  return go('done', `${epic} landed at ${at}: build the next ready epic`, `${cfg.launcher} story next`)
+}
+
+// A change to the specs alone: the gate, one spec reviewer (and the architecture reviewer when it touches the
+// declaration), every finding answered, then out as a build goes.
 const specState = (root, cfg, epic) => {
   const spec = specChange(root, cfg)
-  if (!spec || spec.id !== epic) return go('stop', `the branch is no longer the change to the specs ${epic}`)
+  if (!spec || spec.id !== epic) return landedState(root, cfg, recordsOf(root, cfg, epic), epic) || go('stop', `the branch is no longer the change to the specs ${epic}`)
   if (spec.others.length) return go('stop', `${epic} touches more than the specs: ${spec.others.join(', ')}`)
   const dir = recordsOf(root, cfg, epic)
   const tip = head(root)
@@ -376,12 +419,14 @@ const specState = (root, cfg, epic) => {
   const all = findingsOf(records)
   const stopped = all.filter((f) => f.answer?.stopped).map((f) => f.id)
   if (stopped.length) return go('stop', `a rejected critical or high finding (${stopped.join(', ')}) waits for David`)
-  if (!records.length) return go('review', 'no review yet by spec', `${ENTRY} review brief spec`)
+  const done = new Set(records.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
+  const missing = ['spec', ...calledBy(cfg, spec.paths)].filter((k) => !done.has(k))
+  if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
   const latest = records[records.length - 1]
   const severeFixed = (latest.reviews || []).some((v) => (v.findings || []).some((f) => SEVERE.has(f.severity) && f.answer?.fixed))
-  if (latest.head !== tip && severeFixed) return go('review', 'a critical or high finding was fixed: a spec reviewer reads the change again', `${ENTRY} review brief spec`)
+  if (!sameChange(root, base(root, cfg), latest, tip) && severeFixed) return go('review', 'a critical or high finding was fixed: a spec reviewer reads the change again', `${ENTRY} review brief spec`)
   return outgoing(root, cfg, dir, epic, tip)
 }
 
@@ -395,23 +440,13 @@ export const state = (root, cfg, epic) => {
   const mine = commits(root, from).filter((c) => c.epic === epic)
   const tip = head(root)
   if (!mine.length) {
-    // Its push is in the base and the base has moved past it: the epic landed. Its CI and its report are still asked
-    // for, at the pushed head, and a red run still stops the next epic; then the next one is the story reader's.
-    const pushed = landedPush(root, cfg, epic)
-    if (pushed) {
-      const at = pushed.head.slice(0, 12)
-      const ci = readJson(path.join(dir, 'ci.json'))
-      if (cfg.ci && (!ci || ci.head !== pushed.head || (ci.running && ci.ok !== false))) {
-        return go('ci', `${epic} landed at ${at}, its CI not yet seen to its end: run ci (it follows the pushed head)`, `${ENTRY} ci`)
-      }
-      if (cfg.ci && !ci.ok) return go('stop', `CI failed at ${at}: ${(ci.why || []).join('; ')}: fix it in a commit of its own before the next epic`)
-      const report = readJson(path.join(dir, 'report.json'))
-      if (!report || report.status !== 'landed') return go('report', `${epic} landed at ${at}: write the run's report`, `${ENTRY} report --status landed`)
-      return go('done', `${epic} landed at ${at}: build the next ready epic`, `${cfg.launcher} story next`)
-    }
-    return go('tests', `no commit of ${epic} yet: commit its tests alone, with the Epic: trailer`, 'git commit')
+    // Its push is in the base and the base has moved past it, or it was pushed by hand: the epic landed.
+    return landedState(root, cfg, dir, epic) || go('tests', `no commit of ${epic} yet: commit its tests alone, with the Epic: trailer`, 'git commit')
   }
-  const testsCommit = testsCommitOf(cfg, mine, dir)
+  // A red proof and a review stand for the change they were made of, through a rebase that leaves it as it was (P11).
+  const patch = (sha) => patchOf(root, from, sha)
+  const same = (r, sha) => sameChange(root, from, r, sha)
+  const testsCommit = testsCommitOf(cfg, mine, dir, patch)
   const testPaths = new RegExp(cfg.testPaths)
   const strays = testsCommit.files.filter((f) => !testPaths.test(f.path)).map((f) => f.path)
   if (strays.length) return go('stop', `the first commit of ${epic}, ${testsCommit.sha.slice(0, 12)}, holds more than tests: ${strays.join(', ')}`)
@@ -427,14 +462,14 @@ export const state = (root, cfg, epic) => {
   const level = riskNow(root, cfg, said, mine).level
   const records = reviewRecords(root, cfg, epic)
   const kinds = (rs) => new Set(rs.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
-  if (level === 'high' && !only && !kinds(records.filter((r) => r.head === testsCommit.sha)).has('tests')) {
+  if (level === 'high' && !only && !kinds(records.filter((r) => same(r, testsCommit.sha))).has('tests')) {
     return go('review-tests', 'at high risk a reviewer reads the tests commit before the build')
   }
   if (mine.length === testsCommit.count) return go('build', 'the tests are red: build the code, and commit it with the Epic: trailer', 'git commit')
   const gated = readJson(path.join(dir, `gate-${tip}.json`))
   if (!gated) return go('gate', `no gate record for HEAD ${tip.slice(0, 12)}`)
   if (!gated.ok) return go('build', `the gate failed at HEAD: ${(gated.why || []).join('; ')}`, 'git commit')
-  const after = records.filter((r) => r.head !== testsCommit.sha)
+  const after = records.filter((r) => !same(r, testsCommit.sha))
   // Every finding waits for its answer, the tests reviewer's too.
   const all = findingsOf(records)
   if (all.some((f) => f.answer?.stopped)) {
@@ -442,14 +477,14 @@ export const state = (root, cfg, epic) => {
     return go('stop', `a ${ids.length > 1 ? 'rejected critical or high findings' : 'rejected critical or high finding'} (${ids.join(', ')}) waits for David`)
   }
   const changed = mine.flatMap((c) => c.files.map((f) => f.path))
-  const due = ['general', ...(touchesDocs(cfg, changed) ? ['docs'] : []), ...(level === 'high' ? ['security'] : [])]
+  const due = ['general', ...(touchesDocs(cfg, changed) ? ['docs'] : []), ...(level === 'high' ? ['security'] : []), ...calledBy(cfg, changed)]
   const missing = due.filter((k) => !kinds(after).has(k))
   if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
   const latest = after[after.length - 1]
   const severeFixed = (latest.reviews || []).some((v) => (v.findings || []).some((f) => SEVERE.has(f.severity) && f.answer?.fixed))
-  if (latest.head !== tip && (level === 'high' || severeFixed)) {
+  if (!same(latest, tip) && (level === 'high' || severeFixed)) {
     return go('review-fix', level === 'high' ? 'at high risk a reviewer reads the fixes' : 'a critical or high finding was fixed: a reviewer reads the fix')
   }
   return outgoing(root, cfg, dir, epic, tip)
@@ -468,13 +503,15 @@ export const next = async (args) => {
 // builder: the agent is told to read it and nothing else of the builder's.
 const FOCUS = {
   general:
-    'Correctness, acceptance, architecture and docs. Read the changed tests first: every test file changed since the red commit is listed below, and a test changed after it needs a reason in its commit. Then map each clause of each criterion below (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change, ready-made tools before our own code. Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
+    'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit. Then map each clause of each criterion below (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change, ready-made tools before our own code. Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
   docs: 'Docs alone: every behaviour, command or file the change adds or alters is described where the docs keep it (AGENTS.md, the glossary for the published language, the store manual), every link resolves, and nothing documented is now false. Do not judge the code.',
   security:
     'Security, on the triggered paths below alone, by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
   tests:
     'The tests commit alone, before any code is written: does each test observe the seam the criterion names, and would each criterion below be proven once these tests pass? Map each clause to a test, or mark it unproven.',
   fix: 'The fixes alone: the diff since the last review, against the findings and the answers listed below. Is each fixed finding fixed, without breaking anything else?',
+  architecture:
+    'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml) or its check (tools/archcheck, the generated clippy.toml files). Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
   spec: 'The specs alone: the stories and docs this change touches, judged by the story format (docs/design/stories/index.md) and AGENTS.md. Each story, epic and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each epic is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the story format\'s "Slicing": each epic a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no epic of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own epics, whose black box is the loop\'s scripts, are the one exception). Each docs page it changes is true of the code as it stands, and its links resolve. The change holds no code: do not judge any.',
 }
 
@@ -506,11 +543,13 @@ const writeBrief = (cfg, dir, kind, of, range, lines) => {
   return { file, model: cfg.models.reviewers[kind], range }
 }
 
-// The spec reviewer's brief: the change's commits and paths, its gate, the findings so far.
+// The brief of a reviewer of a change to the specs alone: the spec reviewer, or one its paths call (the architecture
+// reviewer, on the declaration): the change's commits and paths, its gate, the findings so far.
 const specBrief = (root, cfg, epic, kind) => {
-  if (kind !== 'spec') refuse(`${epic} is a change to the specs alone: its one reviewer is spec, not ${kind}`)
   const spec = specChange(root, cfg)
   if (!spec || spec.id !== epic || spec.others.length) refuse(`the branch is not the change to the specs ${epic}`)
+  const kinds = ['spec', ...calledBy(cfg, spec.paths)]
+  if (!kinds.includes(kind)) refuse(`${epic} is a change to the specs alone: its reviewers are ${kinds.join(', ')}, not ${kind}`)
   const dir = recordsOf(root, cfg, epic)
   const from = base(root, cfg)
   const tip = head(root)
@@ -518,13 +557,13 @@ const specBrief = (root, cfg, epic, kind) => {
   const gate = readJson(path.join(dir, `gate-${tip}.json`))
   const findings = findingsOf(reviewRecords(root, cfg, epic))
   const lines = [
-    `# Review of ${epic}: a change to the specs alone (spec)`,
+    `# Review of ${epic}: a change to the specs alone (${kind})`,
     '',
     `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file. Run git and read the specs as you need: \`git diff ${range}\`, \`git log ${range}\`, \`git show <commit>\`.`,
     '',
     `## Your focus`,
     '',
-    FOCUS.spec,
+    FOCUS[kind],
     '',
     `## The facts`,
     '',
@@ -549,13 +588,15 @@ export const reviewBrief = (root, cfg, epic, kind) => {
   const mine = commits(root, from).filter((c) => c.epic === epic)
   if (!mine.length) refuse(`no commit of ${epic} to review`)
   const tip = head(root)
-  const proven = testsCommitOf(cfg, mine, dir)
+  const proven = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
   const testsCommit = proven.sha
   const risk = riskNow(root, cfg, said, mine)
   const records = reviewRecords(root, cfg, epic)
-  const last = records.filter((r) => r.head !== testsCommit).pop()
+  const last = records.filter((r) => !sameChange(root, from, r, testsCommit)).pop()
+  // The fixes since the last review, read from its head while HEAD still holds it; after a rebase, the whole change.
+  const since = last && git(['merge-base', '--is-ancestor', last.head, tip], { cwd: root, allow: true }) !== null
   const range =
-    kind === 'tests' ? `${from}..${testsCommit}` : kind === 'fix' && last ? `${last.head}..${tip}` : `${from}..${tip}`
+    kind === 'tests' ? `${from}..${testsCommit}` : kind === 'fix' && since ? `${last.head}..${tip}` : `${from}..${tip}`
   const only = testsOnly(cfg, mine, said.story_path)
   const red = only ? null : proven.red
   const gate = readJson(path.join(dir, `gate-${tip}.json`))
@@ -590,7 +631,7 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     '',
     `- The commits: ${mine.map((c) => `${c.sha.slice(0, 12)} ${c.subject}`).join('; ')}. The tests commit is ${testsCommit.slice(0, 12)}.`,
     `- Red: ${only ? 'none: the epic changes the tests alone, its story aside, so no test should fail' : red ? `${red.ok ? 'red' : 'not red'} at ${testsCommit.slice(0, 12)}: failed on an assertion ${red.failed.filter((f) => f.assertion).map((f) => f.test).join(', ') || 'none'}; already passing ${red.passed.length}` : 'not run'}.`,
-    `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test files changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
+    `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test paths changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(said.domains || []).map((d) => `- Domain ${d.name}: ${d.paths.join(', ')}; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}.`),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),

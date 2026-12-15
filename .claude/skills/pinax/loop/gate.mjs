@@ -2,7 +2,7 @@
 // changes nothing, the fast checks the config names pass (precheck.gate: the commit messages, the lint, the types; when
 // one fails, what it found is named and nothing slower runs), the full check passes, each failed check named with what
 // it found, read from its own report, and what it spent recorded (its CPU seconds and wall time, with the machine's
-// load), each command of the done check exits 0 (the full check run once), the size is measured, the epic is marked done in its story, and every test file changed since the red commit is listed. A
+// load), each command of the done check exits 0 (the full check run once), the size is measured, the epic is marked done in its story, and every test path changed since the red commit is listed, fixtures and the harness named as such. A
 // record per commit, which `ready` reads with the review records: `push` sends only a HEAD whose ready record names
 // its gate record and a settled review, and `ci` watches what CI makes of it.
 import fs from 'node:fs'
@@ -15,16 +15,19 @@ import {
   currentEpic,
   dirty,
   fault,
+  fetchBase,
   git,
   head,
   isSpec,
-  landedPush,
+  landedAs,
+  landing,
   launch,
   loopInfo,
   machine,
   measure,
   junitFailures,
   now,
+  patchOf,
   precheck,
   readJson,
   testsCommitOf,
@@ -90,19 +93,25 @@ export const gate = async () => {
   // An epic that reshapes the tests alone has no red: the full suite passing here is its proof.
   const only = !spec && testsOnly(cfg, mine, said.story_path)
   const size = measure(root, cfg, from, said.epic.size, { testsOnly: only })
-  const testsCommit = testsCommitOf(cfg, mine, dir)
+  const testsCommit = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
   const red = testsCommit && !only ? testsCommit.red : null
   if (!spec && !only && (!red || !red.ok)) why.push('the tests commit is not proven red')
+  // Every test path changed since red, a fixture and the harness among them and named as such (P13): each can weaken
+  // a test red proved. A test deleted since red is listed too, marked: the proof red made no longer stands behind it.
   const testPaths = new RegExp(cfg.testPaths)
+  const marks = Object.entries(cfg.testsChanged || {}).map(([mark, re]) => [mark, new RegExp(re)])
+  const named = (f) => {
+    const said = [...marks.filter(([, re]) => re.test(f.path)).map(([mark]) => mark), ...(f.status === 'D' ? ['deleted'] : [])]
+    return said.length ? `${f.path} (${said.join(', ')})` : f.path
+  }
   const tests_changed = testsCommit
     ? [
         ...new Set(
           mine
             .slice(only ? testsCommit.count : testsCommit.index + 1)
             .flatMap((c) => c.files)
-            // A test deleted since red is listed too, marked: the proof red made no longer stands behind it.
-            .filter((f) => testPaths.test(f.path) && new RegExp(cfg.red.tests).test(f.path))
-            .map((f) => (f.status === 'D' ? `${f.path} (deleted)` : f.path)),
+            .filter((f) => testPaths.test(f.path))
+            .map(named),
         ),
       ].sort()
     : []
@@ -133,7 +142,7 @@ export const gate = async () => {
     ...why.map((w) => `  - ${w}`),
     ...(only ? ['  the epic changes the tests alone: no red, its test lines measured as its code'] : []),
     `  size: ${size.lines} lines, code and tests together (${size.deleted} deleted)`,
-    `  test files changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
+    `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
     ...(suite ? [`  the full check: ${suite.wall_seconds} s wall, ${suite.cpu_seconds} CPU s on ${suite.cpus} CPUs, load ${suite.load.start} at its start and ${suite.load.end} at its end`] : []),
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
@@ -224,8 +233,12 @@ export const push = async () => {
 
 // CI on the pushed HEAD, from GitHub's own records through gh: every run made for the commit, followed for the
 // config's ci.timeout seconds at most (240: no builder's wait outlives a 5-minute cache, S16's AC7), and passed only
-// when each concluded success. A run still going then is reported as still running, and `next` names ci again. A red
-// run stops the next epic until a commit of its own fixes it.
+// when each concluded success. A run still going then is reported as still running, and `next` names ci again. Each
+// run's jobs are read and shown, queued, running or done (P12); a job cancelled before any step ran had no runner
+// (GitHub's "not acquired by Runner": capacity, never the change), so its run is rerun once (`gh run rerun --failed`)
+// and the verdict stays open, never "CI failed". A red run stops the next epic until a commit of its own fixes it.
+// The head followed is HEAD as `push` sent it, or the change's commit in the base once it landed, pushed by the loop
+// or by hand (lib.mjs landing).
 export const ci = async () => {
   const root = top()
   const cfg = config()
@@ -234,16 +247,27 @@ export const ci = async () => {
   const dir = recordsOf(root, cfg, epic)
   const at = head(root)
   const pushed = readJson(path.join(dir, 'push.json'))
-  // HEAD as pushed; or, once the base has moved past an epic that landed (none of its commits left since the base),
-  // the head it pushed: a landed epic's CI is followed all the same.
-  const past = pushed && pushed.head !== at && !commits(root, base(root, cfg)).some((c) => c.epic === epic) && landedPush(root, cfg, epic)
-  if (!pushed || (pushed.head !== at && !past)) refuse(`HEAD ${at.slice(0, 12)} is not pushed: run push`)
-  const tip = pushed.head
+  const tip = (() => {
+    if (pushed?.head === at) return at
+    const from = base(root, cfg)
+    const here = isSpec(epic) ? specChange(root, cfg)?.id === epic : commits(root, from).some((c) => c.epic === epic)
+    // The change is still on the branch: in the base only if pushed by hand, as it is or as the same patches.
+    if (here) {
+      fetchBase(root, cfg)
+      return landedAs(root, cfg, at)
+    }
+    // None of it left since the base: the epic landed, its CI followed at the head that landed.
+    return landing(root, cfg, epic)?.head || null
+  })()
+  if (!tip) refuse(`HEAD ${at.slice(0, 12)} is not pushed: run push`)
+  const before = readJson(path.join(dir, 'ci.json'))
+  const reran = before?.head === tip ? [...(before.reran || [])] : []
   const started = Date.now()
   const bound = cfg.ci.timeout || 240
   const deadline = started + bound * 1000
   const poll = cfg.ci.poll || 15
-  // The most one `gh run list` may take: the waits leave it room, so the step returns within its bound, gh included.
+  // The most one gh call may take: the waits leave room for the last look and the jobs, so the step returns within
+  // its bound, gh included.
   const call = 30
   const gh = (args, timeout) => {
     const done = run(['gh', ...args], { cwd: root, timeout })
@@ -255,10 +279,20 @@ export const ci = async () => {
     if (done.status !== 0) fault(`gh run list failed: ${done.stderr.trim()}`)
     return JSON.parse(done.stdout || '[]')
   }
-  // Waits a poll's length, never so long that the look after it could pass the bound: whether there is time to look
+  // A run's jobs, each with its steps; null when gh cannot give them (the run is then judged by its own conclusion).
+  const jobsOf = (id) => {
+    const done = gh(['run', 'view', String(id), '--json', 'jobs'], call * 1000)
+    if (done.status !== 0) return null
+    try {
+      return JSON.parse(done.stdout || '{}').jobs || []
+    } catch {
+      return null
+    }
+  }
+  // Waits a poll's length, never so long that the looks after it could pass the bound: whether there is time to look
   // again.
   const wait = (until) => {
-    const left = (Math.min(until, deadline - call * 1000) - Date.now()) / 1000
+    const left = (Math.min(until, deadline - 2 * call * 1000) - Date.now()) / 1000
     if (left <= 0) return false
     run(['sleep', String(Math.min(poll, left))])
     return true
@@ -268,16 +302,54 @@ export const ci = async () => {
   while (runs.length < (cfg.ci.runs || 1) && Date.now() < appear && wait(appear)) runs = list()
   if (!runs.length) fault(`no CI run appeared for ${tip.slice(0, 12)} within ${Math.round((Date.now() - started) / 1000)} s`)
   while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = list()
+  for (const r of runs) {
+    const jobs = jobsOf(r.databaseId)
+    r.jobs = (jobs || []).map((j) => ({ name: j.name, status: j.status, conclusion: j.conclusion || null, state: jobState(j) }))
+    // A run that ended badly only because a job never got a runner: no verdict on the change.
+    const bad = (jobs || []).filter((j) => j.status === 'completed' && !['success', 'skipped', 'neutral'].includes(j.conclusion))
+    r.starved = r.status === 'completed' && r.conclusion !== 'success' && bad.length > 0 && bad.every(noRunner)
+  }
   const running = runs.filter((r) => r.status !== 'completed')
-  const failed = runs.filter((r) => r.status === 'completed' && r.conclusion !== 'success')
+  const starved = runs.filter((r) => r.starved)
+  const failed = runs.filter((r) => r.status === 'completed' && r.conclusion !== 'success' && !r.starved)
+  // Each starved run rerun once, its failed jobs alone; a run that starves again after its rerun waits for a person.
+  const again = []
+  for (const r of starved) {
+    if (reran.includes(r.databaseId)) {
+      again.push(r)
+      continue
+    }
+    const done = gh(['run', 'rerun', String(r.databaseId), '--failed'], call * 1000)
+    if (done.status === 0) reran.push(r.databaseId)
+    else again.push(r)
+  }
   const why = failed.map((r) => `${r.name} ${r.conclusion} (${r.url})`)
-  // A red run is a verdict as soon as it ends, whatever else still runs; a run still going leaves the verdict open.
-  const ok = failed.length ? false : running.length ? null : true
-  const record = { head: tip, ok, running: running.length > 0, why, runs, at: now() }
+  const noRunners = starved.flatMap((r) => r.jobs.filter((j) => j.state === NO_RUNNER).map((j) => `${r.name} / ${j.name}`))
+  // A red run is a verdict as soon as it ends, whatever else still runs; a run still going, or one rerun for want of a
+  // runner, leaves the verdict open.
+  const ok = failed.length ? false : running.length || starved.length ? null : true
+  const open = ok !== null
+    ? null
+    : starved.length
+      ? again.length
+        ? `${noRunners.join(', ')} had no runner again after a rerun: wait, or rerun it by hand (gh run rerun ${again.map((r) => r.databaseId).join(' ')} --failed), then run ci again`
+        : `${noRunners.join(', ')} had no runner, so its run was rerun once: run ci again`
+      : `still running after ${Math.round((Date.now() - started) / 1000)} s: run ci again`
+  const record = { head: tip, ok, running: running.length > 0 || starved.length > 0, open, starved: noRunners, reran, why, runs, at: now() }
   writeJson(path.join(dir, 'ci.json'), record)
-  const verdict = ok === true ? 'passed' : ok === false ? 'failed' : `still running after ${Math.round((Date.now() - started) / 1000)} s: run ci again`
-  const text = [`CI at ${tip.slice(0, 12)}: ${verdict}`, ...runs.map((r) => `  ${r.name}: ${r.conclusion || r.status} ${r.url}`)].join('\n')
+  const verdict = ok === true ? 'passed' : ok === false ? 'failed' : open
+  const text = [
+    `CI at ${tip.slice(0, 12)}: ${verdict}`,
+    ...runs.flatMap((r) => [`  ${r.name}: ${r.conclusion || r.status} ${r.url}`, ...r.jobs.map((j) => `    ${j.name}: ${j.state}`)]),
+  ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, epic, fields: { commit: tip, ok, running: record.running } }
 }
+
+// A job's state as the ci step shows it: queued (waiting for a runner), running, done with its conclusion, or not run
+// for want of a runner (cancelled before any step started).
+const NO_RUNNER = 'not run: no runner'
+const noRunner = (j) => j.status === 'completed' && j.conclusion === 'cancelled' && (j.steps || []).every((s) => !['in_progress', 'completed'].includes(s.status))
+const jobState = (j) =>
+  noRunner(j) ? NO_RUNNER : j.status === 'completed' ? `done ${j.conclusion || ''}`.trim() : j.status === 'in_progress' ? 'running' : 'queued'
 
 export { git }

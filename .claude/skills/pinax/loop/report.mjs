@@ -2,10 +2,13 @@
 // into M0.01zf), however the run ends. It reads, under $CLAUDE_CONFIG_DIR/projects/ (by default ~/.claude/projects/),
 // the checkout's project directory: the session's transcript (<session>.jsonl, the session CLAUDE_CODE_SESSION_ID
 // names) and each agent it started (<session>/subagents/agent-<id>.jsonl and its meta), and the epic's own records
-// (its events, gates, red and review records). It writes <records>/<epic>/report.json and prints one line, last.
+// (its events, gates, red and review records). It writes <records>/<epic>/report.json, keeps a copy in the clone's shared
+// git directory (pinax-loop/reports/<epic>.json), where the tally finds it once the worktree is gone (P10), and prints
+// one line, last.
 //
 // The session counts from the end of the last report it wrote for another epic (or its start) to now, and a change to
-// the specs alone from its first commit at the earliest; an agent counts when it started in that span. The report says
+// the specs alone from its first edit of a path it changes or its first commit, whichever came first, never from a
+// shell command that only names one of its paths; an agent counts when it started in that span. The report says
 // which a run is: a feat build or a specs-only change (`kind`, and the line's first word). A request counts once, though a transcript writes one line per content block: by its
 // message's id. Dollars are each request's tokens at its model's prices (the config's, dated); a model with no price
 // has tokens and no dollars, and is named. A request Claude Code made up itself (model <synthetic>) counts not.
@@ -34,6 +37,7 @@ import {
   recordsOf,
   riskNow,
   sessionId,
+  sharedDir,
   specChange,
   top,
   writeJson,
@@ -108,7 +112,8 @@ const measure = (transcript, since, prices, unpriced) => {
 }
 
 // When the session first wrote one of a change's paths, at or after `after`: the first tool call that edits or writes
-// it (its file_path), or a shell command naming it; NaN when none did.
+// it (its file_path); NaN when none did. A shell command that names the path is no write: reading a story early is not
+// the change's work (P10).
 const WRITERS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const firstWrite = (transcript, paths, after) => {
   for (const line of readLines(transcript)) {
@@ -117,8 +122,7 @@ const firstWrite = (transcript, paths, after) => {
     for (const b of line.message.content) {
       if (!b || b.type !== 'tool_use') continue
       const file = WRITERS.has(b.name) ? String(b.input?.file_path || b.input?.notebook_path || '') : ''
-      const command = b.name === 'Bash' ? String(b.input?.command || '') : ''
-      if (paths.some((p) => (file && (file === p || file.endsWith(`/${p}`))) || command.includes(p))) return t
+      if (file && paths.some((p) => file === p || file.endsWith(`/${p}`))) return t
     }
   }
   return NaN
@@ -295,5 +299,6 @@ export const report = async (args) => {
     line,
   }
   writeJson(path.join(dir, 'report.json'), out)
+  writeJson(path.join(sharedDir(root), 'reports', `${epic}.json`), out)
   return { data: out, text: line, epic, fields: { status, kind } }
 }

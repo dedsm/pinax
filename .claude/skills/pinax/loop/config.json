@@ -17,6 +17,7 @@
   "docsSkip": ["docs/design/stories/**"],
   "specPaths": ["docs/**", "AGENTS.md"],
   "testPaths": "^tests/|^crates/[^/]+/tests/|^\\.claude/skills/pinax/test/",
+  "testsChanged": { "fixture": "(^|/)fixtures/", "harness": "^tests/src/" },
   "story": {
     "touches": "files",
     "criteria": "^\\(([^)]*)\\)",
@@ -46,7 +47,7 @@
     { "trigger": "the commit gate or a commit's write set", "level": "high", "paths": ["crates/pinax-gate/**", "crates/pinax-commits/**", "crates/pinax-git/**"] },
     { "trigger": "the real-store guard or the store's selection", "level": "medium", "paths": ["crates/pinax-cli/src/root.rs", "crates/pinax-fs/src/store.rs"] },
     { "trigger": "the sandbox, the dev commands or CI", "level": "medium", "paths": ["scripts/**", "flake.nix", "flake.lock", "nix/**", ".github/**", ".envrc"] },
-    { "trigger": "the architecture declaration or its check", "level": "medium", "paths": ["docs/design/architecture/architecture.toml", "tools/archcheck/**", "**/clippy.toml"] },
+    { "trigger": "the architecture declaration or its check", "level": "medium", "reviewer": "architecture", "paths": ["docs/design/architecture/architecture.toml", "tools/archcheck/**", "**/clippy.toml"] },
     { "trigger": "the loop's own scripts", "level": "medium", "paths": [".claude/**"] }
   ],
   "deletions": { "trigger": "deletions", "level": "medium" },
@@ -81,7 +82,7 @@
         "from": "Proofhouse's retro proposal P7, accepted by David on 2026-12-13, ported on his word the same day"
       }
     },
-    "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "fix": "sonnet", "spec": "opus" }
+    "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "fix": "sonnet", "spec": "opus", "architecture": "opus" }
   },
   "prices": {
     "read": "2026-12-13",

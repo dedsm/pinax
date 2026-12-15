@@ -24,6 +24,7 @@ import {
   readLines,
   refuse,
   sessionId,
+  sharedDir,
   top,
   writeJson,
 } from './lib.mjs'
@@ -54,11 +55,10 @@ const KINDS = ['input', 'output', 'cache_read', 'cache_write']
 // A tool's output in tokens, at about four characters a token: a transcript keeps the text, not its count.
 const CHARS_PER_TOKEN = 4
 
-// The clone's shared git directory, where the loop keeps what every worktree shares: when the retro was last done.
-const shared = (root) => path.join(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root }), 'pinax-loop')
-
 // Every report in every worktree of the clone, oldest first: each epic's report.json, and the workflow loop's
-// result.json from before (feat-<epic>-<date>/), read for what both give.
+// result.json from before (feat-<epic>-<date>/), read for what both give; then each report kept in the shared git
+// directory (P10), so a build whose worktree is gone is still tallied. A report found twice (a worktree's and its
+// copy) counts once, the worktree's.
 export const reports = (root, cfg) => {
   const trees = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '')
     .split('\n')
@@ -66,32 +66,45 @@ export const reports = (root, cfg) => {
     .map((l) => l.slice('worktree '.length))
   const out = []
   const seen = new Set()
-  for (const tree of [...new Set([root, ...trees])]) {
+  const kept = path.join(sharedDir(root), 'reports')
+  const found = [...new Set([root, ...trees])].flatMap((tree) => {
     const folder = path.join(tree, cfg.records)
-    let names = []
     try {
-      names = fs.readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)
+      return fs
+        .readdirSync(folder, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => ({ tree, name: e.name, file: [path.join(folder, e.name, 'report.json'), path.join(folder, e.name, 'result.json')].find((f) => fs.existsSync(f)) }))
     } catch {
-      continue
+      return []
     }
-    for (const name of names) {
-      const file = [path.join(folder, name, 'report.json'), path.join(folder, name, 'result.json')].find((f) => fs.existsSync(f))
-      if (!file || seen.has(fs.realpathSync(file))) continue
-      seen.add(fs.realpathSync(file))
-      const r = readJson(file)
-      if (!r || typeof r !== 'object') continue
-      const old = path.basename(file) === 'result.json'
-      const dated = name.match(/(\d{8})-(\d{6})$/)
-      out.push({
-        ...r,
-        epic: typeof r.epic === 'object' && r.epic ? r.epic.id : r.epic || name,
-        at: r.at || (dated ? `${dated[1].slice(0, 4)}-${dated[1].slice(4, 6)}-${dated[1].slice(6)}T${dated[2].slice(0, 2)}:${dated[2].slice(2, 4)}:${dated[2].slice(4)}Z` : null),
-        status: old && r.status === 'done' ? 'landed' : r.status,
-        size: typeof r.size === 'object' && r.size ? r.size : { declared: r.size || null },
-        where: tree,
-        old,
-      })
-    }
+  })
+  let copies = []
+  try {
+    copies = fs.readdirSync(kept).filter((n) => n.endsWith('.json')).sort()
+  } catch {
+    copies = []
+  }
+  found.push(...copies.map((n) => ({ tree: kept, name: n.replace(/\.json$/, ''), file: path.join(kept, n), copy: true })))
+  const runs = new Set()
+  for (const { tree, name, file, copy } of found) {
+    if (!file || seen.has(fs.realpathSync(file))) continue
+    seen.add(fs.realpathSync(file))
+    const r = readJson(file)
+    if (!r || typeof r !== 'object') continue
+    const key = `${typeof r.epic === 'object' && r.epic ? r.epic.id : r.epic || name}\0${r.session || ''}\0${r.at || ''}`
+    if (copy && runs.has(key)) continue
+    runs.add(key)
+    const old = path.basename(file) === 'result.json'
+    const dated = name.match(/(\d{8})-(\d{6})$/)
+    out.push({
+      ...r,
+      epic: typeof r.epic === 'object' && r.epic ? r.epic.id : r.epic || name,
+      at: r.at || (dated ? `${dated[1].slice(0, 4)}-${dated[1].slice(4, 6)}-${dated[1].slice(6)}T${dated[2].slice(0, 2)}:${dated[2].slice(2, 4)}:${dated[2].slice(4)}Z` : null),
+      status: old && r.status === 'done' ? 'landed' : r.status,
+      size: typeof r.size === 'object' && r.size ? r.size : { declared: r.size || null },
+      where: tree,
+      old,
+    })
   }
   return out.sort(byTime)
 }
@@ -563,7 +576,7 @@ export const tallyOf = (root, cfg) => {
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
   // When the retro is due: every few landed epics since the last retro, or a threshold newly crossed.
-  const retros = readLines(path.join(shared(root), 'retros.jsonl'))
+  const retros = readLines(path.join(sharedDir(root), 'retros.jsonl'))
   const lastRetro = retros[retros.length - 1] || { landed: 0, crossed: [] }
   const landed = all.length
   const since = landed - (lastRetro.landed || 0)
@@ -635,7 +648,7 @@ const record = (root, cfg, rest) => {
   }))
   list.proposals.push(...added)
   writeJson(proposalsFile(root, cfg), list)
-  const dir = shared(root)
+  const dir = sharedDir(root)
   fs.mkdirSync(dir, { recursive: true })
   const entry = { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), agent: agent.id }
   fs.appendFileSync(path.join(dir, 'retros.jsonl'), `${JSON.stringify(entry)}\n`)

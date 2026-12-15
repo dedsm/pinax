@@ -200,26 +200,94 @@ export const base = (root, cfg, epic = null) => {
 }
 export const head = (root) => git(['rev-parse', 'HEAD'], { cwd: root })
 
-// Whether `tip` has landed: the base fetched from its remote first (the config's base, `<remote>/<branch>`), so a
-// push made elsewhere is known with no fetch by hand. A fetch that fails (the remote out of reach) leaves
-// the base as it was, and the answer is what that base holds.
-export const landed = (root, cfg, tip) => {
+// The base fetched from its remote (the config's base, `<remote>/<branch>`), so a push made elsewhere is known with no
+// fetch by hand. A fetch that fails (the remote out of reach) leaves the base as it was.
+export const fetchBase = (root, cfg) => {
   const [remote, ...rest] = String(cfg.base).split('/')
   const branch = rest.join('/')
-  if (remote && branch) {
-    run(['git', 'fetch', '--quiet', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`], {
-      cwd: root,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-      timeout: 120000,
-    })
-  }
-  return run(['git', 'merge-base', '--is-ancestor', tip, cfg.base], { cwd: root }).status === 0
+  if (!remote || !branch) return
+  run(['git', 'fetch', '--quiet', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`], {
+    cwd: root,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    timeout: 120000,
+  })
 }
-// An epic's push, once its head is in the base: the push record, or null while it is not pushed or not landed. A
-// landed epic is history: `next` points at the next ready epic, never at building it again.
-export const landedPush = (root, cfg, epic) => {
-  const pushed = readJson(path.join(recordsOf(root, cfg, epic), 'push.json'))
-  return pushed?.head && landed(root, cfg, pushed.head) ? pushed : null
+const inBase = (root, cfg, sha) => run(['git', 'merge-base', '--is-ancestor', sha, cfg.base], { cwd: root }).status === 0
+// Whether `tip` has landed, the base fetched first: the answer is what the base holds.
+export const landed = (root, cfg, tip) => {
+  fetchBase(root, cfg)
+  return inBase(root, cfg, tip)
+}
+
+// A change's identity through a rebase: the patch-id (`git patch-id --stable`) of what a diff, a commit or a range of
+// commits changes, which a rebase that leaves the change as it was keeps while every commit id and tree changes. Null
+// for an empty diff, or one git cannot give.
+const patchIds = new Map()
+const patchIdOf = (root, text) => {
+  if (!text) return null
+  const done = run(['git', 'patch-id', '--stable'], { cwd: root, input: text })
+  return done.status === 0 ? done.stdout.trim().split(/\s+/)[0] || null : null
+}
+export const patchOf = (root, from, to) => {
+  if (!from || !to) return null
+  const key = `${root}\0${from}..${to}`
+  if (!patchIds.has(key)) {
+    const diff = run(['git', 'diff', '--no-color', '--no-ext-diff', '--full-index', from, to], { cwd: root })
+    patchIds.set(key, diff.status === 0 ? patchIdOf(root, diff.stdout) : null)
+  }
+  return patchIds.get(key)
+}
+// Whether a record made at one head (a review's, a red proof's: its `head` or `commit`, its `base`, its `patch` when it
+// kept one) is of the change `from..sha` is now: the same head, or the same patch-id from its base. A proof or a review
+// stands through a rebase that leaves the change as it was; the gate, keyed by its commit, runs again on the new head.
+export const sameChange = (root, from, record, sha) => {
+  const at = record?.head || record?.commit
+  if (!at) return false
+  if (at === sha) return true
+  const theirs = record.patch || patchOf(root, record.base, at)
+  return Boolean(theirs) && theirs === patchOf(root, from, sha)
+}
+
+// Where `sha`'s change is in the base, the base fetched by the caller: `sha` itself when the base holds it; else, when
+// `git cherry` finds every commit of it in the base under another id (the same patches, rebased or pushed some other
+// way), the base's commit with `sha`'s own patch-id. Null while any of it is not there.
+export const landedAs = (root, cfg, sha) => {
+  if (inBase(root, cfg, sha)) return sha
+  const cherry = git(['cherry', cfg.base, sha], { cwd: root, allow: true })
+  const lines = (cherry || '').split('\n').filter(Boolean)
+  if (!lines.length || lines.some((l) => !l.startsWith('-'))) return null
+  const show = run(['git', 'show', '--no-color', '--no-ext-diff', '--full-index', '--format=', sha], { cwd: root })
+  const want = show.status === 0 ? patchIdOf(root, show.stdout) : null
+  const from = git(['merge-base', sha, cfg.base], { cwd: root, allow: true })
+  if (!want || !from) return null
+  const log = run(['git', 'log', '-p', '--no-color', '--no-ext-diff', '--full-index', `${from}..${cfg.base}`], { cwd: root })
+  const ids = run(['git', 'patch-id', '--stable'], { cwd: root, input: log.stdout })
+  for (const line of ids.stdout.split('\n')) {
+    const [id, commit] = line.trim().split(/\s+/)
+    if (id === want && commit) return commit
+  }
+  return null
+}
+
+// Where an epic's change landed, once it is in the base: its push record, when its head is there; else, pushed by
+// hand (a git push of its own, or the same patches taken into the base another way), the base's commit that holds its
+// newest gated head (P11). Null while it is not pushed or not landed. A landed epic is history: `next` points at the
+// next ready epic, never at building it again.
+export const landing = (root, cfg, epic) => {
+  const dir = recordsOf(root, cfg, epic)
+  const pushed = readJson(path.join(dir, 'push.json'))
+  if (pushed?.head) return landed(root, cfg, pushed.head) ? pushed : null
+  let names = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => /^gate-[0-9a-f]{40}\.json$/.test(n))
+  } catch {
+    return null
+  }
+  const gated = names.map((n) => readJson(path.join(dir, n))).filter((g) => g?.commit && g.ok).sort(byTime).pop()
+  if (!gated) return null
+  fetchBase(root, cfg)
+  const at = landedAs(root, cfg, gated.commit)
+  return at ? { head: at, base: null, by: 'hand', built: gated.commit } : null
 }
 export const commits = (root, from) => {
   const out = git(['log', '--reverse', '--format=%x1e%H%x1f%T%x1f%B%x1f', '--name-status', '--no-renames', `${from}..HEAD`], {
@@ -251,10 +319,13 @@ export const dirty = (root) =>
 // The records of an epic, in the worktree's records folder (git ignores it).
 export const recordsOf = (root, cfg, epic) => path.join(root, cfg.records, epic)
 export const allRecords = (root, cfg) => path.join(root, cfg.records)
+// The clone's shared git directory, where the loop keeps what every worktree shares and outlives any of them: when the
+// retro was last done, and a copy of every run's report (P10).
+export const sharedDir = (root) => path.join(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root }), 'pinax-loop')
 
 // A change to the specs alone: commits since the base, every path they change a story or a docs page (the config's
-// specPaths). It goes out with no epic, under records of its own named after its first commit; `others` are the
-// paths that keep a change off that path.
+// specPaths). It goes out with no epic, under records of its own named after its first commit's patch-id, so a rebase
+// that leaves it as it was keeps them (P11); `others` are the paths that keep a change off that path.
 export const SPEC = 'spec-'
 export const isSpec = (epic) => String(epic).startsWith(SPEC)
 // What a run is: a feat build of an epic, or a change to the specs alone (a retro's proposals, a story edit). A landed
@@ -267,7 +338,9 @@ export const specChange = (root, cfg) => {
   if (!mine.length) return null
   const paths = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].sort()
   const others = paths.filter((p) => !matches(cfg.specPaths || [], p))
-  return { id: `${SPEC}${mine[0].sha.slice(0, 12)}`, commits: mine, paths, others }
+  const first = mine[0].sha
+  const id = patchOf(root, `${first}^`, first) || first
+  return { id: `${SPEC}${id.slice(0, 12)}`, commits: mine, paths, others }
 }
 
 // The epic the branch builds: a change to the specs alone, by its paths; else the Epic: trailer of its last commit
@@ -441,11 +514,12 @@ export const riskOf = (cfg, paths0, deleted0 = []) => {
 
 // The epic's tests commit: the last of the commits it opens with that hold test paths alone (a commit of tests that
 // were not red is followed by another, and red proves that one), with every test path they hold; null before any.
-// Given the epic's records folder, it is instead the last of them red has a record of, found by its commit or by its
-// tree (a tests commit reworded holds the same tests): a test fixed in a later tests commit leaves that proof standing,
-// and the gate lists the test among those changed since. `count` is always every leading tests commit; `index` is
-// where the tests commit is among the epic's commits.
-export const testsCommitOf = (cfg, mine, dir = null) => {
+// Given the epic's records folder, it is instead the last of them red has a record of, found by its commit, by its
+// tree (a tests commit reworded holds the same tests), or, given `patch` (a commit's patch-id from the base), by its
+// patch-id (a rebase that leaves the tests as they were): a test fixed in a later tests commit leaves that proof
+// standing, and the gate lists the test among those changed since. `count` is always every leading tests commit;
+// `index` is where the tests commit is among the epic's commits.
+export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
   if (!mine.length) return null
   const testPaths = new RegExp(cfg.testPaths)
   let n = 0
@@ -455,7 +529,7 @@ export const testsCommitOf = (cfg, mine, dir = null) => {
   let proof = null
   if (dir && n) {
     for (let i = leading.length - 1; i >= 0 && !proof; i--) {
-      proof = redRecord(dir, leading[i])
+      proof = redRecord(dir, leading[i], patch)
       if (proof) index = i
     }
   }
@@ -473,19 +547,22 @@ export const testsCommitOf = (cfg, mine, dir = null) => {
   }
 }
 
-// Red's record of a tests commit: the one named after it, else one made at a commit with the same tree.
-export const redRecord = (dir, commit) => {
+// Red's record of a tests commit: the one named after it, else one made at a commit with the same tree, else, given
+// `patch`, one that kept the same patch-id from its base (the tests commit rebased, its change as it was).
+export const redRecord = (dir, commit, patch = null) => {
   const own = readJson(path.join(dir, `red-${commit.sha}.json`))
   if (own) return own
-  if (!commit.tree) return null
   let names = []
   try {
     names = fs.readdirSync(dir).filter((n) => /^red-[0-9a-f]{40}\.json$/.test(n))
   } catch {
     return null
   }
-  const same = names.map((n) => readJson(path.join(dir, n))).filter((r) => r && r.tree === commit.tree)
-  return same.sort(byTime).pop() || null
+  const all = names.map((n) => readJson(path.join(dir, n))).filter(Boolean)
+  const same = commit.tree ? all.filter((r) => r.tree === commit.tree) : []
+  if (same.length) return same.sort(byTime).pop()
+  const want = patch && all.some((r) => r.patch) ? patch(commit.sha) : null
+  return (want && all.filter((r) => r.patch === want).sort(byTime).pop()) || null
 }
 
 // An epic that reshapes the tests alone: past the tests commits it opens with, every path its commits change is a test

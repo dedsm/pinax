@@ -23,7 +23,14 @@ brief → tests commit → red → code commit → gate → review → fixes (�
 ```
 
 `node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
-change to the stories and docs alone takes a shorter path: the gate and one spec reviewer, with no red.
+change to the stories and docs alone takes a shorter path: the gate and one spec reviewer (and the architecture
+reviewer when it touches the declaration), with no red.
+
+Records survive a rebase that leaves the change as it was: a red proof and a review are found by their commit, and
+else by the patch-id (`git patch-id --stable`) of the change from its base, and a change to the specs alone is named
+after its first commit's patch-id. The gate, keyed by its commit, runs again on the rebased head. A change pushed by
+hand, as it is or as the same patches (`git cherry`), is found in the base from its newest gated head, and still gets
+its CI verdict and its report.
 
 The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured costs in Proofhouse's
 `docs/platform/development/index.md`), taken whole and adapted: Pinax has no pull requests, so `push` sends a HEAD with
@@ -50,7 +57,8 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
 - `docsPaths`, `docsSkip`, `specPaths`: what calls for the docs reviewer, and what a change to the specs alone may
   touch.
-- `testPaths`: what a tests commit may hold; `red`: the test files red runs, how it asks for the JUnit report
+- `testPaths`: what a tests commit may hold, and every path the gate lists when it changed after red;
+  `testsChanged`: how the gate names a fixture and the harness among them; `red`: the test files red runs, how it asks for the JUnit report
   (`junit`, `report`), the exit statuses that say the tests did not build (`buildFailed`: a verdict, not red), and
   what counts as a failure on an assertion (`assertion`, `notAssertion`).
 - `story`: how Pinax's story reader maps onto the loop (`touches`: the epic's field that stands for Touches;
@@ -62,7 +70,8 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `blackBox`: what an epic's done check may run, its full check (`check`) and the black-box tests (`tests`: the
   harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
   (the stories index's "Slicing"). The spec reviewer judges slicing by the same section.
-- `risk`, `deletions`: the path table that sets the risk (no model rates it); `domains`: each crate derived from
+- `risk`, `deletions`: the path table that sets the risk (no model rates it), a row's `reviewer` the reviewer its
+  paths call whatever the risk, an epic's or a specs-only change's (`architecture`, on the declaration and its check); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
   builds, which the tally judges by review findings), each reviewer's model; `prices`: dollars per million tokens,
@@ -73,7 +82,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   seconds a 5-minute cache would not outlive (`wait`).
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
   the step waits (`timeout`, 240 s: no builder's wait outlives a 5-minute cache). A run still going then is reported as
-  still running, and `next` names `ci` again. Once an epic's pushed head is in the base and the base has moved past
+  still running, and `next` names `ci` again. Each run's jobs are shown, queued, running or done; a job cancelled
+  before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
+  never "CI failed". Once an epic's pushed head is in the base and the base has moved past
   it, `next` says the epic landed and points at `scripts/dev story next`.
 
 ## declaration.json
@@ -90,8 +101,11 @@ runs has it: `origin/main`'s.
 ## What the report and the tally measure
 
 A run's report says what the run is (`kind`: `feat` for an epic's build, `specs` for a change to the specs alone, the
-line's first word too); a specs-only run counts the session's work from its first commit on, never the retro or the
-task before it. For the builder it records the longest wait between two requests and its cache writes as billed
+line's first word too); a specs-only run counts the session's work from its first edit of a path it changes or its
+first commit, whichever came first, never from a shell command that only names the path, nor the retro or the task
+before it. Each report is also kept in the clone's shared git directory (`pinax-loop/reports/<epic>.json`, beside the
+retros' dates), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose
+worktree is gone is still tallied. For the builder it records the longest wait between two requests and its cache writes as billed
 against the 5-minute rate. The tally, `health` and the retro's rhythm count landed epics alone, never a stopped run or
 a specs-only one. The tally prices a move that would give a role its facts from a script by the requests it would
 remove (those whose every tool call reads facts, a file read through `rtk read` among them: their cache reads and
