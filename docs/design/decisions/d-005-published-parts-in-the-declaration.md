@@ -62,10 +62,12 @@ glossary pins and archcheck too lenient to keep it so. E54 amends the decision:
   context's crate or a module its `surface` declares (the kernel's `message`, the fs adapter's `ledger`, the git
   adapter's `activity_cache`), and an A1 crossing once that is written, or at once for a context with no crate. A
   module renamed while its old name stays in the surface would read as not written yet; the imports of its new name
-  then cross A3 until the surface is changed, which is a change to the declaration.
+  then cross A3 until the surface is changed, which is a change to the declaration. A context whose crate is not
+  written yet publishes paths in modules its surface declares, so the slice that first writes the crate is not held
+  to every module at once.
 - **The declaration refuses what it would otherwise drop.** A context's keys are all known to archcheck (those it
   judges, and `owns`, `implements`, `ports`, `switch`, kept for their readers): any other key is refused, as an
-  unknown part is, so a misspelt `published` is never read as none. The glossary `[project]` names must be a file of
+  unknown part is, so a misspelt `published` is never read as none; a `reads` row is held the same way. The glossary `[project]` names must be a file of
   the tree (A1).
 
 ## Rejected

@@ -114,6 +114,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-links/src/region.rs", "crates/pinax-links/src/generated.rs",
                              "crates/pinax-links/src/index.rs", "crates/pinax-links/src/directory.rs"] },
+  { part = "output", paths = ["crates/pinax-links/src/lint.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
@@ -216,7 +217,7 @@ owns = [
   "effective activity (areas include descendants); cache v2 content; time budget and partial state",
 ]
 published = [
-  { part = "files", paths = ["crates/pinax-activity/src/cache.rs"] },
+  { part = "files", paths = ["crates/pinax-activity/src/clock.rs"] },
   { part = "output", paths = ["crates/pinax-activity/src/clock.rs"] },
 ]
 reads = [
@@ -435,7 +436,10 @@ owns = [
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf)",
 ]
-published = [{ part = "contracts", paths = ["crates/pinax-views/**"] }]
+published = [
+  { part = "contracts", paths = ["crates/pinax-views/**"] },
+  { part = "output", paths = ["crates/pinax-views/src/review.rs"] },
+]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath"] },
   { context = "encryption", surface = ["state"] },
@@ -563,6 +567,8 @@ published = [
   { part = "exit-statuses", paths = ["crates/pinax-cli/src/main.rs"] },
   { part = "test-seam", paths = ["crates/pinax-cli/src/root.rs"] },
   { part = "environment", paths = ["crates/pinax-cli/src/root.rs"] },
+  { part = "output", paths = ["crates/pinax-cli/src/cmd/config.rs", "crates/pinax-cli/src/cmd/encrypt.rs",
+                              "crates/pinax-cli/src/cmd/version.rs", "crates/pinax-cli/src/cmd/json.rs"] },
 ]
 reads = "all contexts and adapters"
 uses = ["argv", "environment", "stdout/stderr", "exit status", "current_exe"]

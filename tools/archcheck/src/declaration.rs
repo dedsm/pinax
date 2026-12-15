@@ -114,6 +114,7 @@ pub enum Reads {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Read {
     pub context: String,
     pub surface: Vec<String>,
@@ -290,6 +291,10 @@ mod tests {
             read("{ context = \"kernel\", surface = [\"relpath\"] }").is_err_and(|e| e.contains("not in the surface"))
         );
         assert!(read("{ context = \"nowhere\", surface = [] }").is_err_and(|e| e.contains("not a declared context")));
+        assert!(
+            read("{ context = \"kernel\", surface = [\"date\"], note = \"x\" }").is_err(),
+            "an unknown key in a read"
+        );
     }
 
     #[test]

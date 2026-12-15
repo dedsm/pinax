@@ -123,6 +123,13 @@
             "crates/pinax-links/src/index.rs",
             "crates/pinax-links/src/directory.rs"
           ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-links/src/lint.rs"
+          ]
         }
       ]
     },
@@ -215,7 +222,7 @@
           "part": "files",
           "what": "store and machine files and their format",
           "paths": [
-            "crates/pinax-activity/src/cache.rs"
+            "crates/pinax-activity/src/clock.rs"
           ]
         },
         {
@@ -402,6 +409,13 @@
           "paths": [
             "crates/pinax-views/**"
           ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-views/src/review.rs"
+          ]
         }
       ]
     },
@@ -536,6 +550,16 @@
           "what": "environment variables",
           "paths": [
             "crates/pinax-cli/src/root.rs"
+          ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-cli/src/cmd/config.rs",
+            "crates/pinax-cli/src/cmd/encrypt.rs",
+            "crates/pinax-cli/src/cmd/version.rs",
+            "crates/pinax-cli/src/cmd/json.rs"
           ]
         }
       ]
