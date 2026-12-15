@@ -719,6 +719,8 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("pages", "output", "crates/pinax-pages/src/query.rs");
     has("workspaces", "output", "crates/pinax-workspaces/src/claims.rs");
     has("encryption", "output", "crates/pinax-encryption/src/state.rs");
+    has("encryption", "refusal-codes", "crates/pinax-encryption/src/refusal.rs");
+    has("config", "output", "crates/pinax-config/src/validate.rs");
     has("activity", "output", "crates/pinax-activity/src/clock.rs");
     has("lifecycle", "output", "crates/pinax-lifecycle/src/version.rs");
     has("cli", "environment", "crates/pinax-cli/src/root.rs");
