@@ -170,6 +170,13 @@
           "paths": [
             "crates/pinax-encryption/src/state.rs"
           ]
+        },
+        {
+          "part": "refusal-codes",
+          "what": "refusal codes",
+          "paths": [
+            "crates/pinax-encryption/src/refusal.rs"
+          ]
         }
       ]
     },
@@ -266,6 +273,13 @@
             "crates/pinax-config/src/registry.rs",
             "crates/pinax-config/src/scaffold.rs",
             "crates/pinax-config/src/local.rs"
+          ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-config/src/validate.rs"
           ]
         }
       ]

@@ -58,12 +58,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
 
 Each part below is owned where its code is: the declaration's `published` key names, for every context that holds a
 share of a part (an adapter's included), the paths that hold it, and archcheck holds those paths to the files (D-005).
-A change to one of them updates this file (AGENTS.md rule 7). The parts: commands and flags, exit statuses, refusal
-codes, store and machine files (the activity cache `.git/pinax/activity-v2.json`, the notify ledger
-`~/.local/state/pinax/notify.json` and `notify.lock`, the unlock lock `.git/pinax/unlock.lock` included), contracts,
-output pinned outside the contracts (Version, Encryption state, the uncontracted `--json` shapes), commit messages and
-marks (the mechanical subjects and trailer, the gate's mark `pinax-gate:`), environment variables (PINAX_DIR, Tools,
-the hook protocol's, PINAX_NOW), the hook protocol and the test seam.
+A change to one of them updates this file (AGENTS.md rule 7). The parts themselves are declared once, archcheck's
+`Part`, and listed with their words in the loop's table (`.claude/skills/pinax/loop/declaration.json`, `parts`).
 
 ### Command-line surface
 pinax check [paths] [--staged] [--strict] [--commit-msg F] [--pre-push] · reindex [--check] [--staged] · links [--to P] [--strict] [--json] · mv P DEST [--neutral] [--event] [--parent P] · q [--status --kind --tag --overdue --due-before --due-within --attention --stale --unverified --all --under --json] · review [--since N] [--stale N] [--log N] [--json] · new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags --person --org --event --digest-of --series --with --cadence --grace-days --dstask-tag --perf-review --evidence --subject] · set P FIELD VALUE · unset P FIELD · done P · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about --item --from] · log [MSG] [--for P] · rotate-log [--threshold --keep --force] · day [--json] [--full] [--no-dstask] · health [--stale --no-fetch --json --class --hook --notify] · notify [--claim] [--status] · activity [--warm] [--json] · config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version [--stamp] · today · commit -m MSG [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME [args] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook] [--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global --store PATH.
