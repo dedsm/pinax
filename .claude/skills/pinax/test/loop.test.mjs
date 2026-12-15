@@ -807,7 +807,8 @@ test("a run's report is also kept in the clone's shared git directory, where the
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   const common = w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'])
-  const kept = path.join(common, 'pinax-loop', 'reports', 'E01.json')
+  // One copy per run: the epic and the session that reported it.
+  const kept = path.join(common, 'pinax-loop', 'reports', 'E01--session-1.json')
   assert.ok(fs.existsSync(kept), `the report kept at ${kept}`)
   assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).status, 'landed')
   assert.equal(JSON.parse(w.loop('tally', '--json').out).runs, 1, 'the report and its copy are one run')
