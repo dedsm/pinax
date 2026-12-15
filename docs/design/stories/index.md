@@ -10,16 +10,19 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
   `test` (a black-box test), `check` (`scripts/dev check`), `doc` (a document), `person` (only the owner can check
   it). Required.
 - `## Epics`: one `### <epic id>: <title>` per epic, built in order, each with these fields:
-  - **Size**: what the epic risks and holds, never its line count. XS: one behaviour, one context's crate, no
-    change to the published language beyond a message. S: one behaviour or a small family of them in one context's
-    crate. M: one capability a person or an agent uses (a command or a family of commands, a contract, a hook), in at
-    most two contexts' crates, adding at most one outside program's adapter. The kernel types they add, the adapters
-    implementing their ports, the composition root's wiring of their verbs (crates/pinax-cli), the harness, and a
-    contributor a third context's crate registers through a port it already has (a ManualTable, a FindingSource, a
-    port method the epic needs: a file or two, no logic of that context's own) do not count as more. The same holds
-    for XS and S. An epic is split when it holds two capabilities a person could use apart, reaches a third
-    context's logic, or adds two outside programs. The gate reports the lines an epic adds (code and tests); a
-    count is never a reason to refuse or to split.
+  - **Size**: XS, S or M, a judgement of what the epic risks and holds, never its line count. The size picks the
+    build's baseline in the loop's health and its effort trial; the guidelines below inform the call and set no limit.
+    XS: one behaviour in one context, nothing published changing beyond a message. S: one behaviour or a small family
+    of them, mostly in one context. M: one capability a person or an agent uses (a command or a family of commands, a
+    contract, a hook). Riders weigh little: the kernel types an epic adds, the adapters implementing its ports, the
+    composition root's wiring, the harness, and a contributor another context registers through a port it already
+    has. Signs an epic may hold too much, weighed rather than counted: two capabilities a person could use apart;
+    the logic of more than one of the contexts whose invariants AGENTS.md rule 8 protects (Gate, Encryption,
+    Commits) changing at once; more than one new outside program; so many contexts' rules changing that one reviewer
+    cannot hold them all. Signs against a split: the part split off could not be seen through `pinax` alone, would
+    be reverted with the rest, or would pay a build's fixed cost for little. An epic that shows a sign and stays
+    whole says why in its text, in a sentence, and the spec reviewer judges the call. The gate reports the lines an
+    epic adds (code and tests) and the brief the contexts its Files reach; neither count refuses or splits an epic.
   - **Status**: `open` until `/pinax:feat` builds it, then `done`.
   - **Depends on**: epic ids, from any story, that must be done first, or `nothing`.
   - **Open decisions**: `none`, or what must be decided first (the epic is not ready until then).
@@ -37,11 +40,12 @@ Epic ids are unique across all stories.
 
 One epic is one outcome (Proofhouse's `sdlc.one-purpose`): one acceptance criterion, or criteria that only make sense
 together. The test: if a part could ship and be useful alone, or be reverted alone, it is another outcome and another
-epic. Small outcomes that edit the same files may share an epic as a declared bundle: its text names each outcome
-and says they are bundled for the files they share, its criteria name each, the reviewers judge each, and a revert
-takes the bundle whole. A fix, a feature and a refactor never share an epic, except a refactor the feature needs, which
-its text declares with what must not change. Every split pays a build's fixed cost again (a brief, the tests, the
-reviews, the full checks, CI): an outcome is split only by the size rule, into thinner outcomes, never by layer.
+epic. Small outcomes cheaper to build and review together than apart (the same files, the modes of one command, one
+outside read they all need) may share an epic as a declared bundle: its text names each outcome and says what bundles
+them, its criteria name each, the reviewers judge each, and a revert takes the bundle whole. A fix, a feature and a
+refactor never share an epic, except a refactor the feature needs, which its text declares with what must not change.
+Every split pays a build's fixed cost again (a brief, the tests, the reviews, the full checks, CI): an outcome is
+split only when its size calls for it, into thinner outcomes, never by layer.
 
 Every epic is a vertical slice: it ends with something a person or an agent can run through `pinax` and see (a
 command, its output, its exit code, a store file, a contract, a hook), and its done check runs the black-box tests

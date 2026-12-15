@@ -28,7 +28,7 @@ Two outcomes, bundled for the dstask read they share; the reviewers judge each, 
 
 The task read arrives with them: `dstask show-open --`, dstask found by PINAX_DSTASK > baked path > PATH, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled. Support: dstask stub.
 
-What the day makes of the tasks (task dates in their own offset, person tags, owed/waiting classification, task context) is E52: nothing shows it before the day does, and the day's own epic holds two contexts already.
+What the day makes of the tasks (task dates in their own offset, person tags, owed/waiting classification, task context) is E52: nothing shows it before the day does, so it arrives after the day, as an outcome of its own.
 
 Ports (brain.py lines): 6600–6649, 5193–5212, 14829–14842 (a capture item's project page).
 

@@ -22,7 +22,7 @@ pinax deliberately does differently, with why.>
 
 <What the slice delivers through `pinax`, and the plumbing that arrives with it (index.md, "Slicing").>
 
-- **Size**: XS | S | M (index.md: what it risks and holds, not lines)
+- **Size**: XS | S | M (index.md: a judgement of what it risks and holds, not lines)
 - **Status**: open
 - **Depends on**: nothing | S<m>.<k>, …
 - **Open decisions**: none
