@@ -127,3 +127,37 @@ architecture lens. Built by name (`/pinax:feat S16 E50`); it needs no code but E
     - `.claude/skills/pinax/loop/config.json` — its published table and its declaration key removed
     - `.claude/skills/pinax/test/loop.test.mjs`
     - `.claude/skills/pinax/README.md`
+
+### E54: Loop IV: published parts held to the files and to the glossary
+
+The findings of E50's review with the architecture lens, which ran after it landed (the loop has no reviewer of that
+kind). A change to the declaration: D-005 amended in the same change, and a review with the architecture lens.
+
+- A published path that names no file is a note while its crate does not exist yet and a failure once it does, as
+  D-004 treats a read, so a rename or another module layout never silences the glossary gap.
+- Every fact the glossary pins is published by the context that owns it: the commit message language, the gate's mark
+  and check's exit status, the activity, notify and unlock state files, and the `--json` shapes that are not contracts
+  (q, where, encrypt --status, activity).
+- The parts can express everything the glossary pins, environment variables and the version output included, and
+  AGENTS.md rule 7 names the same parts.
+- D-005 says a part may be split between contexts and an adapter may publish.
+- archcheck refuses an unknown key in a context and a glossary path that does not exist, and its black-box tests prove
+  each of its rules fails when broken: a matched file outside the context, a path that is not a glob, an unknown part.
+- No hand-kept copy of the parts remains in the loop's README or the tests.
+
+- **Size**: M
+- **Status**: open
+- **Depends on**: E50
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `docs/design/architecture/architecture.toml` — the missing published parts
+    - `docs/design/decisions/d-005-published-parts-in-the-declaration.md` — split parts, adapters, missing files
+    - `docs/design/architecture/glossary.md`
+    - `AGENTS.md` — rule 7's parts
+    - `tools/archcheck/src/declaration.rs`
+    - `tools/archcheck/src/paths.rs`
+    - `tests/tests/archcheck.rs`
+    - `tests/fixtures/archcheck/` — one planted break per rule
+    - `.claude/skills/pinax/loop/declaration.json` — regenerated
+    - `.claude/skills/pinax/README.md`
