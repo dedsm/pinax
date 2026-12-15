@@ -103,6 +103,9 @@ architecture lens. Every landed loop change is judged against what it promised, 
   with theirs, and the tally names a declared size or risk that its re-ratings set lower or higher in two builds or
   more.
 - **AC28** `doc`: (E59) The stories index says how an epic declares its risk and its size's reason, and D-007 says why.
+- **AC29** `check`: (E61) The story reader reads a criterion, a field and a Files entry whole when they wrap onto
+  lines indented under them, as the stories wrap them (a criterion by two spaces, a Files entry by more than its own
+  dash), so every brief carries each criterion as written; a list item is never taken for a continuation.
 
 ## Reference
 
@@ -253,6 +256,28 @@ kind). A change to the declaration: D-005 amended in the same change, and a revi
     - `.claude/skills/pinax/loop/declaration.json` — regenerated
     - `.claude/skills/pinax/README.md`
 
+### E61: Loop IX: the story reader reads a wrapped criterion and Files entry whole
+
+A fix found while E58 and E60 were written and built: `scripts/dev story` keeps only the first line of a criterion
+that wraps (the stories wrap them by two spaces, the reader takes four), so every brief since S1 has carried its
+criteria cut short; and it keeps only the first line of a Files list whose entry wraps by six spaces (it takes eight).
+The reviewers read the story itself, which limited the harm. Built by name before E58 (`/pinax:feat S16 E61`), whose
+criteria all wrap.
+
+- A criterion or a field that wraps onto lines indented under it is read whole, joined by single spaces.
+- A Files entry that wraps onto lines indented deeper than its dash is one entry, its path still its code span.
+- A nested list item is never taken for a continuation, and a story whose criteria the reader cut is a fault its
+  tests show.
+
+- **Size**: XS
+- **Risk**: medium: it changes how the story reader reads every story (`xtask/**`, no trigger in the table), so every brief and readiness answer, and no product code.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test xtask && scripts/dev check`
+- **Files**:
+    - `xtask/src/main.rs` — continuation lines for criteria, fields and Files entries; its unit tests over planted story text
+
 ### E60: Loop VIII: three faults in what the loop records closed
 
 Three faults Pinax's loop shares with Proofhouse's, which Proofhouse met while building the changes E58 and E59 port
@@ -306,7 +331,7 @@ change) and stays whole: every part feeds the one verdict on a loop change, and 
 - **Size**: M
 - **Risk**: medium: it changes the loop's own scripts and skills (`.claude/**`, a medium trigger) and AGENTS.md's Commits, and no product code.
 - **Status**: open
-- **Depends on**: E60
+- **Depends on**: E60, E61
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Files**:
