@@ -73,16 +73,16 @@ only by what it risks: a change to the declaration goes apart, with its decision
 | [S1](s01-foundation.md) | The binary, the clock, enforced boundaries and the store files | E01, E38, E02, E03 |
 | [S2](s02-configuration.md) | The store configuration | E04, E05 |
 | [S3](s03-git-and-crypt-state.md) | Git and the encryption state | E40 |
-| [S4](s04-pages-and-links.md) | Pages and links | E41, E08, E42 |
+| [S4](s04-pages-and-links.md) | Pages and links | E41, E08 |
 | [S5](s05-check.md) | Checking a store | E09, E10, E53, E11, E43 |
 | [S6](s06-writers.md) | Writing pages | E12, E13 |
 | [S7](s07-mv.md) | Moving pages | E14 |
-| [S8](s08-capture.md) | Capture and the log | E15 |
+| [S8](s08-capture.md) | Capture and the log | E15, E56 |
 | [S9](s09-commit-gate.md) | The commit gate, commits and hooks | E16, E17, E18, E21 |
 | [S10](s10-activity.md) | The activity clock | E19, E20, E51 |
 | [S11](s11-encryption-and-lifecycle.md) | Encryption verbs and starting a store | E22, E23, E55, E24, E44 |
 | [S12](s12-day-and-review.md) | What now: promises, day, health, review and notify | E25, E45, E52, E27, E28, E29 |
-| [S13](s13-workspaces.md) | Workspaces | E30, E46 |
-| [S14](s14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | E31, E32, E47, E33, E34 |
+| [S13](s13-workspaces.md) | Workspaces | E30 |
+| [S14](s14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | E31, E32, E33, E34 |
 | [S15](s15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module | E35, E37, E36 |
 | [S16](s16-build-loop.md) | The build loop | E48, E49, E50, E54 |

@@ -6,7 +6,7 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E30, E46) `pinax where [--dir --json --hook --session --all]`, `track P [--dir --subdir]`, `ignore`, `snooze [--days]`. Identity, claims, workspaces.md, suggestions, the where --hook text (with store lines). Claim field rule and claim-uniqueness finding. Off-switch refusals (ContextOff).
+- **AC1** `test`: (E30) `pinax where [--dir --json --hook --session --all]`, `track P [--dir --subdir]`, `ignore`, `snooze [--days]`. Identity, claims, workspaces.md, suggestions, the where --hook text (with store lines). Claim field rule and claim-uniqueness finding. Off-switch refusals (ContextOff).
 
 ## Reference
 
@@ -14,21 +14,26 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ## Epics
 
-### E30: Workspaces I: identity, claims, workspaces.md, track, ignore, claim rules
+### E30: Workspaces: where, track, ignore, snooze and where --hook
 
-identity (normalised remote, git:<root[:12]>, ~/path) through DirProbe; claims including //sub; workspaces.md; `track P [--dir --subdir]`, `ignore [--dir --subdir]`; the claim FieldRule and the claim-uniqueness finding; ContextOff, with `auto` resolved by workspaces.md.
+One capability, a family of commands over one store file: a session learns which page its folder belongs to, and the answer is recorded.
+
+- `pinax where [--dir --json --hook --session --all]`: a folder's workspace (its identity: the normalised remote, `git:<root[:12]>`, or `~/path`, with a `//sub` claim for a subfolder) and its state: tracked by the page that claims it, ignored, snoozed, or undecided with the likely pages and the areas. `--all` lists every claim and every ignored and snoozed workspace.
+- `pinax where --hook`: the text a session start is told: the store lines (the store when it is not the default one, a folder inside another store, a plain store's encryption line), then the advice for a tracked or an undecided workspace, none for the store itself or an ignored or snoozed one.
+- `pinax track P [--dir --subdir]` adds the workspace to P's `repos:` claims; `pinax ignore` and `pinax snooze [--days]` record the other two answers in workspaces.md.
+- In `check`: a claim's field rule and the finding for a workspace two pages claim. Every command is refused with ContextOff when workspaces are switched off, `auto` resolved by workspaces.md.
 
 Remote normalisation is our own (identities persist in workspaces.md), with a comment saying why (D-003).
 
-Ports (brain.py lines): 13359–13762 (identity, claims, workspaces.md, track, ignore; minus where, suggest, snooze and hook parts).
+Ports (brain.py lines): 13359–13762 (identity, claims, workspaces.md, where, suggestions, track, ignore, snooze, the hook text), 9613–9639 (the store lines).
 
-Brain tests to cover: track cases of test_slow_encryption (on a locked store); otherwise new (brain has no direct test of identity and claims).
+Brain tests to cover: track cases of test_slow_encryption (on a locked store), test_slow_hooks (where --hook), test_slow_encryption (where on locked), test_fast_remedies; otherwise new (brain has no direct test of identity and claims).
 
 - **Size**: M
 - **Status**: open
 - **Depends on**: E27, E09
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/workspaces.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/workspaces.rs && scripts/dev test tests/tests/where.rs && scripts/dev check`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-workspaces/Cargo.toml`
@@ -38,38 +43,19 @@ Brain tests to cover: track cases of test_slow_encryption (on a locked store); o
     - `crates/pinax-workspaces/src/identity.rs`
     - `crates/pinax-workspaces/src/claims.rs`
     - `crates/pinax-workspaces/src/file.rs`
+    - `crates/pinax-workspaces/src/suggest.rs`
+    - `crates/pinax-workspaces/src/hook.rs`
     - `crates/pinax-git/Cargo.toml` — pinax-workspaces
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/probe.rs`
     - `crates/pinax-cli/Cargo.toml` — pinax-workspaces
-    - `crates/pinax-cli/src/args.rs` — `track`, `ignore`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/track.rs`
-    - `crates/pinax-cli/src/cmd/ignore.rs`
-    - `crates/pinax-cli/src/cmd/check.rs`
-    - `tests/tests/workspaces.rs`
-
-### E46: Workspaces II: where, suggestions, snooze, where --hook
-
-`pinax where [--dir --json --hook --session --all]`, `snooze [--days]`, suggestions, the where --hook text (with store lines).
-
-Ports (brain.py lines): where, suggest, snooze and hook parts of 13359–13762, plus 9613–9639.
-
-Brain tests to cover: test_slow_hooks (where --hook), test_slow_encryption (where on locked), test_fast_remedies.
-
-- **Size**: S
-- **Status**: open
-- **Depends on**: E30
-- **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/where.rs && scripts/dev check`
-- **Files**:
-    - `crates/pinax-workspaces/src/lib.rs`
-    - `crates/pinax-workspaces/src/suggest.rs`
-    - `crates/pinax-workspaces/src/hook.rs`
-    - `crates/pinax-cli/src/args.rs` — `where`, `snooze`
+    - `crates/pinax-cli/src/args.rs` — `where`, `track`, `ignore`, `snooze`
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/where_.rs`
+    - `crates/pinax-cli/src/cmd/track.rs`
+    - `crates/pinax-cli/src/cmd/ignore.rs`
     - `crates/pinax-cli/src/cmd/snooze.rs`
+    - `crates/pinax-cli/src/cmd/check.rs` — the claim rule and the claim-uniqueness finding
+    - `tests/tests/workspaces.rs`
     - `tests/tests/where.rs`

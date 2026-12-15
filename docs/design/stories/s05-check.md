@@ -29,7 +29,7 @@ Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tre
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E42
+- **Depends on**: E08
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check.rs && scripts/dev test tests/tests/fields.rs && scripts/dev check`
 - **Files**:
@@ -63,7 +63,7 @@ The reference graph (a page's parent, its ancestors and descendants) arrives her
 
 The version note and `pinax version --stamp` are E53, and the skew and stamp-drop errors E16's, in the staged gate where brain raises them: Lifecycle's rules, apart from the Pages and Links rules here.
 
-Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent cycles), 6735–6892.
+Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent cycles), 6689–6892 (a page's lines with generated sections blanked, milestones).
 
 Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_dates (milestones), test_fast_fields (ancestors and parent cycles).
 

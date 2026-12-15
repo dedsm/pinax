@@ -35,7 +35,7 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E15, E10, E53
+- **Depends on**: E56, E10, E53
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check_staged.rs && scripts/dev check`
 - **Files**:
@@ -78,7 +78,7 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-kernel/src/lib.rs`
-    - `crates/pinax-kernel/src/message.rs` — completes the message enum begun in E15
+    - `crates/pinax-kernel/src/message.rs` — completes the message enum begun in E56
     - `crates/pinax-commits/Cargo.toml`
     - `crates/pinax-commits/clippy.toml`
     - `crates/pinax-commits/src/lib.rs`

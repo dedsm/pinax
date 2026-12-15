@@ -67,7 +67,7 @@ Also: fixtures: tests/fixtures/stores/brain-v22/**
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E35, E46
+- **Depends on**: E35, E30
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/adopt.rs && scripts/dev check`
 - **Files**:
@@ -100,13 +100,15 @@ what brain.nix plus agent-harness/default.nix do:
 
 package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths E40, E22, E23 and E25 read. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks.
 
+It stays whole though its notifier and its agents' hooks could be used apart: nixos-config switches from brain's module to this one in a single step (the story's outcome), so no part ships to anyone before the whole, and every part is proven by the one `nix flake check`.
+
 Ports (brain.py lines): brain.nix (462 lines), agent-harness/default.nix (brain parts).
 
 Brain tests to cover: brain.nix hookTests and notifyTests.
 
 - **Size**: M
 - **Status**: open
-- **Depends on**: E35, E29, E46
+- **Depends on**: E35, E29, E30
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`
 - **Files**:
