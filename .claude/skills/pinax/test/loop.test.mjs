@@ -339,7 +339,8 @@ test('a harness that cannot find its binary is not red', () => {
   w.answers({ 'junit.xml': junit([['works', "expected tools/archcheck's binary at /x"]]), 'test.exit': '100' })
   const red = w.loop('red')
   assert.equal(red.status, 1)
-  assert.match(red.out, /none failed on an assertion/)
+  assert.match(red.out, /not red: 1 failed in its setup/)
+  assert.match(red.out, /failed in its setup \(the binary\): \S*works/)
 })
 
 // node --test's JUnit report: a test case, no suite around it, its failure's cause written out.
@@ -1066,4 +1067,73 @@ test('a change rebased and pushed by hand is found in the base by its patches, a
   assert.equal(ci.status, 0, ci.out + ci.err)
   assert.equal(JSON.parse(fs.readFileSync(path.join(w.records, 'ci.json'), 'utf8')).head, landedAt, 'the commit that landed, not the one gated')
   assert.equal(nextOf(w).step, 'report')
+})
+
+test("a spec's Risk: high. counts only as a sentence outside a code span", () => {
+  const w = world('spec-risk')
+  const said = (doneWhen) => {
+    const story = storyJson()
+    story.epic.done_when = doneWhen
+    w.answers({ 'story.json': story })
+    const brief = w.loop('brief', 'S1', 'E01', '--json')
+    assert.equal(brief.status, 0, brief.err)
+    return JSON.parse(brief.out).risk
+  }
+  let risk = said('`scripts/dev test tests/tests/a.rs && scripts/dev check`, which proves the rule `Risk: high.` quoted')
+  assert.equal(risk.spec, null, 'a code span that quotes the rule rates nothing')
+  assert.equal(risk.level, 'low')
+  risk = said('`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.')
+  assert.equal(risk.spec, 'high', 'the sentence outside a code span rates the epic')
+  assert.equal(risk.level, 'high')
+})
+
+test('review record refuses a finding with no title or an unknown severity, records nothing and asks again', () => {
+  const w = world('review-malformed')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  assert.equal(w.loop('gate').status, 0)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
+  const before = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => fs.readFileSync(path.join(w.records, n), 'utf8'))
+  const tryWith = (id, findings) => {
+    w.reviewer(id, path.join(w.records, file), findings)
+    return w.loop('review', 'record', 'general', id)
+  }
+  for (const [id, finding, said] of [
+    ['b1', { severity: 'blocker', title: 'a thing', where: 'x:1', why: 'y' }, /blocker/],
+    ['b2', { title: 'a thing', where: 'x:1', why: 'y' }, /severity/],
+    ['b3', { severity: 'high', title: '  ', where: 'x:1', why: 'y' }, /title/],
+  ]) {
+    const recorded = tryWith(id, [{ severity: 'low', title: 'fine', where: 'x:2', why: 'z' }, finding])
+    assert.equal(recorded.status, 1, recorded.out + recorded.err)
+    assert.match(recorded.out + recorded.err, said)
+    assert.match(recorded.out + recorded.err, /again/)
+    const after = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => fs.readFileSync(path.join(w.records, n), 'utf8'))
+    assert.deepEqual(after, before, 'nothing of it is recorded')
+  }
+  const fine = tryWith('b4', [{ severity: 'High', title: 'a thing', where: 'x:1', why: 'y' }])
+  assert.equal(fine.status, 0, fine.out + fine.err)
+  assert.match(fine.out, /\(high\) a thing/)
+})
+
+test('a failure raised while a test was set up is not red, and is named', () => {
+  for (const [name, message, what] of [
+    ['sandbox', 'a temporary directory: Os { code: 28, kind: StorageFull }', 'the sandbox'],
+    ['identity', 'a git configuration: Os { code: 13, kind: PermissionDenied }', 'the git identity'],
+    ['gnupg', 'gnupg mode: Os { code: 1, kind: PermissionDenied }', 'the GnuPG home'],
+    ['binary', 'pinax runs (is PINAX_BIN built?): Os { code: 2, kind: NotFound }', 'the binary'],
+  ]) {
+    const w = world(`setup-${name}`)
+    assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+    w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() {}\n#[test]\nfn other() {}\n' }, 'test(kernel): the thing works')
+    w.answers({ 'junit.xml': junit([['works', message], ['other', 'assertion `left == right` failed']]), 'test.exit': '100' })
+    const red = w.loop('red')
+    assert.equal(red.status, 1, red.out + red.err)
+    assert.match(red.out, /not red: 1 failed in its setup/)
+    assert.match(red.out, new RegExp(`failed in its setup \\(${what}\\): \\S*works`))
+  }
 })
