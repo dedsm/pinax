@@ -324,8 +324,13 @@ fn a_named_path_outside_the_store_is_refused() {
     s.write("projects/a.md", &canonical("A", "project", ""));
     let outside = s.root().join("elsewhere.md");
     std::fs::write(&outside, "---\ntitle: X\nstatus: wip\n---\n").expect("a file written");
+    // A departure from brain, which rewrites any file named: pinax writes inside its store only.
     let run = s.pinax(&["normalize", outside.to_str().expect("UTF-8")]).code(1);
-    assert!(said(&run).iter().any(|l| l.contains("is not in the store")), "stderr:\n{}", run.stderr);
+    assert_eq!(
+        said(&run),
+        [format!("pinax: {} is not in the store {}", outside.display(), s.store().display()).as_str()]
+    );
+    assert_eq!(run.stdout, "");
     assert_eq!(std::fs::read_to_string(&outside).expect("read"), "---\ntitle: X\nstatus: wip\n---\n");
 }
 
@@ -344,6 +349,26 @@ fn in_a_git_store_the_pages_are_what_git_sees() {
     s.git(&["commit", "-q", "-m", "pages"]).ok();
     assert_eq!(normalize(&s, &[]), lines(&["projects/tracked.md", "projects/untracked.md"]));
     assert_eq!(s.read("projects/ignored.md"), drift, "an ignored draft is not a page");
+}
+
+#[test]
+fn in_a_git_store_hidden_dirs_and_tmp_are_out_and_paths_sort_by_their_parts() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let drift = "---\ntitle: X\nkind: project\nstatus: wip\n---\n\nbody\n";
+    // git lists `a-b/x.md` before `a/x.md` ('-' sorts before '/'); brain's paths sort by their parts.
+    for rel in ["projects/a-b/x.md", "projects/a/x.md", "projects/.drafts/x.md", "areas/.trash/y.md"] {
+        s.write(rel, drift);
+    }
+    for dir in ["projects", "tmp", ".hidden", "areas/.trash"] {
+        s.write(&format!("{dir}/.gitkeep"), "");
+    }
+    assert_eq!(normalize(&s, &[]), lines(&["projects/a/x.md", "projects/a-b/x.md", "projects/.gitkeep"]));
+    assert_eq!(s.read("projects/.drafts/x.md"), drift, "a hidden directory holds no page");
+    assert_eq!(s.read("areas/.trash/y.md"), drift, "a hidden directory holds no page");
+    for dir in ["tmp", ".hidden", "areas/.trash"] {
+        assert_eq!(s.read(&format!("{dir}/.gitkeep")), "", "{dir}");
+    }
 }
 
 // ------------------------------------------------------------------ refusals
