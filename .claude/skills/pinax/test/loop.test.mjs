@@ -1741,7 +1741,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /security/)
   reviewBy(up, up.records, 'security', 's1')
-  const fix = up.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() { }\n' }, 'fix(new): the nit')
+  const fix = up.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the nit')
   assert.equal(up.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   assert.equal(up.loop('gate').status, 0)
   next = nextOf(up)
