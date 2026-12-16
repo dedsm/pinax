@@ -179,6 +179,261 @@
       "why": "trialOf compares the trial's builds only with earlier builds of the trial's own sizes, XS and S. Pinax has none, so the verdict will still read 'no earlier builds' at build 5 of 5, and the config would sit with no decision. The two obvious measures disagree, so the rule must be set before the verdict. A medium or high finding is a defect at any size, which makes it the fairest measure across sizes; the bias favours small builds, so the per-line figure is shown too.",
       "arithmetic": "Trial (E60, E61, medium): 2.5 findings a build, 0 medium or higher, 5 findings over 278 lines = 1.80 per 100 lines. The 8 M builds at high effort: 48 findings = 6.0 a build, 10 medium = 1.25 a build, 42 findings of the 6 of them whose lines were measured, over their 8,849 lines, = 0.47 per 100. What rides on it: builder output 397-411 tokens a request at medium against 995 at high (mean of 8). At 52 requests that is about 30.7k tokens x $25/M = $0.77, plus their 1-hour cache write ($0.31): about $1.08 for every XS or S build.",
       "state": "open"
+    },
+    {
+      "id": "P18",
+      "retro": "2026-12-16T01:48:51.364Z",
+      "kind": "config",
+      "title": "The builder's cache goes to the 5-minute rate, as P4's rule now says (0 of the last 5 builds waited over 300 s); ci keeps its 240 s bound and P15 is dropped",
+      "why": "P4's decision rule (after 5 builds, switch if fewer than 2 waited over 300 s) now fires: the tally's cache measure over E41, E60, E61, E58, E59 has over 0, longest 243 s. P15 was built on the earlier window (E57 375 s, E54 481 s); since then CI polls shrank (E58 and E59 called ci twice each), so its saving fell below the switch's. The two are exclusive: a background ci wait of 20-55 min expires a 5-minute cache every build.",
+      "arithmetic": "Tally cache, last 5: builder writes $9.5158 at 1h vs $5.9476 at 5m = $3.57 saved, $0.71 a build. All 12 builds: builder cache_write $21.948 x 0.625 = $13.72, saving $8.23; 2 of 12 waited over 300 s (E57 375 s at a 195.6k average context, E54 481 s at 145.4k), each expiry rewriting the context at $6.25/M less the cache read it replaces: $1.12 + $0.84 = $1.96; net $6.27, $0.52 a build. P15's alternative on the same window: ci calls E41 11, E60 7, E61 5, E58 2, E59 2 = 27, 22 beyond one each, x about $0.09 (180k x $0.5/M) = $1.98, $0.40 a build. Per size, from cache writes x 0.375: M last five average $2.34 -> $0.88 less expiry risk 2/10 x $1.0 = $0.68; S (E60 $0.95) $0.36; XS (E61 $0.82) $0.31.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.7
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.35
+        },
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": -0.3
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "The Claude Code setting that sets the main session's cache lifetime has still to be found (P4 said so) and David launches that session; config.json touches the done check, risk floor and judge, and feat/SKILL.md the ci guarantee whose 240 s bound must stay."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P19",
+      "retro": "2026-12-16T01:48:51.364Z",
+      "kind": "check",
+      "title": "A read guard: the builder never reads whole a file over about 32 KB or a saved diff of another repository; it greps, then reads the range it needs",
+      "why": "The M dollar crossing is the builder's context: cache reads $4.59 -> $7.92 a build from the first five M builds to the last five, average context 140k -> 188k. 17 single reads of 10-24k tokens (brief.mjs, tally.mjs, lib.mjs, review.mjs, loop.test.mjs read whole, Proofhouse diffs saved to tmp/scratch and read whole in E58 and E59, architecture.toml) ride every later request. The feat skill already says to read a file only for what the fact sheet does not say, and the builder still reads whole files; a hook enforces it. It shares its saving with the open P16 (not additive) but needs no fact sheet and covers the Proofhouse diffs P16's sheet would not.",
+      "arithmetic": "From the builder transcripts: 17 reads over 12 builds, 267,181 tokens, carried to each build's end = $7.90 of cache reads ($0.66 a build); cut to a 3k-token range each = $6.39 saved ($0.53 a build). Last five M builds (E57, E54, E41, E58, E59): $5.08 of cache reads ($1.02 a M build, 39% of the M median's $2.61 over its $8.33 baseline), plus 165.8k fewer tokens written at $10/M = $1.66; $1.35 a M build at most, about half expected = -$0.7. E60 and E61 made no such read.",
+      "files": [
+        ".claude/settings.json",
+        ".claude/skills/pinax/loop/read-guard.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/settings.json",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/read-guard.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.7
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "A project hook also binds David's own sessions and the reviewers, must let Edit's read-before-edit through with a ranged read, conflicts with disabling hooks to mute the brain hook, and feat/SKILL.md enforces red, the gate, review, ready and push and ci."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P20",
+      "retro": "2026-12-16T01:48:51.364Z",
+      "kind": "check",
+      "title": "The effort trial counts a build only when its transcript ran at the trial's effort; E60 and E61 ran at high, so the trial has 0 of 5 builds, and the brief or next flags a session whose effort is not the one briefed",
+      "why": "Claude Code recorded effort high on every builder line of E60 (91) and E61 (134), while their reports say medium, trial true: report.mjs takes models from the brief (said.models) and tally.mjs trialOf counts r.models.builder.trial. Nothing in the loop sets the running session's effort, so the judge is judging a treatment that never ran, and P17's arithmetic (open) rests on it.",
+      "arithmetic": "Tally trial: 2 of 5 builds, 2.5 findings a build, verdict 'no earlier builds', all at effort high per the transcripts. P17's 397-411 output tokens a request 'at medium' is small builds at high: M builds at high run 724 (E49) to 1,324 (E57) a request, so its $1.08 per XS or S build is size, not effort. What a real medium run may save: E60 and E61 output $0.52 and $0.53 (20,683 and 21,386 tokens x $25/M); about a third less output plus its 1h cache write is about $0.2 a build.",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.2
+        },
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": -0.2
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "Counting by the transcript's effort is a plain change to the judge (report.mjs, tally.mjs), but making the session run at the briefed effort needs a mechanism the loop lacks, and brief.mjs and config.json carry the review, done check and risk floor guarantees."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P21",
+      "retro": "2026-12-16T01:48:51.364Z",
+      "kind": "check",
+      "title": "The tally prices each role's opening context, and build sessions start without David's own SessionStart hook, which runs brain against his real store",
+      "why": "The builder opens at 44-45k tokens against a reviewer's 9k, the loop's largest fixed cost and unmeasured. In all 12 build sessions a SessionStart hook from David's own settings ran `brain health --hook` against his real store, which AGENTS.md's Never forbids, and put its output in the builder's context with the instruction to offer a store remedy in the first reply; the agent list and deferred tools add more.",
+      "arithmetic": "Builder first_request 44,327-45,477 tokens x 830 requests = 37.4M cache-read tokens = $18.71 over 12 builds, $1.56 a build, 17% of the builder's $107.78 (E59: 28,034 read from cache on request 1, 17,441 written fresh). Attachments: hook additional context 3,686 chars + hook message 707 + agent list 10,773 + deferred tools 2,483 + MCP 867 = 18.5k chars, about 4.6k tokens: x 80 requests x $0.5/M = $0.18 + 4.6k x $10/M = $0.05 for an M build ($0.23); x 52 requests for S or XS = $0.12 + $0.05 = $0.17.",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.2
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.15
+        },
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": -0.15
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "The measure is a change to the judge (report.mjs, tally.mjs), but the hook is in David's own settings, outside the loop; muting it for the project by disabling all hooks would also disable the read guard."
+      },
+      "state": "open"
     }
   ]
 }
