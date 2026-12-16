@@ -195,9 +195,12 @@ fn the_document_names_the_page_and_its_backlinks_sorted_by_path() {
 #[test]
 fn the_head_is_the_contract_the_date_the_time_and_the_store() {
     let s = store(&[]);
-    let doc = to(&s, "p", &["--json"]).ok().json();
-    let keys: Vec<&str> = doc.as_object().expect("an object").keys().map(String::as_str).collect();
+    let run = to(&s, "p", &["--json"]).ok();
+    // The keys in the order the document writes them: serde_json's Value sorts its keys, so they are read off the text.
+    let keys: Vec<&str> =
+        run.stdout.lines().filter_map(|l| l.strip_prefix("  \"")).filter_map(|l| l.split('"').next()).collect();
     assert_eq!(keys, ["schema", "date", "generated_at", "store", "to", "from"]);
+    let doc = run.json();
     assert_eq!(doc["schema"], "pinax.links/1");
     assert_eq!(doc["date"], "2026-01-15");
     assert_eq!(doc["generated_at"], "2026-01-15T09:00:00+00:00");
