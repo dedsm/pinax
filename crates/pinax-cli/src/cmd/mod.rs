@@ -2,6 +2,7 @@
 //! machine's configuration, later the contexts' adapters), writing to the output it is given and returning the run's
 //! exit status.
 
+mod check;
 mod config;
 mod encrypt;
 mod json;
@@ -13,10 +14,13 @@ mod version;
 use std::io::{self, Write};
 use std::path::Path;
 
+use path_clean::PathClean;
 use pinax_config::ports::MachineConfig;
 use pinax_encryption::ports::RepoProbe;
 use pinax_encryption::state::{CryptState, crypt_state};
+use pinax_fs::store::store_key;
 use pinax_kernel::clock::Clock;
+use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{Revisions, StoreFiles, StoreWriter};
 use pinax_pages::ports::PageUniverse;
 
@@ -45,6 +49,16 @@ pub struct Context<'a> {
 }
 
 impl Context<'_> {
+    /// The path of the store `named` (from the working directory) is, once its links are followed; none when it is
+    /// outside the store.
+    pub fn in_store(&self, named: &Path) -> Option<RelPath> {
+        store_key(&self.cwd.join(named).clean())
+            .strip_prefix(store_key(self.store))
+            .ok()
+            .and_then(Path::to_str)
+            .and_then(|rel| RelPath::new(rel).ok())
+    }
+
     /// The store's crypt state. The hooks check joins it with the hooks (E21): until then it passes.
     pub fn crypt_state(&self) -> CryptState {
         crypt_state(self.store, self.repo, self.revisions, self.files)
@@ -60,5 +74,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Encrypt(args) => encrypt::run(args, &cx.crypt_state(), out),
         Command::Normalize(args) => normalize::run(args, cx, out, err),
         Command::Links(args) => links::run(args, cx, out, err),
+        Command::Check(args) => check::run(args, cx, err),
     }
 }

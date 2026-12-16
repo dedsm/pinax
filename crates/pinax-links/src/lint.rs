@@ -9,11 +9,12 @@
 //! index.md or PERSONAL.md still ciphertext stops the lint (brain let `StoreLocked` reach its `main`). log.md, the
 //! manual's files, raw/ and log-archive/ are never linted: their links are examples or history.
 //!
-//! The messages are the published text of `pinax links` (and, later, of `check`), brain's words.
+//! The messages are the published text of `pinax links` and of `check` (the lint's findings), brain's words.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use pinax_kernel::finding::{Finding, FindingSource, Rule};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::discover;
@@ -208,6 +209,21 @@ impl fmt::Display for Problem {
 impl fmt::Display for LinkProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.path, self.problem)
+    }
+}
+
+/// A wikilink no file answers, or several do.
+pub const UNRESOLVED_LINK: Rule = Rule::new("links.unresolved");
+
+/// A markdown link to a relative path.
+pub const RELATIVE_LINK: Rule = Rule::new("links.relative");
+
+impl FindingSource for Report {
+    /// The errors, then the warnings, as `check` reports them.
+    fn findings(&self) -> Vec<Finding> {
+        let errors = self.errors.iter().map(|p| Finding::error(UNRESOLVED_LINK, &p.path, p.problem.to_string()));
+        let warnings = self.warnings.iter().map(|p| Finding::warning(RELATIVE_LINK, &p.path, p.problem.to_string()));
+        errors.chain(warnings).collect()
     }
 }
 

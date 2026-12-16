@@ -1,0 +1,20 @@
+[package]
+name = "pinax-gate"
+description = "Pinax's gate: the check's verdict, the store-state rule G1, and the rules of the working tree a check judges"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-config = { path = "../pinax-config" }
+pinax-encryption = { path = "../pinax-encryption" }
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-links = { path = "../pinax-links" }
+pinax-pages = { path = "../pinax-pages" }
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true

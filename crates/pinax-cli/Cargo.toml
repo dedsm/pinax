@@ -18,6 +18,7 @@ pinax-config = { path = "../pinax-config" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-exec = { path = "../pinax-exec" }
 pinax-fs = { path = "../pinax-fs" }
+pinax-gate = { path = "../pinax-gate" }
 pinax-git = { path = "../pinax-git" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }

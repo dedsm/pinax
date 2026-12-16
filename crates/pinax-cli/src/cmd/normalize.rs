@@ -7,13 +7,11 @@
 //! (brain had written the pages before it).
 
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use path_clean::PathClean;
 use pinax_encryption::refusal::still_ciphertext;
-use pinax_fs::store::store_key;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::ReadError;
 use pinax_pages::normalize::{Target, Unreadable, normalize};
 
@@ -49,19 +47,10 @@ fn plan(args: &NormalizeArgs, cx: &Context<'_>) -> Result<Target, Refusal> {
     if args.paths.is_empty() {
         return Ok(Target::Store);
     }
-    let root = store_key(cx.store);
     let paths = args
         .paths
         .iter()
-        .map(|p| {
-            let named: PathBuf = cx.cwd.join(p).clean();
-            store_key(&named)
-                .strip_prefix(&root)
-                .ok()
-                .and_then(Path::to_str)
-                .and_then(|rel| RelPath::new(rel).ok())
-                .ok_or_else(|| outside(&named, cx.store))
-        })
+        .map(|p| cx.in_store(p).ok_or_else(|| outside(&cx.cwd.join(p).clean(), cx.store)))
         .collect::<Result<_, _>>()?;
     Ok(Target::Paths(paths))
 }

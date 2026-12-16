@@ -23,7 +23,8 @@ path-clean = "1"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
 # pinax-links: wikilinks and markdown links (brain's `re` patterns, a lookbehind aside); pinax-config: the registry's
-# value patterns (brain's `re.fullmatch`), shown in its messages as written.
+# value patterns (brain's `re.fullmatch`), shown in its messages as written; pinax-pages: the field registry's value
+# patterns and the tracker links (brain's `re`).
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 # `~` expansion on paths (`path`), with the home directory passed in rather than looked up (no `tilde`, so no `dirs`).
 # pinax-views (D-003, D-001 §11): each contract's JSON schema derived from its type, never kept by hand.
@@ -32,6 +33,8 @@ shellexpand = { version = "3", default-features = false, features = ["base-0", "
 syn = { version = "3", default-features = false, features = ["full", "parsing", "visit"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# pinax-pages (D-003): a digest's pin to its raw file, the sha256 of its bytes (brain's `hashlib.sha256`).
+sha2 = "0.10"
 # pinax-encryption's tests: git's blob id of a fixed file's bytes (SHA-1 over `blob <len>\0<bytes>`).
 sha1_smol = "1"
 # tools/archcheck: every part of the published language, listed from its enum (`VariantArray`), so no copy is kept.

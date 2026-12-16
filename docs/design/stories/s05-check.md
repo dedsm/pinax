@@ -29,7 +29,7 @@ Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tre
 
 - **Size**: M
 - **Risk**: high: it opens the Gate context, its verdict and G1 (a locked or plain store fails), on which the commit gate AGENTS.md rule 8 protects is built.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E08
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check.rs && scripts/dev test tests/tests/fields.rs && scripts/dev check`
@@ -55,6 +55,7 @@ Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tre
     - `crates/pinax-cli/src/cmd/check.rs`
     - `tests/tests/check.rs`
     - `tests/tests/fields.rs`
+    - `docs/design/architecture/glossary.md` — `check`'s findings, output and exit status
 
 ### E10: Page state in check: state lint, milestones, horizon and parent cycles
 

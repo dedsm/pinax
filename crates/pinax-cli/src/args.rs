@@ -39,6 +39,9 @@ pub enum Command {
     /// Lint the store's internal links (broken or ambiguous [[wikilinks]] are errors, relative markdown links
     /// warnings); with --to, list the pages that link to a page instead.
     Links(LinksArgs),
+    /// Validate the store (the gate): its configuration, every page's frontmatter, its links and PERSONAL.md; a
+    /// locked or plain store fails.
+    Check(CheckArgs),
 }
 
 impl Command {
@@ -46,7 +49,8 @@ impl Command {
     /// context's table). Each verb states its class here, once, beside its name.
     pub fn class(&self) -> CommandClass {
         match self {
-            Command::Today | Command::Version | Command::Encrypt(_) => CommandClass::Other,
+            // check judges the store's state itself (G1), as brain's guard leaves it to.
+            Command::Today | Command::Version | Command::Encrypt(_) | Command::Check(_) => CommandClass::Other,
             Command::Config(args) if args.defaults => CommandClass::Other,
             Command::Config(_) => CommandClass::PageReader,
             Command::Normalize(_) => CommandClass::Writer,
@@ -93,6 +97,16 @@ impl LinksArgs {
     pub fn page(&self) -> Option<&str> {
         self.to.as_deref().filter(|to| !to.is_empty())
     }
+}
+
+/// `check`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct CheckArgs {
+    /// The pages to check, from the working directory; none: every page, then the store's links and PERSONAL.md.
+    pub paths: Vec<PathBuf>,
+    /// Warnings fail the check too.
+    #[arg(long)]
+    pub strict: bool,
 }
 
 /// `config`'s flags.
@@ -153,6 +167,8 @@ mod tests {
         assert_eq!(class(&["pinax", "links", "--to", "p"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "links", "--to", "p", "--json"]), Some(CommandClass::ContractRead));
         assert_eq!(class(&["pinax", "links", "--to", "", "--json"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "check"]), Some(CommandClass::Other));
+        assert_eq!(class(&["pinax", "check", "--strict", "projects/p.md"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

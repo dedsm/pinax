@@ -26,7 +26,7 @@ pub(crate) fn repr_list(items: &[String]) -> String {
 
 /// `repr(s)`: in single quotes, or double quotes when it holds a single quote and no double one; the backslash, the
 /// quote, and the characters Python does not print escaped.
-fn repr(s: &str) -> String {
+pub(crate) fn repr(s: &str) -> String {
     let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
