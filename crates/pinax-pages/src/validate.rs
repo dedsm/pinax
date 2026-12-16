@@ -12,6 +12,7 @@
 //! The rules a workspace claim (`repos`) breaks are the Workspaces context's (S13), not here.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
 
 use pinax_kernel::date::Date;
 use pinax_kernel::finding::Finding;
@@ -22,21 +23,16 @@ use sha2::{Digest, Sha256};
 
 use crate::discover;
 use crate::field_findings::{field_findings, tagged, tags};
+use crate::fields::{FIELDS, FieldType};
 use crate::page::{Page, Value, stem, strip};
 use crate::py;
 use crate::rules;
 use crate::schema::{Attention, Kind, ShapeTag, Status};
 
-pub use crate::personal::{PERSONAL_FILE, personal};
+pub use crate::personal::personal;
 
 /// The fields every page must have (brain's `REQUIRED`).
 const REQUIRED: [&str; 5] = ["title", "kind", "status", "created", "updated"];
-
-/// The fields that hold a date (brain's `DATE_FIELDS`).
-const DATE_FIELDS: [&str; 6] = ["created", "updated", "started", "finished", "due", "verified"];
-
-/// The fields that hold a list (brain's `LIST_FIELDS`).
-const LIST_FIELDS: [&str; 3] = ["tags", "links", "repos"];
 
 /// The kinds whose pages run from a start to a finish (brain's `TIMELINE_KINDS`).
 const TIMELINE_KINDS: [Kind; 3] = [Kind::Goal, Kind::Initiative, Kind::Project];
@@ -94,11 +90,11 @@ fn on_host(host: &str, known: &[&str]) -> bool {
 /// `_has_tracker_link`).
 pub fn has_tracker_link(page: &Page) -> bool {
     let Some(Value::List(links)) = page.get("links") else { return false };
-    // The patterns are constants of the code, which its tests compile.
-    let (Ok(key), Ok(url), Ok(issue)) = (Regex::new(ISSUE_KEY_ENTRY), Regex::new(URL), Regex::new(FORGE_ISSUE_PATH))
-    else {
-        return false;
-    };
+    // The patterns are constants of the code, compiled once; its tests compile them.
+    static PATTERNS: LazyLock<Option<(Regex, Regex, Regex)>> = LazyLock::new(|| {
+        Some((Regex::new(ISSUE_KEY_ENTRY).ok()?, Regex::new(URL).ok()?, Regex::new(FORGE_ISSUE_PATH).ok()?))
+    });
+    let Some((key, url, issue)) = PATTERNS.as_ref() else { return false };
     links.iter().map(|item| strip(item)).any(|entry| {
         key.is_match(entry)
             || url.captures_iter(entry).any(|m| {
@@ -219,13 +215,16 @@ fn schema_findings(path: &RelPath, page: &Page, found: &mut Vec<Finding>) {
         let why = format!("attention '{}' not in {}", text_of(page, "attention"), names(Attention::NAMES));
         found.push(Finding::error(rules::STATE_VALUE, path, why));
     }
-    for d in DATE_FIELDS.iter().filter(|d| truthy(page, d)) {
+    // The v8 schema's date and list fields, from the registry (brain's `DATE_FIELDS`, `LIST_FIELDS`), in its order:
+    // brain's named `verified` last and `repos` after `tags` and `links`, which only orders two findings of one page.
+    let core = |ty: FieldType| FIELDS.iter().filter(move |f| f.core && f.ty == ty).map(|f| f.name);
+    for d in core(FieldType::Date).filter(|d| truthy(page, d)) {
         let value = text_of(page, d);
         if !is_date(&value) {
             found.push(Finding::error(rules::DATE, path, format!("{d} '{value}' is not an ISO YYYY-MM-DD date")));
         }
     }
-    for lf in LIST_FIELDS.iter().filter(|lf| matches!(page.get(lf), Some(Value::Text(_)))) {
+    for lf in core(FieldType::List).filter(|lf| matches!(page.get(lf), Some(Value::Text(_)))) {
         found.push(Finding::error(rules::LIST, path, format!("{lf} must be a list")));
     }
     if truthy(page, "progress") && has_tracker_link(page) {

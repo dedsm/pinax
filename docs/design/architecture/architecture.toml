@@ -85,7 +85,8 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-pages/src/frontmatter.rs", "crates/pinax-pages/src/schema.rs",
                              "crates/pinax-pages/src/new.rs"] },
-  { part = "output", paths = ["crates/pinax-pages/src/query.rs"] },
+  { part = "output", paths = ["crates/pinax-pages/src/query.rs", "crates/pinax-pages/src/validate.rs",
+                              "crates/pinax-pages/src/field_findings.rs", "crates/pinax-pages/src/personal.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib"] },
@@ -141,6 +142,7 @@ owns = [
 published = [
   { part = "exit-statuses", paths = ["crates/pinax-gate/src/verdict.rs"] },
   { part = "messages", paths = ["crates/pinax-gate/src/push.rs", "crates/pinax-gate/src/deep.rs"] },
+  { part = "output", paths = ["crates/pinax-gate/src/sources.rs", "crates/pinax-gate/src/worktree.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "finding", "refusal", "message", "store"] },
@@ -568,7 +570,8 @@ published = [
   { part = "test-seam", paths = ["crates/pinax-cli/src/root.rs"] },
   { part = "environment", paths = ["crates/pinax-cli/src/root.rs"] },
   { part = "output", paths = ["crates/pinax-cli/src/cmd/config.rs", "crates/pinax-cli/src/cmd/encrypt.rs",
-                              "crates/pinax-cli/src/cmd/version.rs", "crates/pinax-cli/src/cmd/json.rs"] },
+                              "crates/pinax-cli/src/cmd/version.rs", "crates/pinax-cli/src/cmd/json.rs",
+                              "crates/pinax-cli/src/cmd/check.rs"] },
 ]
 reads = "all contexts and adapters"
 uses = ["argv", "environment", "stdout/stderr", "exit status", "current_exe"]

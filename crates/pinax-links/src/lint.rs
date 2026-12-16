@@ -20,12 +20,13 @@ use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
+use pinax_pages::schema::PERSONAL_FILE;
 
 use crate::verbatim::lintable;
 use crate::wikilink::{is_external, markdown_targets, page_targets};
 
 /// The sources linted beside the pages, in order.
-const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), RelPath::from_static("PERSONAL.md")];
+const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), PERSONAL_FILE];
 
 /// Files never linted: the manual and README carry example links, log.md is history whose links may outlive their
 /// targets.

@@ -5,9 +5,14 @@
 //! A file with a problem contributes nothing, so its keys keep the layer below; local.toml's problems are its own
 //! (`local_errors`), which never block a commit. A file that exists but cannot be read at all is never the defaults:
 //! `load` gives `Unavailable`.
+//!
+//! In a check (brain.py 3150–3160), pinax.toml's problems are errors; local.toml's, and the retired keys, are
+//! warnings, since this machine's file is never a commit's; a file that cannot be read at all is an error.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
+use pinax_kernel::finding::{Finding, FindingSource, Rule, Severity};
 use pinax_kernel::store::{ReadError, StoreFiles, is_ciphertext};
 
 use crate::local;
@@ -152,6 +157,35 @@ impl Resolved {
     pub fn ok(&self) -> bool {
         self.errors.is_empty() && self.local_errors.is_empty()
     }
+
+    /// The frontmatter fields the store declares beside the CLI's (`schema.extra_fields`).
+    pub fn extra_fields(&self) -> BTreeSet<String> {
+        match self.value("schema.extra_fields") {
+            Value::List(items) => items.iter().cloned().collect(),
+            _ => BTreeSet::new(),
+        }
+    }
+}
+
+/// The configuration's rule in a check: a problem of pinax.toml or local.toml, or a file of them that cannot be read.
+pub const CONFIG_RULE: Rule = Rule::new("config.file");
+
+impl FindingSource for Resolved {
+    /// pinax.toml's problems as errors, then local.toml's and the retired keys as warnings.
+    fn findings(&self) -> Vec<Finding> {
+        let found = |severity, text: String| Finding::bare(severity, CONFIG_RULE, text);
+        let errors = self.errors.iter().map(|e| found(Severity::Error, e.to_string()));
+        let local = self.local_errors.iter().map(|e| found(Severity::Warning, e.to_string()));
+        let retired = self.warnings.iter().map(|w| found(Severity::Warning, w.to_string()));
+        errors.chain(local).chain(retired).collect()
+    }
+}
+
+impl FindingSource for Unavailable {
+    /// The file that cannot be read, an error.
+    fn findings(&self) -> Vec<Finding> {
+        vec![Finding::bare(Severity::Error, CONFIG_RULE, self.to_string())]
+    }
 }
 
 /// The configuration of the store at `store`, whose files are `files`, on the machine `machine`, `builtin` being the
@@ -285,5 +319,22 @@ mod tests {
         let unreadable = MemoryStore::new().with_unreadable(STORE_FILE, "Is a directory");
         let e = load(&unreadable, &none(), Path::new(STORE), BuiltinFields::default()).err().map(|e| e.to_string());
         assert_eq!(e.as_deref(), Some("pinax.toml: cannot be read: Is a directory"));
+    }
+
+    #[test]
+    fn a_check_finds_the_store_s_errors_and_this_machine_s_warnings() {
+        let files = MemoryStore::new().with(STORE_FILE, "[quiet]\nfocus = -1\n[schema]\nextra_fields = [\"mood\"]\n");
+        let local = format!("[stores.\"{STORE}\".limits.focus]\nmax = 1\n");
+        let config = load(&files, &Machine(Ok(local.into_bytes())), Path::new(STORE), BuiltinFields::default())
+            .expect("readable");
+        let severities: Vec<Severity> = config.findings().iter().map(|f| f.severity).collect();
+        assert_eq!(severities, [Severity::Error, Severity::Warning]);
+        assert!(config.extra_fields().is_empty(), "a file with a problem contributes nothing");
+        let files = MemoryStore::new().with(STORE_FILE, "[schema]\nextra_fields = [\"mood\"]\n");
+        let config = load(&files, &none(), Path::new(STORE), BuiltinFields::default()).expect("readable");
+        assert_eq!(config.extra_fields(), BTreeSet::from(["mood".to_owned()]));
+        let locked = MemoryStore::new().with(STORE_FILE, CRYPT_HEADER);
+        let unavailable = load(&locked, &none(), Path::new(STORE), BuiltinFields::default()).expect_err("unreadable");
+        assert_eq!(unavailable.findings().iter().map(Finding::is_error).collect::<Vec<_>>(), [true]);
     }
 }

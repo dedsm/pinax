@@ -102,7 +102,10 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-pages/src/query.rs"
+            "crates/pinax-pages/src/query.rs",
+            "crates/pinax-pages/src/validate.rs",
+            "crates/pinax-pages/src/field_findings.rs",
+            "crates/pinax-pages/src/personal.rs"
           ]
         }
       ]
@@ -153,6 +156,14 @@
           "paths": [
             "crates/pinax-gate/src/push.rs",
             "crates/pinax-gate/src/deep.rs"
+          ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-gate/src/sources.rs",
+            "crates/pinax-gate/src/worktree.rs"
           ]
         }
       ]
@@ -559,7 +570,8 @@
             "crates/pinax-cli/src/cmd/config.rs",
             "crates/pinax-cli/src/cmd/encrypt.rs",
             "crates/pinax-cli/src/cmd/version.rs",
-            "crates/pinax-cli/src/cmd/json.rs"
+            "crates/pinax-cli/src/cmd/json.rs",
+            "crates/pinax-cli/src/cmd/check.rs"
           ]
         }
       ]

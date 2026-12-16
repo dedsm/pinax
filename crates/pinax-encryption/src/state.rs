@@ -260,14 +260,17 @@ impl CryptState {
 
 impl Remedy {
     /// The pinax command it runs, when it is one, and whether the hooks go in first.
-    pub fn command(&self) -> Option<(&'static str, &'static str, bool)> {
+    pub(crate) fn command(&self) -> Option<(&'static str, &'static str, bool)> {
         match self {
-            Remedy::Unlock { hooks_first } => Some(("pinax encrypt --unlock", " (needs your GPG key)", *hooks_first)),
+            Remedy::Unlock { hooks_first } => Some((UNLOCK_COMMAND, " (needs your GPG key)", *hooks_first)),
             Remedy::Repoint { hooks_first } => Some(("pinax encrypt --repoint", "", *hooks_first)),
             _ => None,
         }
     }
 }
+
+/// The command that unlocks a store: what a file still ciphertext names (the gate's findings, its refusals).
+pub const UNLOCK_COMMAND: &str = "pinax encrypt --unlock";
 
 /// The command that installs the hooks, which a remedy runs first when the hooks check failed.
 pub(crate) const HOOKS_INSTALL: &str = "pinax hooks --install";

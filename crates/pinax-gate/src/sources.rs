@@ -3,7 +3,7 @@
 //! carry to other machines.
 
 use pinax_config::validate::STORE_FILE;
-use pinax_encryption::state::{CryptState, Remedy};
+use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};
 use pinax_kernel::finding::{Finding, Rule, Severity};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles};
@@ -25,10 +25,7 @@ pub fn store_state(state: &CryptState) -> Option<Finding> {
 /// The error for the file at `path` that could not be read as `error` says.
 pub fn unread(path: &RelPath, error: &ReadError) -> Finding {
     match error {
-        ReadError::Locked => {
-            let command = Remedy::Unlock { hooks_first: false }.command().map_or("", |(command, _, _)| command);
-            Finding::error(UNREAD_PAGE, path, format!("still ciphertext — run `{command}`"))
-        }
+        ReadError::Locked => Finding::error(UNREAD_PAGE, path, format!("still ciphertext — run `{UNLOCK_COMMAND}`")),
         error => Finding::error(UNREAD_PAGE, path, format!("cannot be read ({error})")),
     }
 }

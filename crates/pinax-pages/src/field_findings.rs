@@ -5,7 +5,8 @@
 //! nothing could read (a warning). On the working tree an unknown key and an unreadable line are warnings; the
 //! staged check makes them errors on the lines a commit adds (E16).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
 
 use pinax_kernel::difflib::close_matches;
 use pinax_kernel::finding::Finding;
@@ -25,9 +26,17 @@ const NEAR_MISS_CUTOFF: f32 = 0.8;
 const REFERENCE: &str = r"\[\[[^\]]+\]\]";
 
 /// Whether `pattern` matches the whole of `text` (Python's `re.fullmatch`).
-fn full_match(pattern: &str, text: &str) -> bool {
-    // A registry pattern is a constant of the code, which its tests compile.
-    Regex::new(&format!("^(?:{pattern})$")).is_ok_and(|re| re.is_match(text))
+fn full_match(pattern: &'static str, text: &str) -> bool {
+    // Each pattern is a constant of the code (the registry's and REFERENCE), compiled once; its tests compile them.
+    static COMPILED: LazyLock<BTreeMap<&'static str, Regex>> = LazyLock::new(|| {
+        FIELDS
+            .iter()
+            .filter_map(|f| f.pattern)
+            .chain([REFERENCE])
+            .filter_map(|p| Regex::new(&format!("^(?:{p})$")).ok().map(|re| (p, re)))
+            .collect()
+    });
+    COMPILED.get(pattern).is_some_and(|re| re.is_match(text))
 }
 
 /// `names` as a sentence lists them: `a`, `a or b`, `a, b or c` (brain's `_label`).
@@ -187,11 +196,11 @@ mod tests {
 
     #[test]
     fn every_registry_pattern_compiles() {
-        for f in FIELDS {
-            if let Some(p) = f.pattern {
-                assert!(Regex::new(p).is_ok(), "{}: {p}", f.name);
-            }
+        for p in FIELDS.iter().filter_map(|f| f.pattern).chain([REFERENCE]) {
+            assert!(Regex::new(p).is_ok(), "{p}");
+            assert!(!full_match(p, "\u{1}"), "{p} is compiled");
         }
+        assert!(full_match(REFERENCE, "[[x]]"));
     }
 
     #[test]

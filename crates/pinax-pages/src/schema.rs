@@ -5,6 +5,7 @@
 //!
 //! Each list is an enum, declared once; its names (`VARIANTS`) and its parsing are derived from it.
 
+use pinax_kernel::relpath::RelPath;
 use strum::{EnumString, IntoStaticStr, VariantArray, VariantNames};
 
 /// What a page is.
@@ -179,6 +180,9 @@ pub fn kind_synonym(value: &str) -> Option<Kind> {
 /// The date a scaffold page carries where a real one belongs: the template is a static copy that cannot know the
 /// seeding date, so `normalize` stamps it with today.
 pub const SCAFFOLD_DATE: &str = "1970-01-01";
+
+/// The owner's standing instructions to agents, at the store's root: no page, but linted with the pages.
+pub const PERSONAL_FILE: RelPath = RelPath::from_static("PERSONAL.md");
 
 /// The name of the file that keeps an otherwise empty directory in git.
 pub const GITKEEP_NAME: &str = ".gitkeep";

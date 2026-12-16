@@ -3,13 +3,10 @@
 //! an error). Its links are the link lint's, with every page's.
 
 use pinax_kernel::finding::Finding;
-use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 
 use crate::rules;
-
-/// The owner's standing instructions, at the store's root.
-pub const PERSONAL_FILE: RelPath = RelPath::from_static("PERSONAL.md");
+use crate::schema::PERSONAL_FILE;
 
 /// The largest PERSONAL.md that is not a warning, in bytes (brain's `PERSONAL_MAX_BYTES`).
 const PERSONAL_MAX_BYTES: usize = 8 * 1024;
