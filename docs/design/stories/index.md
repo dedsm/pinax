@@ -8,7 +8,8 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
 - `## When it is done`: the outcome. Required.
 - `## Acceptance criteria`: one bullet per criterion, `- **AC<n>** `<tag>`: <text>`. The tag says what proves it:
   `test` (a black-box test), `check` (`scripts/dev check`), `doc` (a document), `person` (only the owner can check
-  it). Required.
+  it). Required. A criterion, like an epic's field, may wrap onto lines indented under it (by two spaces), which the
+  story reader joins; a nested list item under it is never part of it.
 - `## Epics`: one `### <epic id>: <title>` per epic, built in order, each with these fields:
   - **Size**: XS, S or M, a judgement of what the epic risks and holds, never its line count. The size picks the
     build's baseline in the loop's health and its effort trial; the guidelines below inform the call and set no limit.
@@ -38,7 +39,8 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
   - **Done when**: the commands that prove the epic, run on the branch after the build: the black-box tests that
     show what it delivers (`scripts/dev test tests/tests/<name>.rs`…), then `scripts/dev check`
     (`scripts/dev check --nix` adds the Nix module checks, from E36). Never a crate's own tests (see "Slicing").
-  - **Files**: every file the epic adds or changes, one per line, `path` — what changes. An epic that changes a
+  - **Files**: every file the epic adds or changes, one entry each, `path` — what changes; an entry may wrap onto
+    lines indented deeper than its dash, and its path is still its code span. An epic that changes a
     `Cargo.toml` (a new crate, a dependency) lists `Cargo.lock` too. An epic that changes the published language (a
     command, flag, exit or refusal code, store file, contract or hook protocol) lists
     `docs/design/architecture/glossary.md` too; the brief reports a gap when it does not.
