@@ -63,6 +63,8 @@ In `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, r
 
 The reference graph (a page's parent, its ancestors and descendants) arrives here, with the first rules that walk it.
 
+Open from the architecture review of its map change (D-008), with no epic that needs them yet (E16 takes the two its staged rules need): `py.rs`, which formats pinned text, is not in Pages' published output; milestones compares Config's work kinds as strings rather than Pages' typed kinds, and Config's owns do not name them; the Gate reads the whole of Links' region module, where E11 adds reindex's rewriter. For David to place.
+
 The version note and `pinax version --stamp` are E53, and the skew and stamp-drop errors E16's, in the staged gate where brain raises them: Lifecycle's rules, apart from the Pages and Links rules here.
 
 Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent cycles), 6689–6892 (a page's lines with generated sections blanked, milestones).

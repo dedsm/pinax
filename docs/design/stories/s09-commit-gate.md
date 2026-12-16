@@ -6,7 +6,7 @@ Every commit goes through the gate on the staged tree, `pinax commit` commits ex
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E16) `pinax check --staged` refuses under the fixed clock. It refuses a store stamped newer than the binary, and a change that would leave a stamped store with no stamp it can read; the version note comes from the staged stamp. Pages are read from the index, decrypted through textconv, failing closed. The index is the one git commits: in a commit hook on the store, `git commit -a` and `git commit <paths>` name it in GIT_INDEX_FILE (`index.lock`, a temporary index), which the git adapter, clearing a caller's repository variables since E40, keeps for the staged reads when the hook's repository is the store's own; a hook test whose bad page is staged only by `-a` shows it. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run. The working-tree check reads the same refactored rules with its output and exit status unchanged (its tests pass unchanged), and a milestone line a commit adds is an error.
+- **AC1** `test`: (E16) `pinax check --staged` refuses under the fixed clock. It refuses a store stamped newer than the binary, and a change that would leave a stamped store with no stamp it can read; the version note comes from the staged stamp. Pages are read from the index, decrypted through textconv, failing closed. The index is the one git commits: in a commit hook on the store, `git commit -a` and `git commit <paths>` name it in GIT_INDEX_FILE (`index.lock`, a temporary index), which the git adapter, clearing a caller's repository variables since E40, keeps for the staged reads when the hook's repository is the store's own; a hook test whose bad page is staged only by `-a` shows it. Config comes from the index. State lint and unknown-field errors judge added lines only (`diff --cached -U0 --textconv` in chunks of 200 paths; "Binary files" fails closed; quoted paths). Staged link universe. raw/ immutability. The snapshot is computed once per run. The working-tree check's output and exit status are unchanged. Under --staged a near-miss milestone line the commit adds is an error, and one already committed a warning.
 - **AC2** `test`: (E17) `pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Refuses on version skew with E16's verdict, as brain does (brain.py 12316). Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
 - **AC3** `test`: (E18) G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
 - **AC4** `test`: (E21) `pinax hooks --install|--check` (shim text, core.hooksPath problems, brain shims replaced). `pinax hook pre-commit` (silent staged reindex, then check --staged), `commit-msg`, `pre-push`, `post-commit` (push per PINAX_AUTOPUSH / PINAX_HOOK_PUSH=defer; on rejection pull --rebase; abort on conflict; warm per hooks.warm). PINAX_DIR from show-toplevel. Remote port: push, rebase, abort.
@@ -25,23 +25,20 @@ Skew and stamp-drop errors arrive here, in the staged gate where brain raises th
 
 The added-lines filter on the state lint and the unknown-field errors arrives here, with the staged tree that has added lines (E09 no longer opens it ahead of this epic).
 
-It stays whole though it changes the logic of Gate, Pages and Lifecycle: each part is a rule of the staged check that nothing shows without it, and Gate is the one context of AGENTS.md rule 8 it changes.
+It stays whole though it changes the logic of Gate, Pages and Lifecycle, and Links' blanking with the declaration's reads for the refactor: each part is a rule of the staged check that nothing shows without it, and Gate is the one context of AGENTS.md rule 8 it changes.
 
-It declares one refactor the staged rules need, from the architecture review of E10's map change (D-008): the staged check judges a page's added lines in the same blanked forms the working-tree check reads, and makes a milestone line a commit adds an error (brain.py 3229–3244), so the rules first take a page's texts as one value and hand milestones back for the Gate to weigh. What must not change: the working-tree check's output and exit status, which `tests/tests/check.rs`, `state_lint.rs`, `milestones.rs`, `horizon.rs` and `parent_cycles.rs` pin and which pass unchanged. D-009 records it:
+It declares one refactor the staged rules need, from the architecture review of E10's map change (D-008), recorded in D-009. What must not change: the working-tree check's output and exit status, which `tests/tests/check.rs`, `state_lint.rs`, `milestones.rs`, `horizon.rs` and `parent_cycles.rs` pin and which pass unchanged.
 
-- **One value for a page's texts.** Today the state lint and milestones each take a pair of differently blanked strings and the Gate chooses which form goes to which rule (the cause of E10's 2edd885). Pages defines one value holding a page's raw text, its text with generated regions blanked and its lintable text; Links builds it in one function; `statelint::readings`, `milestones::scan` and `milestones::findings` take it. The Gate passes one value, in the working tree and the staged tree alike.
-- **The Gate reads a text module, not the region writer.** The blanking and that builder move out of `links::region` (where E11 adds reindex's rewriter) into a read-only module, `links::authored`, and the Gate reads that.
-- **The Gate weighs milestones.** Milestones returns its values, as the state lint returns readings, and the Gate makes them findings: warnings in the working tree, errors on a commit's added lines.
-- **Typed work kinds.** Milestones parses Config's list of work kinds into Pages' `Kind` once and compares typed kinds; Config's owns name the work kinds.
-- **`py.rs` is published.** It formats pinned text (milestone lines, state readings, field values), so it joins Pages' `output` part.
+- **One value for a page's texts.** The staged check judges a page's added lines in the same blanked forms the working-tree check reads. Today the Gate picks which blanked form each page rule gets (the cause of E10's 2edd885); the rules take a page's texts as one value instead, built in one place, and the Gate passes that value in both trees.
+- **The Gate weighs milestones.** Milestones hands back its values, as the state lint hands back readings, and the Gate makes them findings: warnings in the working tree; under `--staged`, an error for a milestone line the commit adds and a warning for one it does not (brain.py 3229–3244).
 
 The FixedClockCommit refusal (unless `pinax.fixedClockCommits=true`) for check --staged, at the verb, before the git adapter's own refusal (E17) is reached. Paths come from git's `-z` output (`diff --cached -z`) instead of a port of `_git_unquote` (D-003).
 
 Ports (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches), 3437–3454.
 
-Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_gate_clock (refusal), test_slow_commit's VersionSkew (the note from the staged stamp, a newer store refused, the hook blocking a commit, a garbled or deleted stamp), test_fast_commit_msg's Skew, test_slow_config (staged config).
+Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_day's test_the_horizon_and_milestone_rules_on_the_staged_tree (an added near-miss milestone an error, one already committed a warning), test_slow_gate_clock (refusal), test_slow_commit's VersionSkew (the note from the staged stamp, a newer store refused, the hook blocking a commit, a garbled or deleted stamp), test_fast_commit_msg's Skew, test_slow_config (staged config).
 
-- **Size**: M: the staged rules of one gate over one snapshot, with the refactor they need on the rules they share with the working tree, near the top of M; split, the refactor could not be proven red and the staged rules would wire the old seam first.
+- **Size**: M: the staged rules of one gate over one snapshot, with the refactor they need on the rules they share with the working tree (one Links module and the reads that follow it), near the top of M; split, the refactor could not be proven red and the staged rules would wire the old seam first.
 - **Risk**: high: the staged check is the commit gate itself (AGENTS.md rule 8), reading decrypted pages through textconv and failing closed.
 - **Status**: open
 - **Depends on**: E56, E10, E53
@@ -55,7 +52,7 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
     - `crates/pinax-gate/src/staged.rs`
     - `crates/pinax-gate/src/raw_rule.rs`
     - `crates/pinax-pages/src/validate.rs` — unknown-field errors judged on added lines only
-    - `crates/pinax-pages/src/statelint.rs` — state lint judged on added lines only
+    - `crates/pinax-pages/src/statelint.rs` — state lint judged on added lines only; readings take the page's texts
     - `crates/pinax-git/Cargo.toml` — pinax-gate (git implements StagedTree)
     - `crates/pinax-git/src/lib.rs`
     - `crates/pinax-git/src/snapshot.rs`
@@ -70,13 +67,13 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
     - `tests/tests/check_staged.rs`
     - `crates/pinax-gate/src/worktree.rs` — one value of texts; weighs milestones
     - `crates/pinax-pages/src/page.rs` — a page's texts, one value
-    - `crates/pinax-pages/src/milestones.rs` — takes the page's texts, typed work kinds, values the Gate weighs
+    - `crates/pinax-pages/src/milestones.rs` — takes the page's texts, hands back values the Gate weighs
     - `crates/pinax-links/src/lib.rs`
     - `crates/pinax-links/src/authored.rs` — the blanking and the builder of a page's texts, read-only
     - `crates/pinax-links/src/region.rs`
-    - `docs/design/architecture/architecture.toml` — Gate reads links::authored, not region; py.rs published; Config owns the work kinds
+    - `docs/design/architecture/architecture.toml` — the Gate's read of the module that builds a page's texts
     - `.claude/skills/pinax/loop/declaration.json`
-    - `docs/design/decisions/d-009-a-page-s-texts-as-one-value.md` — the value, the Gate's read of authored, typed kinds, py.rs published; D-008 superseded where it names region
+    - `docs/design/decisions/d-009-a-page-s-texts-as-one-value.md` — the value, who builds it, the Gate weighing milestones; D-008 amended where it says the Gate weighs
     - `docs/design/decisions/d-008-the-gate-reads-the-page-state-rules.md` — its status points at D-009
 
 ### E17: Commits I: write-set, staging, message language, commit, reindex --staged
