@@ -23,11 +23,6 @@ fn page(title: &str, body: &str) -> String {
     format!("---\ntitle: {title}\nkind: project\nstatus: active\nowner: me\n---\n\n{body}")
 }
 
-/// The stderr lines that are not the fixed clock's note.
-fn said(run: &Run) -> Vec<&str> {
-    run.stderr.lines().filter(|l| !l.starts_with("pinax: clock overridden")).collect()
-}
-
 /// `pinax links --to <to> <args>`.
 fn to(s: &Sandbox, to: &str, args: &[&str]) -> Run {
     let mut argv = vec!["links", "--to", to];
@@ -68,7 +63,7 @@ fn the_pages_that_link_to_a_page_one_per_line_sorted_by_reference() {
     ]);
     let run = to(&s, "p", &[]).ok();
     assert_eq!(run.stdout, "g\nprojects/sub/alpha\nzeta\n");
-    assert!(said(&run).is_empty(), "{:?}", said(&run));
+    assert!(run.said().is_empty(), "{:?}", run.said());
 }
 
 #[test]
@@ -141,7 +136,7 @@ fn a_name_never_leads_out_of_the_store_through_a_link() {
     std::os::unix::fs::symlink(outside.join("x.md"), s.store().join("projects/x.md")).expect("the link");
     let run = to(&s, "projects/x.md", &["--json"]).code(1);
     assert!(run.stdout.is_empty(), "{}", run.stdout);
-    assert_eq!(said(&run), ["pinax: no page matching 'projects/x.md'"]);
+    assert_eq!(run.said(), ["pinax: no page matching 'projects/x.md'"]);
 }
 
 #[test]
@@ -150,7 +145,7 @@ fn a_page_matching_nothing_is_not_found() {
     for named in ["nope", "projects", "projects/nope.md"] {
         let run = to(&s, named, &[]).code(1);
         assert_eq!(run.stdout, "");
-        assert_eq!(said(&run), [format!("pinax: no page matching '{named}'")]);
+        assert_eq!(run.said(), [format!("pinax: no page matching '{named}'")]);
     }
 }
 
@@ -163,10 +158,10 @@ fn a_stem_two_pages_share_is_ambiguous_and_the_path_form_is_not() {
     ]);
     let run = to(&s, "dup", &[]).code(1);
     assert_eq!(run.stdout, "");
-    assert_eq!(said(&run), ["pinax: ambiguous ref 'dup': goals/dup.md, areas/dup.md"]);
+    assert_eq!(run.said(), ["pinax: ambiguous ref 'dup': goals/dup.md, areas/dup.md"]);
     let run = to(&s, "dup", &["--json"]).code(1);
     assert_eq!(run.stdout, "");
-    assert_eq!(said(&run), ["pinax: ambiguous ref 'dup': goals/dup.md, areas/dup.md"]);
+    assert_eq!(run.said(), ["pinax: ambiguous ref 'dup': goals/dup.md, areas/dup.md"]);
     assert_eq!(to(&s, "areas/dup", &[]).ok().stdout, "r\n");
 }
 
@@ -175,7 +170,7 @@ fn a_page_not_found_prints_no_document() {
     let s = store(&[]);
     let run = to(&s, "nope", &["--json"]).code(1);
     assert_eq!(run.stdout, "");
-    assert_eq!(said(&run), ["pinax: no page matching 'nope'"]);
+    assert_eq!(run.said(), ["pinax: no page matching 'nope'"]);
 }
 
 // ------------------------------------------------------------------ pinax.links/1
@@ -301,7 +296,7 @@ fn a_locked_store_answers_with_an_empty_document_and_the_text_form_refuses() {
     assert_eq!((&doc["to"], &doc["from"]), (&Value::Null, &json!([])));
     let run = to(&s, "p", &[]).code(1);
     assert_eq!(run.stdout, "");
-    assert_eq!(said(&run), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
+    assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
 }
 
 #[test]

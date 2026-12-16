@@ -257,7 +257,7 @@ fn an_unknown_key_is_a_warning_unless_the_store_declares_it() {
 }
 
 #[test]
-fn a_near_miss_is_an_error_whatever_the_store_says() {
+fn a_near_miss_is_an_error_not_a_warning() {
     let cases = [
         ("quiet-days", "quiet_days"),
         ("lead-days", "lead_days"),
@@ -296,11 +296,16 @@ fn a_near_miss_is_an_error_whatever_the_store_says() {
 fn a_declared_field_is_never_a_near_miss_and_a_distant_key_is_unknown() {
     let s = store(&[
         ("projects/n.md".into(), fm("T", "project", "active", &[], "tag: x\n")),
-        ("projects/d.md".into(), fm("T", "project", "active", &[], "aliases: x\ncssclasses: x\npublish: x\nteam: x\n")),
+        (
+            "projects/d.md".into(),
+            fm("T", "project", "active", &[], "aliases: x\ncssclasses: x\npublish: x\nteam: x\ntagz: x\n"),
+        ),
     ]);
     s.write("pinax.toml", "[schema]\nextra_fields = [\"tag\"]\n");
     let run = check(&s).ok();
-    assert_eq!(run.warnings(), ["aliases", "cssclasses", "publish", "team"].map(|k| unknown("projects/d.md", k)));
+    // `tagz` is 0.75 like `tags`, under the cutoff of 0.8: unknown, not a near miss.
+    let keys = ["aliases", "cssclasses", "publish", "team", "tagz"];
+    assert_eq!(run.warnings(), keys.map(|k| unknown("projects/d.md", k)));
 }
 
 /// The warning for a frontmatter line nothing could read.
@@ -315,6 +320,7 @@ fn unreadable(rel: &str, line: usize, repr: &str) -> String {
 fn a_frontmatter_line_nothing_could_read_is_a_warning() {
     // The page's frontmatter: the opening line, then title to started (lines 2–8), then the lines under test.
     let s = store(&[
+        ("projects/c.md".into(), fm("T", "project", "active", &[], "next: [a,\n  b]\n")),
         ("projects/r.md".into(), fm("T", "project", "active", &[], "stray line\n  - orphan item\nit's: odd\n")),
         (
             "projects/ok.md".into(),
@@ -325,6 +331,7 @@ fn a_frontmatter_line_nothing_could_read_is_a_warning() {
     assert_eq!(
         run.warnings(),
         [
+            unreadable("projects/c.md", 10, "'b]'"),
             unreadable("projects/r.md", 9, "'stray line'"),
             unreadable("projects/r.md", 10, "'- orphan item'"),
             unreadable("projects/r.md", 11, "\"it's: odd\""),
@@ -343,12 +350,15 @@ fn a_bucket_page_needs_its_frontmatter_and_its_required_fields() {
         ("projects/sub/bare.md".into(), "# nested material needs none\n".into()),
         ("projects/sub/judged.md".into(), "---\ntitle: T\n---\n".into()),
         ("projects/thin.md".into(), "---\ntitle: T\nkind: project\n---\n".into()),
+        ("projects/untitled.md".into(), fm("T", "project", "active", &[], "").replace("title: T\n", "")),
+        ("projects/blank.md".into(), fm("T", "project", "active", &[], "").replace("title: T", "title: \"\"")),
     ]);
     let run = check(&s).code(1);
     assert_eq!(
         run.errors(),
         [
             "projects/bare.md: missing YAML frontmatter block",
+            "projects/blank.md: missing required field 'title'",
             "projects/sub/judged.md: missing required field 'kind'",
             "projects/sub/judged.md: missing required field 'status'",
             "projects/sub/judged.md: missing required field 'created'",
@@ -356,9 +366,10 @@ fn a_bucket_page_needs_its_frontmatter_and_its_required_fields() {
             "projects/thin.md: missing required field 'status'",
             "projects/thin.md: missing required field 'created'",
             "projects/thin.md: missing required field 'updated'",
+            "projects/untitled.md: missing required field 'title'",
         ]
     );
-    assert_eq!(run.said().last(), Some(&"pinax check: 8 error(s)"));
+    assert_eq!(run.said().last(), Some(&"pinax check: 10 error(s)"));
 }
 
 #[test]

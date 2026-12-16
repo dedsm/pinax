@@ -49,7 +49,7 @@ impl Sandbox {
             self.git_in(dir, &["config", key, &format!("\"{gc}\" {verb}")]).ok();
         }
         self.git_in(dir, &["config", "filter.git-crypt.required", "true"]).ok();
-        for (rel, text) in [(".gitattributes", GITATTRIBUTES), (".pinax-version", "23\n"), (PAGE, "# p\n")] {
+        for (rel, text) in [(".gitattributes", GITATTRIBUTES), crate::STAMP, (PAGE, "# p\n")] {
             let p = dir.join(rel);
             std::fs::create_dir_all(p.parent().expect("a parent")).expect("directories");
             std::fs::write(&p, text).expect("a file written");

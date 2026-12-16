@@ -28,17 +28,12 @@ fn check(text: &str) -> Run {
     s.pinax(&["config", "--check"])
 }
 
-/// The stderr lines that are not the fixed clock's note.
-fn said(run: &Run) -> Vec<&str> {
-    run.stderr.lines().filter(|l| !l.starts_with("pinax: clock overridden")).collect()
-}
-
 /// The run passed: `config ok` on stdout, exit 0, nothing else said.
 #[track_caller]
 fn passed(run: Run) {
     let run = run.ok();
     assert_eq!(run.stdout, "config ok\n", "stderr:\n{}", run.stderr);
-    assert!(said(&run).is_empty(), "expected nothing on stderr:\n{}", run.stderr);
+    assert!(run.said().is_empty(), "expected nothing on stderr:\n{}", run.stderr);
 }
 
 /// The errors a failed check reported, `error: ` taken off, after checking the run's shape: exit 1, nothing on
@@ -47,7 +42,7 @@ fn passed(run: Run) {
 fn errors(run: Run) -> Vec<String> {
     let run = run.code(1);
     assert_eq!(run.stdout, "", "a failed check printed on stdout");
-    let lines = said(&run);
+    let lines = run.said();
     let (last, errors) = lines.split_last().expect("something on stderr");
     let errors: Vec<String> = errors
         .iter()
@@ -518,7 +513,7 @@ fn a_ciphertext_file_is_an_error_never_the_defaults() {
     s.write_bytes(CONFIG, &cipher);
     let run = s.pinax(&["config", "--check"]).code(1);
     assert_eq!(run.stdout, "");
-    assert_eq!(said(&run), ["error: pinax.toml: still ciphertext — run `pinax encrypt --unlock`"]);
+    assert_eq!(run.said(), ["error: pinax.toml: still ciphertext — run `pinax encrypt --unlock`"]);
 }
 
 #[test]
@@ -527,7 +522,7 @@ fn a_file_that_is_not_text_is_an_error() {
     s.write_bytes(CONFIG, b"[quiet]\nfocus = \xff\n");
     let run = s.pinax(&["config", "--check"]).code(1);
     assert_eq!(run.stdout, "");
-    let lines = said(&run);
+    let lines = run.said();
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].starts_with("error: pinax.toml: cannot be read: "), "{lines:?}");
 }
@@ -538,7 +533,7 @@ fn a_directory_in_its_place_is_an_error() {
     s.write(&format!("{CONFIG}/inside"), "x = 1\n");
     let run = s.pinax(&["config", "--check"]).code(1);
     assert_eq!(run.stdout, "");
-    let lines = said(&run);
+    let lines = run.said();
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].starts_with("error: pinax.toml: cannot be read: "), "{lines:?}");
 }

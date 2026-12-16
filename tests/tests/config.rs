@@ -40,11 +40,6 @@ fn sandbox(pinax: Option<&str>, local: Option<&str>) -> Sandbox {
     s
 }
 
-/// The stderr lines that are not the fixed clock's note.
-fn said(run: &Run) -> Vec<&str> {
-    run.stderr.lines().filter(|l| !l.starts_with("pinax: clock overridden")).collect()
-}
-
 /// The note a run gives when local.toml has no table for the store `s` and names none at all.
 fn no_table_note(s: &Sandbox) -> String {
     format!(
@@ -172,7 +167,7 @@ fn an_unreadable_store_file_is_an_error_never_the_defaults() {
     for args in [&["config"][..], &["config", "--json"]] {
         let run = s.pinax(args).code(1);
         assert_eq!(run.stdout, "", "{args:?}");
-        assert_eq!(said(&run), ["error: pinax.toml: still ciphertext — run `pinax encrypt --unlock`"], "{args:?}");
+        assert_eq!(run.said(), ["error: pinax.toml: still ciphertext — run `pinax encrypt --unlock`"], "{args:?}");
     }
 }
 
@@ -246,17 +241,17 @@ fn another_stores_valid_table_applies_nothing_here_and_config_says_so() {
     let e = effective(&s);
     assert_eq!((e.run.code, e.errors()), (0, vec![]));
     assert_eq!(e.get("notify.at"), (json!("10:00"), "default".into()));
-    assert_eq!(said(&e.run), [note.as_str()]);
+    assert_eq!(e.run.said(), [note.as_str()]);
     let run = s.pinax(&["config", "--check"]).ok();
     assert_eq!(run.stdout, "config ok\n");
-    assert_eq!(said(&run), [note.as_str()]);
+    assert_eq!(run.said(), [note.as_str()]);
 }
 
 #[test]
 fn the_note_names_every_table_sorted() {
     let s = sandbox(None, Some("[stores.\"/z\".notify]\nat = \"08:00\"\n[stores.\"/a\".notify]\nat = \"09:00\"\n"));
     let run = s.pinax(&["config"]).ok();
-    let notes: Vec<&str> = said(&run).into_iter().filter(|l| l.contains("no [stores.")).collect();
+    let notes: Vec<&str> = run.said().into_iter().filter(|l| l.contains("no [stores.")).collect();
     assert_eq!(notes.len(), 1, "{}", run.stderr);
     assert!(notes[0].ends_with("keep their defaults (it names /a, /z)"), "{}", notes[0]);
 }
@@ -369,7 +364,7 @@ fn a_relative_store_paths_table_is_still_validated() {
 fn a_trailing_slash_still_matches() {
     let e = clean(None, Some("[stores.\"{store}/\".notify]\nat = \"08:00\"\n"));
     assert_eq!(e.get("notify.at"), (json!("08:00"), "local.toml".into()));
-    assert_eq!(said(&e.run), Vec::<&str>::new());
+    assert_eq!(e.run.said(), Vec::<&str>::new());
 }
 
 #[cfg(unix)]
@@ -428,13 +423,13 @@ fn an_unreadable_local_toml_is_an_error_never_the_defaults() {
     for args in [&["config"][..], &["config", "--json"], &["config", "--check"]] {
         let run = s.pinax(args).code(1);
         assert_eq!(run.stdout, "", "{args:?}");
-        assert_eq!(said(&run), ["error: local.toml: cannot be read: not UTF-8 text"], "{args:?}");
+        assert_eq!(run.said(), ["error: local.toml: cannot be read: not UTF-8 text"], "{args:?}");
     }
     let mut cipher = CRYPT_HEADER.to_vec();
     cipher.extend_from_slice(b"\x00\x01 rest");
     std::fs::write(s.local_toml(), cipher).expect("ciphertext");
     let run = s.pinax(&["config"]).code(1);
-    assert_eq!(said(&run), ["error: local.toml: still ciphertext — run `pinax encrypt --unlock`"]);
+    assert_eq!(run.said(), ["error: local.toml: still ciphertext — run `pinax encrypt --unlock`"]);
 }
 
 // ------------------------------------------------------------------ the keys Pinax adds and retires
@@ -495,10 +490,10 @@ fn the_retired_view_keys_are_accepted_with_a_warning_and_set_nothing() {
     ];
     let run = s.pinax(&["config", "--check"]).ok();
     assert_eq!(run.stdout, "config ok\n");
-    assert_eq!(said(&run), warned);
+    assert_eq!(run.said(), warned);
     let e = effective(&s);
     assert_eq!((e.run.code, e.errors()), (0, vec![]));
-    assert_eq!(said(&e.run), warned);
+    assert_eq!(e.run.said(), warned);
     assert_eq!(e.get("quiet.focus"), (json!(5), "pinax.toml".into()));
     assert!(e.keys.keys().all(|k| !k.starts_with("ui.")), "{:?}", e.keys.keys());
 }
@@ -506,7 +501,7 @@ fn the_retired_view_keys_are_accepted_with_a_warning_and_set_nothing() {
 #[test]
 fn a_name_under_the_retired_table_that_was_never_a_key_is_unknown() {
     let e = faulted(Some("[ui]\nbogus = 1\n"), None, &["pinax.toml: ui.bogus: unknown key"]);
-    assert_eq!(said(&e.run).iter().filter(|l| l.starts_with("warning:")).count(), 0);
+    assert_eq!(e.run.said().iter().filter(|l| l.starts_with("warning:")).count(), 0);
 }
 
 // ------------------------------------------------------------------ config: the table
@@ -546,7 +541,7 @@ fn table(json: &Effective) -> String {
 fn the_table_shows_every_key_with_its_value_and_source() {
     let s = sandbox(None, None);
     let run = s.pinax(&["config"]).ok();
-    assert_eq!(said(&run), Vec::<&str>::new());
+    assert_eq!(run.said(), Vec::<&str>::new());
     assert_eq!(run.stdout, table(&effective(&s)));
     let line = |key: &str| run.stdout.lines().find(|l| l.starts_with(&format!("{key} "))).map(str::to_owned);
     let words = |key: &str| line(key).map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "));
@@ -591,7 +586,7 @@ fn an_invalid_file_shows_the_defaults_and_says_so() {
     assert_eq!(run.stdout, table(&effective(&s)));
     assert!(run.stdout.lines().any(|l| l.split_whitespace().collect::<Vec<_>>() == ["quiet.focus", "21", "default"]));
     assert_eq!(
-        said(&run),
+        run.said(),
         [
             no_table_note(&s).as_str(),
             "error: pinax.toml: quiet.ordinary: expected integer, got boolean (that file is ignored)",
@@ -647,7 +642,7 @@ fn the_check_judges_local_toml_too() {
         let s = sandbox(None, Some(&format!("[stores.\"{{store}}\".{table}\n")));
         let run = s.pinax(&["config", "--check"]).code(1);
         assert_eq!(run.stdout, "");
-        let lines = said(&run);
+        let lines = run.said();
         assert_eq!(lines.iter().filter(|l| l.contains("not a machine key")).count(), 1, "{}", run.stderr);
         assert_eq!(lines.last().copied(), Some("pinax config: 1 error(s)"));
     }
@@ -658,7 +653,7 @@ fn the_check_counts_both_files_errors() {
     let s = sandbox(Some("[quiet]\nfocus = -1\n"), Some("[stuff]\nx = 1\n"));
     let run = s.pinax(&["config", "--check"]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [
             no_table_note(&s).as_str(),
             "error: pinax.toml: quiet.focus: must be between 0 and 365, got -1",
@@ -675,7 +670,7 @@ fn the_defaults_are_the_scaffold() {
     let want = std::fs::read_to_string(fixture("config/pinax.toml")).expect("the scaffold's golden");
     let run = sandbox(None, None).pinax(&["config", "--defaults"]).ok();
     assert_eq!(run.stdout, want);
-    assert_eq!(said(&run), Vec::<&str>::new());
+    assert_eq!(run.said(), Vec::<&str>::new());
 }
 
 #[test]

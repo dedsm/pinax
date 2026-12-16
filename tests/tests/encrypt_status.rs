@@ -5,7 +5,7 @@
 
 use std::os::unix::fs::PermissionsExt;
 
-use pinax_spec::{CRYPT_HEADER, GITATTRIBUTES, PAGE, Run, Sandbox};
+use pinax_spec::{CRYPT_HEADER, GITATTRIBUTES, PAGE, Sandbox};
 use serde_json::{Value, json};
 
 const NO_KEY: &str = "no key on this checkout";
@@ -14,11 +14,6 @@ const REPOINT: &str = "pinax encrypt --repoint";
 const PLAIN_REMEDY: &str = "create an encrypted store with `pinax init` and copy its content in";
 const LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
 const REPOINT_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --repoint`";
-
-/// The stderr lines that are not the fixed clock's note.
-fn said(run: &Run) -> Vec<&str> {
-    run.stderr.lines().filter(|l| !l.starts_with("pinax: clock overridden")).collect()
-}
 
 /// `encrypt --status --json`, which exits 0 whatever the state.
 fn status(s: &Sandbox) -> Value {
@@ -56,7 +51,7 @@ fn a_directory_that_is_no_git_repository_is_off() {
     s.write("projects/p.md", "# p\n");
     let run = s.pinax(&["encrypt", "--status"]).ok();
     assert_eq!(run.stdout, "state: off (not a git repository)\n");
-    assert_eq!(said(&run), Vec::<&str>::new());
+    assert_eq!(run.said(), Vec::<&str>::new());
     assert_eq!(status(&s), doc("off", "not a git repository", None));
 }
 
@@ -301,7 +296,7 @@ fn a_git_that_does_not_run_gives_its_remedy() {
     assert!(detail.starts_with("git does not run") && detail.contains("/nonexistent/git"), "{detail}");
     assert_eq!(remedy.as_deref(), Some("set PINAX_GIT to a git that runs, or unset it for the git on PATH"));
     let run = s.pinax(&["config"]).code(1);
-    let said = said(&run).join("\n");
+    let said = run.said().join("\n");
     assert!(said.contains("git does not run") && said.contains("PINAX_GIT"), "{said}");
 }
 
@@ -336,7 +331,7 @@ fn a_locked_store_refuses_the_commands_that_read_pages() {
     for args in [&["config"][..], &["config", "--json"], &["config", "--check"]] {
         let run = s.pinax(args).code(1);
         assert_eq!(run.stdout, "", "{args:?}");
-        assert_eq!(said(&run), [LOCKED_REFUSAL], "{args:?}");
+        assert_eq!(run.said(), [LOCKED_REFUSAL], "{args:?}");
     }
 }
 
@@ -356,7 +351,7 @@ fn a_store_whose_filter_cannot_run_refuses_with_the_repoint_remedy() {
     s.crypt_store();
     s.git(&["config", "--unset", "filter.git-crypt.clean"]).ok();
     let run = s.pinax(&["config"]).code(1);
-    assert_eq!(said(&run), [REPOINT_REFUSAL]);
+    assert_eq!(run.said(), [REPOINT_REFUSAL]);
 }
 
 #[test]

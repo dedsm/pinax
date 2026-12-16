@@ -16,7 +16,7 @@
 
 use std::path::Path;
 
-use pinax_spec::{CRYPT_HEADER, Run, Sandbox};
+use pinax_spec::{CRYPT_HEADER, Sandbox};
 
 /// Today on the sandbox's clock.
 const TODAY: &str = "2026-01-15";
@@ -38,11 +38,6 @@ fn normalize(s: &Sandbox, args: &[&str]) -> String {
     let mut argv = vec!["normalize"];
     argv.extend_from_slice(args);
     s.pinax(&argv).ok().stdout
-}
-
-/// The stderr lines that are not the fixed clock's note.
-fn said(run: &Run) -> Vec<&str> {
-    run.stderr.lines().filter(|l| !l.starts_with("pinax: clock overridden")).collect()
 }
 
 /// `normalized <path>` for each of `paths`, one per line.
@@ -327,7 +322,7 @@ fn a_named_path_outside_the_store_is_refused() {
     // A departure from brain, which rewrites any file named: pinax writes inside its store only.
     let run = s.pinax(&["normalize", outside.to_str().expect("UTF-8")]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [format!("pinax: {} is not in the store {}", outside.display(), s.store().display()).as_str()]
     );
     assert_eq!(run.stdout, "");
@@ -379,7 +374,7 @@ fn a_locked_store_refuses_it() {
     s.locked_store();
     let before = std::fs::read(s.store().join("projects/p.md")).expect("the page");
     let run = s.pinax(&["normalize"]).code(1);
-    assert_eq!(said(&run), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
+    assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
     assert_eq!(run.stdout, "");
     assert_eq!(std::fs::read(s.store().join("projects/p.md")).expect("the page"), before);
 }
@@ -393,7 +388,7 @@ fn a_plain_store_refuses_it() {
     s.commit_all("projects: 1 file");
     let run = s.pinax(&["normalize"]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         ["pinax: this store is not encrypted: create an encrypted store with `pinax init` and copy its content in"]
     );
     assert_eq!(s.read("projects/p.md"), drift);
@@ -409,7 +404,7 @@ fn a_page_still_ciphertext_stops_it_before_anything_is_written() {
     s.write_bytes("projects/x.md", &cipher);
     let run = s.pinax(&["normalize"]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         ["pinax: projects/x.md is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)"]
     );
     assert_eq!(run.stdout, "");

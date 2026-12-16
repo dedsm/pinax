@@ -22,11 +22,6 @@ fn page(title: &str, body: &str) -> String {
     format!("---\ntitle: {title}\nkind: project\nstatus: active\nowner: me\n---\n\n{body}")
 }
 
-/// The stderr lines that are not the fixed clock's note.
-fn said(run: &Run) -> Vec<&str> {
-    run.stderr.lines().filter(|l| !l.starts_with("pinax: clock overridden")).collect()
-}
-
 /// `pinax links <args>`.
 fn links(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["links"];
@@ -53,7 +48,7 @@ fn store(body: &str, others: &[(&str, &str)]) -> Sandbox {
 fn reported(body: &str, others: &[(&str, &str)]) -> Vec<String> {
     let s = store(body, others);
     let run = links(&s, &[]);
-    said(&run).into_iter().filter(|l| !l.starts_with("pinax links: ")).map(str::to_owned).collect()
+    run.said().into_iter().filter(|l| !l.starts_with("pinax links: ")).map(str::to_owned).collect()
 }
 
 // ------------------------------------------------------------------ a clean store, broken and ambiguous links
@@ -63,7 +58,7 @@ fn a_store_whose_links_resolve_is_ok() {
     let s = store("see [[t]], [[projects/t]] and [[t|the t]]\n", &[("projects/t.md", &page("T", ""))]);
     let run = links(&s, &[]).ok();
     assert_eq!(run.stdout, "links ok\n");
-    assert!(said(&run).is_empty(), "{:?}", said(&run));
+    assert!(run.said().is_empty(), "{:?}", run.said());
 }
 
 #[test]
@@ -72,7 +67,7 @@ fn an_empty_to_lints() {
     let s = store("[[nope]]\n", &[]);
     let run = links(&s, &["--to", ""]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [broken("projects/l.md", "nope").as_str(), "pinax links: 1 broken/ambiguous internal link(s)"]
     );
     let run = links(&s, &["--to", "", "--json"]).code(1);
@@ -95,7 +90,7 @@ fn an_ambiguous_or_broken_link_fails_and_the_path_form_passes() {
     let run = links(&s, &[]).code(1);
     assert_eq!(run.stdout, "");
     assert_eq!(
-        said(&run),
+        run.said(),
         [
             "error: projects/l.md: ambiguous link [[dup]] — matches areas/dup.md, projects/dup.md; use the path form",
             &broken("projects/l.md", "goals/dup"),
@@ -131,7 +126,7 @@ fn sources_are_the_pages_bucket_by_bucket_then_index_and_personal() {
     s.write("PERSONAL.md", "Read [[nope-personal]].\n");
     let run = links(&s, &[]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [
             "error: goals/g.md: broken link [[nope-goals-g.md]] — no such page",
             "error: projects/p.md: broken link [[nope-projects-p.md]] — no such page",
@@ -163,7 +158,7 @@ fn a_page_without_frontmatter_and_a_nested_page_are_linted() {
     s.write("projects/deep/er/n.md", &page("N", "[[nope]]\n"));
     let run = links(&s, &[]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [
             broken("projects/bare.md", "nope").as_str(),
             &broken("projects/deep/er/n.md", "nope"),
@@ -225,7 +220,7 @@ fn a_file_git_ignores_satisfies_no_link_and_an_untracked_one_does() {
     s.write("areas/fresh.md", &page("Fresh", ""));
     let run = links(&s, &[]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [broken("projects/l.md", "draft").as_str(), "pinax links: 1 broken/ambiguous internal link(s)"]
     );
 }
@@ -251,7 +246,7 @@ fn parent_source_links_with_and_subject_are_links() {
     let run = links(&s, &[]).code(1);
     let want: Vec<String> =
         ["j-nope", "l-nope", "p-nope", "s-nope", "w-nope"].iter().map(|t| broken("projects/l.md", t)).collect();
-    assert_eq!(said(&run)[..5], want);
+    assert_eq!(run.said()[..5], want);
 }
 
 #[test]
@@ -261,7 +256,7 @@ fn a_bare_parent_is_a_link_and_other_bare_fields_are_not() {
     s.write("projects/l.md", fm);
     let run = links(&s, &[]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [broken("projects/l.md", "hub").as_str(), "pinax links: 1 broken/ambiguous internal link(s)"]
     );
     s.write("areas/hub.md", &page("Hub", ""));
@@ -327,10 +322,10 @@ fn a_relative_markdown_link_warns_and_fails_only_with_strict() {
     let s = store("see [the doc](../repo/doc.md)\n", &[]);
     let run = links(&s, &[]).ok();
     assert_eq!(run.stdout, "");
-    assert_eq!(said(&run), [relative("../repo/doc.md")]);
+    assert_eq!(run.said(), [relative("../repo/doc.md")]);
     let run = links(&s, &["--strict"]).code(1);
     assert_eq!(run.stdout, "");
-    assert_eq!(said(&run), [relative("../repo/doc.md")]);
+    assert_eq!(run.said(), [relative("../repo/doc.md")]);
 }
 
 #[test]
@@ -351,7 +346,7 @@ fn warnings_come_before_errors() {
     let s = store("[x](x.md) [[nope]]\n", &[]);
     let run = links(&s, &[]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [
             relative("x.md").as_str(),
             &broken("projects/l.md", "nope"),
@@ -373,7 +368,7 @@ fn json_is_the_errors_and_the_warnings_as_python_prints_them() {
          \"projects/l.md: relative markdown link (x.md) \\u2014 internal links are [[wikilinks]], external ones full \
          URLs; a relative path breaks silently when either side moves\"\n  ]\n}\n"
     );
-    assert!(said(&run).is_empty(), "{:?}", said(&run));
+    assert!(run.said().is_empty(), "{:?}", run.said());
 }
 
 #[test]
@@ -395,7 +390,7 @@ fn a_locked_store_refuses_it() {
         let run = links(&s, args).code(1);
         assert_eq!(run.stdout, "");
         assert_eq!(
-            said(&run),
+            run.said(),
             ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]
         );
     }
@@ -408,7 +403,7 @@ fn a_plain_store_is_linted() {
     s.commit_all("store");
     let run = links(&s, &[]).code(1);
     assert_eq!(
-        said(&run),
+        run.said(),
         [broken("projects/l.md", "nope").as_str(), "pinax links: 1 broken/ambiguous internal link(s)"]
     );
 }

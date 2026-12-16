@@ -233,7 +233,38 @@ fn paths_named_are_judged_alone_with_no_store_pass() {
     s.pinax_in(&store, &["check", outside.to_str().expect("UTF-8")]).ok();
 }
 
+#[test]
+fn the_configuration_s_errors_come_before_the_pages() {
+    let s = store(&[("projects/p.md", &format!("{}[[nope]]\n", good("P"))), ("projects/q.md", "# bare\n")]);
+    s.write("pinax.toml", "[quiet]\nfocus = -1\n");
+    let run = check(&s, &[]).code(1);
+    assert_eq!(
+        run.errors(),
+        [
+            "pinax.toml: quiet.focus: must be between 0 and 365, got -1".to_owned(),
+            "projects/q.md: missing YAML frontmatter block".to_owned(),
+            broken("projects/p.md", "nope"),
+        ]
+    );
+}
+
 // ------------------------------------------------------------------ the store's pass: links and PERSONAL.md
+
+#[test]
+fn a_relative_markdown_link_is_a_warning() {
+    let s = store(&[
+        ("areas/a.md", &fm("A", "area", "active", &[], "")),
+        ("projects/l.md", &format!("{}see [the area](../areas/a.md) and [docs](https://example.com)\n", good("L"))),
+    ]);
+    let run = check(&s, &[]).ok();
+    assert_eq!(
+        run.warnings(),
+        ["projects/l.md: relative markdown link (../areas/a.md) — internal links are [[wikilinks]], external ones \
+             full URLs; a relative path breaks silently when either side moves"]
+    );
+    let run = check(&s, &["--strict"]).code(1);
+    assert_eq!(run.said().last(), Some(&count(1).as_str()));
+}
 
 #[test]
 fn an_ambiguous_or_broken_link_fails_and_the_path_form_passes() {
