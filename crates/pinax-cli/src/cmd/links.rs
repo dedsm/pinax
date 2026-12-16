@@ -30,7 +30,7 @@ struct Lint {
 
 /// Runs `links` with `args`.
 pub fn run(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
-    let outcome = match &args.to {
+    let outcome = match args.page() {
         None => return lint_store(args, cx, out, err),
         Some(named) if args.json => document(named, cx, out),
         Some(named) => view(named, cx).map(|view| out.write_all(view.text().as_bytes())),
@@ -78,18 +78,15 @@ fn lint_store(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut
 
 /// The page `named` names: an absolute path is read as a path of the store when it is in it.
 fn resolved(named: &str, cx: &Context<'_>) -> Result<RelPath, Refusal> {
-    let path = Path::new(named);
-    let in_store = path
-        .is_absolute()
-        .then(|| {
-            store_key(path)
-                .strip_prefix(store_key(cx.store))
-                .ok()
-                .and_then(Path::to_str)
-                .and_then(|rel| RelPath::new(rel).ok())
-        })
-        .flatten();
-    resolve(named, in_store.as_ref(), cx.universe, cx.files)
+    let root = store_key(cx.store);
+    let absolute = |text: &str| {
+        store_key(Path::new(text))
+            .strip_prefix(&root)
+            .ok()
+            .and_then(Path::to_str)
+            .and_then(|rel| RelPath::new(rel).ok())
+    };
+    resolve(named, &absolute, cx.universe, cx.files)
 }
 
 /// The backlinks of the page `named` names.

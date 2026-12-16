@@ -121,6 +121,17 @@ fn the_page_is_named_by_slug_path_or_absolute_path() {
 }
 
 #[test]
+fn an_absolute_path_without_md_is_its_file_before_its_stem() {
+    let s = store(&[
+        ("areas/dup.md", &page("D", "")),
+        ("goals/dup.md", &page("D", "")),
+        ("resources/r.md", &page("R", "[[areas/dup]]\n")),
+    ]);
+    let absolute = s.store().join("areas/dup");
+    assert_eq!(to(&s, absolute.to_str().expect("UTF-8"), &[]).ok().stdout, "r\n");
+}
+
+#[test]
 fn a_page_matching_nothing_is_not_found() {
     let s = store(&[]);
     for named in ["nope", "projects", "projects/nope.md"] {

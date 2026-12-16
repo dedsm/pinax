@@ -50,7 +50,7 @@ impl Command {
             Command::Config(args) if args.defaults => CommandClass::Other,
             Command::Config(_) => CommandClass::PageReader,
             Command::Normalize(_) => CommandClass::Writer,
-            Command::Links(args) if args.to.is_some() && args.json => CommandClass::ContractRead,
+            Command::Links(args) if args.page().is_some() && args.json => CommandClass::ContractRead,
             Command::Links(_) => CommandClass::PageReader,
         }
     }
@@ -86,6 +86,13 @@ pub struct LinksArgs {
     /// The lint's errors and warnings as JSON; with --to, the pinax.links/1 document.
     #[arg(long)]
     pub json: bool,
+}
+
+impl LinksArgs {
+    /// The page `--to` names: none when it is not given or empty (brain tests it for truth, so an empty one lints).
+    pub fn page(&self) -> Option<&str> {
+        self.to.as_deref().filter(|to| !to.is_empty())
+    }
 }
 
 /// `config`'s flags.
@@ -145,6 +152,7 @@ mod tests {
         assert_eq!(class(&["pinax", "links", "--json"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "links", "--to", "p"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "links", "--to", "p", "--json"]), Some(CommandClass::ContractRead));
+        assert_eq!(class(&["pinax", "links", "--to", "", "--json"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

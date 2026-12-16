@@ -65,6 +65,19 @@ fn a_store_whose_links_resolve_is_ok() {
 }
 
 #[test]
+fn an_empty_to_lints() {
+    // brain tests `--to` for truth: an empty one is no page, so the lint runs, and `--json` is the lint's.
+    let s = store("[[nope]]\n", &[]);
+    let run = links(&s, &["--to", ""]).code(1);
+    assert_eq!(
+        said(&run),
+        [broken("projects/l.md", "nope").as_str(), "pinax links: 1 broken/ambiguous internal link(s)"]
+    );
+    let run = links(&s, &["--to", "", "--json"]).code(1);
+    assert!(run.json().get("errors").is_some(), "{}", run.stdout);
+}
+
+#[test]
 fn an_empty_store_is_ok() {
     let s = Sandbox::new();
     s.write("projects/.gitkeep", "");
