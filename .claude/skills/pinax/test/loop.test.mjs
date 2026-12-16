@@ -52,7 +52,8 @@ const STORY = `# S1: A story
 
 What the thing does.
 
-- **Size**: S
+- **Size**: S: one small behaviour in one crate
+- **Risk**: low: it adds one function and publishes nothing
 - **Status**: open
 - **Depends on**: none
 - **Open decisions**: none
@@ -62,6 +63,8 @@ What the thing does.
     - \`crates/pinax-kernel/src/lib.rs\`
     - \`tests/tests/a.rs\`
 `
+// A general reviewer's re-rating of the size and the risk from the code, each with its reason.
+const RERATING = { size: 'S', size_reason: 'one function in one crate, as predicted', risk: 'low', risk_reason: 'nothing it changes is relied on yet' }
 const storyJson = (status = 'open') => ({
   path: 'docs/design/stories/s01-a.md',
   story: 'S1',
@@ -99,7 +102,8 @@ const junit = (cases) =>
 // A config tweak, given, edits the loop's config.json before it is committed as origin/main has it; a declaration,
 // given, is the loop's table of the architecture declaration (declaration.json, which archcheck derives), committed
 // with it in place of the checkout's.
-const world = (name, { config: tweak, declaration } = {}) => {
+// A story, given, is the planted story's text in place of STORY, as the base has it.
+const world = (name, { config: tweak, declaration, story = STORY } = {}) => {
   const dir = path.join(BASE, name)
   fs.rmSync(dir, { recursive: true, force: true })
   const remote = path.join(dir, 'remote.git')
@@ -142,7 +146,7 @@ const world = (name, { config: tweak, declaration } = {}) => {
   }
   if (declaration) fs.writeFileSync(path.join(work, '.claude/skills/pinax/loop/declaration.json'), JSON.stringify(declaration, null, 2))
   write('scripts/dev', FAKE_DEV, 0o755)
-  write('docs/design/stories/s01-a.md', STORY)
+  write('docs/design/stories/s01-a.md', story)
   write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
   write('crates/pinax-cli/src/main.rs', 'fn main() { pinax_kernel::kernel() }\n')
   write('tests/src/lib.rs', '//! harness\n')
@@ -165,8 +169,9 @@ const world = (name, { config: tweak, declaration } = {}) => {
     sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.', '-m', 'Epic: E01'])
     return sh(['git', 'rev-parse', 'HEAD'])
   }
-  // A reviewer, as Claude Code records one: told only to read its brief, ending with its findings.
-  const reviewer = (id, briefFile, findings) => {
+  // A reviewer, as Claude Code records one: told only to read its brief, ending with its findings, and a general
+  // reviewer's re-rating of the size and the risk beside them (RERATING unless one is given; null gives none).
+  const reviewer = (id, briefFile, findings, rerating = /review-brief-general-/.test(briefFile) ? RERATING : null) => {
     const folder = path.join(claude, 'projects', work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
     fs.mkdirSync(folder, { recursive: true })
     const at = new Date().toISOString()
@@ -175,7 +180,7 @@ const world = (name, { config: tweak, declaration } = {}) => {
       {
         type: 'assistant',
         timestamp: at,
-        message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Checked.\n\`\`\`json\n${JSON.stringify({ findings })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
+        message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Checked.\n\`\`\`json\n${JSON.stringify({ findings, ...(rerating ? { rerating } : {}) })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
       },
     ]
     fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
@@ -844,8 +849,8 @@ test('a change to the specs alone is charged from its first edit, never from a s
 })
 
 test('a rebase that leaves the change as it was keeps its red proof and its reviews, and the gate runs again', () => {
-  const w = world('rebase')
-  // At high risk, so a reviewer reads the tests commit and another the fixes after any review's head.
+  // Declared high, so a reviewer reads the tests commit and another the fixes after any review's head.
+  const w = world('rebase', { story: STORY.replace('**Risk**: low: it adds one function and publishes nothing', '**Risk**: high: it changes the gate') })
   const files = ['crates/pinax-gate/src/lib.rs', 'tests/tests/a.rs']
   w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, files } } })
   const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
@@ -856,7 +861,7 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
   w.answers({ 'test.exit': '0' })
   assert.equal(nextOf(w).step, 'review-tests')
   reviewBy(w, w.records, 'tests', 't1')
-  w.commit({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(gate): the thing')
+  w.commit({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Risk**: low: it adds one function and publishes nothing', '**Risk**: high: it changes the gate').replace('**Status**: open', '**Status**: done') }, 'feat(gate): the thing')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
   reviewBy(w, w.records, 'security', 's1')
@@ -1070,8 +1075,10 @@ test('a change rebased and pushed by hand is found in the base by its patches, a
 })
 
 test("a spec's Risk: high. counts only as a sentence outside a code span", () => {
-  const w = world('spec-risk')
+  let n = 0
+  // The done check as the base's story has it, and as the story reader gives it.
   const said = (doneWhen) => {
+    const w = world(`spec-risk-${++n}`, { story: STORY.replace(/^- \*\*Done when\*\*: .*$/m, `- **Done when**: ${doneWhen}`) })
     const story = storyJson()
     story.epic.done_when = doneWhen
     w.answers({ 'story.json': story })
@@ -1550,12 +1557,17 @@ test("each build's report sets the predicted risk, size and cost beside what hap
   assert.equal(r.ci?.red, 1, 'one pushed head whose CI went red')
   const f = r.forecast
   assert.ok(f, `the report sets nothing predicted beside what happened: ${Object.keys(r)}`)
-  assert.equal(f.risk.predicted.level, 'low')
-  assert.deepEqual(f.risk.predicted.triggers, [])
+  assert.deepEqual(f.risk.predicted, { level: 'low', declared: 'low', reason: 'it adds one function and publishes nothing' })
+  assert.deepEqual(f.risk.rerated, { level: RERATING.risk, reason: RERATING.risk_reason })
   assert.equal(f.risk.actual.level, 'medium')
   assert.deepEqual(f.risk.actual.triggers.map((t) => t.trigger), ['the sandbox, the dev commands or CI'])
-  assert.equal(f.risk.miss, 'under')
-  assert.deepEqual(f.size, { declared: 'S', lines: r.size.lines })
+  assert.equal(f.risk.miss, 'under', 'the re-rating, held at its floor, the diff')
+  assert.deepEqual(f.size, {
+    declared: 'S',
+    reason: 'one small behaviour in one crate',
+    rerated: { size: RERATING.size, reason: RERATING.size_reason },
+    lines: r.size.lines,
+  })
   assert.deepEqual(f.cost, { declared: { size: 'S', dollars: 9.2 }, actual: r.usage.dollars })
 })
 
@@ -1602,4 +1614,208 @@ test('AGENTS.md and the feat skill say how a fix of landed code names its epic, 
   const readme = read('.claude/skills/pinax/README.md')
   assert.match(readme, /loop changes? (?:is|are) judged/i)
   assert.match(readme, /wait(?:s)? for David/)
+})
+
+// E59: an epic's size and risk declared with a reason and re-rated from its code (S16's AC25 to AC28, D-007).
+
+const LOW = '**Risk**: low: it adds one function and publishes nothing'
+const declaring = (risk, size = '**Size**: S: one small behaviour in one crate') =>
+  STORY.replace(LOW, risk).replace('**Size**: S: one small behaviour in one crate', size)
+
+test("the brief takes the size and the risk, each with its reason, as origin/main's story has them, never the checkout's", () => {
+  const w = world('declared-base')
+  // The checkout's story, and the story reader that reads it, say otherwise: neither counts.
+  w.write('docs/design/stories/s01-a.md', declaring('**Risk**: high: the builder says so', '**Size**: XS: the builder says so too'))
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, size: 'XS' } } })
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const said = JSON.parse(brief.out)
+  assert.deepEqual(said.declared, {
+    size: 'S',
+    size_reason: 'one small behaviour in one crate',
+    risk: 'low',
+    risk_reason: 'it adds one function and publishes nothing',
+  })
+  assert.equal(said.epic.size, 'S', "the size is the base's")
+  assert.equal(said.risk.level, 'low')
+  assert.match(brief.err, /^size S, as declared: one small behaviour in one crate$/m)
+  assert.match(brief.err, /^risk low, as declared: it adds one function and publishes nothing$/m)
+})
+
+test('the brief refuses an epic with no risk or a risk with no reason, naming what is missing, and names a size with no reason as a gap', () => {
+  for (const [name, risk, said] of [
+    ['none', null, /E01 declares no risk/],
+    ['bare', '**Risk**: medium', /E01 declares its risk medium with no reason/],
+    ['unknown', '**Risk**: severe: it is', /E01 declares its risk as "severe: it is", not low, medium or high/],
+  ]) {
+    const story = risk ? declaring(risk) : STORY.replace(`- ${LOW}\n`, '')
+    const w = world(`undeclared-${name}`, { story })
+    const brief = w.loop('brief', 'S1', 'E01')
+    assert.equal(brief.status, 1, `${name}: ${brief.out}${brief.err}`)
+    assert.match(brief.out + brief.err, said)
+    assert.match(brief.out + brief.err, /\*\*Risk\*\*/, 'it says how to declare it')
+    assert.ok(!fs.existsSync(path.join(w.records, 'brief.json')), 'no brief is written')
+  }
+  const w = world('undeclared-size', { story: declaring(LOW, '**Size**: S') })
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const gaps = JSON.parse(brief.out).gaps
+  assert.ok(gaps.some((g) => /size S .*no reason/.test(g)), `a size with no reason is a gap: ${gaps}`)
+  assert.match(brief.err, /^gap: .*size S .*no reason/m)
+})
+
+test('what runs before the code follows the declared risk, the Files\' triggers only facts beside it', () => {
+  // Declared low on Files a high trigger names: the builder's effort and no reviewer of the tests follow the call.
+  const files = ['crates/pinax-gate/src/lib.rs', 'tests/tests/a.rs']
+  const low = world('declared-low', { story: declaring(LOW, '**Size**: M: one command') })
+  low.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, size: 'M', files } } })
+  let brief = JSON.parse(low.loop('brief', 'S1', 'E01', '--json').out)
+  assert.equal(brief.risk.level, 'low')
+  assert.equal(brief.models.builder.effort, 'medium', "the declared risk's effort")
+  assert.ok(!brief.models.reviewers.some((r) => r.kind === 'tests'), JSON.stringify(brief.models.reviewers))
+  assert.ok(brief.risk.files.some((t) => t.level === 'high'), `the Files' trigger kept as a fact: ${JSON.stringify(brief.risk)}`)
+  low.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')
+  low.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(low.loop('red').status, 0)
+  assert.equal(nextOf(low).step, 'build', 'no reviewer of the tests at the declared low')
+
+  // Declared high on Files no trigger names: the builder at high effort, and a reviewer of the tests before the code.
+  const high = world('declared-high', { story: declaring('**Risk**: high: it rewrites how commits are made', '**Size**: M: one command') })
+  high.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, size: 'M' } } })
+  brief = JSON.parse(high.loop('brief', 'S1', 'E01', '--json').out)
+  assert.equal(brief.risk.level, 'high')
+  assert.equal(brief.models.builder.effort, 'high')
+  high.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  high.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(high.loop('red').status, 0)
+  assert.equal(nextOf(high).step, 'review-tests')
+})
+
+// An epic of the planted story built to its gate, its code in `code` (with its story marked done).
+const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, story = STORY) => {
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  if (nextOf(w).step === 'review-tests') reviewBy(w, w.records, 'tests', 't1')
+  w.commit({ ...code, 'docs/design/stories/s01-a.md': story.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  assert.equal(w.loop('gate').status, 0)
+}
+
+test('the general reviewer is given the declared calls and the facts, and review record refuses its review without a re-rating', () => {
+  const w = world('rerate-brief', { declaration: TABLE })
+  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'scripts/check.d/more': '#!/bin/sh\n' })
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const said = fs.readFileSync(briefOf(w.records, 'general'), 'utf8')
+  assert.match(said, /one small behaviour in one crate/, "the size's reason")
+  assert.match(said, /it adds one function and publishes nothing/, "the risk's reason")
+  assert.match(said, /the sandbox, the dev commands or CI \(medium\)/, "the risk the diff's paths trigger")
+  assert.match(said, /\d+ lines, code and tests together/, 'the lines measured')
+  assert.match(said, /contexts the diff reaches: [^\n]*New things/, 'the contexts the diff reaches')
+  assert.match(said, /"rerating"/, 'its answer holds the re-rating')
+  const before = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n))
+  w.reviewer('g0', briefOf(w.records, 'general'), [], null)
+  const bare = w.loop('review', 'record', 'general', 'g0')
+  assert.equal(bare.status, 1, bare.out + bare.err)
+  assert.match(bare.out + bare.err, /re-rating/)
+  assert.deepEqual(fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)), before, 'nothing recorded')
+  w.reviewer('g1', briefOf(w.records, 'general'), [], { ...RERATING, risk_reason: ' ' })
+  assert.equal(w.loop('review', 'record', 'general', 'g1').status, 1, 'a re-rating needs each reason')
+  w.reviewer('g2', briefOf(w.records, 'general'), [])
+  const recorded = w.loop('review', 'record', 'general', 'g2')
+  assert.equal(recorded.status, 0, recorded.out + recorded.err)
+  assert.match(recorded.out, /re-rated: size S/)
+  assert.match(recorded.out, /risk now: medium/, 'the re-rating held at its floor, the diff')
+  assert.equal(nextOf(w).step, 'push', 'no security reviewer at medium')
+})
+
+test('after the code the risk is the highest re-rating, at its floors: the security reviewer and the reviewer of the fixes follow it', () => {
+  // Re-rated higher: the security reviewer, then the reviewer of the fixes.
+  const up = world('rerate-up')
+  builtToGate(up)
+  assert.equal(up.loop('review', 'brief', 'general').status, 0)
+  up.reviewer('g1', briefOf(up.records, 'general'), [{ severity: 'low', title: 'a nit', where: 'x:1', why: 'y' }], { ...RERATING, risk: 'high', risk_reason: 'it reaches the commit path after all' })
+  assert.equal(up.loop('review', 'record', 'general', 'g1').status, 0)
+  let next = nextOf(up)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /security/)
+  reviewBy(up, up.records, 'security', 's1')
+  const fix = up.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() { }\n' }, 'fix(new): the nit')
+  assert.equal(up.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
+  assert.equal(up.loop('gate').status, 0)
+  next = nextOf(up)
+  assert.equal(next.step, 'review-fix', next.why)
+
+  // Declared high and re-rated low, above no floor: no security reviewer.
+  const high = '**Risk**: high: it might touch the commit path'
+  const down = world('rerate-down', { story: declaring(high) })
+  builtToGate(down, undefined, declaring(high))
+  reviewBy(down, down.records, 'general', 'g1')
+  next = nextOf(down)
+  assert.equal(next.step, 'push', next.why)
+
+  // Re-rated low, its floor high: the diff's paths hold it there.
+  const floor = world('rerate-floor')
+  builtToGate(floor, { 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n' })
+  reviewBy(floor, floor.records, 'general', 'g1')
+  next = nextOf(floor)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /security/)
+})
+
+test("the spec reviewer judges each epic's size and risk and their reasons against the stories index", () => {
+  const w = world('spec-calls')
+  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  assert.equal(w.loop('review', 'brief', 'spec').status, 0)
+  const said = fs.readFileSync(briefOf(specDir(w), 'spec'), 'utf8')
+  assert.match(said, /size and (?:its|their) risk/)
+  assert.match(said, /reason/)
+  assert.match(said, /docs\/design\/stories\/index\.md/)
+})
+
+test('the tally names a declared size or risk its re-ratings set lower or higher in two builds or more', () => {
+  const w = world('declared-misses')
+  const called = (risk, rerisk, size, resize) => ({
+    risk: { predicted: { level: risk, declared: risk, reason: 'why' }, rerated: { level: rerisk, reason: 'why not' }, actual: { level: 'low', triggers: [] } },
+    size: { declared: size, reason: 'why', rerated: { size: resize, reason: 'why not' }, lines: 10 },
+  })
+  for (const [epic, hour, forecast] of [
+    ['E201', '10', called('high', 'medium', 'M', 'S')],
+    ['E202', '11', called('high', 'low', 'M', 'S')],
+    ['E203', '12', called('medium', 'medium', 'S', 'M')],
+    ['E204', '13', called('low', 'medium', 'S', 'S')],
+  ]) {
+    const r = reportOf(epic, { at: `2026-12-14T${hour}:00:00Z`, start: `2026-12-14T${hour}:00:00Z`, end: `2026-12-14T${hour}:00:00Z` })
+    r.forecast = forecast
+    w.report(epic, r)
+  }
+  const before = w.sh(['git', 'status', '--porcelain'])
+  const { out, text } = tallied(w)
+  const declared = out.misses?.declared || []
+  const of = (call, value) => declared.find((m) => m.call === call && m.declared === value)
+  assert.deepEqual(of('risk', 'high'), { call: 'risk', declared: 'high', over: ['E201', 'E202'], under: [] })
+  assert.deepEqual(of('size', 'M'), { call: 'size', declared: 'M', over: ['E201', 'E202'], under: [] })
+  assert.ok(!of('risk', 'low') && !of('size', 'S'), `a call re-rated in one build is not named: ${JSON.stringify(declared)}`)
+  assert.ok(lineOf(text, 'declared risk high', 'lower').includes('E201, E202'))
+  assert.ok(lineOf(text, 'declared size M', 'lower').includes('E201, E202'))
+  assert.equal(w.sh(['git', 'status', '--porcelain']), before, 'the tally changed nothing')
+})
+
+test("the stories index says how an epic declares its risk and its size's reason, and D-007 says why", () => {
+  const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')
+  const format = read('docs/design/stories/index.md').split('\n## ').find((s) => s.startsWith('Format'))
+  assert.ok(format, 'the index has its Format')
+  assert.match(format, /\*\*Risk\*\*: low, medium or high, a colon, then its reason/)
+  assert.match(format, /`M: <[^`>]+>`/, "the size's reason on its line, after its size and a colon")
+  assert.match(format, /D-007/)
+  assert.doesNotMatch(format, /Until E59 lands/, 'no word of the loop before it')
+  assert.match(read('docs/design/stories/_template.md'), /^- \*\*Size\*\*: XS \| S \| M(?:: | \[)/m)
+  const why = read('docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md')
+  assert.match(why, /^status: accepted$/m)
+  assert.match(why, /## Decision/)
+  assert.match(why, /## Rejected/)
 })

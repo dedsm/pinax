@@ -134,3 +134,19 @@ fn a_nested_item_of_any_list_marker_is_never_joined_to_a_criterion() {
         assert_eq!(criterion(&read, label), format!("(E1) {text}"));
     }
 }
+
+#[test]
+fn a_size_with_its_reason_is_the_size_before_the_colon_and_the_reason_after_it() {
+    let fields = "- **Size**: M: one command and its contract, which a split would leave unseen\n  through pinax\n\
+                  - **Risk**: medium: it changes a command\n- **Status**: open\n- **Depends on**: nothing\n\
+                  - **Open decisions**: none\n- **Done when**: `scripts/dev check`\n";
+    let sized = read(&planted("- **AC1** `check`: (E1) One line.\n", &format!("{fields}{ONE_FILE}")));
+    assert_eq!(sized["epic"]["size"], "M");
+    assert_eq!(
+        sized["epic"]["size_reason"],
+        "one command and its contract, which a split would leave unseen through pinax"
+    );
+    let bare = read(&planted("- **AC1** `check`: (E1) One line.\n", &format!("{READY}{ONE_FILE}")));
+    assert_eq!(bare["epic"]["size"], "XS");
+    assert_eq!(bare["epic"]["size_reason"], serde_json::Value::Null, "a size with no reason has none");
+}
