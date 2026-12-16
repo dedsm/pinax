@@ -52,11 +52,11 @@ fn each_cycle_is_one_error_from_its_smallest_path() {
 }
 
 #[test]
-fn a_cycle_across_buckets_starts_at_its_smallest_path_and_names_nested_pages_by_path() {
+fn a_cycle_across_buckets_starts_at_its_smallest_path_and_names_nested_pages_by_path_and_a_bare_parent_counts() {
     let s = store(&[
         ("projects/x.md", &fm("X", "project", "active", &[], "parent: \"[[areas/deep/y]]\"\n")),
         ("areas/deep/y.md", &area("Y", "x")),
-        ("areas/z.md", &area("Z", "z")),
+        ("areas/z.md", &fm("Z", "area", "active", &[], "parent: areas/z\n")),
     ]);
     let run = s.pinax(&["check"]).code(1);
     assert_eq!(

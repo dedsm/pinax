@@ -94,7 +94,8 @@ fn each_finding_is_on_its_line_and_strict_fails() {
         ]
     );
     let run = s.pinax(&["check", "--strict"]).code(1);
-    assert!(run.errors().iter().filter(|e| e.contains("milestone")).count() == 2, "{:?}", run.said());
+    assert_eq!(run.warnings().len(), 2, "--strict prints them as warnings still: {:?}", run.said());
+    assert_eq!(run.said().last(), Some(&"pinax check: 2 error(s)"), "and counts them as errors");
 }
 
 #[test]
@@ -140,8 +141,8 @@ fn only_a_work_page_with_frontmatter_is_read() {
 
 #[test]
 fn a_page_s_milestones_follow_its_state_readings() {
-    let text = page("project", "\nSTO-1 Done\n\n## Milestones\n\n- [ ] 2026-12-3 — early\n");
-    let s = store(&[("projects/p.md", &text), ("projects/q.md", &page("project", "\nSTO-2 Done\n"))]);
+    let text = page("project", "\nSTO-1 is Done\n\n## Milestones\n\n- [ ] 2026-12-3 — early\n");
+    let s = store(&[("projects/p.md", &text), ("projects/q.md", &page("project", "\nSTO-2 is Done\n"))]);
     let run = s.pinax(&["check"]).ok();
     let warnings = run.warnings();
     assert_eq!(warnings.len(), 3, "{warnings:?}");

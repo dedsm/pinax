@@ -39,11 +39,14 @@ fn nestings(errors: Vec<&str>) -> Vec<&str> {
     errors.into_iter().filter(|e| e.contains(": horizon nesting")).collect()
 }
 
+/// A pair of goals by its stem: the parent's horizon, the child's, and the remedy its error names, or none.
+type Pair<'a> = (&'a str, Option<&'a str>, Option<&'a str>, Option<&'a str>);
+
 #[test]
 fn check_judges_every_pair() {
     let s = store();
     // stem -> (parent horizon, child horizon, the remedy, or none for no error)
-    let pairs: [(&str, Option<&str>, Option<&str>, Option<&str>); 9] = [
+    let pairs: [Pair<'_>; 9] = [
         ("eq", None, None, Some("`pinax set eqp horizon half` or re-parent the child")),
         ("hh", Some("half"), Some("half"), Some("`pinax set hhp horizon year` or re-parent the child")),
         ("qh", Some("quarter"), Some("half"), Some("`pinax set qhp horizon year` or re-parent the child")),

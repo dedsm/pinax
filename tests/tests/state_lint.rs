@@ -114,12 +114,39 @@ fn a_pr_number_and_a_state_are_near_within_forty_characters() {
 }
 
 #[test]
+fn a_tracker_status_is_read_as_written_and_a_tally_in_any_case() {
+    assert_eq!(warnings_on("\nSTO-1 is done, STO-2 is in review\n"), Vec::<String>::new(), "a status is capitalised");
+    let page = project("\nSTO-3 Done\n");
+    let n = line_of(&page, "STO-3");
+    let p = "projects/p.md";
+    assert_eq!(
+        warnings_on("\nSTO-3 Done\n"),
+        [
+            reading(p, n, "key-near-status", "an issue key next to a tracker status", "'STO-3 … Done'"),
+            reading(p, n, "issue-tally", "a count of issues by state", "'3 Done'"),
+        ],
+        "the key's number and the status read as a tally too, as brain reads them"
+    );
+}
+
+#[test]
 fn sections_where_a_status_is_the_point_are_not_read() {
     let mut body = String::new();
-    for section in ["Decisions", "Drift", "Tracker — ids and links (verified 2026-12-01)", "Execution log", "Wins"] {
-        body.push_str(&format!("\n## {section}\n\nSTO-1 Done\n\n### Below it\n\nPR #4 merged\n"));
+    let sections = [
+        "Decisions",
+        "Drift",
+        "Tracker — ids and links (verified 2026-12-01)",
+        "Execution log",
+        "Wins",
+        "decisions (2026)",
+        "DRIFT – between the doc and the tracker",
+        "Wins - the year so far",
+    ];
+    for section in sections {
+        body.push_str(&format!("\n## {section}\n\nSTO-1 is Done\n\n### Below it\n\nPR #4 merged\n"));
     }
-    body.push_str("\n## Notes\n\nSTO-9 Done\n");
+    // A heading in a code fence opens no section, and a heading's own line is never read.
+    body.push_str("\n## Notes\n\n```\n## Decisions\n```\n\nSTO-9 is Done\n\n## STO-10 is Done\n");
     let page = project(&body);
     let s = store(&[("projects/p.md", &page)]);
     let run = s.pinax(&["check"]).ok();
@@ -165,7 +192,7 @@ fn frontmatter_verbatim_spans_and_generated_regions_are_not_read() {
 #[test]
 fn a_page_without_frontmatter_is_read_whole_and_a_named_page_is_read() {
     let page = project("\nPR #3 merged\n");
-    let s = store(&[("resources/notes.md", "STO-5 Done\n"), ("projects/p.md", &page)]);
+    let s = store(&[("resources/notes.md", "STO-5 is Done\n"), ("projects/p.md", &page)]);
     let run = s.pinax(&["check"]).ok();
     let n = line_of(&page, "PR #3");
     assert_eq!(
@@ -188,7 +215,7 @@ fn a_page_without_frontmatter_is_read_whole_and_a_named_page_is_read() {
 #[test]
 fn a_reading_follows_its_page_s_own_and_deferred_warnings() {
     let progress = "progress: 3/5\nlinks:\n  - https://linear.app/x/issue/X-1\n";
-    let page = format!("{}\nSTO-1 Done\n", fm("T", "project", "done", &[], progress));
+    let page = format!("{}\nSTO-1 is Done\n", fm("T", "project", "done", &[], progress));
     let s = store(&[("projects/t.md", &page)]);
     s.write(".pinax-version", "22\n");
     let run = s.pinax(&["check"]).ok();
