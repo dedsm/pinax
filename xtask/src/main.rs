@@ -208,11 +208,12 @@ fn parse(path: &Path) -> Result<Story> {
                 story.epics.push(Epic { id: id.trim().into(), title: title.trim().into(), ..Epic::default() });
             }
         } else if line.starts_with("- **") {
-            // A field or a criterion, with its continuation lines (indented, not a nested list item).
+            // A field or a criterion, with its continuation lines: indented under it (the stories wrap by two
+            // spaces), never a nested list item.
             let mut item = line.to_string();
             while let Some(next) = lines.peek() {
                 let t = next.trim_start();
-                if next.starts_with("    ") && !t.starts_with("- ") {
+                if indent(next) > 0 && !t.is_empty() && !t.starts_with("- ") {
                     item.push(' ');
                     item.push_str(t);
                     lines.next();
@@ -237,17 +238,20 @@ fn parse(path: &Path) -> Result<Story> {
                         "Done when" => epic.done_when = value,
                         "Files" => {
                             // An entry is `path` — what changes: the path is its code span, and the words after it
-                            // (on this line or the next) are for people, never part of the path.
+                            // (on this line or the lines it wraps onto, indented deeper than its dash) are for
+                            // people, never part of the path.
                             let mut spanned = false;
+                            let mut dash = 0;
                             while let Some(next) = lines.peek() {
                                 let t = next.trim_start();
-                                if next.starts_with("    ") && t.starts_with("- ") {
+                                if indent(next) > 0 && t.starts_with("- ") {
                                     let item = &t[2..];
                                     let span = item.strip_prefix('`').and_then(|r| r.split_once('`')).map(|(p, _)| p);
                                     spanned = span.is_some();
+                                    dash = indent(next);
                                     epic.files.push(span.unwrap_or(item).trim().to_string());
                                     lines.next();
-                                } else if next.starts_with("        ") {
+                                } else if !epic.files.is_empty() && !t.is_empty() && indent(next) > dash {
                                     if spanned {
                                         lines.next();
                                         continue;
@@ -291,6 +295,11 @@ fn parse(path: &Path) -> Result<Story> {
         }
     }
     Ok(story)
+}
+
+/// How far a line is indented: its leading spaces and tabs.
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start().len()
 }
 
 fn strip_frontmatter(text: &str) -> &str {

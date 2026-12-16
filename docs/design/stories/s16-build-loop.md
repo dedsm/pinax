@@ -301,7 +301,7 @@ A first build stopped at red because the loop takes no test under `xtask/tests/`
 
 - **Size**: XS
 - **Risk**: medium: it changes how the story reader reads every story (`xtask/**`, no trigger in the table), so every brief and readiness answer, and no product code.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/story.rs && scripts/dev check`
