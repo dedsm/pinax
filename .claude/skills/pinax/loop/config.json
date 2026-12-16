@@ -111,6 +111,7 @@
   "retro": {
     "every": 5,
     "domain": "the loop",
+    "generated": [".claude/skills/pinax/loop/declaration.json"],
     "misses": { "repeat": 2 },
     "judge": {
       "before": 10,

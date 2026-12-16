@@ -81,7 +81,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   dated;
   `health`: the baseline per size (Proofhouse's, provisional until Pinax's own five runs of a size set it), the
   threshold and the retro's rhythm (`retro`).
-- `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop");
+- `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop"),
+  and those of them generated from elsewhere (`generated`: the declaration's table, which archcheck regenerates for a
+  product epic, so such an epic is no loop change);
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
   many builds before a change it compares, the `least` that must have run on it, the fix trailer it reads, `fixes`,

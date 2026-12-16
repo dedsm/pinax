@@ -1279,7 +1279,7 @@ test('a block in which a proposal lacks its files, expectations or advice is ref
 
 // The judge's world: builds placed as reports, loop changes landed on the base as epics push them, each commit with
 // its Epic: trailer (and a fix's Fixes-epic:), from a clone of its own.
-const landChange = (w, epic, file = '.claude/skills/pinax/skills/retro/SKILL.md', { fixes = null, commits = 1 } = {}) => {
+const landChange = (w, epic, file = '.claude/skills/pinax/skills/retro/SKILL.md', { fixes = null, commits = 1, also = {} } = {}) => {
   const dir = path.dirname(w.work)
   const other = path.join(dir, `land-${epic}`)
   w.sh(['git', 'clone', '-q', w.remote, other], dir)
@@ -1288,7 +1288,11 @@ const landChange = (w, epic, file = '.claude/skills/pinax/skills/retro/SKILL.md'
     const rel = commits > 1 ? file.replace(/(\.[A-Za-z]+)$/, `-${i}$1`) : file
     fs.mkdirSync(path.dirname(path.join(other, rel)), { recursive: true })
     fs.writeFileSync(path.join(other, rel), `changed by ${epic}, part ${i}\n`)
-    w.sh(['git', 'add', rel], other)
+    for (const [extra, text] of Object.entries(i ? {} : also)) {
+      fs.mkdirSync(path.dirname(path.join(other, extra)), { recursive: true })
+      fs.writeFileSync(path.join(other, extra), text)
+    }
+    w.sh(['git', 'add', rel, ...(i ? [] : Object.keys(also))], other)
     w.sh(['git', 'commit', '-q', '-m', `fix(x): a change by ${epic}`, '-m', 'Why.', '-m', `Epic: ${epic}${fixes ? `\nFixes-epic: ${fixes}` : ''}`], other)
     made.push(w.sh(['git', 'rev-parse', 'HEAD'], other))
   }
@@ -1391,6 +1395,19 @@ test('a loop change no proposal made gets the regression check alone, and a chan
   const regression = lineOf(text, 'E08', 'regression')
   assert.ok(regression.includes('$12.00') && regression.includes('$16.00'), regression)
   assert.ok(!out.changes.some((c) => c.epics.includes('E09')), 'a change outside the loop is not judged')
+})
+
+test("a product epic that regenerates the loop's table of the declaration is no loop change", () => {
+  const w = world('judge-generated')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start)
+  const table = JSON.parse(fs.readFileSync(path.join(w.work, LOOP_FILE('declaration.json')), 'utf8'))
+  const regenerated = `${JSON.stringify({ ...table, about: `${table.about} Regenerated.` }, null, 2)}\n`
+  const { head } = landChange(w, 'E10', 'docs/design/architecture/architecture.toml', { also: { [LOOP_FILE('declaration.json')]: regenerated } })
+  assert.ok(w.sh(['git', 'show', '--name-only', '--format=', head]).includes(LOOP_FILE('declaration.json')), 'the epic regenerated the table')
+  series(w, 14, 5, head, { dollars: 16 })
+  const { out } = tallied(w)
+  assert.ok(!out.changes.some((c) => c.epics.includes('E10')), `a generated file of the loop makes no loop change: ${JSON.stringify(out.changes)}`)
 })
 
 test('the build that lands a loop change ran on the loop its brief ran, before the change', () => {

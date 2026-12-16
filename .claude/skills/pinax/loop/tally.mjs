@@ -439,9 +439,12 @@ export const defectsOf = (root, cfg) => {
 // did not run on it, by the median of dollars and minutes (a ratio past the health threshold a regression) and the mean
 // of each quality signal (a rise past its own threshold a regression); and each accepted proposal naming one of its
 // epics has its expectations checked on the measure each names, those of one size and measure added. Changes whose
-// windows of builds share one are a set. Nothing here reverts anything: David decides.
+// windows of builds share one are a set. A file of the loop generated from elsewhere (the declaration's table, which
+// archcheck regenerates for a product epic that changes the declaration) makes no change of the loop. Nothing here
+// reverts anything: David decides.
 const loopChanges = (root, cfg, all, proposals, defects) => {
   const globs = loopGlobs(cfg)
+  const generated = cfg.retro.generated || []
   // Each commit's time, written as the reports write theirs (UTC, toISOString), so the two compare as text.
   const log = git(['log', '--first-parent', '-m', '--name-only', '--format=%x00%H %ct %(trailers:key=Epic,valueonly,separator=%x2C)', cfg.base], { cwd: root, allow: true })
   if (!log) return []
@@ -460,7 +463,7 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
   chain.forEach((c, j) => {
     const key = c.epic || c.sha
     const x = byKey.get(key) || { epic: c.epic, files: new Set(), at: j }
-    for (const f of c.files) if (matches(globs, f)) x.files.add(f)
+    for (const f of c.files) if (matches(globs, f) && !matches(generated, f)) x.files.add(f)
     x.at = j
     byKey.set(key, x)
   })
