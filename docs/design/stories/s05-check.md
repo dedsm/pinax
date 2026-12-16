@@ -89,14 +89,14 @@ Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_
     - `crates/pinax-links/src/lib.rs`
     - `crates/pinax-links/src/graph.rs` — parent, ancestors, descendants, parent cycles
     - `crates/pinax-links/src/region.rs` — generated regions blanked for the lints of what the author wrote
-    - `crates/pinax-gate/src/worktree.rs` — gate runs pages' state lint (gate reads pages statelint)
-    - `crates/pinax-cli/src/cmd/check.rs` — state lint, milestone, horizon and parent-cycle sources in check
+    - `crates/pinax-gate/src/worktree.rs` — gate runs pages' state lint, milestones and horizon nesting and links' parent cycles (gate reads them, D-008)
     - `tests/tests/state_lint.rs`
     - `tests/tests/milestones.rs`
     - `tests/tests/horizon.rs`
     - `tests/tests/parent_cycles.rs`
     - `crates/pinax-views/src/links.rs` — the page reference from Pages
-    - `docs/design/architecture/architecture.toml` — the four rules' files publish their text
+    - `docs/design/architecture/architecture.toml` — the four rules' files publish their text; Gate reads milestones, horizon and region (D-008)
+    - `docs/design/decisions/d-008-the-gate-reads-the-page-state-rules.md`
     - `.claude/skills/pinax/loop/declaration.json`
     - `docs/design/architecture/glossary.md` — check's state readings, milestones, parent cycles and horizon nesting
 

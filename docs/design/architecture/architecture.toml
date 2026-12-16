@@ -77,6 +77,7 @@ owns = [
   "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
   "frontmatter codec (byte-exact with brain v22)",
   "page discovery (what git sees, else a walk; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
+  "reference resolution: a field's reference (parent included) to the one page it names, as a link resolves (RefIndex)",
   "page validation, field findings (near-miss names), with/subject must name person pages, PERSONAL.md rules",
   "state lint, milestones, horizon rules and goal rollup",
   "body skeletons; writers new/set/unset/done/tag/normalize as typed WriteSets; GITKEEP text",
@@ -109,7 +110,7 @@ surface = ["wikilink", "verbatim", "lint", "graph", "inherit", "region", "index"
 owns = [
   "wikilinks and markdown links; verbatim spans (CommonMark fences, HTML comments, inline code)",
   "link lint (exempt files/dirs), backlinks",
-  "reference graph: parent/ancestors/descendants, parent cycles, field inheritance (resolve_field incl. quiet_days rule)",
+  "reference graph over Pages' reference resolution: ancestors/descendants, parent cycles, field inheritance (resolve_field incl. quiet_days rule)",
   "generated regions (pinax marker; brain marker recognised) and generated files index.md, people.md, orgs.md",
   "GeneratedFile provider point (Meetings adds meetings.md)",
   "relocation (mv): store-unique stem, link rewrite outside verbatim spans, RelocationHook (retag hints, neutral rename)",
@@ -148,8 +149,8 @@ published = [
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "finding", "refusal", "message", "store"] },
-  { context = "pages", surface = ["page", "frontmatter", "validate", "statelint"] },
-  { context = "links", surface = ["lint", "graph"] },
+  { context = "pages", surface = ["page", "frontmatter", "validate", "statelint", "milestones", "horizon"] },
+  { context = "links", surface = ["lint", "graph", "region"] },
   { context = "config", surface = ["registry", "validate"] },
   { context = "encryption", surface = ["state", "fixed"] },
 ]

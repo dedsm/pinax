@@ -10,9 +10,9 @@
 //! store's pass follows: the link lint (a broken link is never deferred), the parent cycles, horizon nesting, `with`
 //! and `subject` naming person pages, and PERSONAL.md.
 //!
-//! The rules the check runs that the Gate does not read (milestones and horizon nesting, the Pages context's) and
-//! the text the lints of a page read (its verbatim spans and generated regions blanked, the Links context's) come
-//! through `Owners`, which the root wires to their owners.
+//! Each rule is its owner's (the Pages context's state lint, milestones and horizon nesting; the Links context's
+//! parent cycles, and the text the lints of what the author wrote read: a page with its generated regions and
+//! verbatim spans blanked); the Gate decides which run, in what order, and how much each finding weighs (D-008).
 
 use std::collections::BTreeSet;
 
@@ -22,29 +22,18 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles};
 use pinax_links::graph::cycle_findings;
 use pinax_links::lint::{StillCiphertext, lint};
+use pinax_links::region::authored;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 use pinax_pages::statelint::readings;
 use pinax_pages::validate::{self, Store, judged, personal, refers_to, validate_page};
+use pinax_pages::{horizon, milestones};
 
 use crate::sources::{store_state, unread, untracked_config};
 use crate::verdict::Verdict;
 
 /// What a deferred error says after its message.
 const DEFERRED: &str = "  [deferred until the store is synced]";
-
-/// The rules of other contexts a check runs that the Gate does not read, and what they read a page as; the root
-/// wires each to its owner.
-pub trait Owners {
-    /// `text` as the lints of what the author wrote read it: its generated regions and verbatim spans blanked, each
-    /// line where it was.
-    fn authored(&self, text: &str) -> String;
-    /// The findings on the milestones of the page at `path` with frontmatter `page`, its text `text` and, as the lints
-    /// read it, `authored`.
-    fn milestones(&self, path: &RelPath, page: &Page, text: &str, authored: &str) -> Vec<Finding>;
-    /// The horizon nesting errors over `pages`, the store's pages with frontmatter.
-    fn horizon(&self, pages: &[(RelPath, Page)]) -> Vec<Finding>;
-}
 
 /// What a check judges.
 #[derive(Clone, Copy, Debug)]
@@ -71,8 +60,6 @@ pub struct Worktree<'a> {
     pub extra: &'a BTreeSet<String>,
     /// Whether the store is stamped at the CLI's format.
     pub synced: bool,
-    /// The rules other contexts own.
-    pub owners: &'a dyn Owners,
 }
 
 /// G1: the verdict on a store in `state` when that state stops the check (locked or plain), before anything else of
@@ -111,10 +98,10 @@ pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
         };
         let page = parse(&text);
         verdict.extend(judge_page(validate_page(path, page.as_ref(), required, tree.extra, store), tree.synced));
-        let authored = tree.owners.authored(&text);
-        verdict.extend(readings(&text, &authored).iter().map(|r| r.finding(path, Severity::Warning)));
+        let lintable = authored(&text);
+        verdict.extend(readings(&text, &lintable).iter().map(|r| r.finding(path, Severity::Warning)));
         if let Some(page) = page {
-            verdict.extend(tree.owners.milestones(path, &page, &text, &authored));
+            verdict.extend(milestones::findings(path, &page, &text, &lintable));
             pages.push((path.clone(), page));
         }
     }
@@ -124,7 +111,7 @@ pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
             Err(StillCiphertext(path)) => verdict.extend([unread(&path, &ReadError::Locked)]),
         }
         verdict.extend(cycle_findings(&pages));
-        verdict.extend(tree.owners.horizon(&pages));
+        verdict.extend(horizon::findings(&pages));
         verdict.extend(refers_to(&pages));
         verdict.extend(personal(tree.files));
     }
@@ -149,23 +136,6 @@ mod tests {
     use super::*;
 
     struct NoConfig;
-
-    /// The rules of other contexts, none of them finding anything; a page's text read as written.
-    struct NoOwners;
-
-    impl Owners for NoOwners {
-        fn authored(&self, text: &str) -> String {
-            text.to_owned()
-        }
-
-        fn milestones(&self, _: &RelPath, _: &Page, _: &str, _: &str) -> Vec<Finding> {
-            Vec::new()
-        }
-
-        fn horizon(&self, _: &[(RelPath, Page)]) -> Vec<Finding> {
-            Vec::new()
-        }
-    }
 
     impl FindingSource for NoConfig {
         fn findings(&self) -> Vec<Finding> {
@@ -196,7 +166,6 @@ mod tests {
             config: &NoConfig,
             extra: &BTreeSet::new(),
             synced,
-            owners: &NoOwners,
         };
         check(&tree, target)
     }
