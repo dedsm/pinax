@@ -213,7 +213,7 @@ fn parse(path: &Path) -> Result<Story> {
             let mut item = line.to_string();
             while let Some(next) = lines.peek() {
                 let t = next.trim_start();
-                if indent(next) > 0 && !t.is_empty() && !t.starts_with("- ") {
+                if indent(next) > 0 && !t.is_empty() && !list_item(t) {
                     item.push(' ');
                     item.push_str(t);
                     lines.next();
@@ -295,6 +295,14 @@ fn parse(path: &Path) -> Result<Story> {
         }
     }
     Ok(story)
+}
+
+/// Whether a line, its indent trimmed, starts a list item: a bullet (`-`, `*`, `+`) or a number and `.` or `)`,
+/// then a space.
+fn list_item(t: &str) -> bool {
+    let numbered = t.trim_start_matches(|c: char| c.is_ascii_digit());
+    ["- ", "* ", "+ "].iter().any(|m| t.starts_with(m))
+        || (numbered.len() < t.len() && (numbered.starts_with(". ") || numbered.starts_with(") ")))
 }
 
 /// How far a line is indented: its leading spaces and tabs.

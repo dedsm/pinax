@@ -123,3 +123,14 @@ fn a_nested_list_item_is_never_joined_to_a_criterion_or_a_field() {
     assert_eq!(read["epic"]["done_when"], "`scripts/dev check`, which runs everything:");
     assert_eq!(files(&read), ["xtask/src/main.rs"]);
 }
+
+#[test]
+fn a_nested_item_of_any_list_marker_is_never_joined_to_a_criterion() {
+    let criteria = "- **AC1** `check`: (E1) Starred\n  * a nested item\n- **AC2** `check`: (E1) Plussed\n  + a nested \
+                    item\n- **AC3** `check`: (E1) Numbered\n  1. a nested item\n- **AC4** `check`: (E1) Closed\n  2) a \
+                    nested item\n";
+    let read = read(&planted(criteria, &format!("{READY}{ONE_FILE}")));
+    for (label, text) in [("AC1", "Starred"), ("AC2", "Plussed"), ("AC3", "Numbered"), ("AC4", "Closed")] {
+        assert_eq!(criterion(&read, label), format!("(E1) {text}"));
+    }
+}
