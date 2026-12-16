@@ -166,6 +166,9 @@ sandboxed() {
         --proc /proc --dev /dev --tmpfs /tmp --dir /tmp/home
         --chdir "$here"
         --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv CARGO_HOME "$cargo_home" --setenv CARGO_NET_OFFLINE true
+        # A golden judges: insta neither passes a mismatch nor rewrites the golden (the harness refuses both too).
+        --setenv INSTA_UPDATE no --setenv INSTA_FORCE_PASS 0 --unsetenv INSTA_WORKSPACE_ROOT
+        --unsetenv INSTA_FORCE_UPDATE --unsetenv INSTA_FORCE_UPDATE_SNAPSHOTS
     )
     local p
     for p in /run/current-system /bin/sh /usr/bin/env; do

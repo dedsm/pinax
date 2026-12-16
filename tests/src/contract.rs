@@ -32,9 +32,37 @@ pub(crate) fn validate(doc: &Value) {
     assert!(errors.is_empty(), "the document is not a valid {id}:\n{}", errors.join("\n"));
 }
 
+/// insta reads switches that make a mismatch pass (`force_pass`) or rewrite the golden and pass (`update: always`,
+/// `unseen`, `force`) from a config file at the workspace root and from `INSTA_*` variables, neither of which is a test
+/// path the gate lists. A golden is only a judge when none of them is set, so each is refused here, in the harness,
+/// which the gate does list. `scripts/dev` pins the variables too.
+#[track_caller]
+fn insta_judges() {
+    let root = crate::checkout();
+    for config in [".config/insta.yaml", "insta.yaml", ".insta.yaml"] {
+        assert!(
+            !root.join(config).exists(),
+            "{config} at the workspace root would set how goldens are judged: remove it"
+        );
+    }
+    let var = |name: &str| std::env::var(name).ok();
+    assert!(var("INSTA_WORKSPACE_ROOT").is_none(), "INSTA_WORKSPACE_ROOT moves where insta reads its config: unset it");
+    assert!(matches!(var("INSTA_FORCE_PASS").as_deref(), None | Some("0")), "INSTA_FORCE_PASS passes every golden");
+    for name in ["INSTA_FORCE_UPDATE", "INSTA_FORCE_UPDATE_SNAPSHOTS"] {
+        assert!(var(name).as_deref() != Some("1"), "{name} rewrites the goldens");
+    }
+    let update = var("INSTA_UPDATE");
+    assert!(
+        matches!(update.as_deref(), None | Some("no" | "new" | "auto")),
+        "INSTA_UPDATE={} rewrites a golden and passes: run with INSTA_UPDATE=no",
+        update.unwrap_or_default()
+    );
+}
+
 /// `actual` is the golden `name`, `tests/fixtures/golden/<name>.snap`; a document it holds is valid against its contract.
 #[track_caller]
 pub fn golden(name: &str, actual: &str) {
+    insta_judges();
     if let Ok(doc) = serde_json::from_str::<Value>(actual) {
         validate(&doc);
     }
