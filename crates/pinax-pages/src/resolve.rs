@@ -8,13 +8,19 @@
 //!
 //! One departure from brain, which read any file an absolute path named: a page is a file of the store, so an
 //! absolute path outside it is resolved by its stem like any other name.
+//!
+//! A reference a page's field holds resolves among the store's pages as the link lint resolves a link (brain.py
+//! 2301–2324, `_RefIndex`): a path form by its path, a bare name by the one page with that stem; none, or several, is
+//! no page.
+
+use std::collections::BTreeMap;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
 
 use crate::discover;
-use crate::page::stem;
+use crate::page::{Page, Value, stem, strip};
 use crate::ports::PageUniverse;
 
 /// Whether the store holds a file at `path`: something a read can open, never a directory.
@@ -49,6 +55,54 @@ pub fn resolve(
             let paths: Vec<&str> = matches.iter().map(RelPath::as_str).collect();
             Err(Refusal::new(RefusalCode::Ambiguous, format!("ambiguous ref '{named}': {}", paths.join(", "))))
         }
+    }
+}
+
+/// The target of a reference field's value: `[[x]]`, `[[a/b|label]]`, `[[x#heading]]` or bare (brain's
+/// `_ref_target`).
+pub fn ref_target(value: &str) -> &str {
+    let v = strip(strip(value).trim_matches(['[', ']']));
+    let v = v.split('#').next().unwrap_or_default();
+    strip(v.split('|').next().unwrap_or_default())
+}
+
+/// The pages a reference may name: a path form by its path, a bare one by a stem only one page has.
+pub struct RefIndex<'a> {
+    by_path: BTreeMap<&'a str, &'a (RelPath, Page)>,
+    by_stem: BTreeMap<&'a str, Vec<&'a (RelPath, Page)>>,
+}
+
+impl<'a> RefIndex<'a> {
+    /// The index of `pages`, the store's pages with frontmatter.
+    pub fn of(pages: &'a [(RelPath, Page)]) -> RefIndex<'a> {
+        let mut index = RefIndex { by_path: BTreeMap::new(), by_stem: BTreeMap::new() };
+        for entry in pages {
+            let p = entry.0.as_str();
+            index.by_path.insert(p.strip_suffix(".md").unwrap_or(p), entry);
+            index.by_stem.entry(stem(p)).or_default().push(entry);
+        }
+        index
+    }
+
+    /// The page `reference` names, when exactly one does.
+    pub fn resolve(&self, reference: &str) -> Option<&'a (RelPath, Page)> {
+        let target = ref_target(reference);
+        let target = target.strip_suffix(".md").unwrap_or(target);
+        if target.is_empty() {
+            return None;
+        }
+        if target.contains('/') {
+            return self.by_path.get(target).copied();
+        }
+        match self.by_stem.get(target).map(Vec::as_slice) {
+            Some([one]) => Some(*one),
+            _ => None,
+        }
+    }
+
+    /// The page `page`'s `parent` names, when exactly one does.
+    pub fn parent_of(&self, page: &Page) -> Option<&'a (RelPath, Page)> {
+        self.resolve(&page.get("parent").map(Value::to_python_str).unwrap_or_default())
     }
 }
 

@@ -1,5 +1,5 @@
 //! Page validation (brain.py 2560–2724 and 3109–3342: `validate_page`, `_ref_findings`, the bucket rule of
-//! `cmd_check`; 1665–1690 `_ref_target`, `_raw_file`; 1927 `_has_tracker_link`; 2301 `_RefIndex`).
+//! `cmd_check`; 1665–1690 `_ref_target`, `_raw_file`; 1927 `_has_tracker_link`).
 //!
 //! Which files a check judges is the buckets': a file directly in a required bucket must have frontmatter; one in
 //! `resources/`, or nested deeper in any bucket, is judged only when it has some. A page's findings are the field
@@ -11,7 +11,7 @@
 //!
 //! The rules a workspace claim (`repos`) breaks are the Workspaces context's (S13), not here.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use pinax_kernel::date::Date;
@@ -26,6 +26,7 @@ use crate::field_findings::{field_findings, tagged, tags};
 use crate::fields::{FIELDS, FieldType};
 use crate::page::{Page, Value, stem, strip};
 use crate::py;
+use crate::resolve::{RefIndex, ref_target};
 use crate::rules;
 use crate::schema::{Attention, Kind, ShapeTag, Status};
 
@@ -103,14 +104,6 @@ pub fn has_tracker_link(page: &Page) -> bool {
                 on_host(&host, &TRACKER_HOSTS) || (on_host(&host, &FORGE_HOSTS) && issue.is_match(path))
             })
     })
-}
-
-/// The target of a reference field's value: `[[x]]`, `[[a/b|label]]`, `[[x#heading]]` or bare (brain's
-/// `_ref_target`).
-pub fn ref_target(value: &str) -> &str {
-    let v = strip(strip(value).trim_matches(['[', ']']));
-    let v = v.split('#').next().unwrap_or_default();
-    strip(v.split('|').next().unwrap_or_default())
 }
 
 /// The raw/ markdown file a digest's `source` names, among the store's `listed` files: a path form under raw/, or a
@@ -302,41 +295,6 @@ fn ref_values(value: Option<&Value>) -> Vec<&str> {
     }
 }
 
-/// The pages a reference may name, as the link lint resolves it: a path form by its path, a bare one by a stem only
-/// one page has (brain's `_RefIndex`).
-struct RefIndex<'a> {
-    by_path: BTreeMap<&'a str, &'a Page>,
-    by_stem: BTreeMap<&'a str, Vec<&'a Page>>,
-}
-
-impl<'a> RefIndex<'a> {
-    fn of(pages: &'a [(RelPath, Page)]) -> RefIndex<'a> {
-        let mut index = RefIndex { by_path: BTreeMap::new(), by_stem: BTreeMap::new() };
-        for (path, page) in pages {
-            let p = path.as_str();
-            index.by_path.insert(p.strip_suffix(".md").unwrap_or(p), page);
-            index.by_stem.entry(stem(p)).or_default().push(page);
-        }
-        index
-    }
-
-    /// The page `reference` names, when exactly one does.
-    fn resolve(&self, reference: &str) -> Option<&'a Page> {
-        let target = ref_target(reference);
-        let target = target.strip_suffix(".md").unwrap_or(target);
-        if target.is_empty() {
-            return None;
-        }
-        if target.contains('/') {
-            return self.by_path.get(target).copied();
-        }
-        match self.by_stem.get(target).map(Vec::as_slice) {
-            Some([one]) => Some(*one),
-            _ => None,
-        }
-    }
-}
-
 /// Whether the page's tags hold `tag`, as brain's `in` reads tags written as text (a substring).
 fn carries(page: &Page, tag: ShapeTag) -> bool {
     match page.get("tags") {
@@ -354,7 +312,7 @@ pub fn refers_to(pages: &[(RelPath, Page)]) -> Vec<Finding> {
         for name in ["with", "subject"] {
             let Some(tag) = crate::fields::field(name).and_then(|f| f.refers_to) else { continue };
             for reference in ref_values(page.get(name)).into_iter().filter(|r| strip(r) != "me") {
-                if index.resolve(reference).is_some_and(|target| !carries(target, tag)) {
+                if index.resolve(reference).is_some_and(|(_, target)| !carries(target, tag)) {
                     let why = format!(
                         "'{name}' names [[{}]], which is not a {tag} page (tag {tag})",
                         ref_target(reference),

@@ -47,3 +47,9 @@ pub const DATE_ORDER: Rule = Rule::new("pages.date-order");
 pub const REFERS_TO: Rule = Rule::new("pages.refers-to");
 /// PERSONAL.md missing, unreadable, too large, or holding frontmatter.
 pub const PERSONAL: Rule = Rule::new("pages.personal");
+/// A page's body restating a tracker's standings (a pending migration is about it: brain's v14 state lint).
+pub const STATE_READING: Rule = Rule::migrating("pages.state-reading");
+/// A milestone line that starts like a date but is not a dated milestone.
+pub const MILESTONE_FORM: Rule = Rule::new("pages.milestone-form");
+/// A goal under a parent goal that does not reach further than it.
+pub const HORIZON_NESTING: Rule = Rule::new("pages.horizon-nesting");

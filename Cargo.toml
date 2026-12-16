@@ -25,7 +25,7 @@ proptest = "1"
 # pinax-links: wikilinks and markdown links (brain's `re` patterns, a lookbehind aside); pinax-config: the registry's
 # value patterns (brain's `re.fullmatch`), shown in its messages as written; pinax-pages: the field registry's value
 # patterns and the tracker links (brain's `re`).
-regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl", "unicode-case"] }
 # `~` expansion on paths (`path`), with the home directory passed in rather than looked up (no `tilde`, so no `dirs`).
 # pinax-views (D-003, D-001 §11): each contract's JSON schema derived from its type, never kept by hand.
 schemars = "1"

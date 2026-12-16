@@ -105,7 +105,10 @@
             "crates/pinax-pages/src/query.rs",
             "crates/pinax-pages/src/validate.rs",
             "crates/pinax-pages/src/field_findings.rs",
-            "crates/pinax-pages/src/personal.rs"
+            "crates/pinax-pages/src/personal.rs",
+            "crates/pinax-pages/src/statelint.rs",
+            "crates/pinax-pages/src/milestones.rs",
+            "crates/pinax-pages/src/horizon.rs"
           ]
         }
       ]
@@ -131,7 +134,8 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-links/src/lint.rs"
+            "crates/pinax-links/src/lint.rs",
+            "crates/pinax-links/src/graph.rs"
           ]
         }
       ]

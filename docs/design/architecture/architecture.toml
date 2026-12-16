@@ -86,7 +86,9 @@ published = [
   { part = "files", paths = ["crates/pinax-pages/src/frontmatter.rs", "crates/pinax-pages/src/schema.rs",
                              "crates/pinax-pages/src/new.rs"] },
   { part = "output", paths = ["crates/pinax-pages/src/query.rs", "crates/pinax-pages/src/validate.rs",
-                              "crates/pinax-pages/src/field_findings.rs", "crates/pinax-pages/src/personal.rs"] },
+                              "crates/pinax-pages/src/field_findings.rs", "crates/pinax-pages/src/personal.rs",
+                              "crates/pinax-pages/src/statelint.rs", "crates/pinax-pages/src/milestones.rs",
+                              "crates/pinax-pages/src/horizon.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib"] },
@@ -115,7 +117,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-links/src/region.rs", "crates/pinax-links/src/generated.rs",
                              "crates/pinax-links/src/index.rs", "crates/pinax-links/src/directory.rs"] },
-  { part = "output", paths = ["crates/pinax-links/src/lint.rs"] },
+  { part = "output", paths = ["crates/pinax-links/src/lint.rs", "crates/pinax-links/src/graph.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },

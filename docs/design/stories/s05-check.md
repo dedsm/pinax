@@ -69,26 +69,36 @@ Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent
 
 Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_dates (milestones), test_fast_fields (ancestors and parent cycles).
 
-- **Size**: M
+- **Size**: M: four rules over the same pages in one check, which share the reference graph and the text the lints read; split, each would wire the same Gate seam alone.
 - **Risk**: high: it changes what the gate runs (`crates/pinax-gate/src/worktree.rs`, a high trigger), adding the pages' state lint's errors to the verdict every commit will meet, the logic of Gate (AGENTS.md rule 8).
-- **Status**: open
+- **Status**: done
 - **Depends on**: E09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/state_lint.rs && scripts/dev test tests/tests/milestones.rs && scripts/dev test tests/tests/horizon.rs && scripts/dev test tests/tests/parent_cycles.rs && scripts/dev check`
 - **Files**:
+    - `Cargo.toml` — regex's unicode-case, which `(?i)` needs
     - `crates/pinax-pages/src/lib.rs`
+    - `crates/pinax-pages/src/page.rs` — a page's reference as a link names it, one source
+    - `crates/pinax-pages/src/py.rs`
+    - `crates/pinax-pages/src/resolve.rs` — RefIndex and ref_target, where Links can read them
+    - `crates/pinax-pages/src/validate.rs`
+    - `crates/pinax-pages/src/rules.rs`
     - `crates/pinax-pages/src/statelint.rs`
     - `crates/pinax-pages/src/milestones.rs`
     - `crates/pinax-pages/src/horizon.rs`
     - `crates/pinax-links/src/lib.rs`
     - `crates/pinax-links/src/graph.rs` — parent, ancestors, descendants, parent cycles
+    - `crates/pinax-links/src/region.rs` — generated regions blanked for the lints of what the author wrote
     - `crates/pinax-gate/src/worktree.rs` — gate runs pages' state lint (gate reads pages statelint)
-    - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/check.rs` — state lint, milestone, horizon and parent-cycle sources in check
     - `tests/tests/state_lint.rs`
     - `tests/tests/milestones.rs`
     - `tests/tests/horizon.rs`
     - `tests/tests/parent_cycles.rs`
+    - `crates/pinax-views/src/links.rs` — the page reference from Pages
+    - `docs/design/architecture/architecture.toml` — the four rules' files publish their text
+    - `.claude/skills/pinax/loop/declaration.json`
+    - `docs/design/architecture/glossary.md` — check's state readings, milestones, parent cycles and horizon nesting
 
 ### E53: The version note in check, and version --stamp
 

@@ -18,6 +18,11 @@ pub(crate) fn lstrip(s: &str) -> &str {
     s.trim_start_matches(is_space)
 }
 
+/// `s.rstrip()`.
+pub(crate) fn rstrip(s: &str) -> &str {
+    s.trim_end_matches(is_space)
+}
+
 /// `str(items)`: Python's `repr` of a list of strings, `['a', 'b']`.
 pub(crate) fn repr_list(items: &[String]) -> String {
     let inner: Vec<String> = items.iter().map(|s| repr(s)).collect();

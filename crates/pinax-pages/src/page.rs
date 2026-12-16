@@ -39,6 +39,12 @@ pub fn strip(s: &str) -> &str {
     py::strip(s)
 }
 
+/// The page at `path` as a link names it (brain's `page_ref`): its stem when it lies directly under a bucket (or at the
+/// root), else its path without `.md`.
+pub fn reference(path: &str) -> &str {
+    if path.split('/').count() <= 2 { stem(path) } else { path.strip_suffix(".md").unwrap_or(path) }
+}
+
 /// The stem of the last part of `path`, as Python's `PurePath.stem` reads it (brain's `slug_of`): the part's name less
 /// its last suffix, a suffix being a dot and something after it that is not the name's first character
 /// (`a.b.md` → `a.b`, `.md` → `.md`); `.` parts and repeated or trailing slashes are read away first.

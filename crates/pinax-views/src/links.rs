@@ -7,7 +7,7 @@
 
 use pinax_kernel::relpath::RelPath;
 use pinax_links::lint::Backlink;
-use pinax_pages::page::{Page, stem};
+use pinax_pages::page::{Page, reference, stem};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -35,8 +35,7 @@ impl Named {
     /// Its reference as a link writes it: the slug of a page directly under a bucket (or at the root), else its path
     /// without `.md`.
     fn reference(&self) -> &str {
-        let path = self.path.as_str();
-        if path.split('/').count() <= 2 { self.stem() } else { path.strip_suffix(".md").unwrap_or(path) }
+        reference(self.path.as_str())
     }
 
     fn page_ref(&self) -> PageRef {
