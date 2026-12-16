@@ -26,6 +26,8 @@ meetings.md lists each series' last and next meeting, which the series state giv
 
 Neutral ids use the `sha2` crate and `data-encoding` for base32 (D-003).
 
+The sensitive set reaches the contracts here: pinax.links/1 (E08) writes `sensitive: false` for every PageRef until it does, and from this epic each PageRef of a sensitive page (a series page, a meeting under a series, a review or evidence page about a person: brain.py's `_sensitive_paths`) says `true`, as brain's `_link_ref` does.
+
 Ports (brain.py lines): 5213–5331, 6043–6133, neutral parts of 4946–5192, series branch of 4206–4367.
 
 Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series (mv --neutral, N2 commits).
@@ -44,6 +46,7 @@ Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series
     - `crates/pinax-meetings/src/lib.rs`
     - `crates/pinax-meetings/src/neutral.rs`
     - `crates/pinax-meetings/src/sensitive.rs`
+    - `crates/pinax-views/src/links.rs` — each PageRef's `sensitive` from the sensitive set
     - `crates/pinax-meetings/src/series.rs`
     - `crates/pinax-meetings/src/rules.rs`
     - `crates/pinax-meetings/src/relocate.rs`
