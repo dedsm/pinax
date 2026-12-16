@@ -152,3 +152,14 @@ fn a_page_s_milestones_follow_its_state_readings() {
     let run = s.pinax_in(&s.store(), &["check", "projects/p.md"]).ok();
     assert_eq!(run.warnings().len(), 2, "a page named is read: {:?}", run.said());
 }
+
+#[test]
+fn a_generated_region_in_a_line_is_no_part_of_its_words() {
+    let body = "\n## Milestones\n\n- [ ] 2026-12-03 — <!-- BEGIN generated: a -->y<!-- END generated -->\n";
+    let text = page("project", body);
+    assert_eq!(
+        warnings_on(&text),
+        [not_understood("projects/p.md", line_of(&text, "2026-12-03"), "'- [ ] 2026-12-03 —'")],
+        "with the region blanked, the line has a date and a dash but no text"
+    );
+}
