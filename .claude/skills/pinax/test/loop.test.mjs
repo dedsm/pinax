@@ -616,13 +616,13 @@ test("a change to the specs alone counts its own editing from before its first c
 
 // An epic taken through its build to the base: brief, tests, red, code, gate, an empty review, ready, push (unless
 // told to stop at ready).
-const pushEpic = (w, { push = true } = {}) => {
+const pushEpic = (w, { push = true, extra = {} } = {}) => {
   assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done'), ...extra }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
@@ -1136,4 +1136,448 @@ test('a failure raised while a test was set up is not red, and is named', () => 
     assert.match(red.out, /not red: 1 failed in its setup/)
     assert.match(red.out, new RegExp(`failed in its setup \\(${what}\\): \\S*works`))
   }
+})
+
+// E58: loop changes judged on cost, time and quality, and each build's forecast (S16's AC20 to AC22, AC24).
+
+const LOOP_FILE = (name) => `.claude/skills/pinax/loop/${name}`
+const GUARANTEES = ['red', 'the gate', 'review', 'ready and push', 'ci', 'the done check', 'the risk floor', 'the judge']
+// The retro's proposer, an agent of this session whose last message ends with its proposals: its id.
+const proposer = (w, id, proposals) => {
+  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
+  fs.mkdirSync(folder, { recursive: true })
+  const at = new Date().toISOString()
+  const lines = [
+    { type: 'user', timestamp: at, message: { role: 'user', content: 'Read the brief and do what it says.' } },
+    {
+      type: 'assistant',
+      timestamp: at,
+      message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Proposed.\n\`\`\`json\n${JSON.stringify({ proposals })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
+    },
+  ]
+  fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
+  fs.writeFileSync(path.join(folder, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'pinax-reader', description: 'retro: proposals' }))
+  return id
+}
+// A proposal as the proposer must give it: the files it would touch, its expectations in the tally's units, its advice.
+const assessed = (title, files, extra = {}) => ({
+  kind: 'script',
+  title,
+  why: 'it reads',
+  arithmetic: '$2 a build',
+  files,
+  expectations: [
+    { size: 'M', measure: 'dollars', change: -1.5 },
+    { size: 'M', measure: 'minutes', change: -4 },
+  ],
+  advice: { route: 'obvious', why: 'a fact the builder reads, no guarantee' },
+  ...extra,
+})
+const proposalsOf = (w) => {
+  const file = path.join(w.work, 'docs/design/proposals.json')
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).proposals : null
+}
+const factsOf = (w, ...paths) => {
+  const done = w.loop('retro', 'facts', ...paths, '--json')
+  assert.equal(done.status, 0, done.out + done.err)
+  return Object.fromEntries(JSON.parse(done.out).facts.map((f) => [f.path, f]))
+}
+
+test('retro facts says whether each path is in the loop and which guarantees it enforces', () => {
+  const w = world('retro-facts')
+  const found = factsOf(
+    w,
+    LOOP_FILE('red.mjs'),
+    LOOP_FILE('gate.mjs'),
+    LOOP_FILE('review.mjs'),
+    LOOP_FILE('brief.mjs'),
+    LOOP_FILE('lib.mjs'),
+    LOOP_FILE('loop.mjs'),
+    LOOP_FILE('tally.mjs'),
+    '.claude/agents/pinax-reader.md',
+    '.claude/skills/pinax/README.md',
+    'crates/pinax-kernel/src/lib.rs',
+  )
+  const has = (file, ...gs) => {
+    assert.equal(found[file].loop, true, `${file} is in the loop`)
+    for (const g of gs) assert.ok(found[file].guarantees.includes(g), `${file} enforces ${g}: ${found[file].guarantees}`)
+  }
+  has(LOOP_FILE('red.mjs'), 'red')
+  has(LOOP_FILE('gate.mjs'), 'the gate', 'ready and push', 'ci', 'the done check')
+  has(LOOP_FILE('review.mjs'), 'review')
+  has(LOOP_FILE('brief.mjs'), 'review', 'the done check', 'the risk floor')
+  has(LOOP_FILE('lib.mjs'), 'red', 'the risk floor')
+  has(LOOP_FILE('loop.mjs'), 'red', 'the gate', 'review', 'ready and push', 'ci')
+  has(LOOP_FILE('tally.mjs'), 'the judge')
+  has('.claude/agents/pinax-reader.md', 'review')
+  assert.deepEqual(found['.claude/skills/pinax/README.md'], { path: '.claude/skills/pinax/README.md', loop: true, guarantees: [] })
+  assert.deepEqual(found['crates/pinax-kernel/src/lib.rs'], { path: 'crates/pinax-kernel/src/lib.rs', loop: false, guarantees: [] })
+  assert.equal(w.loop('retro', 'facts').status, 2, 'facts of no path is refused')
+})
+
+test("the proposer's brief gives it the loop's files and the guarantees each enforces before it proposes", () => {
+  const w = world('retro-brief')
+  const done = w.loop('retro', 'brief', '--json')
+  assert.equal(done.status, 0, done.out + done.err)
+  const out = JSON.parse(done.out)
+  assert.ok(fs.existsSync(out.path), `the brief written: ${out.path}`)
+  assert.ok(fs.existsSync(out.tally), `the tally written beside it: ${out.tally}`)
+  const text = fs.readFileSync(out.path, 'utf8')
+  assert.ok(text.includes(out.tally), 'the brief names the tally its proposer reads')
+  for (const g of GUARANTEES) assert.ok(text.includes(g), `the brief names the guarantee ${g}`)
+  assert.ok(text.includes(LOOP_FILE('red.mjs')) && text.includes(LOOP_FILE('gate.mjs')), "the brief gives the loop's files")
+  assert.ok(text.includes('retro facts'), 'the brief says how to ask for any other path')
+  assert.ok(text.includes('David'), 'the brief says every proposal waits for David')
+  const red = out.facts.find((f) => f.path === LOOP_FILE('red.mjs'))
+  assert.ok(red && red.guarantees.includes('red'), `the brief's facts: ${JSON.stringify(out.facts)}`)
+  assert.ok(out.facts.every((f) => f.loop), 'the brief lists the files of the loop')
+})
+
+test("each recorded proposal keeps the script's facts for its files, its expectations and its advice, and waits for David", () => {
+  const w = world('retro-record')
+  const gateFile = LOOP_FILE('gate.mjs')
+  const claims = assessed("Narrow the gate's output", [gateFile], { facts: [{ path: gateFile, loop: false, guarantees: [] }] })
+  const other = assessed('Widen the fact sheet', ['crates/pinax-kernel/src/lib.rs'], { advice: { route: 'design', why: 'the brief decides what the builder reads' } })
+  const done = w.loop('retro', 'record', proposer(w, 'p1', [claims, other]))
+  assert.equal(done.status, 0, done.out + done.err)
+  assert.match(done.out, /David/)
+  const [gate, kernel] = proposalsOf(w)
+  assert.deepEqual(gate.files, [gateFile])
+  assert.equal(gate.facts.length, 1)
+  assert.equal(gate.facts[0].loop, true, "the script's facts, never the proposer's word")
+  assert.ok(gate.facts[0].guarantees.includes('the gate'), `the script's facts: ${JSON.stringify(gate.facts)}`)
+  assert.deepEqual(kernel.facts, [{ path: 'crates/pinax-kernel/src/lib.rs', loop: false, guarantees: [] }])
+  assert.deepEqual(gate.expectations, claims.expectations)
+  assert.deepEqual(gate.advice, claims.advice)
+  assert.deepEqual(kernel.advice, { route: 'design', why: 'the brief decides what the builder reads' })
+  assert.ok([gate, kernel].every((p) => p.state === 'open'), 'an obvious proposal waits for David as a design one does')
+})
+
+test('a block in which a proposal lacks its files, expectations or advice is refused, and none of it is recorded', () => {
+  const w = world('retro-refused')
+  const good = assessed('Widen the fact sheet', [LOOP_FILE('tally.mjs')])
+  const without = (key) => Object.fromEntries(Object.entries(good).filter(([k]) => k !== key))
+  const bad = [
+    without('files'),
+    { ...good, files: [] },
+    without('expectations'),
+    without('advice'),
+    { ...good, advice: { route: 'maybe', why: 'unsure' } },
+    { ...good, advice: { route: 'design', why: ' ' } },
+    { ...good, expectations: [{ size: 'M', measure: 'dollars' }] },
+    { ...good, expectations: [{ size: 'M', measure: 'vibes', change: 1 }] },
+    { ...good, expectations: [{ size: 'XL', measure: 'dollars', change: 1 }] },
+    { ...good, expectations: [{ size: 'M', measure: '__proto__', change: 1 }] },
+    { ...good, expectations: [{ size: 'constructor', measure: 'dollars', change: 1 }] },
+  ]
+  bad.forEach((proposal, i) => {
+    const done = w.loop('retro', 'record', proposer(w, `bad${i}`, [good, proposal]))
+    assert.equal(done.status, 1, `case ${i} was recorded: ${done.out}${done.err}`)
+    assert.equal(proposalsOf(w), null, `case ${i} wrote the list`)
+  })
+})
+
+// The judge's world: builds placed as reports, loop changes landed on the base as epics push them, each commit with
+// its Epic: trailer (and a fix's Fixes-epic:), from a clone of its own.
+const landChange = (w, epic, file = '.claude/skills/pinax/skills/retro/SKILL.md', { fixes = null, commits = 1 } = {}) => {
+  const dir = path.dirname(w.work)
+  const other = path.join(dir, `land-${epic}`)
+  w.sh(['git', 'clone', '-q', w.remote, other], dir)
+  const made = []
+  for (let i = 0; i < commits; i++) {
+    const rel = commits > 1 ? file.replace(/(\.[A-Za-z]+)$/, `-${i}$1`) : file
+    fs.mkdirSync(path.dirname(path.join(other, rel)), { recursive: true })
+    fs.writeFileSync(path.join(other, rel), `changed by ${epic}, part ${i}\n`)
+    w.sh(['git', 'add', rel], other)
+    w.sh(['git', 'commit', '-q', '-m', `fix(x): a change by ${epic}`, '-m', 'Why.', '-m', `Epic: ${epic}${fixes ? `\nFixes-epic: ${fixes}` : ''}`], other)
+    made.push(w.sh(['git', 'rev-parse', 'HEAD'], other))
+  }
+  w.sh(['git', 'push', '-q', 'origin', 'main'], other)
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  return { first: made[0], head: made[made.length - 1] }
+}
+// A landed build as its report has it: the loop its brief ran on, its cost and time, its findings by severity and the
+// CI runs red on its pushed head (none known when null).
+const build = (w, epic, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0 } = {}) => {
+  const r = reportOf(epic, { size, dollars, at, start: at, end: at })
+  r.usage.minutes = minutes
+  r.ran_on = ranOn
+  const n = Object.values(severities).reduce((a, b) => a + b, 0)
+  r.review = { findings: n, fixed: n, rejected: 0, severities }
+  if (ciRed !== null) r.ci = { red: ciRed }
+  w.report(epic, r)
+}
+const series = (w, day, n, ranOn, opts = {}, first = 0) => {
+  const epics = []
+  for (let i = first; i < first + n; i++) {
+    const epic = `E${day}${String(i).padStart(2, '0')}`
+    build(w, epic, `2026-12-${day}T${String(i).padStart(2, '0')}:00:00Z`, ranOn, opts)
+    epics.push(epic)
+  }
+  return epics
+}
+const tallied = (w) => {
+  const json = w.loop('tally', '--json')
+  assert.equal(json.status, 0, json.err)
+  const text = w.loop('tally')
+  assert.equal(text.status, 0, text.err)
+  return { out: JSON.parse(json.out), text: text.out }
+}
+const changeOf = (out, epic) => {
+  const found = (out.changes || []).filter((c) => c.epics.includes(epic))
+  assert.equal(found.length, 1, `one loop change of ${epic}: ${JSON.stringify(out.changes)}`)
+  return found[0]
+}
+const lineOf = (text, ...words) => {
+  const found = text.split('\n').find((l) => words.every((x) => l.includes(x)))
+  assert.ok(found, `a line holding ${words.join(', ')}: ${text}`)
+  return found
+}
+const noLine = (text, ...words) => assert.ok(!text.split('\n').some((l) => words.every((x) => l.includes(x))), `no line holds ${words.join(', ')}: ${text}`)
+
+test('a landed loop change is judged once five builds of a size ran on it, against the builds before it and its expectations', () => {
+  const w = world('judge-cost')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 6, start, { dollars: 12, minutes: 60 })
+  const one = assessed('Give the builder a fact sheet', ['.claude/skills/pinax/skills/retro/SKILL.md'])
+  const two = { ...assessed('Trim the brief', ['.claude/skills/pinax/skills/retro/SKILL.md']), expectations: [{ size: 'M', measure: 'dollars', change: -0.5 }] }
+  assert.equal(w.loop('retro', 'record', proposer(w, 'p7', [one, two])).status, 0)
+  const ids = proposalsOf(w).map((p) => p.id)
+  for (const id of ids) assert.equal(w.loop('retro', 'decide', id, '--accept', 'E07').status, 0)
+  const { head } = landChange(w, 'E07')
+  series(w, 14, 4, head, { dollars: 16, minutes: 80 })
+
+  let { out, text } = tallied(w)
+  let change = changeOf(out, 'E07')
+  assert.equal(change.commit, head, 'the change is the commit that landed it')
+  assert.deepEqual([...change.proposals].sort(), [...ids].sort())
+  let m = change.sizes.M
+  assert.equal(m.after.builds, 4)
+  assert.equal(m.verdict, 'too early')
+  assert.deepEqual(m.regressions, [])
+  assert.ok(m.expectations.every((e) => e.measured === null), JSON.stringify(m.expectations))
+  noLine(text, 'E07', 'regression')
+
+  series(w, 14, 1, head, { dollars: 16, minutes: 80 }, 4)
+  ;({ out, text } = tallied(w))
+  m = changeOf(out, 'E07').sizes.M
+  assert.equal(m.after.builds, 5)
+  assert.equal(m.before.builds, 6)
+  assert.deepEqual([m.before.dollars, m.after.dollars], [12, 16])
+  assert.deepEqual([m.before.minutes, m.after.minutes], [60, 80])
+  assert.deepEqual([...m.regressions].sort(), ['dollars', 'minutes'])
+  assert.equal(m.verdict, 'regressed')
+  const expected = Object.fromEntries(m.expectations.map((e) => [e.measure, [e.expected, e.measured]]))
+  assert.deepEqual(expected, { dollars: [-2, 4], minutes: [-4, 20] })
+  const regression = lineOf(text, 'E07', 'regression')
+  for (const x of ['$12.00', '$16.00', '60 min', '80 min', 'David']) assert.ok(regression.includes(x), `${x} in ${regression}`)
+  assert.ok(text.includes('-$2.00') && text.includes('+$4.00'), text)
+  assert.equal(w.sh(['git', 'rev-parse', 'origin/main']), head, 'the tally reverted nothing')
+})
+
+test('a loop change no proposal made gets the regression check alone, and a change outside the loop is not judged', () => {
+  const w = world('judge-alone')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start)
+  const { head } = landChange(w, 'E08')
+  series(w, 14, 5, head, { dollars: 16, minutes: 61 })
+  const outside = landChange(w, 'E09', 'crates/pinax-kernel/src/more.rs')
+  series(w, 15, 5, outside.head)
+  const { out, text } = tallied(w)
+  const m = changeOf(out, 'E08').sizes.M
+  assert.deepEqual(changeOf(out, 'E08').proposals, [])
+  assert.deepEqual(m.regressions, ['dollars'])
+  assert.deepEqual(m.expectations, [])
+  const regression = lineOf(text, 'E08', 'regression')
+  assert.ok(regression.includes('$12.00') && regression.includes('$16.00'), regression)
+  assert.ok(!out.changes.some((c) => c.epics.includes('E09')), 'a change outside the loop is not judged')
+})
+
+test('the build that lands a loop change ran on the loop its brief ran, before the change', () => {
+  const w = world('judge-ran-on')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start)
+  const { head } = landChange(w, 'E07')
+  // Its report ran after the push, on the loop the change brought; its brief ran before, on the loop as it was.
+  const own = reportOf('E07', { size: 'M', dollars: 40, at: '2026-12-13T20:00:00Z', start: '2026-12-13T19:00:00Z', end: '2026-12-13T20:00:00Z' })
+  own.usage.minutes = 200
+  own.loop = { source: 'origin/main', commit: head, digest: 'x' }
+  w.report('E07', own)
+  fs.writeFileSync(
+    path.join(w.work, 'tmp', 'loop', 'E07', 'events.jsonl'),
+    `${JSON.stringify({ step: 'brief', at: '2026-12-13T19:00:00Z', exit: 0, loop: { source: 'origin/main', commit: start } })}\n`,
+  )
+  series(w, 14, 5, head)
+  const m = changeOf(tallied(w).out, 'E07').sizes.M
+  assert.ok(!m.after.epics.includes('E07') && m.before.epics.includes('E07'), JSON.stringify(m))
+})
+
+test('critical and high findings that rise are a regression though cost and time fell', () => {
+  const w = world('judge-severe')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 6, start, { severities: { low: 1 } })
+  const { head } = landChange(w, 'E07')
+  series(w, 14, 3, head, { dollars: 8, minutes: 40, severities: { high: 1, low: 1 } })
+  series(w, 14, 2, head, { dollars: 8, minutes: 40, severities: { critical: 1, low: 1 } }, 3)
+  const { out, text } = tallied(w)
+  const m = changeOf(out, 'E07').sizes.M
+  assert.ok(m.quality, `the judge weighs quality: ${JSON.stringify(m)}`)
+  assert.ok(m.after.dollars < m.before.dollars)
+  assert.deepEqual([m.quality.severe.before, m.quality.severe.after], [0, 1])
+  const after = m.quality.findings.by_severity.after
+  assert.deepEqual([after.high, after.critical], [0.6, 0.4])
+  assert.ok(m.regressions.includes('severe') && !m.regressions.includes('dollars'), JSON.stringify(m.regressions))
+  assert.equal(m.verdict, 'regressed')
+  const line = lineOf(text, '(E07)', 'regression')
+  assert.ok(line.includes('critical and high') && line.includes('0 a build before') && line.includes('1 after'), line)
+})
+
+test('findings that rise within their threshold are no regression', () => {
+  const w = world('judge-findings')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start)
+  const { head } = landChange(w, 'E07')
+  series(w, 14, 5, head, { severities: { low: 1 } })
+  const { out, text } = tallied(w)
+  const m = changeOf(out, 'E07').sizes.M
+  assert.equal(m.quality.findings.after, 1)
+  assert.deepEqual(m.regressions, [])
+  assert.equal(m.verdict, 'held')
+  noLine(text, 'E07', 'regression')
+})
+
+test('CI runs red on the pushed head are a quality signal, and a report that never counted them weighs on neither side', () => {
+  let w = world('judge-ci')
+  let start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start)
+  let { head } = landChange(w, 'E07')
+  series(w, 14, 5, head, { ciRed: 1 })
+  let { out, text } = tallied(w)
+  let m = changeOf(out, 'E07').sizes.M
+  assert.deepEqual([m.quality.ci_red.before, m.quality.ci_red.after], [0, 1])
+  assert.deepEqual(m.regressions, ['ci_red'])
+  lineOf(text, '(E07)', 'regression', 'CI runs red')
+
+  w = world('judge-ci-unknown')
+  start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start, { ciRed: null })
+  ;({ head } = landChange(w, 'E07'))
+  series(w, 14, 5, head, { ciRed: 1 })
+  ;({ out, text } = tallied(w))
+  m = changeOf(out, 'E07').sizes.M
+  assert.deepEqual([m.quality.ci_red.before, m.quality.ci_red.after], [null, 1])
+  assert.deepEqual(m.regressions, [])
+  assert.equal(m.verdict, 'held')
+})
+
+test("a fix of landed code is linked by its Fixes-epic: trailer to the epic that landed it, and counted once against its build", () => {
+  const w = world('judge-defects')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start)
+  const { head } = landChange(w, 'E07')
+  const after = series(w, 14, 5, head)
+  const fixes = [landChange(w, 'E20', 'crates/pinax-kernel/src/fix.rs', { fixes: after[0] }).first, landChange(w, 'E21', 'crates/pinax-kernel/src/fix2.rs', { fixes: after[1], commits: 2 }).first]
+  const { out, text } = tallied(w)
+  assert.deepEqual(
+    (out.defects || []).map((d) => [d.commit, d.epic, d.fixes]).sort(),
+    [
+      [fixes[0], 'E20', after[0]],
+      [fixes[1], 'E21', after[1]],
+    ].sort(),
+    'one defect for each epic a fix names, at its first commit, however many commits the fix took',
+  )
+  const m = changeOf(out, 'E07').sizes.M
+  assert.deepEqual([m.quality.defects.before, m.quality.defects.after], [0, 0.4])
+  assert.ok(m.regressions.includes('defects'), JSON.stringify(m.regressions))
+  lineOf(text, '(E07)', 'regression', 'defects')
+  assert.ok(!out.changes.some((c) => c.epics.includes('E20') || c.epics.includes('E21')), 'a fix outside the loop is no loop change')
+})
+
+test('loop changes whose windows of builds overlap are named as one set, and nothing reverts itself', () => {
+  const w = world('judge-sets')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 12, 5, start)
+  const seven = landChange(w, 'E07').head
+  series(w, 13, 2, seven)
+  const eight = landChange(w, 'E08', '.claude/skills/pinax/skills/review/SKILL.md').head
+  series(w, 14, 5, eight, { dollars: 16 })
+  const nine = landChange(w, 'E09', '.claude/skills/pinax/skills/feat/SKILL.md').head
+  series(w, 15, 5, nine, { dollars: 16 })
+  const { out, text } = tallied(w)
+  assert.deepEqual(changeOf(out, 'E07').shared, [eight])
+  assert.deepEqual(changeOf(out, 'E08').shared, [seven])
+  assert.deepEqual(changeOf(out, 'E09').shared, [])
+  for (const epic of ['E07', 'E08']) {
+    const line = lineOf(text, `(${epic})`, 'regression')
+    assert.ok(line.includes('set') && line.includes('E07') && line.includes('E08'), line)
+  }
+  assert.ok(lineOf(text, '(E08)', 'shares').includes('E07'))
+  noLine(text, '(E09)', 'shares')
+  assert.equal(w.sh(['git', 'rev-parse', 'origin/main']), nine, 'the tally reverted nothing')
+})
+
+test("each build's report sets the predicted risk, size and cost beside what happened, the loop its brief ran on, and CI's red runs", () => {
+  const w = world('forecast', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  // The Files predict no trigger; the code also changes a dev command, which raises one.
+  pushEpic(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
+  w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/8' }] })
+  assert.equal(w.loop('ci').status, 1)
+  w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/8' }] })
+  assert.equal(w.loop('ci').status, 0)
+  const done = w.loop('report', '--status', 'landed')
+  assert.equal(done.status, 0, done.err)
+  const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
+  assert.equal(r.ran_on, start, 'the loop its brief ran on')
+  assert.notEqual(r.loop.commit, start, "the report's own loop is the one after the push")
+  assert.equal(r.ci?.red, 1, 'one pushed head whose CI went red')
+  const f = r.forecast
+  assert.ok(f, `the report sets nothing predicted beside what happened: ${Object.keys(r)}`)
+  assert.equal(f.risk.predicted.level, 'low')
+  assert.deepEqual(f.risk.predicted.triggers, [])
+  assert.equal(f.risk.actual.level, 'medium')
+  assert.deepEqual(f.risk.actual.triggers.map((t) => t.trigger), ['the sandbox, the dev commands or CI'])
+  assert.equal(f.risk.miss, 'under')
+  assert.deepEqual(f.size, { declared: 'S', lines: r.size.lines })
+  assert.deepEqual(f.cost, { declared: { size: 'S', dollars: 9.2 }, actual: r.usage.dollars })
+})
+
+test('the tally names a risk trigger predicted over or under its diff in two builds or more, and changes nothing', () => {
+  const w = world('misses')
+  const pair = (predicted, actual) => ({
+    risk: {
+      predicted: { level: predicted.length ? 'medium' : 'low', triggers: predicted.map((t) => ({ trigger: t, level: 'medium' })) },
+      actual: { level: actual.length ? 'medium' : 'low', triggers: actual.map((t) => ({ trigger: t, level: 'medium' })) },
+    },
+  })
+  const LOOPS = "the loop's own scripts"
+  const DEV = 'the sandbox, the dev commands or CI'
+  for (const [epic, hour, forecast] of [
+    ['E101', '10', pair([LOOPS], [])],
+    ['E102', '11', pair([LOOPS], [])],
+    ['E103', '12', pair([LOOPS], [LOOPS])],
+    ['E104', '13', pair([], [DEV])],
+  ]) {
+    const r = reportOf(epic, { at: `2026-12-13T${hour}:00:00Z`, start: `2026-12-13T${hour}:00:00Z`, end: `2026-12-13T${hour}:00:00Z` })
+    r.forecast = forecast
+    w.report(epic, r)
+  }
+  const before = w.sh(['git', 'status', '--porcelain'])
+  const { out, text } = tallied(w)
+  const named = Object.fromEntries((out.misses?.risk || []).map((m) => [m.name, m]))
+  assert.deepEqual(named[LOOPS], { name: LOOPS, over: ['E101', 'E102'], under: [] })
+  assert.ok(!named[DEV], `a miss in one build is not named: ${JSON.stringify(out.misses)}`)
+  const line = lineOf(text, LOOPS, 'over')
+  assert.ok(line.includes('E101, E102'), line)
+  assert.equal(w.sh(['git', 'status', '--porcelain']), before, 'the tally changed nothing')
+})
+
+test('AGENTS.md and the feat skill say how a fix of landed code names its epic, and the README that loop changes are judged', () => {
+  const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')
+  const commits = read('AGENTS.md').split('\n## ').find((s) => s.startsWith('Commits'))
+  assert.ok(commits && commits.includes('Fixes-epic: <'), "AGENTS.md's Commits names the Fixes-epic: trailer")
+  assert.ok(read('.claude/skills/pinax/skills/feat/SKILL.md').includes('Fixes-epic: <'), 'the feat skill names the trailer')
+  const readme = read('.claude/skills/pinax/README.md')
+  assert.match(readme, /loop changes? (?:is|are) judged/i)
+  assert.match(readme, /wait(?:s)? for David/)
 })
