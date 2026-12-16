@@ -22,7 +22,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles};
 use pinax_links::graph::cycle_findings;
 use pinax_links::lint::{StillCiphertext, lint};
-use pinax_links::region::authored;
+use pinax_links::region::{authored, blank};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 use pinax_pages::statelint::readings;
@@ -101,7 +101,7 @@ pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
         let lintable = authored(&text);
         verdict.extend(readings(&text, &lintable).iter().map(|r| r.finding(path, Severity::Warning)));
         if let Some(page) = page {
-            verdict.extend(milestones::findings(path, &page, &text, &lintable));
+            verdict.extend(milestones::findings(path, &page, &blank(&text), &lintable));
             pages.push((path.clone(), page));
         }
     }

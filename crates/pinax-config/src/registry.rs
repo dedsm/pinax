@@ -176,7 +176,8 @@ fn below(prefix: &str, names: impl Iterator<Item = &'static str>) -> Vec<&'stati
     names
 }
 
-const WORK_KINDS: &[&str] = &["goal", "initiative", "project", "area"];
+/// The kinds of page that hold work: what a work-kind key may name, and the pages whose milestones a check reads.
+pub const WORK_KINDS: &[&str] = &["goal", "initiative", "project", "area"];
 const DAYS: &[&str] = &["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const TAG: &str = r"[A-Za-z0-9_.-]+";
 /// A zero count never moves a date on: refused.

@@ -4,12 +4,14 @@
 //! last, any separator) but is not one would be passed over by every date reader in silence, so a check reports it on
 //! a work page (a goal, an initiative, a project or an area).
 //!
-//! The page is read as the lints read it (its verbatim spans and generated regions blanked, each line kept, which the
-//! caller gives: those are the Links context's), so an example in a code fence or a comment, and the CLI's own text in
-//! a generated region, is no milestone; a line's number is its number in the file.
+//! The page is read twice, each line kept, both of which the caller gives (generated regions and verbatim spans are
+//! the Links context's): its text with its generated regions blanked, for a line's words, and that text with its
+//! verbatim spans blanked too, as the lints read it, for where the milestones are. So an example in a code fence or a
+//! comment, and the CLI's own text in a generated region, is no milestone; a line's number is its number in the file.
 
 use std::sync::LazyLock;
 
+use pinax_config::registry::WORK_KINDS;
 use pinax_kernel::date::Date;
 use pinax_kernel::finding::{Finding, Severity};
 use pinax_kernel::relpath::RelPath;
@@ -18,13 +20,9 @@ use regex::Regex;
 use crate::page::Page;
 use crate::py;
 use crate::rules;
-use crate::schema::Kind;
 
 /// The form a dated milestone takes.
 pub const MILESTONE_FORM: &str = "- [ ] YYYY-MM-DD — <text>";
-
-/// The kinds of page that hold work, and so milestones.
-const WORK_KINDS: [Kind; 4] = [Kind::Goal, Kind::Initiative, Kind::Project, Kind::Area];
 
 /// The patterns a scan reads with, compiled once.
 struct Patterns {
@@ -65,8 +63,8 @@ pub struct Milestone {
     pub near: Option<String>,
 }
 
-/// Every checkbox line under `## Milestones` in `text` (a whole page, or a body), whose text as the lints read it is
-/// `lintable` (the same lines, with its verbatim spans and generated regions blanked), in line order.
+/// Every checkbox line under `## Milestones` in `text` (a whole page, or a body, its generated regions blanked), whose
+/// text as the lints read it is `lintable` (the same lines, with its verbatim spans blanked too), in line order.
 pub fn scan(text: &str, lintable: &str) -> Vec<Milestone> {
     let p = &*PATTERNS;
     let mut found = Vec::new();
@@ -95,11 +93,11 @@ pub fn scan(text: &str, lintable: &str) -> Vec<Milestone> {
     found
 }
 
-/// The warnings of a check on the page at `path` with frontmatter `page`, whose text is `text` and, as the lints read
-/// it, `lintable`: one for each milestone line that starts like a date but is not a well-formed dated milestone, when
+/// The warnings of a check on the page at `path` with frontmatter `page`, whose text with its generated regions
+/// blanked is `text` and, as the lints read it, `lintable`: one for each milestone line that starts like a date but is not a well-formed dated milestone, when
 /// the page holds work.
 pub fn findings(path: &RelPath, page: &Page, text: &str, lintable: &str) -> Vec<Finding> {
-    let works = page.text("kind").and_then(|k| k.parse::<Kind>().ok()).is_some_and(|k| WORK_KINDS.contains(&k));
+    let works = page.text("kind").is_some_and(|k| WORK_KINDS.contains(&k));
     if !works {
         return Vec::new();
     }
