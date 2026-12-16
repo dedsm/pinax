@@ -135,18 +135,33 @@ Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (li
 
 `pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. (`pinax q` is E43.)
 
+It carries, as a declared bundle, the five findings of the architecture review of E10's map change (D-008), which sit on the files reindex builds on; no test proves them red, so they ride with the epic whose tests do. A revert takes them with it. Each fix commit names `Fixes-epic: E10`:
+
+- **One value for a page's texts.** The state lint and milestones each take a pair of differently blanked strings, and the Gate decides which form goes to which rule (the cause of E10's 2edd885). Pages defines one value holding a page's raw text, its text with generated regions blanked and its lintable text; Links builds it in one function; `statelint::readings`, `milestones::scan` and `milestones::findings` take it and pick the form they need. The Gate passes one value.
+- **The Gate reads a text module, not the region writer.** The blanking functions and the builder of that value move from `links::region` into a read-only module of Links (`authored`), and the Gate's read names it instead of `region`, which reindex's rewriter extends.
+- **Typed work kinds.** Pages parses Config's list of work kinds into its own `Kind` once and compares typed kinds, so a renamed variant cannot silently match nothing; the declaration names the work kinds among Config's owns.
+- **The Gate weighs milestones.** Milestones returns its values, or takes a severity as the state lint's readings do, and the Gate weighs them, as D-008 says; E16 makes a milestone line a commit adds an error.
+- **`py.rs` is published.** It formats pinned text (milestone lines, state readings, field values), so it joins Pages' `output` part.
+
+D-008's Costs name the value's contract and the readers it binds (Attention, E16's staged gate).
+
 Ports (brain.py lines): 3455–3633, 3634–3731.
 
 Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_slow_encryption (refusals).
 
-- **Size**: M
-- **Risk**: medium: it rewrites a generated region inside the store's own index.md, people.md and orgs.md, where a wrong marker match would overwrite a person's text.
+- **Size**: M: one command that rewrites three files' generated regions through one provider point, with the E10 review's riders on the text the lints read; the riders change no output, and split off they could not be proven red.
+- **Risk**: high: the riders change what the gate runs (`crates/pinax-gate/src/worktree.rs`, a high trigger) and the declaration's reads; reindex itself rewrites a generated region inside the store's own index.md, people.md and orgs.md, where a wrong marker match would overwrite a person's text.
 - **Status**: open
 - **Depends on**: E10
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/reindex.rs && scripts/dev check`
 - **Files**:
+    - `crates/pinax-pages/src/lib.rs`
+    - `crates/pinax-pages/src/page.rs` — a page's texts, one value
+    - `crates/pinax-pages/src/statelint.rs` — readings take the page's texts
+    - `crates/pinax-pages/src/milestones.rs` — takes the page's texts; typed work kinds; values the Gate weighs
     - `crates/pinax-links/src/lib.rs`
+    - `crates/pinax-links/src/authored.rs` — the blanking and the builder of a page's texts, read-only
     - `crates/pinax-links/src/region.rs`
     - `crates/pinax-links/src/index.rs`
     - `crates/pinax-links/src/directory.rs`
@@ -156,6 +171,11 @@ Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/reindex.rs`
     - `tests/tests/reindex.rs`
+    - `crates/pinax-gate/src/worktree.rs` — one value of texts; weighs milestones
+    - `docs/design/architecture/architecture.toml` — Gate reads links::authored, not region; py.rs published; Config owns the work kinds
+    - `.claude/skills/pinax/loop/declaration.json`
+    - `docs/design/decisions/d-008-the-gate-reads-the-page-state-rules.md` — the value's contract and its readers
+    - `docs/design/architecture/glossary.md` — reindex's output and exit status
 
 ### E43: Pages: q
 
