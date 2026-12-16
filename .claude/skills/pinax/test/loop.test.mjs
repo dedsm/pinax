@@ -1569,11 +1569,14 @@ test('the tally names a risk trigger predicted over or under its diff in two bui
   })
   const LOOPS = "the loop's own scripts"
   const DEV = 'the sandbox, the dev commands or CI'
+  const SCOPE = 'the real-store guard or the store\'s selection'
   for (const [epic, hour, forecast] of [
     ['E101', '10', pair([LOOPS], [])],
     ['E102', '11', pair([LOOPS], [])],
     ['E103', '12', pair([LOOPS], [LOOPS])],
     ['E104', '13', pair([], [DEV])],
+    ['E105', '14', pair([], [SCOPE])],
+    ['E106', '15', pair([], [SCOPE])],
   ]) {
     const r = reportOf(epic, { at: `2026-12-13T${hour}:00:00Z`, start: `2026-12-13T${hour}:00:00Z`, end: `2026-12-13T${hour}:00:00Z` })
     r.forecast = forecast
@@ -1583,9 +1586,11 @@ test('the tally names a risk trigger predicted over or under its diff in two bui
   const { out, text } = tallied(w)
   const named = Object.fromEntries((out.misses?.risk || []).map((m) => [m.name, m]))
   assert.deepEqual(named[LOOPS], { name: LOOPS, over: ['E101', 'E102'], under: [] })
+  assert.deepEqual(named[SCOPE], { name: SCOPE, over: [], under: ['E105', 'E106'] })
   assert.ok(!named[DEV], `a miss in one build is not named: ${JSON.stringify(out.misses)}`)
   const line = lineOf(text, LOOPS, 'over')
   assert.ok(line.includes('E101, E102'), line)
+  assert.ok(lineOf(text, SCOPE, 'under').includes('E105, E106'))
   assert.equal(w.sh(['git', 'status', '--porcelain']), before, 'the tally changed nothing')
 })
 
