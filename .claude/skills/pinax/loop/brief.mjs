@@ -108,12 +108,15 @@ const fieldsAtBase = (root, cfg, storyPath, epicId) => {
 export const declaredOf = (id, fields) => {
   const [size, ...why] = String(fields.size || '').split(':')
   const said = String(fields.risk || '')
-  const m = said.match(/^(low|medium|high)\b\s*:?\s*(.*)$/)
+  // The level, a colon, then a reason with words in it: a level alone, one with no colon, or one that ends on a stop
+  // gives no reason.
+  const m = said.match(/^(low|medium|high)\b(.*)$/)
+  const reason = m ? m[2].match(/^\s*:\s*(.*\w.*)$/) : null
   const out = {
     size: size.trim() || null,
     size_reason: why.join(':').trim() || null,
     risk: m ? m[1] : null,
-    risk_reason: m && m[2].trim() ? m[2].trim() : null,
+    risk_reason: reason ? reason[1].trim() : null,
   }
   const line = '`- **Risk**: <low, medium or high>: <why, in a sentence>` after its Size, in a change to the specs that lands before the build (docs/design/stories/index.md, Format; D-007)'
   const missing = !said

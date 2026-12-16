@@ -1624,8 +1624,10 @@ const declaring = (risk, size = '**Size**: S: one small behaviour in one crate')
 
 test("the brief takes the size and the risk, each with its reason, as origin/main's story has them, never the checkout's", () => {
   const w = world('declared-base')
-  // The checkout's story, and the story reader that reads it, say otherwise: neither counts.
+  // The checkout's story, committed on the branch, and the story reader that reads it, say otherwise: neither counts.
   w.write('docs/design/stories/s01-a.md', declaring('**Risk**: high: the builder says so', '**Size**: XS: the builder says so too'))
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): the builder rates its own epic', '-m', 'Why.'])
   w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, size: 'XS' } } })
   const brief = w.loop('brief', 'S1', 'E01', '--json')
   assert.equal(brief.status, 0, brief.err)
@@ -1646,6 +1648,8 @@ test('the brief refuses an epic with no risk or a risk with no reason, naming wh
   for (const [name, risk, said] of [
     ['none', null, /E01 declares no risk/],
     ['bare', '**Risk**: medium', /E01 declares its risk medium with no reason/],
+    ['stop', '**Risk**: high.', /E01 declares its risk high with no reason/],
+    ['colonless', '**Risk**: medium it changes a thing', /E01 declares its risk medium with no reason/],
     ['unknown', '**Risk**: severe: it is', /E01 declares its risk as "severe: it is", not low, medium or high/],
   ]) {
     const story = risk ? declaring(risk) : STORY.replace(`- ${LOW}\n`, '')
@@ -1689,6 +1693,15 @@ test('what runs before the code follows the declared risk, the Files\' triggers 
   high.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(high.loop('red').status, 0)
   assert.equal(nextOf(high).step, 'review-tests')
+
+  // Declared low, its tests commit on a path a high trigger names: the diff's floor, already there, asks for the
+  // reviewer of the tests.
+  const floor = world('declared-floor')
+  assert.equal(floor.loop('brief', 'S1', 'E01').status, 0)
+  floor.commit({ 'crates/pinax-gate/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')
+  floor.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(floor.loop('red').status, 0)
+  assert.equal(nextOf(floor).step, 'review-tests')
 })
 
 // An epic of the planted story built to its gate, its code in `code` (with its story marked done).
@@ -1746,6 +1759,30 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.equal(up.loop('gate').status, 0)
   next = nextOf(up)
   assert.equal(next.step, 'review-fix', next.why)
+
+  // Several general reviews: the highest re-rating counts, a later lower one taking nothing away.
+  const many = world('rerate-many')
+  builtToGate(many)
+  assert.equal(many.loop('review', 'brief', 'general').status, 0)
+  many.reviewer('g1', briefOf(many.records, 'general'), [], { ...RERATING, risk: 'high', risk_reason: 'it reaches the commit path after all' })
+  assert.equal(many.loop('review', 'record', 'general', 'g1').status, 0)
+  many.reviewer('g2', briefOf(many.records, 'general'), [], { ...RERATING, risk: 'low' })
+  const later = many.loop('review', 'record', 'general', 'g2')
+  assert.equal(later.status, 0, later.out + later.err)
+  assert.match(later.out, /risk now: high/)
+  next = nextOf(many)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /security/)
+
+  // Re-rated low, a spec's own Risk: high. under it: the spec holds it there.
+  const done = '- **Done when**: `scripts/dev test tests/tests/a.rs && scripts/dev check`'
+  const specced = STORY.replace(done, `${done}. Risk: high.`)
+  const spec = world('rerate-spec', { story: specced })
+  builtToGate(spec, undefined, specced)
+  reviewBy(spec, spec.records, 'general', 'g1')
+  next = nextOf(spec)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /security/)
 
   // Declared high and re-rated low, above no floor: no security reviewer.
   const high = '**Risk**: high: it might touch the commit path'
