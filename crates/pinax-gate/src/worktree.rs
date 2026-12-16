@@ -52,10 +52,16 @@ pub struct Worktree<'a> {
     pub synced: bool,
 }
 
-/// The verdict on `target` in the working tree `tree`.
+/// G1: the verdict on a store in `state` when that state stops the check (locked or plain), before anything else of
+/// the store is read; none when the store may be judged.
+pub fn stopped(state: &CryptState) -> Option<Verdict> {
+    store_state(state).map(Verdict::stopped_at)
+}
+
+/// The verdict on `target` in the working tree `tree` (G1 included, for a caller that read the store first).
 pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
-    if let Some(refused) = store_state(tree.state) {
-        return Verdict::stopped_at(refused);
+    if let Some(stopped) = stopped(tree.state) {
+        return stopped;
     }
     let mut verdict = Verdict::default();
     verdict.extend(tree.config.findings());

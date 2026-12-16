@@ -8,7 +8,7 @@ use std::io::{self, Write};
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::validate::BuiltinFields;
 use pinax_gate::verdict::Verdict;
-use pinax_gate::worktree::{Target, Worktree, check};
+use pinax_gate::worktree::{Target, Worktree, check, stopped};
 use pinax_kernel::finding::FindingSource;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::version::VersionReport;
@@ -19,6 +19,11 @@ use crate::args::CheckArgs;
 
 /// Runs `check` with `args`, reporting on `err`; its exit status.
 pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
+    // G1 before anything else of the store is read: a locked or plain store's files are never looked at.
+    let state = cx.crypt_state();
+    if let Some(stopped) = stopped(&state) {
+        return report(&stopped, args.strict, err);
+    }
     let builtin: Vec<&str> = fields::names().collect();
     let loaded = resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin));
     let config: &dyn FindingSource = match &loaded {
@@ -27,7 +32,6 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Resul
     };
     let extra = loaded.as_ref().map(Resolved::extra_fields).unwrap_or_default();
     let listed = cx.universe.files();
-    let state = cx.crypt_state();
     let tree = Worktree {
         state: &state,
         files: cx.files,
