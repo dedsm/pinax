@@ -1,7 +1,8 @@
 //! A page named by slug or path (brain.py 1700–1721, `resolve_page`): what every command that names a page resolves
 //! it by. Files only: a directory is never a page.
 //!
-//! In order: the store file the name is the path of (a path from the store's root, or an absolute path in the store),
+//! In order: the store file the name is the path of (a path from the store's root, or an absolute path, its links
+//! followed and still in the store),
 //! then the same with `.md` added when it has none, then the one page whose stem is the
 //! name's stem. No page is NotFound, several are Ambiguous, each with brain's message.
 //!
@@ -21,16 +22,16 @@ fn is_file(files: &dyn StoreFiles, path: &RelPath) -> bool {
     files.read_prefix(path, 0).is_ok()
 }
 
-/// The page `named` names, in the store whose files are `files` and whose pages are among `universe`'s. `absolute`
-/// reads an absolute path as the store path it names, when it names one in the store (the caller knows where the
-/// store is).
+/// The page `named` names, in the store whose files are `files` and whose pages are among `universe`'s. `in_store`
+/// reads a name (from the store's root, or absolute) as the store path it names once its links are followed, or none
+/// when that is outside the store: the caller knows where the store is, and a link never leads a name out of it.
 pub fn resolve(
     named: &str,
-    absolute: &dyn Fn(&str) -> Option<RelPath>,
+    in_store: &dyn Fn(&str) -> Option<RelPath>,
     universe: &dyn PageUniverse,
     files: &dyn StoreFiles,
 ) -> Result<RelPath, Refusal> {
-    let store_path = |text: &str| if text.starts_with('/') { absolute(text) } else { RelPath::new(text).ok() };
+    let store_path = in_store;
     let mut candidates = vec![store_path(named)];
     if !named.ends_with(".md") {
         candidates.push(store_path(&format!("{named}.md")));
@@ -56,6 +57,11 @@ mod tests {
     use pinax_kernel::store::MemoryStore;
 
     use super::*;
+
+    /// A store with no links: a relative name is its path, an absolute one none.
+    fn relative(text: &str) -> Option<RelPath> {
+        RelPath::new(text).ok()
+    }
     use crate::ports::MemoryUniverse;
 
     fn path(text: &str) -> RelPath {
@@ -70,7 +76,7 @@ mod tests {
 
     fn resolved(named: &str, paths: &[&str]) -> Result<String, (RefusalCode, String)> {
         let (universe, files) = store(paths);
-        resolve(named, &|_| None, &universe, &files)
+        resolve(named, &relative, &universe, &files)
             .map(|p| p.as_str().to_owned())
             .map_err(|r| (r.code(), r.message().to_owned()))
     }
@@ -89,7 +95,7 @@ mod tests {
     #[test]
     fn an_absolute_path_in_the_store_is_its_file_with_or_without_md() {
         let (universe, files) = store(&["projects/p.md", "tmp/p.md", "areas/dup.md", "goals/dup.md"]);
-        let absolute = |text: &str| text.strip_prefix("/store/").and_then(|rel| RelPath::new(rel).ok());
+        let absolute = |text: &str| RelPath::new(text.strip_prefix("/store/").unwrap_or(text)).ok();
         for (named, want) in
             [("/store/tmp/p.md", "tmp/p.md"), ("/store/tmp/p", "tmp/p.md"), ("/store/areas/dup", "areas/dup.md")]
         {
@@ -113,6 +119,6 @@ mod tests {
     fn a_directory_is_no_page() {
         let (universe, _) = store(&["projects/p.md"]);
         let files = MemoryStore::new().with(path("projects/p.md"), "x").with_unreadable(path("projects"), "a dir");
-        assert!(resolve("projects", &|_| None, &universe, &files).is_err());
+        assert!(resolve("projects", &relative, &universe, &files).is_err());
     }
 }

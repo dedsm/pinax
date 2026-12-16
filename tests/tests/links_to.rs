@@ -132,6 +132,19 @@ fn an_absolute_path_without_md_is_its_file_before_its_stem() {
 }
 
 #[test]
+fn a_name_never_leads_out_of_the_store_through_a_link() {
+    // projects/x.md links to a page outside the store: it is no store file, so its title is never read or published.
+    let s = store(&[]);
+    let outside = s.root().join("outside");
+    fs::create_dir_all(&outside).expect("a directory");
+    fs::write(outside.join("x.md"), page("Secret outside", "")).expect("the page");
+    std::os::unix::fs::symlink(outside.join("x.md"), s.store().join("projects/x.md")).expect("the link");
+    let run = to(&s, "projects/x.md", &["--json"]).code(1);
+    assert!(run.stdout.is_empty(), "{}", run.stdout);
+    assert_eq!(said(&run), ["pinax: no page matching 'projects/x.md'"]);
+}
+
+#[test]
 fn a_page_matching_nothing_is_not_found() {
     let s = store(&[]);
     for named in ["nope", "projects", "projects/nope.md"] {

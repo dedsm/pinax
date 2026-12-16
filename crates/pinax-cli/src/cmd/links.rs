@@ -76,17 +76,18 @@ fn lint_store(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut
     Ok(u8::from(failed))
 }
 
-/// The page `named` names: an absolute path is read as a path of the store when it is in it.
+/// The page `named` names: a name, from the store's root or absolute, is read as a path of the store once its links
+/// are followed (`store_key`), and is none when that leaves the store.
 fn resolved(named: &str, cx: &Context<'_>) -> Result<RelPath, Refusal> {
     let root = store_key(cx.store);
-    let absolute = |text: &str| {
-        store_key(Path::new(text))
+    let in_store = |text: &str| {
+        store_key(&cx.store.join(text))
             .strip_prefix(&root)
             .ok()
             .and_then(Path::to_str)
             .and_then(|rel| RelPath::new(rel).ok())
     };
-    resolve(named, &absolute, cx.universe, cx.files)
+    resolve(named, &in_store, cx.universe, cx.files)
 }
 
 /// The backlinks of the page `named` names.

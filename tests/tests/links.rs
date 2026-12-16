@@ -13,6 +13,8 @@
 //! status is 1 on errors, and on warnings with --strict. `--json` prints `{"errors": […], "warnings": […]}` as
 //! Python's `json.dumps(indent=2)` does, non-ASCII escaped.
 
+use std::fs;
+
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox};
 
 /// A page with frontmatter titled `title`, its body after it.
@@ -142,6 +144,16 @@ fn sources_are_the_pages_bucket_by_bucket_then_index_and_personal() {
             "pinax links: 8 broken/ambiguous internal link(s)",
         ]
     );
+}
+
+#[test]
+fn an_index_linked_out_of_the_store_is_not_read() {
+    let s = Sandbox::new();
+    s.write("projects/p.md", &page("P", ""));
+    let outside = s.root().join("outside.md");
+    fs::write(&outside, "[[nope-outside]]\n").expect("the file");
+    std::os::unix::fs::symlink(&outside, s.store().join("index.md")).expect("the link");
+    assert_eq!(links(&s, &[]).ok().stdout, "links ok\n");
 }
 
 #[test]

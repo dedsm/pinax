@@ -139,7 +139,8 @@ fn readable_pages(listed: &[RelPath], files: &dyn StoreFiles) -> Vec<Source> {
 pub fn lint(listed: &[RelPath], files: &dyn StoreFiles) -> Result<Report, StillCiphertext> {
     let known = Universe::of(listed);
     let mut sources = readable_pages(listed, files);
-    for extra in EXTRA_SOURCES {
+    // Only as git sees them: the universe holds no link out of the store and no device, which a read would follow.
+    for extra in EXTRA_SOURCES.into_iter().filter(|extra| listed.contains(extra)) {
         match Source::read(files, &extra) {
             Ok(source) => sources.push(source),
             Err(ReadError::Locked) => return Err(StillCiphertext(extra)),
