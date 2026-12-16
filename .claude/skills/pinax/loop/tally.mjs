@@ -17,6 +17,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
+  LEVELS,
+  SIZES,
   agentOf,
   byTime,
   cacheLifetime,
@@ -579,9 +581,11 @@ const changesText = (changes, shown) => {
   return lines
 }
 
-// The risk triggers the briefs keep predicting over or under their diffs, from each report's forecast: a trigger a
-// brief predicted that its diff did not raise (over), or one its diff raised unpredicted (under), named once it repeats
-// in the config's number of builds. Naming them changes nothing in the loop: whatever they point at is a proposal.
+// The misses that repeat, from each report's forecast, named once one repeats in the config's number of builds. The
+// risk triggers the briefs predicted, in reports from before epics declared their calls: a trigger a brief predicted
+// that its diff did not raise (over), or one its diff raised unpredicted (under). And since they declare them (D-007),
+// each declared risk and size the general reviewer's re-rating from the code set lower (over) or higher (under).
+// Naming them changes nothing in the loop: whatever they point at is a proposal.
 const missesOf = (cfg, builds) => {
   const repeat = cfg.retro.misses?.repeat || 2
   const risk = new Map()
@@ -590,21 +594,47 @@ const missesOf = (cfg, builds) => {
     m[way].push(epic)
     risk.set(name, m)
   }
+  const declared = new Map()
+  const moved = (call, value, way, epic) => {
+    const key = `${call}\0${value}`
+    const m = declared.get(key) || { call, declared: value, over: [], under: [] }
+    m[way].push(epic)
+    declared.set(key, m)
+  }
+  const rank = (size) => (SIZES.includes(size) ? SIZES.indexOf(size) : SIZES.length)
   for (const r of builds) {
+    const s = r.forecast?.size
+    if (s?.declared && s.rerated?.size && s.rerated.size !== s.declared) {
+      moved('size', s.declared, rank(s.declared) > rank(s.rerated.size) ? 'over' : 'under', r.epic)
+    }
     const f = r.forecast?.risk
+    // A declared call names no trigger: it is set against its re-rating, never read as triggers.
+    if (f?.predicted && 'declared' in f.predicted) {
+      const by = f.predicted.declared && f.rerated?.level ? LEVELS.indexOf(f.predicted.declared) - LEVELS.indexOf(f.rerated.level) : 0
+      if (by) moved('risk', f.predicted.declared, by > 0 ? 'over' : 'under', r.epic)
+      continue
+    }
     if (!f?.predicted || !f?.actual) continue
     const predicted = new Set((f.predicted.triggers || []).map((t) => t.trigger))
     const actual = new Set((f.actual.triggers || []).map((t) => t.trigger))
     for (const t of predicted) if (!actual.has(t)) note(t, 'over', r.epic)
     for (const t of actual) if (!predicted.has(t)) note(t, 'under', r.epic)
   }
-  return { repeat, risk: [...risk.values()].filter((m) => m.over.length >= repeat || m.under.length >= repeat) }
+  const repeats = (m) => m.over.length >= repeat || m.under.length >= repeat
+  return { repeat, risk: [...risk.values()].filter(repeats), declared: [...declared.values()].filter(repeats) }
 }
 const missesText = (m) => {
   const lines = []
   for (const x of m.risk) {
     for (const way of ['over', 'under']) {
       if (x[way].length >= m.repeat) lines.push(`miss: the risk trigger "${x.name}" was predicted ${way} its diff in ${x[way].length} builds (${x[way].join(', ')})`)
+    }
+  }
+  for (const x of m.declared || []) {
+    for (const way of ['over', 'under']) {
+      if (x[way].length >= m.repeat) {
+        lines.push(`miss: the declared ${x.call} ${x.declared} was re-rated ${way === 'over' ? 'lower' : 'higher'} from the code in ${x[way].length} builds (${x[way].join(', ')})`)
+      }
     }
   }
   return lines.length ? lines : ['misses: none that repeat']
@@ -933,7 +963,7 @@ const proposerBrief = (root, cfg) => {
     '',
     `You propose the build loop's next changes for David. Read the tally, \`${tallyFile}\`, the rules, \`${path.join(root, 'AGENTS.md')}\`, and the loop's README, \`${path.join(root, '.claude/skills/pinax/README.md')}\`.`,
     "The tally's `proposals` hold every past proposal with its state: never propose again one David dropped (its `reason` says why) or one he accepted.",
-    "Its `changes` judge each landed loop change against the builds before it, its quality (findings by severity, CI runs red on the pushed head, defects found later) beside its cost and time, and its proposals' expectations; a change that shares its window of builds with others is judged as that set. Its `misses` name the risk triggers the briefs keep predicting over or under their diffs. Weigh them before you expect anything again.",
+    "Its `changes` judge each landed loop change against the builds before it, its quality (findings by severity, CI runs red on the pushed head, defects found later) beside its cost and time, and its proposals' expectations; a change that shares its window of builds with others is judged as that set. Its `misses` name the declared sizes and risks the general reviewers keep re-rating lower or higher from the code, and, in builds from before epics declared them, the risk triggers the briefs kept predicting over or under their diffs. Weigh them before you expect anything again.",
     "A proposal that adds or splits agents prices the cache writes and re-reads it causes, from each role's dollars by kind of token.",
     'Propose at most five changes to the loop (a script that gives a role the facts it reads, a model, an effort, a story rule, a check), each with the arithmetic from the tally that justifies it.',
     '',

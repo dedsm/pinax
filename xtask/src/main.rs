@@ -18,6 +18,8 @@ struct Epic {
     id: String,
     title: String,
     size: String,
+    /// Why the epic has its size, written after it on its line (`M: <reason>`, D-007); none when only the size is.
+    size_reason: Option<String>,
     status: String,
     depends_on: Vec<String>,
     open_decisions: String,
@@ -231,7 +233,11 @@ fn parse(path: &Path) -> Result<Story> {
                     let Some(epic) = story.epics.last_mut() else { continue };
                     let (name, value) = field(&item);
                     match name.as_str() {
-                        "Size" => epic.size = value,
+                        "Size" => {
+                            let (size, reason) = value.split_once(':').unwrap_or((&value, ""));
+                            epic.size = size.trim().to_string();
+                            epic.size_reason = Some(reason.trim()).filter(|r| !r.is_empty()).map(str::to_string);
+                        }
                         "Status" => epic.status = value.to_lowercase(),
                         "Depends on" => epic.depends_on = ids(&value),
                         "Open decisions" => epic.open_decisions = value,

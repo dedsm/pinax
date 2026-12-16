@@ -15,8 +15,9 @@ role's model and effort judged on the builds before and after the last change of
 builds ran); each epic's size measured again with today's rule; the moves, each priced by the requests it would remove (their cache
 reads and output, less the cache write of the facts added), with its arithmetic; each build's cache lifetime (the
 builder's longest wait between two requests, and its cache writes as billed against the 5-minute rate), summed over the
-last few builds; the risk triggers the briefs keep predicting over or under their diffs (from each report's forecast,
-named once they repeat in two builds); each landed loop change judged once five builds of a size ran on it (below); and
+last few builds; the misses, from each report's forecast, named once they repeat in two builds: a declared size or
+risk the general reviewer's re-rating from the code set lower or higher (D-007), and, in reports from before epics
+declared their calls, a risk trigger the brief predicted over or under its diff; each landed loop change judged once five builds of a size ran on it (below); and
 every past proposal with its state. It reads each run's own transcripts for what a report does not keep. No reader
 agents read the reports.
 

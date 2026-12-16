@@ -21,18 +21,23 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
     the logic of more than one of the contexts whose invariants AGENTS.md rule 8 protects (Gate, Encryption,
     Commits) changing at once; more than one new outside program; so many contexts' rules changing that one reviewer
     cannot hold them all. Signs against a split: the part split off could not be seen through `pinax` alone, would
-    be reverted with the rest, or would pay a build's fixed cost for little. An epic that shows a sign and stays
-    whole says why in its text, in a sentence, and the spec reviewer judges the call. The gate reports the lines an
-    epic adds (code and tests) and the brief the contexts its Files reach; neither count refuses or splits an epic.
+    be reverted with the rest, or would pay a build's fixed cost for little. The size may carry its reason on its
+    line, after a colon, `M: <why, in a sentence>`, and must when the epic shows a sign and stays whole; the brief
+    names a size with no reason as a gap, and the spec reviewer judges the call and its reason. The gate reports the
+    lines an epic adds (code and tests) and the brief the contexts its Files reach; neither count refuses or splits an
+    epic.
   - **Risk**: low, medium or high, a colon, then its reason in a sentence, judged by the agent that writes the epic.
     The loop's risk table (`.claude/skills/pinax/loop/config.json`, `risk`) lists known factors it weighs, and the
     logic of Gate, Encryption or Commits (AGENTS.md rule 8) is high. Low is for an epic that changes nothing a person
     relies on beyond its own new command. It is declared once the epic's work starts, in a change to the specs that
-    lands before the build. From E59 (D-007), `/pinax:feat`'s brief reads it as `origin/main` has it and refuses an
-    epic without it; the declared risk sets the builder's effort and, at high, a reviewer of the tests before the code;
-    and once the code is in, the general reviewer re-rates it with a reason, never below what the diff's paths
-    trigger, the re-rating setting the security reviewer and the reviewer of the fixes. Until E59 lands, the risk is
-    the higher of what the Files' paths and the diff's trigger in the risk table.
+    lands before the build, and the spec reviewer judges the call and its reason. `/pinax:feat`'s brief reads the
+    size and the risk as `origin/main` has them, never as the build's checkout changes them, and refuses an epic with
+    no risk or a risk with no reason (D-007, which says why). The declared risk sets the builder's effort and, at
+    high, a reviewer of the tests before the code, never below what the diff's paths already trigger or a done
+    check's own `Risk: high.` sentence; the paths the Files name and what they trigger are facts beside the call.
+    Once the code is in, the general reviewer re-rates the size and the risk, each with a reason, lower or higher;
+    the highest re-rating, never below those floors, sets the security reviewer and the reviewer of the fixes, and
+    each build's report sets the declared calls beside the re-rated ones.
   - **Status**: `open` until `/pinax:feat` builds it, then `done`.
   - **Depends on**: epic ids, from any story, that must be done first, or `nothing`.
   - **Open decisions**: `none`, or what must be decided first (the epic is not ready until then).

@@ -39,11 +39,14 @@ the scripts' records in `tmp/loop/<epic>/`: a session that stopped resumes there
 the work up. Run every command from the checkout's root, as AGENTS.md says.
 
 1. **Brief**: `node .claude/skills/pinax/loop/loop.mjs brief <story> [epic]`. It refuses an epic that is not ready
-   (an open decision, a dependency not done, an epic already done): stop and say why. Otherwise it prints, and keeps
-   in its record, the epic, the criteria naming it, its done check's commands, a fact sheet per domain its Files fall
-   in (each crate, the tests crate, the docs…: paths, files, lines, seams, tests, who depends on it, past epics), the
-   risk from the paths it touches with each trigger, the contexts of the architecture declaration its Files reach,
-   and the models: yours (Opus, at the risk's effort, or the effort trial's for an XS or S epic) and each reviewer's.
+   (an open decision, a dependency not done, an epic already done, an epic `origin/main`'s story does not hold or
+   whose risk it does not declare with a reason): stop and say why. Otherwise it prints, and keeps in its record, the
+   epic, the criteria naming it, its done check's commands, a fact sheet per domain its Files fall in (each crate, the
+   tests crate, the docs…: paths, files, lines, seams, tests, who depends on it, past epics), the size and the risk the
+   epic declares with their reasons, as `origin/main`'s story has them (D-007), the risk never below what its diff
+   already triggers or a spec's own `Risk: high.`, the triggers of the paths its Files name as facts beside the call,
+   the contexts of the architecture declaration its Files reach, and the models: yours (Opus, at the risk's effort, or
+   the effort trial's for an XS or S epic) and each reviewer's. A size declared with no reason is a gap it names.
    A flag (a done check long enough to prescribe its proofs, or one that runs more than the black-box tests and
    `scripts/dev check`: the stories index's "Slicing") never stops the build: your report says so.
    Read the fact sheet and the epic's section of its story before any file; read a file only for what they do not
@@ -83,8 +86,10 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    Failed: it names what failed; fix, commit, gate again. Never run the full check another way to stand in for it.
    When `origin/main` moves under the build, rebase onto it and run `next`: a rebase that leaves the change as it was
    (the same patch-id) keeps its red proof and its reviews, and asks only for the gate again on the new head.
-6. **Review**: for each reviewer `next` names (general always; docs when the change touches the docs; security at high
-   risk; architecture, on Opus, when the change touches the declaration or its check: `architecture.toml`,
+6. **Review**: for each reviewer `next` names (general always, which re-rates the size and the risk from the code, each
+   with a reason, and whose review `review record` refuses without it; docs when the change touches the docs; security
+   once the general review is in and the risk is high: the highest re-rating, never below what the diff triggers or the
+   spec's `Risk: high.`; architecture, on Opus, when the change touches the declaration or its check: `architecture.toml`,
    `tools/archcheck/**`, a `clippy.toml`), `node .claude/skills/pinax/loop/loop.mjs review brief <kind>` writes the reviewer's brief from the epic, the
    criteria, the facts and the diff, never from your notes. Start a fresh reviewer with the Agent tool, as
    `subagent_type: pinax-reader` (it reads and changes nothing), on the model the brief names, its description
@@ -95,7 +100,7 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    `node .claude/skills/pinax/loop/loop.mjs review answer <id> --fixed <commit>`; or reject it in writing,
    `node .claude/skills/pinax/loop/loop.mjs review answer <id> --reject "<why>"`. A critical or high finding you
    reject stops the build: `next` says `stop`, and David decides; say so with the finding and your reason, and go no
-   further. After the fixes, gate again (step 5); at high risk, or when a critical or high finding was fixed, `next`
+   further. After the fixes, gate again (step 5); at high risk (the re-rating's, at its floors), or when a critical or high finding was fixed, `next`
    asks for a reviewer of the fixes (`review brief fix`). A fix of code an earlier epic had already landed, here or
    while building, names that epic in a second trailer beside its own: add `--trailer "Fixes-epic: <that epic>"` after
    the `-m "Epic: <id>"`; the tally counts the defect against the build that landed it.

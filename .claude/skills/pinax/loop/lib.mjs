@@ -595,13 +595,20 @@ export const diffRisk = (cfg, mine) => {
   return riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
 }
 
-// The risk now: the brief's, and the branch's diff as it is, the higher winning.
-export const riskNow = (root, cfg, said, mine) => {
+// The risk now (D-007): the one the epic declared, or, once the general reviewer has re-rated it from the code, the
+// highest re-rating, lower as well as higher; never below its floors, which a script reads and no one's word moves:
+// what the branch's diff triggers as git reports it, and a spec's own `Risk:` sentence in its done check. A brief
+// written before epics declared their risk has its own level in the declared one's place.
+export const riskNow = (root, cfg, said, mine, rerating = null) => {
   const fromDiff = diffRisk(cfg, mine)
-  const level = higher(said?.risk?.level || 'low', fromDiff.level)
-  const triggers = [...fromDiff.triggers, ...(said?.risk?.triggers || []).filter((t) => !fromDiff.triggers.some((d) => d.trigger === t.trigger))]
-  return { ...(said?.risk || {}), level, diff: fromDiff.level, triggers }
+  const spec = said?.risk?.spec || null
+  const floor = higher(fromDiff.level, spec || 'low')
+  const judged = rerating?.risk || said?.risk?.declared || said?.risk?.level || 'low'
+  return { ...(said?.risk || {}), level: higher(judged, floor), diff: fromDiff.level, floor, rerated: rerating?.risk || null, triggers: fromDiff.triggers }
 }
+
+// The sizes an epic may have, smallest first, as the stories index gives them; past the largest it should have split.
+export const SIZES = ['XS', 'S', 'M']
 
 // The project's files: git's list where git is there, else a walk of the tree (a check's copy) that leaves out what
 // the config ignores and the folders named.

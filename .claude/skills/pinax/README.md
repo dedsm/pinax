@@ -73,7 +73,8 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `blackBox`: what an epic's done check may run, its full check (`check`) and the black-box tests (`tests`: the
   harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
   (the stories index's "Slicing"). The spec reviewer judges slicing by the same section.
-- `risk`, `deletions`: the path table that sets the risk (no model rates it), a row's `reviewer` the reviewer its
+- `risk`, `deletions`: the path table of known risk factors: the floor under an epic's risk from the paths its diff
+  changes, and the triggers of the paths its Files name, facts beside the risk the epic declares (D-007); a row's `reviewer` the reviewer its
   paths call whatever the risk, an epic's or a specs-only change's (`architecture`, on the declaration and its check); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
@@ -87,8 +88,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
   many builds before a change it compares, the `least` that must have run on it, the fix trailer it reads, `fixes`,
-  and each quality signal's threshold, `quality`, in findings, red runs or defects a build); and how often a risk
-  trigger must be missed before the tally names it (`misses.repeat`).
+  and each quality signal's threshold, `quality`, in findings, red runs or defects a build); and how often a miss
+  (a declared call re-rated, a risk trigger) must repeat before the tally names it (`misses.repeat`).
 - `cache`: the cache-lifetime measure: over how many recent builds the tally sums it (`builds`), and the wait in
   seconds a 5-minute cache would not outlive (`wait`).
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
@@ -123,11 +124,21 @@ remove (those whose every tool call reads facts, a file read through `rtk read` 
 output at the role's prices, less the cache write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
 cache lifetime from.
 
-Each report also sets what was predicted beside what happened (`forecast`): the brief's risk level and triggers against
-those the epic's diff raises, and whether the prediction ran over or under; the declared size beside the lines the
-gate measured; and the declared size's baseline beside what the build cost. It names the loop its brief ran on
-(`ran_on`), where the tally places the build, and the pushed heads whose CI went red (`ci.red`). The tally names a risk
-trigger predicted over or under its diff in two builds or more.
+An epic's size and risk are judged, each with a reason, by the agent that writes it, and re-rated from its code
+(D-007): the brief reads both as `origin/main`'s story has them and refuses an epic with no risk or a risk with no
+reason; what runs before the code (the builder's effort, a reviewer of the tests at high risk) follows the declared
+risk, never below its floors (what the diff's paths trigger, a spec's own `Risk: high.`); the general reviewer
+re-rates both from the facts its brief gives (the calls with their reasons, the diff's triggers, the lines measured,
+the contexts reached), and `review record` refuses its review without them; the highest re-rating, at the same
+floors, sets the security reviewer and the reviewer of the fixes.
+
+Each report also sets what was predicted beside what happened (`forecast`): the risk the brief took, with the level
+and reason the epic declared, beside the general reviewer's re-rating with its reason and the level the epic's diff
+raises, and whether the prediction ran over or under; the declared size and its reason beside its re-rating and the
+lines the gate measured; and the declared size's baseline beside what the build cost. It names the loop its brief ran
+on (`ran_on`), where the tally places the build, and the pushed heads whose CI went red (`ci.red`). The tally names a
+declared size or risk its re-ratings set lower or higher in two builds or more, and, in reports from before epics
+declared their calls, a risk trigger predicted over or under its diff.
 
 ## Loop changes are judged, and wait for David
 

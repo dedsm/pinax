@@ -14,7 +14,7 @@
 // has tokens and no dollars, and is named. A request Claude Code made up itself (model <synthetic>) counts not.
 import fs from 'node:fs'
 import path from 'node:path'
-import { reviewRecords, state } from './brief.mjs'
+import { reratingOf, reviewRecords, state } from './brief.mjs'
 import { baselineOf, reports } from './tally.mjs'
 import {
   allRecords,
@@ -132,23 +132,37 @@ const firstWrite = (transcript, paths, after) => {
   return NaN
 }
 
-// What was predicted beside what happened (S16's AC22, Proofhouse's M0.01zt): the brief's risk level and triggers
-// against those the epic's diff raises as git reports it, and whether the prediction ran over or under it; the declared
-// size beside the lines the gate measured; and the declared size's baseline beside what the build cost.
-const forecastOf = (root, cfg, said, mine, measured, dollars) => {
-  const predicted = said.risk?.triggers || []
+// What was predicted beside what happened (S16's AC22, Proofhouse's M0.01zt), and the calls declared beside their
+// re-ratings (AC27, D-007). The risk: the level the brief took, with the level and reason the epic declared, against the
+// general reviewer's re-rating with its reason and the level the epic's diff raises as git reports it, and whether the
+// prediction ran over or under what happened: the re-rating held at its floors once there is one, else the diff's. The
+// size: the declared one with its reason beside its re-rating with its, and the lines the gate measured. The cost: the
+// declared size's baseline beside what the build cost. A brief from before epics declared their calls keeps its
+// triggers as the prediction.
+const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
   const actual = diffRisk(cfg, mine)
   const level = said.risk?.level || 'low'
-  const gap = LEVELS.indexOf(level) - LEVELS.indexOf(actual.level)
+  const happened = rerating ? riskNow(root, cfg, said, mine, rerating).level : actual.level
+  const gap = LEVELS.indexOf(level) - LEVELS.indexOf(happened)
   const declared = said.epic?.size || null
   const baseline = declared ? baselineOf(cfg, declared, reports(root, cfg).filter(landedEpic)) : null
+  const predicted = said.declared
+    ? { level, declared: said.declared.risk ?? null, reason: said.declared.risk_reason ?? null }
+    : { level, triggers: (said.risk?.triggers || []).map((t) => ({ trigger: t.trigger, level: t.level })) }
   return {
     risk: {
-      predicted: { level, triggers: predicted.map((t) => ({ trigger: t.trigger, level: t.level })) },
+      predicted,
+      ...(said.declared ? { rerated: rerating ? { level: rerating.risk, reason: rerating.risk_reason } : null } : {}),
       actual: { level: actual.level, triggers: actual.triggers },
       miss: gap > 0 ? 'over' : gap < 0 ? 'under' : null,
     },
-    size: { declared, lines: measured ? (measured.lines ?? measured.code + measured.tests) : null },
+    size: {
+      declared,
+      ...(said.declared
+        ? { reason: said.declared.size_reason ?? null, rerated: rerating ? { size: rerating.size, reason: rerating.size_reason } : null }
+        : {}),
+      lines: measured ? (measured.lines ?? measured.code + measured.tests) : null,
+    },
     cost: { declared: { size: declared, dollars: baseline?.dollars ?? null }, actual: dollars },
   }
 }
@@ -277,7 +291,9 @@ export const report = async (args) => {
   const mine = commits(root, base(root, cfg)).filter((c) => c.epic === epic)
   const gates = events.filter((e) => e.step === 'gate' && e.exit !== 3)
   const lastGate = gates.length ? readJson(path.join(dir, `gate-${gates[gates.length - 1].commit}.json`)) : null
-  const findings = reviewRecords(root, cfg, epic).flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
+  const reviews = reviewRecords(root, cfg, epic)
+  const findings = reviews.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
+  const rerating = reratingOf(reviews)
   const s = state(root, cfg, epic)
   // Pushed and its CI passed (the state asks the base, fetched, and the CI record), a run is landed whatever was given.
   const status = opts.status || (s.step === 'report' || s.step === 'done' ? 'landed' : ['push', 'ci'].includes(s.step) ? 'built' : 'stopped')
@@ -319,9 +335,10 @@ export const report = async (args) => {
     // The builder's model and effort as the brief set them, and whether the build was in the effort trial.
     models: said.models ? { builder: said.models.builder } : null,
     // The risk review ran at: the brief's and the diff's, the higher.
-    risk: said.risk ? riskNow(root, cfg, said, mine).level : null,
+    // The risk the reviews ran at: the declared one, or the highest re-rating, held at its floors.
+    risk: said.risk ? riskNow(root, cfg, said, mine, rerating).level : null,
     // What the brief predicted beside what happened, and the loop the brief ran on, where the tally places the build.
-    forecast: said.epic && said.risk ? forecastOf(root, cfg, said, mine, lastGate?.size, round(dollars, 2)) : null,
+    forecast: said.epic && said.risk ? forecastOf(root, cfg, said, mine, lastGate?.size, round(dollars, 2), rerating) : null,
     ran_on: ranOnOf(events),
     gates: { runs: gates.length, failed: gates.filter((e) => e.exit === 1).length },
     // The pushed heads whose CI went red, each once however often ci looked: a quality signal the tally weighs.

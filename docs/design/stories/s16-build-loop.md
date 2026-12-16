@@ -372,7 +372,7 @@ neither half could be seen alone. Every open epic declares its risk before it la
 - **Size**: M
 - **Risk**: medium: it changes the loop's own scripts and skills and the story reader's size field, and no product
   code.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E58
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

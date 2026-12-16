@@ -3,8 +3,10 @@
 // is the builder's: a commit that fixes the finding, or a reason in writing. A rejected critical or high finding
 // stops the build for David.
 import path from 'node:path'
-import { SEVERE, findingsOf, reviewBrief, reviewRecords } from './brief.mjs'
+import { SEVERE, findingsOf, reratingOf, reviewBrief, reviewRecords } from './brief.mjs'
 import {
+  LEVELS,
+  SIZES,
   agentOf,
   base,
   commits,
@@ -20,12 +22,25 @@ import {
   readLines,
   recordsOf,
   refuse,
+  riskNow,
   sessionId,
   top,
   writeJson,
 } from './lib.mjs'
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low']
+
+// The general reviewer's re-rating as it gave it (D-007): one of the sizes or past the largest, a risk level, each with
+// its reason; null when any of it is missing.
+const reratingIn = (given) => {
+  if (!given || typeof given !== 'object') return null
+  const text = (x) => (typeof x === 'string' && x.trim() ? x.replace(/\s+/g, ' ').trim() : null)
+  const size = text(given.size)
+  const risk = text(given.risk)?.toLowerCase()
+  const out = { size, size_reason: text(given.size_reason), risk, risk_reason: text(given.risk_reason) }
+  const sized = size && (SIZES.includes(size) || size === `past ${SIZES[SIZES.length - 1]}`)
+  return sized && LEVELS.includes(risk) && out.size_reason && out.risk_reason ? out : null
+}
 
 // Whether every finding of a record is answered and none waits for David.
 const settle = (record) => {
@@ -89,6 +104,15 @@ const record = (root, cfg, epic, rest, opts) => {
       epic,
     }
   }
+  // The general reviewer re-rates the size and the risk from the code; a review without it is not recorded.
+  const rerating = kind === 'general' ? reratingIn(data.rerating) : null
+  if (kind === 'general' && !rerating) {
+    return {
+      status: 1,
+      text: `the general reviewer ${agent.id}'s review is not recorded: it ended with no re-rating of the size and the risk, each with its reason ("rerating": {"size": "${SIZES.join('|')}|past ${SIZES[SIZES.length - 1]}", "size_reason", "risk": "${LEVELS.join('|')}", "risk_reason"} beside its findings): ask it for the review again, or start another`,
+      epic,
+    }
+  }
   // The findings are the commit's the reviewer was briefed on, not whatever HEAD is now.
   const tip = briefed.head
   const dir = recordsOf(root, cfg, epic)
@@ -112,13 +136,32 @@ const record = (root, cfg, epic, rest, opts) => {
   delete out.file
   out.reviews = [
     ...(out.reviews || []).filter((v) => v.agent !== agent.id),
-    { kind, agent: agent.id, model: model || agent.meta.model || null, at: now(), findings },
+    { kind, agent: agent.id, model: model || agent.meta.model || null, at: now(), findings, ...(rerating ? { rerating } : {}) },
   ]
   writeJson(file, settle(out))
-  const text = findings.length
-    ? findings.map((f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.why}`).join('\n')
-    : `the ${kind} reviewer found nothing`
-  return { data: { epic, head: tip, kind, agent: agent.id, findings }, text, epic, fields: { findings: findings.length } }
+  const lines = findings.length
+    ? findings.map((f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.why}`)
+    : [`the ${kind} reviewer found nothing`]
+  if (rerating) {
+    // The risk the reviewers now follow: the highest re-rating, held at its floors.
+    const said = readJson(path.join(dir, 'brief.json'), {})
+    const mine = commits(root, from).filter((c) => c.epic === epic)
+    const applied = riskNow(root, cfg, said, mine, reratingOf(reviewRecords(root, cfg, epic)))
+    lines.push(
+      `re-rated: size ${rerating.size} (${rerating.size_reason}); risk ${rerating.risk} (${rerating.risk_reason})`,
+      [
+        `the risk now: ${applied.level}`,
+        ...(applied.rerated !== rerating.risk ? [`the highest re-rating, ${applied.rerated}`] : []),
+        ...(applied.level !== applied.rerated ? [`held at its floor (the diff ${applied.diff}${applied.spec ? `, the spec ${applied.spec}` : ''})`] : []),
+      ].join(', '),
+    )
+  }
+  return {
+    data: { epic, head: tip, kind, agent: agent.id, findings, ...(rerating ? { rerating } : {}) },
+    text: lines.join('\n'),
+    epic,
+    fields: { findings: findings.length },
+  }
 }
 
 const answer = (root, cfg, epic, rest, opts) => {

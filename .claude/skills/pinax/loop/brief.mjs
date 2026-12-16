@@ -75,6 +75,60 @@ const story = (root, cfg, ref, epicId) => {
   return out
 }
 
+// An epic's section of a story's Markdown, from its heading to the next; empty when the story has no such epic.
+const sectionIn = (text, epicId) => {
+  const id = epicId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const at = text.search(new RegExp(`^### ${id}:`, 'm'))
+  return at < 0 ? '' : text.slice(at).split(/\n#{2,3} /)[0]
+}
+// A field of an epic's section, its wrapped lines joined by single spaces, as the story reader joins them.
+const fieldIn = (section, name) =>
+  (section.split(new RegExp(`^- \\*\\*${name}\\*\\*:`, 'm'))[1] || '').split(/^- \*\*/m)[0].replace(/\s+/g, ' ').trim()
+
+// The fields that size and rate an epic, as the base's stories have them, so no builder sizes or rates its own epic
+// by changing its story in the checkout (D-007): its Size, its Risk and its done check. The epic is found by its id in
+// its story first, then in any story of the base's stories folder, wherever the checkout has moved it; null when the
+// base has no such epic, which the brief refuses, since a change to the specs lands an epic and its calls first.
+const fieldsAtBase = (root, cfg, storyPath, epicId) => {
+  const at = base(root, cfg, epicId)
+  const rel = storyPath ? path.relative(root, path.resolve(root, storyPath)).split(path.sep).join('/') : null
+  const dir = rel ? path.posix.dirname(rel) : 'docs/design/stories'
+  const listed = (git(['ls-tree', '-r', '--name-only', at, '--', `${dir}/`], { cwd: root, allow: true }) || '').split('\n')
+  for (const file of [rel, ...listed.filter((f) => f.endsWith('.md') && f !== rel)].filter(Boolean)) {
+    const section = sectionIn(git(['show', `${at}:${file}`], { cwd: root, allow: true }) || '', epicId)
+    if (section) return { size: fieldIn(section, 'Size'), risk: fieldIn(section, 'Risk'), done_when: fieldIn(section, 'Done when') }
+  }
+  return null
+}
+
+// The size and the risk the agent that wrote the epic declared, each with its reason (D-007): the size on its Size
+// line, its reason after a colon (`M: <reason>`); the risk on its Risk line, its level, a colon, then its reason. What
+// refuses the brief is named in `missing` (no risk, a level that is none of the three, a risk with no reason); a size
+// with no reason is a gap the brief names, since the stories index asks for one only when an epic shows a sign.
+export const declaredOf = (id, fields) => {
+  const [size, ...why] = String(fields.size || '').split(':')
+  const said = String(fields.risk || '')
+  const m = said.match(/^(low|medium|high)\b\s*:?\s*(.*)$/)
+  const out = {
+    size: size.trim() || null,
+    size_reason: why.join(':').trim() || null,
+    risk: m ? m[1] : null,
+    risk_reason: m && m[2].trim() ? m[2].trim() : null,
+  }
+  const line = '`- **Risk**: <low, medium or high>: <why, in a sentence>` after its Size, in a change to the specs that lands before the build (docs/design/stories/index.md, Format; D-007)'
+  const missing = !said
+    ? [`${id} declares no risk: declare it, ${line}`]
+    : !out.risk
+      ? [`${id} declares its risk as "${said}", not low, medium or high: ${line}`]
+      : !out.risk_reason
+        ? [`${id} declares its risk ${out.risk} with no reason: ${line}`]
+        : []
+  const gap = out.size_reason
+    ? null
+    : `the size ${out.size || 'nowhere'} is declared with no reason: an epic that shows a sign of holding too much says why it stays whole on its line, \`- **Size**: ${out.size || '<XS, S or M>'}: <why, in a sentence>\` (docs/design/stories/index.md, Format)`
+  return { ...out, missing, gap }
+}
+
 // The commands of a done check the gate runs: each code span in the launcher's form, read from the story's own
 // Markdown (the story reader gives the done check as text, its code spans' marks gone).
 export const doneCommands = (root, cfg, storyPath, epicId) => {
@@ -90,10 +144,8 @@ export const doneCommands = (root, cfg, storyPath, epicId) => {
       return []
     }
   }
-  const id = epicId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const at = text.search(new RegExp(`^### ${id}:`, 'm'))
-  if (at < 0) return []
-  const section = text.slice(at).split(/\n### /)[0]
+  const section = sectionIn(text, epicId)
+  if (!section) return []
   const done = (section.split(/^- \*\*Done when\*\*:/m)[1] || '').split(/^- \*\*/m)[0]
   // A code span may join commands with && (`scripts/dev test a.rs && scripts/dev check`): each is a command of its own.
   const found = [...done.replace(/\n\s+/g, ' ').matchAll(/`([^`]+)`/g)]
@@ -263,6 +315,16 @@ export const brief = async (args) => {
     epic = saved.epic
     criteria = saved.criteria
   }
+  // The size and the risk as the base has them, whatever the checkout says; an epic the checkout has marked done
+  // keeps the calls its brief took.
+  const atBase = fieldsAtBase(root, cfg, out.path || saved?.story_path, epic.id)
+  const declared = atBase
+    ? declaredOf(epic.id, atBase)
+    : !out.epic && saved?.declared
+      ? { ...saved.declared, missing: [], gap: null }
+      : { missing: [`${epic.id} is in no story on the base: a change to the specs lands an epic, its size and its risk before its build`] }
+  if (declared.missing.length) return { status: 1, text: `not ready:\n${declared.missing.map((r) => `  - ${r}`).join('\n')}` }
+  epic = { ...epic, size: declared.size || epic.size }
   const list = files(root, cfg)
   // The paths an epic's Files names (a story whose Touches are paths) count for the map too, so a crate the epic
   // creates is a domain already, with no files yet.
@@ -282,23 +344,25 @@ export const brief = async (args) => {
     ? null
     : `the estimate "${String(epic.estimate || '').replace(/\s+/g, ' ').trim()}" states no lines of code and of tests added, as the gate measures them`
   if (estimateGap) gaps.push(estimateGap)
+  if (declared.gap) gaps.push(declared.gap)
   const table = declarationTable()
   const glossary = glossaryGap(table, listed)
   if (glossary) gaps.push(glossary)
   const sheet = named.map((d) => facts(root, cfg, map, list, d, past))
   const contexts = contextsOf(table, listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f))))
 
-  // From the paths Touches names: the domains' every path, or, for a story whose Touches are paths, those paths alone
-  // (a domain as wide as the command line would make every epic that adds a command as risky as its riskiest file).
+  // The risk the epic declares, raised by its floors (what the diff already triggers, a spec's own Risk: as the base
+  // has it), and never by the paths its Files name: their triggers are facts beside the call (D-007). From the paths
+  // Touches names: the domains' every path, or, for a story whose Touches are paths, those paths alone.
   const fromTouches = riskOf(cfg, listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f))))
   // The epic's own base: right after another epic landed, before this one has a brief, that epic's diff is not this one's.
   const from = base(root, cfg, epic.id)
   const changed = commits(root, from).flatMap((c) => c.files)
   const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
   const fromDiff = riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
-  const spec = specRisk(epic.done_when)
-  const level = [fromTouches.level, fromDiff.level, spec || 'low'].reduce(higher, 'low')
-  const triggers = [...fromDiff.triggers, ...fromTouches.triggers.filter((t) => !fromDiff.triggers.some((d) => d.trigger === t.trigger))]
+  const spec = atBase ? specRisk(atBase.done_when) : !out.epic && saved ? saved.risk?.spec || null : specRisk(epic.done_when)
+  const level = [declared.risk || 'low', fromDiff.level, spec || 'low'].reduce(higher, 'low')
+  const triggers = fromDiff.triggers
 
   const record = {
     story: out.story,
@@ -309,7 +373,8 @@ export const brief = async (args) => {
     contexts,
     domains: sheet,
     gaps,
-    risk: { level, touches: fromTouches.level, diff: fromDiff.level, spec, triggers },
+    declared: { size: declared.size, size_reason: declared.size_reason, risk: declared.risk, risk_reason: declared.risk_reason },
+    risk: { level, declared: declared.risk, reason: declared.risk_reason, diff: fromDiff.level, spec, triggers, touches: fromTouches.level, files: fromTouches.triggers },
     models: {
       builder: builderFor(cfg, level, epic, past, saved),
       reviewers: reviewersFor(cfg, level, [...new Set([...(listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f)))), ...changed.map((f) => f.path)])]),
@@ -323,15 +388,20 @@ export const brief = async (args) => {
   writeJson(path.join(recordsOf(root, cfg, epic.id), 'brief.json'), record)
   const text = [
     `${epic.id}: ${epic.title} (${epic.size}, risk ${level}${spec ? `, the spec says ${spec}` : ''}; contexts: ${contexts.join(', ') || 'none the declaration names'})`,
+    `size ${declared.size}, ${declared.size_reason ? `as declared: ${declared.size_reason}` : 'declared with no reason'}`,
+    `risk ${declared.risk}, as declared: ${declared.risk_reason}`,
     `criteria: ${record.criteria.map((c) => c.label).join(', ') || 'none'}`,
     `done check: ${record.done_commands.join('; ') || 'no commands'}`,
     ...sheet.map(
       (d) =>
         `domain ${d.name}: ${d.files} files, ${d.lines.code} lines of code and ${d.lines.tests} of tests; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}; ${d.past.length} past epics`,
     ),
-    ...gaps.map((g) => (g === estimateGap || g === glossary ? `gap: ${g}` : `gap: Touches names no domain in "${g}"`)),
+    ...gaps.map((g) => (g === estimateGap || g === glossary || g === declared.gap ? `gap: ${g}` : `gap: Touches names no domain in "${g}"`)),
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
+    ...fromTouches.triggers
+      .filter((t) => !triggers.some((d) => d.trigger === t.trigger))
+      .map((t) => `trigger in the Files, a fact beside the call: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.trial ? ` (the effort trial on ${cfg.models.builder.trial.sizes.join(' and ')} builds)` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
     `loop: ${record.loop.source} ${record.loop.commit || ''} ${record.loop.digest.slice(0, 12)}`,
     `next: ${record.next.step}: ${record.next.why}`,
@@ -353,6 +423,15 @@ export const reviewRecords = (root, cfg, epic) => {
     .sort(byTime)
 }
 export const findingsOf = (records) => records.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
+// The general reviewers' re-rating of the size and the risk from the code, as review recorded it; null before. Of
+// several, the one that rates the risk highest (the latest among equals), so a general review briefed again never
+// takes away what an earlier one made due (D-007).
+export const reratingOf = (records) =>
+  records
+    .flatMap((r) => (r.reviews || []).filter((v) => v.kind === 'general' && v.rerating))
+    .sort((a, b) => LEVELS.indexOf(a.rerating.risk) - LEVELS.indexOf(b.rerating.risk) || byTime(a, b))
+    .map((v) => v.rerating)
+    .pop() || null
 export const SEVERE = new Set(['critical', 'high'])
 
 // Whether the change touches the docs, so the docs part of the review is due.
@@ -462,10 +541,12 @@ export const state = (root, cfg, epic) => {
       ? ' (only an epic that changes no behaviour and reshapes the tests alone has none: mark it done in its story, commit, then gate)'
       : ''
   if (!only && (!red || !red.ok)) return go('red', `${red ? `the tests commit is not red: ${red.why}` : 'the tests commit is not proven red yet'}${tail}`)
-  const level = riskNow(root, cfg, said, mine).level
+  // What runs before the code follows the declared risk, at its floors as the tests commits had them, so code that
+  // raises the diff later asks for no reviewer of tests already built on; what runs after it, the re-rating (D-007).
+  const before = riskNow(root, cfg, said, mine.slice(0, testsCommit.count)).level
   const records = reviewRecords(root, cfg, epic)
   const kinds = (rs) => new Set(rs.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
-  if (level === 'high' && !only && !kinds(records.filter((r) => same(r, testsCommit.sha))).has('tests')) {
+  if (before === 'high' && !only && !kinds(records.filter((r) => same(r, testsCommit.sha))).has('tests')) {
     return go('review-tests', 'at high risk a reviewer reads the tests commit before the build')
   }
   if (mine.length === testsCommit.count) return go('build', 'the tests are red: build the code, and commit it with the Epic: trailer', 'git commit')
@@ -473,6 +554,7 @@ export const state = (root, cfg, epic) => {
   if (!gated) return go('gate', `no gate record for HEAD ${tip.slice(0, 12)}`)
   if (!gated.ok) return go('build', `the gate failed at HEAD: ${(gated.why || []).join('; ')}`, 'git commit')
   const after = records.filter((r) => !same(r, testsCommit.sha))
+  const level = riskNow(root, cfg, said, mine, reratingOf(after)).level
   // Every finding waits for its answer, the tests reviewer's too.
   const all = findingsOf(records)
   if (all.some((f) => f.answer?.stopped)) {
@@ -480,7 +562,14 @@ export const state = (root, cfg, epic) => {
     return go('stop', `a ${ids.length > 1 ? 'rejected critical or high findings' : 'rejected critical or high finding'} (${ids.join(', ')}) waits for David`)
   }
   const changed = mine.flatMap((c) => c.files.map((f) => f.path))
-  const due = ['general', ...(touchesDocs(cfg, changed) ? ['docs'] : []), ...(level === 'high' ? ['security'] : []), ...calledBy(cfg, changed)]
+  // The security reviewer waits for the general review, whose re-rating says whether it is due; a general review with
+  // none (one recorded before re-ratings) leaves the declared risk at its floors to say it.
+  const due = [
+    'general',
+    ...(touchesDocs(cfg, changed) ? ['docs'] : []),
+    ...(kinds(after).has('general') && level === 'high' ? ['security'] : []),
+    ...calledBy(cfg, changed),
+  ]
   const missing = due.filter((k) => !kinds(after).has(k))
   if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
   const open = all.filter((f) => !f.answer)
@@ -509,31 +598,55 @@ const FOCUS = {
     'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit. Then map each clause of each criterion below (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change, ready-made tools before our own code. Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
   docs: 'Docs alone: every behaviour, command or file the change adds or alters is described where the docs keep it (AGENTS.md, the glossary for the published language, the store manual), every link resolves, and nothing documented is now false. Do not judge the code.',
   security:
-    'Security, on the triggered paths below alone, by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
+    'Security, on the triggered paths below alone (or, when none is triggered and the risk is high by the general reviewer\'s re-rating, on the whole diff, by the re-rating\'s reason below), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
   tests:
     'The tests commit alone, before any code is written: does each test observe the seam the criterion names, and would each criterion below be proven once these tests pass? Map each clause to a test, or mark it unproven.',
   fix: 'The fixes alone: the diff since the last review, against the findings and the answers listed below. Is each fixed finding fixed, without breaking anything else?',
   architecture:
     'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml) or its check (tools/archcheck, the generated clippy.toml files). Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
-  spec: 'The specs alone: the stories and docs this change touches, judged by the story format (docs/design/stories/index.md) and AGENTS.md. Each story, epic and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each epic is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the story format\'s "Slicing": each epic a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no epic of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own epics, whose black box is the loop\'s scripts, are the one exception). Each docs page it changes is true of the code as it stands, and its links resolve. The change holds no code: do not judge any.',
+  spec: 'The specs alone: the stories and docs this change touches, judged by the story format (docs/design/stories/index.md) and AGENTS.md. Each story, epic and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each epic is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the story format\'s "Slicing": each epic a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no epic of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own epics, whose black box is the loop\'s scripts, are the one exception). Each epic it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the stories index (docs/design/stories/index.md, Format: the size\'s guidelines and the signs an epic holds too much and those against a split, weighed, never counted; the risk table\'s triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. The change holds no code: do not judge any.',
 }
 
 // What a reviewer of an epic that reshapes the tests alone judges besides its focus: it had no red to prove anything.
 const RESHAPE =
   'This epic reshapes the tests alone and changes no behaviour, so it had no red. Judge, for each criterion its tests proved before the change (read them at the base), that it is still proven after it, by file and line, or name the criterion no test proves any more; and that no assertion was weakened to pass.'
 
-// The words every reviewer's brief ends with: the one answer the script reads from its transcript.
-const ANSWER = [
+// The words every reviewer's brief ends with: the one answer the script reads from its transcript; the general
+// reviewer's holds its re-rating beside its findings (D-007).
+const FINDINGS = '"findings": [{"severity": "critical|high|medium|low", "title": "one line", "where": "path:line", "why": "what is wrong and what would show it"}]'
+const RERATING = '"rerating": {"size": "XS|S|M|past M", "size_reason": "one sentence", "risk": "low|medium|high", "risk_reason": "one sentence"}'
+const answerFor = (kind) => [
   `## Your answer`,
   '',
   'Say what you checked, briefly. End your last message with one fenced JSON block and nothing after it:',
   '',
   '```json',
-  '{"findings": [{"severity": "critical|high|medium|low", "title": "one line", "where": "path:line", "why": "what is wrong and what would show it"}]}',
+  `{${FINDINGS}${kind === 'general' ? `, ${RERATING}` : ''}}`,
   '```',
   '',
-  'An empty list when you find nothing. Report only what you can show in the code.',
+  `An empty list when you find nothing. Report only what you can show in the code.${kind === 'general' ? ' The re-rating is always given, the same as the prediction or not: a review without it is not recorded.' : ''}`,
 ]
+
+// What the general reviewer re-rates the size and the risk by, once the code is in (D-007): the calls declared with
+// their reasons, and the facts a script gives: the risk the diff's paths trigger and the spec's, its floors; the lines
+// the gate measured; the contexts of the declaration the diff reaches.
+const rerateLines = (cfg, said, mine, gate, risk) => {
+  const declared = said.declared || {}
+  const paths = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))]
+  const contexts = contextsOf(declarationTable(), paths)
+  const lines = gate ? (gate.size.lines ?? gate.size.code + gate.size.tests) : null
+  const because = (reason) => (reason ? `because "${reason}"` : 'with no reason given')
+  return [
+    `## Re-rate its size and its risk`,
+    '',
+    `The size and the risk were declared when the epic was written. Judge both again from the code, each with a reason in a sentence: how close the call came, and why. Weigh them by the stories index (docs/design/stories/index.md, Format): what the epic holds and the signs it holds too much, its lines a guide that bounds nothing; the risk table's triggers as known risk factors, the logic of Gate, Encryption or Commits high. The re-rating may be lower or higher than the call; whatever it says, the script never lets the risk go below its floors.`,
+    '',
+    `- Declared: size ${declared.size || said.epic.size}, ${because(declared.size_reason)}; risk ${declared.risk || said.risk?.level || 'low'}, ${because(declared.risk_reason)}.`,
+    `- The floors: the diff's paths trigger ${risk.diff}${(risk.triggers || []).length ? ` (${risk.triggers.map((t) => `${t.trigger} (${t.level})`).join('; ')})` : ' (no trigger)'}; the spec says ${risk.spec || 'nothing'}.`,
+    `- Measured: ${lines === null ? 'not yet: the gate has not run at HEAD' : `${lines} lines, code and tests together`}.`,
+    `- The contexts the diff reaches: ${contexts.join(', ') || 'none the declaration names'}.`,
+  ]
+}
 
 // One brief per kind and commit, its record beside it: the review it gets is that commit's, whatever is committed or
 // briefed again while it runs.
@@ -575,7 +688,7 @@ const specBrief = (root, cfg, epic, kind) => {
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? (gate.ok ? 'passed' : 'failed') : 'not run'}.`,
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
     '',
-    ...ANSWER,
+    ...answerFor(kind),
   ]
   return writeBrief(cfg, dir, kind, tip, range, lines)
 }
@@ -593,8 +706,9 @@ export const reviewBrief = (root, cfg, epic, kind) => {
   const tip = head(root)
   const proven = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
   const testsCommit = proven.sha
-  const risk = riskNow(root, cfg, said, mine)
   const records = reviewRecords(root, cfg, epic)
+  const rerating = reratingOf(records.filter((r) => !sameChange(root, from, r, testsCommit)))
+  const risk = riskNow(root, cfg, said, mine, rerating)
   const last = records.filter((r) => !sameChange(root, from, r, testsCommit)).pop()
   // The fixes since the last review, read from its head while HEAD still holds it; after a rebase, the whole change.
   const since = last && git(['merge-base', '--is-ancestor', last.head, tip], { cwd: root, allow: true }) !== null
@@ -617,7 +731,7 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     '',
     `## The epic`,
     '',
-    `${said.epic.id}, size ${said.epic.size}, risk ${risk.level} (from Touches ${risk.touches}, from the diff ${risk.diff}${risk.spec ? `, the spec ${risk.spec}` : ''}); the declaration's contexts its Files reach: ${(said.contexts || []).join(', ') || 'none'}.`,
+    `${said.epic.id}, size ${said.epic.size}, risk ${risk.level} (${risk.declared ? `declared ${risk.declared}` : `briefed ${said.risk?.level || 'low'}`}${rerating ? `, re-rated ${rerating.risk}` : ''}, from the diff ${risk.diff}${risk.spec ? `, the spec ${risk.spec}` : ''}); the declaration's contexts its Files reach: ${(said.contexts || []).join(', ') || 'none'}.`,
     '',
     `Done when: ${said.epic.done_when}`,
     '',
@@ -636,10 +750,12 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     `- Red: ${only ? 'none: the epic changes the tests alone, its story aside, so no test should fail' : red ? `${red.ok ? 'red' : 'not red'} at ${testsCommit.slice(0, 12)}: failed on an assertion ${red.failed.filter((f) => f.assertion).map((f) => f.test).join(', ') || 'none'}; already passing ${red.passed.length}` : 'not run'}.`,
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test paths changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
+    ...(rerating ? [`- Re-rated by the general reviewer: size ${rerating.size}, because "${rerating.size_reason}"; risk ${rerating.risk}, because "${rerating.risk_reason}".`] : []),
     ...(said.domains || []).map((d) => `- Domain ${d.name}: ${d.paths.join(', ')}; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}.`),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
+    ...(kind === 'general' ? ['', ...rerateLines(cfg, said, mine, gate, risk)] : []),
     '',
-    ...ANSWER,
+    ...answerFor(kind),
   ]
   return writeBrief(cfg, dir, kind, kind === 'tests' ? testsCommit : tip, range, lines)
 }
