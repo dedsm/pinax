@@ -77,6 +77,9 @@ Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_
 - **Done when**: `scripts/dev test tests/tests/state_lint.rs && scripts/dev test tests/tests/milestones.rs && scripts/dev test tests/tests/horizon.rs && scripts/dev test tests/tests/parent_cycles.rs && scripts/dev check`
 - **Files**:
     - `Cargo.toml` — regex's unicode-case, which `(?i)` needs
+    - `Cargo.lock`
+    - `crates/pinax-config/src/registry.rs` — the work kinds, one list Pages reads
+    - `crates/pinax-pages/Cargo.toml` — pinax-config
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/page.rs` — a page's reference as a link names it, one source
     - `crates/pinax-pages/src/py.rs`
