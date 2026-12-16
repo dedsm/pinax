@@ -22,10 +22,12 @@ mod crypt;
 mod env;
 mod git;
 mod machine;
+mod pages;
 mod store;
 
 pub use contract::golden;
 pub use crypt::{CRYPT_HEADER, GITATTRIBUTES, PAGE};
+pub use pages::{PERSONAL, STAMP, bucket, fm};
 
 use std::fs;
 use std::path::{Path, PathBuf};
