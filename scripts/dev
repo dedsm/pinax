@@ -53,6 +53,14 @@ package_of() {
     sed -n 's/^name = "\(.*\)"$/\1/p' "$d/Cargo.toml" | head -n 1
 }
 
+# The binaries the black-box tests drive (PINAX_BIN, PINAX_ARCHCHECK), and every contract's JSON schema, which the
+# pinax-schemas binary prints from the types (never committed, D-001 §11), at PINAX_SCHEMAS.
+export_binaries() {
+    export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
+    export PINAX_SCHEMAS=$here/target/pinax-schemas.json
+    "$here/target/debug/pinax-schemas" >"$PINAX_SCHEMAS"
+}
+
 inside_test() {
     local junit=
     if [[ ${1-} == --junit ]]; then
@@ -99,9 +107,9 @@ inside_test() {
         node --test "${report[@]}" "${loop_tests[@]}" || status=1
     fi
     ((${#exprs[@]})) || return "$status"
-    # The pinax and archcheck binaries the black-box tests drive.
+    # The pinax and archcheck binaries the black-box tests drive, and the contracts' schemas they validate against.
     cargo build --offline -q -p pinax-cli -p archcheck || return 101
-    export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
+    export_binaries || return 101
     local filter
     filter=$(IFS='|'; echo "${exprs[*]}")
     local args=(nextest run --config-file scripts/nextest.toml --offline --no-fail-fast --no-tests=warn "${pkgs[@]}" -E "$filter")
@@ -134,7 +142,7 @@ inside_check() {
     cargo fmt --all --check
     cargo clippy --offline --workspace --all-targets -q -- -D warnings
     cargo build --offline -q -p pinax-cli -p archcheck
-    export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
+    export_binaries
     cargo test --offline --workspace
     local c
     for c in scripts/check.d/*; do

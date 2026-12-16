@@ -10,7 +10,7 @@ use std::fmt;
 use jiff::civil::DateTime;
 use jiff::tz::Offset;
 use pinax_kernel::clock::Clock;
-use pinax_kernel::date::{Date, LocalDateTime};
+use pinax_kernel::date::{Date, LocalDateTime, UtcOffset};
 
 use crate::system::LocalZone;
 
@@ -21,9 +21,11 @@ const GRAMMAR: &str = "YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]";
 const NOON: u8 = 12;
 
 /// A clock that always reads the same local date and time.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct FixedClock {
     now: LocalDateTime,
+    /// The zone its offsets are read in.
+    zone: LocalZone,
 }
 
 /// A PINAX_NOW value outside `YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]`.
@@ -91,7 +93,9 @@ impl FixedClock {
     /// The clock a PINAX_NOW value names: a date alone is 12:00 local; a date and time without an offset is local
     /// time as given; one with an offset or `Z` is converted to local time in `zone`.
     pub fn parse(value: &str, zone: &LocalZone) -> Result<FixedClock, NowError> {
-        Self::read(value, zone).map(|now| FixedClock { now }).ok_or_else(|| NowError { value: value.to_owned() })
+        Self::read(value, zone)
+            .map(|now| FixedClock { now, zone: zone.clone() })
+            .ok_or_else(|| NowError { value: value.to_owned() })
     }
 
     fn read(value: &str, zone: &LocalZone) -> Option<LocalDateTime> {
@@ -112,6 +116,10 @@ impl FixedClock {
 impl Clock for FixedClock {
     fn now(&self) -> LocalDateTime {
         self.now
+    }
+
+    fn utc_offset(&self, at: LocalDateTime) -> UtcOffset {
+        self.zone.offset_of(at)
     }
 }
 

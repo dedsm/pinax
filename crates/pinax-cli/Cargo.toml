@@ -21,7 +21,9 @@ pinax-fs = { path = "../pinax-fs" }
 pinax-git = { path = "../pinax-git" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
+pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
+pinax-views = { path = "../pinax-views" }
 serde.workspace = true
 serde_json.workspace = true
 shellexpand.workspace = true

@@ -36,6 +36,9 @@ pub enum Command {
     /// Repair-on-drift in place: rewrite pages' frontmatter canonically (synonyms, sorted tags, owner, references,
     /// scaffold dates) and fill empty .gitkeep files.
     Normalize(NormalizeArgs),
+    /// Lint the store's internal links (broken or ambiguous [[wikilinks]] are errors, relative markdown links
+    /// warnings); with --to, list the pages that link to a page instead.
+    Links(LinksArgs),
 }
 
 impl Command {
@@ -47,6 +50,8 @@ impl Command {
             Command::Config(args) if args.defaults => CommandClass::Other,
             Command::Config(_) => CommandClass::PageReader,
             Command::Normalize(_) => CommandClass::Writer,
+            Command::Links(args) if args.to.is_some() && args.json => CommandClass::ContractRead,
+            Command::Links(_) => CommandClass::PageReader,
         }
     }
 }
@@ -67,6 +72,20 @@ pub struct EncryptArgs {
 pub struct NormalizeArgs {
     /// The files to normalize, from the working directory; none: every page, and every empty .gitkeep.
     pub paths: Vec<PathBuf>,
+}
+
+/// `links`' flags.
+#[derive(Debug, clap::Args)]
+pub struct LinksArgs {
+    /// List the pages linking to PAGE (a slug or a path) instead of linting.
+    #[arg(long, value_name = "PAGE")]
+    pub to: Option<String>,
+    /// Relative markdown links (warnings) fail the lint too.
+    #[arg(long)]
+    pub strict: bool,
+    /// The lint's errors and warnings as JSON; with --to, the pinax.links/1 document.
+    #[arg(long)]
+    pub json: bool,
 }
 
 /// `config`'s flags.
@@ -122,6 +141,10 @@ mod tests {
         assert_eq!(class(&["pinax", "version"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "normalize"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "normalize", "a.md", "b.md"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "links"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "links", "--json"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "links", "--to", "p"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "links", "--to", "p", "--json"]), Some(CommandClass::ContractRead));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

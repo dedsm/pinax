@@ -74,11 +74,13 @@ impl Run {
         self
     }
 
-    /// stdout parsed as JSON; the test fails when it is not.
+    /// stdout parsed as JSON; the test fails when it is not, and when it names a contract it is not valid against.
     #[track_caller]
     pub fn json(&self) -> serde_json::Value {
-        serde_json::from_str(&self.stdout)
-            .unwrap_or_else(|e| panic!("stdout is not JSON ({e}):\n{}\nstderr:\n{}", self.stdout, self.stderr))
+        let doc = serde_json::from_str(&self.stdout)
+            .unwrap_or_else(|e| panic!("stdout is not JSON ({e}):\n{}\nstderr:\n{}", self.stdout, self.stderr));
+        contract::validate(&doc);
+        doc
     }
 }
 

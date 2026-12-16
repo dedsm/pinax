@@ -14,13 +14,20 @@ anyhow = "1"
 cargo_metadata = "0.23"
 clap = { version = "4", features = ["derive"] }
 globset = "0.4"
+# The tests crate's goldens (D-003): the published output that must match brain's, byte for byte, as snapshots.
+insta = "1"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
+# The tests crate (D-003): every contract document a test reads validated against the schema derived from its type.
+jsonschema = { version = "0.66", default-features = false }
 path-clean = "1"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
-# pinax-config: the registry's value patterns (brain's `re.fullmatch`), shown in its messages as written.
+# pinax-links: wikilinks and markdown links (brain's `re` patterns, a lookbehind aside); pinax-config: the registry's
+# value patterns (brain's `re.fullmatch`), shown in its messages as written.
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 # `~` expansion on paths (`path`), with the home directory passed in rather than looked up (no `tilde`, so no `dirs`).
+# pinax-views (D-003, D-001 §11): each contract's JSON schema derived from its type, never kept by hand.
+schemars = "1"
 shellexpand = { version = "3", default-features = false, features = ["base-0", "path"] }
 syn = { version = "3", default-features = false, features = ["full", "parsing", "visit"] }
 serde = { version = "1", features = ["derive"] }

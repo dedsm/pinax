@@ -3,12 +3,19 @@
 //! The clock adapter implements it from the system clock in the local time zone, or from the fixed value PINAX_NOW
 //! names; a context's domain tests hold a `StoppedClock`.
 
-use crate::date::{Date, LocalDateTime};
+use crate::date::{Date, LocalDateTime, UtcOffset};
 
 /// The local date and time, from the system or from a fixed value.
 pub trait Clock {
     /// The local date and time now.
     fn now(&self) -> LocalDateTime;
+
+    /// How far the local date-time `at` is from UTC in the clock's time zone (Python's `astimezone()` of a naive
+    /// local time). A clock with no zone, as a domain test's, is in UTC.
+    fn utc_offset(&self, at: LocalDateTime) -> UtcOffset {
+        let _ = at;
+        UtcOffset::UTC
+    }
 
     /// Today's date: the date of `now`.
     fn today(&self) -> Date {

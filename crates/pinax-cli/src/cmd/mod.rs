@@ -5,6 +5,7 @@
 mod config;
 mod encrypt;
 mod json;
+mod links;
 mod normalize;
 mod today;
 mod version;
@@ -58,5 +59,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Config(args) => config::run(args, cx, out, err),
         Command::Encrypt(args) => encrypt::run(args, &cx.crypt_state(), out),
         Command::Normalize(args) => normalize::run(args, cx, out, err),
+        Command::Links(args) => links::run(args, cx, out, err),
     }
 }

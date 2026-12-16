@@ -7,11 +7,47 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use crate::py;
+
 /// A frontmatter field's value: one line of text, or a list (inline `[a, b]` or a block of `- item` lines).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
     Text(String),
     List(Vec<String>),
+}
+
+impl Value {
+    /// The value as brain's `str()` reads it: the text itself, a list as Python prints it (`['a', 'b']`).
+    pub fn to_python_str(&self) -> String {
+        match self {
+            Value::Text(s) => s.clone(),
+            Value::List(items) => py::repr_list(items),
+        }
+    }
+
+    /// Whether Python reads it as false: empty text or an empty list.
+    pub fn is_falsy(&self) -> bool {
+        match self {
+            Value::Text(s) => s.is_empty(),
+            Value::List(items) => items.is_empty(),
+        }
+    }
+}
+
+/// `s.strip()` as Python strips: whitespace is Python's (`str.isspace`), the four information separators included.
+pub fn strip(s: &str) -> &str {
+    py::strip(s)
+}
+
+/// The stem of the last part of `path`, as Python's `PurePath.stem` reads it (brain's `slug_of`): the part's name less
+/// its last suffix, a suffix being a dot and something after it that is not the name's first character
+/// (`a.b.md` → `a.b`, `.md` → `.md`); `.` parts and repeated or trailing slashes are read away first.
+pub fn stem(path: &str) -> &str {
+    let name = path.rsplit('/').find(|part| !part.is_empty() && *part != ".").unwrap_or("");
+    match name.rfind('.') {
+        Some(i) if i > 0 && i + 1 < name.len() => &name[..i],
+        _ => name,
+    }
 }
 
 /// A frontmatter line nothing could read: neither `key: value`, a comment, nor an item of the block list above it.

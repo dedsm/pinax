@@ -112,20 +112,12 @@ pub fn normalize(
 
 /// The text brain's `str()` reads a field as: the text itself, a list as Python prints it, nothing as empty.
 fn as_text(value: Option<&Value>) -> String {
-    match value {
-        None => String::new(),
-        Some(Value::Text(s)) => s.clone(),
-        Some(Value::List(items)) => py::repr_list(items),
-    }
+    value.map(Value::to_python_str).unwrap_or_default()
 }
 
 /// Whether a field is falsy to Python: absent, empty text or an empty list.
 fn is_empty(value: Option<&Value>) -> bool {
-    match value {
-        None => true,
-        Some(Value::Text(s)) => s.is_empty(),
-        Some(Value::List(items)) => items.is_empty(),
-    }
+    value.is_none_or(Value::is_falsy)
 }
 
 /// `value` as a reference, unless it already holds one.

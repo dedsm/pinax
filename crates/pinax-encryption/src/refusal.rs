@@ -6,7 +6,7 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 
-use crate::state::{Cause, CryptState, HOOKS_INSTALL, Remedy};
+use crate::state::{CryptState, Remedy};
 
 /// What a command does with the store, as far as its crypt state goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,28 +39,14 @@ pub fn still_ciphertext(path: &RelPath) -> Refusal {
     Refusal::new(RefusalCode::StoreLocked, format!("{path} is still ciphertext — run `{command}`{note}"))
 }
 
-/// The refusal a locked or plain store gives (brain's `_state_message`), naming its remedy.
+/// The refusal a locked or plain store gives, its message brain's `_state_message` (`CryptState::message`).
 fn state_refusal(state: &CryptState) -> Option<Refusal> {
-    let remedy = state.remedy()?;
-    match state {
-        CryptState::Plain => {
-            Some(Refusal::new(RefusalCode::StorePlain, format!("this store is not encrypted: {remedy}")))
-        }
-        CryptState::Locked(locked) => {
-            let message = match (&locked.cause, remedy.command()) {
-                (_, Some((command, note, hooks_first))) => {
-                    let first = if hooks_first { format!("`{HOOKS_INSTALL}` first, then ") } else { String::new() };
-                    format!("store is locked (git-crypt): run {first}`{command}`{note}")
-                }
-                (Cause::NoGitDir { .. } | Cause::GitDoesNotRun { .. }, None) => {
-                    format!("cannot tell whether the store is locked ({}): {remedy}", state.detail())
-                }
-                (_, None) => format!("store is locked (git-crypt): {remedy}"),
-            };
-            Some(Refusal::new(RefusalCode::StoreLocked, message))
-        }
-        CryptState::Off | CryptState::Unlocked => None,
-    }
+    let code = match state {
+        CryptState::Plain => RefusalCode::StorePlain,
+        CryptState::Locked(_) => RefusalCode::StoreLocked,
+        CryptState::Off | CryptState::Unlocked => return None,
+    };
+    state.message().map(|message| Refusal::new(code, message))
 }
 
 #[cfg(test)]
@@ -68,7 +54,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::state::{FilterProblem, Locked};
+    use crate::state::{Cause, FilterProblem, Locked};
 
     fn locked(cause: Cause, hooks: bool) -> CryptState {
         CryptState::Locked(Locked { cause, hooks })

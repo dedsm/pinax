@@ -22,6 +22,12 @@ pub fn store_key(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
+/// Whether there is a store at `root`: a directory with anything in it (brain's `_has_store`, brain.py 8477). An empty
+/// directory, or none, is no store yet.
+pub fn has_store(root: &Path) -> bool {
+    std::fs::read_dir(root).is_ok_and(|mut entries| entries.next().is_some())
+}
+
 /// The store's working tree on disk, at the root the composition root chose: the disk StoreFiles. It provides the
 /// raw bytes; the port reads ciphertext as `ReadError::Locked` (brain's `_read_store`, brain.py:7433).
 #[derive(Clone, Debug)]

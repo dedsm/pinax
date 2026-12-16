@@ -215,6 +215,26 @@ impl CryptState {
         }
     }
 
+    /// What a locked or plain store says when it refuses a command, naming its remedy (brain's `_state_message`); the
+    /// contracts' StoreHead gives a plain store's as its remedy.
+    pub fn message(&self) -> Option<String> {
+        let remedy = self.remedy()?;
+        match self {
+            CryptState::Plain => Some(format!("this store is not encrypted: {remedy}")),
+            CryptState::Locked(locked) => Some(match (&locked.cause, remedy.command()) {
+                (_, Some((command, note, hooks_first))) => {
+                    let first = if hooks_first { format!("`{HOOKS_INSTALL}` first, then ") } else { String::new() };
+                    format!("store is locked (git-crypt): run {first}`{command}`{note}")
+                }
+                (Cause::NoGitDir { .. } | Cause::GitDoesNotRun { .. }, None) => {
+                    format!("cannot tell whether the store is locked ({}): {remedy}", self.detail())
+                }
+                (_, None) => format!("store is locked (git-crypt): {remedy}"),
+            }),
+            CryptState::Off | CryptState::Unlocked => None,
+        }
+    }
+
     /// Whether the hooks check passes: false only for a locked store whose check failed.
     pub fn hooks(&self) -> bool {
         match self {

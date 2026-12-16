@@ -94,7 +94,7 @@ Also: fixtures: tests/fixtures/golden/**
 
 - **Size**: M
 - **Risk**: medium: it sets the contract machinery every later --json stands on (schemas, the Python-compatible formatter byte for byte, the goldens) and changes scripts/dev, with no logic of Gate, Encryption or Commits.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E41
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/links.rs && scripts/dev test tests/tests/links_to.rs && scripts/dev check`

@@ -1,0 +1,19 @@
+[package]
+name = "pinax-links"
+description = "Pinax's links: wikilinks and markdown links, verbatim spans, the link lint and backlinks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-pages = { path = "../pinax-pages" }
+regex.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+pinax-pages = { path = "../pinax-pages", features = ["testing"] }
+
+[lints]
+workspace = true

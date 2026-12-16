@@ -28,6 +28,13 @@ pub struct LocalDateTime {
     second: u8,
 }
 
+/// How far a local time is from UTC, in seconds east, less than a day either way: what Python's `astimezone()` gives
+/// a naive local date-time (brain's `generated_at`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct UtcOffset {
+    seconds: i32,
+}
+
 /// A date or a time of day that does not exist.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DateError {
@@ -136,6 +143,41 @@ impl LocalDateTime {
 
     pub fn second(self) -> u8 {
         self.second
+    }
+}
+
+impl UtcOffset {
+    /// UTC itself.
+    pub const UTC: UtcOffset = UtcOffset { seconds: 0 };
+
+    /// The offset `seconds` east of UTC, when it is less than a day either way.
+    pub fn from_seconds(seconds: i32) -> Option<UtcOffset> {
+        (seconds.unsigned_abs() < 86_400).then_some(UtcOffset { seconds })
+    }
+
+    /// Its seconds east of UTC.
+    pub fn seconds(self) -> i32 {
+        self.seconds
+    }
+}
+
+/// `±HH:MM`, and `:SS` when it has seconds: Python's `isoformat` of an offset.
+impl fmt::Display for UtcOffset {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sign = if self.seconds < 0 { '-' } else { '+' };
+        let s = self.seconds.unsigned_abs();
+        write!(f, "{sign}{:02}:{:02}", s / 3_600, s / 60 % 60)?;
+        if !s.is_multiple_of(60) {
+            write!(f, ":{:02}", s % 60)?;
+        }
+        Ok(())
+    }
+}
+
+/// `YYYY-MM-DDTHH:MM:SS`: Python's `isoformat(timespec="seconds")` of a naive date-time.
+impl fmt::Display for LocalDateTime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}T{:02}:{:02}:{:02}", self.date, self.hour, self.minute, self.second)
     }
 }
 

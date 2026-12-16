@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use pinax_kernel::clock::Clock;
-use pinax_kernel::date::{Date, LocalDateTime};
+use pinax_kernel::date::{Date, LocalDateTime, UtcOffset};
 
 /// The zone directory when TZDIR is unset.
 const SYSTEM_TZDIR: &str = "/usr/share/zoneinfo";
@@ -88,6 +88,31 @@ impl LocalZone {
     }
 }
 
+impl LocalZone {
+    /// How far the local date-time `local` is from UTC in this zone: Python's `astimezone()` of a naive local time. A
+    /// time a daylight saving change makes twice takes the earlier offset, one it skips the offset before the gap
+    /// (jiff's `compatible`, as `mktime` reads it); a date-time jiff cannot hold is UTC.
+    pub fn offset_of(&self, local: LocalDateTime) -> UtcOffset {
+        let date = local.date();
+        let civil = (|| {
+            jiff::civil::DateTime::new(
+                i16::try_from(date.year()).ok()?,
+                i8::try_from(date.month()).ok()?,
+                i8::try_from(date.day()).ok()?,
+                i8::try_from(local.hour()).ok()?,
+                i8::try_from(local.minute()).ok()?,
+                i8::try_from(local.second()).ok()?,
+                0,
+            )
+            .ok()
+        })();
+        civil
+            .and_then(|dt| self.zone.to_ambiguous_timestamp(dt).compatible().ok())
+            .and_then(|instant| UtcOffset::from_seconds(self.zone.to_offset(instant).seconds()))
+            .unwrap_or(UtcOffset::UTC)
+    }
+}
+
 impl SystemClock {
     pub fn new(zone: LocalZone) -> SystemClock {
         SystemClock { zone }
@@ -104,6 +129,10 @@ impl Clock for SystemClock {
             .ok()
             .and_then(|instant| self.zone.local(instant))
             .expect("the system clock reads a date between 0001 and 9999")
+    }
+
+    fn utc_offset(&self, at: LocalDateTime) -> UtcOffset {
+        self.zone.offset_of(at)
     }
 }
 
