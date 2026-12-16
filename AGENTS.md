@@ -115,9 +115,11 @@ Scratch files go in the checkout's `tmp/` (ignored), never `/tmp`.
 ## Commits
 
 Conventional Commits: `<type>(<crate without its pinax- prefix | build | nix>): <what>`, a body that says why, and
-`Epic: <id>` as a trailer when the change builds an epic. No attribution lines. `git add` named paths, never `-A`.
-Never `--no-verify`, never force-push (GitHub refuses it on `main`). Every push to `main` runs CI on Linux and macOS;
-a red run is fixed before the next epic starts.
+`Epic: <id>` as a trailer when the change builds an epic. A fix of code an earlier epic landed names that epic in a
+second trailer beside its own, `Fixes-epic: <that epic>` (`-m "Epic: <id>" --trailer "Fixes-epic: <that epic>"`): the
+loop's tally counts it as a defect against the build that landed the code. No attribution lines. `git add` named
+paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `main`). Every push to `main` runs CI on
+Linux and macOS; a red run is fixed before the next epic starts.
 
 ## Never
 

@@ -15,14 +15,26 @@ role's model and effort judged on the builds before and after the last change of
 builds ran); each epic's size measured again with today's rule; the moves, each priced by the requests it would remove (their cache
 reads and output, less the cache write of the facts added), with its arithmetic; each build's cache lifetime (the
 builder's longest wait between two requests, and its cache writes as billed against the 5-minute rate), summed over the
-last few builds; and every past proposal with its state. It reads each run's own transcripts for what a report does not keep. No reader agents read the
-reports.
+last few builds; the risk triggers the briefs keep predicting over or under their diffs (from each report's forecast,
+named once they repeat in two builds); each landed loop change judged once five builds of a size ran on it (below); and
+every past proposal with its state. It reads each run's own transcripts for what a report does not keep. No reader
+agents read the reports.
 
 One agent judges what the tally cannot: it proposes what to change, each proposal with the arithmetic that justifies
-it from the tally. Its proposals, read from its own transcript, go into the project's list,
+it from the tally, its expectations and its advice, after a script has given it the loop's facts (which file enforces
+which guarantee). Its proposals, read from its own transcript, go into the project's list,
 `docs/design/proposals.json`, each with an id and the state open; the list is committed and pushed as a change to the
 specs alone, and David accepts each one, naming the epic that builds it, or drops it with his reason
-(`loop.mjs retro decide`). An accepted proposal is built through `/pinax:feat`, as any epic is.
+(`loop.mjs retro decide`). Every proposal waits for David, whatever its advice: nothing in the loop is built or lands
+without him. An accepted proposal is built through `/pinax:feat`, as any epic is.
+
+Each landed loop change (an epic whose commits change a file of the loop) is judged by the tally once five builds of a
+size have run on the loop it brought, against that size's builds before it: dollars and minutes by their medians, a
+ratio past the health threshold a regression; and quality, each signal a mean per build (critical and high findings,
+all findings, CI runs red on the pushed head, and defects found later in its builds' landed code, which a fix names with
+its `Fixes-epic:` trailer), a rise past its own threshold a regression whatever cost and time did. Each accepted
+proposal's expectations are set against what was measured, and changes that share a window of builds are named as a
+set. The tally reverts nothing: David decides any revert.
 `node .claude/skills/pinax/loop/loop.mjs health`, which runs after each landed epic, says when a retro is due: every
 few landed epics, or at once when a measure crosses its threshold.
 
@@ -37,26 +49,28 @@ $ARGUMENTS
 
 ## Sequence
 
-1. **Tally**: `node .claude/skills/pinax/loop/loop.mjs tally --json`, its output written to `tmp/loop/tally.json`
-   (put the redirect in a script under `tmp/scratch/` if the shell asks), then read its text from
-   `node .claude/skills/pinax/loop/loop.mjs tally`.
-2. **Propose**: start one agent with the Agent tool, as `subagent_type: pinax-reader` on Opus, its description
-   `retro: proposals`, its prompt: read `<checkout>/tmp/loop/tally.json`, `<checkout>/AGENTS.md` and
-   `<checkout>/.claude/skills/pinax/README.md`; the tally's `proposals` hold every past proposal with its state: never
-   propose again one David dropped (its `reason` says why) or one he accepted; a proposal that adds or splits agents
-   prices the cache writes and re-reads it causes, from each role's dollars by kind of token; propose at most five
-   changes to the loop (a script that gives a role the facts it reads, a model, an effort, a story rule, a check), each
-   with the arithmetic from the tally that justifies it; end with one fenced JSON block,
-   `{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "..."}]}`.
-3. **Record**: `node .claude/skills/pinax/loop/loop.mjs retro record <agent id>` puts its proposals in
-   `docs/design/proposals.json`, each with its id and the state open, and marks the retro done.
-4. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
+1. **Tally**: read its text from `node .claude/skills/pinax/loop/loop.mjs tally`.
+2. **Brief**: `node .claude/skills/pinax/loop/loop.mjs retro brief` writes the proposer's brief and the tally beside it
+   (`tmp/loop/retro/`), with the facts first: each file of the loop and the guarantees it enforces (red, the gate,
+   review, ready and push, ci, the done check, the risk floor, the judge). `retro facts <path>...` gives the same for
+   any path.
+3. **Propose**: start the one agent it names with the Agent tool, as `subagent_type: pinax-reader` on Opus, its
+   description `retro: proposals`, its prompt only `Read <the brief's absolute path> and do what it says.` Each
+   proposal it ends with names its files, its expectations in the tally's units (a size, dollars or minutes, a change
+   per build) and its advice, obvious or design with a one-line reason.
+4. **Record**: `node .claude/skills/pinax/loop/loop.mjs retro record <agent id>` puts its proposals in
+   `docs/design/proposals.json`, each with its id, the state open, the script's facts for its files (never the
+   proposer's word), its expectations and its advice, and marks the retro done; it refuses a block in which a proposal
+   lacks them, and records none of it: start the proposer again. Every proposal waits for David whatever its advice.
+5. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
    through the spec path `next` names: the gate, a spec reviewer, ready, push.
-5. **Decide**: when David decides on a proposal, record it with
+6. **Decide**: when David decides on a proposal, record it with
    `node .claude/skills/pinax/loop/loop.mjs retro decide <id> --accept <epic>` or `--drop "<his reason>"`, and send
    the list out the same way.
 
 ## Report
 
-The tally's health line, each move with its arithmetic, each proposal as recorded with its id, and the commit that
-carries the list.
+The tally's health line, each move with its arithmetic, each miss it names, each landed loop change it judged (a
+regression in cost or time with both medians, or in quality with the signal before and after, the set of changes
+sharing its window of builds, each expectation against what was measured), each proposal as recorded with its id, and
+the commit that carries the list.

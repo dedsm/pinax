@@ -6,6 +6,14 @@
 // agent reads the tally; its proposals, read from its own transcript, go into the project's list (the config's
 // proposals, a spec the spec path takes), each with an id and a state, and David's decision on each is recorded there
 // (AC31). When the retro was last done is kept in the clone's shared git directory, where every worktree finds it.
+// Before the proposer proposes, a script gives it the loop's facts: each file of the loop with the guarantees it
+// enforces (retro brief, retro facts); each proposal it records carries those facts, its expectations in the tally's
+// own units and its advice, and waits for David whatever its advice. The tally judges each landed loop change once
+// five builds of a size ran on it, against that size's builds before it, on cost, time and quality (findings by
+// severity, CI runs red on the pushed head, defects found later in landed code), and its proposals' expectations; it
+// names the changes that share a window of builds as a set, and the risk triggers the briefs keep predicting over or
+// under their diffs. Nothing here reverts or changes anything: David decides (S16's AC20 to AC22, Proofhouse's M0.01u,
+// M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
 import {
@@ -13,9 +21,12 @@ import {
   byTime,
   cacheLifetime,
   config,
+  files,
   finalJson,
   git,
   landedEpic,
+  loopGlobs,
+  matches,
   measure,
   now,
   options,
@@ -104,12 +115,21 @@ export const reports = (root, cfg) => {
       size: typeof r.size === 'object' && r.size ? r.size : { declared: r.size || null },
       where: tree,
       old,
+      ran_on: r.ran_on || (copy ? null : ranOn(path.join(tree, cfg.records, name), r)) || r.loop?.commit || null,
     })
   }
   return out.sort(byTime)
 }
 
 const sizeOf = (r) => r.size?.declared || r.size?.size || null
+
+// The loop a build ran on, for a report written before the report named it: the one its brief ran (the last brief that
+// passed before its report), since every step runs as origin/main has it then; else its first step's.
+const ranOn = (dir, r) => {
+  const events = readLines(path.join(dir, 'events.jsonl')).filter((e) => e && e.loop?.commit && (!r.at || !e.at || e.at <= r.at))
+  const briefs = events.filter((e) => e.step === 'brief' && e.exit === 0)
+  return (briefs.length ? briefs[briefs.length - 1] : events[0])?.loop?.commit || null
+}
 
 // A shell command's kind: its program, past any `cd …`, variables and wrappers, with its subcommand for git and the
 // launchers, and the script (and the loop's step) for node and python. rtk wraps a command, but `rtk read <file>` is
@@ -285,7 +305,7 @@ const remeasure = (root, cfg, r) => {
 }
 
 // A size's baseline: the config's, but a provisional one is set from the size's first runs once it has enough.
-const baselineOf = (cfg, size, all) => {
+export const baselineOf = (cfg, size, all) => {
   const given = cfg.health.baseline[size] || null
   if (!given || !given.provisional) return given
   const settle = cfg.health.settle || 5
@@ -362,6 +382,230 @@ const maxId = (proposals) => Math.max(0, ...proposals.map((p) => Number(String(p
 const ABOUT =
   "The retro's proposals, each with its id and its state: open, accepted (naming its epic) or dropped (with David's reason). " +
   '`loop.mjs retro record` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.'
+
+// The loop's files, and the guarantees each enforces: a path is in the loop when its domain's globs match it, and it
+// enforces each guarantee whose files the config's retro.guarantees names it among.
+export const factsOf = (cfg, paths) =>
+  paths.map((file) => {
+    const p = String(file).replace(/^\.\//, '')
+    const guarantees = Object.entries(cfg.retro.guarantees || {})
+      .filter(([, globs]) => matches(globs, p))
+      .map(([g]) => g)
+    return { path: String(file), loop: matches(loopGlobs(cfg), p), guarantees }
+  })
+
+// The measures an expectation may name, each a median per build the tally gives, and how a change in it is written.
+const MEASURES = { dollars: (n) => `${n < 0 ? '-' : '+'}${money(Math.abs(n))}`, minutes: (n) => `${n < 0 ? '-' : '+'}${round(Math.abs(n), 1)} min` }
+const signed = (measure, n) => (n === null ? 'not yet' : MEASURES[measure](n))
+
+// The quality signals the judge sets beside cost and time, each a mean per build over the builds that know it (a report
+// written before a signal was recorded knows nothing of it), worse when it rises: the critical and high findings, all
+// findings, the pushed heads whose CI went red, and the defects later found in the build's landed code.
+const SEVERITIES = ['critical', 'high', 'medium', 'low']
+const finite = (n) => (Number.isFinite(n) ? n : null)
+const QUALITY = {
+  severe: { name: 'critical and high findings', of: (r) => (r.review?.severities ? (r.review.severities.critical || 0) + (r.review.severities.high || 0) : null) },
+  findings: { name: 'findings', of: (r) => finite(r.review?.findings) },
+  ci_red: { name: 'CI runs red on the pushed head', of: (r) => finite(r.ci?.red) },
+  defects: { name: 'defects found later', of: (r, defects) => defects.filter((d) => d.fixes === r.epic).length },
+}
+
+// Each defect a later epic or its review found in code that had already landed: a commit on the base carrying, beside
+// its own Epic:, the fix trailer naming the epic whose landed code it fixes. A fix's commits (its tests, then its code)
+// may each carry both trailers: an epic's fix of another counts once, at its first commit.
+export const defectsOf = (root, cfg) => {
+  const key = cfg.retro.judge.fixes || 'Fixes-epic'
+  const log = git(['log', `--format=%H%x00%(trailers:key=Epic,valueonly,separator=%x2C)%x00%(trailers:key=${key},valueonly,separator=%x2C)%x01`, cfg.base], { cwd: root, allow: true })
+  const out = []
+  for (const chunk of String(log || '').split('\x01')) {
+    const [sha, epic = '', fixes] = chunk.trim().split('\0')
+    if (!sha || !fixes) continue
+    const own = epic.split(',').map((e) => e.trim()).filter(Boolean)
+    for (const fixed of new Set(fixes.split(',').map((e) => e.trim()).filter(Boolean))) out.push({ commit: sha, epic: own[0] || null, fixes: fixed })
+  }
+  const seen = new Set()
+  return out.reverse().filter((d) => {
+    const k = `${d.epic}\0${d.fixes}`
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+}
+
+// Each landed loop change on the base: an epic whose commits change a file of the loop (or a commit with no epic that
+// does), landed at its last commit on the base's first-parent chain. A build ran on it when the loop its brief ran has
+// that commit (by the chain), or, when its loop is not on the chain, when it ran after the change landed. Each size with
+// builds on it is judged once `least` of them ran: the change, whole, against the last `before` builds of the size that
+// did not run on it, by the median of dollars and minutes (a ratio past the health threshold a regression) and the mean
+// of each quality signal (a rise past its own threshold a regression); and each accepted proposal naming one of its
+// epics has its expectations checked on the measure each names, those of one size and measure added. Changes whose
+// windows of builds share one are a set. Nothing here reverts anything: David decides.
+const loopChanges = (root, cfg, all, proposals, defects) => {
+  const globs = loopGlobs(cfg)
+  // Each commit's time, written as the reports write theirs (UTC, toISOString), so the two compare as text.
+  const log = git(['log', '--first-parent', '-m', '--name-only', '--format=%x00%H %ct %(trailers:key=Epic,valueonly,separator=%x2C)', cfg.base], { cwd: root, allow: true })
+  if (!log) return []
+  const chain = log
+    .split('\0')
+    .filter((chunk) => chunk.trim())
+    .map((chunk) => {
+      const [head, ...names] = chunk.split('\n').filter(Boolean)
+      const [sha, seconds, epics = ''] = head.split(' ')
+      return { sha, at: new Date(Number(seconds) * 1000).toISOString(), epic: epics.split(',')[0].trim() || null, files: names }
+    })
+    .reverse()
+  const index = new Map(chain.map((c, i) => [c.sha, i]))
+  // The changes: each epic's commits together, landed at its last; a commit with no epic, alone.
+  const byKey = new Map()
+  chain.forEach((c, j) => {
+    const key = c.epic || c.sha
+    const x = byKey.get(key) || { epic: c.epic, files: new Set(), at: j }
+    for (const f of c.files) if (matches(globs, f)) x.files.add(f)
+    x.at = j
+    byKey.set(key, x)
+  })
+  const builds = all.filter((r) => sizeOf(r) && Number.isFinite(r.usage?.dollars))
+  const known = builds.map((r) => index.get(r.ran_on)).filter((i) => i !== undefined)
+  const floor = known.length ? Math.min(...known) : -1
+  const first = builds.length ? builds[0].at : null
+  const recentFrom = all.slice(-(cfg.health.last || 20))[0]?.at || null
+  const judge = cfg.retro.judge
+  const out = []
+  for (const x of [...byKey.values()].sort((a, b) => a.at - b.at)) {
+    if (!x.files.size) continue
+    const j = x.at
+    const c = chain[j]
+    if (known.length ? j <= floor : !first || c.at < first) continue
+    const on = (r) => {
+      const i = index.get(r.ran_on)
+      return i !== undefined ? i >= j : Boolean(r.at && r.at >= c.at)
+    }
+    const epics = x.epic ? [x.epic] : []
+    const theirs = proposals.filter((p) => p.state === 'accepted' && epics.includes(p.epic))
+    const sizes = {}
+    for (const size of [...new Set(builds.map(sizeOf))].sort()) {
+      const after = builds.filter((r) => sizeOf(r) === size && on(r)).slice(0, judge.least)
+      if (!after.length) continue
+      const before = builds.filter((r) => sizeOf(r) === size && !on(r)).slice(-judge.before)
+      const side = (rs) => ({
+        builds: rs.length,
+        epics: rs.map((r) => r.epic),
+        dollars: rs.length ? round(median(rs.map((r) => r.usage.dollars))) : null,
+        minutes: rs.length ? round(median(rs.map((r) => r.usage.minutes)), 1) : null,
+      })
+      const per = (rs, of) => {
+        const xs = rs.map(of).filter(Number.isFinite)
+        return xs.length ? round(mean(xs)) : null
+      }
+      const severities = (rs) => Object.fromEntries(SEVERITIES.map((v) => [v, per(rs, (r) => (r.review?.severities ? r.review.severities[v] || 0 : null))]))
+      const a = side(after)
+      const b = side(before)
+      const judged = after.length >= judge.least && before.length > 0
+      const quality = {}
+      for (const [q, { of }] of Object.entries(QUALITY)) quality[q] = { before: per(before, (r) => of(r, defects)), after: per(after, (r) => of(r, defects)) }
+      quality.findings.by_severity = { before: severities(before), after: severities(after) }
+      const limits = judge.quality || {}
+      const worse = (q) => quality[q].before !== null && quality[q].after !== null && round(quality[q].after - quality[q].before) > (limits[q] ?? 0)
+      const regressions = judged ? [...Object.keys(MEASURES).filter((m) => b[m] > 0 && a[m] / b[m] > cfg.health.threshold), ...Object.keys(QUALITY).filter(worse)] : []
+      const expected = new Map()
+      for (const p of theirs) {
+        for (const e of p.expectations || []) {
+          if (e.size !== size || !Object.hasOwn(MEASURES, e.measure)) continue
+          const y = expected.get(e.measure) || { measure: e.measure, expected: 0, proposals: [] }
+          y.expected = round(y.expected + e.change, 2)
+          y.proposals.push(p.id)
+          expected.set(e.measure, y)
+        }
+      }
+      sizes[size] = {
+        after: a,
+        before: b,
+        quality,
+        verdict: after.length < judge.least ? 'too early' : !before.length ? 'no builds before it' : regressions.length ? 'regressed' : 'held',
+        regressions,
+        expectations: [...expected.values()].map((y) => ({ ...y, measured: judged && a[y.measure] !== null && b[y.measure] !== null ? round(a[y.measure] - b[y.measure], 2) : null })),
+      }
+    }
+    out.push({
+      commit: c.sha,
+      at: c.at,
+      epics,
+      files: [...x.files].sort(),
+      proposals: theirs.map((p) => p.id),
+      sizes,
+      recent: Object.keys(sizes).length > 0 && Object.values(sizes).some((y) => y.verdict === 'too early' || !recentFrom || y.after.epics.some((e) => (builds.find((r) => r.epic === e)?.at || '') >= recentFrom)),
+    })
+  }
+  // Changes that landed close together share builds: each names the others whose window (the builds of a size judged on
+  // it) holds a build of its own, so its verdict is read as shared by that set.
+  const windows = out.map((c) => new Set(Object.values(c.sizes).flatMap((y) => y.after.epics)))
+  out.forEach((c, i) => {
+    c.shared = out.filter((d, k) => k !== i && [...windows[k]].some((e) => windows[i].has(e))).map((d) => d.commit)
+  })
+  return out
+}
+
+// Each recent loop change as text: per size, its builds against those before it, each regression with both sides, the
+// set it shares its window with, and each expectation against what was measured.
+const changesText = (changes, shown) => {
+  const lines = []
+  const nameOf = (c) => `loop change ${c.commit.slice(0, 12)} (${c.epics.join(', ') || 'no epic'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
+  for (const c of changes.filter((x) => shown.includes(x.commit))) {
+    const name = nameOf(c)
+    const set = changes.filter((d) => d.commit === c.commit || c.shared.includes(d.commit))
+    if (c.shared.length) lines.push(`${name} shares its window of builds with ${set.filter((d) => d !== c).map(nameOf).join(', ')}: its verdict is read as shared by the set`)
+    for (const [size, x] of Object.entries(c.sizes)) {
+      const head = `${name}: ${size} ${x.after.builds} build${x.after.builds === 1 ? '' : 's'} on it, ${x.before.builds} before`
+      if (x.verdict === 'too early' || x.verdict === 'no builds before it') {
+        lines.push(`${head}: ${x.verdict}`)
+        continue
+      }
+      const both = (m) =>
+        Object.hasOwn(QUALITY, m)
+          ? `${QUALITY[m].name} ${x.quality[m].before ?? 'unknown'} a build before, ${x.quality[m].after ?? 'unknown'} after`
+          : `${m} ${m === 'dollars' ? money(x.before[m]) : `${x.before[m]} min`} before, ${m === 'dollars' ? money(x.after[m]) : `${x.after[m]} min`} after`
+      const at = c.shared.length ? `: it points at the set ${set.flatMap((d) => d.epics).join(', ')}` : ''
+      lines.push(
+        x.regressions.length
+          ? `${head}: regression in ${x.regressions.map(both).join('; ')}${at}; David decides any revert, the loop reverts nothing`
+          : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})`,
+      )
+      for (const e of x.expectations) lines.push(`  ${size} ${e.measure}: expected ${signed(e.measure, e.expected)} (${e.proposals.join(', ')}), measured ${signed(e.measure, e.measured)}`)
+    }
+  }
+  return lines
+}
+
+// The risk triggers the briefs keep predicting over or under their diffs, from each report's forecast: a trigger a
+// brief predicted that its diff did not raise (over), or one its diff raised unpredicted (under), named once it repeats
+// in the config's number of builds. Naming them changes nothing in the loop: whatever they point at is a proposal.
+const missesOf = (cfg, builds) => {
+  const repeat = cfg.retro.misses?.repeat || 2
+  const risk = new Map()
+  const note = (name, way, epic) => {
+    const m = risk.get(name) || { name, over: [], under: [] }
+    m[way].push(epic)
+    risk.set(name, m)
+  }
+  for (const r of builds) {
+    const f = r.forecast?.risk
+    if (!f?.predicted || !f?.actual) continue
+    const predicted = new Set((f.predicted.triggers || []).map((t) => t.trigger))
+    const actual = new Set((f.actual.triggers || []).map((t) => t.trigger))
+    for (const t of predicted) if (!actual.has(t)) note(t, 'over', r.epic)
+    for (const t of actual) if (!predicted.has(t)) note(t, 'under', r.epic)
+  }
+  return { repeat, risk: [...risk.values()].filter((m) => m.over.length >= repeat || m.under.length >= repeat) }
+}
+const missesText = (m) => {
+  const lines = []
+  for (const x of m.risk) {
+    for (const way of ['over', 'under']) {
+      if (x[way].length >= m.repeat) lines.push(`miss: the risk trigger "${x.name}" was predicted ${way} its diff in ${x[way].length} builds (${x[way].join(', ')})`)
+    }
+  }
+  return lines.length ? lines : ['misses: none that repeat']
+}
 
 export const tallyOf = (root, cfg) => {
   // The builds: landed epics alone, never a stopped run or a change to the specs alone.
@@ -572,6 +816,9 @@ export const tallyOf = (root, cfg) => {
 
   // Every proposal with its state, so the next retro never proposes again what David dropped or took.
   const list = listOf(root, cfg).proposals
+  const defects = defectsOf(root, cfg)
+  const changes = loopChanges(root, cfg, all, list, defects)
+  const misses = missesOf(cfg, all)
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
@@ -590,7 +837,27 @@ export const tallyOf = (root, cfg) => {
     every: cfg.retro.every,
     proposals: cfg.proposals,
   }
-  return { runs: last.length, landed, health, crossed, line, roles: ranked, shell: shellKinds, moves, cache: waits, models, trial, specs, proposals: list, states, retro }
+  return {
+    runs: last.length,
+    landed,
+    health,
+    crossed,
+    line,
+    roles: ranked,
+    shell: shellKinds,
+    moves,
+    cache: waits,
+    models,
+    trial,
+    specs,
+    misses,
+    proposals: list,
+    states,
+    changes,
+    shown: changes.filter((c) => c.recent).map((c) => c.commit),
+    defects,
+    retro,
+  }
 }
 
 export const tally = async () => {
@@ -609,7 +876,10 @@ export const tally = async () => {
       return `model of ${m.role}: ${at(m.from, m.effort.from)} -> ${at(m.to, m.effort.to)}: ${m.verdict} (${m.before.builds} before, ${m.after.builds} after)`
     }),
     ...(t.trial ? [`trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`] : []),
+    ...missesText(t.misses),
     ...t.moves.map((m) => `move: ${m.what}: ${m.arithmetic}`),
+    ...changesText(t.changes, t.shown),
+    ...(t.defects.length ? [`defects found in landed code: ${t.defects.slice(-10).map((d) => `${d.fixes} (fixed by ${d.commit.slice(0, 12)}${d.epic ? ` in ${d.epic}` : ''})`).join(', ')}`] : []),
     t.cache.last
       ? `cache lifetime over the last ${t.cache.last} build${t.cache.last === 1 ? '' : 's'}: ${t.cache.over} waited over ${t.cache.wait} s (longest ${t.cache.longest} s); builder cache writes ${money(t.cache.dollars)}, ${money(t.cache.at_5m)} at the 5-minute rate`
       : 'cache lifetime: no build measured yet',
@@ -626,6 +896,74 @@ export const health = async () => {
   return { data: { line: t.line, crossed: t.crossed, retro: t.retro }, text }
 }
 
+// What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a
+// size, a measure, a change per build) and its advice, obvious or design with a one-line reason.
+const assessmentOf = (cfg, p) => {
+  const why = []
+  if (!p || typeof p !== 'object') return ['not an object']
+  if (!Array.isArray(p.files) || !p.files.length || !p.files.every((f) => typeof f === 'string' && f.trim())) why.push('no files it would touch')
+  const sizes = Object.keys(cfg.health.baseline)
+  const units = `a size (${sizes.join(', ')}), a measure (${Object.keys(MEASURES).join(' or ')}) and a change per build as a number`
+  if (!Array.isArray(p.expectations) || !p.expectations.length) why.push(`no expectations (each ${units})`)
+  else {
+    for (const e of p.expectations) {
+      if (!e || !sizes.includes(e.size) || !Object.hasOwn(MEASURES, e.measure) || !Number.isFinite(e.change)) why.push(`an expectation not in the tally's units (${units}): ${JSON.stringify(e)}`)
+    }
+  }
+  const a = p.advice
+  if (!a || !['obvious', 'design'].includes(a.route) || !String(a.why || '').trim()) why.push('no advice: obvious or design, with a one-line reason')
+  return why
+}
+
+// The proposer's brief: the tally it reads, written beside it, the loop's files with the guarantees each enforces, and
+// what each proposal must carry. The facts come first, from this script, so the proposer judges only what it cannot.
+const proposerBrief = (root, cfg) => {
+  const dir = path.join(root, cfg.records, 'retro')
+  fs.mkdirSync(dir, { recursive: true })
+  const tallyFile = path.join(dir, 'tally.json')
+  writeJson(tallyFile, tallyOf(root, cfg))
+  const facts = factsOf(cfg, files(root, cfg)).filter((f) => f.loop)
+  const guarded = Object.keys(cfg.retro.guarantees || {}).map((g) => `- ${g}: ${facts.filter((f) => f.guarantees.includes(g)).map((f) => `\`${f.path}\``).join(', ') || 'no file of this checkout'}`)
+  const sizes = Object.keys(cfg.health.baseline)
+  const lines = [
+    "# The retro's proposals",
+    '',
+    `You propose the build loop's next changes for David. Read the tally, \`${tallyFile}\`, the rules, \`${path.join(root, 'AGENTS.md')}\`, and the loop's README, \`${path.join(root, '.claude/skills/pinax/README.md')}\`.`,
+    "The tally's `proposals` hold every past proposal with its state: never propose again one David dropped (its `reason` says why) or one he accepted.",
+    "Its `changes` judge each landed loop change against the builds before it, its quality (findings by severity, CI runs red on the pushed head, defects found later) beside its cost and time, and its proposals' expectations; a change that shares its window of builds with others is judged as that set. Its `misses` name the risk triggers the briefs keep predicting over or under their diffs. Weigh them before you expect anything again.",
+    "A proposal that adds or splits agents prices the cache writes and re-reads it causes, from each role's dollars by kind of token.",
+    'Propose at most five changes to the loop (a script that gives a role the facts it reads, a model, an effort, a story rule, a check), each with the arithmetic from the tally that justifies it.',
+    '',
+    '## The guarantees, and the files that enforce them',
+    '',
+    "Every file of the loop is design: each proposal waits for David, whatever your advice. These files enforce the loop's guarantees; any other file of the loop enforces none:",
+    '',
+    ...guarded,
+    '',
+    `For any other path, \`node ${path.join(root, cfg.home, 'loop.mjs')} retro facts <path>...\` says whether it is in the loop and which guarantee it enforces.`,
+    '',
+    '## What each proposal carries',
+    '',
+    '- `files`: the paths it would change.',
+    `- \`expectations\`: the effect it should have, in the tally's own units: each \`{"size": "M", "measure": "dollars", "change": -1.5}\`, its size one of ${sizes.join(', ')}, its measure ${Object.keys(MEASURES).join(' or ')} (the median per build), its change a number per build.`,
+    '- `advice`: `{"route": "obvious" | "design", "why": "<one line>"}`: whether it can be built as stated or needs design first, and why, weighing the guarantees it touches; advice alone, since David decides every proposal.',
+    '',
+    'End with one fenced JSON block:',
+    '',
+    '```json',
+    '{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "design", "why": "..."}}]}',
+    '```',
+  ]
+  const file = path.join(dir, 'brief.md')
+  fs.writeFileSync(file, `${lines.join('\n')}\n`)
+  return {
+    data: { path: file, tally: tallyFile, facts },
+    text: `Start one agent with the Agent tool, as subagent_type pinax-reader on opus, its description "retro: proposals", its prompt only: Read ${file} and do what it says.`,
+  }
+}
+
+const factsText = (facts) => facts.map((f) => `${f.path}: ${f.loop ? 'in the loop' : 'not in the loop'}; ${f.guarantees.length ? `enforces ${f.guarantees.join(', ')}` : 'enforces no guarantee'}`).join('\n')
+
 const record = (root, cfg, rest) => {
   const [agentId, ...more] = rest
   if (!agentId) refuse('usage: retro record <agent id> [--session <id>]')
@@ -633,6 +971,9 @@ const record = (root, cfg, rest) => {
   const agent = agentOf(root, sessionId(opts.session), agentId)
   const { data } = finalJson(agent.transcript)
   if (!data || !Array.isArray(data.proposals)) return { status: 1, text: `the proposer ${agent.id} ended with no proposals block (a fenced JSON {"proposals": [...]})` }
+  // Each proposal carries the files it would touch, its expectations and its advice, or none of the block is recorded.
+  const wrong = data.proposals.flatMap((p, i) => assessmentOf(cfg, p).map((why) => `proposal ${i + 1} (${String(p?.title || 'untitled')}): ${why}`))
+  if (wrong.length) return { status: 1, text: `the proposer ${agent.id} left proposals unassessed, so none is recorded:\n  ${wrong.join('\n  ')}` }
   const t = tallyOf(root, cfg)
   const at = now()
   const list = mergedList(root, cfg)
@@ -644,6 +985,11 @@ const record = (root, cfg, rest) => {
     title: String(p.title || ''),
     why: p.why || null,
     arithmetic: p.arithmetic || null,
+    files: p.files.map(String),
+    // The facts are the script's, found again for the files named, never what the proposer said of them.
+    facts: factsOf(cfg, p.files),
+    expectations: p.expectations.map((e) => ({ size: e.size, measure: e.measure, change: e.change })),
+    advice: { route: p.advice.route, why: String(p.advice.why).trim() },
     state: 'open',
   }))
   list.proposals.push(...added)
@@ -654,7 +1000,9 @@ const record = (root, cfg, rest) => {
   fs.appendFileSync(path.join(dir, 'retros.jsonl'), `${JSON.stringify(entry)}\n`)
   return {
     data: entry,
-    text: `${added.length} proposals (${added.map((p) => p.id).join(', ')}) wait for David in ${cfg.proposals}: commit it and send it through the spec path`,
+    text:
+      `${added.length} proposals (${added.map((p) => p.id).join(', ')}) wait for David in ${cfg.proposals}, whatever their advice: ` +
+      'nothing in the loop is built or lands without him; commit the list and send it through the spec path',
   }
 }
 
@@ -679,7 +1027,13 @@ export const retro = async (args) => {
   const [sub, ...rest] = args
   const root = top()
   const cfg = config()
+  if (sub === 'brief') return proposerBrief(root, cfg)
+  if (sub === 'facts') {
+    if (!rest.length) refuse('usage: retro facts <path>...')
+    const facts = factsOf(cfg, rest)
+    return { data: { facts }, text: factsText(facts) }
+  }
   if (sub === 'record') return record(root, cfg, rest)
   if (sub === 'decide') return decide(root, cfg, rest)
-  return refuse('usage: retro record <agent id> [--session <id>] | retro decide <id> --accept <epic> | --drop <reason>')
+  return refuse('usage: retro brief | retro facts <path>... | retro record <agent id> [--session <id>] | retro decide <id> --accept <epic> | --drop <reason>')
 }

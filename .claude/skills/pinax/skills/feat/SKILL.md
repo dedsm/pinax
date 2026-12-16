@@ -96,7 +96,9 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    `node .claude/skills/pinax/loop/loop.mjs review answer <id> --reject "<why>"`. A critical or high finding you
    reject stops the build: `next` says `stop`, and David decides; say so with the finding and your reason, and go no
    further. After the fixes, gate again (step 5); at high risk, or when a critical or high finding was fixed, `next`
-   asks for a reviewer of the fixes (`review brief fix`).
+   asks for a reviewer of the fixes (`review brief fix`). A fix of code an earlier epic had already landed, here or
+   while building, names that epic in a second trailer beside its own: add `--trailer "Fixes-epic: <that epic>"` after
+   the `-m "Epic: <id>"`; the tally counts the defect against the build that landed it.
 8. **Ready**: `node .claude/skills/pinax/loop/loop.mjs ready`: the gate's record for HEAD passed and the review is
    settled. It writes the ready record `push` looks for.
 9. **Push**: `node .claude/skills/pinax/loop/loop.mjs push`: HEAD to `origin/main`, only with its ready record, never

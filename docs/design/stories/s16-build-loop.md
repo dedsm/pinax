@@ -334,7 +334,7 @@ change) and stays whole: every part feeds the one verdict on a loop change, and 
 
 - **Size**: M
 - **Risk**: medium: it changes the loop's own scripts and skills (`.claude/**`, a medium trigger) and AGENTS.md's Commits, and no product code.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E60, E61
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

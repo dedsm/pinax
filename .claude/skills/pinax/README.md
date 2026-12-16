@@ -81,6 +81,12 @@ Everything that is Pinax's own is in `loop/config.json`:
   dated;
   `health`: the baseline per size (Proofhouse's, provisional until Pinax's own five runs of a size set it), the
   threshold and the retro's rhythm (`retro`).
+- `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop");
+  the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
+  check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
+  many builds before a change it compares, the `least` that must have run on it, the fix trailer it reads, `fixes`,
+  and each quality signal's threshold, `quality`, in findings, red runs or defects a build); and how often a risk
+  trigger must be missed before the tally names it (`misses.repeat`).
 - `cache`: the cache-lifetime measure: over how many recent builds the tally sums it (`builds`), and the wait in
   seconds a 5-minute cache would not outlive (`wait`).
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
@@ -114,6 +120,25 @@ a specs-only one. The tally prices a move that would give a role its facts from 
 remove (those whose every tool call reads facts, a file read through `rtk read` among them: their cache reads and
 output at the role's prices, less the cache write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
 cache lifetime from.
+
+Each report also sets what was predicted beside what happened (`forecast`): the brief's risk level and triggers against
+those the epic's diff raises, and whether the prediction ran over or under; the declared size beside the lines the
+gate measured; and the declared size's baseline beside what the build cost. It names the loop its brief ran on
+(`ran_on`), where the tally places the build, and the pushed heads whose CI went red (`ci.red`). The tally names a risk
+trigger predicted over or under its diff in two builds or more.
+
+## Loop changes are judged, and wait for David
+
+Loop changes are judged: each landed loop change (an epic whose commits change a file of the loop's domain) is set by
+the tally, once five builds of a size have run on the loop it brought, against that size's builds before it: dollars
+and minutes, and quality (critical and high findings, all findings, CI runs red on the pushed head, and defects later
+found in their landed code, which a fix names with its `Fixes-epic:` trailer, AGENTS.md's Commits). A cost or time past
+the health threshold, or a quality signal past its own, is a regression named with both sides; each accepted
+proposal's expectations are set against what was measured; changes that share a window of builds are named as a set.
+Before the retro's proposer proposes, `retro brief` gives it each file of the loop with the guarantees it enforces;
+each proposal it records carries its files with those facts, its expectations in the tally's units and its advice, and
+`retro record` refuses a block in which one lacks them. Every proposal, and any revert of a loop change, waits for
+David: the loop reverts nothing and builds no proposal by itself.
 
 ## Tests
 

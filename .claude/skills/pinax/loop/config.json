@@ -108,7 +108,28 @@
     "threshold": 1.25,
     "last": 20
   },
-  "retro": { "every": 5, "judge": { "before": 10, "after": 10, "least": 5 } },
+  "retro": {
+    "every": 5,
+    "domain": "the loop",
+    "misses": { "repeat": 2 },
+    "judge": {
+      "before": 10,
+      "after": 10,
+      "least": 5,
+      "fixes": "Fixes-epic",
+      "quality": { "severe": 0.2, "findings": 1, "ci_red": 0.2, "defects": 0.2 }
+    },
+    "guarantees": {
+      "red": [".claude/skills/pinax/loop/red.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
+      "the gate": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
+      "review": [".claude/skills/pinax/loop/review.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/agents/pinax-reader.md", ".claude/skills/pinax/skills/review/SKILL.md", ".claude/skills/pinax/skills/feat/SKILL.md"],
+      "ready and push": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
+      "ci": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
+      "the done check": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
+      "the risk floor": [".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
+      "the judge": [".claude/skills/pinax/loop/tally.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/loop/config.json"]
+    }
+  },
   "cache": { "builds": 5, "wait": 300, "from": "the first retro's P4: after 5 builds, the builder's cache goes to the 5-minute rate if fewer than 2 waited over 300 s" },
   "ci": { "runs": 1, "appear": 180, "timeout": 240, "poll": 15 }
 }

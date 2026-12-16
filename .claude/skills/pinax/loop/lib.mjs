@@ -588,11 +588,16 @@ export const testsOnly = (cfg, mine, storyPath = null) => {
   return mine.every((c) => c.files.every((f) => testPaths.test(f.path) || (storyPath && f.path === storyPath)))
 }
 
-// The risk now: the brief's, and the branch's diff as it is, the higher winning.
-export const riskNow = (root, cfg, said, mine) => {
+// The risk the epic's commits raise as git reports their diff, nothing predicted in it.
+export const diffRisk = (cfg, mine) => {
   const changed = mine.flatMap((c) => c.files)
   const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
-  const fromDiff = riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
+  return riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
+}
+
+// The risk now: the brief's, and the branch's diff as it is, the higher winning.
+export const riskNow = (root, cfg, said, mine) => {
+  const fromDiff = diffRisk(cfg, mine)
   const level = higher(said?.risk?.level || 'low', fromDiff.level)
   const triggers = [...fromDiff.triggers, ...(said?.risk?.triggers || []).filter((t) => !fromDiff.triggers.some((d) => d.trigger === t.trigger))]
   return { ...(said?.risk || {}), level, diff: fromDiff.level, triggers }
@@ -651,6 +656,9 @@ export const domains = (cfg, list) => {
   for (const d of cfg.domains?.declared || []) out.push({ aliases: [], refs: [], ...d })
   return out
 }
+// The loop's own files, as globs: the paths of the domain the retro's config names (S16's AC20), so the loop is mapped
+// once, in the domain map, never in a list of its own.
+export const loopGlobs = (cfg) => (cfg.domains?.declared || []).find((d) => d.name === cfg.retro?.domain)?.paths || []
 export const inNoDomain = (map, list) => list.filter((f) => !map.some((d) => matches(d.paths, f)))
 
 // The domains a Touches entry names, by its head (what comes before the first colon outside a code span or a

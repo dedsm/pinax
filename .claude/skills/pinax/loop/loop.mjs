@@ -22,6 +22,8 @@
 //                                again)
 //   report [--status <s>]        the run's report from Claude Code's records, and its one line
 //   tally | health               the loop's health over every worktree's reports; health says when the retro is due
+//   retro brief                  the proposer's brief, the tally beside it, with each loop file's guarantees first
+//   retro facts <path>...        whether each path is in the loop, and the guarantees it enforces
 //   retro record <agent>         the retro's proposals, read from its proposer's transcript, into the project's list
 //   retro decide <id> --accept <epic> | --drop <reason>   David's decision on a proposal, in that list
 //   domains [--walk] [ignored…]  each file in no domain; exits 1 when there is one

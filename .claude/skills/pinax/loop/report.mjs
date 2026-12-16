@@ -15,6 +15,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { reviewRecords, state } from './brief.mjs'
+import { baselineOf, reports } from './tally.mjs'
 import {
   allRecords,
   base,
@@ -22,10 +23,13 @@ import {
   commits,
   config,
   currentEpic,
+  diffRisk,
   estimateOf,
   git,
   head,
   isSpec,
+  LEVELS,
+  landedEpic,
   listDirs,
   loopInfo,
   now,
@@ -126,6 +130,36 @@ const firstWrite = (transcript, paths, after) => {
     }
   }
   return NaN
+}
+
+// What was predicted beside what happened (S16's AC22, Proofhouse's M0.01zt): the brief's risk level and triggers
+// against those the epic's diff raises as git reports it, and whether the prediction ran over or under it; the declared
+// size beside the lines the gate measured; and the declared size's baseline beside what the build cost.
+const forecastOf = (root, cfg, said, mine, measured, dollars) => {
+  const predicted = said.risk?.triggers || []
+  const actual = diffRisk(cfg, mine)
+  const level = said.risk?.level || 'low'
+  const gap = LEVELS.indexOf(level) - LEVELS.indexOf(actual.level)
+  const declared = said.epic?.size || null
+  const baseline = declared ? baselineOf(cfg, declared, reports(root, cfg).filter(landedEpic)) : null
+  return {
+    risk: {
+      predicted: { level, triggers: predicted.map((t) => ({ trigger: t.trigger, level: t.level })) },
+      actual: { level: actual.level, triggers: actual.triggers },
+      miss: gap > 0 ? 'over' : gap < 0 ? 'under' : null,
+    },
+    size: { declared, lines: measured ? (measured.lines ?? measured.code + measured.tests) : null },
+    cost: { declared: { size: declared, dollars: baseline?.dollars ?? null }, actual: dollars },
+  }
+}
+
+// The loop a build ran on: the one its brief ran (the last brief that passed), since every step runs as origin/main
+// has it then; the report's own loop is the one the report step ran, after the build landed, which holds the build's own
+// change. With no brief on record, the first step's loop, else none.
+const ranOnOf = (events) => {
+  const known = events.filter((e) => e.loop?.commit)
+  const briefs = known.filter((e) => e.step === 'brief' && e.exit === 0)
+  return (briefs.length ? briefs[briefs.length - 1] : known[0])?.loop?.commit || null
 }
 
 // Each event of every epic in this worktree, with its epic.
@@ -240,6 +274,7 @@ export const report = async (args) => {
   loop.summary = faults.length ? `loop: ${Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(', ')}` : 'loop: clean'
 
   const tip = head(root)
+  const mine = commits(root, base(root, cfg)).filter((c) => c.epic === epic)
   const gates = events.filter((e) => e.step === 'gate' && e.exit !== 3)
   const lastGate = gates.length ? readJson(path.join(dir, `gate-${gates[gates.length - 1].commit}.json`)) : null
   const findings = reviewRecords(root, cfg, epic).flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
@@ -284,8 +319,13 @@ export const report = async (args) => {
     // The builder's model and effort as the brief set them, and whether the build was in the effort trial.
     models: said.models ? { builder: said.models.builder } : null,
     // The risk review ran at: the brief's and the diff's, the higher.
-    risk: said.risk ? riskNow(root, cfg, said, commits(root, base(root, cfg)).filter((c) => c.epic === epic)).level : null,
+    risk: said.risk ? riskNow(root, cfg, said, mine).level : null,
+    // What the brief predicted beside what happened, and the loop the brief ran on, where the tally places the build.
+    forecast: said.epic && said.risk ? forecastOf(root, cfg, said, mine, lastGate?.size, round(dollars, 2)) : null,
+    ran_on: ranOnOf(events),
     gates: { runs: gates.length, failed: gates.filter((e) => e.exit === 1).length },
+    // The pushed heads whose CI went red, each once however often ci looked: a quality signal the tally weighs.
+    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size },
     // What each full check of the run spent, as its gate measured it: its CPU seconds and wall time, with the load.
     suite: gates.filter((e) => e.suite).map((e) => ({ commit: e.commit, ...e.suite })),
     review: {
