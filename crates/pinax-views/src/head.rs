@@ -88,7 +88,7 @@ impl StoreHead {
 /// The stamp's number, when it has one that fits.
 fn number(version: &StoreVersion) -> Option<i64> {
     match version {
-        StoreVersion::Stamped(stamp) => stamp.to_string().parse().ok(),
+        StoreVersion::Stamped(stamp) => stamp.to_i64(),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     }
 }

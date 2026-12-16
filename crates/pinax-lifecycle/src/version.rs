@@ -55,6 +55,12 @@ impl Stamp {
     pub fn of(v: i64) -> Stamp {
         Stamp { negative: v < 0, digits: v.unsigned_abs().to_string() }
     }
+
+    /// Its number, when it fits in 64 bits (every stamp a CLI writes does).
+    pub fn to_i64(&self) -> Option<i64> {
+        let magnitude: u64 = self.digits.parse().ok()?;
+        if self.negative { 0i64.checked_sub_unsigned(magnitude) } else { i64::try_from(magnitude).ok() }
+    }
 }
 
 impl Ord for Stamp {
@@ -148,6 +154,17 @@ mod tests {
     use pinax_kernel::store::{CRYPT_HEADER, MemoryStore};
 
     use super::*;
+
+    #[test]
+    fn a_stamp_is_a_number_when_it_fits_in_64_bits() {
+        let number = |t: &str| Stamp::parse(t).and_then(|s| s.to_i64());
+        assert_eq!(number("23"), Some(23));
+        assert_eq!(number("-0"), Some(0));
+        assert_eq!(number("-9223372036854775808"), Some(i64::MIN));
+        assert_eq!(number("9223372036854775807"), Some(i64::MAX));
+        assert_eq!(number("9223372036854775808"), None);
+        assert_eq!(number("1_000"), Some(1000));
+    }
 
     fn stamped(bytes: &[u8]) -> MemoryStore {
         MemoryStore::new().with(STAMP, bytes)
