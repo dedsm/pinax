@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use pinax_pages::discover;
-use pinax_pages::page::strip;
+use pinax_pages::page::{Value, strip};
 use pinax_pages::resolve::ref_target;
 use pinax_pages::schema::{Bucket, Horizon, ShapeTag, Status};
 
@@ -93,9 +93,13 @@ fn in_section(entry: &Entry, statuses: Option<&[Status]>, from: Bucket) -> bool 
     }
 }
 
-/// Whether `entry` is listed by a directory or by its parent rather than by the index.
+/// Whether `entry` is listed by a directory or by its parent rather than by the index (brain's
+/// `is_catalogued_elsewhere`): a shape tag catalogued elsewhere is an item of its `tags`. brain intersects the shapes
+/// with `set(tags)`, which for a `tags` written as text is its characters, so such a page is never catalogued
+/// elsewhere (where `has_tag`, which the directories use, finds a tag as a part of the text).
 fn catalogued_elsewhere(entry: &Entry) -> bool {
-    ShapeTag::ALL.iter().any(|tag| tag.catalogued_elsewhere() && entry.has_tag(tag.name()))
+    let Some(Value::List(tags)) = entry.page.as_ref().and_then(|p| p.get("tags")) else { return false };
+    ShapeTag::ALL.iter().any(|shape| shape.catalogued_elsewhere() && tags.iter().any(|t| t == shape.name()))
 }
 
 /// The goal `entry`'s horizon.
@@ -239,6 +243,17 @@ mod tests {
             "a page that is its own parent is listed nowhere, as brain lists it"
         );
         assert_eq!(missing, ["a", "b", "c", "d"]);
+    }
+
+    #[test]
+    fn a_shape_tag_written_as_text_keeps_a_page_in_the_index() {
+        let pages = vec![
+            entry("projects/a.md", "title: A\nstatus: active\ntags: organisation"),
+            entry("projects/b.md", "title: B\nstatus: active\ntags: [org]"),
+            entry("projects/c.md", "title: C\nstatus: active\ntags: [organisation]"),
+        ];
+        let (body, _) = render(&Catalog::of(pages, &[]));
+        assert_eq!(section(&body, "Projects (end-stated)"), ["- [[a]] — `active` — A", "- [[c]] — `active` — C"]);
     }
 
     #[test]
