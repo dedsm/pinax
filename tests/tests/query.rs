@@ -120,11 +120,12 @@ fn due_before_hides_done_and_archived_pages() {
 }
 
 #[test]
-fn due_before_takes_a_date() {
+fn due_before_compares_as_text_and_an_empty_one_filters_nothing() {
+    // brain's `due < args.due_before`: the flag is any text, compared with a due date as strings.
     let s = dated();
-    let run = q(&s, &["--due-before", "next week"]).code(2);
-    assert_eq!(run.stdout, "");
-    assert!(run.stderr.contains("--due-before"), "{}", run.stderr);
+    assert_eq!(refs(&s, &["--due-before", "2027"]), ["past", "stuck", "today", "soon", "later"]);
+    assert_eq!(refs(&s, &["--due-before", "2026-12"]), Vec::<String>::new());
+    assert_eq!(refs(&s, &["--due-before", ""]), ["arch", "past", "stuck", "today", "done", "soon", "later", "ms"]);
 }
 
 #[test]
@@ -177,9 +178,13 @@ fn a_tag_is_an_item_of_a_tags_list_or_a_part_of_tags_written_as_text() {
 #[test]
 fn a_status_kind_or_attention_outside_the_schema_is_a_usage_error() {
     let s = sorted();
-    for args in [&["--status", "doing"][..], &["--kind", "task"], &["--attention", "urgent"]] {
-        let run = q(&s, args).code(2);
-        assert_eq!(run.stdout, "", "{args:?}");
+    for (flag, value, a_name) in
+        [("--status", "doing", "blocked"), ("--kind", "task", "initiative"), ("--attention", "urgent", "tracking")]
+    {
+        let run = q(&s, &[flag, value]).code(2);
+        assert_eq!(run.stdout, "", "{flag}");
+        assert!(run.stderr.contains(flag) && run.stderr.contains(value), "{flag}: {}", run.stderr);
+        assert!(run.stderr.contains(a_name), "{flag} offers the schema's names: {}", run.stderr);
     }
 }
 
