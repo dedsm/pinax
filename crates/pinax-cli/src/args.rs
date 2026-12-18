@@ -10,7 +10,6 @@ use std::str::FromStr;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use pinax_encryption::refusal::CommandClass;
-use pinax_kernel::date::{Date, DateError};
 use pinax_pages::schema::{Attention, Kind, Status};
 
 /// A local-first second brain that coding agents keep.
@@ -156,9 +155,9 @@ pub struct QueryArgs {
     /// Due before today and not done.
     #[arg(long)]
     pub overdue: bool,
-    /// Due before DATE and not done.
-    #[arg(long, value_name = "YYYY-MM-DD", value_parser = date)]
-    pub due_before: Option<Date>,
+    /// Due before DATE and not done (compared as text, as brain compares it: `2027` is before 2027).
+    #[arg(long, value_name = "YYYY-MM-DD")]
+    pub due_before: Option<String>,
     /// Dated today through DAYS from now (a due date or an unticked dated milestone), soonest first; overdue and done
     /// are left out.
     #[arg(long, value_name = "DAYS", value_parser = days, allow_negative_numbers = true)]
@@ -183,11 +182,6 @@ where
     T::Err: fmt::Debug,
 {
     PossibleValuesParser::new(names).map(|name| name.parse().expect("a name the schema lists"))
-}
-
-/// A date, `YYYY-MM-DD`.
-fn date(text: &str) -> Result<Date, String> {
-    text.parse().map_err(|e: DateError| e.to_string())
 }
 
 /// A count of days: a whole number, 0 or more (brain's `_days_arg`: a negative one is a usage error, never an empty

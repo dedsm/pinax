@@ -39,7 +39,7 @@ pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
 /// The filter `args` give, and the store's pages with frontmatter, each with its body's milestones. The page `--under`
 /// names is resolved before any page is read, as brain does.
 fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), Refusal> {
-    // brain tests the text flags for truth: an empty one filters nothing.
+    // brain tests the text flags for truth: an empty one filters nothing (`--due-before` and `--tag` below too).
     let under = args.under.as_deref().filter(|u| !u.is_empty()).map(|named| cx.page(named)).transpose()?;
     let catalog =
         Catalog::read(&cx.universe.files(), cx.files).map_err(|Unreadable { path, error }| unreadable(&path, error))?;
@@ -68,7 +68,7 @@ fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), R
         tag: args.tag.clone().filter(|t| !t.is_empty()),
         attention: args.attention,
         overdue: args.overdue,
-        due_before: args.due_before,
+        due_before: args.due_before.clone().filter(|d| !d.is_empty()),
         due_within: args.due_within,
         unverified: args.unverified,
         under,

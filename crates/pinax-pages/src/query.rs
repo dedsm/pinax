@@ -39,8 +39,9 @@ pub struct Filter {
     pub attention: Option<Attention>,
     /// `due` is a date before today, and the page is not finished.
     pub overdue: bool,
-    /// `due` is a date before this one, and the page is not finished.
-    pub due_before: Option<Date>,
+    /// `due` is a date that sorts before this text (brain's `due < args.due_before`, a comparison of strings), and
+    /// the page is not finished.
+    pub due_before: Option<String>,
     /// A due date or an unticked dated milestone from today through this many days on, and the page not finished.
     pub due_within: Option<u64>,
     /// Live work not verified within this many days.
@@ -108,13 +109,15 @@ impl Filter {
     fn pass(&self, listed: &Listed, today: Date) -> Option<Option<Date>> {
         let page = &listed.page;
         let is = |key: &str, name: Option<&str>| name.is_none_or(|n| page.text(key) == Some(n));
-        let due_before = |limit: Date| date(page, "due").is_some_and(|d| d < limit) && !is_finished(page);
+        // A due date written as one reads the same as its text, so a comparison of the texts is one of the dates.
+        let due_before =
+            |limit: &str| date(page, "due").is_some_and(|d| d.to_string().as_str() < limit) && !is_finished(page);
         let passes = self.under.as_ref().is_none_or(|under| under.contains(&listed.path))
             && is("status", self.status.map(Status::name))
             && is("kind", self.kind.map(Kind::name))
             && self.tag.as_deref().is_none_or(|tag| has_tag(page, tag))
-            && (!self.overdue || due_before(today))
-            && self.due_before.is_none_or(due_before)
+            && (!self.overdue || due_before(&today.to_string()))
+            && self.due_before.as_deref().is_none_or(due_before)
             && is("attention", self.attention.map(Attention::name));
         if !passes {
             return None;
