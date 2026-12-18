@@ -1,7 +1,7 @@
 //! `pinax links [--to P] [--strict] [--json]` (brain.py's `cmd_links`): the link lint, or a page's backlinks as text
 //! or as pinax.links/1. The lint and the backlinks are the Links context's, the page's resolution the Pages
-//! context's (`Context::page`), the view and its renderings the Views context's; here the store's state is read for the document's
-//! head, and the outcome is printed with its exit status.
+//! context's (`Context::page`), the view and its renderings the Views context's; here the store's state is read for
+//! the document's head, and the outcome is printed with its exit status.
 
 use std::io::{self, Write};
 
