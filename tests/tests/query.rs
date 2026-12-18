@@ -140,7 +140,7 @@ fn overdue_is_due_before_today_and_not_finished() {
 fn sorted() -> Sandbox {
     let s = store();
     s.write("goals/g.md", &fm("G", "goal", "active", &[], ""));
-    s.write("projects/a.md", &fm("A", "project", "active", &["x", "y"], "attention: focus\n"));
+    s.write("projects/a.md", &fm("A", "project", "active", &["x", "z"], "attention: focus\n"));
     s.write("projects/b.md", &project("B", "blocked", "tags: x-ray\n"));
     s.write("resources/r.md", &fm("R", "resource", "active", &[], "attention: tracking\n"));
     s.write("areas/n.md", "# No frontmatter\n");
@@ -162,7 +162,7 @@ fn status_kind_tag_and_attention_each_filter_and_they_combine() {
     assert_eq!(refs(&s, &["--kind", "project"]), ["a", "b"]);
     assert_eq!(refs(&s, &["--attention", "focus"]), ["a"]);
     assert_eq!(refs(&s, &["--attention", "tracking"]), ["r"]);
-    assert_eq!(refs(&s, &["--tag", "y"]), ["a"]);
+    assert_eq!(refs(&s, &["--tag", "z"]), ["a"]);
     assert_eq!(refs(&s, &["--status", "active", "--kind", "project"]), ["a"]);
 }
 
