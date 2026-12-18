@@ -789,6 +789,335 @@
         "why": "It touches red's guarantee: a lock change that moved a shared dependency's version would change the product code red runs against, so 'adds only' must be parsed and proven."
       },
       "state": "open"
+    },
+    {
+      "id": "P27",
+      "retro": "2026-12-18T23:18:55.557Z",
+      "kind": "reviewer",
+      "title": "A fix that changes the declaration, its check or a decision record calls the architecture reviewer again on the fixes; a review first due after the fixes never stands in for the reviewer of the fixes; and a critical or high finding fixed in any record, the tests reviewer's included, calls the reviewer of the fixes",
+      "why": "AGENTS.md rule 1 asks a second reviewer for every map change, but next counts the architecture review as done once any exists, and brief.mjs:580-583 asks for the reviewer of the fixes only when the latest record is not at HEAD and only for a severe finding in that latest record. In E10 the security review, due only after the fixes, ran at HEAD 80e056a and stood in for it. The tests reviewer's fixed high R1 sat in an earlier record. D-008's declaration change (fix 1f4ed53) was read by no architecture reviewer; the parent ran one by hand.",
+      "arithmetic": "The architecture reviewer ran in 5 builds (E54, E41, E08, E09, E10). In 4 of them the declaration changed after its review (git diff from the review head to the pushed head): E54 architecture.toml, D-005 and tools/archcheck/src/declaration.rs; E41 architecture.toml and D-006; E09 architecture.toml; E10 architecture.toml and D-008. E54 (medium) and E10 (high) had no reviewer after; E41 and E09 had a Sonnet reviewer of the fixes ($0.20, $0.09). Cost of the added agent, from reviewer:architecture by kind over 5 runs ($5.52): cache writes $0.44, cache reads $0.39, output $0.28, so $1.10 a run (E10's whole-diff run: $0.76, 11 requests). 4 re-runs over 18 builds = $4.40: $0.24 a build, $0.31 an M build (all four were M). The reviewer of the fixes where a late review stood in: $0.44 over 3 runs = $0.15, 1 build in 18.",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0.3
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes when the review guarantee is met (brief.mjs state) and adds decision records to the architecture row, and it needs a choice of what the second review reads: the fixes' range or the whole change."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P28",
+      "retro": "2026-12-18T23:18:55.557Z",
+      "kind": "measure",
+      "title": "The report takes the builder's model and effort from its transcript, request by request, and the judge counts a build toward health, the size baselines, the change verdicts and the models move only when every builder request ran the configured model; any other build is listed apart with its split",
+      "why": "report.models copies the brief, so E53 (all Sonnet) and E11 (started on Sonnet) are filed as Opus, and E43 (all high) and E11 (mostly medium) carry the wrong effort. The tally then treats an accident of a global default as a deliberate model change and puts a Sonnet build among those that will set Pinax's S baseline. P20 covers the effort trial; this covers the model and everything else the judge counts.",
+      "arithmetic": "Builder requests by transcript: E53 42 of 42 claude-sonnet-5-5 at medium; E11 5 Sonnet at medium, 55 Opus at medium, 22 Opus at high of 82; E43 83 of 83 Opus at high. Reports say opus/medium/trial, opus/high and opus/medium/trial. S health: 3 runs, median $4.66 (-49% against $9.20); without E53, 2 runs, $7.84 (-15%), with minutes 25.1 -> 29.6. E53 is one of the five S builds that set Pinax's own S baseline. The last change's M window (E08-E11): median $26.29, $32.09 without E11. tally.models reads 'builder from claude-sonnet-5-5 to claude-opus-5-5, before 2 builds (E53, E11), after 1, too early'. Trial: 4.0 findings a build over 4; 3.0 over 3 without E53's 7 lows. No running cost: report.mjs already prices each request by its own model.",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 3.2
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes what the judge counts. It needs a threshold (every request on the configured model puts E11 out; 90% keeps it in) and a choice of whether effort also excludes, which would empty S and XS since E60, E61 and E43 all ran at high; best decided together with P20."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P29",
+      "retro": "2026-12-18T23:18:55.557Z",
+      "kind": "script",
+      "title": "The general reviewer's block carries its re-rating flat (size, size_reason, risk, risk_reason beside findings, the nested form still read), and review record names a block that does not parse apart from a missing one, with the parser's message",
+      "why": "Reviewers' blocks failed to record 3 times in S5. Twice it was the general reviewer's nested 'rerating' with risk and risk_reason closed outside it (E09; E11, which the loop reported as 'no findings block' though a block was there). Once the docs reviewer left its block out (E09). Every re-ask costs a reviewer turn and builder requests at full context, and the report still says 'loop: clean'.",
+      "arithmetic": "S5: 17 reviews, 3 not recorded at first (18%). General reviews since re-ratings began (E08-E43): 6, 2 of them failing on the nested object. Per re-ask: E09's general reviewer had 2 more requests at 154-158K cache read ($0.16), 3.0K output ($0.075) and 5.7K written ($0.04) = $0.28; E11's had 2 at 86.8K ($0.09), 2.5K output ($0.06) and 1.4K written ($0.01) = $0.16; the builder's re-ask and second record are about 2 requests at about 200K x $0.5/M = $0.20. About $0.4 a failure, $1.3 over S5's 5 builds, $0.26 a build, all in M builds (E09 twice, E11).",
+      "files": [
+        ".claude/skills/pinax/loop/review.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/review.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.25
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "A narrow change to the block's shape and to record's message. The refusal without a re-rating stays, so the review guarantee is unchanged."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P30",
+      "retro": "2026-12-18T23:18:55.557Z",
+      "kind": "story rule",
+      "title": "A structural epic: a story may declare an epic that changes no behaviour (findings that change no output); it has no red, changes no test path since its base, and its done check is the full check (archcheck and every test as the base has them), while the general reviewer judges that nothing published changed",
+      "why": "Findings that change no output cannot go red, and Slicing forbids riding them on an unrelated feature, so they have no path through the loop: three from E10's review stay open with no epic. The loop already has a no-red path for an epic that reshapes the tests alone (lib.mjs testsOnly). This is its mirror: code alone, the tests fixed.",
+      "arithmetic": "The spec change after E10 (spec-9e5bc5e2d2c7: $5.04, 18.3 min, 3 full checks, two spec reviews) drew 9 findings, 6 of them about placing E10's no-behaviour fixes as riders on E11 and then E16 (R1 high; R2, R3 and R6 medium; R5 and R7 low), and 3 items remain open. A structural XS or S epic should cost about what E61 and E60 did ($4.23 and $4.66, 2 agents), and it moves no product build's cost.",
+      "files": [
+        "docs/design/stories/index.md",
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": "docs/design/stories/index.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It makes an exception to the red guarantee and the done check, and it needs a rule for what proves 'no behaviour change' (test paths untouched since base, the full check, perhaps no published path touched)."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P31",
+      "retro": "2026-12-18T23:18:55.557Z",
+      "kind": "story rule",
+      "title": "Naming a file in a context's published part is rule 7's bookkeeping, not a map change: AGENTS.md rule 1 and D-005 say so, a finding that asks for it is fixed in its epic, and the general reviewer's brief lists each changed file of a context with published parts that no part names",
+      "why": "Builders reject findings to name published output files because AGENTS.md rule 1 reads as if any edit to architecture.toml is a map change needing a decision record. Meanwhile the declaration drifts, and the brief's rule-7 glossary gap (P3) cannot see an unnamed file. When an architecture reviewer was present (E09), the builder named the files in the epic with no record, so the line is unclear rather than held.",
+      "arithmetic": "Rejected on rule 1 in 6 product builds: E08 R5 (cmd/links.rs output), E53 R4 (stamp.rs output) and E08 R2 (PINAX_SCHEMAS in uses, arguably a real map change), plus E10's py.rs left open. Today crates/pinax-pages/src/py.rs (the Python repr behind published messages, changed by E41, E09 and E10) is in no published part, so no glossary gap can fire for an epic that changes it; stamp.rs is reached only by lifecycle's files glob and cmd/links.rs only by cli's commands glob. No dollars measured. Naming a file calls the architecture reviewer ($1.10 a run), which builders may be avoiding; the listed facts are derived from declaration.json, which the brief already reads.",
+      "files": [
+        "AGENTS.md",
+        "docs/design/decisions/d-005-published-parts-in-the-declaration.md",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": "AGENTS.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-005-published-parts-in-the-declaration.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It draws the line between the map and the published language in AGENTS.md rule 1, which only David moves. The brief's fact is obvious once the line is drawn."
+      },
+      "state": "open"
     }
   ]
 }
