@@ -5,7 +5,7 @@
 //! (surrounding whitespace dropped), `unknown (locked)` when the stamp is still git-crypt's ciphertext (it starts with
 //! `\0GITCRYPT\0`: a locked checkout), and `unstamped` otherwise: no stamp, a stamp that is not a number or not text,
 //! or no store at all. It exits 0 only when the store's version is the CLI's, and 1 otherwise. It reads the store
-//! and writes nothing (`--stamp`, the writer, is E10's).
+//! and writes nothing (`--stamp`, the writer, is E53's: tests/tests/version_stamp.rs).
 
 use pinax_spec::{Run, Sandbox};
 

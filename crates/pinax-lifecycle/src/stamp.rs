@@ -59,8 +59,10 @@ pub fn note(store: &StoreVersion) -> Option<StampNote> {
     }
 }
 
-/// What `version --stamp` prints once the stamp is written.
-pub const STAMPED: &str = "stamped .pinax-version = v23";
+/// What `version --stamp` prints once the stamp is written: `stamped .pinax-version = v23`.
+pub fn stamped_line() -> String {
+    format!("stamped {STAMP} = v{CLI_VERSION}")
+}
 
 /// Writes the stamp: the CLI's format, a whole number and a newline.
 pub fn write(writer: &dyn StoreWriter) -> Result<(), WriteError> {
@@ -86,10 +88,5 @@ mod tests {
             said(StoreVersion::Unstamped).as_deref(),
             Some("store is unstamped, CLI expects v23 — run `pinax sync`")
         );
-    }
-
-    #[test]
-    fn the_stamped_line_names_the_clis_version() {
-        assert_eq!(STAMPED, format!("stamped {STAMP} = v{CLI_VERSION}", STAMP = ".pinax-version"));
     }
 }

@@ -16,7 +16,7 @@ use crate::args::VersionArgs;
 pub fn run(args: &VersionArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     if args.stamp {
         return match stamp::write(cx.writer) {
-            Ok(()) => writeln!(out, "{}", stamp::STAMPED).map(|()| 0),
+            Ok(()) => writeln!(out, "{}", stamp::stamped_line()).map(|()| 0),
             Err(why) => writeln!(err, "pinax: {STAMP}: cannot be written ({why})").map(|()| 1),
         };
     }
