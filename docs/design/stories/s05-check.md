@@ -120,7 +120,7 @@ Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (li
 
 - **Size**: S
 - **Risk**: low: a note that never changes check's verdict, and a new verb that writes the one stamp file; the errors that read the stamp come with E16.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/version_stamp.rs && scripts/dev check`
@@ -132,6 +132,7 @@ Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (li
     - `crates/pinax-cli/src/cmd/version.rs`
     - `crates/pinax-cli/src/cmd/check.rs` — the version note in check
     - `tests/tests/version_stamp.rs`
+    - `docs/design/architecture/glossary.md` — `version --stamp` and check's version note
 
 ### E11: Links II: reindex [--check]
 

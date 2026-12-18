@@ -69,7 +69,7 @@ impl Context<'_> {
 pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     match command {
         Command::Today => today::run(cx.clock, out).map(|()| 0),
-        Command::Version => version::run(cx.files, out),
+        Command::Version(args) => version::run(args, cx, out, err),
         Command::Config(args) => config::run(args, cx, out, err),
         Command::Encrypt(args) => encrypt::run(args, &cx.crypt_state(), out),
         Command::Normalize(args) => normalize::run(args, cx, out, err),

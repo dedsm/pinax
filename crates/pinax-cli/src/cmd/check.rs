@@ -11,7 +11,8 @@ use pinax_gate::verdict::Verdict;
 use pinax_gate::worktree::{Target, Worktree, check, stopped};
 use pinax_kernel::finding::FindingSource;
 use pinax_kernel::relpath::RelPath;
-use pinax_lifecycle::version::VersionReport;
+use pinax_lifecycle::stamp;
+use pinax_lifecycle::version::{VersionReport, store_version};
 use pinax_pages::fields;
 
 use super::Context;
@@ -22,7 +23,7 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Resul
     // G1 before anything else of the store is read: a locked or plain store's files are never looked at.
     let state = cx.crypt_state();
     if let Some(stopped) = stopped(&state) {
-        return report(&stopped, args.strict, err);
+        return report(&stopped, None, args.strict, err);
     }
     let builtin: Vec<&str> = fields::names().collect();
     let loaded = resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin));
@@ -43,16 +44,22 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Resul
     };
     let named: Vec<RelPath> = args.paths.iter().filter_map(|p| cx.in_store(p)).collect();
     let target = if args.paths.is_empty() { Target::Store } else { Target::Paths(&named) };
-    report(&check(&tree, target), args.strict, err)
+    // Version drift is a note, never a finding: the verdict and its exit status are the Gate's alone.
+    let note = stamp::note(&store_version(cx.files));
+    report(&check(&tree, target), note, args.strict, err)
 }
 
-/// The verdict on `err`: each warning, each error, then their count when the check fails.
-fn report(verdict: &Verdict, strict: bool, err: &mut dyn Write) -> io::Result<u8> {
+/// The verdict on `err`: each warning, each error, the stamp's note when there is one, then their count when the
+/// check fails.
+fn report(verdict: &Verdict, note: Option<stamp::StampNote>, strict: bool, err: &mut dyn Write) -> io::Result<u8> {
     for warning in verdict.warnings() {
         writeln!(err, "warning: {warning}")?;
     }
     for error in verdict.errors() {
         writeln!(err, "error: {error}")?;
+    }
+    if let Some(note) = note {
+        writeln!(err, "note: {note}")?;
     }
     let failures = verdict.failures(strict);
     if failures > 0 {

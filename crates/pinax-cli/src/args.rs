@@ -27,8 +27,9 @@ pub struct Cli {
 pub enum Command {
     /// Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store.
     Today,
-    /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal.
-    Version,
+    /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal; with --stamp,
+    /// writes the stamp.
+    Version(VersionArgs),
     /// The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from.
     Config(ConfigArgs),
     /// The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy.
@@ -50,7 +51,9 @@ impl Command {
     pub fn class(&self) -> CommandClass {
         match self {
             // check judges the store's state itself (G1), as brain's guard leaves it to.
-            Command::Today | Command::Version | Command::Encrypt(_) | Command::Check(_) => CommandClass::Other,
+            Command::Today | Command::Encrypt(_) | Command::Check(_) => CommandClass::Other,
+            Command::Version(args) if args.stamp => CommandClass::Writer,
+            Command::Version(_) => CommandClass::Other,
             Command::Config(args) if args.defaults => CommandClass::Other,
             Command::Config(_) => CommandClass::PageReader,
             Command::Normalize(_) => CommandClass::Writer,
@@ -58,6 +61,14 @@ impl Command {
             Command::Links(_) => CommandClass::PageReader,
         }
     }
+}
+
+/// `version`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct VersionArgs {
+    /// Write the stamp: .pinax-version, at the format this CLI writes.
+    #[arg(long)]
+    pub stamp: bool,
 }
 
 /// `encrypt`'s flags: `--status`, its one mode so far, is required.
@@ -160,6 +171,7 @@ mod tests {
         assert_eq!(class(&["pinax", "encrypt", "--status"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "today"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "version"]), Some(CommandClass::Other));
+        assert_eq!(class(&["pinax", "version", "--stamp"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "normalize"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "normalize", "a.md", "b.md"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "links"]), Some(CommandClass::PageReader));
