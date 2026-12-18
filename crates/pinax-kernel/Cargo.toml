@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The calendar (D-003): a date's validity and its arithmetic, on jiff's civil dates (no clock, no time zone).
+jiff.workspace = true
 similar.workspace = true
 
 [lints]

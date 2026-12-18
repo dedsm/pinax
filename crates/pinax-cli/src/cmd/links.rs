@@ -1,19 +1,16 @@
 //! `pinax links [--to P] [--strict] [--json]` (brain.py's `cmd_links`): the link lint, or a page's backlinks as text
 //! or as pinax.links/1. The lint and the backlinks are the Links context's, the page's resolution the Pages
-//! context's, the view and its renderings the Views context's; here the store's state is read for the document's
+//! context's (`Context::page`), the view and its renderings the Views context's; here the store's state is read for the document's
 //! head, and the outcome is printed with its exit status.
 
 use std::io::{self, Write};
-use std::path::Path;
 
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_fs::store::{has_store, store_key};
 use pinax_kernel::refusal::Refusal;
-use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::version::store_version;
 use pinax_links::lint::{LinkProblem, StillCiphertext, backlinks, lint};
 use pinax_pages::frontmatter::parse;
-use pinax_pages::resolve::resolve;
 use pinax_views::head::{Made, Store, StoreHead};
 use pinax_views::links::Backlinks;
 use serde::Serialize;
@@ -76,23 +73,9 @@ fn lint_store(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut
     Ok(u8::from(failed))
 }
 
-/// The page `named` names: a name, from the store's root or absolute, is read as a path of the store once its links
-/// are followed (`store_key`), and is none when that leaves the store.
-fn resolved(named: &str, cx: &Context<'_>) -> Result<RelPath, Refusal> {
-    let root = store_key(cx.store);
-    let in_store = |text: &str| {
-        store_key(&cx.store.join(text))
-            .strip_prefix(&root)
-            .ok()
-            .and_then(Path::to_str)
-            .and_then(|rel| RelPath::new(rel).ok())
-    };
-    resolve(named, &in_store, cx.universe, cx.files)
-}
-
 /// The backlinks of the page `named` names.
 fn view(named: &str, cx: &Context<'_>) -> Result<Backlinks, Refusal> {
-    let to = resolved(named, cx)?;
+    let to = cx.page(named)?;
     let page = cx.files.read_text(&to).ok().and_then(|text| parse(&text));
     Ok(Backlinks::new(&to, page.as_ref(), &backlinks(&to, &cx.universe.files(), cx.files)))
 }

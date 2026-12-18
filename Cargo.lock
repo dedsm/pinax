@@ -873,6 +873,7 @@ dependencies = [
 name = "pinax-kernel"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "similar",
 ]
 
@@ -900,6 +901,7 @@ dependencies = [
  "pinax-kernel",
  "proptest",
  "regex",
+ "serde",
  "sha2",
  "strum 0.27.2",
 ]

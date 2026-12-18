@@ -8,6 +8,7 @@ mod encrypt;
 mod json;
 mod links;
 mod normalize;
+mod q;
 mod reindex;
 mod today;
 mod version;
@@ -26,6 +27,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter};
 use pinax_pages::ports::PageUniverse;
+use pinax_pages::resolve::resolve;
 
 use crate::args::Command;
 
@@ -62,6 +64,20 @@ impl Context<'_> {
             .and_then(|rel| RelPath::new(rel).ok())
     }
 
+    /// The page `named` names (a slug, or a path from the store's root or absolute): a path is read as a path of the
+    /// store once its links are followed (`store_key`), and is none when that leaves the store.
+    pub fn page(&self, named: &str) -> Result<RelPath, Refusal> {
+        let root = store_key(self.store);
+        let in_store = |text: &str| {
+            store_key(&self.store.join(text))
+                .strip_prefix(&root)
+                .ok()
+                .and_then(Path::to_str)
+                .and_then(|rel| RelPath::new(rel).ok())
+        };
+        resolve(named, &in_store, self.universe, self.files)
+    }
+
     /// The store's crypt state. The hooks check joins it with the hooks (E21): until then it passes.
     pub fn crypt_state(&self) -> CryptState {
         crypt_state(self.store, self.repo, self.revisions, self.files)
@@ -87,5 +103,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Links(args) => links::run(args, cx, out, err),
         Command::Check(args) => check::run(args, cx, err),
         Command::Reindex(args) => reindex::run(args, cx, out, err),
+        Command::Q(args) => q::run(args, cx, out, err),
     }
 }

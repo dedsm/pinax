@@ -123,3 +123,35 @@ fn a_clocks_today_is_the_date_of_its_now() {
         assert_eq!(clock.now(), local(now));
     }
 }
+
+#[test]
+fn days_are_added_across_months_years_and_leap_days() {
+    for (start, days, want) in [
+        ("2026-12-09", 0, "2026-12-09"),
+        ("2026-12-09", 3, "2026-12-12"),
+        ("2026-12-09", 23, "2027-01-01"),
+        ("2028-02-28", 1, "2028-02-29"),
+        ("2027-02-28", 1, "2027-03-01"),
+        ("2026-03-01", -1, "2026-02-28"),
+        ("9999-12-30", 1, "9999-12-31"),
+    ] {
+        assert_eq!(ymd(start).add_days(days), Some(ymd(want)), "{start} + {days}");
+    }
+}
+
+#[test]
+fn a_sum_past_either_end_of_the_calendar_is_none() {
+    assert_eq!(ymd("9999-12-31").add_days(1), None);
+    assert_eq!(ymd("0001-01-01").add_days(-1), None);
+    assert_eq!(ymd("2026-01-01").add_days(i64::MAX), None);
+    assert_eq!(Date::MAX, ymd("9999-12-31"));
+}
+
+#[test]
+fn the_days_since_a_date_are_negative_before_it() {
+    assert_eq!(ymd("2026-12-09").days_since(ymd("2026-12-02")), 7);
+    assert_eq!(ymd("2026-12-09").days_since(ymd("2026-12-09")), 0);
+    assert_eq!(ymd("2026-12-09").days_since(ymd("2026-12-10")), -1);
+    assert_eq!(ymd("2027-03-01").days_since(ymd("2026-03-01")), 365);
+    assert_eq!(ymd("9999-12-31").days_since(ymd("0001-01-01")), 3_652_058);
+}

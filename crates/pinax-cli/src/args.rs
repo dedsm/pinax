@@ -4,8 +4,14 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use std::fmt;
+use std::str::FromStr;
+
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use pinax_encryption::refusal::CommandClass;
+use pinax_kernel::date::{Date, DateError};
+use pinax_pages::schema::{Attention, Kind, Status};
 
 /// A local-first second brain that coding agents keep.
 #[derive(Debug, Parser)]
@@ -46,6 +52,9 @@ pub enum Command {
     /// Rebuild index.md's generated region from the pages' frontmatter, and the "Where they appear" column of
     /// mocs/people.md and mocs/orgs.md; with --check, say what is stale instead.
     Reindex(ReindexArgs),
+    /// Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then
+    /// due), as text rows or --json.
+    Q(QueryArgs),
 }
 
 impl Command {
@@ -64,6 +73,7 @@ impl Command {
             Command::Links(_) => CommandClass::PageReader,
             Command::Reindex(args) if args.check => CommandClass::PageReader,
             Command::Reindex(_) => CommandClass::Writer,
+            Command::Q(_) => CommandClass::PageReader,
         }
     }
 }
@@ -133,6 +143,60 @@ pub struct ReindexArgs {
     pub check: bool,
 }
 
+/// `q`'s filters, each given one narrowing what it lists (`--stale` arrives with the activity clock).
+#[derive(Debug, clap::Args)]
+pub struct QueryArgs {
+    #[arg(long, value_parser = one_of::<Status>(Status::NAMES))]
+    pub status: Option<Status>,
+    #[arg(long, value_parser = one_of::<Kind>(Kind::NAMES))]
+    pub kind: Option<Kind>,
+    /// An item of `tags` (a part of `tags` written as text).
+    #[arg(long)]
+    pub tag: Option<String>,
+    /// Due before today and not done.
+    #[arg(long)]
+    pub overdue: bool,
+    /// Due before DATE and not done.
+    #[arg(long, value_name = "YYYY-MM-DD", value_parser = date)]
+    pub due_before: Option<Date>,
+    /// Dated today through DAYS from now (a due date or an unticked dated milestone), soonest first; overdue and done
+    /// are left out.
+    #[arg(long, value_name = "DAYS", value_parser = days, allow_negative_numbers = true)]
+    pub due_within: Option<u64>,
+    #[arg(long, value_parser = one_of::<Attention>(Attention::NAMES))]
+    pub attention: Option<Attention>,
+    /// Live work not verified within DAYS (default: ever).
+    #[arg(long, value_name = "DAYS", num_args = 0..=1, default_missing_value = "0", allow_negative_numbers = true)]
+    pub unverified: Option<i64>,
+    /// Only pages whose parent chain reaches PAGE (an area's goals, their projects, and those projects' children).
+    #[arg(long, value_name = "PAGE")]
+    pub under: Option<String>,
+    /// The rows as JSON, brain's page JSON each.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// A value of one of the page schema's lists, by its name: clap offers the names as the choices.
+fn one_of<T>(names: &'static [&'static str]) -> impl TypedValueParser<Value = T>
+where
+    T: FromStr + Clone + Send + Sync + 'static,
+    T::Err: fmt::Debug,
+{
+    PossibleValuesParser::new(names).map(|name| name.parse().expect("a name the schema lists"))
+}
+
+/// A date, `YYYY-MM-DD`.
+fn date(text: &str) -> Result<Date, String> {
+    text.parse().map_err(|e: DateError| e.to_string())
+}
+
+/// A count of days: a whole number, 0 or more (brain's `_days_arg`: a negative one is a usage error, never an empty
+/// answer).
+fn days(text: &str) -> Result<u64, String> {
+    let n: i64 = text.parse().map_err(|_| format!("expected a whole number of days, got '{text}'"))?;
+    u64::try_from(n).map_err(|_| format!("must be 0 or more, got {n}"))
+}
+
 /// `config`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct ConfigArgs {
@@ -176,6 +240,20 @@ mod tests {
     }
 
     #[test]
+    fn unverified_takes_an_optional_count_of_days() {
+        let unverified = |argv: &[&str]| match Cli::try_parse_from(argv).map(|c| c.command) {
+            Ok(Command::Q(args)) => Ok(args.unverified),
+            Ok(other) => panic!("not q: {other:?}"),
+            Err(e) => Err(e.kind()),
+        };
+        assert_eq!(unverified(&["pinax", "q"]), Ok(None));
+        assert_eq!(unverified(&["pinax", "q", "--unverified"]), Ok(Some(0)));
+        assert_eq!(unverified(&["pinax", "q", "--unverified", "--json"]), Ok(Some(0)));
+        assert_eq!(unverified(&["pinax", "q", "--unverified", "7"]), Ok(Some(7)));
+        assert_eq!(unverified(&["pinax", "q", "--unverified", "-1"]), Ok(Some(-1)));
+    }
+
+    #[test]
     fn each_verb_states_its_class() {
         let class = |argv: &[&str]| Cli::try_parse_from(argv).map(|c| c.command.class()).ok();
         assert_eq!(class(&["pinax", "config"]), Some(CommandClass::PageReader));
@@ -196,6 +274,8 @@ mod tests {
         assert_eq!(class(&["pinax", "check", "--strict", "projects/p.md"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "reindex"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "reindex", "--check"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "q"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "q", "--under", "p", "--json"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

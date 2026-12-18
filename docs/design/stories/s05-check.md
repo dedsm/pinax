@@ -176,7 +176,7 @@ Brain tests to cover: q cases of test_fast_horizon, test_fast_dates, test_fast_s
 
 - **Size**: S
 - **Risk**: low: a new read-only command; the date arithmetic it adds keeps the date grammar and PINAX_NOW handling E01's tests pin.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E11
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/query.rs && scripts/dev check`
@@ -191,3 +191,4 @@ Brain tests to cover: q cases of test_fast_horizon, test_fast_dates, test_fast_s
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/q.rs`
     - `tests/tests/query.rs`
+    - `docs/design/architecture/glossary.md` — `pinax q`: its filters, its order, its text rows and its page JSON

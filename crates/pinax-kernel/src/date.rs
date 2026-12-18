@@ -1,21 +1,20 @@
 //! Calendar dates and local date-times.
 //!
 //! A date is brain's `YYYY-MM-DD` (its `DATE_RE` and `date.fromisoformat`): a day of the proleptic Gregorian
-//! calendar from 0001-01-01 to 9999-12-31. A local date-time is brain's naive local `datetime`, to the second: the
-//! time the person's clock shows, with no offset.
+//! calendar from 0001-01-01 to 9999-12-31, held as jiff's civil date, which does its arithmetic (D-003). A local
+//! date-time is brain's naive local `datetime`, to the second: the time the person's clock shows, with no offset.
 
 use std::fmt;
 use std::str::FromStr;
 
-/// A calendar date, written `YYYY-MM-DD`.
+use jiff::Span;
+use jiff::civil;
+
+/// A calendar date, written `YYYY-MM-DD`: a day of jiff's civil calendar (D-003), from 0001-01-01 to 9999-12-31.
 ///
-/// The fields are in calendar order, so the derived ordering is the calendar's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Date {
-    year: u16,
-    month: u8,
-    day: u8,
-}
+/// Its ordering is the calendar's.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Date(civil::Date);
 
 /// A local date and time of day, to the second, with no offset: the time the person's clock shows.
 ///
@@ -51,42 +50,49 @@ enum DateErrorKind {
     NoSuchTime { hour: u8, minute: u8, second: u8 },
 }
 
-/// Whether `year` has a 29 February.
-fn is_leap(year: u16) -> bool {
-    year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400))
-}
-
-/// The number of days in `month` (1–12) of `year`.
-fn days_in_month(year: u16, month: u8) -> u8 {
-    match month {
-        2 if is_leap(year) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
-
 impl Date {
+    /// The last day a date may be: 9999-12-31.
+    pub const MAX: Date = Date(civil::Date::constant(9999, 12, 31));
+
     /// The date `year-month-day`, refused when the calendar has no such day.
     pub fn new(year: i32, month: u8, day: u8) -> Result<Date, DateError> {
         let no_such_day = || DateError { kind: DateErrorKind::NoSuchDay { year, month, day } };
-        let y = u16::try_from(year).ok().filter(|y| (1..=9999).contains(y)).ok_or_else(no_such_day)?;
-        if !(1..=12).contains(&month) || day == 0 || day > days_in_month(y, month) {
-            return Err(no_such_day());
-        }
-        Ok(Date { year: y, month, day })
+        let y = i16::try_from(year).ok().filter(|y| (1..=9999).contains(y)).ok_or_else(no_such_day)?;
+        let (Ok(m), Ok(d)) = (i8::try_from(month), i8::try_from(day)) else { return Err(no_such_day()) };
+        civil::Date::new(y, m, d).map(Date).map_err(|_| no_such_day())
     }
 
     pub fn year(self) -> i32 {
-        i32::from(self.year)
+        i32::from(self.0.year())
     }
 
     pub fn month(self) -> u8 {
-        self.month
+        self.0.month().unsigned_abs()
     }
 
     pub fn day(self) -> u8 {
-        self.day
+        self.0.day().unsigned_abs()
+    }
+
+    /// The date `days` after this one (before it, when negative): brain's `date + timedelta(days=n)`. None when that
+    /// day is past either end of the calendar.
+    pub fn add_days(self, days: i64) -> Option<Date> {
+        let span = Span::new().try_days(days).ok()?;
+        self.0.checked_add(span).ok().filter(|d| d.year() >= 1).map(Date)
+    }
+
+    /// The days from `earlier` to this date, negative when `earlier` is the later one: brain's `(self - earlier).days`.
+    pub fn days_since(self, earlier: Date) -> i64 {
+        // A civil date's difference is in days by default, and every two dates' fits a span.
+        let span = self.0.since(earlier.0).expect("the days between two dates fit a span");
+        i64::from(span.get_days())
+    }
+}
+
+/// `Date(YYYY-MM-DD)`.
+impl fmt::Debug for Date {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Date({self})")
     }
 }
 
@@ -116,7 +122,7 @@ impl FromStr for Date {
 
 impl fmt::Display for Date {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
+        write!(f, "{:04}-{:02}-{:02}", self.year(), self.month(), self.day())
     }
 }
 

@@ -10,6 +10,8 @@ repository.workspace = true
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
 regex.workspace = true
+# `q --json`: the page JSON's rows, which the caller prints as brain's `json.dumps` does.
+serde.workspace = true
 sha2.workspace = true
 strum.workspace = true
 

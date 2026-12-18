@@ -16,6 +16,16 @@ pub enum Value {
     List(Vec<String>),
 }
 
+/// As JSON reads a frontmatter value: a string, or a list of strings.
+impl serde::Serialize for Value {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Value::Text(s) => serializer.serialize_str(s),
+            Value::List(items) => items.serialize(serializer),
+        }
+    }
+}
+
 impl Value {
     /// The value as brain's `str()` reads it: the text itself, a list as Python prints it (`['a', 'b']`).
     pub fn to_python_str(&self) -> String {
