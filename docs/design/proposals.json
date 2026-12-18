@@ -864,7 +864,7 @@
       "kind": "measure",
       "title": "The report takes the builder's model and effort from its transcript, request by request, and the judge counts a build toward health, the size baselines, the change verdicts and the models move only when every builder request ran the configured model; any other build is listed apart with its split",
       "why": "report.models copies the brief, so E53 (all Sonnet) and E11 (started on Sonnet) are filed as Opus, and E43 (all high) and E11 (mostly medium) carry the wrong effort. The tally then treats an accident of a global default as a deliberate model change and puts a Sonnet build among those that will set Pinax's S baseline. P20 covers the effort trial; this covers the model and everything else the judge counts.",
-      "arithmetic": "Builder requests by transcript: E53 42 of 42 claude-sonnet-5-5 at medium; E11 5 Sonnet at medium, 55 Opus at medium, 22 Opus at high of 82; E43 83 of 83 Opus at high. Reports say opus/medium/trial, opus/high and opus/medium/trial. S health: 3 runs, median $4.66 (-49% against $9.20); without E53, 2 runs, $7.84 (-15%), with minutes 25.1 -> 29.6. E53 is one of the five S builds that set Pinax's own S baseline. The last change's M window (E08-E11): median $26.29, $32.09 without E11. tally.models reads 'builder from claude-sonnet-5-5 to claude-opus-5-5, before 2 builds (E53, E11), after 1, too early'. Trial: 4.0 findings a build over 4; 3.0 over 3 without E53's 7 lows. No running cost: report.mjs already prices each request by its own model.",
+      "arithmetic": "Builder requests by transcript: E53 42 of 42 claude-sonnet-5-5 at medium; E11 5 Sonnet at medium, 55 Opus at medium, 22 Opus at high of 82; E43 83 of 83 Opus at high. Reports say opus/medium/trial, opus/high and opus/medium/trial. S health: 3 runs, median $4.66 (-49% against $9.20); without E53, 2 runs, $7.84 (-15%), with minutes 25.1 -> 29.6. E53 is one of the five S builds that set Pinax's own S baseline. The last change's M window (E08-E11): median $26.29, $32.09 without E11. tally.models reads 'builder from claude-sonnet-5-5 to claude-opus-5-5, before 2 builds (E53, E11), after 1, too early'. Trial: 4.0 findings a build over 4; 3.0 over 3 without E53's 7 lows. No running cost: report.mjs already prices each request by its own model. Its expectations are 0 a build: it changes what the judge counts, not what a build costs, and the judge filters the builds before a change too. The medians it corrects: S $4.66 -> $7.84 (E53 out); the last change's M window $26.29 -> $32.09 if every request must run the configured model (E11 out), unchanged at a 90% threshold.",
       "files": [
         ".claude/skills/pinax/loop/report.mjs",
         ".claude/skills/pinax/loop/tally.mjs",
@@ -901,7 +901,7 @@
         {
           "size": "S",
           "measure": "dollars",
-          "change": 3.2
+          "change": 0
         },
         {
           "size": "M",
@@ -921,7 +921,7 @@
       "kind": "script",
       "title": "The general reviewer's block carries its re-rating flat (size, size_reason, risk, risk_reason beside findings, the nested form still read), and review record names a block that does not parse apart from a missing one, with the parser's message",
       "why": "Reviewers' blocks failed to record 3 times in S5. Twice it was the general reviewer's nested 'rerating' with risk and risk_reason closed outside it (E09; E11, which the loop reported as 'no findings block' though a block was there). Once the docs reviewer left its block out (E09). Every re-ask costs a reviewer turn and builder requests at full context, and the report still says 'loop: clean'.",
-      "arithmetic": "S5: 17 reviews, 3 not recorded at first (18%). General reviews since re-ratings began (E08-E43): 6, 2 of them failing on the nested object. Per re-ask: E09's general reviewer had 2 more requests at 154-158K cache read ($0.16), 3.0K output ($0.075) and 5.7K written ($0.04) = $0.28; E11's had 2 at 86.8K ($0.09), 2.5K output ($0.06) and 1.4K written ($0.01) = $0.16; the builder's re-ask and second record are about 2 requests at about 200K x $0.5/M = $0.20. About $0.4 a failure, $1.3 over S5's 5 builds, $0.26 a build, all in M builds (E09 twice, E11).",
+      "arithmetic": "S5: 17 reviews, 3 not recorded at first (18%). General reviews since re-ratings began (E08-E43): 6, 2 of them failing on the nested object. Per re-ask: E09's general reviewer had 2 more requests at 154-158K cache read ($0.16), 3.0K output ($0.075) and 5.7K written ($0.04) = $0.28; E11's had 2 at 86.8K ($0.09), 2.5K output ($0.06) and 1.4K written ($0.01) = $0.16; the builder's re-ask and second record are about 2 requests at about 200K x $0.5/M = $0.20. About $0.4 a failure, $1.3 over S5's 5 builds, $0.26 a build over all five; all in M builds (E09 twice, E11), so $1.3 over S5's 3 M builds (E09, E10, E11) = $0.43 an M build.",
       "files": [
         ".claude/skills/pinax/loop/review.mjs",
         ".claude/skills/pinax/loop/brief.mjs",
@@ -969,7 +969,7 @@
         {
           "size": "M",
           "measure": "dollars",
-          "change": -0.25
+          "change": -0.43
         }
       ],
       "advice": {
@@ -1067,7 +1067,7 @@
       "kind": "story rule",
       "title": "Naming a file in a context's published part is rule 7's bookkeeping, not a map change: AGENTS.md rule 1 and D-005 say so, a finding that asks for it is fixed in its epic, and the general reviewer's brief lists each changed file of a context with published parts that no part names",
       "why": "Builders reject findings to name published output files because AGENTS.md rule 1 reads as if any edit to architecture.toml is a map change needing a decision record. Meanwhile the declaration drifts, and the brief's rule-7 glossary gap (P3) cannot see an unnamed file. When an architecture reviewer was present (E09), the builder named the files in the epic with no record, so the line is unclear rather than held.",
-      "arithmetic": "Rejected on rule 1 in 6 product builds: E08 R5 (cmd/links.rs output), E53 R4 (stamp.rs output) and E08 R2 (PINAX_SCHEMAS in uses, arguably a real map change), plus E10's py.rs left open. Today crates/pinax-pages/src/py.rs (the Python repr behind published messages, changed by E41, E09 and E10) is in no published part, so no glossary gap can fire for an epic that changes it; stamp.rs is reached only by lifecycle's files glob and cmd/links.rs only by cli's commands glob. No dollars measured. Naming a file calls the architecture reviewer ($1.10 a run), which builders may be avoiding; the listed facts are derived from declaration.json, which the brief already reads.",
+      "arithmetic": "Rejected on rule 1, or left open, in 3 of the 6 product builds from E08 to E43 (E08, E53, E10): E08 R5 (cmd/links.rs output), E53 R4 (stamp.rs output) and E08 R2 (PINAX_SCHEMAS in uses, arguably a real map change), plus E10's py.rs left open. Today crates/pinax-pages/src/py.rs (the Python repr behind published messages, changed by E41, E09 and E10) is in no published part, so no glossary gap can fire for an epic that changes it; stamp.rs is reached only by lifecycle's files glob and cmd/links.rs only by cli's commands glob. No dollars measured. Naming a file calls the architecture reviewer ($1.10 a run), which builders may be avoiding; the listed facts are derived from declaration.json, which the brief already reads.",
       "files": [
         "AGENTS.md",
         "docs/design/decisions/d-005-published-parts-in-the-declaration.md",
