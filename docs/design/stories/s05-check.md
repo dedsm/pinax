@@ -184,11 +184,14 @@ Brain tests to cover: q cases of test_fast_horizon, test_fast_dates, test_fast_s
     - `Cargo.lock`
     - `crates/pinax-kernel/Cargo.toml` — jiff
     - `crates/pinax-kernel/src/date.rs` — date arithmetic on jiff::civil
+    - `crates/pinax-kernel/tests/date.rs` — the arithmetic's own tests
+    - `crates/pinax-pages/Cargo.toml` — serde, for the page JSON
+    - `crates/pinax-pages/src/page.rs` — a frontmatter value as JSON
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/query.rs`
     - `crates/pinax-cli/src/args.rs` — `q` and its filters
-    - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/q.rs`
+    - `crates/pinax-cli/src/cmd/links.rs` — the page resolution, moved to the verbs' context for `q --under`
     - `tests/tests/query.rs`
     - `docs/design/architecture/glossary.md` — `pinax q`: its filters, its order, its text rows and its page JSON
