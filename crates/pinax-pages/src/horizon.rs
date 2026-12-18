@@ -1,6 +1,6 @@
-//! Horizon nesting (brain.py 6800–6843, `_horizon_of` and `_horizon_errors`): how far ahead a goal reaches (`quarter`
-//! when its `horizon` is unset or not one), and the rule that a parent goal reaches further than each live goal under
-//! it. A goal is live unless done or archived; its parent resolves as a link does (`resolve::RefIndex`).
+//! Horizon nesting (brain.py 6800–6843, `_horizon_errors`): the rule that a parent goal reaches further than each
+//! live goal under it, how far a goal reaches being `schema::Horizon::of` (`quarter` when its `horizon` is unset or not
+//! one). A goal is live unless done or archived; its parent resolves as a link does (`resolve::RefIndex`).
 
 use pinax_kernel::finding::Finding;
 use pinax_kernel::relpath::RelPath;
@@ -9,11 +9,6 @@ use crate::page::{Page, reference, stem};
 use crate::resolve::RefIndex;
 use crate::rules;
 use crate::schema::{Horizon, Kind, Status};
-
-/// How far ahead the goal `page` reaches.
-pub fn horizon_of(page: &Page) -> Horizon {
-    page.text("horizon").and_then(|h| h.parse().ok()).unwrap_or(Horizon::Quarter)
-}
 
 /// Whether `page` is of `kind`.
 fn is(page: &Page, kind: Kind) -> bool {
@@ -32,7 +27,7 @@ pub fn findings(pages: &[(RelPath, Page)]) -> Vec<Finding> {
             continue;
         }
         let Some((parent_path, parent)) = index.parent_of(child).filter(|(_, p)| is(p, Kind::Goal)) else { continue };
-        let (hc, hp) = (horizon_of(child), horizon_of(parent));
+        let (hc, hp) = (Horizon::of(child), Horizon::of(parent));
         if hp > hc {
             continue;
         }
@@ -69,7 +64,7 @@ mod tests {
     #[test]
     fn an_unknown_horizon_reads_as_a_quarter() {
         let (_, page) = goal("goals/g.md", "decade", "");
-        assert_eq!(horizon_of(&page), Horizon::Quarter);
+        assert_eq!(Horizon::of(&page), Horizon::Quarter);
     }
 
     #[test]

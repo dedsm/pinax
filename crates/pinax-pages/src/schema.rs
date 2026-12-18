@@ -6,6 +6,8 @@
 //! Each list is an enum, declared once; its names (`VARIANTS`) and its parsing are derived from it.
 
 use pinax_kernel::relpath::RelPath;
+
+use crate::page::Page;
 use strum::{EnumString, IntoStaticStr, VariantArray, VariantNames};
 
 /// What a page is.
@@ -175,6 +177,23 @@ pub fn status_synonym(value: &str) -> Option<Status> {
 /// The kind `value` is a synonym of.
 pub fn kind_synonym(value: &str) -> Option<Kind> {
     KIND_SYNONYMS.iter().find(|(s, _)| *s == value).map(|(_, kind)| *kind)
+}
+
+impl Horizon {
+    /// How far ahead the goal `page` reaches: its `horizon`, or `quarter` when it is unset or names none (brain's
+    /// `_horizon_of`).
+    pub fn of(page: &Page) -> Horizon {
+        page.text("horizon").and_then(|h| h.parse().ok()).unwrap_or(Horizon::Quarter)
+    }
+}
+
+impl ShapeTag {
+    /// Whether a page of this shape is catalogued somewhere other than index.md (brain's `CATALOGUED_ELSEWHERE`):
+    /// people and organisations by their directories, events and digests by their parents, series by the meetings
+    /// directory. They stay validated and queryable; the index stays one line long however many there are.
+    pub fn catalogued_elsewhere(self) -> bool {
+        matches!(self, ShapeTag::Person | ShapeTag::Org | ShapeTag::Event | ShapeTag::Digest | ShapeTag::Series)
+    }
 }
 
 /// The date a scaffold page carries where a real one belongs: the template is a static copy that cannot know the

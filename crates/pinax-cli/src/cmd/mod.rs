@@ -8,6 +8,7 @@ mod encrypt;
 mod json;
 mod links;
 mod normalize;
+mod reindex;
 mod today;
 mod version;
 
@@ -17,11 +18,13 @@ use std::path::Path;
 use path_clean::PathClean;
 use pinax_config::ports::MachineConfig;
 use pinax_encryption::ports::RepoProbe;
+use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_fs::store::store_key;
 use pinax_kernel::clock::Clock;
+use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{Revisions, StoreFiles, StoreWriter};
+use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter};
 use pinax_pages::ports::PageUniverse;
 
 use crate::args::Command;
@@ -65,6 +68,14 @@ impl Context<'_> {
     }
 }
 
+/// A file a verb had to read and could not: still ciphertext, or why it could not be read.
+fn unreadable(path: &RelPath, error: ReadError) -> Refusal {
+    match error {
+        ReadError::Locked => still_ciphertext(path),
+        error => Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be read ({error})")),
+    }
+}
+
 /// Runs `command`, writing what it prints to `out` and what it reports to `err`; its exit status.
 pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     match command {
@@ -75,5 +86,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Normalize(args) => normalize::run(args, cx, out, err),
         Command::Links(args) => links::run(args, cx, out, err),
         Command::Check(args) => check::run(args, cx, err),
+        Command::Reindex(args) => reindex::run(args, cx, out, err),
     }
 }

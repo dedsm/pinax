@@ -10,25 +10,15 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use path_clean::PathClean;
-use pinax_encryption::refusal::still_ciphertext;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_kernel::store::ReadError;
-use pinax_pages::normalize::{Target, Unreadable, normalize};
+use pinax_pages::normalize::{Target, normalize};
 
-use super::Context;
+use super::{Context, unreadable};
 use crate::args::NormalizeArgs;
 
 /// A path named that is not a file of the store.
 fn outside(path: &Path, store: &Path) -> Refusal {
     Refusal::new(RefusalCode::BadValue, format!("{} is not in the store {}", path.display(), store.display()))
-}
-
-/// A file `normalize` had to read and could not.
-fn unreadable(Unreadable { path, error }: Unreadable) -> Refusal {
-    match error {
-        ReadError::Locked => still_ciphertext(&path),
-        error => Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be read ({error})")),
-    }
 }
 
 /// Runs `normalize` with `args`: `normalized <path>` for each file changed, else `nothing to normalize`.
@@ -60,7 +50,7 @@ fn apply(target: &Target, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn W
     let set = match normalize(target, cx.universe, cx.files, cx.clock.today()) {
         Ok(set) => set,
         Err(e) => {
-            let refusal = unreadable(e);
+            let refusal = unreadable(&e.path, e.error);
             writeln!(err, "pinax: {refusal}")?;
             return Ok(refusal.exit_status());
         }

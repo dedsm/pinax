@@ -43,6 +43,9 @@ pub enum Command {
     /// Validate the store (the gate): its configuration, every page's frontmatter, its links and PERSONAL.md; a
     /// locked or plain store fails.
     Check(CheckArgs),
+    /// Rebuild index.md's generated region from the pages' frontmatter, and the "Where they appear" column of
+    /// mocs/people.md and mocs/orgs.md; with --check, say what is stale instead.
+    Reindex(ReindexArgs),
 }
 
 impl Command {
@@ -59,6 +62,8 @@ impl Command {
             Command::Normalize(_) => CommandClass::Writer,
             Command::Links(args) if args.page().is_some() && args.json => CommandClass::ContractRead,
             Command::Links(_) => CommandClass::PageReader,
+            Command::Reindex(args) if args.check => CommandClass::PageReader,
+            Command::Reindex(_) => CommandClass::Writer,
         }
     }
 }
@@ -118,6 +123,14 @@ pub struct CheckArgs {
     /// Warnings fail the check too.
     #[arg(long)]
     pub strict: bool,
+}
+
+/// `reindex`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct ReindexArgs {
+    /// Write nothing: exit 1, naming the stale files, when reindex would change any.
+    #[arg(long)]
+    pub check: bool,
 }
 
 /// `config`'s flags.
@@ -181,6 +194,8 @@ mod tests {
         assert_eq!(class(&["pinax", "links", "--to", "", "--json"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "check"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "check", "--strict", "projects/p.md"]), Some(CommandClass::Other));
+        assert_eq!(class(&["pinax", "reindex"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "reindex", "--check"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

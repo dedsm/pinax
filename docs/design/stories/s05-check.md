@@ -142,9 +142,9 @@ Ports (brain.py lines): 3455–3633, 3634–3731.
 
 Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_slow_encryption (refusals).
 
-- **Size**: M
+- **Size**: M: the index's region and the directories' column are one pass over one parsed store, which the provider point serves; split, each would rebuild that pass and the verb alone.
 - **Risk**: medium: it rewrites a generated region inside the store's own index.md, people.md and orgs.md, where a wrong marker match would overwrite a person's text.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E10
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/reindex.rs && scripts/dev check`
@@ -158,7 +158,11 @@ Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_
     - `crates/pinax-cli/src/root.rs`
     - `crates/pinax-cli/src/cmd/mod.rs`
     - `crates/pinax-cli/src/cmd/reindex.rs`
+    - `crates/pinax-cli/src/cmd/normalize.rs` — the "cannot be read" refusal, shared with reindex
+    - `crates/pinax-pages/src/schema.rs` — a goal's horizon and the shapes catalogued elsewhere, which Links reads
+    - `crates/pinax-pages/src/horizon.rs`
     - `tests/tests/reindex.rs`
+    - `docs/design/architecture/glossary.md` — `reindex [--check]`: the region, the directories' column, its output and exit status
 
 ### E43: Pages: q
 
