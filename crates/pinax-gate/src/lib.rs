@@ -6,9 +6,14 @@
 //! (the Pages context's rules) with its state readings and milestones, then, over the whole store, the link lint and
 //! the parent cycles (the Links context's), horizon nesting, the references that must name person pages and
 //! PERSONAL.md. The staged check (`staged`), the commit gate, applies the same rules to the index a commit records,
-//! read through the StagedTree port (`ports`), and refuses what the commit adds.
+//! read through the StagedTree port (`ports`), and refuses what the commit adds. The encryption rules
+//! (`crypt_rules`: G2–G5 on the raw bytes the index holds, G7 on conflict markers) run in both, G6 (`message_rules`)
+//! on a commit message, and P1 (`push`) on what a push would send, read through the PushRange port.
 
+pub mod crypt_rules;
+pub mod message_rules;
 pub mod ports;
+pub mod push;
 pub mod sources;
 pub mod staged;
 pub mod verdict;

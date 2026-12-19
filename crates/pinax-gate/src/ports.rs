@@ -1,7 +1,10 @@
-//! The Gate's port: the staged tree, the index a commit would record, as the git adapter reads it (brain.py
-//! 1161–1357 `_snapshot`, `_staged_texts`; 2081–2160 `_staged_added_lines`; 3438–3450 `_staged_raw_modifications`,
-//! `_staged_pages`). Every read fails closed: a staged tree that cannot be read is an error, never an empty answer
-//! (an empty list would judge nothing and pass).
+//! The Gate's ports, both implemented by the git adapter. The staged tree (StagedTree): the index a commit would
+//! record (brain.py 1161–1357 `_snapshot`, `_staged_texts`, `_index_entries`, `_head_entries`; 2081–2160
+//! `_staged_added_lines`; 3438–3450 `_staged_raw_modifications`, `_staged_pages`), its raw blobs and their decrypting
+//! reads (7257–7330 `_raw_blobs`, `_decrypt`), and the repository's attribute sources (2798–2855). The pushed range
+//! (PushRange): the history a push would send (2957–3049 `_object_types`, `_range_objects`, `_introducing_commits`,
+//! `_message_findings`, `_has_object`). Every read fails closed: what cannot be read is an error, never an empty
+//! answer (an empty list would judge nothing and pass).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -16,6 +19,72 @@ impl fmt::Display for StagedTreeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
+}
+
+/// A git object's id: 40 (SHA-1) or 64 (SHA-256) lowercase hexadecimal digits, as git prints them.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ObjectId(String);
+
+impl ObjectId {
+    /// The id `text` is, or none when it is not one.
+    pub fn parse(text: &str) -> Option<ObjectId> {
+        let hex = text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        (hex && matches!(text.len(), 40 | 64)).then(|| ObjectId(text.to_owned()))
+    }
+
+    /// Whether it is the id of no object (all zeros): a branch's on the side that has none.
+    pub fn is_zero(&self) -> bool {
+        self.0.bytes().all(|b| b == b'0')
+    }
+
+    /// Its text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for ObjectId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// One entry of the index: whether it is a regular file (mode 100644 or 100755: not a link, nor a submodule), and
+/// the object it holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub regular: bool,
+    pub id: ObjectId,
+}
+
+/// Why an encrypted blob is no plaintext a commit may record (G3's three reasons).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Undecryptable {
+    /// The decrypting read failed: tampered, or written by a locked checkout.
+    Fails,
+    /// It decrypts to ciphertext: encrypted twice.
+    Twice,
+    /// It decrypts to nothing.
+    Empty,
+}
+
+/// The `info/attributes` file of the repository: where it is, and its text (none when there is no such file), or
+/// why it could not be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InfoAttributes {
+    pub path: String,
+    pub text: Result<Option<String>, String>,
+}
+
+/// Every attribute source git would read besides the root `.gitattributes`, as the repository holds them: the paths
+/// of the index and the paths of the working tree git does not track (ignored ones included), `info/attributes`, and
+/// `attr.tree`'s value. Each read fails on its own, and its failure is a finding of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttributeSources {
+    pub index: Result<Vec<String>, StagedTreeError>,
+    pub untracked: Result<Vec<String>, StagedTreeError>,
+    pub info: Result<InfoAttributes, StagedTreeError>,
+    pub attr_tree: Result<Option<String>, StagedTreeError>,
 }
 
 /// Which of the commit's changes a staged read lists.
@@ -49,4 +118,62 @@ pub trait StagedTree {
     /// The lines the commit adds to each text page among `paths` (`diff --cached -U0 --textconv`; every line of a
     /// page HEAD does not hold). A diff git shows as binary is an error.
     fn added_lines(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, BTreeSet<usize>>, StagedTreeError>;
+
+    /// Every entry of the index at stage 0, by path; an unmerged entry, or a path that is not a store path, is an
+    /// error.
+    fn entries(&self) -> Result<BTreeMap<RelPath, Entry>, StagedTreeError>;
+
+    /// The object HEAD records at each of its blob paths; none before the first commit.
+    fn head_ids(&self) -> Result<BTreeMap<RelPath, ObjectId>, StagedTreeError>;
+
+    /// The bytes git stores for each blob of `ids` (ciphertext as it is): a missing object, or one that is not a
+    /// blob, is an error.
+    fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError>;
+
+    /// For each encrypted blob of `blobs` (its id and the path it is read at), why it is not a plaintext a commit may
+    /// record, or none when it decrypts to text.
+    fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>>;
+
+    /// The repository's attribute sources (G5).
+    fn attribute_sources(&self) -> AttributeSources;
+}
+
+/// Why the pushed range could not be read: one line naming the read that failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PushRangeError(pub String);
+
+impl fmt::Display for PushRangeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// What a push of one branch sends: the commits from `tip` back, less `known` (the remote's id, when it is here) and
+/// what any of `remote`'s remote-tracking branches holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Range {
+    pub tip: ObjectId,
+    pub known: Option<ObjectId>,
+    pub remote: String,
+}
+
+/// The history a push would send.
+pub trait PushRange {
+    /// Whether the repository holds the object `id`.
+    fn has_object(&self, id: &ObjectId) -> bool;
+
+    /// Every blob `range` brings, with the path it is brought at, in git's order (`rev-list --objects`).
+    fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError>;
+
+    /// The bytes git stores for each blob of `ids` (ciphertext as it is).
+    fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, PushRangeError>;
+
+    /// For each encrypted blob of `blobs` (its id and its path), why it is not plaintext a commit may hold, or none.
+    fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>>;
+
+    /// The first commit of `range`, oldest first, that adds the blob `id`; none when git cannot say.
+    fn introduced_by(&self, range: &Range, id: &ObjectId) -> Option<ObjectId>;
+
+    /// Each commit of `range` with its message, as git stores it.
+    fn messages(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError>;
 }

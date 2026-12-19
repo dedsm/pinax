@@ -1,4 +1,4 @@
-//! `pinax check [paths] [--staged] [--strict]` (brain.py's `cmd_check`). The rules and the verdict are the Gate's
+//! `pinax check [paths] [--staged] [--strict] [--commit-msg F] [--pre-push REMOTE URL]` (brain.py's `cmd_check`). The rules and the verdict are the Gate's
 //! (`pinax_gate::worktree` on the working tree, `pinax_gate::staged` on the staged tree), the configuration's findings
 //! its own; here the configuration is loaded and handed to the Gate, the paths named are read from the working
 //! directory (one outside the store is passed over, as brain passes over a path it cannot place), and the verdict is
@@ -10,23 +10,35 @@
 //! commits (brain.py 3125–3126), then the staged tree read once through the git adapter, its configuration loaded from
 //! the index, and the store version's verdicts on the commit (the Store lifecycle context's, judged from HEAD's, the
 //! index's and the working stamp) handed to the Gate. The version note is the index's stamp's. With no path named,
-//! the store's pass ends with the inbox findings on the captures the commit adds (brain.py 3301–3303).
+//! the store's pass ends with the inbox findings on the captures the commit adds (brain.py 3301–3303). In an unlocked
+//! store the encryption rules come first (G2–G5, the Gate's), with the repository's attribute sources and whether
+//! GIT_ATTR_SOURCE is set; when they fail, their findings and their count are all that is said.
+//!
+//! `--commit-msg F` is G6 alone, before anything else and in every state (brain.py 3110–3111): the message file is
+//! read here, from the working directory, through the fs adapter, and judged by the Gate. `--pre-push REMOTE URL` is
+//! P1 (3112–3116): git's pre-push lines are read from stdin, whole, once (D-011), and each refusal the Gate gives is
+//! printed on its own line; any refusal fails the push.
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
+use std::path::Path;
 
 use pinax_capture::findings as inbox;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::validate::BuiltinFields;
 use pinax_encryption::state::CryptState;
-use pinax_gate::ports::StagedTree;
+use pinax_fs::store::read_named;
+use pinax_gate::message_rules;
+use pinax_gate::ports::{PushRange, StagedTree};
+use pinax_gate::push::pre_push;
 use pinax_gate::staged::{self, Snapshot, Staged};
-use pinax_gate::verdict::Verdict;
+use pinax_gate::verdict::{FAILED, PASSED, Verdict};
 use pinax_gate::worktree::{Target, Worktree, check, stopped};
 use pinax_kernel::finding::FindingSource;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::skew::{self, Stamps};
 use pinax_lifecycle::stamp;
 use pinax_lifecycle::version::{STAMP, Stamp, StoreVersion, VersionReport, store_version};
+use pinax_pages::discover::markdown;
 use pinax_pages::fields;
 use pinax_pages::validate::Store;
 
@@ -36,6 +48,12 @@ use crate::root::fixed_clock_commit;
 
 /// Runs `check` with `args`, reporting on `err`; its exit status.
 pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
+    if let Some(file) = &args.commit_msg {
+        return commit_msg(file, cx, err);
+    }
+    if let Some(remote) = args.pre_push.as_ref().and_then(|words| words.first()) {
+        return push(remote, cx, err);
+    }
     // G1 before anything else of the store is read: a locked or plain store's files are never looked at.
     let state = cx.crypt_state();
     if let Some(stopped) = stopped(&state) {
@@ -65,6 +83,9 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Resul
         config,
         extra: &extra,
         synced: VersionReport::read(cx.files).current(),
+        markdown: &markdown(&listed).cloned().collect::<Vec<_>>(),
+        attributes: &|| StagedTree::attribute_sources(cx.git),
+        attr_source_set: cx.attr_source_set,
     };
     let named: Vec<RelPath> = args.paths.iter().filter_map(|p| cx.in_store(p)).collect();
     let target = if args.paths.is_empty() { Target::Store } else { Target::Paths(&named) };
@@ -90,9 +111,41 @@ pub(super) fn stamps(tree: &dyn StagedTree, cx: &Context<'_>) -> Stamps {
     Stamps { head, staged: staged.as_deref().and_then(Stamp::parse), working }
 }
 
+/// G6 on the commit message in `file` (from the working directory): silent when it is a generated one.
+fn commit_msg(file: &Path, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
+    let read = read_named(&cx.cwd.join(file)).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+    let refused = match &read {
+        Ok(text) => message_rules::commit_msg(Ok(text)),
+        Err(e) => message_rules::commit_msg(Err(&e.to_string())),
+    };
+    match refused {
+        None => Ok(PASSED),
+        Some(why) => {
+            writeln!(err, "error: {why}")?;
+            Ok(FAILED)
+        }
+    }
+}
+
+/// P1 on git's pre-push lines, read from stdin, for a push to `remote`.
+fn push(remote: &str, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
+    let mut lines = String::new();
+    io::stdin().read_to_string(&mut lines)?;
+    let history: &dyn PushRange = cx.git;
+    let refusals = pre_push(&cx.crypt_state(), remote, &lines, history);
+    for line in &refusals {
+        writeln!(err, "{line}")?;
+    }
+    Ok(if refusals.is_empty() { PASSED } else { FAILED })
+}
+
 /// The commit gate on the staged tree.
 fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Write) -> io::Result<u8> {
     let tree: &dyn StagedTree = cx.git;
+    // G2–G5 first, on raw bytes: when any fails, the rules below would read ciphertext, so the gate stops there.
+    if let Some(stopped) = staged::encryption(state, tree, || tree.attribute_sources(), cx.attr_source_set) {
+        return report(&stopped, None, args.strict, err);
+    }
     let store = cx.store.to_string_lossy();
     let store = shlex::try_quote(&store).map_or_else(|_| store.to_string(), |q| q.into_owned());
     let stamps = stamps(tree, cx);

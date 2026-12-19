@@ -221,7 +221,9 @@
           "paths": [
             "crates/pinax-gate/src/sources.rs",
             "crates/pinax-gate/src/worktree.rs",
-            "crates/pinax-gate/src/staged.rs"
+            "crates/pinax-gate/src/staged.rs",
+            "crates/pinax-gate/src/crypt_rules.rs",
+            "crates/pinax-gate/src/message_rules.rs"
           ]
         }
       ]

@@ -28,6 +28,12 @@ pub fn has_store(root: &Path) -> bool {
     std::fs::read_dir(root).is_ok_and(|mut entries| entries.next().is_some())
 }
 
+/// The bytes of the file at `path`, a file a verb is given by name outside the store (git's commit message file, for
+/// `check --commit-msg`): input the composition root reads once and hands on as a value, as it reads stdin (D-013).
+pub fn read_named(path: &Path) -> std::io::Result<Vec<u8>> {
+    std::fs::read(path)
+}
+
 /// The store's working tree on disk, at the root the composition root chose: the disk StoreFiles. It provides the
 /// raw bytes; the port reads ciphertext as `ReadError::Locked` (brain's `_read_store`, brain.py:7433).
 #[derive(Clone, Debug)]

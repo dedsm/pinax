@@ -154,7 +154,8 @@ published = [
   { part = "exit-statuses", paths = ["crates/pinax-gate/src/verdict.rs"] },
   { part = "messages", paths = ["crates/pinax-gate/src/push.rs", "crates/pinax-gate/src/deep.rs"] },
   { part = "output", paths = ["crates/pinax-gate/src/sources.rs", "crates/pinax-gate/src/worktree.rs",
-                              "crates/pinax-gate/src/staged.rs"] },
+                              "crates/pinax-gate/src/staged.rs", "crates/pinax-gate/src/crypt_rules.rs",
+                              "crates/pinax-gate/src/message_rules.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "finding", "refusal", "message", "store"] },
@@ -506,7 +507,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"]
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
          { context = "exec", surface = ["run", "tool"] }]
-uses = ["git", "processes", "file system (.git/pinax; the store's files PageUniverse lists, and its walk, D-006; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009)"]
+uses = ["git", "processes", "file system (.git/pinax; the store's files PageUniverse lists, and its walk, D-006; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-013)"]
 
 [[context]]
 id = "gitcrypt"
@@ -594,7 +595,7 @@ published = [
                               "crates/pinax-cli/src/cmd/check.rs", "crates/pinax-cli/src/cmd/capture.rs"] },
 ]
 reads = "all contexts and adapters"
-uses = ["argv", "environment", "stdin (a verb's text given as `-`, and commit's paths with --paths-from-stdin, D-011)", "stdout/stderr", "exit status", "current_exe"]
+uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011)", "stdout/stderr", "exit status", "current_exe"]
 
 # ---------------------------------------------------------------- non-runtime areas
 [[context]]

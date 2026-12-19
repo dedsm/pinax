@@ -71,6 +71,8 @@ pub struct Context<'a> {
     pub git: &'a Repo,
     /// Whether the clock is fixed (PINAX_NOW): a commit verb is then refused unless the store opts in.
     pub fixed_clock: bool,
+    /// Whether GIT_ATTR_SOURCE is set: an attribute source the encryption gate refuses (G5).
+    pub attr_source_set: bool,
 }
 
 impl Context<'_> {

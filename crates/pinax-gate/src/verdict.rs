@@ -25,6 +25,12 @@ impl Verdict {
         Verdict { findings: vec![finding], stopped: true }
     }
 
+    /// A verdict that stopped at `findings`, judging nothing after them: the encryption rules', whose failures leave
+    /// the content rules nothing but ciphertext to read.
+    pub fn stopped_with(findings: Vec<Finding>) -> Verdict {
+        Verdict { findings, stopped: true }
+    }
+
     /// Adds `findings`, in their order.
     pub fn extend(&mut self, findings: impl IntoIterator<Item = Finding>) {
         self.findings.extend(findings);

@@ -7,7 +7,8 @@
 //! stamped at the CLI's format, the errors a pending migration is about are warnings, marked deferred, after the
 //! page's own warnings; then the page's state readings, warnings here (the staged gate refuses what a commit adds),
 //! and, on a page with frontmatter, its milestone lines not understood, warnings too. When no page is named, the whole
-//! store's pass follows: the link lint (a broken link is never deferred), the parent cycles, horizon nesting, `with`
+//! store's pass follows: G7 (a conflict marker anywhere in a markdown file of the store) and, in an unlocked store,
+//! G5 (the attribute sources besides the root `.gitattributes`), then the link lint (a broken link is never deferred), the parent cycles, horizon nesting, `with`
 //! and `subject` naming person pages, and PERSONAL.md.
 //!
 //! Each rule is its owner's (the Pages context's state lint, milestones and horizon nesting; the Links context's
@@ -29,6 +30,8 @@ use pinax_pages::statelint::readings;
 use pinax_pages::validate::{self, Store, judged, personal, refers_to, validate_page};
 use pinax_pages::{horizon, milestones};
 
+use crate::crypt_rules::{attribute_sources, worktree_markers};
+use crate::ports::AttributeSources;
 use crate::sources::{store_state, unread, untracked_config};
 use crate::verdict::Verdict;
 
@@ -60,6 +63,12 @@ pub struct Worktree<'a> {
     pub extra: &'a BTreeSet<String>,
     /// Whether the store is stamped at the CLI's format.
     pub synced: bool,
+    /// The store's markdown files (pages' discovery), which G7 reads.
+    pub markdown: &'a [RelPath],
+    /// The repository's attribute sources, read when G5 judges them.
+    pub attributes: &'a dyn Fn() -> AttributeSources,
+    /// Whether GIT_ATTR_SOURCE is set.
+    pub attr_source_set: bool,
 }
 
 /// G1: the verdict on a store in `state` when that state stops the check (locked or plain), before anything else of
@@ -107,6 +116,10 @@ pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
         }
     }
     if let Target::Store = target {
+        verdict.extend(worktree_markers(tree.files, tree.markdown));
+        if *tree.state == CryptState::Unlocked {
+            verdict.extend(attribute_sources(&(tree.attributes)(), tree.attr_source_set));
+        }
         match lint(tree.listed, tree.files) {
             Ok(report) => verdict.extend(report.findings()),
             Err(StillCiphertext(path)) => verdict.extend([unread(&path, &ReadError::Locked)]),
@@ -167,6 +180,9 @@ mod tests {
             config: &NoConfig,
             extra: &BTreeSet::new(),
             synced,
+            markdown: listed,
+            attributes: &|| panic!("no attribute sources outside an unlocked store"),
+            attr_source_set: false,
         };
         check(&tree, target)
     }

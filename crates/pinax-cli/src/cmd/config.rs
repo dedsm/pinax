@@ -188,6 +188,7 @@ mod tests {
             revisions: &revisions,
             git: &git,
             fixed_clock: true,
+            attr_source_set: false,
         };
         let args = ConfigArgs { check, json, defaults: false };
         let (mut out, mut err) = (Vec::new(), Vec::new());

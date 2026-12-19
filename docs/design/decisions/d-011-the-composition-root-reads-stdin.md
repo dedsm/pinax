@@ -41,6 +41,10 @@ One more entry in the root's `uses`. A verb reading stdin takes it from the proc
 paths from stdin, in the root, under the same rule; the root's `uses` entry names it beside the text given as `-`
 (ST17's architecture review, R12).
 
+2026-12-19, ST18: `pinax check --pre-push REMOTE URL` (brain's `cmd_check`, `sys.stdin.read().splitlines()`) reads git's
+pre-push lines from stdin, in the root, under the same rule: read whole, once, and handed to the Gate's P1 as text;
+the root's `uses` entry names it (D-013).
+
 ## Reversal
 
 A verb that reads stdin interactively (prompts, line by line) or a domain that must read input itself: then stdin

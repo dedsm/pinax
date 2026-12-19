@@ -181,6 +181,12 @@ pub struct CheckArgs {
     /// Warnings fail the check too.
     #[arg(long)]
     pub strict: bool,
+    /// G6 only: the commit message in FILE is a generated one (the commit-msg hook).
+    #[arg(long, value_name = "FILE")]
+    pub commit_msg: Option<PathBuf>,
+    /// P1: what git's pre-push lines on stdin would send to REMOTE (the pre-push hook).
+    #[arg(long, num_args = 2, value_names = ["REMOTE", "URL"])]
+    pub pre_push: Option<Vec<String>>,
 }
 
 /// `set`'s arguments.

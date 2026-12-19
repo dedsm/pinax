@@ -7,12 +7,15 @@
 //! files as the commit records them, so the configuration and every rule of the store's pass read it as they read
 //! the working tree.
 //!
-//! In order: G1 (a locked or plain store is one error), the configuration's findings (from the index; a pinax.toml
+//! In order: G1 (a locked or plain store is one error); in an unlocked store the encryption rules (G2–G5, on the raw
+//! bytes the index holds), whose failures are the whole verdict, the content rules left unread; the configuration's
+//! findings (from the index; a pinax.toml
 //! the index does not hold is no configuration, and no tracking warning), the store version's verdicts (the caller's,
 //! from the Store lifecycle context), then each page the commit writes: its validation, an unknown key or a
 //! frontmatter line nothing could read an error on a line the commit adds and a warning elsewhere; its state
 //! readings on the lines the commit adds, errors; its near-miss milestones, an error on an added line and a warning
-//! on an old one (D-009). Then raw/ immutability: a captured input is added or removed, never modified. Then, unless
+//! on an old one (D-009). Then G7, a conflict marker on a line the commit adds to any markdown file. Then raw/
+//! immutability: a captured input is added or removed, never modified. Then, unless
 //! paths were named, the whole store's pass over the index: the link lint against the files the index holds, the
 //! parent cycles, horizon nesting, `with` and `subject` naming person pages, and PERSONAL.md.
 
@@ -32,7 +35,8 @@ use pinax_pages::statelint::readings;
 use pinax_pages::validate::{self, Added, RAW_DIR, Store, judged, personal, refers_to, validate_page};
 use pinax_pages::{horizon, milestones};
 
-use crate::ports::{Change, StagedTree, StagedTreeError};
+use crate::crypt_rules::{self, has_markers, marker_finding};
+use crate::ports::{AttributeSources, Change, StagedTree, StagedTreeError};
 use crate::sources::unread;
 use crate::verdict::Verdict;
 use crate::worktree::{judge_page, stopped};
@@ -68,6 +72,22 @@ pub fn unreadable(state: &CryptState, error: &StagedTreeError, version: &[String
     verdict
 }
 
+/// The verdict of the encryption rules (G2–G5) on the index `tree` reads, in a store in `state`, with the
+/// repository's attribute `sources` and whether GIT_ATTR_SOURCE is set: none when the store is not unlocked (G1
+/// judges it) or every rule holds; otherwise every finding, and the gate stops there.
+pub fn encryption(
+    state: &CryptState,
+    tree: &dyn StagedTree,
+    sources: impl FnOnce() -> AttributeSources,
+    attr_source_set: bool,
+) -> Option<Verdict> {
+    if *state != CryptState::Unlocked {
+        return None;
+    }
+    let found = crypt_rules::encryption(tree, &sources(), attr_source_set);
+    (!found.is_empty()).then(|| Verdict::stopped_with(found))
+}
+
 /// The staged tree as the commit records it, read once.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Snapshot {
@@ -91,9 +111,9 @@ impl Snapshot {
         wanted.extend(written.iter().cloned());
         let wanted: Vec<RelPath> = wanted.into_iter().collect();
         let texts = tree.texts(&wanted)?;
-        let judged_pages: Vec<RelPath> =
-            written.iter().filter(|p| judged(p).is_some() && texts.contains_key(*p)).cloned().collect();
-        let added = tree.added_lines(&judged_pages)?;
+        // Every markdown file the commit writes: its pages' rules and G7 read the lines it adds.
+        let held: Vec<RelPath> = written.iter().filter(|p| texts.contains_key(*p)).cloned().collect();
+        let added = tree.added_lines(&held)?;
         let raw_modified = tree.changed(Change::Modified, Some(RAW_DIR))?;
         let new_files = tree.changed(Change::Added, None)?;
         Ok(Snapshot { listed, texts, written, added, raw_modified, new_files })
@@ -166,6 +186,14 @@ pub fn check(staged: &Staged<'_>, store_pass: bool) -> Verdict {
             );
         }
     }
+    verdict.extend(
+        snap.written
+            .iter()
+            .filter(|p| {
+                snap.texts.get(*p).is_some_and(|text| has_markers(text, Some(snap.added.get(*p).unwrap_or(&no_lines))))
+            })
+            .map(marker_finding),
+    );
     verdict.extend(snap.raw_modified.iter().map(|m| {
         let why = format!(
             "raw/ is immutable — captured inputs are never edited. Restore it (git -C {} restore --staged --worktree \
@@ -196,7 +224,10 @@ pub fn check(staged: &Staged<'_>, store_pass: bool) -> Verdict {
 mod tests {
     use std::cell::Cell;
 
+    use pinax_encryption::fixed::{GITATTRIBUTES, GITIGNORE};
+
     use super::*;
+    use crate::ports::{Entry, InfoAttributes, ObjectId, Undecryptable};
 
     /// A staged tree in memory: what the index holds, what the commit writes, and the lines it adds.
     #[derive(Default)]
@@ -207,6 +238,18 @@ mod tests {
         raw: Vec<RelPath>,
         fail: Option<&'static str>,
         listings: Cell<usize>,
+        entries: BTreeMap<RelPath, Entry>,
+        blobs: BTreeMap<ObjectId, Vec<u8>>,
+        undecryptable: BTreeMap<ObjectId, Undecryptable>,
+    }
+
+    fn no_sources() -> AttributeSources {
+        AttributeSources {
+            index: Ok(Vec::new()),
+            untracked: Ok(Vec::new()),
+            info: Ok(InfoAttributes { path: "/s/.git/info/attributes".into(), text: Ok(None) }),
+            attr_tree: Ok(None),
+        }
     }
 
     impl StagedTree for Memory {
@@ -236,6 +279,26 @@ mod tests {
                 return Err(StagedTreeError(why.to_owned()));
             }
             Ok(paths.iter().map(|p| (p.clone(), self.added.get(p).cloned().unwrap_or_default())).collect())
+        }
+
+        fn entries(&self) -> Result<BTreeMap<RelPath, Entry>, StagedTreeError> {
+            Ok(self.entries.clone())
+        }
+
+        fn head_ids(&self) -> Result<BTreeMap<RelPath, ObjectId>, StagedTreeError> {
+            Ok(BTreeMap::new())
+        }
+
+        fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError> {
+            Ok(ids.iter().filter_map(|id| self.blobs.get(id).map(|b| (id.clone(), b.clone()))).collect())
+        }
+
+        fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>> {
+            blobs.iter().map(|(id, _)| self.undecryptable.get(id).copied()).collect()
+        }
+
+        fn attribute_sources(&self) -> AttributeSources {
+            no_sources()
         }
     }
 
@@ -311,5 +374,51 @@ mod tests {
         let error = Snapshot::read(&tree).expect_err("no snapshot");
         let v = unreadable(&CryptState::Off, &error, &["store v99 is newer".to_owned()]);
         assert_eq!(said(v.errors()), ["cannot read the staged tree: git diff: boom", "store v99 is newer"]);
+    }
+
+    fn id(n: u8) -> ObjectId {
+        ObjectId::parse(&format!("{n:040x}")).expect("an id")
+    }
+
+    #[test]
+    fn the_encryption_rules_judge_the_raw_index_and_stop_the_gate() {
+        let mut tree = Memory::default();
+        let mut put = |path: &str, regular: bool, n: u8, bytes: &[u8]| {
+            tree.entries.insert(RelPath::new(path).expect("a path"), Entry { regular, id: id(n) });
+            tree.blobs.insert(id(n), bytes.to_vec());
+        };
+        put(".gitattributes", true, 1, GITATTRIBUTES.as_bytes());
+        put(".gitignore", true, 2, GITIGNORE.as_bytes());
+        put("projects/a.md", true, 3, b"\0GITCRYPT\0aaaa");
+        put("projects/b.md", true, 4, b"\0GITCRYPT\0bbbb");
+        let sources = no_sources;
+        assert_eq!(encryption(&CryptState::Unlocked, &tree, sources, false), None, "every rule holds");
+        assert_eq!(encryption(&CryptState::Plain, &tree, sources, true), None, "G1 judges a plain store");
+        tree.undecryptable.insert(id(4), Undecryptable::Twice);
+        tree.entries.insert(RelPath::new("vendor").expect("a path"), Entry { regular: false, id: id(9) });
+        tree.entries.insert(RelPath::new("projects/c.md").expect("a path"), Entry { regular: true, id: id(5) });
+        tree.blobs.insert(id(5), b"plain".to_vec());
+        tree.entries.remove(&RelPath::new(".gitignore").expect("a path"));
+        let v = encryption(&CryptState::Unlocked, &tree, sources, true).expect("a refusal");
+        assert!(v.stopped());
+        let said: Vec<String> = v.errors().map(ToString::to_string).collect();
+        assert_eq!(said.len(), 5, "{said:?}");
+        assert!(said[0].starts_with("projects/c.md: staged in plaintext"), "{said:?}");
+        assert!(said[1].starts_with("vendor: not a regular file"), "{said:?}");
+        assert!(said[2].starts_with("projects/b.md: encrypted twice"), "{said:?}");
+        assert!(said[3].starts_with(".gitignore: must equal the bytes pinax writes"), "{said:?}");
+        assert!(said[4].starts_with("GIT_ATTR_SOURCE is set"), "{said:?}");
+    }
+
+    #[test]
+    fn a_marker_the_commit_adds_to_any_markdown_file_is_refused() {
+        let at = path("notes/n.md");
+        let mut tree = Memory::default();
+        tree.index.insert(at.clone(), "a\n>>>>>>> theirs\n".to_owned());
+        tree.index.insert(path("PERSONAL.md"), "hi\n".to_owned());
+        tree.written.push(at.clone());
+        assert_eq!(verdict(&tree).errors().count(), 0, "a marker the commit does not add");
+        tree.added.insert(at, BTreeSet::from([2]));
+        assert_eq!(said(verdict(&tree).errors()), ["notes/n.md: unresolved conflict markers"]);
     }
 }

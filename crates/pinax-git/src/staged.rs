@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use pinax_exec::run::{Command, RunOutcome};
-use pinax_gate::ports::{Change, StagedTree, StagedTreeError};
+use pinax_gate::ports::{AttributeSources, Change, Entry, ObjectId, StagedTree, StagedTreeError, Undecryptable};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::is_ciphertext;
 
@@ -40,19 +40,23 @@ const DIFF_LIMIT: Duration = Duration::from_secs(120);
 
 /// How many blobs are decrypted, or staged diffs read, at once (brain's `_DECRYPT_WORKERS`): each is a git process
 /// and its git-crypt runs.
-const DECRYPT_WORKERS: usize = 8;
+pub(crate) const DECRYPT_WORKERS: usize = 8;
 
 /// The index's entries and HEAD's tree, listed once.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Snapshot {
     /// Each path the index holds at stage 0, with its blob id.
-    index: BTreeMap<String, String>,
+    pub(crate) index: BTreeMap<String, String>,
+    /// The mode of each path the index holds at stage 0.
+    modes: BTreeMap<String, String>,
+    /// A path the index holds that is not UTF-8, when there is one: no rule may pass it over.
+    unreadable: Option<String>,
     /// The paths the index holds unmerged.
-    unmerged: BTreeSet<String>,
+    pub(crate) unmerged: BTreeSet<String>,
     /// Each blob path of HEAD's tree, with its id; none before the first commit.
     head: BTreeMap<String, String>,
     /// The index file the staged reads name, when it is not the store's default one.
-    index_file: Option<PathBuf>,
+    pub(crate) index_file: Option<PathBuf>,
 }
 
 /// The one line that says why a git run failed: the last line of its stderr (git puts the `fatal:` summary last),
@@ -128,7 +132,12 @@ impl Repo {
     }
 
     /// The output of a staged read that must exit 0, or why it did not.
-    fn staged_output<I, S>(&self, index: Option<&Path>, verb: &str, args: I) -> Result<Vec<u8>, StagedTreeError>
+    pub(crate) fn staged_output<I, S>(
+        &self,
+        index: Option<&Path>,
+        verb: &str,
+        args: I,
+    ) -> Result<Vec<u8>, StagedTreeError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
@@ -157,7 +166,7 @@ impl Repo {
     }
 
     /// The snapshot, listed once a run.
-    fn snapshot(&self) -> Result<&Snapshot, StagedTreeError> {
+    pub(crate) fn snapshot(&self) -> Result<&Snapshot, StagedTreeError> {
         self.snapshot.get_or_init(|| self.list()).as_ref().map_err(Clone::clone)
     }
 
@@ -170,9 +179,15 @@ impl Repo {
         let index_file = self.own_index(Path::new(&gitdir));
         let at = index_file.as_deref();
         let mut snap = Snapshot { index_file: index_file.clone(), ..Snapshot::default() };
-        for ([_, id, stage], path) in records(&self.staged_output(at, "ls-files", ["ls-files", "-s", "-z"])?) {
+        let listing = self.staged_output(at, "ls-files", ["ls-files", "-s", "-z"])?;
+        snap.unreadable = listing
+            .split(|b| *b == 0)
+            .find(|r| std::str::from_utf8(r).is_err())
+            .map(|r| String::from_utf8_lossy(r).into_owned());
+        for ([mode, id, stage], path) in records(&listing) {
             if stage == "0" {
                 snap.index.insert(path.to_owned(), id.to_owned());
+                snap.modes.insert(path.to_owned(), mode.to_owned());
             } else {
                 // A conflict in progress: stages 1-3 are not what a commit records.
                 snap.unmerged.insert(path.to_owned());
@@ -472,6 +487,49 @@ impl StagedTree for Repo {
         }
         Ok(found)
     }
+
+    fn entries(&self) -> Result<BTreeMap<RelPath, Entry>, StagedTreeError> {
+        let snap = self.snapshot()?;
+        if let Some(record) = &snap.unreadable {
+            return Err(StagedTreeError(format!("git ls-files: a path pinax cannot read: {record}")));
+        }
+        if let Some(path) = snap.unmerged.first() {
+            return Err(StagedTreeError(format!("{path}: unmerged (resolve the conflict first)")));
+        }
+        snap.index
+            .iter()
+            .map(|(path, id)| {
+                let unread = || StagedTreeError(format!("git ls-files: an entry pinax cannot read: {path} {id}"));
+                let rel = store_path(path).ok_or_else(unread)?;
+                let id = ObjectId::parse(id).ok_or_else(unread)?;
+                let regular = matches!(snap.modes.get(path).map(String::as_str), Some("100644" | "100755"));
+                Ok((rel, Entry { regular, id }))
+            })
+            .collect()
+    }
+
+    fn head_ids(&self) -> Result<BTreeMap<RelPath, ObjectId>, StagedTreeError> {
+        let snap = self.snapshot()?;
+        snap.head
+            .iter()
+            .map(|(path, id)| {
+                let unread = || StagedTreeError(format!("git ls-tree: an entry pinax cannot read: {path} {id}"));
+                Ok((store_path(path).ok_or_else(unread)?, ObjectId::parse(id).ok_or_else(unread)?))
+            })
+            .collect()
+    }
+
+    fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError> {
+        self.blob_map(ids)
+    }
+
+    fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>> {
+        self.judge_all(blobs)
+    }
+
+    fn attribute_sources(&self) -> AttributeSources {
+        self.attributes()
+    }
 }
 
 #[cfg(test)]
@@ -499,5 +557,25 @@ mod tests {
         let found = sections(diff);
         assert_eq!(found.len(), 1);
         assert_eq!(found.get(&("aa".to_owned(), "bb".to_owned())), Some(&BTreeSet::from([1, 2])));
+    }
+
+    #[test]
+    fn a_page_git_shows_as_binary_fails_the_read() {
+        let (dir, repo) = crate::repo::tests::repo(&[(".gitattributes", "*.md -diff\n"), ("p.md", "a\n")]);
+        std::fs::write(dir.path().join("p.md"), "a\nb\n").expect("written");
+        crate::repo::tests::git(dir.path(), &["add", "p.md"]);
+        let error = repo.added_lines(&[RelPath::new("p.md").expect("a path")]).expect_err("no lines");
+        assert!(error.0.contains("git shows a page as binary"), "{error}");
+    }
+
+    #[test]
+    fn an_entry_is_regular_or_not_and_every_path_is_read() {
+        let (dir, repo) = crate::repo::tests::repo(&[("a.md", "a\n")]);
+        std::os::unix::fs::symlink("a.md", dir.path().join("l.md")).expect("a link");
+        crate::repo::tests::git(dir.path(), &["add", "l.md"]);
+        let entries = repo.entries().expect("the index");
+        let regular: Vec<(&str, bool)> = entries.iter().map(|(p, e)| (p.as_str(), e.regular)).collect();
+        assert_eq!(regular, [("a.md", true), ("l.md", false)]);
+        assert_eq!(repo.head_ids().expect("HEAD").len(), 1);
     }
 }

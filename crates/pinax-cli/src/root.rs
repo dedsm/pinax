@@ -43,6 +43,9 @@ const GIT_VAR: &str = "PINAX_GIT";
 /// The variable a commit hook is given the index the commit records in.
 const INDEX_VAR: &str = "GIT_INDEX_FILE";
 
+/// The variable that makes git read attributes from another tree, which the encryption gate refuses (G5).
+const ATTR_SOURCE_VAR: &str = "GIT_ATTR_SOURCE";
+
 /// The git the build baked in, `PINAX_BAKED_GIT` at compile time: none in a dev build, which finds git on PATH. The
 /// Nix package sets PINAX_GIT in its wrapper until E36 compiles the path in here instead.
 const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
@@ -65,6 +68,8 @@ struct Environment {
     /// GIT_INDEX_FILE, unset or empty meaning none: the index a commit hook was given, which the staged reads keep
     /// when it is the store's own.
     index_var: Option<OsString>,
+    /// Whether GIT_ATTR_SOURCE is set (and not empty).
+    attr_source_set: bool,
 }
 
 // Why a run stops before its verb: brain's `die` cases at the root, each a kernel Refusal with its code.
@@ -207,6 +212,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         revisions: &repo,
         git: &repo,
         fixed_clock: fixed,
+        attr_source_set: env.attr_source_set,
     };
     // A commit refuses the fixed clock first, before the store's state is looked at (brain's `_state_refusal`).
     if command.commits() && fixed && !repo.fixed_clock_commits() {
@@ -243,6 +249,7 @@ impl Environment {
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
             git_var: nonempty(GIT_VAR),
             index_var: nonempty(INDEX_VAR),
+            attr_source_set: nonempty(ATTR_SOURCE_VAR).is_some(),
         }
     }
 
@@ -315,6 +322,7 @@ mod tests {
             cwd: PathBuf::from("/work/dir"),
             git_var: None,
             index_var: None,
+            attr_source_set: false,
         }
     }
 

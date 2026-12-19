@@ -82,7 +82,7 @@ Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_f
 
 - **Size**: M
 - **Risk**: high: the gate's encryption and push rules decide whether plaintext can reach a commit or leave by a push.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST17
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encryption_rules.rs && scripts/dev test tests/tests/push_rules.rs && scripts/dev check`
