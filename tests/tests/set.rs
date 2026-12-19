@@ -302,7 +302,7 @@ fn with_must_name_person_pages() {
     s.write("resources/not-a-person.md", &fm("not-a-person", "resource", "active", &[], ""));
     assert_eq!(
         refused(&s, &["set", "n-0000a1", "with", "pat-dooe"]),
-        "pinax: refusing to write invalid page:\n  resources/n-0000a1.md: broken link [[pat-dooe]]"
+        "pinax: refusing to write invalid page:\n  resources/n-0000a1.md: broken link [[pat-dooe]] — no such page"
     );
     assert_eq!(
         refused(&s, &["set", "n-0000a1", "with", "not-a-person"]),
@@ -329,7 +329,7 @@ fn subject_takes_me_or_a_person() {
     assert!(s.read("resources/n-0000d1.md").contains("\nsubject: \"[[pat-doe]]\"\n"));
     assert_eq!(
         refused(&s, &["set", "n-0000d1", "subject", "nobody"]),
-        "pinax: refusing to write invalid page:\n  resources/n-0000d1.md: broken link [[nobody]]"
+        "pinax: refusing to write invalid page:\n  resources/n-0000d1.md: broken link [[nobody]] — no such page"
     );
     s.pinax(&["check"]).ok();
 }
