@@ -130,7 +130,8 @@ fn init_makes_the_store_store_names_and_the_first_commit_names_it() {
 #[test]
 fn a_relative_directory_is_made_from_the_working_directory_and_printed_as_a_shell_reads_it() {
     let s = Sandbox::new();
-    let dest = s.root().join("my store");
+    // The working directory is the sandbox's root, which the process knows by the directory the link names.
+    let dest = s.real().join("my store");
     let run = s.pinax(&["init", "my store", "--no-gpg"]).ok();
     let quoted = format!("'{}'", dest.display());
     assert_eq!(run.stdout, initialised_as(&dest, &quoted, &format!("PINAX_DIR={quoted} ")));
