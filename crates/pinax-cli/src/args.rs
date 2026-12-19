@@ -9,6 +9,7 @@ use std::str::FromStr;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{ArgGroup, CommandFactory, FromArgMatches, Parser, Subcommand};
+use pinax_capture::rotate::{KEEP_ENTRIES, MAX_LINES};
 use pinax_encryption::refusal::CommandClass;
 use pinax_pages::new::Request;
 use pinax_pages::schema::{Attention, Horizon, Kind, Status};
@@ -58,6 +59,11 @@ pub enum Command {
     Q(QueryArgs),
     /// Write one file under raw/inbox/ (or '-' from stdin); with --title, a named raw file instead.
     Capture(CaptureArgs),
+    /// Prepend a dated entry to log.md (the date from the clock); with --for, list a page's entries instead.
+    Log(LogArgs),
+    /// Move log.md's older entries into log-archive/<year>.md (mechanical), and print the commit line that commits
+    /// them.
+    RotateLog(RotateLogArgs),
     /// Create a schema-perfect page: its kind's body skeleton (or its shape's), its path printed.
     New(NewArgs),
 }
@@ -80,6 +86,9 @@ impl Command {
             Command::Reindex(_) => CommandClass::Writer,
             Command::Q(_) => CommandClass::PageReader,
             Command::Capture(_) => CommandClass::Writer,
+            Command::Log(args) if args.page().is_some() => CommandClass::PageReader,
+            Command::Log(_) => CommandClass::Writer,
+            Command::RotateLog(_) => CommandClass::Writer,
             Command::New(_) => CommandClass::Writer,
         }
     }
@@ -160,6 +169,37 @@ pub struct CaptureArgs {
     /// The view it was captured from (a view id or module:<name>).
     #[arg(long, value_name = "VIEW")]
     pub from: Option<String>,
+}
+
+/// `log`'s arguments: the entry's message, or the page whose entries to list.
+#[derive(Debug, clap::Args)]
+pub struct LogArgs {
+    /// The entry: `- <today> — MESSAGE`.
+    pub message: Option<String>,
+    /// List the entries of log.md and its archives that link to PAGE (a slug or a path) instead of writing one.
+    #[arg(long = "for", value_name = "PAGE")]
+    pub for_page: Option<String>,
+}
+
+impl LogArgs {
+    /// The page `--for` names: none when it is not given or empty (brain tests it for truth, so an empty one writes).
+    pub fn page(&self) -> Option<&str> {
+        self.for_page.as_deref().filter(|page| !page.is_empty())
+    }
+}
+
+/// `rotate-log`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct RotateLogArgs {
+    /// Rotate only when log.md is longer than LINES.
+    #[arg(long, value_name = "LINES", default_value_t = MAX_LINES)]
+    pub threshold: usize,
+    /// The newest entries to keep in log.md.
+    #[arg(long, value_name = "N", default_value_t = KEEP_ENTRIES)]
+    pub keep: usize,
+    /// Rotate even within the threshold.
+    #[arg(long)]
+    pub force: bool,
 }
 
 /// `reindex`'s flags.
@@ -381,6 +421,14 @@ mod tests {
         assert_eq!(class(&["pinax", "capture", "x"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "capture", "--title", "t", "-"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "new", "project", "p"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "log", "x"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "log", "--for", "p"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "log", "--for", ""]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "rotate-log"]), Some(CommandClass::Writer));
+        assert_eq!(
+            class(&["pinax", "rotate-log", "--force", "--keep", "1", "--threshold", "9"]),
+            Some(CommandClass::Writer)
+        );
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

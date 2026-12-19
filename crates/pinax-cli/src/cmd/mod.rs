@@ -8,10 +8,12 @@ mod config;
 mod encrypt;
 mod json;
 mod links;
+mod log;
 mod new;
 mod normalize;
 mod q;
 mod reindex;
+mod rotate_log;
 mod today;
 mod version;
 
@@ -108,5 +110,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Q(args) => q::run(args, cx, out, err),
         Command::Capture(args) => capture::run(args, cx, out, err),
         Command::New(args) => new::run(args, cx, out, err),
+        Command::Log(args) => log::run(args, cx, out, err),
+        Command::RotateLog(args) => rotate_log::run(args, cx, out, err),
     }
 }

@@ -433,7 +433,9 @@
           "paths": [
             "crates/pinax-capture/src/capture.rs",
             "crates/pinax-capture/src/findings.rs",
-            "crates/pinax-capture/src/inbox.rs"
+            "crates/pinax-capture/src/inbox.rs",
+            "crates/pinax-capture/src/log.rs",
+            "crates/pinax-capture/src/rotate.rs"
           ]
         }
       ]

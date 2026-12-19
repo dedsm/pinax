@@ -46,9 +46,9 @@ Ports (brain.py lines): 9367–9511 (log, rotate-log), 6576–6603 (the recent a
 
 Brain tests to cover: test_fast_commit_msg (rotate line), rotate cases of test_slow_activity, the log cases of test_fast_encryption and test_slow_encryption (refused on a locked store).
 
-- **Size**: S
+- **Size**: S: two verbs over one file and its archives, in the Capture crate and the composition root
 - **Risk**: low: new verbs over log.md alone; rotate-log moves old entries into the yearly archives, with git keeping the text, and commits nothing itself.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST15, ST08
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/log.rs && scripts/dev check`

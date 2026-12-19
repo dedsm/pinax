@@ -786,6 +786,7 @@ dependencies = [
  "pinax-kernel",
  "pinax-pages",
  "sha1_smol",
+ "shlex",
 ]
 
 [[package]]
