@@ -236,3 +236,23 @@ test('AGENTS.md rule 1 and D-005 say naming a file in a published part is rule 7
   assert.match(read('.claude/skills/pinax/skills/review/SKILL.md').replace(/\s+/g, ' '), /architecture reviewer again/)
   assert.match(read('.claude/skills/pinax/README.md').replace(/\s+/g, ' '), /flat beside its findings/)
 })
+
+test("the general and the spec reviewers each ask what a tool, the standard library or a maintained crate already does, a port of brain's internals where one does a finding", () => {
+  const question = /what here does a tool, the standard library or a maintained crate already do\?/
+  const w = world('tools-general')
+  builtToGate(w)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const general = briefText(w.records, 'general').replace(/\s+/g, ' ')
+  assert.match(general, question)
+  assert.match(general, /port of brain's internals[^.]*finding/, 'the general reviewer names such a port in the diff as a finding')
+
+  const s = world('tools-spec')
+  s.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
+  s.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  s.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
+  assert.equal(s.loop('gate').status, 0)
+  assert.equal(s.loop('review', 'brief', 'spec').status, 0)
+  const spec = fs.readFileSync(briefOf(specDir(s), 'spec'), 'utf8').replace(/\s+/g, ' ')
+  assert.match(spec, question)
+  assert.match(spec, /story that asks for a port of brain's internals[^.]*finding/, 'the spec reviewer names a story asking for such a port as a finding')
+})

@@ -154,6 +154,9 @@ const start = (dir, { config, declaration, epic }) => {
   shIn(env, ['git', 'commit', '-q', '-m', 'chore: the start'], work)
   shIn(env, ['git', 'push', '-q', 'origin', 'main'], work)
   writeIn(fake, 'epic.json', JSON.stringify(epicJson()))
+  // The full check's loop.xml, empty, as a check that ran the loop's tests writes it: a test of a check that ran none
+  // removes it.
+  writeIn(fake, 'check-junit/loop.xml', '<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n</testsuites>\n')
   writeIn(fake, 'runs.json', JSON.stringify([{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }]))
 }
 // Each distinct start is built once per test file's process, as a template under BASE/.templates/, and each world is a
@@ -477,8 +480,9 @@ export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn n
 // item an outline gives by its line.
 export const pubFns = (n, tag = 'f') => Array.from({ length: n }, (_, i) => `pub fn ${tag}_${String(i + 1).padStart(5, '0')}() {} //${'.'.repeat(39 - tag.length - 21)}`).join('\n') + '\n'
 export const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
-// The planted epic with its story's Ports line and a Read line naming `read`, and the epic reader's answer to match.
-export const portingEpic = (read, ports = 'Ports (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.') =>
+// The planted epic with its story's line citing brain's behaviour and a Read line naming `read`, and the epic reader's
+// answer to match.
+export const portingEpic = (read, ports = "Brain's behaviour (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.") =>
   EPIC.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
     /- \*\*Contexts\*\*: Kernel\n$/,
     `- **Contexts**: Kernel\n- **Read**: ${read.map((f) => `\`${f}\` — worth reading`).join('; ')}\n`,

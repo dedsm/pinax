@@ -186,6 +186,20 @@ fn a_story_with_no_commands_or_read_line_has_none() {
     assert_eq!(strings(&read, "contexts"), ["Pages"]);
     assert!(strings(&read, "commands").is_empty(), "no Commands line, no commands");
     assert!(reads(&read).is_empty(), "no Read line, nothing to read");
+    assert_eq!(read["story"]["refactor"], serde_json::Value::Null, "no Refactor line: not a refactor");
+}
+
+#[test]
+fn a_refactor_gives_what_it_keeps_and_deletes_from_its_refactor_line() {
+    let fields = format!(
+        "{READY}{ONE_CONTEXT}- **Refactor**: keeps every page the store reads; deletes our own YAML parser for\n  \
+         serde_yaml's\n"
+    );
+    let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", &fields));
+    assert_eq!(
+        read["story"]["refactor"], "keeps every page the store reads; deletes our own YAML parser for serde_yaml's",
+        "its Refactor line, wrapped onto a line under it, read whole"
+    );
 }
 
 #[test]

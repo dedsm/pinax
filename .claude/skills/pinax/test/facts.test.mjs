@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, BASE, epicJson, world, GLOSSARY, bulk, pubFns, atBase, porting, builderFacts, READ_TABLE, READ_BASE, reading } from './harness.mjs'
 
-test("the brief writes the builder's facts to one file: the story's section, its Read list's text and the brain.py lines its Ports cite, numbered", () => {
+test("the brief writes the builder's facts to one file: the story's section, its Read list's text and the brain.py lines its section cites, numbered", () => {
   const w = porting('facts-whole', ['crates/pinax-kernel/src/lib.rs', 'crates/pinax-kernel/src', 'assets/logo.png'], {
     texts: { 'assets/logo.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x01, 0x02]) },
   })
@@ -16,7 +16,7 @@ test("the brief writes the builder's facts to one file: the story's section, its
   assert.equal(brief.status, 0, brief.err)
   const facts = builderFacts(w, brief)
   assert.match(facts, /^ +3\t### ST01: A thing$/m, "the story's section, with the epic's line numbers")
-  assert.match(facts, /^ +\d+\tPorts \(brain\.py lines\): 2–4, 7/m)
+  assert.match(facts, /^ +\d+\tBrain's behaviour \(brain\.py lines\): 2–4, 7/m)
   assert.match(facts, /^ +\d+\t- \*\*Done when\*\*:/m, 'the section whole')
   assert.match(facts, /crates\/pinax-kernel\/src\/lib\.rs[^\n]*\n[\s\S]*?^ +1\tpub fn kernel\(\) \{\}$/m, "a file's text, numbered")
   assert.equal(facts.match(/^### `crates\/pinax-kernel\/src\/lib\.rs`/gm)?.length, 1, 'read once, though the Read line and the crate root both name it')
@@ -27,6 +27,65 @@ test("the brief writes the builder's facts to one file: the story's section, its
   for (const n of [1, 5, 6, 8]) assert.doesNotMatch(facts, new RegExp(`\\tbrain line ${n}$`, 'm'), `brain.py line ${n} is not cited: an id, a code span and a decimal cite none`)
   assert.ok(facts.indexOf('### ST01: A thing') < facts.indexOf('pub fn kernel'), 'the section first')
   assert.ok(facts.indexOf('\tbrain line 2') < facts.indexOf('pub fn kernel'), 'the brain.py lines before the files its Read line names')
+})
+
+test("the facts file gives brain's cited lines as the behaviour to match at the published language, never code to translate, found by the config's pattern", () => {
+  const w = porting('facts-behaviour', ['crates/pinax-kernel/src/lib.rs'])
+  fs.mkdirSync(path.join(BASE, 'facts-behaviour', 'brain'), { recursive: true })
+  fs.writeFileSync(path.join(BASE, 'facts-behaviour', 'brain', 'brain.py'), Array.from({ length: 10 }, (_, i) => `brain line ${i + 1}`).join('\n') + '\n')
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = builderFacts(w, brief)
+  const heading = facts.match(/^## Brain's behaviour to match\b[^\n]*\n\n([^\n]+)/m)
+  assert.ok(heading, `a heading calls the cited lines brain's behaviour to match: ${facts}`)
+  assert.match(heading[1], /published language/, 'matched where the glossary pins it')
+  assert.match(heading[1], /never code to translate/)
+  assert.match(heading[1], /only where the published result depends on them/, "brain's loops, parsers and types carried over only where the result needs them")
+  assert.ok(facts.indexOf(heading[0]) < facts.indexOf('\tbrain line 2'), 'the cited lines under it')
+
+  // A section citing brain on the old line cites nothing: the config's pattern names the line.
+  const old = porting('facts-old-line', ['crates/pinax-kernel/src/lib.rs'], { ports: 'Ports (brain.py lines): 2–4.' })
+  fs.mkdirSync(path.join(BASE, 'facts-old-line', 'brain'), { recursive: true })
+  fs.writeFileSync(path.join(BASE, 'facts-old-line', 'brain', 'brain.py'), 'brain line 1\nbrain line 2\nbrain line 3\nbrain line 4\n')
+  const was = old.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(was.status, 0, was.err)
+  const said = builderFacts(old, was)
+  assert.match(said, /Its section cites no lines of brain\.py/)
+  assert.doesNotMatch(said, /\tbrain line 2$/m)
+})
+
+test('the builder is told to reach for a tool before writing its own, in the facts file and the feat skill', () => {
+  const w = porting('facts-tools', ['crates/pinax-kernel/src/lib.rs'])
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const flat = (s) => s.replace(/\s+/g, ' ')
+  const skill = fs.readFileSync(path.join(CHECKOUT, '.claude/skills/pinax/skills/feat/SKILL.md'), 'utf8')
+  for (const [where, text] of [['the facts file', builderFacts(w, brief)], ['the feat skill', skill]]) {
+    const said = flat(text)
+    assert.match(said, /before writing a parser, a format, a matcher, a date or path routine, a worker pool or a test helper/, `${where}: what it asks before`)
+    assert.match(said, /the standard library, a crate the workspace has, a maintained crate or a feature of git, git-crypt, gpg or dstask/, `${where}: what comes first`)
+    assert.match(said, /our own code only where none does the job, with the reason in a comment where it is written/, `${where}: our own code only then`)
+  }
+})
+
+test("no epic, the template or the loop holds the old line citing brain, and the format, the template and each epic's Reference name the new one", () => {
+  const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')
+  const epics = fs.readdirSync(path.join(CHECKOUT, 'docs/design/epics')).filter((n) => n.endsWith('.md'))
+  for (const n of epics) assert.doesNotMatch(read(`docs/design/epics/${n}`), /^Ports \(brain\.py lines\):/m, `${n} holds no Ports line`)
+  const cited = epics.flatMap((n) => read(`docs/design/epics/${n}`).match(/^Brain's behaviour \(brain\.py lines\):/gm) || [])
+  assert.ok(cited.length >= 45, `every story of EP1 to EP15 cites brain on the new line: ${cited.length}`)
+  const loop = ['loop', 'skills'].flatMap((d) => fs.readdirSync(path.join(CHECKOUT, '.claude/skills/pinax', d), { recursive: true }).map((f) => `.claude/skills/pinax/${d}/${f}`))
+  for (const rel of [...loop, '.claude/skills/pinax/README.md'].filter((f) => /\.(mjs|json|md)$/.test(f))) {
+    assert.doesNotMatch(read(rel), /Ports \(brain\.py lines\):/, `${rel} holds no Ports line`)
+  }
+  assert.match(read('docs/design/epics/_template.md'), /^Brain's behaviour \(brain\.py lines\): /m, "the template's story cites brain on the line")
+  const format = read('docs/design/epics/index.md').replace(/\s+/g, ' ')
+  assert.match(format, /`Brain's behaviour \(brain\.py lines\):`/, 'the format names the line')
+  for (const n of epics.filter((n) => /^ep(0\d|1[0-5])-/.test(n))) {
+    const reference = (read(`docs/design/epics/${n}`).split(/^## Reference$/m)[1] || '').split(/^## /m)[0]
+    assert.match(reference, /the brain\.py lines whose behaviour (?:it|they) match/, `${n}'s Reference`)
+    assert.doesNotMatch(reference, /lines it ports/, `${n}'s Reference`)
+  }
 })
 
 test('the facts file stays within 32 KB: a Read file that does not fit what is left is outlined and named so', () => {
@@ -73,7 +132,7 @@ test("the feat skill has the builder read the brief's facts file before any othe
 })
 
 test('a cited range of brain.py is cut at a line where the 32 KB end, with where it stopped, and one after it is named alone', () => {
-  const w = porting('facts-ranges', ['crates/pinax-kernel/src/lib.rs'], { ports: 'Ports (brain.py lines): 1–1000, 2001–3000.' })
+  const w = porting('facts-ranges', ['crates/pinax-kernel/src/lib.rs'], { ports: "Brain's behaviour (brain.py lines): 1–1000, 2001–3000." })
   fs.mkdirSync(path.join(BASE, 'facts-ranges', 'brain'), { recursive: true })
   const brain = path.join(BASE, 'facts-ranges', 'brain', 'brain.py')
   fs.writeFileSync(brain, bulk(8000, 'p'))

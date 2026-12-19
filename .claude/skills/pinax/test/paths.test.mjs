@@ -1,0 +1,208 @@
+// The build loop's offline tests of its own paths (ST78): the one list of them in the loop's config, which the risk
+// table's loop row reads, scripts/check.d/loop runs the loop's tests by, and the gate holds the check's report to.
+// `scripts/dev test .claude/skills/pinax/test/paths.test.mjs`, and every file of the folder in scripts/check.d/loop.
+import { spawnSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { BASE, CHECKOUT, EPIC, LOOP, RED, nodeJunit, world } from './harness.mjs'
+
+const LOOP_CHECK = path.join(CHECKOUT, 'scripts/check.d/loop')
+const passing = (name) =>
+  `import fs from 'node:fs'\nimport { test } from 'node:test'\ntest('${name} passes', () => { fs.appendFileSync(process.env.D + '/ran', '${name}\\n') })\n`
+
+// What a planted run sees: none of this run's own test runner's, check's or git's variables, git's config only the test
+// identity, and $D the tree's folder (beside its clone), where a planted test writes that it ran.
+const envOf = (dir, extra = {}) => {
+  const env = { ...process.env }
+  for (const k of Object.keys(env)) if (/^(NODE_TEST|CHECK_|LOOP_|PINAX_|GIT_)/.test(k)) delete env[k]
+  return {
+    ...env,
+    D: dir,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Test',
+    GIT_AUTHOR_EMAIL: 'test@example.invalid',
+    GIT_COMMITTER_NAME: 'Test',
+    GIT_COMMITTER_EMAIL: 'test@example.invalid',
+    ...extra,
+  }
+}
+// A clone with a bare remote as its origin, holding the checkout's loop (its config as `tweak` edits it), its check of the
+// loop's tests, one loop test and one file outside the loop, pushed as origin/main.
+const gitTree = (name, tweak = null) => {
+  const dir = path.join(BASE, name)
+  const work = path.join(dir, 'work')
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const sh = (argv, cwd = work) => {
+    const done = spawnSync(argv[0], argv.slice(1), { cwd, env: envOf(dir), encoding: 'utf8' })
+    if (done.status !== 0) throw new Error(`setting up the test: ${argv.join(' ')} failed: ${done.stderr}`)
+    return done.stdout.trim()
+  }
+  const write = (rel, text, mode) => {
+    fs.mkdirSync(path.dirname(path.join(work, rel)), { recursive: true })
+    fs.writeFileSync(path.join(work, rel), text, mode ? { mode } : undefined)
+  }
+  sh(['git', 'init', '-q', '--bare', '-b', 'main', path.join(dir, 'remote.git')], dir)
+  sh(['git', 'clone', '-q', path.join(dir, 'remote.git'), work], dir)
+  fs.cpSync(LOOP, path.join(work, '.claude/skills/pinax/loop'), { recursive: true })
+  if (tweak) {
+    const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
+    tweak(cfg)
+    write('.claude/skills/pinax/loop/config.json', JSON.stringify(cfg, null, 2))
+  }
+  write('scripts/check.d/loop', fs.readFileSync(LOOP_CHECK, 'utf8'), 0o755)
+  write('.claude/skills/pinax/test/one.test.mjs', passing('one'))
+  write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
+  write('.gitignore', 'tmp/\n')
+  sh(['git', 'add', '.'])
+  sh(['git', 'commit', '-q', '-m', 'chore: the start'])
+  sh(['git', 'push', '-q', 'origin', 'main'])
+  const commit = (files, subject) => {
+    for (const [rel, text] of Object.entries(files)) write(rel, text)
+    sh(['git', 'add', ...Object.keys(files)])
+    sh(['git', 'commit', '-q', '-m', subject])
+    return sh(['git', 'rev-parse', 'HEAD'])
+  }
+  const junit = path.join(dir, 'junit')
+  // The loop's check run as the full check runs it, its JUnit report asked for: its status, its output, which planted
+  // tests ran, and whether it wrote loop.xml.
+  const check = (...args) => {
+    fs.rmSync(path.join(dir, 'ran'), { force: true })
+    fs.rmSync(junit, { recursive: true, force: true })
+    fs.mkdirSync(junit)
+    const done = spawnSync(path.join(work, 'scripts/check.d/loop'), args, { cwd: work, env: envOf(dir, { CHECK_JUNIT: junit }), encoding: 'utf8', timeout: 60000 })
+    const ran = fs.existsSync(path.join(dir, 'ran')) ? fs.readFileSync(path.join(dir, 'ran'), 'utf8').split('\n').filter(Boolean).sort() : []
+    const all = `${done.stdout || ''}${done.stderr || ''}`
+    return { status: done.status, all, ran, report: fs.existsSync(path.join(junit, 'loop.xml')) }
+  }
+  return { dir, work, sh, write, commit, check }
+}
+
+test("with no change to the loop's paths against origin/main, the loop's check skips its tests, says why, and writes no loop.xml", () => {
+  const t = gitTree('paths-none')
+  const none = t.check()
+  assert.equal(none.status, 0, none.all)
+  assert.deepEqual(none.ran, [], 'no loop test ran')
+  assert.equal(none.report, false, 'no loop.xml')
+  assert.match(none.all, /skipped/)
+  assert.match(none.all, /touches none of the loop's paths/)
+  assert.match(none.all, /origin\/main/, 'against what')
+
+  // Code outside the loop, committed and in the working tree, tracked or not, touches none of them.
+  t.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n' }, 'feat(kernel): a change outside the loop')
+  t.write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {  }\n')
+  t.write('crates/pinax-new/src/lib.rs', 'pub fn new() {}\n')
+  const outside = t.check()
+  assert.equal(outside.status, 0, outside.all)
+  assert.deepEqual(outside.ran, [])
+  assert.equal(outside.report, false)
+  assert.match(outside.all, /skipped/)
+})
+
+test("a change touching the loop's paths runs every loop test, committed or only in the working tree, tracked or not", () => {
+  const t = gitTree('paths-touched')
+  t.write('.claude/skills/pinax/test/two.test.mjs', passing('two'))
+  const untracked = t.check()
+  assert.equal(untracked.status, 0, untracked.all)
+  assert.deepEqual(untracked.ran, ['one', 'two'], 'every loop test, not only the one changed')
+  assert.equal(untracked.report, true, 'loop.xml written')
+  assert.match(untracked.all, /\.claude\/skills\/pinax\/test\/two\.test\.mjs/, 'the loop path it touches named')
+
+  t.commit({ '.claude/skills/pinax/test/two.test.mjs': passing('two') }, 'test(build): another')
+  const committed = t.check()
+  assert.equal(committed.status, 0, committed.all)
+  assert.deepEqual(committed.ran, ['one', 'two'])
+  assert.equal(committed.report, true)
+
+  // A tracked loop file changed in the working tree alone, nothing committed past origin/main.
+  t.sh(['git', 'push', '-q', 'origin', 'main'])
+  t.write('.claude/skills/pinax/loop/config.json', `${fs.readFileSync(path.join(t.work, '.claude/skills/pinax/loop/config.json'), 'utf8')}\n`)
+  const modified = t.check()
+  assert.equal(modified.status, 0, modified.all)
+  assert.deepEqual(modified.ran, ['one', 'two'])
+})
+
+test("--since <rev> compares the range from it, as CI compares a push's", () => {
+  const t = gitTree('paths-since')
+  const loopAt = t.commit({ '.claude/skills/pinax/test/two.test.mjs': passing('two') }, 'test(build): another')
+  const codeAt = t.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n' }, 'feat(kernel): outside the loop')
+  t.sh(['git', 'push', '-q', 'origin', 'main'])
+  const after = t.check('--since', loopAt)
+  assert.equal(after.status, 0, after.all)
+  assert.deepEqual(after.ran, [], `only ${codeAt.slice(0, 12)} since it, outside the loop`)
+  assert.equal(after.report, false)
+  assert.match(after.all, /skipped/)
+  assert.match(after.all, new RegExp(loopAt.slice(0, 7)), 'since what')
+  const before = t.check('--since', `${loopAt}^`)
+  assert.equal(before.status, 0, before.all)
+  assert.deepEqual(before.ran, ['one', 'two'])
+  assert.equal(before.report, true)
+  // A range it cannot read (a push's first commit, or a base not fetched) runs them all, and says why.
+  const unknown = t.check('--since', '0000000000000000000000000000000000000000')
+  assert.equal(unknown.status, 0, unknown.all)
+  assert.deepEqual(unknown.ran, ['one', 'two'])
+  assert.match(unknown.all, /0000000/)
+})
+
+test("the loop's paths are one list in its config, which its check and the risk table's loop row both read", () => {
+  const t = gitTree('paths-config', (c) => {
+    c.loopPaths = [...(c.loopPaths || []), 'odd/**']
+  })
+  t.write('odd/x.txt', 'x\n')
+  const odd = t.check()
+  assert.equal(odd.status, 0, odd.all)
+  assert.deepEqual(odd.ran, ['one'], 'a path the list adds runs the loop tests')
+
+  const w = world('paths-risk', {
+    config: (c) => {
+      c.loopPaths = [...(c.loopPaths || []), 'odd/**']
+    },
+  })
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.commit({ 'odd/x.txt': 'x\n' }, 'feat(kernel): the thing')
+  const again = w.loop('brief', 'EP1', 'ST01')
+  assert.equal(again.status, 0, again.err)
+  assert.match(again.out, /^trigger: the loop's own [^\n]*\(medium\): [^\n]*odd\/x\.txt/m, "the loop row triggers on a path of the list")
+})
+
+// The planted story built to its gate's door, its code in `code`, the check's reports as `junit` gives them.
+const toGate = (name, code, junit = {}) => {
+  const w = world(name)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  fs.rmSync(path.join(w.fake, 'check-junit'), { recursive: true, force: true })
+  fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
+  for (const [file, text] of Object.entries(junit)) fs.writeFileSync(path.join(w.fake, 'check-junit', file), text)
+  w.commit({ ...code, 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  return w
+}
+
+test('the gate takes a check that wrote no loop.xml as no loop change only when no loop path changed', () => {
+  const outside = toGate('paths-gate-outside', { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' })
+  const passed = outside.loop('gate')
+  assert.equal(passed.status, 0, passed.out + passed.err)
+
+  const inside = toGate('paths-gate-inside', { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', '.claude/agents/helper.md': 'A helper.\n' })
+  const refused = inside.loop('gate')
+  assert.equal(refused.status, 1, refused.out + refused.err)
+  assert.match(refused.out, /^ {2}- [^\n]*loop's tests[^\n]*\.claude\/agents\/helper\.md/m, 'the loop path named, and the loop tests the check did not run')
+
+  const ran = toGate('paths-gate-ran', { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', '.claude/agents/helper.md': 'A helper.\n' }, { 'loop.xml': nodeJunit('x', 'AssertionError').replace(/<failure[\s\S]*<\/failure>/, '').replace(' failure="m"', '') })
+  const gated = ran.loop('gate')
+  assert.equal(gated.status, 0, gated.out + gated.err)
+})
+
+test("AGENTS.md and the loop's README say the loop's tests run, in the check and in CI, only when a change touches the loop", () => {
+  for (const rel of ['AGENTS.md', '.claude/skills/pinax/README.md']) {
+    const said = fs.readFileSync(path.join(CHECKOUT, rel), 'utf8').replace(/\s+/g, ' ')
+    assert.match(said, /only when (?:a|the) change touches the loop/, `${rel} says when they run`)
+    assert.match(said, /loopPaths/, `${rel} names the list`)
+  }
+})
