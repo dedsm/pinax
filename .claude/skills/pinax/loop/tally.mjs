@@ -229,9 +229,16 @@ const reviewsOf = (r) => {
 }
 
 const sizeOf = (r) => r.size?.declared || r.size?.size || null
-// The risk a build declared, or, from before risks were declared, the one its brief ran at; null when its report knows
-// neither. A judge's window is a size and that risk.
-const riskOf = (r) => r.forecast?.risk?.predicted?.declared || r.forecast?.risk?.predicted?.level || null
+// The risk a build declared, or, from before risks were declared, the one its brief ran at: its forecast's, else its
+// last passing brief's in the records a worktree still holds, else the risk its report says the reviews ran at (the
+// brief's, at its floors); null when none says. A judge's window is a size and that risk.
+const riskOf = (r) => {
+  if (!('brief_risk' in r)) {
+    const briefs = r.dir ? readLines(path.join(r.dir, 'events.jsonl')).filter((e) => e && e.step === 'brief' && e.exit === 0 && e.risk && (!r.at || !e.at || e.at <= r.at)) : []
+    r.brief_risk = briefs.length ? briefs[briefs.length - 1].risk : null
+  }
+  return r.forecast?.risk?.predicted?.declared || r.forecast?.risk?.predicted?.level || r.brief_risk || r.risk || null
+}
 const windowOf = (r) => [sizeOf(r), riskOf(r)].filter(Boolean).join(' ')
 
 // The loop a build ran on, for a report written before the report named it: the one its brief ran (the last brief that
