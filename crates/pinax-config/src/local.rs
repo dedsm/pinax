@@ -55,10 +55,10 @@ impl fmt::Display for NoTable {
 /// What local.toml, holding `text`, gives the store at `store`, matching store paths as `machine` resolves them.
 pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> LocalLayer {
     let mut layer = LocalLayer::default();
-    let table: toml::Table = match text.parse() {
+    let table = match validate::parse(LOCAL_NAME, text) {
         Ok(table) => table,
         Err(e) => {
-            layer.errors.push(validate::syntax(LOCAL_NAME, text, &e));
+            layer.errors.push(e);
             return layer;
         }
     };

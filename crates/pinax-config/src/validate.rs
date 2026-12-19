@@ -105,10 +105,10 @@ impl Validated {
 pub fn validate(text: &str, builtin: BuiltinFields<'_>) -> Validated {
     let place = Place::store();
     let mut found = Validated { values: StoreValues::new(), errors: Vec::new(), warnings: Vec::new() };
-    let table: toml::Table = match text.parse() {
+    let table = match parse(STORE_NAME, text) {
         Ok(table) => table,
         Err(e) => {
-            found.errors.push(syntax(STORE_NAME, text, &e));
+            found.errors.push(e);
             return found;
         }
     };
@@ -138,9 +138,15 @@ pub fn validate(text: &str, builtin: BuiltinFields<'_>) -> Validated {
     found
 }
 
-/// The syntax error `err` that parsing `text`, the file `file`, gave.
-pub(crate) fn syntax(file: &'static str, text: &str, err: &toml::de::Error) -> ConfigError {
-    ConfigError { place: Place { file, table: None }, problem: Problem::Syntax(toml_error::locate(text, err)) }
+/// The table `text`, the file `file`, holds, or its one syntax error: toml's, or brain's at a date the calendar has no
+/// day for (year 0), which toml reads and brain's reader refuses.
+pub(crate) fn parse(file: &'static str, text: &str) -> Result<toml::Table, ConfigError> {
+    let syntax = |error| ConfigError { place: Place { file, table: None }, problem: Problem::Syntax(error) };
+    let table: toml::Table = text.parse().map_err(|e| syntax(toml_error::locate(text, &e)))?;
+    match toml_error::no_such_date(text) {
+        Some(error) => Err(syntax(error)),
+        None => Ok(table),
+    }
 }
 
 /// The leaf values of `table`, found under `prefix` of the file at `place`, in the document's order, with an error
@@ -201,8 +207,8 @@ pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFi
             Ok(Value::Str(s.to_owned()))
         }
         Rule::Date => match raw {
-            // A date TOML reads that the calendar has no day for (year 0) is refused in brain's words: Python's
-            // `date` cannot hold it, so brain's TOML reader refuses the file.
+            // A date the calendar has no day for (year 0) is refused with the file (`parse`); a value checked on
+            // its own is refused here, in the same words.
             toml::Value::Datetime(toml::value::Datetime { date: Some(d), time: None, offset: None }) => {
                 let date = Date::new(i32::from(d.year), d.month, d.day).map_err(|_| ValueError::NoSuchDate)?;
                 Ok(Value::Date(Some(date)))
@@ -500,7 +506,7 @@ impl fmt::Display for ValueError {
             }
             ValueError::Pattern { value, pattern } => write!(f, "\"{value}\" does not match {pattern}"),
             ValueError::NotADate { got } => write!(f, "expected a TOML date (YYYY-MM-DD, not quoted), got {got}"),
-            ValueError::NoSuchDate => f.write_str("Invalid date or datetime"),
+            ValueError::NoSuchDate => f.write_str(toml_error::NO_SUCH_DATE),
             ValueError::Empty => f.write_str("must not be empty"),
             ValueError::ItemType { index, got } => write!(f, "item {index}: expected string, got {got}"),
             ValueError::ItemBlank { index } => write!(f, "item {index}: must not be blank"),

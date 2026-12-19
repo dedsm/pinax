@@ -21,8 +21,9 @@ declared reads do not name, which archcheck's A3 refuses:
 ## Decision
 
 Configuration reads the kernel's `date` beside `relpath`, `store`, `finding`, `difflib` and `manual_table`: a date
-key's value is the kernel's `Date`, converted once where the value is checked, and a TOML date the calendar has no
-day for is refused there in brain's words (`Invalid date or datetime`).
+key's value is the kernel's `Date`, converted once where the value is checked. A TOML date the calendar has no day
+for (year 0) refuses the file as brain's reader does: one syntax error at the value's line and column, in brain's
+words (`Invalid date or datetime`).
 
 Links reads Pages' `slug` beside its other Pages reads: `destination` parses the destination with `Slug::parse`, then
 checks it has two parts or more and that the first is a bucket. Nothing else in the declaration changes.
