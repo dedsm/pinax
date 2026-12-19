@@ -56,7 +56,7 @@ several ranges (P43); the tally counts, for each role of each build, the read re
 sets them by loop change beside dollars. The loop's sessions alone carry a read guard (`loop/guard.mjs`, P19): a
 PreToolUse hook the feat and review skills and `.claude/agents/pinax-reader.md` declare in their frontmatter, never a
 project setting, which would bind every session in the checkout. It refuses reading a file past the config's
-`bounds.file` whole, by Read without a range or by a shell command that prints it whole (`cat`, `rtk read`…), with its
+`bounds.file` whole, by Read without a range or by a shell command that prints it whole (`cat`, `rtk read`, `git show <rev>:<file>`…), with its
 remedy: search it, then read the range. A ranged read passes, the one an Edit needs before it among them, and so do the
 loop's records a step reads whole (the facts file, a brief), but not the loop's copy of its scripts under them. The
 guard runs as the checkout has it: it judges no change.

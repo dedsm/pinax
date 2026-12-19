@@ -104,7 +104,18 @@ test('the read guard refuses a shell command that prints a file past 32 KB whole
   const said = guard(w, 'Bash', { command: 'cat crates/big.rs' }).err
   assert.match(said, /search it/)
   assert.match(said, /sed -n/)
+  w.sh(['git', 'add', 'crates/big.rs', 'crates/small.rs'])
+  w.sh(['git', 'commit', '-q', '-m', 'chore: a big file', '-m', 'Why.'])
+  for (const whole of ['git show HEAD:crates/big.rs', 'rtk read crates/big.rs --level none', 'rtk read -n crates/big.rs', 'cat -n crates/big.rs']) {
+    assert.equal(bash(whole), 2, `refused: ${whole}`)
+  }
+  assert.match(guard(w, 'Bash', { command: 'git show HEAD:crates/big.rs' }).err, /HEAD:crates\/big\.rs/)
   for (const fine of [
+    'git show HEAD:crates/small.rs',
+    'git show HEAD:crates/big.rs | grep -n let',
+    'git show --stat HEAD',
+    'rtk read crates/big.rs --head-lines 80',
+    'rtk read -m 40 crates/big.rs',
     'cat crates/small.rs',
     'cat crates/big.rs | grep -n let',
     "sed -n '1,80p' crates/big.rs",

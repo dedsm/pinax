@@ -10,6 +10,7 @@
 //
 // It runs as the checkout has it, never through loop.mjs: it judges no change, and a hook runs on every tool call, too
 // often for origin/main's copy to be taken each time.
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,7 +28,17 @@ const BINARY = /\.(png|jpe?g|gif|webp|bmp|ico|pdf)$/i
 // names no file it can find, and passes.
 const wordsOf = (text) => [...text.matchAll(/'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3])
 
-// The files a shell command prints whole: of each pipeline, its last stage, unless it writes to a file.
+// rtk read's flags that bound what it prints (`rtk read --help`), and those that take a value without bounding it.
+const RTK_RANGES = /^(-m|--max-lines|--head-lines|--tail-lines)(=|$)/
+const RTK_VALUED = new Set(['-l', '--level'])
+// What `rtk read <args>` prints whole: its files, unless a flag bounds it.
+const rtkFiles = (args) => {
+  if (args.some((w) => RTK_RANGES.test(w))) return []
+  return args.filter((w, i) => !w.startsWith('-') && !RTK_VALUED.has(args[i - 1]))
+}
+
+// The files a shell command prints whole, each an absolute path or a blob `git show <rev>:<path>` names ({ dir, blob }):
+// of each pipeline, its last stage, unless it writes to a file.
 const printed = (command, cwd) => {
   const out = []
   let dir = cwd
@@ -45,10 +56,12 @@ const printed = (command, cwd) => {
       words = words.slice(1)
     }
     const name = path.basename(words[0] || '')
-    // rtk read's own flags may bound what it prints, so it prints whole only without them; a printer's flags never do.
-    const rtk = name === 'rtk' && words[1] === 'read'
-    if (rtk && words.slice(2).some((w) => w.startsWith('-'))) continue
-    const files = rtk ? words.slice(2) : PRINTERS.has(name) ? words.slice(1).filter((w) => !w.startsWith('-')) : []
+    if (name === 'git' && words[1] === 'show') {
+      out.push(...words.slice(2).filter((w) => !w.startsWith('-') && /^[^:]*:./.test(w)).map((blob) => ({ dir, blob })))
+      continue
+    }
+    // A printer's flags never bound what it prints.
+    const files = name === 'rtk' && words[1] === 'read' ? rtkFiles(words.slice(2)) : PRINTERS.has(name) ? words.slice(1).filter((w) => !w.startsWith('-')) : []
     out.push(...files.map((f) => path.resolve(dir, f)))
   }
   return out
@@ -86,6 +99,13 @@ const main = () => {
     how = "sed -n '<from>,<to>p' <file>, or Read with offset and limit"
   }
   for (const file of files) {
+    if (typeof file === 'object') {
+      // A blob's size from git, asked only when a command shows one.
+      const asked = spawnSync('git', ['cat-file', '-s', file.blob], { cwd: file.dir, encoding: 'utf8' })
+      const size = Number(asked.status === 0 ? asked.stdout.trim() : NaN)
+      if (!(size > bound)) continue
+      return refused(file.blob, size, bound, "git show <rev>:<file> | sed -n '<from>,<to>p'")
+    }
     // The loop's records a step reads whole, never the loop's copy of its own scripts among them.
     const own = path.relative(records, file)
     if (!own.startsWith('..') && !path.isAbsolute(own) && own.split(path.sep)[0] !== 'loop') continue
@@ -98,14 +118,17 @@ const main = () => {
       continue
     }
     if (size <= bound) continue
-    const shown = path.relative(root, file).startsWith('..') ? file : path.relative(root, file)
-    process.stderr.write(
-      `the loop's read guard: ${shown} is ${Math.round(size / 1024)} KB, past the ${Math.round(bound / 1024)} KB a whole read may take in the loop's sessions, ` +
-        `and a whole read rides every later request: search it first (Grep, or grep -n), then read the range you need (${how}).\n`,
-    )
-    return 2
+    return refused(path.relative(root, file).startsWith('..') ? file : path.relative(root, file), size, bound, how)
   }
   return 0
+}
+
+const refused = (shown, size, bound, how) => {
+  process.stderr.write(
+    `the loop's read guard: ${shown} is ${Math.round(size / 1024)} KB, past the ${Math.round(bound / 1024)} KB a whole read may take in the loop's sessions, ` +
+      `and a whole read rides every later request: search it first (Grep, or grep -n), then read the range you need (${how}).\n`,
+  )
+  return 2
 }
 
 process.exit(main())
