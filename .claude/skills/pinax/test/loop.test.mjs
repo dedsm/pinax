@@ -2000,7 +2000,7 @@ test("a spec reviewer's brief inlines the change's diff", () => {
 
 test("a reviewer's diff is bounded as the facts are: a file's cut at 32 KB and past 96 KB left out, each named with the git diff that shows the rest", () => {
   const w = world('diff-bounds')
-  const big = { 'crates/pinax-new/src/a.rs': bulk(1000, 'a'), 'crates/pinax-new/src/b.rs': bulk(1000, 'b'), 'crates/pinax-new/src/c.rs': bulk(1000, 'c'), 'crates/pinax-new/src/d.rs': bulk(1000, 'd') }
+  const big = { 'crates/pinax-new/src/a.rs': bulk(1000, 'a'), 'crates/pinax-new/src/b.rs': bulk(1000, 'b'), 'crates/pinax-new/src/c.rs': bulk(1000, 'c'), 'crates/pinax-new/src/d.rs': bulk(1000, 'd'), 'crates/pinax-new/src/e.rs': bulk(1000, 'e') }
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', ...big })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const said = briefText(w.records, 'general')
@@ -2008,7 +2008,9 @@ test("a reviewer's diff is bounded as the facts are: a file's cut at 32 KB and p
   assert.match(said, /^\+a 00001 /m, 'the first file given')
   assert.doesNotMatch(said, /^\+a 01000 /m, 'to its first 32 KB')
   assert.match(said, new RegExp(`crates/pinax-new/src/a\\.rs[^\\n]*cut[^\\n]*\`git diff ${range} -- crates/pinax-new/src/a\\.rs\``), 'the cut file named with the git diff that shows the rest')
-  assert.doesNotMatch(said, /^\+d 00001 /m, 'a file past 96 KB is left out')
-  assert.match(said, new RegExp(`crates/pinax-new/src/d\\.rs[^\\n]*left out[^\\n]*\`git diff ${range} -- crates/pinax-new/src/d\\.rs\``), 'and named with the git diff that shows it')
+  // a.rs, b.rs and c.rs cut at 32 KB each; d.rs given what is left of 96 KB; e.rs past it.
+  assert.doesNotMatch(said, /^\+d 00100 /m, 'the whole bounded at 96 KB')
+  assert.doesNotMatch(said, /^\+e 00001 /m, 'a file past 96 KB is left out')
+  assert.match(said, new RegExp(`crates/pinax-new/src/e\\.rs[^\\n]*left out[^\\n]*\`git diff ${range} -- crates/pinax-new/src/e\\.rs\``), 'and named with the git diff that shows it')
   assert.match(said, new RegExp(`tests/tests/a\\.rs[^\\n]*\`git diff ${range} -- tests/tests/a\\.rs\``), 'every file after it too')
 })
