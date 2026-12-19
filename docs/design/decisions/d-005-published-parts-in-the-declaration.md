@@ -70,6 +70,22 @@ glossary pins and archcheck too lenient to keep it so. E54 amends the decision:
   unknown part is, so a misspelt `published` is never read as none; a `reads` row is held the same way. The glossary `[project]` names must be a file of
   the tree (A1).
 
+## Amended (E64)
+
+Builders rejected findings that asked them to name a published output file in its context's part, reading AGENTS.md
+rule 1 as if every edit of the declaration were a change to the map; so the declaration drifted, and the glossary gap,
+which sees only the files a part names, could not see the rest (`crates/pinax-pages/src/py.rs`, behind published
+messages, was in no part). David drew the line in accepting the second retro's P31:
+
+- **The map** is the contexts, their paths, `owns`, `reads` and `uses`. Changing it still takes a decision record, in
+  the same change, and a second reviewer (AGENTS.md rule 1).
+- **Naming a file in a context's published part is rule 7's bookkeeping**, not a change to the map: the file is the
+  context's already, and the part only says which of its files hold the published language. It is fixed in the epic
+  whose finding asks for it, beside the glossary, with no decision record.
+- So that such a finding is asked for, the general reviewer's brief lists each file the change leaves in a context with
+  published parts that no part of it names (the loop's table, `declaration.json`), and the reviewer judges whether it
+  holds published language.
+
 ## Rejected
 
 - **Keep the table in the loop's config, and check it against the declaration.** A check comparing two copies is

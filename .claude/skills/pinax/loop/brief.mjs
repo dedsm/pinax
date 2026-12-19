@@ -653,10 +653,50 @@ export const reratingOf = (records) =>
     .pop() || null
 export const SEVERE = new Set(['critical', 'high'])
 
+// The commits of a change made after a review record's: those after the commit it was made at, found by its head or,
+// through a rebase that left the change as it was, by its patch-id; the whole change when neither finds it, so a
+// rebase that altered it asks again rather than less.
+const sinceReview = (root, from, list, record) => {
+  let at = list.findIndex((c) => c.sha === record.head)
+  if (at < 0) at = list.findIndex((c) => sameChange(root, from, record, c.sha))
+  return at < 0 ? list : list.slice(at + 1)
+}
+const lastWith = (records, kind) => [...records].reverse().find((r) => (r.reviews || []).some((v) => v.kind === kind))
+
+// The reviewers a fix calls again (P27): each one a risk row names whose latest review is followed by a commit that
+// touches the row's paths (the architecture reviewer, on the declaration, its check or a decision record), with the
+// paths and the head of that review.
+export const calledAgain = (root, cfg, from, list, records) => {
+  const out = []
+  for (const row of (cfg.risk || []).filter((r) => r.reviewer)) {
+    if (out.some((a) => a.kind === row.reviewer)) continue
+    const last = lastWith(records, row.reviewer)
+    if (!last) continue
+    const paths = [...new Set(sinceReview(root, from, list, last).flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(row.paths, p))
+    if (paths.length) out.push({ kind: row.reviewer, head: last.head, paths })
+  }
+  return out
+}
+
+// Where the fixes the reviewer of the fixes reads begin (P27): its own latest review; before it, the first review of
+// the code at high risk, or the first record holding a critical or high finding fixed, the tests reviewer's included,
+// whichever came first. Null when neither calls it. A review first due after the fixes (security, docs, architecture)
+// never stands in for it: only a review of its own kind closes the fixes it has read.
+export const fixesFrom = (records, after, level) => {
+  const severe = records.find((r) => (r.reviews || []).some((v) => (v.findings || []).some((f) => SEVERE.has(f.severity) && f.answer?.fixed)))
+  const first = [level === 'high' ? after[0] : null, severe].filter(Boolean).sort(byTime)[0]
+  if (!first) return null
+  return { record: lastWith(records, 'fix') || first, severe: Boolean(severe) }
+}
+
 // Whether the change touches the docs, so the docs part of the review is due.
 const touchesDocs = (cfg, paths) => paths.some((p) => matches(cfg.docsPaths || [], p) && !matches(cfg.docsSkip || [], p))
 
 const go = (step, why, run = null) => ({ step, why, run: run || (step === 'stop' ? null : `${ENTRY} ${step === 'review-fix' || step === 'review-tests' ? `review brief ${step.slice(7)}` : step}`) })
+
+// Why a reviewer is called again: the paths a fix after its review touched.
+const againWhy = (a) =>
+  `a fix since the ${a.kind} review at ${a.head.slice(0, 12)} changes ${a.paths.join(', ')}: the ${a.kind} reviewer reads the fixes since`
 
 // Whether CI's record leaves the verdict open: a run still going, or one rerun for want of a runner; why, or null.
 const ciOpen = (ci) => (ci.ok === null || (ci.running && ci.ok !== false) ? ci.open || 'still running' : null)
@@ -723,11 +763,16 @@ const specState = (root, cfg, epic) => {
   const done = new Set(records.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
   const missing = ['spec', ...calledBy(cfg, spec.paths)].filter((k) => !done.has(k))
   if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
+  const from = base(root, cfg)
+  const again = calledAgain(root, cfg, from, spec.commits, records)
+  if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
-  const latest = records[records.length - 1]
-  const severeFixed = (latest.reviews || []).some((v) => (v.findings || []).some((f) => SEVERE.has(f.severity) && f.answer?.fixed))
-  if (!sameChange(root, base(root, cfg), latest, tip) && severeFixed) return go('review', 'a critical or high finding was fixed: a spec reviewer reads the change again', `${ENTRY} review brief spec`)
+  // A critical or high finding fixed, in any record: a spec reviewer reads the change again, an architecture review
+  // made since standing in for nothing.
+  const severeFixed = all.some((f) => SEVERE.has(f.severity) && f.answer?.fixed)
+  const lastSpec = lastWith(records, 'spec')
+  if (severeFixed && sinceReview(root, from, spec.commits, lastSpec).length) return go('review', 'a critical or high finding was fixed: a spec reviewer reads the change again', `${ENTRY} review brief spec`)
   return outgoing(root, cfg, dir, epic, tip)
 }
 
@@ -791,11 +836,13 @@ export const state = (root, cfg, epic) => {
   ]
   const missing = due.filter((k) => !kinds(after).has(k))
   if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
+  // A reviewer the paths call, read again on a fix after its review that touches them.
+  const again = calledAgain(root, cfg, from, mine, after)
+  if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
-  const latest = after[after.length - 1]
-  const severeFixed = (latest.reviews || []).some((v) => (v.findings || []).some((f) => SEVERE.has(f.severity) && f.answer?.fixed))
-  if (!same(latest, tip) && (level === 'high' || severeFixed)) {
+  const fixes = fixesFrom(records, after, level)
+  if (fixes && sinceReview(root, from, mine, fixes.record).length) {
     return go('review-fix', level === 'high' ? 'at high risk a reviewer reads the fixes' : 'a critical or high finding was fixed: a reviewer reads the fix')
   }
   return outgoing(root, cfg, dir, epic, tip)
@@ -839,7 +886,7 @@ const FOCUS = {
     'The tests commit alone, before any code is written: does each test observe the seam the criterion names, and would each criterion below be proven once these tests pass? Map each clause to a test, or mark it unproven.',
   fix: 'The fixes alone: the diff since the last review, against the findings and the answers listed below. Is each fixed finding fixed, without breaking anything else?',
   architecture:
-    'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml) or its check (tools/archcheck, the generated clippy.toml files). Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
+    'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml), its check (tools/archcheck, the generated clippy.toml files) or a decision record (docs/design/decisions/). When this brief says you read a change again, judge the fixes since your last review, in the range below. Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
   spec: 'The specs alone: the stories and docs this change touches, judged by the story format (docs/design/stories/index.md) and AGENTS.md. Each story, epic and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each epic is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the story format\'s "Slicing": each epic a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no epic of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own epics, whose black box is the loop\'s scripts, are the one exception). Each epic it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the stories index (docs/design/stories/index.md, Format: the size\'s guidelines and the signs an epic holds too much and those against a split, weighed, never counted; the risk table\'s triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. The change holds no code: do not judge any.',
 }
 
@@ -847,10 +894,22 @@ const FOCUS = {
 const RESHAPE =
   'This epic reshapes the tests alone and changes no behaviour, so it had no red. Judge, for each criterion its tests proved before the change (read them at the base), that it is still proven after it, by file and line, or name the criterion no test proves any more; and that no assertion was weakened to pass.'
 
+// The files the change leaves in a context with published parts that no part of it names (P31): a file behind the
+// published language that no part names is a drift the glossary gap cannot see, and naming it is rule 7's bookkeeping,
+// fixed in the epic whose finding asks for it (AGENTS.md rule 1, D-005). From the loop's table of the declaration.
+const unnamedLine = (root, from, tip) => {
+  const table = declarationTable()
+  const paths = (git(['diff', '--no-renames', '--name-only', '--diff-filter=d', '-z', `${from}..${tip}`], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
+  const unnamed = (table?.contexts || [])
+    .filter((c) => (c.published || []).length)
+    .flatMap((c) => paths.filter((p) => matches(c.paths || [], p) && !c.published.some((row) => matches(row.paths || [], p))).map((p) => `\`${p}\` (${c.name})`))
+  return `- Changed files of a context with published parts that no part of it names: ${unnamed.join(', ') || 'none'}.${unnamed.length ? ' Each one that holds published language (a command, a message, text or JSON output, a store file, a contract) is a finding: naming it in its context\'s published part is rule 7\'s bookkeeping, done in this epic (AGENTS.md rules 1 and 7, D-005).' : ''}`
+}
+
 // The words every reviewer's brief ends with: the one answer the script reads from its transcript; the general
-// reviewer's holds its re-rating beside its findings (D-007).
+// reviewer's holds its re-rating flat beside its findings (D-007), with no object nested to close (P29).
 const FINDINGS = '"findings": [{"severity": "critical|high|medium|low", "title": "one line", "where": "path:line", "why": "what is wrong and what would show it"}]'
-const RERATING = '"rerating": {"size": "XS|S|M|past M", "size_reason": "one sentence", "risk": "low|medium|high", "risk_reason": "one sentence"}'
+const RERATING = '"size": "XS|S|M|past M", "size_reason": "one sentence", "risk": "low|medium|high", "risk_reason": "one sentence"'
 const answerFor = (kind) => [
   `## Your answer`,
   '',
@@ -860,7 +919,7 @@ const answerFor = (kind) => [
   `{${FINDINGS}${kind === 'general' ? `, ${RERATING}` : ''}}`,
   '```',
   '',
-  `An empty list when you find nothing. Report only what you can show in the code.${kind === 'general' ? ' The re-rating is always given, the same as the prediction or not: a review without it is not recorded.' : ''}`,
+  `An empty list when you find nothing. Report only what you can show in the code.${kind === 'general' ? ' The re-rating is always given, flat beside the findings, the same as the prediction or not: a review without it is not recorded.' : ''}`,
 ]
 
 // What the general reviewer re-rates the size and the risk by, once the code is in (D-007): the calls declared with
@@ -905,9 +964,13 @@ const specBrief = (root, cfg, epic, kind) => {
   const dir = recordsOf(root, cfg, epic)
   const from = base(root, cfg)
   const tip = head(root)
-  const range = `${from}..${tip}`
+  const records = reviewRecords(root, cfg, epic)
+  // A reviewer the paths call again reads the fixes since its last review, while HEAD still holds it.
+  const again = calledAgain(root, cfg, from, spec.commits, records).find((a) => a.kind === kind)
+  const range =
+    again && git(['merge-base', '--is-ancestor', again.head, tip], { cwd: root, allow: true }) !== null ? `${again.head}..${tip}` : `${from}..${tip}`
   const gate = readJson(path.join(dir, `gate-${tip}.json`))
-  const findings = findingsOf(reviewRecords(root, cfg, epic))
+  const findings = findingsOf(records)
   const lines = [
     `# Review of ${epic}: a change to the specs alone (${kind})`,
     '',
@@ -922,6 +985,7 @@ const specBrief = (root, cfg, epic, kind) => {
     `- The commits: ${spec.commits.map((c) => `${c.sha.slice(0, 12)} ${c.subject}`).join('; ')}.`,
     `- The paths it changes: ${spec.paths.join(', ')}.`,
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? (gate.ok ? 'passed' : 'failed') : 'not run'}.`,
+    ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since, ${range}.`] : []),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
     '',
   ]
@@ -943,13 +1007,20 @@ export const reviewBrief = (root, cfg, epic, kind) => {
   const proven = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
   const testsCommit = proven.sha
   const records = reviewRecords(root, cfg, epic)
-  const rerating = reratingOf(records.filter((r) => !sameChange(root, from, r, testsCommit)))
+  const after = records.filter((r) => !sameChange(root, from, r, testsCommit))
+  const rerating = reratingOf(after)
   const risk = riskNow(root, cfg, said, mine, rerating)
-  const last = records.filter((r) => !sameChange(root, from, r, testsCommit)).pop()
-  // The fixes since the last review, read from its head while HEAD still holds it; after a rebase, the whole change.
-  const since = last && git(['merge-base', '--is-ancestor', last.head, tip], { cwd: root, allow: true }) !== null
+  // The fixes since a review, read from its head while HEAD still holds it; after a rebase, the whole change. The
+  // reviewer of the fixes reads them from where they begin (fixesFrom), or else since the last review; a reviewer the
+  // paths call again, since its own last review.
+  const sinceHead = (at) =>
+    at && at !== tip && git(['merge-base', '--is-ancestor', at, tip], { cwd: root, allow: true }) !== null ? `${at}..${tip}` : null
+  const again = calledAgain(root, cfg, from, mine, after).find((a) => a.kind === kind)
+  const fixes = kind === 'fix' ? fixesFrom(records, after, risk.level)?.record || after[after.length - 1] : null
   const range =
-    kind === 'tests' ? `${from}..${testsCommit}` : kind === 'fix' && since ? `${last.head}..${tip}` : `${from}..${tip}`
+    kind === 'tests'
+      ? `${from}..${testsCommit}`
+      : (kind === 'fix' ? sinceHead(fixes?.head) : again ? sinceHead(again.head) : null) || `${from}..${tip}`
   const only = testsOnly(cfg, mine, said.story_path)
   const red = only ? null : proven.red
   const gate = readJson(path.join(dir, `gate-${tip}.json`))
@@ -987,6 +1058,8 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test paths changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(rerating ? [`- Re-rated by the general reviewer: size ${rerating.size}, because "${rerating.size_reason}"; risk ${rerating.risk}, because "${rerating.risk_reason}".`] : []),
+    ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since, ${range}.`] : []),
+    ...(kind === 'general' ? [unnamedLine(root, from, tip)] : []),
     ...(said.domains || []).map((d) => `- Domain ${d.name}: ${d.paths.join(', ')}; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}.`),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
     ...(kind === 'general' ? ['', ...rerateLines(cfg, said, mine, gate, risk)] : []),

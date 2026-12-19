@@ -15,10 +15,14 @@ docs, and a re-rating of the size and the risk from the code, each with a reason
 recorded); the docs one when the change touches the docs; the security one once the general review is in and the
 risk is high (the highest re-rating, never below what the diff triggers or a spec's `Risk: high.`), on the paths that
 raised it, or, when the re-rating alone made it high, on the whole diff by the re-rating's reason; the
-architecture one (Opus) when the change, an epic's or the specs', touches the declaration or its check
-(`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`): AGENTS.md rules 1 to 5, the declaration against the
-code, the generated files and a decision record in the same change. A `tests` reviewer reads a tests commit before the
-build, and a `fix` reviewer the fixes since the last review. A review stands through a rebase that leaves the change as
+architecture one (Opus) when the change, an epic's or the specs', touches the declaration, its check or a decision
+record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`): AGENTS.md rules 1 to
+5, the declaration against the code, the generated files and a decision record in the same change; a fix after its
+review that touches those paths calls the architecture reviewer again, on the fixes since. A `tests` reviewer reads a
+tests commit before the build, and a `fix` reviewer the fixes, at high risk or once a critical or high finding of any
+record was fixed (the tests reviewer's included), from where they begin or since its own last review; a review first
+due after the fixes never stands in for it. The general reviewer's brief lists the changed files of a context with
+published parts that no part names, and it gives its re-rating flat beside its findings. A review stands through a rebase that leaves the change as
 it was (the same patch-id).
 
 ## Current state

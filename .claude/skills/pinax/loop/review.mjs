@@ -31,9 +31,12 @@ import {
 const SEVERITIES = ['critical', 'high', 'medium', 'low']
 
 // The general reviewer's re-rating as it gave it (D-007): one of the sizes or past the largest, a risk level, each with
-// its reason; null when any of it is missing.
-const reratingIn = (given) => {
-  if (!given || typeof given !== 'object') return null
+// its reason; null when any of it is missing. Given flat beside its findings, as its brief asks (P29), or nested under
+// `rerating`, as briefs asked before; a field the nested form lacks is read flat.
+const RERATED = ['size', 'size_reason', 'risk', 'risk_reason']
+const reratingIn = (data) => {
+  const nested = data.rerating && typeof data.rerating === 'object' ? data.rerating : {}
+  const given = Object.fromEntries(RERATED.map((k) => [k, nested[k] ?? data[k]]))
   const text = (x) => (typeof x === 'string' && x.trim() ? x.replace(/\s+/g, ' ').trim() : null)
   const size = text(given.size)
   const risk = text(given.risk)?.toLowerCase()
@@ -78,7 +81,14 @@ const record = (root, cfg, epic, rest, opts) => {
   }
   const briefed = readJson(path.join(recordsOf(root, cfg, epic), `${told[1]}.json`))
   if (!briefed) refuse(`no record of the brief ${told[1]}: run review brief ${kind}, and start the reviewer on it`)
-  const { data, model } = finalJson(agent.transcript)
+  const { data, model, error } = finalJson(agent.transcript)
+  if (error) {
+    return {
+      status: 1,
+      text: `the reviewer ${agent.id}'s findings block does not parse: ${error}: ask it again for one valid JSON block, or start another`,
+      epic,
+    }
+  }
   if (!data || !Array.isArray(data.findings)) {
     return {
       status: 1,
@@ -105,11 +115,11 @@ const record = (root, cfg, epic, rest, opts) => {
     }
   }
   // The general reviewer re-rates the size and the risk from the code; a review without it is not recorded.
-  const rerating = kind === 'general' ? reratingIn(data.rerating) : null
+  const rerating = kind === 'general' ? reratingIn(data) : null
   if (kind === 'general' && !rerating) {
     return {
       status: 1,
-      text: `the general reviewer ${agent.id}'s review is not recorded: it ended with no re-rating of the size and the risk, each with its reason ("rerating": {"size": "${SIZES.join('|')}|past ${SIZES[SIZES.length - 1]}", "size_reason", "risk": "${LEVELS.join('|')}", "risk_reason"} beside its findings): ask it for the review again, or start another`,
+      text: `the general reviewer ${agent.id}'s review is not recorded: it ended with no re-rating of the size and the risk, each with its reason ("size": "${SIZES.join('|')}|past ${SIZES[SIZES.length - 1]}", "size_reason", "risk": "${LEVELS.join('|')}", "risk_reason", flat beside its findings): ask it for the review again, or start another`,
       epic,
     }
   }

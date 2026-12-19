@@ -93,19 +93,25 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
 6. **Review**: for each reviewer `next` names (general always, which re-rates the size and the risk from the code, each
    with a reason, and whose review `review record` refuses without it; docs when the change touches the docs; security
    once the general review is in and the risk is high: the highest re-rating, never below what the diff triggers or the
-   spec's `Risk: high.`; architecture, on Opus, when the change touches the declaration or its check: `architecture.toml`,
-   `tools/archcheck/**`, a `clippy.toml`), `node .claude/skills/pinax/loop/loop.mjs review brief <kind>` writes the reviewer's brief from the epic, the
+   spec's `Risk: high.`; architecture, on Opus, when the change touches the declaration, its check or a decision record:
+   `architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`), `node .claude/skills/pinax/loop/loop.mjs review brief <kind>` writes the reviewer's brief from the epic, the
    criteria, the facts and the diff (inlined, bounded as the facts file is), never from your notes. Start a fresh reviewer with the Agent tool, as
    `subagent_type: pinax-reader` (it reads and changes nothing), on the model the brief names, its description
    `review: <kind>`, its prompt only `Read <the brief's absolute path> and do what it says.`; start the reviewers
    `next` names in parallel. When each ends, `node .claude/skills/pinax/loop/loop.mjs review record <kind> <agent id>`
-   reads its findings from its own transcript and numbers them (R1, R2, …); never retell them.
+   reads its findings from its own transcript and numbers them (R1, R2, …); never retell them. A block that does not
+   parse is reported with the parser's message: ask the reviewer again. The general reviewer gives its re-rating flat
+   beside its findings.
 7. **Fix**: answer every finding, whatever its severity. Fix it in a commit (with the trailer), then
    `node .claude/skills/pinax/loop/loop.mjs review answer <id> --fixed <commit>`; or reject it in writing,
    `node .claude/skills/pinax/loop/loop.mjs review answer <id> --reject "<why>"`. A critical or high finding you
    reject stops the build: `next` says `stop`, and David decides; say so with the finding and your reason, and go no
-   further. After the fixes, gate again (step 5); at high risk (the re-rating's, at its floors), or when a critical or high finding was fixed, `next`
-   asks for a reviewer of the fixes (`review brief fix`). A fix of code an earlier epic had already landed, here or
+   further. After the fixes, gate again (step 5); at high risk (the re-rating's, at its floors), or when a critical or
+   high finding was fixed in any record (the tests reviewer's included), `next` asks for a reviewer of the fixes
+   (`review brief fix`), and no other review stands in for it, one first due after the fixes included. A fix after the
+   architecture review that changes the declaration, its check or a decision record calls the architecture reviewer
+   again, on the fixes since its review. A finding that asks you to name a file in its context's published part is
+   rule 7's bookkeeping, no map change: fix it here (AGENTS.md rule 1). A fix of code an earlier epic had already landed, here or
    while building, names that epic in a second trailer beside its own: add `--trailer "Fixes-epic: <that epic>"` after
    the `-m "Epic: <id>"`; the tally counts the defect against the build that landed it.
 8. **Ready**: `node .claude/skills/pinax/loop/loop.mjs ready`: the gate's record for HEAD passed and the review is

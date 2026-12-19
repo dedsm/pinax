@@ -599,7 +599,7 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
   David drew in accepting P31, amending D-005; no product code and no declaration, so nothing raises it. A change never
   grades itself, so the architecture row this epic adds cannot read its own D-005 amendment: the parent session gives
   it an architecture-lens review by hand after it lands, as it gave D-008's.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E57, E59
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

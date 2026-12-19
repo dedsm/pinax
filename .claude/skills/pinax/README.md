@@ -79,14 +79,17 @@ Everything that is Pinax's own is in `loop/config.json`:
   count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with its size and line
   count, so each stays one read (P16); the whole is what is printed, the section, the headings, the line numbers and
   a reviewer's brief before its diff counted. Each reviewer's brief inlines the diff of the range it reviews (the whole
-  change, the tests commit, or the fixes since the last review; a change to the specs' alike), the code and the tests
+  change, the tests commit, the fixes from where they begin or since the last review of their own kind, or, for a
+  reviewer the paths call again, the fixes since its last review; a change to the specs' alike), the code and the tests
   before the paths `measure` skips, each file cut or left out named with the `git diff` that shows the rest.
 - `blackBox`: what an epic's done check may run, its full check (`check`) and the black-box tests (`tests`: the
   harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
   (the stories index's "Slicing"). The spec reviewer judges slicing by the same section.
 - `risk`, `deletions`: the path table of known risk factors: the floor under an epic's risk from the paths its diff
   changes, and the triggers of the paths its Files name, facts beside the risk the epic declares (D-007); a row's `reviewer` the reviewer its
-  paths call whatever the risk, an epic's or a specs-only change's (`architecture`, on the declaration and its check); `domains`: each crate derived from
+  paths call whatever the risk, an epic's or a specs-only change's (`architecture`, on the declaration, its check and
+  the decision records, which as docs raise no risk), and call again on a fix after its review that touches them, on
+  the fixes since (P27); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
   builds, which the tally judges by review findings, a build counted only when every builder request ran at the
@@ -156,8 +159,12 @@ An epic's size and risk are judged, each with a reason, by the agent that writes
 reason; what runs before the code (the builder's effort, a reviewer of the tests at high risk) follows the declared
 risk, never below its floors (what the diff's paths trigger, a spec's own `Risk: high.`); the general reviewer
 re-rates both from the facts its brief gives (the calls with their reasons, the diff's triggers, the lines measured,
-the contexts reached), and `review record` refuses its review without them; the highest re-rating, at the same
-floors, sets the security reviewer and the reviewer of the fixes.
+the contexts reached, and the changed files of a context with published parts that no part names, P31), giving the
+re-rating flat beside its findings (P29; the nested form of earlier briefs is still read), and `review record` refuses
+its review without them, and tells a findings block that does not parse, with the parser's message, from a missing
+one; the highest re-rating, at the same floors, sets the security reviewer and the reviewer of the fixes. The reviewer
+of the fixes is due at high risk, or once a critical or high finding of any record was fixed, the tests reviewer's
+included, and only a review of its own kind closes it: one first due after the fixes never stands in for it (P27).
 
 Each report also sets what was predicted beside what happened (`forecast`): the risk the brief took, with the level
 and reason the epic declared, beside the general reviewer's re-rating with its reason and the level the epic's diff

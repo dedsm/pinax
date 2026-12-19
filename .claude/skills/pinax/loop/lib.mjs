@@ -830,7 +830,8 @@ export const agentOf = (root, session, agent) => {
 }
 
 // The JSON an agent's last message ends with, in a ```json fence: what the agent itself said, read from its own
-// transcript, never retold.
+// transcript, never retold. A fence whose JSON does not parse gives no data and the parser's message, so a block that
+// is there but broken is told from one that is missing (P29).
 export const finalJson = (transcript) => {
   const lines = readLines(transcript)
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -845,8 +846,8 @@ export const finalJson = (transcript) => {
     if (!fences.length) continue
     try {
       return { data: JSON.parse(fences[fences.length - 1][1]), model: m.model || null }
-    } catch {
-      return { data: null, model: m.model || null }
+    } catch (e) {
+      return { data: null, model: m.model || null, error: e.message }
     }
   }
   return { data: null, model: null }
