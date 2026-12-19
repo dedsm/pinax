@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, world, request, usage, buildLines, reportOf, pushStory, landChange, build, series, tallied, changeOf, lineOf, ranLine } from './harness.mjs'
+import { LOOP, world, request, toolResult, usage, buildLines, reportOf, pushStory, landChange, build, series, tallied, changeOf, lineOf, ranLine } from './harness.mjs'
 
 test('the tally prices a move by the requests it would remove, not by its share of the calls', () => {
   const w = world('tally-moves')
@@ -331,4 +331,66 @@ test('a provisional baseline settles at the median of its first five builds once
   run('ST24', 100, '04')
   run('ST25', 200, '05')
   assert.match(JSON.parse(w.loop('health', '--json').out).line, /S 6 runs \$6\.50 \(baseline \$6\.00/, 'the median of its first five')
+})
+
+// A request whose tool calls are those given, each a [name, input] pair; a tool's result follows each call.
+const calling = (id, at, calls) => [
+  request(id, at, usage(1000, 10, 10), calls.map(([name, input], i) => ({ type: 'tool_use', id: `${id}-t${i}`, name, input }))),
+  ...calls.map((_, i) => toolResult(`${id}-t${i}`, at, 'x')),
+]
+const READ = ['Read', { file_path: 'crates/x.rs' }]
+
+test('the tally counts, for each role of each build, the read requests that directly follow another read request', () => {
+  const w = world('reads-together')
+  const t0 = Date.parse('2026-12-01T10:00:00Z')
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  // The builder: a read, two reads together (after a read), the tests, a shell read (after a command), two reads (after a
+  // read), an edit, a read beside an edit (no read request), the end: 4 read requests, 2 of them right after another.
+  w.transcript([
+    ...calling('m1', at(0), [READ]),
+    ...calling('m2', at(2), [READ, ['Grep', { pattern: 'x' }]]),
+    ...calling('m3', at(4), [['Bash', { command: 'scripts/dev test tests/tests/a.rs' }]]),
+    ...calling('m4', at(6), [['Bash', { command: "sed -n '1,20p' crates/x.rs" }]]),
+    ...calling('m5', at(8), [READ, READ]),
+    ...calling('m6', at(10), [['Edit', { file_path: 'crates/x.rs' }]]),
+    ...calling('m7', at(12), [READ, ['Edit', { file_path: 'crates/x.rs' }]]),
+    request('m8', at(14), usage(1000, 10, 10)),
+  ])
+  // The general reviewer: two reads one a request, then its findings: 2 read requests, 1 right after another.
+  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
+  fs.mkdirSync(folder, { recursive: true })
+  const reviewer = [...calling('g1', at(20), [READ]), ...calling('g2', at(22), [READ]), request('g3', at(24), usage(1000, 10, 10))]
+  fs.writeFileSync(path.join(folder, 'agent-a1.jsonl'), `${reviewer.map((l) => JSON.stringify(l)).join('\n')}\n`)
+  const r = reportOf('ST01', { start: at(0), end: at(15), at: at(30) })
+  r.usage.agents.push({ id: 'a1', label: 'review: general', role: 'general', model: 'claude-opus-5-5', start: at(20), end: at(25) })
+  r.usage.roles.general = { model: 'claude-opus-5-5', tokens: { input: 30, output: 30, cache_read: 3000, cache_write: 30 }, dollars: 1, requests: 3, tools: { Read: 2 }, failures: 0 }
+  w.report('ST01', r)
+
+  const { out, text } = tallied(w)
+  const build = (out.reads_together || []).find((b) => b.story === 'ST01')
+  assert.ok(build, `the build's reads together: ${JSON.stringify(out.reads_together)}`)
+  assert.deepEqual(build.roles, { builder: { reads: 4, after_read: 2 }, general: { reads: 2, after_read: 1 } })
+  const builder = out.roles.find((x) => x.role === 'builder')
+  assert.deepEqual(builder.together, { builds: 1, reads: 4, after_read: 2 })
+  lineOf(text, 'role builder', '2 of 4 read requests right after another')
+  lineOf(text, 'role general', '1 of 2 read requests right after another')
+})
+
+test('the tally sets the read requests that follow another by loop change, beside dollars', () => {
+  const w = world('reads-together-judged')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  const before = series(w, 13, 5, start)
+  const { head } = landChange(w, 'ST07')
+  const after = series(w, 14, 5, head)
+  // Before the change each builder read four files one a request (3 right after another); on it, in two requests (1).
+  const builder = (story, at, groups) => [...groups.flatMap((n, j) => calling(`${story}-r${j}`, at, Array(n).fill(READ))), request(`${story}-end`, at, usage(1000, 10, 10))]
+  w.transcript([
+    ...before.map((s, i) => builder(s, `2026-12-13T${String(i).padStart(2, '0')}:00:00Z`, [1, 1, 1, 1])).flat(),
+    ...after.map((s, i) => builder(s, `2026-12-14T${String(i).padStart(2, '0')}:00:00Z`, [2, 2])).flat(),
+  ])
+  const { out, text } = tallied(w)
+  const m = changeOf(out, 'ST07').sizes.M
+  assert.deepEqual([m.before.dollars, m.after.dollars], [12, 12])
+  assert.deepEqual([m.before.reads_after_reads, m.after.reads_after_reads], [3, 1], JSON.stringify(m))
+  lineOf(text, 'ST07', 'dollars $12.00 before', 'reads after reads 3 a build before, 1 after')
 })
