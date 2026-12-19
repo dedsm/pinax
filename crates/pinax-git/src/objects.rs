@@ -8,7 +8,7 @@
 //! by one `cat-file --batch-check`; the commit that brought each blob from one `log --reverse --raw` over the range,
 //! as brain reads it; the messages from `log --format`. git's pre-push lines are parsed here too (`push_lines`). The
 //! working tree's attribute files are the ones `ls-files --others` lists (every file git does not track, ignored ones included):
-//! git's listing stands in for brain's walk of the store, and the tracked ones are the index's (D-013).
+//! git's listing stands in for brain's walk of the store, and the tracked ones are the index's (D-014).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;

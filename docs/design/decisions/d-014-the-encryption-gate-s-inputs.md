@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-19
 ---
 
-# D-013: The encryption gate's inputs
+# D-014: The encryption gate's inputs
 
 ## Context
 

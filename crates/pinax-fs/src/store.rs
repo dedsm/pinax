@@ -29,7 +29,7 @@ pub fn has_store(root: &Path) -> bool {
 }
 
 /// The bytes of the file at `path`, a file a verb is given by name outside the store (git's commit message file, for
-/// `check --commit-msg`): input the composition root reads once and hands on as a value, as it reads stdin (D-013).
+/// `check --commit-msg`): input the composition root reads once and hands on as a value, as it reads stdin (D-014).
 pub fn read_named(path: &Path) -> std::io::Result<Vec<u8>> {
     std::fs::read(path)
 }

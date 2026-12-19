@@ -43,7 +43,7 @@ paths from stdin, in the root, under the same rule; the root's `uses` entry name
 
 2026-12-19, ST18: `pinax check --pre-push REMOTE URL` (brain's `cmd_check`, `sys.stdin.read().splitlines()`) reads git's
 pre-push lines from stdin, in the root, under the same rule: read whole, once, parsed by the git adapter and handed to the Gate's P1;
-the root's `uses` entry names it (D-013).
+the root's `uses` entry names it (D-014).
 
 ## Reversal
 
