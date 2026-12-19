@@ -14,7 +14,7 @@ use crate::set::{EditError, errors, invalid, read};
 
 /// What `done` says when the page would be saved broken.
 const PRE_DATED: &str = "refusing to write invalid page — these problems pre-date `done`; fix the listed fields (or \
-                          run `pinax sync`) and retry:";
+                          run /pinax --sync) and retry:";
 
 /// The plan that marks the page at `path` in `store` done, today being `today`.
 pub fn done(path: &RelPath, store: &Store<'_>, today: Date) -> Result<Plan, EditError> {
