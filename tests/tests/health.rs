@@ -38,12 +38,13 @@ fn clean() -> Sandbox {
 /// The hook's first line: the store, its links resolved. A run under the fixed clock never reaches the default store
 /// (the real-store guard), so the hook names every store a test reaches.
 fn named(s: &Sandbox) -> String {
-    format!("store: {}", s.real().join("store").display())
+    format!("store: {}", resolved(s))
 }
 
-/// The store as a remedy names it: its links resolved.
+/// The store as a remedy names it: every link resolved, the sandbox's own and the system's (macOS's `/var` →
+/// `/private/var`).
 fn resolved(s: &Sandbox) -> String {
-    s.real().join("store").display().to_string()
+    fs::canonicalize(s.store()).expect("setting up the test: the store resolved").display().to_string()
 }
 
 /// `pinax health <args>`.
