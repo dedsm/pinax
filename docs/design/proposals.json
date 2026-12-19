@@ -1140,6 +1140,292 @@
       "state": "accepted",
       "epic": "E64",
       "decided": "2026-12-19T02:56:02.141Z"
+    },
+    {
+      "id": "P32",
+      "retro": "2026-12-19T05:42:49.947Z",
+      "kind": "script",
+      "title": "A report counts its own run: an agent from its first request, a feat build from its first brief in the session less any run nested in it, and the session's other reports read from the shared reports directory",
+      "why": "Three faults in report.mjs's span misreport runs the judge and the role costs read. (a) report.mjs:209 starts a run at the end of the session's last report for another run, so E64, whose follow-up specs run (spec-6e2e0d2e7ff8, answering its post-push architecture review) reported first, was counted from 05:25:03 only. (b) report.mjs:238 dates an agent by its transcript's first timestamped line, now an attachment line stamped with the parent session's start (03:58:39.340Z in all 7 agent transcripts of session 694ebb3e), so any report with a finite start drops every agent. (c) `after` reads only this tree's events, so a run in another worktree of the same session is charged from the session's start.",
+      "arithmetic": "E64's report: $0.12, 223,210 tokens, 0 min, 0 agents, 1 request. Its transcripts: builder 78 requests 03:58:41-05:03:25 (57,015 output $1.43 + 11,649,333 cache read $5.82 + 172,880 1h cache write $1.73 = $8.98), general reviewer 15 requests $1.39, architecture 12 requests $0.85, docs 7 requests $0.26: $11.47, brief to CI pass 62.7 min. spec-6e2e0d2e7ff8: $3.17 reported, 0 agents; its 3 architecture reviews ($0.214 + $0.286 + $0.168) and spec review ($0.471) add $1.14: $4.31. spec-c3b5057e5367: 0 agents for 1 review. spec-1d3c9a3bf691: $365.04, 1,500 builder requests, 9,424.4 min, from the session start 2026-12-12T15:15Z, against its six siblings' $1.76-$5.98. For the judge: E64 is the only build on 6f34c49 (P16) so far, so P16's window opens at $0.12 and 0 min, and the 4 architecture reviews P27 called in E64's session ($1.52) never reached reviewer:architecture ($5.52 over 5 builds). Health's M median holds at $11.62 either way; minutes 36.9 -> 37.1 corrected. A measure fix: no build costs more or less.",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches the judge and ci (report.mjs), and a run nested in another's span needs a rule for which run owns the overlap before it is built."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P33",
+      "retro": "2026-12-19T05:42:49.947Z",
+      "kind": "script",
+      "title": "The judge compares like with like: quality from the general reviewer's findings (the one reviewer every build has), other kinds shown apart, and cost windows by size and declared risk",
+      "why": "All 10 changes judged on M read 'regressed', 9 of them on findings and 3 on severe findings, because their after-windows hold the four high-risk M builds, which call 4-6 reviewers instead of 2, and their before-windows hold none or one. The one high finding behind every 'severe' verdict was raised by the tests reviewer on E10's tests commit, before code: the loop working, charged to three unrelated changes (E60's, E58's, E59's).",
+      "arithmetic": "General reviewer findings, first five M builds (E03 3, E04 5, E05 5, E48 3, E49 3): 3.8 a build, 0.8 medium. Last ten M (E57 6, E54 4, E41 3, E58 2, E59 5, E08 5, E09 3, E10 3, E63 4, E64 3): 3.8 a build, 0.8 medium. All findings: 4.2 -> 8.0 a build, the rise being the architecture, security, tests and fix reviewers on high-risk builds (E08 +5, E09 +13, E10 +6, E41 +10). Severe: 1 high in 21 builds (E10, tests reviewer), counted as 0.2 a build in the windows of 9147d28, 7936ca7 and c09e173. Dollars: the high-risk M builds (E41 $28.85, E08 $32.42, E09 $32.09, E10 $20.48) fall only in after-windows. Matched by risk the medium M rise stays: first five $8.33, then E57, E54, E58, E59, E63 $11.62 (+39%), all five S16 builds, so the judge keeps the real signal and drops the mix. Windows of one risk are thinner, so more verdicts will read 'too early'. A measure fix: no build cost changes.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes what the judge compares (tally.mjs, config.json): which reviewer stands for quality, and how thin a risk-matched window may be before it reads too early, need deciding first."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P34",
+      "retro": "2026-12-19T05:42:49.947Z",
+      "kind": "check",
+      "title": "Split the loop's tests by step (red, gate, review, ready and push, ci, report and tally, brief) over a shared harness module, so node --test runs them in parallel, red runs only the files a tests commit changes, and the fact sheet prints a test file whole",
+      "why": "loop.test.mjs is one 145 KB file of 93 tests run one after another in one process. Every full check runs it (scripts/check.d/loop), every S16 done check runs it again, and red runs it whole. It is past the fact sheet's 32 KB per-file bound, so the builder of every loop epic reads it in sed ranges.",
+      "arithmetic": "Size: 15,995 B (b2a6640) -> 39,520 (4fa177c) -> 57,473 (56db613) -> 103,092 (c09e173) -> 144,628 (c83c108). One run, as (gate minutes - suite minutes)/gates on S16 builds: E54 2.55, E58 1.55, E59 1.9, E62 2.55, E63 2.47, E64 2.94 min. Red on S16: E62 9.8 min, E64 6.8 (2 reds), E63 4.2 (2), against 0.1 for product reds, which name one test file. Six files of about 24 KB on the gate's 24 CPUs run in about the longest file's time, about 0.6 min, so each run saves about 1.9 min: about 3.8 min a gate on an S16 build (check plus done check), about 11 min over E63's 3 gates plus about 3 min of red; product builds save at most the check's share. With about 6 of 10 M builds being S16, about -3 min of M median. Not additive with proposal 4. red.tests and check.d/loop already accept several *.test.mjs files: no config change.",
+      "files": [
+        ".claude/skills/pinax/test/loop.test.mjs",
+        ".claude/skills/pinax/test/harness.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/harness.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -3
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -2
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "The test files enforce no guarantee (retro facts) and red, the done check and check.d/loop already take several *.test.mjs files; it is a mechanical move of tests behind one harness."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P35",
+      "retro": "2026-12-19T05:42:49.947Z",
+      "kind": "check",
+      "title": "The gate counts the full check's pass for a done command whose tests that check just ran whole at the same commit (the loop's test directory), as it already does for a done command identical to it",
+      "why": "gate.mjs:83 reuses the check only for a done command equal to `scripts/dev check`. Every S16 done check is `scripts/dev test .claude/skills/pinax/test && scripts/dev check`, so the loop's suite, which scripts/check.d/loop ran seconds before, runs again at every gate.",
+      "arithmetic": "Gate minutes less suite minutes. S16 M builds: E54 5.1, E57 2.2, E58 3.1, E59 3.8, E63 7.4, E64 14.7 = 36.3 over 6, 6.05 a build. Product M builds: E08 0.3, E09 0.3, E10 0.3, E11 0.1, E41 0.5, about 0.3 a build. S builds: E60 2.5, E62 5.1 (S16) against E43 0.1, E53 0.2. So about 5.75 min a loop M build, and about 3.4 min a M build at 6 of the last 10 being S16, about -2.5 at the median. Overlaps proposal 3: together they save less than the sum.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -2.5
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -1.5
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It weakens the done check's evidence unless the coverage is derived, not copied (rule 4): the gate must learn from the check's own run that it ran those tests, not from a second list of what check.d/loop runs."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P36",
+      "retro": "2026-12-19T05:42:49.947Z",
+      "kind": "model",
+      "title": "The feat skill pins the builder's model in its frontmatter (and its effort, if Claude Code reads effort for skills); if effort cannot be set per epic, the XS/S effort trial ends and the brief stops briefing it",
+      "why": "Nothing in the loop sets the session's model or effort (README: the brief only says it). P20 and P28 measure the drift but cannot prevent it. The trial has been briefed into 4 builds and has counted none, and two builds ran on Sonnet and are lost to health, the S baseline and the judge. Skills and commands take `model:` in their frontmatter, and installed agents take `effort:`, which skills may not.",
+      "arithmetic": "Tally trial: 0 of 5 builds after 4 briefed (E60 52, E61 52 and E43 81 requests, all at high; E53 41 requests on claude-sonnet-5-5 at medium, apart). P20's accepted expectation of -$0.2 for each S and XS build therefore cannot be measured. Apart: E53 ($2.98, 41 of 41 requests on Sonnet) and E11 ($12.42, 5 of 81 on Sonnet), 2 of 21 landed builds, $15.40 of work outside every judgment; the S baseline stays provisional at 3 runs. Frontmatter is one static value, while the brief's effort varies by risk (low medium, medium and high high) and by the trial, so effort needs a per-epic mechanism or the trial ends. No agent added, no cache cost.",
+      "files": [
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/loop.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.2
+        },
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": -0.2
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches red, the gate, review and ready (feat/SKILL.md) and the risk floor (brief.mjs, config.json), and whether Claude Code honours effort in a skill's frontmatter is unverified: it decides between pinning the effort and ending the trial."
+      },
+      "state": "open"
     }
   ]
 }
