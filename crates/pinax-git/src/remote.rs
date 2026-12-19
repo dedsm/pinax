@@ -1,42 +1,39 @@
 //! The store's branch and its `origin` (the Commits context's Remote; brain.py 12643–12714, `_post_commit_push`'s
 //! git runs): the push, the cleanliness a rebase needs, the rebase over a moved remote, its conflicted paths and its
-//! abort. Every run passes PINAX_AUTOPUSH=1 down, so the post-commit hook git runs for each commit a rebase replays
-//! pushes nothing, and runs ssh in batch mode unless GIT_SSH_COMMAND names another command, so no prompt holds a hook
-//! up. Nothing here forces a push.
+//! abort. The push and the rebase run with the variables the composition root gives (the Commits context's: the
+//! guard that stops the hooks of the commits a rebase replays, and the ssh command that keeps a prompt from holding a
+//! hook up). Nothing here forces a push.
 
 use std::ffi::{OsStr, OsString};
 
 use pinax_commits::ports::{Remote, RemoteError};
-use pinax_commits::post_commit::{AUTOPUSH_VAR, BATCH_SSH};
 use pinax_exec::run::RunOutcome;
 
 use crate::cmd::Refused;
 use crate::repo::Repo;
 
-/// The variable that names the ssh command git runs.
-const SSH_VAR: &str = "GIT_SSH_COMMAND";
-
 /// The remote a store pushes to.
 const ORIGIN: &str = "origin";
 
 impl Repo {
-    /// The same repository, its pushes and rebases running `ssh` as `command` says (the caller's GIT_SSH_COMMAND),
-    /// or in batch mode when it is none.
-    pub fn with_ssh_command(mut self, command: Option<OsString>) -> Repo {
-        self.ssh_command = command;
+    /// The same repository, its pushes and rebases (and their abort) run with each of `vars` set.
+    pub fn with_remote_env(mut self, vars: Vec<(OsString, OsString)>) -> Repo {
+        self.remote_env = vars;
         self
     }
 
-    /// `git <args>` on the store, PINAX_AUTOPUSH and the ssh command set; a commit verb the fixed clock refuses
-    /// never starts, its refusal the detail.
+    /// `git <args>` on the store, the remote's variables set; a commit verb the fixed clock refuses never starts, its
+    /// refusal the detail.
     fn remote_run<I, S>(&self, args: I) -> Result<(), RemoteError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let ssh = self.ssh_command.clone().unwrap_or_else(|| BATCH_SSH.into());
         match self.git.command(args) {
-            Ok(command) => outcome(command.env(AUTOPUSH_VAR, "1").env(SSH_VAR, ssh).run()),
+            Ok(command) => {
+                let command = self.remote_env.iter().fold(command, |c, (key, value)| c.env(key, value));
+                outcome(command.run())
+            }
             Err(Refused(detail)) => Err(RemoteError { stderr: String::new(), detail }),
         }
     }

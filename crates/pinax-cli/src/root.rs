@@ -16,7 +16,7 @@ use std::process::ExitCode;
 use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
-use pinax_commits::post_commit::{AUTOPUSH_VAR, HOOK_PUSH_VAR};
+use pinax_commits::post_commit::{AUTOPUSH_VAR, BATCH_SSH, HOOK_PUSH_VAR};
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::Tool;
 use pinax_fs::machine::DiskMachine;
@@ -224,7 +224,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let repo = Repo::new(git, store.path.clone())
         .with_hook_index(hook_index)
         .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()))
-        .with_ssh_command(env.ssh_command.clone());
+        .with_remote_env(remote_env(env));
     let cx = Context {
         clock,
         store: &store.path,
@@ -288,6 +288,13 @@ impl Environment {
     fn default_store(&self) -> Option<PathBuf> {
         self.home.as_deref().map(|home| absolute(&home.join(DEFAULT_STORE), &self.cwd))
     }
+}
+
+/// The variables the push after a commit runs git with: PINAX_AUTOPUSH=1, so the hooks of the commits a rebase
+/// replays push nothing, and the caller's GIT_SSH_COMMAND, or ssh in batch mode, so no prompt holds a hook up.
+fn remote_env(env: &Environment) -> Vec<(OsString, OsString)> {
+    let ssh = env.ssh_command.clone().unwrap_or_else(|| BATCH_SSH.into());
+    vec![(AUTOPUSH_VAR.into(), "1".into()), (SSH_VAR.into(), ssh)]
 }
 
 /// The git to run: PINAX_GIT, else the one the build baked in, else the one on PATH.

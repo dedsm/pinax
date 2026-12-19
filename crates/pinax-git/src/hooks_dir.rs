@@ -107,24 +107,30 @@ fn resolved(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use pinax_commits::hooks::{Hook, install, problems};
-
     use super::*;
     use crate::repo::tests::{git, repo};
 
     #[test]
-    fn install_pins_the_store_s_own_hooks_directory_and_the_check_passes() {
+    fn a_shim_written_pinned_and_read_back() {
         let (dir, repo) = repo(&[("a.md", "a\n")]);
-        let exe = dir.path().join("pinax");
-        fs::write(&exe, "").expect("a program");
-        let exe = exe.to_str().expect("UTF-8");
-        assert_eq!(problems(&repo).iter().filter(|p| p.ends_with(": missing")).count(), 4);
-        install(&repo, exe).expect("installed");
-        assert_eq!(problems(&repo), Vec::<String>::new());
-        let shim = fs::read_to_string(repo.location().join("pre-commit")).expect("a shim");
-        assert_eq!(shim, Hook::PreCommit.shim(exe));
-        git(dir.path(), &["config", "--local", "core.hooksPath", "/elsewhere"]);
-        assert_eq!(problems(&repo).len(), 1, "{:?}", problems(&repo));
+        let hooks = fs::canonicalize(dir.path()).expect("resolved").join(".git/hooks");
+        assert_eq!(repo.location(), hooks);
+        assert_eq!(repo.git_runs_from(), Ok(hooks.clone()));
+        fs::remove_dir_all(&hooks).ok();
+        assert_eq!(repo.read("pre-commit"), HookFile::Missing);
+        repo.write("pre-commit", "#!/bin/sh\n").expect("written");
+        let mode = fs::metadata(hooks.join("pre-commit")).expect("a file").permissions().mode() & 0o777;
+        assert_eq!(mode, MODE);
+        assert_eq!(repo.read("pre-commit"), HookFile::Present { executable: true, text: "#!/bin/sh\n".into() });
+        fs::set_permissions(hooks.join("pre-commit"), fs::Permissions::from_mode(0o644)).expect("its mode");
+        assert!(matches!(repo.read("pre-commit"), HookFile::Present { executable: false, .. }));
+        repo.write("pre-commit", "#!/bin/sh\n").expect("written again");
+        assert!(matches!(repo.read("pre-commit"), HookFile::Present { executable: true, .. }), "made executable");
+        git(dir.path(), &["config", "--local", "core.hooksPath", "/nonexistent-hooks"]);
+        assert_eq!(repo.git_runs_from(), Ok(PathBuf::from("/nonexistent-hooks")));
+        repo.pin().expect("pinned");
+        assert_eq!(repo.git_runs_from(), Ok(hooks));
+        assert!(repo.exists("/") && !repo.exists("/nonexistent-hooks/x"));
     }
 
     #[test]

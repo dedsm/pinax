@@ -81,7 +81,7 @@ impl Repo {
             hook_index: self.hook_index.clone(),
             snapshot: OnceLock::new(),
             git_dir: self.git_dir.clone(),
-            ssh_command: self.ssh_command.clone(),
+            remote_env: self.remote_env.clone(),
         }
     }
 }

@@ -28,8 +28,8 @@ pub struct Repo {
     pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
     /// The repository's git directory (`rev-parse --absolute-git-dir`), asked once a run: none when git cannot say.
     pub(crate) git_dir: OnceLock<Option<PathBuf>>,
-    /// The caller's GIT_SSH_COMMAND, which a push and a rebase run ssh as; none: in batch mode.
-    pub(crate) ssh_command: Option<std::ffi::OsString>,
+    /// The variables a push and a rebase run with, as the composition root gives them.
+    pub(crate) remote_env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 }
 
 /// The store's git config key that opts it in to commits under the fixed clock (the test seam's).
@@ -47,7 +47,7 @@ impl Repo {
             hook_index: None,
             snapshot: OnceLock::new(),
             git_dir: OnceLock::new(),
-            ssh_command: None,
+            remote_env: Vec::new(),
         }
     }
 
