@@ -4,21 +4,18 @@
 //! against this machine's notify ledger. Exit 0 when a slot is due and claimed, 3 when none is (or notifications are
 //! disabled), 1 on an error, which names the ledger.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_attention::notify::{Schedule, claim, status_lines};
-use pinax_config::resolved::{self, Resolved};
-use pinax_config::validate::BuiltinFields;
+use pinax_config::resolved::Resolved;
 use pinax_fs::store::store_key;
-use pinax_pages::fields;
 
-use super::Context;
+use super::{Context, Ran};
 use crate::args::NotifyArgs;
 
 /// The store's schedule, and the configuration's first problem (or why it cannot be read), if any.
 pub fn schedule(cx: &Context<'_>) -> (Schedule, Option<String>) {
-    let builtin: Vec<&str> = fields::names().collect();
-    match resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin)) {
+    match cx.config() {
         Ok(config) => (Schedule::of(&config), config.problems().next().map(ToString::to_string)),
         Err(unavailable) => (Schedule::of(&Resolved::defaults()), Some(unavailable.to_string())),
     }
@@ -30,7 +27,7 @@ pub fn ledger_key(cx: &Context<'_>) -> String {
 }
 
 /// Runs `notify` with `args`: what it prints, and its exit status.
-pub fn run(args: &NotifyArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &NotifyArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let (schedule, why) = schedule(cx);
     let key = ledger_key(cx);
     let now = cx.clock.now();

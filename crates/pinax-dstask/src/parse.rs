@@ -2,7 +2,7 @@
 //!
 //! Without PINAX_DSTASK, a missing repository (DSTASK_GIT_REPO, else `~/.dstask`) is absent and dstask is not run; a
 //! program that is not found is absent too. A failure, a timeout, or output that is not a JSON list is unavailable
-//! with its reason. Each object of the list is a task; anything else in it is passed over.
+//! with its reason. Each object of the list is a task, read by serde; anything else in it is passed over.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -11,6 +11,7 @@ use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::{Source, Tool};
 use pinax_promises::ports::{Answer, Tasks};
 use pinax_promises::task::{Task, TaskId};
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 /// dstask, as the composition root found it.
@@ -74,37 +75,86 @@ pub fn tasks(stdout: &[u8]) -> Answer {
     let Value::Array(items) = doc else {
         return Answer::Unavailable("dstask output is not JSON (a list of tasks)".into());
     };
-    Answer::Tasks(items.iter().filter_map(task).collect())
+    // Each element alone: an object is a task, anything else is passed over (a derived struct would also take an
+    // array, field by field).
+    let task = |item: Value| match item {
+        Value::Object(_) => serde_json::from_value::<Raw>(item).ok().map(Task::from),
+        _ => None,
+    };
+    Answer::Tasks(items.into_iter().filter_map(task).collect())
 }
 
-/// One task of the list: an object; its fields read as brain reads them (`str(t.get(…))`, absent ones empty).
-fn task(item: &Value) -> Option<Task> {
-    let object = item.as_object()?;
-    let text = |key: &str| match object.get(key) {
-        None | Some(Value::Null) => String::new(),
-        Some(Value::String(s)) => s.clone(),
-        Some(other) => other.to_string(),
-    };
-    let tags = match object.get("tags") {
-        Some(Value::Array(tags)) => tags.iter().filter_map(|t| t.as_str().map(str::to_owned)).collect(),
+/// One task of the list as dstask writes it, its fields read as brain reads them (`str(t.get(…))`, absent ones
+/// empty); every field takes any JSON, so every object is a task.
+#[derive(Deserialize)]
+struct Raw {
+    #[serde(default, deserialize_with = "text")]
+    uuid: String,
+    #[serde(default)]
+    id: Option<RawId>,
+    #[serde(default, deserialize_with = "text")]
+    status: String,
+    #[serde(default, deserialize_with = "tags")]
+    tags: Vec<String>,
+    #[serde(default, deserialize_with = "text")]
+    project: String,
+    #[serde(default, deserialize_with = "text")]
+    summary: String,
+    #[serde(default, deserialize_with = "text")]
+    priority: String,
+    #[serde(default, deserialize_with = "text")]
+    created: String,
+    #[serde(default, deserialize_with = "text")]
+    due: String,
+}
+
+/// A task's id: the number dstask prints, or anything else, read as its text (null is none, `Option`'s).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RawId {
+    Number(i64),
+    Other(Value),
+}
+
+/// A field as brain's `str(…)` reads it: a string as it is, null as empty, anything else as its JSON text.
+fn text<'de, D: Deserializer<'de>>(field: D) -> Result<String, D::Error> {
+    Ok(text_of(Value::deserialize(field)?))
+}
+
+fn text_of(value: Value) -> String {
+    match value {
+        Value::Null => String::new(),
+        Value::String(s) => s,
+        other => other.to_string(),
+    }
+}
+
+/// The tags: the strings of a list, anything else none.
+fn tags<'de, D: Deserializer<'de>>(field: D) -> Result<Vec<String>, D::Error> {
+    Ok(match Value::deserialize(field)? {
+        Value::Array(tags) => tags.into_iter().filter_map(|t| t.as_str().map(str::to_owned)).collect(),
         _ => Vec::new(),
-    };
-    let id = match object.get("id") {
-        None | Some(Value::Null) => TaskId::Missing,
-        Some(Value::Number(n)) if n.is_i64() => TaskId::Number(n.as_i64().unwrap_or_default()),
-        Some(_) => TaskId::Text(text("id")),
-    };
-    Some(Task {
-        uuid: text("uuid"),
-        id,
-        status: text("status"),
-        tags,
-        project: text("project"),
-        summary: text("summary"),
-        priority: text("priority"),
-        created: date_of(&text("created")),
-        due: date_of(&text("due")),
     })
+}
+
+impl From<Raw> for Task {
+    fn from(raw: Raw) -> Task {
+        Task {
+            uuid: raw.uuid,
+            id: match raw.id {
+                None => TaskId::Missing,
+                Some(RawId::Number(n)) => TaskId::Number(n),
+                Some(RawId::Other(other)) => TaskId::Text(text_of(other)),
+            },
+            status: raw.status,
+            tags: raw.tags,
+            project: raw.project,
+            summary: raw.summary,
+            priority: raw.priority,
+            created: date_of(&raw.created),
+            due: date_of(&raw.due),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -133,6 +183,25 @@ mod tests {
             }
         );
         assert_eq!((tasks.len(), &tasks[1].id, tasks[1].project.as_str()), (2, &TaskId::Missing, ""));
+    }
+
+    #[test]
+    fn a_field_is_read_as_brain_s_str_reads_it_and_only_an_object_is_a_task() {
+        let out = br#"[{"id":"7","project":3,"summary":null,"tags":"x"}, {"id":1.5,"tags":["a",2]}, {"id":null},
+            {"id":18446744073709551615}, ["u", 1], "u", null]"#;
+        let Answer::Tasks(read) = tasks(out) else { panic!("tasks") };
+        let ids: Vec<&TaskId> = read.iter().map(|t| &t.id).collect();
+        assert_eq!(
+            ids,
+            [
+                &TaskId::Text("7".into()),
+                &TaskId::Text("1.5".into()),
+                &TaskId::Missing,
+                &TaskId::Text("18446744073709551615".into())
+            ]
+        );
+        assert_eq!((read[0].project.as_str(), read[0].summary.as_str(), read[0].tags.len()), ("3", "", 0));
+        assert_eq!(read[1].tags, ["a"]);
     }
 
     #[test]

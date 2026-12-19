@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-jiff.workspace = true
+jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
 pinax-kernel = { path = "../pinax-kernel" }
 
 [dev-dependencies]

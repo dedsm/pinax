@@ -2,23 +2,19 @@
 //! are the Commits context's (`pinax_commits::hooks`), over the store's hooks directory through the git adapter; here
 //! a directory that is no repository is refused, the shims are given this binary's path, and the verdict is said.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_commits::hooks::{NOT_INSTALLED, install, names, problems};
 use pinax_commits::ports::HooksDir;
-use pinax_encryption::ports::Checkout;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
-use super::Context;
+use super::{Context, Ran};
 use crate::args::HooksArgs;
 
 /// Runs `hooks` with `args`. `--install`: `installed <hooks> in <directory>` on stdout, then the check. The check:
 /// `hooks: installed` (unless installing), exit 0; or every problem on stderr, exit 1.
-pub fn run(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
-    if let Err(refused) = installed(args, cx, out) {
-        writeln!(err, "pinax: {refused}")?;
-        return Ok(refused.exit_status());
-    }
+pub fn run(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    installed(args, cx, out)?;
     let problems = problems(cx.git);
     if !problems.is_empty() {
         writeln!(err, "{NOT_INSTALLED}")?;
@@ -35,12 +31,7 @@ pub fn run(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
 
 /// The store a repository, and with `--install` its shims written and said: the refusal that stops it otherwise.
 fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<(), Refusal> {
-    if cx.repo.checkout() == Checkout::NotARepository {
-        return Err(Refusal::new(
-            RefusalCode::NotARepository,
-            format!("{} is not a git repository", cx.store.display()),
-        ));
-    }
+    cx.repository()?;
     if !args.install {
         return Ok(());
     }

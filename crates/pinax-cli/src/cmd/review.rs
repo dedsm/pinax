@@ -4,7 +4,7 @@
 //! context as text or JSON; with `--since`, the weekly cut over the pages and log.md alone. A configuration that cannot
 //! be read stops it (exit 1); an invalid one is warned of on stderr, and the defaults used.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_attention::hygiene::ConfigRead;
 use pinax_attention::review::window;
@@ -12,12 +12,12 @@ use pinax_capture::log;
 use pinax_views::review::{ReviewDoc, WindowDoc, text, window_text};
 
 use super::state::{Ask, briefed, paged};
-use super::{Context, json};
+use super::{Context, Ran, Stop, json};
 use crate::args::ReviewArgs;
 
 /// Runs `review` with `args`: the briefing or the window on stdout, exit 0; a configuration that cannot be read on
 /// stderr, exit 1.
-pub fn run(args: &ReviewArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &ReviewArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if let Some(days) = args.since {
         let today = cx.clock.today();
         let pages = paged(cx, &cx.universe.files()).pages;
@@ -32,10 +32,7 @@ pub fn run(args: &ReviewArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     }
     let read = briefed(cx, Ask { stale: args.stale, unbounded: true, review: Some(args.log), ..Ask::default() });
     match &read.config_read {
-        ConfigRead::Unavailable(why) => {
-            writeln!(err, "pinax: {why}")?;
-            return Ok(1);
-        }
+        ConfigRead::Unavailable(why) => return Err(Stop::Failed(why.clone())),
         ConfigRead::Invalid { .. } => {
             for problem in &read.config.errors {
                 writeln!(err, "warning: {problem} — that file is ignored (see `pinax config --check`)")?;

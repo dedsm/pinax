@@ -17,6 +17,10 @@
 //! for a run with no `PINAX_DIR`, which reaches the default store) or pick the local time zone (`Sandbox::in_zone`).
 //! Where the stores are is `store`: the sandbox's own (`PINAX_DIR`) and the default one under its home.
 //!
+//! Every run is a `Runner` (`Sandbox::runner`: the program, the directory it runs from, what it sets beside the
+//! sandbox's environment, its stdin); the named runners (`pinax`, `pinax_in`, `git_in`, `hook_in`, …) are each one
+//! line over it.
+//!
 //! The build's own tools are driven the same way: `archcheck` names tools/archcheck's binary (`PINAX_ARCHCHECK`),
 //! `Sandbox::plant` copies a fixture tree to the store's path, and `Sandbox::tool_in` runs a program there (archcheck,
 //! cargo) with the sandbox's environment and the Rust toolchain's.
@@ -246,16 +250,14 @@ pub fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(rel)
 }
 
-/// Copies the directory tree at `from` to `to`, making `to` and every directory below it. Plain recursion over
-/// std::fs, for fixtures that hold only directories and regular files: no crate is worth adding for it (D-003).
+/// Copies the directory tree at `from` to `to`, making `to` and every directory below it (walkdir's walk, for
+/// fixtures that hold only directories and regular files).
 fn copy_tree(from: &Path, to: &Path) {
-    fs::create_dir_all(to).set_up(&format!("making {}", to.display()));
-    let entries = fs::read_dir(from).set_up(&format!("reading {}", from.display()));
-    for entry in entries {
-        let entry = entry.set_up("a directory entry");
-        let target = to.join(entry.file_name());
-        if entry.file_type().set_up("a file type").is_dir() {
-            copy_tree(&entry.path(), &target);
+    for entry in walkdir::WalkDir::new(from) {
+        let entry = entry.set_up(&format!("walking {}", from.display()));
+        let target = to.join(entry.path().strip_prefix(from).set_up("a path under the fixture"));
+        if entry.file_type().is_dir() {
+            fs::create_dir_all(&target).set_up(&format!("making {}", target.display()));
         } else {
             fs::copy(entry.path(), &target).set_up(&format!("copying to {}", target.display()));
         }
@@ -356,51 +358,42 @@ impl Sandbox {
         c
     }
 
+    /// A run of `program` in the sandbox, from its root with its environment: what every runner here is built on.
+    pub fn runner(&self, program: impl Into<PathBuf>) -> Runner<'_> {
+        Runner { sandbox: self, program: program.into(), cwd: self.root().to_path_buf(), env: Vec::new(), input: None }
+    }
+
     /// `pinax <args>`, from the sandbox's root.
     pub fn pinax(&self, args: &[&str]) -> Run {
-        self.pinax_in(self.root(), args)
+        self.runner(bin()).run(args)
     }
 
     /// `pinax <args>`, from `cwd`.
     pub fn pinax_in(&self, cwd: &Path, args: &[&str]) -> Run {
-        let out = self.command(&bin(), cwd).args(args).output().expect("pinax runs (is PINAX_BIN built?)");
-        Run::from(out)
+        self.runner(bin()).cwd(cwd).run(args)
     }
 
     /// `pinax <args>`, from the sandbox's root, with `key` set to `value` for this run alone.
     pub fn pinax_with_env(&self, args: &[&str], key: &str, value: &str) -> Run {
-        let out = self
-            .command(&bin(), self.root())
-            .env(key, value)
-            .args(args)
-            .output()
-            .expect("pinax runs (is PINAX_BIN built?)");
-        Run::from(out)
+        self.runner(bin()).env(&[(key, value)]).run(args)
     }
 
     /// `pinax <args>`, from the sandbox's root, with `env` set beside the sandbox's environment for this run alone.
     pub fn pinax_env(&self, env: &[(&str, &str)], args: &[&str]) -> Run {
-        let mut c = self.command(&bin(), self.root());
-        for (k, v) in env {
-            c.env(k, v);
-        }
-        Run::from(c.args(args).output().expect("pinax runs (is PINAX_BIN built?)"))
+        self.runner(bin()).env(env).run(args)
     }
 
     /// `pinax <args>`, from the sandbox's root, with `env` set beside the sandbox's environment, started and left
     /// running: a run the test watches (`Running::until`) while it holds what the run waits on.
     pub fn start(&self, env: &[(&str, &str)], args: &[&str]) -> Running {
-        let mut c = self.command(&bin(), self.root());
-        for (k, v) in env {
-            c.env(k, v);
-        }
-        let mut child = c
-            .args(args)
+        let runner = self.runner(bin()).env(env);
+        let mut child = runner
+            .command(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .expect("pinax runs (is PINAX_BIN built?)");
+            .unwrap_or_else(|e| panic!("{}: {e}", runner.runs()));
         let stderr = child.stderr.take().expect("its stderr");
         let (send, lines) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
@@ -417,19 +410,7 @@ impl Sandbox {
 
     /// `pinax <args>`, from the sandbox's root, with `input` on its stdin.
     pub fn pinax_with_input(&self, args: &[&str], input: &str) -> Run {
-        let mut child = self
-            .command(&bin(), self.root())
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("pinax runs (is PINAX_BIN built?)");
-        let mut stdin = child.stdin.take().expect("its stdin");
-        // A run that exits without reading its input closes the pipe: that is its answer, never the test's failure.
-        let _ = stdin.write_all(input.as_bytes());
-        drop(stdin);
-        Run::from(child.wait_with_output().expect("pinax finishes"))
+        self.runner(bin()).input(input.as_bytes()).run(args)
     }
 
     /// Copies the fixture tree at `rel` (under `tests/fixtures`) to the store's path, which must not exist yet.
@@ -483,8 +464,7 @@ impl Sandbox {
 
     /// `git <args>` in the store, with the sandbox's environment.
     pub fn git(&self, args: &[&str]) -> Run {
-        let out = self.command(Path::new("git"), &self.store()).args(args).output().expect("git runs");
-        Run::from(out)
+        self.runner("git").cwd(&self.store()).run(args)
     }
 
     /// Writes `text` at `rel` under the store, making its directories.
@@ -513,24 +493,95 @@ impl Sandbox {
     /// Every file under the store but those in `.git`, by its path from the store's root, with its bytes: what a test
     /// compares before and after a run to see exactly which files it wrote. A store that does not exist holds none.
     pub fn tree(&self) -> std::collections::BTreeMap<String, Vec<u8>> {
-        fn walk(dir: &Path, rel: &str, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
-            let Ok(entries) = fs::read_dir(dir) else { return };
-            for entry in entries {
-                let entry = entry.expect("a directory entry");
-                let name = entry.file_name().to_string_lossy().into_owned();
-                let path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
-                if path == ".git" {
-                    continue;
-                }
-                if entry.file_type().expect("a file type").is_dir() {
-                    walk(&entry.path(), &path, out);
-                } else {
-                    out.insert(path, fs::read(entry.path()).expect("a file read"));
-                }
-            }
+        let store = self.store();
+        if !store.is_dir() {
+            return std::collections::BTreeMap::new();
         }
-        let mut out = std::collections::BTreeMap::new();
-        walk(&self.store(), "", &mut out);
-        out
+        let top_git = |e: &walkdir::DirEntry| e.depth() == 1 && e.file_name() == ".git";
+        walkdir::WalkDir::new(&store)
+            .min_depth(1)
+            .into_iter()
+            .filter_entry(|e| !top_git(e))
+            .map(|entry| entry.expect("a directory entry"))
+            .filter(|entry| !entry.file_type().is_dir())
+            .map(|entry| {
+                let rel = entry.path().strip_prefix(&store).expect("a path under the store");
+                (rel.to_string_lossy().into_owned(), fs::read(entry.path()).expect("a file read"))
+            })
+            .collect()
+    }
+}
+
+/// A run of a program in the sandbox (`Sandbox::runner`): from the sandbox's root unless `cwd` names another
+/// directory, with the sandbox's environment and what `env` sets beside it, and `input` on its stdin when given.
+pub struct Runner<'s> {
+    sandbox: &'s Sandbox,
+    program: PathBuf,
+    cwd: PathBuf,
+    env: Vec<(String, String)>,
+    input: Option<Vec<u8>>,
+}
+
+impl Runner<'_> {
+    /// The same run, from `cwd`.
+    pub fn cwd(mut self, cwd: &Path) -> Self {
+        self.cwd = cwd.to_path_buf();
+        self
+    }
+
+    /// The same run, with `env` set beside the sandbox's environment.
+    pub fn env(mut self, env: &[(&str, &str)]) -> Self {
+        self.env.extend(env.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
+        self
+    }
+
+    /// The same run, with `input` on its stdin.
+    pub fn input(mut self, input: &[u8]) -> Self {
+        self.input = Some(input.to_vec());
+        self
+    }
+
+    /// The command it runs with `args`.
+    fn command(&self, args: &[&str]) -> Command {
+        let mut c = self.sandbox.command(&self.program, &self.cwd);
+        for (k, v) in &self.env {
+            c.env(k, v);
+        }
+        c.args(args);
+        c
+    }
+
+    /// What a failure to start it says: for the binary under test, that it may not be built (the loop's red step
+    /// reads it as the setup's failure).
+    fn runs(&self) -> String {
+        if self.program == bin() {
+            "pinax runs (is PINAX_BIN built?)".to_owned()
+        } else {
+            format!("{} runs", self.program.display())
+        }
+    }
+
+    /// What it did with `args`, its output's bytes as written.
+    pub fn output(self, args: &[&str]) -> Output {
+        let mut c = self.command(args);
+        let Some(input) = &self.input else {
+            return c.output().unwrap_or_else(|e| panic!("{}: {e}", self.runs()));
+        };
+        let mut child = c
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap_or_else(|e| panic!("{}: {e}", self.runs()));
+        let mut stdin = child.stdin.take().expect("its stdin");
+        // A run that exits without reading its input closes the pipe: that is its answer, never the test's failure.
+        let _ = stdin.write_all(input);
+        drop(stdin);
+        child.wait_with_output().expect("it finishes")
+    }
+
+    /// What it did with `args`.
+    pub fn run(self, args: &[&str]) -> Run {
+        Run::from(self.output(args))
     }
 }

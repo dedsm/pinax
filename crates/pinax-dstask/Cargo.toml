@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 pinax-exec = { path = "../pinax-exec" }
 pinax-promises = { path = "../pinax-promises" }
+serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

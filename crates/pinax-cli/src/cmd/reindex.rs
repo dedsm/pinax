@@ -11,34 +11,24 @@ use pinax_links::generated::{Catalog, INDEX, Reindex, Unreadable, reindex};
 
 use pinax_commits::reindex_staged::reindex_staged;
 
-use super::{Context, encrypted, generated_files, unreadable};
+use super::{Context, Ran, Stop, encrypted, generated_files, unreadable};
 use crate::args::ReindexArgs;
 
 /// Runs `reindex` with `args`. Writing: `reindexed index.md`, then `refreshed …` for each generated file that changed,
 /// and a note on stderr naming the pages listed without a summary; exit 0. `--check`: `index.md is up to date`, exit
 /// 0, or the stale files on stderr, exit 1.
-pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.staged {
         let encrypted = encrypted(&cx.crypt_state());
-        return match reindex_staged(&generated_files(), cx.git, cx.files, cx.writer, &encrypted) {
-            Ok(()) => Ok(0),
-            Err(refusal) => {
-                writeln!(err, "pinax: {refusal}")?;
-                Ok(refusal.exit_status())
-            }
-        };
+        reindex_staged(&generated_files(), cx.git, cx.files, cx.writer, &encrypted)?;
+        return Ok(0);
     }
-    let outcome = match computed(cx) {
-        Ok(outcome) => outcome,
-        Err(refusal) => {
-            writeln!(err, "pinax: {refusal}")?;
-            return Ok(refusal.exit_status());
-        }
-    };
+    let outcome = computed(cx)?;
     if args.check {
         return check(&outcome, out, err);
     }
-    write(&outcome, cx, out, err)
+    write(&outcome, cx, out, err)?;
+    Ok(0)
 }
 
 /// What reindex would write, from the store's pages and the generated files this build provides.
@@ -50,7 +40,7 @@ pub(super) fn computed(cx: &Context<'_>) -> Result<Reindex, Refusal> {
 }
 
 /// `--check`: whether anything is stale.
-fn check(outcome: &Reindex, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+fn check(outcome: &Reindex, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let stale = outcome.stale();
     if stale.is_empty() {
         writeln!(out, "index.md is up to date")?;
@@ -61,18 +51,15 @@ fn check(outcome: &Reindex, out: &mut dyn Write, err: &mut dyn Write) -> io::Res
 }
 
 /// Writes index.md and each generated file that changed, saying so.
-pub(super) fn write(outcome: &Reindex, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub(super) fn write(outcome: &Reindex, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Result<(), Stop> {
     let writes = std::iter::once((&INDEX, &outcome.index, format!("reindexed {INDEX}")))
         .chain(outcome.refreshed.iter().map(|r| (&r.path, &r.text, r.said.clone())));
     for (path, text, said) in writes {
-        if let Err(why) = cx.writer.write(path, text.as_bytes()) {
-            writeln!(err, "pinax: {path}: cannot be written ({why})")?;
-            return Ok(1);
-        }
+        super::write(cx, path, text)?;
         writeln!(out, "{said}")?;
     }
     note_missing_summaries(&outcome.missing_summary, err)?;
-    Ok(0)
+    Ok(())
 }
 
 /// The note naming the pages the index lists by their title, for want of a summary.

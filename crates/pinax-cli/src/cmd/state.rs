@@ -17,8 +17,7 @@ use pinax_capture::log;
 use pinax_capture::rotate::due;
 use pinax_commits::hooks::problems;
 use pinax_commits::remote::state as remote_state;
-use pinax_config::resolved::{self, Resolved};
-use pinax_config::validate::BuiltinFields;
+use pinax_config::resolved::Resolved;
 use pinax_encryption::fixed::{moved, still_ciphertext};
 use pinax_encryption::ports::Checkout;
 use pinax_encryption::state::CryptState;
@@ -32,7 +31,6 @@ use pinax_links::blanking::texts;
 use pinax_links::generated::{Entry, INDEX};
 use pinax_links::lint::lint;
 use pinax_pages::discover;
-use pinax_pages::fields;
 use pinax_pages::milestones::scan;
 use pinax_pages::page::Page;
 use pinax_pages::query::Listed;
@@ -117,8 +115,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
             config_read: ConfigRead::Ok,
         };
     }
-    let builtin: Vec<&str> = fields::names().collect();
-    let (config, read_as, errors) = match resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin)) {
+    let (config, read_as, errors) = match cx.config() {
         Ok(config) => {
             let errors: Vec<String> = config.problems().map(ToString::to_string).collect();
             let read_as = if errors.is_empty() {

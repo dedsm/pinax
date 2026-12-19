@@ -19,7 +19,7 @@ use pinax_gate::ports::StagedTree;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use serde::Serialize;
 
-use super::{Context, install_hooks, json};
+use super::{Context, Ran, Stop, install_hooks, json};
 use crate::args::EncryptArgs;
 use crate::root::expand_user;
 
@@ -41,15 +41,10 @@ const UNLOCKED: &str = "unlocked";
 const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed file, every message is generated";
 
 /// Runs `encrypt` in its mode: `--unlock`, `--lock`, `--verify-key`, `--repoint`, `--deep`, or `--status`.
-pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.unlock {
-        return match unlocked(args.key_file.as_deref(), cx, out, err) {
-            Ok(written) => written.map(|()| 0),
-            Err(refused) => {
-                writeln!(err, "pinax: {refused}")?;
-                Ok(refused.exit_status())
-            }
-        };
+        unlocked(args.key_file.as_deref(), cx, out, err)?;
+        return Ok(0);
     }
     let modifier = if args.key_file.is_some() {
         Some("--key-file goes with --unlock")
@@ -58,38 +53,32 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
     } else {
         None
     };
-    let ran = match modifier {
-        Some(why) => Err(Refusal::new(RefusalCode::BadValue, why)),
-        None if args.lock => {
-            lock(&cx.crypt_state_without_hooks(), cx.repo, cx.gitcrypt).map(|locked| writeln!(out, "{locked}"))
-        }
+    match modifier {
+        Some(why) => return Err(Refusal::new(RefusalCode::BadValue, why).into()),
+        None if args.lock => writeln!(out, "{}", lock(&cx.crypt_state_without_hooks(), cx.repo, cx.gitcrypt)?)?,
         None if args.verify_key => {
             let mut written = Ok(());
             verify_key(cx.repo, cx.files, cx.gitcrypt, cx.keyring, &mut |verified| {
                 if written.is_ok() {
                     written = writeln!(out, "{verified}");
                 }
-            })
-            .map(|()| written)
+            })?;
+            written?;
         }
         None if args.repoint => {
-            repoint(cx.repo, cx.gitcrypt).map(|repointed| repointed.map_or(Ok(()), |r| writeln!(out, "{r}")))
+            if let Some(repointed) = repoint(cx.repo, cx.gitcrypt)? {
+                writeln!(out, "{repointed}")?;
+            }
         }
         None if args.deep => {
             let state = cx.crypt_state();
             let store = cx.store.display().to_string();
             let found = deep(&state, &store, cx.git, || StagedTree::attribute_sources(cx.git), cx.attr_source_set);
-            return status(args, &state, Some(found), out, err);
+            return Ok(status(args, &state, Some(found), out, err)?);
         }
-        None => return status(args, &cx.crypt_state(), None, out, err),
-    };
-    match ran {
-        Ok(written) => written.map(|()| 0),
-        Err(refused) => {
-            writeln!(err, "pinax: {refused}")?;
-            Ok(refused.exit_status())
-        }
+        None => return Ok(status(args, &cx.crypt_state(), None, out, err)?),
     }
+    Ok(0)
 }
 
 /// The unlock `--unlock` runs, from the key file `named` when one is given: under the unlock lock (after another
@@ -100,10 +89,11 @@ pub(super) fn unlocked(
     cx: &Context<'_>,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<io::Result<()>, Refusal> {
+) -> Result<(), Stop> {
     let _held = cx.unlock().take_turn(err)?;
     unlock(named.map(|f| key_file(f, cx)).as_deref(), cx, out, err)?;
-    Ok(writeln!(out, "{UNLOCKED}"))
+    writeln!(out, "{UNLOCKED}")?;
+    Ok(())
 }
 
 /// The key file `--key-file` names: `~` expanded, read from the working directory.

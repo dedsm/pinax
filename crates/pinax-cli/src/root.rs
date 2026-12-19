@@ -219,11 +219,15 @@ pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     };
     match prepare(&cli, &name, &env, hook_store, &mut io::stderr()) {
         Ok((clock, store)) => verb(&cli.command, &clock, &store, &env),
-        Err(refusal) => {
-            eprintln!("pinax: {refusal}");
-            ExitCode::from(refusal.exit_status())
-        }
+        Err(refusal) => refused(&refusal),
     }
+}
+
+/// Says `refusal` on stderr, `pinax: <why>`, and gives its exit status: a refusal before the verb runs (the verb's
+/// own are `cmd::run`'s to say).
+fn refused(refusal: &Refusal) -> ExitCode {
+    eprintln!("pinax: {refusal}");
+    ExitCode::from(refusal.exit_status())
 }
 
 /// Everything before the verb: the `--store` check and its warning, the clock and its announcement, the store (the
@@ -325,24 +329,20 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     // `_await_unlock_in_progress`), or it makes the store, where none can be under way.
     if !env.under_git
         && !matches!(command, Command::Init(_) | Command::Clone(_))
-        && let Err(refused) = cx.unlock().await_in_progress(&mut io::stderr())
+        && let Err(refusal) = cx.unlock().await_in_progress(&mut io::stderr())
     {
-        eprintln!("pinax: {refused}");
-        return ExitCode::from(refused.exit_status());
+        return refused(&refusal);
     }
     // A commit refuses the fixed clock first, before the store's state is looked at (brain's `_state_refusal`).
     if command.commits() && fixed && !repo.fixed_clock_commits() {
-        let refused = fixed_clock_commit();
-        eprintln!("pinax: {refused}");
-        return ExitCode::from(refused.exit_status());
+        return refused(&fixed_clock_commit());
     }
     // The table, before the verb reads anything: only a class it can refuse costs a look at the repository.
     let class = command.class();
     if class != CommandClass::Other
-        && let Err(refused) = admitted(command, class, &cx, env)
+        && let Err(refusal) = admitted(command, class, &cx, env)
     {
-        eprintln!("pinax: {refused}");
-        return ExitCode::from(refused.exit_status());
+        return refused(&refusal);
     }
     match cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr().lock()) {
         Ok(status) => ExitCode::from(status),
@@ -450,7 +450,7 @@ fn choose_store(flag: Option<PathBuf>, env: &Environment) -> Result<Store, Refus
 
 /// The fixed clock PINAX_NOW names, in the zone TZ and TZDIR name, or the system clock when it is unset or empty.
 fn choose_clock(env: &Environment) -> Result<RunClock, Refusal> {
-    let Ok(zone) = LocalZone::from_env();
+    let zone = LocalZone::system();
     match env.now_var.as_deref() {
         None => Ok(RunClock::System(SystemClock::new(zone))),
         Some(raw) => FixedClock::parse(&raw.to_string_lossy(), &zone).map(RunClock::Fixed).map_err(bad_now),

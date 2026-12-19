@@ -11,28 +11,19 @@ use std::io::{self, Write};
 use pinax_commits::hooks::Hook;
 use pinax_commits::post_commit::{self, push, pushes};
 use pinax_commits::reindex_staged::reindex_staged;
-use pinax_config::resolved;
-use pinax_config::validate::BuiltinFields;
 use pinax_config::value::Value;
 use pinax_encryption::state::CryptState;
 use pinax_exec::run::Command;
-use pinax_pages::fields;
 
-use super::{Context, activity, check, encrypted, generated_files};
+use super::{Context, Ran, activity, check, encrypted, generated_files};
 use crate::args::{ActivityArgs, CheckArgs, HookArgs};
 
 /// The machine key that says how post-commit warms the activity cache.
 const WARM: &str = "hooks.warm";
 
 /// Runs the hook `args` names, with git's arguments; its exit status.
-pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
-    let hook = match Hook::parse(&args.name) {
-        Ok(hook) => hook,
-        Err(refused) => {
-            writeln!(err, "pinax: {refused}")?;
-            return Ok(refused.exit_status());
-        }
-    };
+pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
+    let hook = Hook::parse(&args.name)?;
     let gate =
         |commit_msg, pre_push| CheckArgs { paths: Vec::new(), staged: false, strict: false, commit_msg, pre_push };
     match hook {
@@ -75,8 +66,8 @@ pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Result
 /// and leaves it running; `inline` warms it before returning; `off` does nothing. Silent either way: the commit is
 /// done.
 fn warm(cx: &Context<'_>) {
-    let builtin: Vec<&str> = fields::names().collect();
-    let mode = resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin))
+    let mode = cx
+        .config()
         .ok()
         .and_then(|config| match config.value(WARM) {
             Value::Str(mode) => Some(mode.clone()),

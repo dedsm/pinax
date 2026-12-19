@@ -17,44 +17,29 @@ use path_clean::PathClean;
 use pinax_capture::log;
 use pinax_commits::commit::{Request, Store, commit, failed};
 use pinax_commits::hooks::require;
-use pinax_encryption::ports::Checkout;
 use pinax_fs::store::store_key;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::skew::{self, Skew};
 
 use super::check::stamps;
-use super::{Context, encrypted, generated_files};
+use super::{Context, Ran, encrypted, generated_files};
 use crate::args::CommitArgs;
 
 /// Runs `commit` with `args`: git's output, then, when it did not commit, why; its exit status.
-pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
-    match committed(args, cx) {
-        Ok(recorded) => {
-            out.write_all(&recorded.stdout)?;
-            err.write_all(recorded.stderr.as_bytes())?;
-            if recorded.ok {
-                return Ok(0);
-            }
-            let refused = failed();
-            writeln!(err, "pinax: {refused}")?;
-            Ok(refused.exit_status())
-        }
-        Err(refused) => {
-            writeln!(err, "pinax: {refused}")?;
-            Ok(refused.exit_status())
-        }
+pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    let recorded = committed(args, cx)?;
+    out.write_all(&recorded.stdout)?;
+    err.write_all(recorded.stderr.as_bytes())?;
+    if recorded.ok {
+        return Ok(0);
     }
+    Err(failed().into())
 }
 
 /// The commit `args` ask for, or the refusal that stops it.
 fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports::Recorded, Refusal> {
-    if cx.repo.checkout() == Checkout::NotARepository {
-        return Err(Refusal::new(
-            RefusalCode::NotARepository,
-            format!("{} is not a git repository", cx.store.display()),
-        ));
-    }
+    cx.repository()?;
     if args.paths_from_stdin && !args.paths.is_empty() {
         return Err(Refusal::new(
             RefusalCode::BadValue,
@@ -111,10 +96,9 @@ fn store_path(raw: &Path, cx: &Context<'_>) -> Result<RelPath, Refusal> {
     } else {
         cx.store.join(raw)
     };
-    let root = store_key(cx.store);
-    let outside = || Refusal::new(RefusalCode::BadValue, format!("{text} is outside {}", root.display()));
-    let key = store_key(&base.clean());
-    let rel = key.strip_prefix(&root).map_err(|_| outside())?;
+    let outside =
+        || Refusal::new(RefusalCode::BadValue, format!("{text} is outside {}", store_key(cx.store).display()));
+    let rel = cx.store_rel(&base.clean()).ok_or_else(outside)?;
     if rel.as_os_str().is_empty() {
         return Err(Refusal::new(
             RefusalCode::BadValue,

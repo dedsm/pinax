@@ -23,8 +23,7 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 
 use pinax_capture::findings as inbox;
-use pinax_config::resolved::{self, Resolved};
-use pinax_config::validate::BuiltinFields;
+use pinax_config::resolved::Resolved;
 use pinax_encryption::state::CryptState;
 use pinax_fs::store::read_named;
 use pinax_gate::message_rules;
@@ -40,15 +39,14 @@ use pinax_lifecycle::skew::{self, Stamps};
 use pinax_lifecycle::stamp;
 use pinax_lifecycle::version::{STAMP, Stamp, StoreVersion, VersionReport, store_version};
 use pinax_pages::discover::markdown;
-use pinax_pages::fields;
 use pinax_pages::validate::Store;
 
-use super::Context;
+use super::{Context, Ran};
 use crate::args::CheckArgs;
 use crate::root::fixed_clock_commit;
 
 /// Runs `check` with `args`, reporting on `err`; its exit status.
-pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     if let Some(file) = &args.commit_msg {
         return commit_msg(file, cx, err);
     }
@@ -62,14 +60,11 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Resul
     }
     if args.staged {
         if cx.fixed_clock && !cx.git.fixed_clock_commits() {
-            let refused = fixed_clock_commit();
-            writeln!(err, "pinax: {refused}")?;
-            return Ok(refused.exit_status());
+            return Err(fixed_clock_commit().into());
         }
         return gate(args, cx, &state, err);
     }
-    let builtin: Vec<&str> = fields::names().collect();
-    let loaded = resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin));
+    let loaded = cx.config();
     let config: &dyn FindingSource = match &loaded {
         Ok(config) => config,
         Err(unavailable) => unavailable,
@@ -113,7 +108,7 @@ pub(super) fn stamps(tree: &dyn StagedTree, cx: &Context<'_>) -> Stamps {
 }
 
 /// G6 on the commit message in `file` (from the working directory): silent when it is a generated one.
-fn commit_msg(file: &Path, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
+fn commit_msg(file: &Path, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     let read = read_named(&cx.cwd.join(file)).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
     let refused = match &read {
         Ok(text) => message_rules::commit_msg(Ok(text)),
@@ -129,7 +124,7 @@ fn commit_msg(file: &Path, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<
 }
 
 /// P1 on git's pre-push lines, read from stdin, for a push to `remote`.
-fn push(remote: &str, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
+fn push(remote: &str, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     let mut lines = String::new();
     io::stdin().read_to_string(&mut lines)?;
     let history: &dyn PushRange = cx.git;
@@ -141,7 +136,7 @@ fn push(remote: &str, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
 }
 
 /// The commit gate on the staged tree.
-fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Write) -> io::Result<u8> {
+fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Write) -> Ran {
     let tree: &dyn StagedTree = cx.git;
     // G2–G5 first, on raw bytes: when any fails, the rules below would read ciphertext, so the gate stops there.
     if let Some(stopped) = staged::encryption(state, tree, || tree.attribute_sources(), cx.attr_source_set) {
@@ -154,8 +149,7 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
     let note = stamp::note(&stamps.staged.clone().map_or(StoreVersion::Unstamped, StoreVersion::Stamped));
     let verdict = match Snapshot::read(tree) {
         Ok(snapshot) => {
-            let builtin: Vec<&str> = fields::names().collect();
-            let loaded = resolved::load(&snapshot, cx.machine, cx.store, BuiltinFields(&builtin));
+            let loaded = cx.config_in(&snapshot);
             let config: &dyn FindingSource = match &loaded {
                 Ok(config) => config,
                 Err(unavailable) => unavailable,
@@ -185,7 +179,7 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
 
 /// The verdict on `err`: each warning, each error, the stamp's note when there is one, then their count when the
 /// check fails.
-fn report(verdict: &Verdict, note: Option<stamp::StampNote>, strict: bool, err: &mut dyn Write) -> io::Result<u8> {
+fn report(verdict: &Verdict, note: Option<stamp::StampNote>, strict: bool, err: &mut dyn Write) -> Ran {
     for warning in verdict.warnings() {
         writeln!(err, "warning: {warning}")?;
     }

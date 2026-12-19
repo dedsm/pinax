@@ -13,23 +13,13 @@ use pinax_pages::page::PageRef;
 use pinax_pages::resolve::store_pages;
 use pinax_promises::read::project_page;
 
-use super::Context;
+use super::{Context, Ran, write};
 use crate::args::CaptureArgs;
 
 /// Runs `capture` with `args`.
-pub fn run(args: &CaptureArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
-    let planned = plan(args, cx).and_then(|c| c.taken(cx.files).map_or(Ok(c), Err));
-    let capture = match planned {
-        Ok(capture) => capture,
-        Err(refusal) => {
-            writeln!(err, "pinax: {refusal}")?;
-            return Ok(refusal.exit_status());
-        }
-    };
-    if let Err(why) = cx.writer.write(capture.path(), capture.content().as_bytes()) {
-        writeln!(err, "pinax: {}: cannot be written ({why})", capture.path())?;
-        return Ok(1);
-    }
+pub fn run(args: &CaptureArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
+    let capture = plan(args, cx).and_then(|c| c.taken(cx.files).map_or(Ok(c), Err))?;
+    write(cx, capture.path(), capture.content())?;
     match &capture {
         Capture::Inbox { path, id, .. } => {
             writeln!(out, "{path} ← entry {id} ({} pending)", pending(&cx.universe.files()))?;

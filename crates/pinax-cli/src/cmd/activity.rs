@@ -4,7 +4,7 @@
 //! through the git adapter, with no time budget. Every page is dated, with frontmatter or without; a page that cannot
 //! be read is passed over, as brain passes it over.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_activity::clock::{Dating, Sources, State, json as activity_json, read, text};
 use pinax_kernel::relpath::RelPath;
@@ -12,12 +12,12 @@ use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 
-use super::{Context, json};
+use super::{Context, Ran, json};
 use crate::args::ActivityArgs;
 
 /// Runs `activity` with `args`: the dates on stdout, the degraded clock's note on stderr; exit 0. With `--warm`, the
 /// count of pages dated, exit 0, or the degraded clock's state on stderr, exit 1.
-pub fn run(args: &ActivityArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &ActivityArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let pages: Vec<(RelPath, Option<Page>)> = discover::pages(&cx.universe.files())
         .into_iter()
         .filter_map(|path| cx.files.read_text(&path).ok().map(|t| (path, parse(&t))))

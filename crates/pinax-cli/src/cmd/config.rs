@@ -7,26 +7,23 @@
 
 use std::io::{self, Write};
 
-use pinax_config::resolved::{self, Resolved};
+use pinax_config::resolved::Resolved;
 use pinax_config::scaffold;
-use pinax_config::validate::BuiltinFields;
 use pinax_config::value::Value;
-use pinax_pages::fields;
 use serde::Serialize;
 
-use super::{Context, config_page, json};
+use super::{Context, Ran, config_page, json};
 use crate::args::ConfigArgs;
 
 /// Runs `config` with `args`: the scaffold for `--defaults`, which reads nothing; otherwise the configuration in
 /// force, checked for `--check`, as JSON for `--json`, or as the table. A file that cannot be read at all is one
 /// error and exit 1.
-pub fn run(args: &ConfigArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &ConfigArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.defaults {
         out.write_all(scaffold::text().as_bytes())?;
         return Ok(0);
     }
-    let builtin: Vec<&str> = fields::names().collect();
-    let config = match resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin)) {
+    let config = match cx.config() {
         Ok(config) => config,
         Err(why) => {
             writeln!(err, "error: {why}")?;
@@ -41,7 +38,7 @@ pub fn run(args: &ConfigArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         writeln!(err, "error: {e} (that file is ignored)")?;
     }
     if let Some(page) = &args.page {
-        return config_page::run(page, args.json, &config, cx, out, err);
+        return config_page::run(page, args.json, &config, cx, out);
     }
     if args.json {
         writeln!(out, "{}", json::dumps(&Document::of(&config)))?;
@@ -63,7 +60,7 @@ fn warn(config: &Resolved, err: &mut dyn Write) -> io::Result<()> {
 }
 
 /// `config ok` when neither file has a problem; otherwise every problem, one `error: …` line each, then their count.
-fn check(config: &Resolved, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+fn check(config: &Resolved, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let problems: Vec<_> = config.problems().collect();
     if problems.is_empty() {
         writeln!(out, "config ok")?;

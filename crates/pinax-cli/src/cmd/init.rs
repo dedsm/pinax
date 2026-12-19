@@ -9,7 +9,7 @@
 //! the signing key is read once the repository exists (as the new repository reads it), so a store with no key to
 //! encrypt to is made and removed again, where brain asked git before: either way nothing is left.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_commits::hooks::problems;
 use pinax_config::registry::KeysTable;
@@ -18,12 +18,12 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_lifecycle::init::{Key, Owners, initialised, make, unwritten};
 use pinax_pages::normalize::{Target, normalize};
 
-use super::{Context, install_hooks, unreadable};
+use super::{Context, Ran, install_hooks, unreadable};
 use crate::args::{InitArgs, VerbsTable};
 
 /// Runs `init` with `args`: the store made and said on `out`, exit 0; or the refusal on `err`, exit 1, and nothing
 /// left behind.
-pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let key = match (&args.gpg_key, args.no_gpg) {
         (_, true) => Key::None,
         (Some(key), false) => Key::Given(key),
@@ -48,11 +48,7 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         hooks: &|| install_hooks(cx).map(|()| problems(cx.git)),
         state: &|| cx.crypt_state(),
     };
-    match make(cx.store, key, cx.git, cx.writer, &[&KeysTable, &VerbsTable], &owners, err) {
-        Ok(()) => writeln!(out, "{}", initialised(cx.store, cx.bare_store)).map(|()| 0),
-        Err(refusal) => {
-            writeln!(err, "pinax: {refusal}")?;
-            Ok(refusal.exit_status())
-        }
-    }
+    make(cx.store, key, cx.git, cx.writer, &[&KeysTable, &VerbsTable], &owners, err)?;
+    writeln!(out, "{}", initialised(cx.store, cx.bare_store))?;
+    Ok(0)
 }

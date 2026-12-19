@@ -2,17 +2,14 @@
 //! configuration (`gitconfig` under its root).
 
 use std::fs;
-use std::io::Write;
 use std::path::Path;
-use std::process::Stdio;
 
 use crate::{Run, Sandbox, SetUp};
 
 impl Sandbox {
     /// `git <args>` from `cwd`, with the sandbox's environment.
     pub fn git_in(&self, cwd: &Path, args: &[&str]) -> Run {
-        let out = self.command(Path::new("git"), cwd).args(args).output().expect("git runs");
-        Run::from(out)
+        self.runner("git").cwd(cwd).run(args)
     }
 
     /// Makes `dir` (and its parents) a new git repository on `main`.
@@ -43,11 +40,7 @@ impl Sandbox {
 
     /// `git <args>` in the store, with `env` set beside the sandbox's environment.
     pub fn git_env(&self, env: &[(&str, &str)], args: &[&str]) -> Run {
-        let mut c = self.command(Path::new("git"), &self.store());
-        for (k, v) in env {
-            c.env(k, v);
-        }
-        Run::from(c.args(args).output().expect("git runs"))
+        self.runner("git").cwd(&self.store()).env(env).run(args)
     }
 
     /// `git <args>` in the store, authored and committed at noon UTC on `date` (YYYY-MM-DD; GIT_AUTHOR_DATE and
@@ -95,18 +88,7 @@ impl Sandbox {
 impl Sandbox {
     /// `git <args>` in the store with `input` on its stdin, the sandbox's environment.
     pub fn git_with_input(&self, args: &[&str], input: &[u8]) -> Run {
-        let mut child = self
-            .command(Path::new("git"), &self.store())
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("git runs");
-        let mut stdin = child.stdin.take().expect("its stdin");
-        let _ = stdin.write_all(input);
-        drop(stdin);
-        Run::from(child.wait_with_output().expect("git finishes"))
+        self.runner("git").cwd(&self.store()).input(input).run(args)
     }
 
     /// The bytes `git <args>` writes to stdout in the store, which must exit 0: a blob as git stores it,
@@ -119,7 +101,7 @@ impl Sandbox {
     /// The bytes `git <args>` writes to stdout in `dir`, which must exit 0 (`git_bytes`, in another repository).
     #[track_caller]
     pub fn git_bytes_in(&self, dir: &Path, args: &[&str]) -> Vec<u8> {
-        let out = self.command(Path::new("git"), dir).args(args).output().expect("git runs");
+        let out = self.runner("git").cwd(dir).output(args);
         assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
         out.stdout
     }

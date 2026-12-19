@@ -109,10 +109,7 @@ impl Sandbox {
 
     /// `pinax hook <args>` from `cwd`, with `env` set beside the sandbox's environment.
     pub fn hook_in(&self, cwd: &Path, args: &[&str], env: &[(&str, &str)]) -> Run {
-        let mut c = self.command(&crate::bin(), cwd);
-        for (k, v) in env {
-            c.env(k, v);
-        }
-        Run::from(c.arg("hook").args(args).output().expect("pinax runs (is PINAX_BIN built?)"))
+        let argv: Vec<&str> = std::iter::once("hook").chain(args.iter().copied()).collect();
+        self.runner(crate::bin()).cwd(cwd).env(env).run(&argv)
     }
 }

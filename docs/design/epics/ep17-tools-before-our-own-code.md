@@ -168,7 +168,7 @@ Left out, each a few lines to do when its file is open for something else: one P
 - **Risk**: medium: `crates/pinax-cli/src/root.rs` is a medium trigger (the zone it unwraps), every black-box test
   runs through the harness's runners, and the clock's zone reaches every local date and the activity clock; the
   general reviewer reads that no verb's exit, stream or text moved.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST81
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/clock.rs tests/tests/day_tasks.rs tests/tests/dstask.rs tests/tests/commit.rs tests/tests/harness.rs && scripts/dev check`

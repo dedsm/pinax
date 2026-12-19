@@ -4,7 +4,7 @@
 //! clock, with no time budget, and an area's effective activity), and a person's or series' dstask tag. The page is
 //! resolved as every verb resolves one (`Context::page`); one without frontmatter is refused.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_activity::clock::{Dating, Sources, clock_json, read};
 use pinax_activity::effective::effective;
@@ -18,7 +18,7 @@ use pinax_pages::schema::ShapeTag;
 use serde::{Serialize, Serializer};
 
 use super::config::json_value;
-use super::{Context, json};
+use super::{Context, Ran, json};
 
 /// The page's fields shown beside its settings, in brain's order.
 const SHOWN: [&str; 3] = ["kind", "status", "attention"];
@@ -33,21 +33,8 @@ const NAME: usize = 16;
 const VALUE: usize = 12;
 
 /// Runs `config --page named`, as JSON for `json`, by `config`: exit 0, or the refusal's status.
-pub fn run(
-    named: &str,
-    json: bool,
-    config: &Resolved,
-    cx: &Context<'_>,
-    out: &mut dyn Write,
-    err: &mut dyn Write,
-) -> io::Result<u8> {
-    let view = match View::of(named, config, cx) {
-        Ok(view) => view,
-        Err(refusal) => {
-            writeln!(err, "pinax: {refusal}")?;
-            return Ok(refusal.exit_status());
-        }
-    };
+pub fn run(named: &str, json: bool, config: &Resolved, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
+    let view = View::of(named, config, cx)?;
     if json {
         writeln!(out, "{}", json::dumps(&view.document()))?;
     } else {

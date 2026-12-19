@@ -6,13 +6,14 @@
 //! an offset or `Z` is converted to local time (brain's `astimezone().replace(tzinfo=None)`). Anything else is
 //! refused with what was expected.
 //!
-//! The local time zone is read as the C library reads TZ and TZDIR. The zones these tests use are TZif files the
-//! tests write into a TZDIR of their own, under names no real zone database has, so no answer depends on the
-//! machine's zone data.
+//! The binary's local time zone is jiff's reading of TZ and TZDIR (`LocalZone::system`). The zones these tests use are
+//! POSIX rules and TZif files the tests write into a TZDIR of their own (read with jiff's `TimeZoneDatabase::from_dir`),
+//! under names no real zone database has, so no answer depends on the machine's zone data.
 
 use std::fs;
 use std::path::Path;
 
+use jiff::tz::{TimeZone, TimeZoneDatabase};
 use pinax_clock::fixed::FixedClock;
 use pinax_clock::system::LocalZone;
 use pinax_kernel::clock::Clock;
@@ -104,12 +105,19 @@ fn install(tzdir: &Path, name: &str, bytes: &[u8]) {
     fs::write(path, bytes).expect("the zone file");
 }
 
-/// A TZDIR holding Amsterdam's zone as `Test/Amsterdam`, and TZ=Test/Amsterdam read against it. The directory lives
-/// as long as the first value.
+/// The zone `name` in the zone database at `tzdir`.
+#[track_caller]
+fn zone_in(tzdir: &Path, name: &str) -> LocalZone {
+    let db = TimeZoneDatabase::from_dir(tzdir).unwrap_or_else(|e| panic!("TZDIR={} is read: {e}", tzdir.display()));
+    LocalZone::from(db.get(name).unwrap_or_else(|e| panic!("{name} is in TZDIR={}: {e}", tzdir.display())))
+}
+
+/// A TZDIR holding Amsterdam's zone as `Test/Amsterdam`, and that zone read from it. The directory lives as long as
+/// the first value.
 fn amsterdam() -> (tempfile::TempDir, LocalZone) {
     let tzdir = tempfile::tempdir().expect("a TZDIR");
     install(tzdir.path(), "Test/Amsterdam", &amsterdam_tzif());
-    let zone = LocalZone::from_tz(Some("Test/Amsterdam"), Some(tzdir.path())).expect("TZ=Test/Amsterdam is read");
+    let zone = zone_in(tzdir.path(), "Test/Amsterdam");
     (tzdir, zone)
 }
 
@@ -229,28 +237,31 @@ fn a_local_time_in_a_daylight_saving_gap_or_overlap_is_kept_as_given() {
 }
 
 #[test]
-fn the_local_time_zone_is_read_from_tz_and_tzdir() {
+fn a_zone_from_a_tzdir_a_tzif_file_or_a_posix_rule_is_local_time() {
     let tzdir = tempfile::tempdir().expect("a TZDIR");
     install(tzdir.path(), "Test/Amsterdam", &amsterdam_tzif());
     let other = tempfile::tempdir().expect("another TZDIR");
     // The same name in another TZDIR: a zone 05:30 ahead of UTC all year.
     install(other.path(), "Test/Amsterdam", &tzif(&[(19_800, false, "IST")], &[], "IST-5:30"));
-    let empty = tempfile::tempdir().expect("an empty TZDIR");
-    let file = tzdir.path().join("Test/Amsterdam");
-    let file = file.to_str().expect("a UTF-8 path");
+    let file = fs::read(tzdir.path().join("Test/Amsterdam")).expect("the zone file");
+    let posix = |rule: &str| LocalZone::from(TimeZone::posix(rule).unwrap_or_else(|e| panic!("{rule} is read: {e}")));
 
     let summer = "2030-07-01T10:00Z";
     let winter = "2030-01-02T10:00Z";
-    for (tz, dir, in_summer, in_winter) in [
-        ("Test/Amsterdam", Some(tzdir.path()), "12:00:00", "11:00:00"),
-        (":Test/Amsterdam", Some(tzdir.path()), "12:00:00", "11:00:00"),
-        (file, None, "12:00:00", "11:00:00"),
-        ("Test/Amsterdam", Some(other.path()), "15:30:00", "15:30:00"),
-        (CET, Some(empty.path()), "12:00:00", "11:00:00"),
-        ("IST-5:30", Some(empty.path()), "15:30:00", "15:30:00"),
-        ("UTC", Some(empty.path()), "10:00:00", "10:00:00"),
+    for (tz, zone, in_summer, in_winter) in [
+        ("Test/Amsterdam", zone_in(tzdir.path(), "Test/Amsterdam"), "12:00:00", "11:00:00"),
+        (
+            "its TZif file",
+            LocalZone::from(TimeZone::tzif("Test/Amsterdam", &file).expect("TZif")),
+            "12:00:00",
+            "11:00:00",
+        ),
+        ("Test/Amsterdam in another TZDIR", zone_in(other.path(), "Test/Amsterdam"), "15:30:00", "15:30:00"),
+        (CET, posix(CET), "12:00:00", "11:00:00"),
+        ("IST-5:30", posix("IST-5:30"), "15:30:00", "15:30:00"),
+        // A TZDIR that holds no zone named UTC still has it.
+        ("UTC", zone_in(tzdir.path(), "UTC"), "10:00:00", "10:00:00"),
     ] {
-        let zone = LocalZone::from_tz(Some(tz), dir).unwrap_or_else(|e| panic!("TZ={tz} is read: {e}"));
         assert_eq!(clock(summer, &zone).now(), local(&format!("2030-07-01 {in_summer}")), "TZ={tz} {summer}");
         assert_eq!(clock(winter, &zone).now(), local(&format!("2030-01-02 {in_winter}")), "TZ={tz} {winter}");
     }

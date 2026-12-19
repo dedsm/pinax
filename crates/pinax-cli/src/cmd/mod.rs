@@ -1,6 +1,6 @@
 //! The verbs, each a function over the values the root chose for it (the clock, the store and its files, the
 //! machine's configuration, later the contexts' adapters), writing to the output it is given and returning the run's
-//! exit status.
+//! exit status, or why it stopped (`Stop`): `run` says a refusal, or a file that could not be written, once.
 
 mod activity;
 mod capture;
@@ -33,16 +33,16 @@ mod version;
 
 use std::collections::BTreeSet;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use path_clean::PathClean;
 use pinax_attention::ports::NotifyLedger;
 use pinax_commits::hooks::problems;
 use pinax_config::ports::MachineConfig;
 use pinax_config::resolved::{self, Resolved};
-use pinax_config::validate::BuiltinFields;
+use pinax_config::validate::{BuiltinFields, Unavailable};
 use pinax_encryption::fixed::is_plaintext_path;
-use pinax_encryption::ports::{GitCrypt, Keyring, RepoProbe};
+use pinax_encryption::ports::{Checkout, GitCrypt, Keyring, RepoProbe};
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_encryption::unlock::Unlock;
@@ -51,7 +51,7 @@ use pinax_git::repo::Repo;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter};
+use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteError};
 use pinax_links::directory::DIRECTORIES;
 use pinax_links::generated::GeneratedFile;
 use pinax_pages::fields;
@@ -114,45 +114,58 @@ pub struct Context<'a> {
 }
 
 impl Context<'_> {
+    /// Where the absolute `path` is in the store, once its links are followed as far as it exists (`store_key`): its
+    /// path from the store's root (empty for the root itself), or none when it is outside the store. Each caller
+    /// builds `path` and says its own refusal.
+    pub fn store_rel(&self, path: &Path) -> Option<PathBuf> {
+        store_key(path).strip_prefix(store_key(self.store)).ok().map(Path::to_path_buf)
+    }
+
     /// The path of the store `named` (from the working directory) is, once its links are followed; none when it is
     /// outside the store.
     pub fn in_store(&self, named: &Path) -> Option<RelPath> {
-        store_key(&self.cwd.join(named).clean())
-            .strip_prefix(store_key(self.store))
-            .ok()
-            .and_then(Path::to_str)
-            .and_then(|rel| RelPath::new(rel).ok())
+        self.store_rel(&self.cwd.join(named).clean()).as_deref().and_then(rel_path)
     }
 
     /// The page `named` names (a slug, or a path from the store's root or absolute): a path is read as a path of the
     /// store once its links are followed (`store_key`), and is none when that leaves the store.
     pub fn page(&self, named: &str) -> Result<RelPath, Refusal> {
-        let root = store_key(self.store);
-        let in_store = |text: &str| {
-            store_key(&self.store.join(text))
-                .strip_prefix(&root)
-                .ok()
-                .and_then(Path::to_str)
-                .and_then(|rel| RelPath::new(rel).ok())
-        };
+        let in_store = |text: &str| self.store_rel(&self.store.join(text)).as_deref().and_then(rel_path);
         resolve(named, &in_store, self.universe, self.files)
+    }
+
+    /// The store's configuration in force (its file, layered with this machine's), or why it cannot be read.
+    pub fn config(&self) -> Result<Resolved, Unavailable> {
+        self.config_in(self.files)
+    }
+
+    /// The configuration in force with the store's file as `files` hold it (the staged tree, for the commit gate).
+    pub fn config_in(&self, files: &dyn StoreFiles) -> Result<Resolved, Unavailable> {
+        let builtin: Vec<&str> = fields::names().collect();
+        resolved::load(files, self.machine, self.store, BuiltinFields(&builtin))
     }
 
     /// The fields the store's configuration declares beside the registry's: none when it cannot be read (`check`
     /// says why).
     pub fn extra_fields(&self) -> BTreeSet<String> {
-        let builtin: Vec<&str> = fields::names().collect();
-        resolved::load(self.files, self.machine, self.store, BuiltinFields(&builtin))
-            .map(|config| Resolved::extra_fields(&config))
-            .unwrap_or_default()
+        self.config().map(|config| Resolved::extra_fields(&config)).unwrap_or_default()
+    }
+
+    /// The store a repository, or the refusal of a verb that needs one (`commit`, `hooks`).
+    pub fn repository(&self) -> Result<(), Refusal> {
+        if self.repo.checkout() == Checkout::NotARepository {
+            return Err(Refusal::new(
+                RefusalCode::NotARepository,
+                format!("{} is not a git repository", self.store.display()),
+            ));
+        }
+        Ok(())
     }
 
     /// The open dstask tasks, as the store's configuration lets them be read (defaults when it cannot be read: `check`
     /// says why).
     pub fn task_read(&self) -> TaskRead {
-        let builtin: Vec<&str> = fields::names().collect();
-        let config = resolved::load(self.files, self.machine, self.store, BuiltinFields(&builtin))
-            .unwrap_or_else(|_| Resolved::defaults());
+        let config = self.config().unwrap_or_else(|_| Resolved::defaults());
         read(Settings::of(&config), false, self.tasks)
     }
 
@@ -185,6 +198,12 @@ impl Context<'_> {
     }
 }
 
+/// A path from the store's root as a path of the store: none for the root itself, and for a path that is not UTF-8
+/// or no path a store file may have.
+fn rel_path(rel: &Path) -> Option<RelPath> {
+    rel.to_str().and_then(|rel| RelPath::new(rel).ok())
+}
+
 /// The files reindex regenerates beside index.md, each context's provider: the one list `reindex`, `reindex
 /// --staged` and `commit` (whose generated files are never foreign) all read.
 fn generated_files() -> Vec<&'static dyn GeneratedFile> {
@@ -208,26 +227,74 @@ fn unreadable(path: &RelPath, error: ReadError) -> Refusal {
 
 pub use hooks::install_hooks;
 
+#[derive(Debug)]
+/// Why a verb stopped short of its own exit status: `run` says it once, as `pinax: <why>`.
+pub enum Stop {
+    /// A refusal: exit with its code's status.
+    Refused(Refusal),
+    /// A failure that is no refusal (a file of the store that could not be written or removed): exit 1.
+    Failed(String),
+    /// What the verb prints could not be written: the root's to say.
+    Output(io::Error),
+}
+
+impl From<Refusal> for Stop {
+    fn from(refusal: Refusal) -> Stop {
+        Stop::Refused(refusal)
+    }
+}
+
+impl From<io::Error> for Stop {
+    fn from(error: io::Error) -> Stop {
+        Stop::Output(error)
+    }
+}
+
+impl Stop {
+    /// The file at `path` that could not be written (`what`: written, removed), and why.
+    fn unwritten(path: impl std::fmt::Display, what: &str, why: &WriteError) -> Stop {
+        Stop::Failed(format!("{path}: cannot be {what} ({why})"))
+    }
+}
+
+/// What a verb did: its exit status, or why it stopped.
+type Ran = Result<u8, Stop>;
+
+/// Writes `text` at `path`; a file that cannot be written stops the run.
+fn write(cx: &Context<'_>, path: &RelPath, text: &str) -> Result<(), Stop> {
+    cx.writer.write(path, text.as_bytes()).map_err(|why| Stop::unwritten(path, "written", &why))
+}
+
+/// Applies a write set in its order: the first file that cannot be written stops the run, those before it written.
+fn apply<'a>(cx: &Context<'_>, writes: impl IntoIterator<Item = (&'a RelPath, &'a str)>) -> Result<(), Stop> {
+    writes.into_iter().try_for_each(|(path, text)| write(cx, path, text))
+}
+
+/// The Pages context's write set, as `apply` takes it.
+fn pages_set(set: &pinax_pages::plan::WriteSet) -> impl Iterator<Item = (&RelPath, &str)> {
+    set.writes().iter().map(|w| (&w.path, w.text.as_str()))
+}
+
 /// Runs `command`, writing what it prints to `out` and what it reports to `err`; its exit status.
 pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
-    match command {
-        Command::Today => today::run(cx.clock, out).map(|()| 0),
-        Command::Version(args) => version::run(args, cx, out, err),
+    let ran = match command {
+        Command::Today => today::run(cx.clock, out).map(|()| 0).map_err(Stop::from),
+        Command::Version(args) => version::run(args, cx, out),
         Command::Config(args) => config::run(args, cx, out, err),
         Command::Encrypt(args) => encrypt::run(args, cx, out, err),
-        Command::Normalize(args) => normalize::run(args, cx, out, err),
+        Command::Normalize(args) => normalize::run(args, cx, out),
         Command::Links(args) => links::run(args, cx, out, err),
         Command::Check(args) => check::run(args, cx, err),
         Command::Reindex(args) => reindex::run(args, cx, out, err),
         Command::Q(args) => q::run(args, cx, out, err),
-        Command::Capture(args) => capture::run(args, cx, out, err),
-        Command::New(args) => new::run(args, cx, out, err),
-        Command::Log(args) => log::run(args, cx, out, err),
-        Command::RotateLog(args) => rotate_log::run(args, cx, out, err),
-        Command::Set(args) => edit::set(args, cx, out, err),
-        Command::Unset(args) => edit::unset(args, cx, out, err),
-        Command::Done(args) => edit::done(args, cx, out, err),
-        Command::Tag(args) => edit::tag(args, cx, out, err),
+        Command::Capture(args) => capture::run(args, cx, out),
+        Command::New(args) => new::run(args, cx, out),
+        Command::Log(args) => log::run(args, cx, out),
+        Command::RotateLog(args) => rotate_log::run(args, cx, out),
+        Command::Set(args) => edit::set(args, cx, out),
+        Command::Unset(args) => edit::unset(args, cx, out),
+        Command::Done(args) => edit::done(args, cx, out),
+        Command::Tag(args) => edit::tag(args, cx, out),
         Command::Mv(args) => mv::run(args, cx, out, err),
         Command::Commit(args) => commit::run(args, cx, out, err),
         Command::Activity(args) => activity::run(args, cx, out, err),
@@ -239,5 +306,17 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Init(args) => init::run(args, cx, out, err),
         Command::Clone(args) => clone::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),
+    };
+    match ran {
+        Ok(status) => Ok(status),
+        Err(Stop::Refused(refusal)) => {
+            writeln!(err, "pinax: {refusal}")?;
+            Ok(refusal.exit_status())
+        }
+        Err(Stop::Failed(why)) => {
+            writeln!(err, "pinax: {why}")?;
+            Ok(1)
+        }
+        Err(Stop::Output(error)) => Err(error),
     }
 }

@@ -3,10 +3,9 @@
 //! configuration gives the fields it declares, the Links context answers what only it can say about a reference, and
 //! the plan is applied and its lines printed.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_kernel::finding::Finding;
-use pinax_kernel::refusal::Refusal;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::cycles_through;
 use pinax_links::lint::unresolved;
@@ -17,7 +16,7 @@ use pinax_pages::plan::Plan;
 use pinax_pages::set::{EditError, Setting, StoreLinks, Unsetting, set as plan_set, unset as plan_unset};
 use pinax_pages::tag::tag as plan_tag;
 
-use super::{Context, unreadable};
+use super::{Context, Ran, apply, pages_set, unreadable};
 use crate::args::{PageArgs, SetArgs, TagArgs, UnsetArgs};
 
 /// The Links context's answers, over the store's files git sees.
@@ -34,34 +33,34 @@ impl StoreLinks for Links<'_> {
 }
 
 /// Runs `set`.
-pub fn set(args: &SetArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn set(args: &SetArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let planned =
         Setting::parse(&args.page, &args.field, &args.value).map_err(EditError::Refused).and_then(|setting| {
             edit(cx, &args.page, |path, store, listed| {
                 plan_set(&setting, path, store, &Links(listed), cx.clock.today())
             })
         });
-    apply(planned, cx, out, err)
+    apply_plan(planned, cx, out)
 }
 
 /// Runs `unset`.
-pub fn unset(args: &UnsetArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn unset(args: &UnsetArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let planned = Unsetting::parse(&args.field).map_err(EditError::Refused).and_then(|unsetting| {
         edit(cx, &args.page, |path, store, _| plan_unset(&unsetting, path, store, cx.clock.today()))
     });
-    apply(planned, cx, out, err)
+    apply_plan(planned, cx, out)
 }
 
 /// Runs `done`.
-pub fn done(args: &PageArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn done(args: &PageArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let planned = edit(cx, &args.page, |path, store, _| plan_done(path, store, cx.clock.today()));
-    apply(planned, cx, out, err)
+    apply_plan(planned, cx, out)
 }
 
 /// Runs `tag`.
-pub fn tag(args: &TagArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn tag(args: &TagArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let planned = edit(cx, &args.page, |path, store, _| plan_tag(path, &args.changes, store, cx.clock.today()));
-    apply(planned, cx, out, err)
+    apply_plan(planned, cx, out)
 }
 
 /// The plan `writer` makes for the page `named` names, in the store as the run sees it.
@@ -76,30 +75,13 @@ fn edit(
     writer(&path, &Store { files: cx.files, listed: &listed, extra: &extra }, &listed)
 }
 
-/// Applies `planned` and prints its lines on `out`, exit 0; a refusal on `err`, exit 1, with nothing written.
-fn apply(
-    planned: Result<Plan, EditError>,
-    cx: &Context<'_>,
-    out: &mut dyn Write,
-    err: &mut dyn Write,
-) -> io::Result<u8> {
-    let plan = match planned {
-        Ok(plan) => plan,
-        Err(e) => {
-            let refusal: Refusal = match e {
-                EditError::Refused(refusal) => refusal,
-                EditError::Unreadable(u) => unreadable(&u.path, u.error),
-            };
-            writeln!(err, "pinax: {refusal}")?;
-            return Ok(refusal.exit_status());
-        }
-    };
-    for write in plan.set().writes() {
-        if let Err(why) = cx.writer.write(&write.path, write.text.as_bytes()) {
-            writeln!(err, "pinax: {}: cannot be written ({why})", write.path)?;
-            return Ok(1);
-        }
-    }
+/// Applies `planned` and prints its lines on `out`, exit 0; a refusal, exit 1, with nothing written.
+fn apply_plan(planned: Result<Plan, EditError>, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
+    let plan = planned.map_err(|e| match e {
+        EditError::Refused(refusal) => refusal,
+        EditError::Unreadable(u) => unreadable(&u.path, u.error),
+    })?;
+    apply(cx, pages_set(plan.set()))?;
     for line in plan.out() {
         writeln!(out, "{line}")?;
     }

@@ -5,7 +5,7 @@
 //! machine's time budget, except under `--notify`, which reads it with none (brain.py 9670), and sends what the
 //! store's `notify.repeat` lets it, remembering it in the notify ledger (brain.py 9690–9696).
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_attention::health::{hook_text, of_class, pointer, status, store_lines};
 use pinax_attention::notify::{Repeat, notification};
@@ -15,11 +15,11 @@ use pinax_views::health::HealthDoc;
 
 use super::notify::{ledger_key, schedule};
 use super::state::{Ask, briefed};
-use super::{Context, json};
+use super::{Context, Ran, json};
 use crate::args::HealthArgs;
 
 /// Runs `health` with `args`: what it prints, and its exit status.
-pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let fetch = (!args.no_fetch).then_some(cx.fetch_timeout);
     let read = briefed(cx, Ask { no_dstask: false, fetch, stale: args.stale, unbounded: args.notify, review: None });
     let now = cx.clock.now();

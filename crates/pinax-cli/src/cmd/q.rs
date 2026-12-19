@@ -4,7 +4,7 @@
 //! body as the lints read it, and the rows printed. `--stale DAYS` keeps the pages the Activity context finds quiet
 //! for more than DAYS (`effective::stale`, over the activity clock), the degraded clock's warning on stderr.
 
-use std::io::{self, Write};
+use std::io::Write;
 
 use pinax_activity::clock::{Dating, Sources, read, warning};
 use pinax_activity::effective::stale;
@@ -16,39 +16,31 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::milestones::scan;
 use pinax_pages::query::{Filter, Listed, json as page_json, query, text};
 
-use super::{Context, json, unreadable};
+use super::{Context, Ran, json, unreadable};
 use crate::args::QueryArgs;
 
 /// Runs `q` with `args`: the rows on stdout (with `--stale`, the degraded clock's warning on stderr), exit 0; a refusal (`--under` names no page, a page cannot be read) on
 /// stderr, exit 1.
-pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
-    match listed(args, cx) {
-        Ok((filter, mut pages)) => {
-            if let Some(days) = args.stale {
-                let nodes: Vec<Node> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
-                let dating: Vec<Dating<'_>> = nodes.iter().map(|(path, page)| (path, Some(page))).collect();
-                let today = cx.clock.today();
-                let activity =
-                    read(&Sources { history: cx.git, cache: cx.git, clock: cx.clock, budget: None }, &dating);
-                if let Some(warning) = warning(&activity) {
-                    writeln!(err, "{warning}")?;
-                }
-                let quiet = stale(&nodes, &activity, today, days, args.all);
-                pages.retain(|l| quiet.contains(&l.path));
-            }
-            let rows = query(&filter, cx.clock.today(), &pages);
-            if args.json {
-                writeln!(out, "{}", json::dumps(&page_json(&rows)))?;
-            } else {
-                out.write_all(text(&rows).as_bytes())?;
-            }
-            Ok(0)
+pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    let (filter, mut pages) = listed(args, cx)?;
+    if let Some(days) = args.stale {
+        let nodes: Vec<Node> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
+        let dating: Vec<Dating<'_>> = nodes.iter().map(|(path, page)| (path, Some(page))).collect();
+        let today = cx.clock.today();
+        let activity = read(&Sources { history: cx.git, cache: cx.git, clock: cx.clock, budget: None }, &dating);
+        if let Some(warning) = warning(&activity) {
+            writeln!(err, "{warning}")?;
         }
-        Err(refusal) => {
-            writeln!(err, "pinax: {refusal}")?;
-            Ok(refusal.exit_status())
-        }
+        let quiet = stale(&nodes, &activity, today, days, args.all);
+        pages.retain(|l| quiet.contains(&l.path));
     }
+    let rows = query(&filter, cx.clock.today(), &pages);
+    if args.json {
+        writeln!(out, "{}", json::dumps(&page_json(&rows)))?;
+    } else {
+        out.write_all(text(&rows).as_bytes())?;
+    }
+    Ok(0)
 }
 
 /// The filter `args` give, and the store's pages with frontmatter, each with its body's milestones. The page `--under`

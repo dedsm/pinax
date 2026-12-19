@@ -573,6 +573,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -910,6 +911,7 @@ version = "0.1.0"
 dependencies = [
  "pinax-exec",
  "pinax-promises",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -1053,6 +1055,7 @@ dependencies = [
  "jsonschema",
  "serde_json",
  "tempfile",
+ "walkdir",
 ]
 
 [[package]]
