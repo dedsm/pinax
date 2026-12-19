@@ -80,7 +80,7 @@ Config's registry implements ManualTable for the config keys; lifecycle builds t
 
 Ports (brain.py lines): 12732–12898, 13785–13830 (manual constants), templates/.
 
-Brain tests to cover: test_fast_manual, test_fast_docs (manual part), test_fast_placeholders, init cases of test_slow_encryption and test_slow_hooks.
+Brain tests to cover: test_fast_manual, test_fast_docs (manual part), test_fast_placeholders, init cases of test_slow_encryption and test_slow_hooks, and test_fast_contracts' day-minimal golden (`tests/fixtures/golden/day-minimal.snap`: a day of the minimal seed store the templates build, which ST27 leaves here).
 
 Also: docs: crates/pinax-lifecycle/templates/**
 

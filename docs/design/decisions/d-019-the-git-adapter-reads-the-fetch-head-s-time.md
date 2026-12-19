@@ -34,7 +34,7 @@ writes it. The adapter's `uses` names the read.
 ## Costs
 
 The git adapter's file system use grows by one stat of one file git names. The kernel's Clock port grows one method
-with a default (no local time), which the clock adapters implement.
+with a default in UTC (a domain test's clock has no zone), which the clock adapters override with their zone's.
 
 ## Reversal
 
