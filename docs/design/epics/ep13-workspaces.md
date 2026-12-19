@@ -10,7 +10,7 @@
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -25,7 +25,7 @@ One capability, a family of commands over one store file: a session learns which
 
 The Workspaces context's crate begins here. Remote normalisation is our own (identities persist in workspaces.md), with a comment saying why (D-003).
 
-Ports (brain.py lines): 13359–13762 (identity, claims, workspaces.md, where, suggestions, track, ignore, snooze, the hook text), 9613–9639 (the store lines).
+Brain's behaviour (brain.py lines): 13359–13762 (identity, claims, workspaces.md, where, suggestions, track, ignore, snooze, the hook text), 9613–9639 (the store lines).
 
 Brain tests to cover: track cases of test_slow_encryption (on a locked store), test_slow_hooks (where --hook), test_slow_encryption (where on locked), test_fast_remedies; otherwise new (brain has no direct test of identity and claims).
 

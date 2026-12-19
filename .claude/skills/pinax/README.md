@@ -123,8 +123,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   hyphens as underscores; a file in such a place a published part holds is given only as the module of a command the
   story names) and the glossary's text of it (the verb's
   entry in the Command-line surface and the paragraphs naming it as `pinax <verb>`); the lines of the reference its
-  `Ports (brain.py lines):` cite (`ports`, the pattern of that line; `reference`, where brain.py is, `~/` under the
-  home: a brain.py not there is named and the brief goes on); the files its Read line names (a directory and a binary
+  `Brain's behaviour (brain.py lines):` line cites (`ports`, the pattern of that line; `reference`, where brain.py is,
+  `~/` under the home: a brain.py not there is named and the brief goes on), under a heading that calls them brain's
+  behaviour to match at the published language, never code to translate; the files its Read line names (a directory and a binary
   file named, never printed; a path the base does not hold makes the story not ready); then, for each context it
   declares, in the declaration's order, its crate root, the file declaring each of its ports in the crate of the
   context that defines it, and the files of its published parts. The file prints whole, numbered as the Read tool
@@ -151,10 +152,16 @@ Everything that is Pinax's own is in `loop/config.json`:
   (the epics index's "Slicing"). The spec reviewer judges slicing by the same section.
 - `risk`, `deletions`: the path table of known risk factors: the floor under a story's risk from the paths its diff
   changes, never a prediction from a list of paths: before the code the risk the story declares is the call (D-007,
-  D-010); a row's `reviewer` the reviewer its
+  D-010); a row's `paths` a list of globs, or the name of another key whose list it takes (the loop's row reads
+  `loopPaths`); a row's `reviewer` the reviewer its
   paths call whatever the risk, a story's or a specs-only change's (`architecture`, on the declaration, its check and
   the decision records, which as docs raise no risk), and call again on a fix after its review that touches them, on
-  the fixes since (P27); `domains`: each crate derived from
+  the fixes since (P27); `loopPaths`: the loop's own paths, one list (its scripts, skills, tests and agent, the dev
+  and check scripts its tests drive, CI's workflow and actions, and the docs its tests hold to their words), which the
+  risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read (through `loop/touches.mjs`): the loop's
+  tests run, in the check and in CI, only when a change touches the loop's paths; `refactor`: what a refactor keeps
+  (`kept`, a pattern of the black-box tests and the goldens), which the gate refuses its change to edit or delete when
+  it did not add them; `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
   builds, which the tally judges by review findings, a build counted only when every builder request ran at the
@@ -331,7 +338,8 @@ David: the loop reverts nothing and builds no proposal by itself.
 
 ## Tests
 
-`scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI) runs the loop offline
+`scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI that a change to the
+loop reaches) runs the loop offline
 with `node --test`, every test file at once (P34): one file per step (red, the gate, review, ready and push, ci, the
 report, the tally, its judge and the retro, the brief and its facts, CI's and the check's time), each within the brief's per-file bound, over
 one harness module, `harness.mjs`, which is no test file; red runs only the files its tests commit changes. Each test
@@ -343,12 +351,18 @@ In the full check, `scripts/check.d/loop` says in its header `# check.d: beside 
 check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust
 phases, keeps its output and prints it in its turn; a failure anywhere, formatting's or a loop test's, ends every part
 still running, no process left behind, and its JUnit report (`loop.xml`, which the gate reads) is written whole or not
-at all. `scripts/check.d/loop --shard <i>/<n> [files…]` runs the i-th of n shares of the test files (of those given, or
-all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs `scripts/dev check --without loop` on
+at all. The loop's tests run, in the check and in CI, only when a change touches the loop: `scripts/check.d/loop`
+asks `loop/touches.mjs` whether the change touches the loop's paths (the config's `loopPaths`), against `origin/main`
+with the working tree's changes in a local check, against the pushed range in CI (`--since <rev>`); when it does not,
+the check says it skipped them and why and writes no `loop.xml`, which the gate takes as no loop change only when no
+loop path changed (a change that touches the loop and whose check wrote none is refused), and where it cannot tell
+they run. Files given always run. `scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n
+shares of the test files (of those given, or all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs `scripts/dev check --without loop` on
 Linux and on macOS, which leaves the loop's tests out and says so, on macOS in two jobs, each a share of the
 workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each, formatting, clippy and the
 conformance checks in the first, the doctests in the last), and the loop's tests in jobs of their own beside it:
-one on Linux, two shares on macOS; with the macOS check's two shares and the macOS package job, a run holds five macOS
+one on Linux, two shares on macOS, each of which first fetches the push's base and asks `loop/touches.mjs` whether the
+push touches the loop's paths, and when it does not ends there, in seconds, in a step that says so; with the macOS check's two shares and the macOS package job, a run holds five macOS
 jobs, as many as the runners a free account holds at once (when five ran before, the package job waited 79 s for one,
 so the `ci` step's record of each job's start shows whether one waits); the flake's
 checks run in a package job per platform. Compiled dependencies are cached by `Swatinem/rust-cache`, keyed by the

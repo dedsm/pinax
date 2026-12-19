@@ -11,7 +11,7 @@ pinax.toml and the per-machine local.toml are validated by one registry of keys 
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -21,7 +21,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 Not in ST04: brain's refusal of a `schema.extra_fields` item that is already a built-in field (`"title" is already a built-in field`, test_fast_config's `extra_fields` cases). The built-in fields are the Pages context's field registry, which Configuration does not read; ST41 builds that registry and adds the refusal.
 
-Ports (brain.py lines): 662–1035.
+Brain's behaviour (brain.py lines): 662–1035.
 
 Brain tests to cover: test_fast_config (registry, validation, near-miss, TOML errors).
 
@@ -57,7 +57,7 @@ layered resolution default < pinax.toml < local.toml `[stores."<abs path>"]` (ke
 
 Not in ST05: brain's built-in rows (`_builtin_rules`, brain.py:1408–1420: `log.max_lines / log.keep_entries`, `inbox.age_days`, `log.quiet_days`, `digest.age_days / digest.min_size`, `page.oversize_lines`, `now.max_lines / now.stale_days`, `snooze.days`, shape tags, encryption scope), which `config` prints after the keys as `built-in (not configurable)` and its JSON lists under `builtin`. Each is a constant of a context not built yet (Capture, Attention, Workspaces, Pages, Encryption), which Configuration does not read; until they exist, the table has no such rows and `builtin` is `[]`. The rows come to `config` from their owners, through the composition root, once the last of them lands: a follow-up for David to place in an epic.
 
-Ports (brain.py lines): 1036–1160, 1358–1435, 11908–11989, 12017–12068 (minus --page).
+Brain's behaviour (brain.py lines): 1036–1160, 1358–1435, 11908–11989, 12017–12068 (minus --page).
 
 Brain tests to cover: test_fast_config (layers, defaults, local), test_slow_config (non-git parts).
 

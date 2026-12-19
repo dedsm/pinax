@@ -12,7 +12,14 @@ import { briefRecord, fixesIn, storyId, storyIds, storyIn } from './mapping.mjs'
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url))
 const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
-export const config = () => JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'))
+// The loop's config, as the file beside this one has it. A risk row whose paths name another key of it (the loop's row:
+// `"paths": "loopPaths"`) takes that key's list, so the loop's paths are one list its check, CI's loop jobs and the
+// risk table read alike.
+export const config = () => configOf(JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8')))
+export const configOf = (cfg) => {
+  for (const row of cfg.risk || []) if (typeof row.paths === 'string') row.paths = cfg[row.paths] || []
+  return cfg
+}
 
 export class Stop extends Error {
   constructor(status, message, data = null) {
@@ -597,6 +604,9 @@ export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
     files: n ? commit.files : mine[0].files,
     paths,
     count: leading.length,
+    // How many of the commits it opens with hold tests alone: none when its first commit holds code (a refactor with no
+    // tests commit).
+    tests: n,
     index,
     red: proof,
     first: mine[0],

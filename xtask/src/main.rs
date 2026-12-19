@@ -6,7 +6,8 @@
 //!
 //! An open story declares the contexts it works in (D-010), by the names the loop's table of the architecture
 //! declaration gives them (`.claude/skills/pinax/loop/declaration.json`, which archcheck derives), and may name the
-//! commands it adds or extends and the files worth reading first; a done story's Files are history, never read.
+//! commands it adds or extends and the files worth reading first, and, a refactor, what it keeps and deletes; a done
+//! story's Files are history, never read.
 
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
@@ -37,6 +38,8 @@ struct Story {
     commands: Vec<String>,
     /// The existing files worth reading as context, each with its reason (its optional Read line).
     read: Vec<ReadEntry>,
+    /// What a story that changes no behaviour keeps and deletes (its optional Refactor line); none for any other.
+    refactor: Option<String>,
     /// Whether it carries a Files list: history on a done story, a problem on an open one.
     #[serde(skip)]
     has_files: bool,
@@ -289,6 +292,7 @@ fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Epic> {
                         "Contexts" => story.contexts = contexts(&value),
                         "Commands" => story.commands = commands(&value),
                         "Read" => story.read = reads(&value),
+                        "Refactor" => story.refactor = Some(value).filter(|v| !v.is_empty()),
                         // A done story's Files are history: noted, never read (D-010). Its entries are nested list
                         // items, which no field takes.
                         "Files" => story.has_files = true,

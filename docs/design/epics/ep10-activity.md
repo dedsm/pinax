@@ -12,7 +12,7 @@ Pinax knows when each page last had substantive activity, from git history, with
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -24,7 +24,7 @@ History comes from git's `-z` output (`log --raw -z`) instead of a port of `_git
 
 The Activity context's crate begins here; the git adapter implements its History port. The harness gains a commit at a given date (GIT_AUTHOR_DATE and GIT_COMMITTER_DATE).
 
-Ports (brain.py lines): 6993–7168, 7605–7926 (minus cache/budget), 11990–12016.
+Brain's behaviour (brain.py lines): 6993–7168, 7605–7926 (minus cache/budget), 11990–12016.
 
 Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-rename parts).
 
@@ -45,7 +45,7 @@ The kernel's Clock port gains the elapsed time, which the system and the fixed c
 
 No command this story touches is bounded: brain reads `activity`, `--warm` and `q --stale` with no budget, so the budget is built in the clock and the git adapter and shown by their own tests, and the machine key activity.budget_seconds is read by the first readers brain bounds, the day (ST45) and health (ST27), each showing it through the binary. A read past its budget is brain's degraded state, `time budget exceeded (<seconds> s)` (the partial state); a cache whose head HEAD has moved past is extended, one it no longer descends from recomputed (the stale state).
 
-Ports (brain.py lines): 7169–7347, cache/budget parts of 7605–7860, 11985–11989.
+Brain's behaviour (brain.py lines): 7169–7347, cache/budget parts of 7605–7860, 11985–11989.
 
 Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_activity (rename pairing).
 
@@ -64,7 +64,7 @@ Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_act
 
 Field inheritance arrives here, with the first command that shows it; the day's quiet thresholds (ST45) and the owed alerts (ST52) read it. The page is resolved as ST08 resolves it; the activity is ST19's clock, unbounded by the time budget (ST20).
 
-Ports (brain.py lines): 2374–2444 (resolved fields and inheritance), cmd_config --page branch (11910–11968).
+Brain's behaviour (brain.py lines): 2374–2444 (resolved fields and inheritance), cmd_config --page branch (11910–11968).
 
 Brain tests to cover: config --page cases of test_fast_config.
 

@@ -15,7 +15,7 @@
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -30,7 +30,7 @@ The task read arrives with them: `dstask show-open --`, dstask found by PINAX_DS
 
 What the day makes of the tasks (task dates in their own offset, person tags, owed/waiting classification, task context) is ST52: nothing shows it before the day does, so it arrives after the day, as an outcome of its own.
 
-Ports (brain.py lines): 6600–6649, 5193–5212, 14829–14842 (a capture item's project page).
+Brain's behaviour (brain.py lines): 6600–6649, 5193–5212, 14829–14842 (a capture item's project page).
 
 Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of test_fast_series, capture --item cases of test_slow_capture, the dstask-context case of test_slow_day (`show-open --`).
 
@@ -51,7 +51,7 @@ The day reads the activity clock within the machine key activity.budget_seconds 
 
 The Attention context's crate begins here. Attention's quiet, limits, pick and token rules are pure functions over values (AGENTS.md rule 2); the attention crate's own tests cover pick and limits with in-memory inputs, written with the code, and the black-box tests show them through `pinax day`.
 
-Ports (brain.py lines): 7927–8003, 8155–8297, 8360–8383, 8419–8484, 8514–8526, 8617–8921 (workload parts), 9583–9612, 9965–10113 (the day document and its text).
+Brain's behaviour (brain.py lines): 7927–8003, 8155–8297, 8360–8383, 8419–8484, 8514–8526, 8617–8921 (workload parts), 9583–9612, 9965–10113 (the day document and its text).
 
 Brain tests to cover: test_fast_day (sections, pick, limits, the text), test_fast_contracts (day schema), test_slow_day (workload parts), the source-state cases of test_fast_dstask that read the day.
 
@@ -70,7 +70,7 @@ In `pinax day [--json]`: the tasks I owe (`tasks.owed_tag`) and those owed to me
 
 Nothing shows these before the day does, so they arrive after it, as a thinner outcome of their own: Promises' logic and Attention's. The harness's dstask stub gains tasks with people, projects and mentions.
 
-Ports (brain.py lines): 6650–6672 (task dates), 8384–8418 (person tags, the owed threshold, task age), 14774–14828 (task mentions and context), the task parts of 8256–8297 (dated items).
+Brain's behaviour (brain.py lines): 6650–6672 (task dates), 8384–8418 (person tags, the owed threshold, task age), 14774–14828 (task mentions and context), the task parts of 8256–8297 (dated items).
 
 Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and waiting sections; People: a task matches a person or a series by tag; a task item), test_fast_day (a task's project page, sources and creation date).
 
@@ -91,7 +91,7 @@ Health reads the activity clock within the same budget, the machine key activity
 
 The remote's state arrives here, with the first command that shows it: fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at, as methods of the Remote port ST21 opens for the hooks' push. The ahead and behind counts come from one `git rev-list --left-right --count HEAD...origin/<branch>` (the branch HEAD is on, as brain counts), not a call each. fetched_at is the fetch head's modification time, the fetch head found through git (`git rev-parse --git-path FETCH_HEAD`), so it is right in a store that is a linked git worktree too: a departure from brain, which reads `.git/FETCH_HEAD` directly and so reports a linked worktree's remote as never fetched, its state stale (David, 2026-12-19). The day's text arrived with its JSON (ST45).
 
-Ports (brain.py lines): 6566–6575, 6893–6992, 8485–8513 (git and remote sources), 8527–8616, 9512–9711 (incl. 9534–9572, the remote state).
+Brain's behaviour (brain.py lines): 6566–6575, 6893–6992, 8485–8513 (git and remote sources), 8527–8616, 9512–9711 (incl. 9534–9572, the remote state).
 
 Brain tests to cover: test_fast_day (store tokens), test_fast_contracts (day/health goldens), test_slow_day, health parts of test_fast_config / test_fast_gate / test_fast_horizon / test_slow_config / test_slow_encryption, the source-state and timeout cases of test_fast_dstask that read health.
 
@@ -110,7 +110,7 @@ Also: fixtures: tests/fixtures/golden/{day,day-minimal,day-plain,health}.json (i
 
 `pinax review [--stale N] [--log N] [--json]` and `review --since N` (the weekly cut). Text and JSON come from one ReviewView.
 
-Ports (brain.py lines): 8922–9312.
+Brain's behaviour (brain.py lines): 8922–9312.
 
 Brain tests to cover: review cases of test_fast_day, test_fast_activity, test_fast_horizon, test_fast_dates, test_slow_activity.
 
@@ -131,7 +131,7 @@ The ledger lock is std `File::lock`/`try_lock`, not a flock crate or libc; token
 
 The ledger is written whole or not at all, as brain's `_notify_write` behaves (brain.py 9768–9779): by `tempfile::NamedTempFile::new_in` beside it, then `persist` over it (tempfile is already the workspace's, and the activity cache and the disk writer replace their files the same way), never a temporary-file routine of our own. The file holds what brain's holds (brain.py 9737–9779): its keys sorted at every level, as brain's `sort_keys=True` writes them (serde_json's map, a `BTreeMap`, gives that order); `schema` and `stores`, each store's entry with `claimed_slot` (a date-time) and `sent` (a list of strings), each optional; a key absent from an entry stays absent when it is written back, and a key Pinax does not know is kept as it was. It is read and written once in the adapter, through serde, and what it cannot read is brain's refusal (not valid JSON, or not a pinax notify state file, each "delete it to start over"). The slots stay brain's wall-clock arithmetic, on jiff's civil types (brain.py 9798–9827): a cron crate works in zoned time, where brain compares naive local times so that a skipped 02:30 fires at the first reading after it.
 
-Ports (brain.py lines): 9712–9959.
+Brain's behaviour (brain.py lines): 9712–9959.
 
 Brain tests to cover: test_fast_notify.
 

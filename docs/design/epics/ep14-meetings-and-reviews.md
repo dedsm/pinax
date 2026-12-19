@@ -14,7 +14,7 @@ Series and meetings with carried topics, evidence lines and performance reviews,
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -28,7 +28,7 @@ The Meetings context's crate begins here. Neutral ids use the `sha2` crate and `
 
 The sensitive set reaches the contracts here: pinax.links/1 (ST08) writes `sensitive: false` for every PageRef until it does, and from this story each PageRef of a sensitive page (a series page, a meeting under a series, a review or evidence page about a person: brain.py's `_sensitive_paths`) says `true`, as brain's `_link_ref` does.
 
-Ports (brain.py lines): 5213–5331, 6043–6133, neutral parts of 4946–5192, series branch of 4206–4367.
+Brain's behaviour (brain.py lines): 5213–5331, 6043–6133, neutral parts of 4946–5192, series branch of 4206–4367.
 
 Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series (mv --neutral, N2 commits).
 
@@ -53,7 +53,7 @@ It stays whole though a person could use meet and the day's meetings apart: the 
 
 A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end), on the kernel's date arithmetic (ST43). Brain adds months by its own `_add_months` (brain.py 624–632); the kernel's Date is jiff's civil date, whose month arithmetic already clamps the day to the month's end (`Date::checked_add` with a span of months), so the kernel gains adding months as one call to it, never a port of brain's index arithmetic; the kernel's own tests cover the cadence cases.
 
-Ports (brain.py lines): 5332–5814, 3732–3770, 624–645 (cadence arithmetic), 8298–8332 (meeting items), 10690–10733 (a series' entry and the series list; its `actions` are always `[]`, D-001), 10734–10794 (the series, prep and meetings documents).
+Brain's behaviour (brain.py lines): 5332–5814, 3732–3770, 624–645 (cadence arithmetic), 8298–8332 (meeting items), 10690–10733 (a series' entry and the series list; its `actions` are always `[]`, D-001), 10734–10794 (the series, prep and meetings documents).
 
 Brain tests to cover: test_fast_series (meet, meetings.md), test_slow_series (meet, meetings.md in a commit), test_fast_dates (cadence arithmetic), test_fast_contracts (series/prep/meetings goldens).
 
@@ -72,7 +72,7 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
 
 `new resource --evidence [--subject P]`. `pinax evidence WORDS [--page --from --date]`. `evidence --list --json` (pinax.evidence/1). Evidence line format and prepend-only successors in check.
 
-Ports (brain.py lines): 5830–6042, 6213–6306, 10795–10867.
+Brain's behaviour (brain.py lines): 5830–6042, 6213–6306, 10795–10867.
 
 Brain tests to cover: test_fast_reviews (evidence), test_fast_contracts (evidence golden), test_fast_fields (evidence fields).
 
@@ -93,7 +93,7 @@ Also: fixtures: tests/fixtures/golden/evidence
 
 A review cycle's next date is the first of the anchor, the anchor plus one cycle, plus two… that is not before today, each counted from the anchor so a month clamped short does not drag the later ones down (brain.py 6134–6153, `_next_cycle_date`). jiff's `Date::series` over the cycle's span gives exactly that series (it computes the start plus the span times the step, the month clamp included), so the next date is its first not before today, reached through the kernel's Date (ST32 gives it months); no loop of our own. Brain's guard against a cycle that does not advance is the cycle's grammar (N at least 1), which its pattern already holds.
 
-Ports (brain.py lines): 6134–6212, 6307–6552, 8333–8359, 10868–10960.
+Brain's behaviour (brain.py lines): 6134–6212, 6307–6552, 8333–8359, 10868–10960.
 
 Brain tests to cover: test_fast_reviews, test_fast_contracts (perf/reviews goldens).
 

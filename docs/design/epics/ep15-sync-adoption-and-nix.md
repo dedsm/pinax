@@ -12,7 +12,7 @@
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -24,7 +24,7 @@ Pinax accepts no store below v22: a Pinax store is v23 from `pinax init`, and ST
 
 The put-back after a refused mechanical commit is git's, scoped as brain's is (brain.py 14112–14131, `_sync_put_back`): one `git restore --source=HEAD --staged --worktree --pathspec-from-file=- --pathspec-file-nul`, fed the paths `git diff --cached --name-only -z` lists, which are sync's own (the dirty check ran first). Restore's default no-overlay mode deletes from the index and the working tree a path HEAD lacks and removes the folders it empties, so no per-path loop of checkout, `rm --cached`, unlink and rmdir is ported; never `reset --hard`, which would take another session's unstaged edit with it. A test shows a file and the folder sync created for it gone after a refused commit, and an unstaged edit to another page kept. Two of brain's reads become git's machine forms: the dirty check reads `git status --porcelain -z`, parsed once in the git adapter (brain's `ln[3:]` on the quoted form misses a path git quotes, brain.py 14015–14029), and the newly ignored files are untracked by one `git rm -r --cached -q --pathspec-from-file=- --pathspec-file-nul` (brain.py 14075–14078 runs one per file).
 
-Ports (brain.py lines): 13763–14156 (minus adoption, minus the pre-v22 migrations above).
+Brain's behaviour (brain.py lines): 13763–14156 (minus adoption, minus the pre-v22 migrations above).
 
 Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_slow_config / test_slow_gate_clock.
 
@@ -54,7 +54,7 @@ The harness builds the brain-v22 repository (git, git-crypt, brain-form commits)
 
 The kernel's message language gains the adopt subject, which the glossary names among the mechanical subjects (AGENTS.md rule 7). A store whose working stamp is still `.brain-version` is read as one, and the workspaces' hook takes such a store as the store enclosing a folder (notes §1.11).
 
-Ports (brain.py lines): 13763–14156 (structure of a sync), every renamed constant in the glossary table.
+Brain's behaviour (brain.py lines): 13763–14156 (structure of a sync), every renamed constant in the glossary table.
 
 Brain tests to cover: test_slow_sync (migration pattern), test_slow_activity (history with brain messages), test_slow_crypt_gate (released blobs).
 
@@ -86,7 +86,7 @@ package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/sche
 
 It stays whole though its notifier and its agents' hooks could be used apart: nixos-config switches from brain's module to this one in a single step (the epic's outcome), so no part ships to anyone before the whole, and every part is proven by the one `nix flake check`.
 
-Ports (brain.py lines): brain.nix (462 lines), agent-harness/default.nix (brain parts).
+Brain's behaviour (brain.py lines): brain.nix (462 lines), agent-harness/default.nix (brain parts).
 
 Brain tests to cover: brain.nix hookTests and notifyTests.
 

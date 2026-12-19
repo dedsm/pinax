@@ -10,7 +10,13 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
   `test` (a black-box test), `check` (`scripts/dev check`), `doc` (a document), `person` (only the owner can check
   it). Required. A criterion, like a story's field, may wrap onto lines indented under it (by two spaces), which the
   epic reader joins; a nested list item under it is never part of it.
-- `## Stories`: one `### <story id>: <title>` per story, built in order, each with these fields:
+- `## Stories`: one `### <story id>: <title>` per story, built in order. Under its title, its prose, and, for a story
+  that matches something brain does, a line of its own, `Brain's behaviour (brain.py lines):` then the ranges it
+  cites (`Brain's behaviour (brain.py lines): 390–512, 9361–9366.`), the brain.py lines whose behaviour it matches: what a command prints, refuses, writes and exits with, matched at the
+  published language (the glossary), never code to translate; brain's loops, parsers and Python types carry over only
+  where the published result depends on them (AGENTS.md, "The reference behaviour" and rule 10). The brief finds the
+  line by the loop config's `facts.ports` and prints the lines it cites in the builder's facts file under a heading
+  that says so; `— (new)` cites none. Then these fields:
   - **Size**: XS, S or M, a judgement of what the story risks and holds, never its line count. The size picks the
     build's baseline in the loop's health and its effort trial; the guidelines below inform the call and set no limit.
     XS: one behaviour in one context, nothing published changing beyond a message. S: one behaviour or a small family

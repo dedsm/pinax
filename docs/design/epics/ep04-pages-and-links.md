@@ -13,7 +13,7 @@ Pages are read and written byte for byte as brain writes them, `pinax normalize`
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -30,7 +30,7 @@ Two departures from brain, because a writer reaches only its store's files (brai
 
 Page resolution (slug or path; NotFound/Ambiguous) arrives with the first command that names a page (ST08), the Slug newtype with the first that takes a new slug (ST12), and the kernel's date arithmetic on jiff::civil with the first that adds to a date (ST43, `q --due-within`).
 
-Ports (brain.py lines): 122–389, 1436–1561, 1562–1699, 1722–1738, 4680–4751.
+Brain's behaviour (brain.py lines): 122–389, 1436–1561, 1562–1699, 1722–1738, 4680–4751.
 
 Brain tests to cover: test_fast_fields (codec, normalize), test_fast_dates (parsing), normalize cases of test_fast_encryption and test_slow_encryption, test_fast_config (`extra_fields` cases).
 
@@ -86,7 +86,7 @@ pinax.links/1 is the first contract, and what every contract stands on arrives w
 
 Established libraries (D-003): `schemars`, `jsonschema`, `insta`; one `serde_json::ser::Formatter` for Python-compatible output, never a hand-written JSON writer.
 
-Ports (brain.py lines): 1700–1721 (resolution), 1739–1945, 2241–2265 (the link lint), 2266–2291 (links and its --to text), 10621–10636 (backlinks), 10293–10311 (StoreHead), 10400–10406 (the document head), 10637–10662 (the links document).
+Brain's behaviour (brain.py lines): 1700–1721 (resolution), 1739–1945, 2241–2265 (the link lint), 2266–2291 (links and its --to text), 10621–10636 (backlinks), 10293–10311 (StoreHead), 10400–10406 (the document head), 10637–10662 (the links document).
 
 Brain tests to cover: test_fast_fields (link targets), links cases of test_fast_gate, test_fast_contracts (links), test_fast_readmodels (links --to).
 

@@ -7,6 +7,9 @@
 // can run the proof again from the history, and a tests commit reworded, or rebased as it was, keeps it. Before any test runs, the fast checks
 // the config names (precheck.red: the commit messages, the lint) run on the tests commit: what they refuse is named,
 // no test runs, and it is not red, so a message is fixed before red proves the commit it would rewrite. A story that reshapes the tests alone (lib.mjs testsOnly) has no red: it is refused.
+// A refactor (its Refactor field, index.md) whose tests all pass on the code as it is has no red, and red says so
+// rather than failing it (exit 0, its record's `refactor` true); one whose tests commit holds a failing test is red as
+// any story; one with no tests commit is refused, its gate next.
 //
 // It runs where HEAD is the tests commit; when the branch has moved on, in a worktree of that commit of its own beside
 // the checkout, removed after.
@@ -173,6 +176,9 @@ export const red = async () => {
     refuse(`${story} changes the tests alone, its epic aside: it has no red, since no test should fail: run gate`)
   }
   const testsCommit = testsCommitOf(cfg, mine)
+  // A refactor (its Refactor field) changes no behaviour: its tests, when it has any, pin what it keeps.
+  const refactor = said?.story?.refactor || null
+  if (refactor && !testsCommit.tests) refuse(`${story} is a refactor with no tests commit: it has no red, its guard the black-box tests already there: run gate`)
   const testPaths = new RegExp(cfg.testPaths)
   const strays = testsCommit.files.filter((f) => !testPaths.test(f.path)).map((f) => f.path)
   if (strays.length) {
@@ -228,6 +234,8 @@ export const red = async () => {
         ? 'none failed on an assertion'
         : 'none failed'
   const ok = !refused && onAssertion.length > 0 && proof.errors.length === 0 && proof.setup.length === 0
+  // A refactor's tests that all pass on the code as it is prove what it must keep: no red, and no verdict against it.
+  const kept = Boolean(refactor) && !ok && !refused && !proof.failed.length && !proof.errors.length && !proof.setup.length && proof.passed.length > 0
   const record = {
     commit: testsCommit.sha,
     tree: testsCommit.tree || null,
@@ -236,14 +244,17 @@ export const red = async () => {
     patch: patchOf(root, from, testsCommit.sha),
     story,
     ok,
-    why,
+    why: kept ? `a refactor: its ${proof.passed.length} ${proof.passed.length === 1 ? 'test passes' : 'tests pass'} on the code as it is, so it has no red` : why,
+    refactor: kept,
     precheck: fast,
     ...proof,
     at: now(),
   }
   writeJson(path.join(recordsOf(root, cfg, story), `red-${testsCommit.sha}.json`), record)
   const text = [
-    `red at ${testsCommit.sha.slice(0, 12)}: ${ok ? 'red' : 'not red'}: ${refused ? 'the fast checks refused it before any test ran' : why}`,
+    kept
+      ? `red at ${testsCommit.sha.slice(0, 12)}: a refactor with no red: ${record.why.replace(/^a refactor: /, '')}, as a refactor's should (the gate holds it to the black-box tests and goldens already there)`
+      : `red at ${testsCommit.sha.slice(0, 12)}: ${ok ? 'red' : 'not red'}: ${refused ? 'the fast checks refused it before any test ran' : why}`,
     ...fast.failures.flatMap((f) => [`  ${f.check} failed:`, ...f.findings.map((l) => `    ${l}`)]),
     ...onAssertion.map((f) => `  failed: ${f.test}`),
     ...proof.failed.filter((f) => !f.assertion).map((f) => `  failed, not on an assertion: ${f.test}: ${f.message}`),
@@ -251,5 +262,5 @@ export const red = async () => {
     ...proof.setup.map((f) => `  failed in its setup (${f.what}): ${f.test}: ${f.message}`),
     ...(proof.passed.length ? [`  already passing: ${proof.passed.length} (${proof.passed.slice(0, 5).join(', ')}${proof.passed.length > 5 ? ', …' : ''})`] : []),
   ].join('\n')
-  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: testsCommit.sha, ok } }
+  return { status: ok || kept ? 0 : 1, data: record, text, story, fields: { commit: testsCommit.sha, ok, refactor: kept } }
 }

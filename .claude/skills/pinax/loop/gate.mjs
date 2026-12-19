@@ -121,7 +121,12 @@ export const gate = async () => {
   const size = redAt ? sizeOf(measure(root, cfg, from, said.story.size, { testsOnly: only, to: redAt }), measure(root, cfg, fixBase(root, cfg) || redAt, said.story.size, { testsOnly: only })) : measure(root, cfg, from, said.story.size, { testsOnly: only })
   const testsCommit = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
   const red = testsCommit && !only ? testsCommit.red : null
-  if (!spec && !only && (!red || !red.ok)) why.push('the tests commit is not proven red')
+  // A refactor (its Refactor field) has no red when its tests commit, if it has one, held tests that passed on the code
+  // as it was (red's record says so); a failing one made it red as any story.
+  const refactor = !spec && said.story.refactor ? said.story.refactor : null
+  const noRed = refactor && (!testsCommit?.tests || red?.refactor)
+  if (!spec && !only && !noRed && (!red || !red.ok)) why.push('the tests commit is not proven red')
+  if (refactor) why.push(...keptChanged(cfg, mine))
   // Every test path changed since red, a fixture and the harness among them and named as such (P13): each can weaken
   // a test red proved. A test deleted since red is listed too, marked: the proof red made no longer stands behind it.
   const testPaths = new RegExp(cfg.testPaths)
@@ -134,7 +139,7 @@ export const gate = async () => {
     ? [
         ...new Set(
           mine
-            .slice(only ? testsCommit.count : testsCommit.index + 1)
+            .slice(only ? testsCommit.count : testsCommit.tests ? testsCommit.index + 1 : 0)
             .flatMap((c) => c.files)
             .filter((f) => testPaths.test(f.path))
             .map(named),
@@ -147,6 +152,17 @@ export const gate = async () => {
   const epicDone = spec ? null : epicStatus(root, cfg, said)
   if (epicDone === false) why.push(`${story} is not marked done in its epic`)
   why.push(...decisionClashes(root, cfg, from))
+
+  // A change to the loop's paths runs the loop's tests in the check (scripts/check.d/loop): a passing check that wrote no
+  // loop.xml skipped them, which stands only when no loop path changed.
+  if (!skip && check.status === 0) {
+    const touched = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(cfg.loopPaths || [], p)).sort()
+    const loopXml = path.join(reports, 'loop.xml')
+    const wrote = fs.existsSync(loopXml) && fs.statSync(loopXml).mtimeMs >= since - 1000
+    if (touched.length && !wrote) {
+      why.push(`the full check ran none of the loop's tests (it wrote no ${cfg.checkReports.dir}/loop.xml), and the change touches the loop's paths: ${touched.join(', ')}: run them in it`)
+    }
+  }
 
   const ok = why.length === 0
   const record = {
@@ -163,6 +179,7 @@ export const gate = async () => {
     tests_changed,
     glossary_gap,
     tests_only: only,
+    refactor: refactor ? { field: refactor, red: noRed ? false : Boolean(red?.ok) } : null,
     red: red ? red.commit : null,
     loop: loopInfo(),
     at: now(),
@@ -172,6 +189,7 @@ export const gate = async () => {
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
     ...why.map((w) => `  - ${w}`),
     ...(only ? ['  the story changes the tests alone: no red, its test lines measured as its code'] : []),
+    ...(noRed ? [`  a refactor with no red: ${testsCommit?.tests ? 'its tests passed on the code as it was' : 'it has no tests commit'}; it keeps every black-box test and golden it did not add`] : []),
     `  size: ${size.lines} lines, code and tests together (${size.deleted} deleted)`,
     `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
@@ -182,6 +200,19 @@ export const gate = async () => {
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
   return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, ok, full_check: !skip, suite } }
+}
+
+// What a refactor may not change (the config's refactor.kept: the black-box tests and the goldens): each such file the
+// base holds that its commits edit or delete, a file it added itself free to change. Its guard is the tests already
+// there, kept as they were (index.md, Refactor).
+const keptChanged = (cfg, mine) => {
+  const kept = new RegExp(cfg.refactor?.kept || '^tests/tests/[^/]+\\.rs$')
+  const added = new Set(mine.flatMap((c) => c.files.filter((f) => f.status === 'A').map((f) => f.path)))
+  const changed = new Map()
+  for (const f of mine.flatMap((c) => c.files)) {
+    if (kept.test(f.path) && !added.has(f.path) && f.status !== 'A') changed.set(f.path, f.status === 'D' ? 'deleted' : 'edited')
+  }
+  return [...changed].sort(([a], [b]) => a.localeCompare(b)).map(([p, how]) => `a refactor keeps the black-box tests and goldens it did not add, and ${p} is ${how}: restore it, or build the change as a story of its own`)
 }
 
 // Each decision record the change adds or changes whose number the base already holds in another file (AC97): two

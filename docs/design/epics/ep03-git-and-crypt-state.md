@@ -10,7 +10,7 @@ Pinax tells a store's encryption state (unlocked, locked, plain), with `pinax en
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -20,7 +20,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 The plumbing arrives with this first command that needs it: running a process (RunOutcome Ok/Unavailable/TimedOut), finding a tool (its PINAX_* variable > a baked path the Nix package sets in ST36, unset in dev builds, > PATH; git's here, git-crypt's in ST22, gpg's in ST23, dstask's in ST25, each with the first verb that runs it), the git adapter (the one place git runs, clearing inherited GIT_* variables), and reading a path's bytes at HEAD and in the index, as status reads HEAD's `.gitattributes`. A git that PINAX_GIT points at and that does not run gives its remedy, black-box. A process that times out cannot be shown through the binary: the exec crate's own tests cover it, written with the code. The git adapter's refusal of commit-recording verbs under the fixed clock arrives with the first verb that commits (ST17).
 
-Ports (brain.py lines): 513–661 (processes, tools), 7348–7432, 7467–7604, 13339–13358 (status), 14157–14261, 14297–14343 (minus auto-unlock).
+Brain's behaviour (brain.py lines): 513–661 (processes, tools), 7348–7432, 7467–7604, 13339–13358 (status), 14157–14261, 14297–14343 (minus auto-unlock).
 
 Brain tests to cover: test_fast_run, test_slow_tools (git, git-crypt), test_fast_encryption (state, remedies), test_fast_remedies, test_slow_encryption (status cases).
 

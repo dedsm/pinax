@@ -11,7 +11,7 @@
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -21,7 +21,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 The log is ST56: capture and the log are two capabilities a person uses apart, so each ships, and is reverted, alone. The Capture context's crate begins here. Inbox ids use the `sha1` crate (D-003).
 
-Ports (brain.py lines): 9313–9360, 6673–6684 (inbox ids), 6685–6688 (the inbox count), 10961–11000, 14752–14773, 14830–14993 (render/title parts).
+Brain's behaviour (brain.py lines): 9313–9360, 6673–6684 (inbox ids), 6685–6688 (the inbox count), 10961–11000, 14752–14773, 14830–14993 (render/title parts).
 
 Brain tests to cover: test_fast_capture_line, test_slow_capture (plain capture and refusals only).
 
@@ -42,7 +42,7 @@ It is apart from capture (ST15): the two are capabilities a person uses apart, s
 
 rotate-log prints a mechanical subject, so the kernel's message enum begins here with the rotate-log subject (ST17 completes it).
 
-Ports (brain.py lines): 9367–9511 (log, rotate-log), 6576–6603 (the recent and archived log, its dates).
+Brain's behaviour (brain.py lines): 9367–9511 (log, rotate-log), 6576–6603 (the recent and archived log, its dates).
 
 Brain tests to cover: test_fast_commit_msg (rotate line), rotate cases of test_slow_activity, the log cases of test_fast_encryption and test_slow_encryption (refused on a locked store).
 

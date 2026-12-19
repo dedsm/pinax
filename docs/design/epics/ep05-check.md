@@ -13,7 +13,7 @@
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -23,7 +23,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 Parent cycles arrive with the horizon rules that walk the same parents (ST10). Judging added lines only arrives with the staged tree that has them (ST16), not as a parameter ahead of it.
 
-Ports (brain.py lines): 2445–2486 (field values), 2487–2724, 3109–3342 (working-tree path).
+Brain's behaviour (brain.py lines): 2445–2486 (field values), 2487–2724, 3109–3342 (working-tree path).
 
 Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tree cases), test_fast_config (check of config), check cases of test_slow_config.
 
@@ -67,7 +67,7 @@ Open from the architecture review of its map change (D-008), with no story that 
 
 The version note and `pinax version --stamp` are ST53, and the skew and stamp-drop errors ST16's, in the staged gate where brain raises them: Lifecycle's rules, apart from the Pages and Links rules here.
 
-Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent cycles), 6689–6892 (a page's lines with generated sections blanked, milestones).
+Brain's behaviour (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent cycles), 6689–6892 (a page's lines with generated sections blanked, milestones).
 
 Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_dates (milestones), test_fast_fields (ancestors and parent cycles).
 
@@ -114,7 +114,7 @@ Two outcomes, bundled for the store's stamp they share; the reviewers judge each
 
 Lifecycle's verdict on the stamp carries its own message, severity and remedy (lifecycle owns that rule); lifecycle does not read kernel::finding, so the root only wraps the verdict as a finding, with no logic of its own. The skew and stamp-drop errors are not here: brain raises them only in the staged gate and in commit (3166–3172, 12316), so they arrive with ST16.
 
-Ports (brain.py lines): 3327–3335, and the stamp parts of 3345–3436.
+Brain's behaviour (brain.py lines): 3327–3335, and the stamp parts of 3345–3436.
 
 Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (line 33) and test_slow_encryption (line 661); the note's cases in a working-tree check.
 
@@ -138,7 +138,7 @@ Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (li
 
 `pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. (`pinax q` is ST43.)
 
-Ports (brain.py lines): 3455–3633, 3634–3731.
+Brain's behaviour (brain.py lines): 3455–3633, 3634–3731.
 
 Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_slow_encryption (refusals).
 
@@ -170,7 +170,7 @@ Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_
 
 `--due-within` is the first filter that adds to a date (brain.py 3829), so the kernel's date arithmetic arrives here, on jiff::civil (no clock), as D-003 weighed: a refactor this story needs, which changes neither the date grammar nor the PINAX_NOW handling ST01 pinned. ST19, ST45, ST28 and ST32 use it.
 
-Ports (brain.py lines): 3771–3904.
+Brain's behaviour (brain.py lines): 3771–3904.
 
 Brain tests to cover: q cases of test_fast_horizon, test_fast_dates, test_fast_series, test_slow_encryption.
 

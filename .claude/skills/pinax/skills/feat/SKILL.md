@@ -68,14 +68,18 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    It also writes the builder's facts file, which its `facts:` line names: the story's own section of its epic, then
    the Read list it computes at `origin/main` (D-010), each entry with why. It prints whole, numbered, only what you
    must work from word for word: the story's section, the glossary's text of each command its Commands line names, the
-   lines of brain.py its `Ports (brain.py lines):` cite and the files its Read line names. Every other file it computes
+   lines of brain.py its `Brain's behaviour (brain.py lines):` line cites, under a heading that calls them brain's
+   behaviour to match at the published language, never code to translate, and the files its Read line names. Every
+   other file it computes
    (each command's module, each declared context's crate root, the files declaring its ports and its published files)
    it gives as an outline: its path, size and why, and its public items each with its line number, never its text; a
    generated file by its path and size alone. It stays within 32 KB: a cited range past it is cut at a line's end,
    a Read file past it outlined and named so. It says what to read, never what to change. Read the facts file
    before any other, then the fact sheet; open an outlined file at the ranges you need, never whole, and explore
    (grep, ls, find) as you need. Brain is the
-   reference for what the story does (AGENTS.md, "The reference behaviour"): read it read-only.
+   reference for what the story does (AGENTS.md, "The reference behaviour"): read it read-only, for what a command
+   prints, refuses, writes and exits with, never for how. A refactor (its `refactor:` line, the story's Refactor field)
+   changes no behaviour: its outcome is our own code gone, a tool in its place, with every behaviour kept.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
    harness, `pinax_spec::Sandbox`); a helper several tests need goes into the harness (`tests/src/lib.rs`). The tests
    commit holds test paths alone (`tests/`, `crates/<crate>/tests/`), and they must build against the code as it is:
@@ -84,7 +88,8 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    and goldens for the story's commands (`tests/test_*.py` and `tests/golden/*.json` beside `brain.py`; grep them
    for the command, never read them whole) and port their cases, renamed by the glossary's table; a golden of the
    published language becomes an `insta` snapshot. Invent a case only where brain has none, and leave out a case of
-   brain's that the story's criteria do not reach. Commit them alone, each path added by name:
+   brain's that the story's criteria do not reach. A refactor's tests, when it adds any, pin what it keeps and pass on
+   the code as it is; with none to add, its first commit is its code. Commit them alone, each path added by name:
    `git commit -m "test(<crate without pinax- | build>): <what>" -m "<why, one sentence>" -m "Story: <id>"`.
 3. **Red**: `node .claude/skills/pinax/loop/loop.mjs red`. It runs the tests the tests commit holds once, through
    `scripts/dev test --junit`, and reads its JUnit report (nextest's, and node's for the loop's own tests): red when
@@ -97,9 +102,14 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    with. Once red, a test fixed in a later commit keeps the proof, and the gate lists it for the reviewer. At high risk
    `next` then asks for a reviewer of the tests commit before the build (step 6, its kind `tests`). A story that
    reshapes the tests alone and changes no behaviour has no red: mark it `done` in its epic, commit, and go to the
-   gate.
+   gate. A refactor whose tests all pass on the code as it is has no red either: red says so (exit 0) and the build
+   goes on; one whose tests commit holds a failing test (a fix the swap makes) is red as any story, and one with no
+   tests commit skips red.
 4. **Build**: write the code that makes the tests pass, without weakening a test; a test that is wrong is changed in a
-   commit of its own, and the gate lists it. Mark the story `done` in its epic (`- **Status**: done`). Format with
+   commit of its own, and the gate lists it. Tools first: before writing a parser, a format, a matcher, a date or path
+   routine, a worker pool or a test helper, use the standard library, a crate the workspace has, a maintained crate or
+   a feature of git, git-crypt, gpg or dstask; our own code only where none does the job, with the reason in a comment
+   where it is written (AGENTS.md rule 10, D-003). Mark the story `done` in its epic (`- **Status**: done`). Format with
    `scripts/dev cargo fmt --all` and run the narrow tests as you go (`scripts/dev test <path>`); after changing the
    declaration, regenerate the files archcheck derives from it, the clippy files and the loop's
    `declaration.json` (`scripts/dev cargo run -q -p archcheck -- --write`). Commit with the
@@ -109,7 +119,10 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    measured (one number: the lines of code and of tests together, the loop's own included; no line count refuses or
    flags a story, whose size is what it risks and holds), the story must be marked done in its epic, no decision
    record it adds may take a number `origin/main` (fetched) already holds in another file, and every test
-   path changed since the red commit is listed, a fixture and the harness named as such.
+   path changed since the red commit is listed, a fixture and the harness named as such. A refactor may not edit or
+   delete a black-box test (`tests/tests/*.rs`) or a golden it did not add: the gate names each. A change that touches
+   the loop's paths (the loop config's `loopPaths`) must have its loop tests run by the full check, which runs them
+   only then: a check that wrote no `loop.xml` stands only when no loop path changed.
    Failed: it names what failed; fix, commit, gate again. Never run the full check another way to stand in for it.
    When `origin/main` moves under the build, rebase onto it and run `next`: a rebase that leaves the change as it was
    (the same patch-id) keeps its red proof and its reviews, and asks only for the gate again on the new head.

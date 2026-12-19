@@ -366,11 +366,11 @@ const fenced = (lines, info = '') => {
   return [`${f}${info}`, ...lines, f]
 }
 
-// The line ranges a section's Ports lines cite (`Ports (brain.py lines): 4752–4894, 4946–5192 (minus …)`), sorted and
-// merged; a number inside a word (N2), an id (D-001), a decimal or a code span is none, and one that ends a sentence
-// counts.
-export const portsOf = (cfg, section) => {
-  const re = new RegExp(cfg.facts?.ports || '^Ports \\(brain\\.py lines\\):(.*)$', 'gm')
+// The line ranges a section cites of brain's behaviour, on the line the config's facts.ports names
+// (`Brain's behaviour (brain.py lines): 4752–4894, 4946–5192 (minus …)`), sorted and merged; a number inside a word
+// (N2), an id (D-001), a decimal or a code span is none, and one that ends a sentence counts.
+export const citedOf = (cfg, section) => {
+  const re = new RegExp(cfg.facts?.ports || "^Brain's behaviour \\(brain\\.py lines\\):(.*)$", 'gm')
   const ranges = []
   for (const line of section.matchAll(re)) {
     for (const m of line[1].replace(/`[^`]*`/g, ' ').matchAll(/(?<![\w.–—-])(\d+)(?:\s*[–—-]\s*(\d+))?(?!\w|\.\d)/g)) {
@@ -469,7 +469,7 @@ const declaringPort = (root, at, name, crate) => {
 
 // What the builder reads first, computed from the base when the brief runs (D-010), each entry with why: for each
 // command the story's Commands line names, its module (the config's facts.commands, `{verb}` filled) when the base has
-// one, then the glossary's text of them; the lines of the reference its Ports cite; the files its Read line names; then
+// one, then the glossary's text of them; the lines of the reference its section cites; the files its Read line names; then
 // for each declared context, in the declaration's order, its crate root, the file declaring each port the table gives
 // it (in the crate of the context that defines it) and the files of its published parts. Each file once, and only one
 // the base holds: the same story on the same base gives the same list.
@@ -497,9 +497,9 @@ const readListOf = (root, cfg, at, held, table, story, declaredContexts, section
       })
     }
   }
-  const ranges = section ? portsOf(cfg, section) : []
+  const ranges = section ? citedOf(cfg, section) : []
   if (ranges.length) {
-    out.push({ path: cfg.facts?.reference || 'the reference', why: 'the lines its Ports cite', reference: true, ranges })
+    out.push({ path: cfg.facts?.reference || 'the reference', why: "the lines of brain's behaviour its section cites", reference: true, ranges })
   }
   for (const r of story.read || []) {
     const p = r.path.replace(/\/$/, '')
@@ -639,12 +639,24 @@ const glossaryAt = (root, at, bounds, entry) => {
   return [`### ${title}`, '', ...head, ...fenced(shown), '', ...cut]
 }
 
-// The lines of the reference its Ports cite, one unit a range, each given within the bounds when it is printed, and
-// named alone (its fallback, its size reckoned at the bound, which no total passes) when nothing of it fits; the reference named, and nothing given, when it is not where the
-// config says.
+// The lines of the reference its section cites, under a heading that says what they are (BEHAVIOUR), then one unit a
+// range, each given within the bounds when it is printed, and named alone (its fallback, its size reckoned at the
+// bound, which no total passes) when nothing of it fits; the reference named, and nothing given, when it is not where
+// the config says.
 const referenceUnits = (root, cfg, ranges, limit) => {
   const at = referenceAt(root, cfg)
   const name = at ? path.basename(at) : 'the reference'
+  const said = [`## Brain's behaviour to match: ${name} ${ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}`, '', BEHAVIOUR, '']
+  return [{ fallback: said, print: () => ({ lines: said }) }, ...rangeUnits(at, name, ranges, limit)]
+}
+// What brain's cited lines are to the builder (EP16's AC103): the behaviour to match at the published language, never
+// code to translate.
+const BEHAVIOUR =
+  "What brain does at these lines is the behaviour to match where the glossary pins it, at the published language (what a command prints, refuses, writes and exits with), never code to translate: brain's loops, parsers and Python types carry over only where the published result depends on them, and behind the published language the standard library, a crate or a program Pinax runs does the job first (AGENTS.md, \"The reference behaviour\" and rule 10)."
+// What the builder is told before it writes its own code (EP16's AC104), in the facts file and the brief.
+export const TOOLS_FIRST =
+  'Tools first: before writing a parser, a format, a matcher, a date or path routine, a worker pool or a test helper, use the standard library, a crate the workspace has, a maintained crate or a feature of git, git-crypt, gpg or dstask; our own code only where none does the job, with the reason in a comment where it is written (AGENTS.md rule 10, D-003).'
+const rangeUnits = (at, name, ranges, limit) => {
   let lines = null
   try {
     lines = fs.readFileSync(at, 'utf8').replace(/\n$/, '').split('\n')
@@ -682,7 +694,7 @@ const given = (bounds, title, text, from, rest, left) => {
 
 // The builder's facts file (P16, P37): the story's own section of its epic, then what it reads first, computed from the
 // base (D-010), each entry named with why. It prints whole only what the builder must work from word for word: the
-// glossary's text of its commands, the lines of brain.py its Ports cite (outside the checkout) and the files its Read
+// glossary's text of its commands, the lines of brain.py its section cites (outside the checkout) and the files its Read
 // line names, numbered; every other file it computes it outlines (outlineOf). The whole stays within the config's
 // facts.bound (32 KB): the outlines come first in the reckoning, and each text is printed only in what is left after
 // the fallback of every text after it (a Read file's outline, a range named alone) is kept, so whichever falls back
@@ -693,7 +705,9 @@ const builderFacts = (root, cfg, record, at) => {
   const out = [
     `# ${record.story.id}: ${record.story.title}: what the builder reads first`,
     '',
-    `Written by the brief at ${record.at}, from the checkout as it stood at ${(git(['rev-parse', 'HEAD'], { cwd: root, allow: true }) || '').slice(0, 12)}. Read this before any other file. It prints whole only what you must work from word for word: the story's section, the glossary's text of its commands, the lines of brain.py its Ports cite and the files its Read line names, numbered. Every other file it outlines: its path, size and why, and its public items each with its line number, never its text; a generated file by its path and size alone. Open an outlined file at the ranges you need. It stays within ${limit} bytes: a cited range that does not fit is cut at a line's end, and a Read file that does not fit is outlined and named so.`,
+    `Written by the brief at ${record.at}, from the checkout as it stood at ${(git(['rev-parse', 'HEAD'], { cwd: root, allow: true }) || '').slice(0, 12)}. Read this before any other file. It prints whole only what you must work from word for word: the story's section, the glossary's text of its commands, the lines of brain.py its section cites (brain's behaviour to match, never code to translate) and the files its Read line names, numbered. Every other file it outlines: its path, size and why, and its public items each with its line number, never its text; a generated file by its path and size alone. Open an outlined file at the ranges you need. It stays within ${limit} bytes: a cited range that does not fit is cut at a line's end, and a Read file that does not fit is outlined and named so.`,
+    '',
+    TOOLS_FIRST,
     '',
   ]
   let text = ''
@@ -711,15 +725,15 @@ const builderFacts = (root, cfg, record, at) => {
   out.push(
     `## What it reads first, computed at ${cfg.base} ${at.slice(0, 12)}`,
     '',
-    `Computed from ${cfg.base} when the brief ran, never written ahead (D-010): the module and the glossary's text of each command its Commands line names, the lines of brain.py its Ports cite, the files its Read line names, then each context it declares: its crate root, the files declaring its ports and its published files. It says what to read, never what to change; explore the rest yourself.`,
+    `Computed from ${cfg.base} when the brief ran, never written ahead (D-010): the module and the glossary's text of each command its Commands line names, the lines of brain.py its section cites, the files its Read line names, then each context it declares: its crate root, the files declaring its ports and its published files. It says what to read, never what to change; explore the rest yourself.`,
     '',
   )
-  if (!record.read.length) out.push('Nothing: no command, no Ports line, no Read line, and no file its contexts name.', '')
+  if (!record.read.length) out.push("Nothing: no command, no line citing brain's behaviour, no Read line, and no file its contexts name.", '')
   for (const e of record.read) {
     out.push(e.reference ? `- ${path.basename(e.path)} lines ${e.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}: ${e.why}` : `- \`${e.path}\`: ${e.why}${e.reference || e.glossary || e.named ? '' : ' (outlined)'}`)
   }
   out.push('')
-  const ranges = section ? portsOf(cfg, section) : []
+  const ranges = section ? citedOf(cfg, section) : []
   if (!ranges.length) out.push(`Its section cites no lines of brain.py.`, '')
 
   // What it prints whole, a unit each (a range of brain.py, the glossary's text, a Read file), each with its fallback:
@@ -936,6 +950,7 @@ export const brief = async (args) => {
     `${story.id}: ${story.title} (${story.size}, risk ${level}${spec ? `, the spec says ${spec}` : ''}; contexts: ${contexts.join(', ') || 'none the declaration names'})`,
     `size ${declared.size}, ${declared.size_reason ? `as declared: ${declared.size_reason}` : 'declared with no reason'}`,
     `risk ${declared.risk}, as declared: ${declared.risk_reason}`,
+    ...(story.refactor ? [`refactor: ${story.refactor}: it changes no behaviour, so its tests, when it has any, pass on the code as it is and it has no red; the gate refuses an edit to a black-box test or a golden it did not add`] : []),
     `criteria: ${record.criteria.map((c) => c.label).join(', ') || 'none'}`,
     `done check: ${record.done_commands.join('; ') || 'no commands'}`,
     ...sheet.map(
@@ -946,7 +961,8 @@ export const brief = async (args) => {
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.trial ? ` (the effort trial on ${cfg.models.builder.trial.sizes.join(' and ')} builds)` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
-    `facts: ${record.facts}: read it before any other file (the story's section, then what it reads first, computed at ${cfg.base}: ${record.read.length} ${record.read.length === 1 ? 'entry' : 'entries'}, the lines of brain.py its Ports cite among them)`,
+    TOOLS_FIRST.replace(/^Tools first: /, 'tools first: '),
+    `facts: ${record.facts}: read it before any other file (the story's section, then what it reads first, computed at ${cfg.base}: ${record.read.length} ${record.read.length === 1 ? 'entry' : 'entries'}, the lines of brain.py its section cites among them)`,
     `loop: ${record.loop.source} ${record.loop.commit || ''} ${record.loop.digest.slice(0, 12)}`,
     `next: ${record.next.step}: ${record.next.why}`,
   ].join('\n')
@@ -1181,35 +1197,53 @@ export const state = (root, cfg, story) => {
   const from = base(root, cfg)
   const mine = commits(root, from).filter((c) => c.story === story)
   const tip = head(root)
+  // A refactor (its Refactor field) changes no behaviour: its tests commit, when it has one, holds tests that pass on the
+  // code as it is, and it has no red unless one fails (index.md, Refactor).
+  const refactor = said.story?.refactor || null
   if (!mine.length) {
     // Its push is in the base and the base has moved past it, or it was pushed by hand: the story landed.
-    return landedState(root, cfg, dir, story) || go('tests', `no commit of ${story} yet: commit its tests alone, with the Story: trailer`, 'git commit')
+    return (
+      landedState(root, cfg, dir, story) ||
+      go(
+        'tests',
+        refactor
+          ? `no commit of ${story} yet: a refactor: commit the tests that pin what it keeps alone, with the Story: trailer, or, with none to add, its code`
+          : `no commit of ${story} yet: commit its tests alone, with the Story: trailer`,
+        'git commit',
+      )
+    )
   }
   // A red proof and a review stand for the change they were made of, through a rebase that leaves it as it was (P11).
   const patch = (sha) => patchOf(root, from, sha)
   const same = (r, sha) => sameChange(root, from, r, sha)
   const testsCommit = testsCommitOf(cfg, mine, dir, patch)
   const testPaths = new RegExp(cfg.testPaths)
-  const strays = testsCommit.files.filter((f) => !testPaths.test(f.path)).map((f) => f.path)
+  // A refactor with no tests commit opens with its code.
+  const untested = Boolean(refactor) && !testsCommit.tests
+  const strays = untested ? [] : testsCommit.files.filter((f) => !testPaths.test(f.path)).map((f) => f.path)
   if (strays.length) return go('stop', `the first commit of ${story}, ${testsCommit.sha.slice(0, 12)}, holds more than tests: ${strays.join(', ')}`)
-  // A story that reshapes the tests alone has no red: it goes on to its gate.
+  // A story that reshapes the tests alone has no red: it goes on to its gate; so does a refactor with no tests commit, or
+  // whose tests red found passing on the code as it is.
   const only = testsOnly(cfg, mine, said.epic_path)
-  const red = only ? null : testsCommit.red
+  const noRed = untested || (Boolean(refactor) && Boolean(testsCommit.red?.refactor))
+  const red = only || untested ? null : testsCommit.red
   // Only before red has run: a tests commit red found passing is fixed by another tests commit, never by this way.
   const tail =
     !red && mine.length === testsCommit.count
       ? ' (only a story that changes no behaviour and reshapes the tests alone has none: mark it done in its epic, commit, then gate)'
       : ''
-  if (!only && (!red || !red.ok)) return go('red', `${red ? `the tests commit is not red: ${red.why}` : 'the tests commit is not proven red yet'}${tail}`)
+  if (!only && !noRed && (!red || !red.ok)) return go('red', `${red ? `the tests commit is not red: ${red.why}` : 'the tests commit is not proven red yet'}${tail}`)
   // What runs before the code follows the declared risk, at its floors as the tests commits had them, so code that
   // raises the diff later asks for no reviewer of tests already built on; what runs after it, the re-rating (D-007).
   const before = riskNow(root, cfg, said, mine.slice(0, testsCommit.count)).level
   const records = reviewRecords(root, cfg, story)
   const kinds = (rs) => new Set(rs.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
-  if (before === 'high' && !only && !kinds(records.filter((r) => same(r, testsCommit.sha))).has('tests')) {
+  if (before === 'high' && !only && !untested && !kinds(records.filter((r) => same(r, testsCommit.sha))).has('tests')) {
     return go('review-tests', 'at high risk a reviewer reads the tests commit before the build')
   }
-  if (mine.length === testsCommit.count) return go('build', 'the tests are red: build the code, and commit it with the Story: trailer', 'git commit')
+  if (!untested && mine.length === testsCommit.count) {
+    return go('build', noRed ? 'a refactor with no red: its tests pass on the code as it is: build the swap, keeping them, and commit it with the Story: trailer' : 'the tests are red: build the code, and commit it with the Story: trailer', 'git commit')
+  }
   // After a red CI run on a pushed head of the story, the commits since it are its fix, each carrying Fixes-story:
   // beside its Story: trailer (AC93); one without it is named before it is gated.
   const redAt = redHeadIn(dir, mine, tip)
@@ -1317,7 +1351,7 @@ const findingLine = (root, list, f) =>
 // builder: the agent is told to read it and nothing else of the builder's.
 const FOCUS = {
   general:
-    'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit. Then map each clause of each criterion below (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change, ready-made tools before our own code. Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
+    'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit. Then map each clause of each criterion below (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does, and above all a port of brain\'s internals (its loops, parsers and Python types carried over where the published result does not depend on them) where one does, is a finding, unless a comment where it is written says why none does the job (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
   docs: 'Docs alone: every behaviour, command or file the change adds or alters is described where the docs keep it (AGENTS.md, the glossary for the published language, the store manual), every link resolves, and nothing documented is now false. Do not judge the code.',
   security:
     'Security, on the triggered paths below alone (or, when none is triggered and the risk is high by the general reviewer\'s re-rating, on the whole diff, by the re-rating\'s reason below), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
@@ -1326,12 +1360,17 @@ const FOCUS = {
   fix: 'The fixes alone: the diff since the last review, against the findings and the answers listed below. Is each fixed finding fixed, without breaking anything else?',
   architecture:
     'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml), its check (tools/archcheck, the generated clippy.toml files) or a decision record (docs/design/decisions/). When this brief says you read a change again, judge the fixes since your last review, in the range below. Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
-  spec: 'The specs alone: the epics and docs this change touches, judged by the epic format (docs/design/epics/index.md) and AGENTS.md. Each epic, story and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each story is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the epic format\'s "Slicing": each story a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no story of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own stories, whose black box is the loop\'s scripts, are the one exception). Each story it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the epics index (docs/design/epics/index.md, Format: the size\'s guidelines and the signs a story holds too much and those against a split, weighed, never counted; the risk table\'s triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. The change holds no code: do not judge any.',
+  spec: 'The specs alone: the epics and docs this change touches, judged by the epic format (docs/design/epics/index.md) and AGENTS.md. Each epic, story and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each story is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the epic format\'s "Slicing": each story a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no story of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own stories, whose black box is the loop\'s scripts, are the one exception). Each story it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the epics index (docs/design/epics/index.md, Format: the size\'s guidelines and the signs a story holds too much and those against a split, weighed, never counted; the risk table\'s triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. Of each story ask: what here does a tool, the standard library or a maintained crate already do? A story that asks for a port of brain\'s internals (its loops, parsers or Python types, where only the published result must match) where git, git-crypt, gpg, dstask, the standard library or a maintained crate does the job is a finding (AGENTS.md rule 10, "The reference behaviour"). The change holds no code: do not judge any.',
 }
 
 // What a reviewer of a story that reshapes the tests alone judges besides its focus: it had no red to prove anything.
 const RESHAPE =
   'This story reshapes the tests alone and changes no behaviour, so it had no red. Judge, for each criterion its tests proved before the change (read them at the base), that it is still proven after it, by file and line, or name the criterion no test proves any more; and that no assertion was weakened to pass.'
+
+// What the general reviewer of a refactor judges besides its focus (index.md, Refactor): what its field says it keeps
+// and deletes, checked against the diff.
+const refactorLine = (field) =>
+  `This story is a refactor: it changes no behaviour a person or an agent can see through \`pinax\`, and its Refactor field says what it keeps and what it deletes: "${field}". Check the deletion it names against the diff: the code it names is gone, a tool, the standard library or a maintained crate in its place, and nothing else changed; it had no red unless a test of its tests commit failed (a fix the swap makes), and the gate refused any edit to a black-box test or a golden it did not add.`
 
 // The files the change leaves in a context with published parts that no part of it names (P31): a file behind the
 // published language that no part names is a drift the glossary gap cannot see, and naming it is rule 7's bookkeeping,
@@ -1521,6 +1560,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
     '',
     FOCUS[kind],
     ...(only ? ['', RESHAPE] : []),
+    ...(said.story.refactor && kind === 'general' ? ['', refactorLine(said.story.refactor)] : []),
     '',
     `## The story`,
     '',
@@ -1540,7 +1580,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
     `## The facts`,
     '',
     `- The commits: ${mine.map((c) => `${c.sha.slice(0, 12)} ${c.subject}`).join('; ')}. The tests commit is ${testsCommit.slice(0, 12)}.`,
-    `- Red: ${only ? 'none: the story changes the tests alone, its epic aside, so no test should fail' : red ? `${red.ok ? 'red' : 'not red'} at ${testsCommit.slice(0, 12)}: failed on an assertion ${red.failed.filter((f) => f.assertion).map((f) => f.test).join(', ') || 'none'}; already passing ${red.passed.length}` : 'not run'}.`,
+    `- Red: ${only ? 'none: the story changes the tests alone, its epic aside, so no test should fail' : said.story.refactor && !proven.tests ? 'none: a refactor with no tests commit' : red?.refactor ? `none: a refactor whose tests passed on the code as it was at ${testsCommit.slice(0, 12)} (${red.passed.length})` : red ? `${red.ok ? 'red' : 'not red'} at ${testsCommit.slice(0, 12)}: failed on an assertion ${red.failed.filter((f) => f.assertion).map((f) => f.test).join(', ') || 'none'}; already passing ${red.passed.length}` : 'not run'}.`,
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test paths changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(rerating ? [`- Re-rated by the general reviewer: size ${rerating.size}, because "${rerating.size_reason}"; risk ${rerating.risk}, because "${rerating.risk_reason}".`] : []),

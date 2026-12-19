@@ -13,7 +13,7 @@ Every commit goes through the gate on the staged tree, `pinax commit` commits ex
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
 ## Stories
 
@@ -34,7 +34,7 @@ It declares one refactor the staged rules need, from the architecture review of 
 
 The FixedClockCommit refusal (unless `pinax.fixedClockCommits=true`) for check --staged, at the verb, before the git adapter's own refusal (ST17) is reached; the glossary's test seam names the verbs the fixed clock refuses, and the harness gains a store that opts in to fixed-clock commits. Paths come from git's `-z` output (`diff --cached -z`) instead of a port of `_git_unquote` (D-003).
 
-Ports (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches), 3437–3454.
+Brain's behaviour (brain.py lines): 1161–1357, 2163–2267, 3109–3342 (staged branches), 3437–3454.
 
 Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), test_slow_day's test_the_horizon_and_milestone_rules_on_the_staged_tree (an added near-miss milestone an error, one already committed a warning), test_slow_gate_clock (refusal), test_slow_commit's VersionSkew (the note from the staged stamp, a newer store refused, the hook blocking a commit, a garbled or deleted stamp), test_fast_commit_msg's Skew, test_slow_config (staged config).
 
@@ -55,7 +55,7 @@ The Commits context's crate begins here, and the kernel's message enum, begun by
 
 The git adapter gets its first commit-recording verb here, and with it refuses every such verb (commit, commit-tree, merge, cherry-pick, revert, rebase, pull, am: brain.py's GIT_COMMIT_VERBS, 404–405) with FixedClockCommit while the root says the fixed clock is in force and the store has not opted in (`pinax.fixedClockCommits=true`), as brain refuses in `_run` (580–581), so no later verb can slip past. `pinax commit` refuses earlier, at the verb, so the adapter's refusal cannot be shown through the binary: pinax-git's own tests cover it, written with the code.
 
-Ports (brain.py lines): 12069–12416, 3598–3633 (--staged).
+Brain's behaviour (brain.py lines): 12069–12416, 3598–3633 (--staged).
 
 Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, test_slow_gate_clock (commit refusal), test_fast_clock (commit refusal), test_slow_commit's VersionSkew (commit refuses).
 
@@ -76,7 +76,7 @@ The flags are `check --commit-msg F` and `check --pre-push`; P1 reads the pushed
 
 The deep findings over history arrive with `pinax encrypt --deep`, the one verb that shows them (ST55).
 
-Ports (brain.py lines): 2725–3106.
+Brain's behaviour (brain.py lines): 2725–3106.
 
 Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_fast_gate (G7), gate cases of test_slow_encryption.
 
@@ -99,7 +99,7 @@ The harness gains a bare remote for the push, rebase and conflict cases.
 
 The remote's state (fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at) is read only by the briefing, so it arrives with `pinax health` (ST27), as methods of the Remote port this story opens.
 
-Ports (brain.py lines): 12417–12731.
+Brain's behaviour (brain.py lines): 12417–12731.
 
 Brain tests to cover: test_fast_hooks, test_slow_hooks.
 

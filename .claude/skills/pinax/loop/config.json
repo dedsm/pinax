@@ -49,7 +49,7 @@
     "file": "facts.md",
     "commands": ["crates/pinax-cli/src/cmd/{module}.rs", "crates/pinax-cli/src/cmd/{module}/mod.rs"],
     "reference": "~/Develop/personal/nixos-config/modules/home/agent-harness/skills/brain/brain.py",
-    "ports": "^Ports \\(brain\\.py lines\\):(.*)$",
+    "ports": "^Brain's behaviour \\(brain\\.py lines\\):(.*)$",
     "bound": 32768
   },
   "bounds": { "file": 32768, "total": 98304 },
@@ -65,9 +65,26 @@
     { "trigger": "the real-store guard or the store's selection", "level": "medium", "paths": ["crates/pinax-cli/src/root.rs", "crates/pinax-fs/src/store.rs"] },
     { "trigger": "the sandbox, the dev commands or CI", "level": "medium", "paths": ["scripts/**", "flake.nix", "flake.lock", "nix/**", ".github/**", ".envrc"] },
     { "trigger": "the architecture declaration or its check", "level": "medium", "reviewer": "architecture", "paths": ["docs/design/architecture/architecture.toml", "tools/archcheck/**", "**/clippy.toml", "docs/design/decisions/**"] },
-    { "trigger": "the loop's own scripts", "level": "medium", "paths": [".claude/**"] }
+    { "trigger": "the loop's own scripts", "level": "medium", "paths": "loopPaths" }
   ],
   "deletions": { "trigger": "deletions", "level": "medium" },
+  "loopPaths": [
+    ".claude/**",
+    ".mcp.json",
+    "scripts/dev",
+    "scripts/conformance",
+    "scripts/check.d/loop",
+    "scripts/d012-rename.mjs",
+    ".github/workflows/ci.yml",
+    ".github/actions/**",
+    ".github/tools.env",
+    "AGENTS.md",
+    "docs/design/epics/index.md",
+    "docs/design/epics/_template.md",
+    "docs/design/epics/ep16-build-loop.md",
+    "docs/design/decisions/**"
+  ],
+  "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/" },
   "domains": {
     "derived": [
       { "each": "crates/*", "name": "the {name} crate", "aliases": ["{name}"], "paths": ["crates/{name}/**"], "refs": ["{ident}::", "{name} = "] }

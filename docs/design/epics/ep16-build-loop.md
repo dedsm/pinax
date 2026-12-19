@@ -1523,7 +1523,7 @@ still lists them; the checkout fetches the range the step compares.
   what the gate refuses for a refactor, and when the loop's tests run, so the general reviewer reads that a change
   touching a loop path never skips them and that a refactor never passes with a black-box test it changed; nothing
   raises it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST76
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/story.rs .claude/skills/pinax/test && scripts/dev check`
