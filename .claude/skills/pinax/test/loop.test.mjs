@@ -2712,3 +2712,26 @@ test('a report predicts no triggers, and the tally counts trigger misses only in
   assert.ok(!named[DEV], `no miss where nothing was predicted: ${JSON.stringify(out.misses)}`)
   assert.deepEqual(named[LOOPS], { name: LOOPS, over: ['E203', 'E204'], under: [] })
 })
+
+test("a published part holding every command module gives only the epic's commands' modules, a hyphenated verb's by its Rust name", () => {
+  const cli = { ...READ_TABLE.contexts[2], published: [{ part: 'commands', what: 'commands and flags', paths: ['crates/pinax-cli/src/args.rs', 'crates/pinax-cli/src/cmd/**'] }] }
+  const w = world('read-commands', { declaration: { ...READ_TABLE, contexts: [READ_TABLE.contexts[0], READ_TABLE.contexts[1], cli, READ_TABLE.contexts[3]] } })
+  atBase(w, { ...READ_BASE, 'crates/pinax-cli/src/cmd/rotate_log.rs': 'pub fn rotate_log() {}\n', 'crates/pinax-cli/src/args.rs': 'pub struct Args;\n', 'crates/pinax-cli/src/main.rs': 'fn main() {}\n' })
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, contexts: ['Command line (composition root)'], commands: ['rotate-log'], read: [] } } })
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.out + brief.err)
+  const paths = JSON.parse(brief.out).read.map((r) => r.path)
+  assert.deepEqual(paths, ['crates/pinax-cli/src/cmd/rotate_log.rs', 'crates/pinax-cli/src/main.rs', 'crates/pinax-cli/src/args.rs'], 'the module of `pinax rotate-log`, then the crate root and the published args, never another command module')
+})
+
+test('a Read line may name a directory with its trailing slash, and naming the glossary gives it whole', () => {
+  const w = reading('read-dir-glossary', { read: [{ path: 'crates/pinax-pages/src/', why: 'the crate' }, { path: GLOSSARY, why: 'the whole language' }] })
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.out + brief.err)
+  const read = JSON.parse(brief.out).read
+  assert.ok(read.some((r) => r.path === 'crates/pinax-pages/src' && r.directory), JSON.stringify(read))
+  const glossary = read.find((r) => r.path === GLOSSARY)
+  assert.equal(glossary?.why, 'the whole language')
+  assert.equal(glossary.glossary, undefined, 'not the excerpt of its commands')
+  assert.match(builderFacts(w, brief), /^ +10\t`pinax links \[--strict\]` lints the links/m, 'the whole glossary, a paragraph no command of the epic names included')
+})

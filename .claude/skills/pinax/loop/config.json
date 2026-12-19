@@ -45,7 +45,7 @@
   "specs": { "doneWords": 250 },
   "facts": {
     "file": "facts.md",
-    "commands": ["crates/pinax-cli/src/cmd/{verb}.rs", "crates/pinax-cli/src/cmd/{verb}/mod.rs"],
+    "commands": ["crates/pinax-cli/src/cmd/{module}.rs", "crates/pinax-cli/src/cmd/{module}/mod.rs"],
     "reference": "~/Develop/personal/nixos-config/modules/home/agent-harness/skills/brain/brain.py",
     "ports": "^Ports \\(brain\\.py lines\\):(.*)$"
   },

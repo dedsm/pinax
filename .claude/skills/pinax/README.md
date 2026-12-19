@@ -74,7 +74,9 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `facts`: the builder's facts file the brief writes beside its record (`file`, `tmp/loop/<epic>/facts.md`): the epic's
   own section of its story, then the Read list the brief computes at `origin/main` (D-010), the same for the same epic
   on the same base, each entry with why and each file once, only one the base holds: for each command its Commands
-  line names, its module (`commands`, the forms of a verb's module path) and the glossary's text of it (the verb's
+  line names, its module (`commands`, the forms of a verb's module path: `{verb}` as written, `{module}` with its
+  hyphens as underscores; a file in such a place a published part holds is given only as the module of a command the
+  epic names) and the glossary's text of it (the verb's
   entry in the Command-line surface and the paragraphs naming it as `pinax <verb>`); the lines of the reference its
   `Ports (brain.py lines):` cite (`ports`, the pattern of that line; `reference`, where brain.py is, `~/` under the
   home: a brain.py not there is named and the brief goes on); the files its Read line names (a directory and a binary

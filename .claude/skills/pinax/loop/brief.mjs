@@ -442,6 +442,10 @@ const glossaryOf = (text, verbs) => {
   return { surface, entries, numbers, lines }
 }
 
+// A command's module path from one of the config's forms: `{verb}` as the verb is written, `{module}` as a Rust module
+// names it (a hyphen an underscore: `rotate-log`, `rotate_log`).
+const moduleOf = (form, verb) => form.replaceAll('{verb}', verb).replaceAll('{module}', verb.replaceAll('-', '_'))
+
 // The file declaring a port, as the base holds it: the first file of the defining context's crate that declares a
 // trait of its name; null when none does.
 const declaringPort = (root, at, name, crate) => {
@@ -463,8 +467,13 @@ const readListOf = (root, cfg, at, held, table, epic, declaredContexts, section)
     if (held.files.has(p) && !has(p)) out.push({ path: p, why, ...extra })
   }
   const verbs = epic.commands || []
+  // A file in a command's module's place is given only as the module of a command the epic names: a published part
+  // that holds every command module (`cmd/**`) gives no other, and a helper module (json.rs, mod.rs) is never a command.
+  const forms = cfg.facts?.commands || []
+  const commandModule = forms.map((f) => new RegExp(`^${escaped(f).replace(/\\\{(?:verb|module)\\\}/g, '[^/]+')}$`))
+  const ours = new Set(verbs.flatMap((v) => forms.map((f) => moduleOf(f, v))))
   for (const verb of verbs) {
-    for (const form of cfg.facts?.commands || []) add(form.replaceAll('{verb}', verb), `the module of \`pinax ${verb}\``)
+    for (const form of forms) add(moduleOf(form, verb), `the module of \`pinax ${verb}\``)
   }
   const glossary = table?.glossary
   if (verbs.length && glossary && held.files.has(glossary)) {
@@ -481,6 +490,13 @@ const readListOf = (root, cfg, at, held, table, epic, declaredContexts, section)
   }
   for (const r of epic.read || []) {
     const p = r.path.replace(/\/$/, '')
+    // A Read line naming the glossary asks for the whole of it, not the excerpt of its commands.
+    const excerpt = out.find((e) => e.path === p && e.glossary)
+    if (excerpt) {
+      delete excerpt.glossary
+      excerpt.why = r.why || 'its Read line names it'
+      continue
+    }
     if (has(p)) continue
     if (held.files.has(p)) out.push({ path: p, why: r.why || 'its Read line names it' })
     else if (held.dirs.has(p)) out.push({ path: p, why: r.why || 'its Read line names it', directory: true })
@@ -499,7 +515,9 @@ const readListOf = (root, cfg, at, held, table, epic, declaredContexts, section)
     }
     for (const row of c.published || []) {
       for (const glob of row.paths || []) {
-        for (const f of held.list.filter((x) => matches([glob], x))) add(f, `${c.name} publishes ${row.what} in it`)
+        for (const f of held.list.filter((x) => matches([glob], x) && (ours.has(x) || !commandModule.some((re) => re.test(x))))) {
+          add(f, `${c.name} publishes ${row.what} in it`)
+        }
       }
     }
   }
@@ -694,7 +712,10 @@ export const brief = async (args) => {
   // does not makes the epic not ready, so a stale entry is caught now and never trusted (D-010).
   const at = base(root, cfg, epic.id)
   const held = treeAt(root, at)
-  const stale = (epic.read || []).filter((r) => !held.files.has(r.path) && !held.dirs.has(r.path))
+  const stale = (epic.read || []).filter((r) => {
+    const p = r.path.replace(/\/$/, '')
+    return !held.files.has(p) && !held.dirs.has(p)
+  })
   if (stale.length) {
     return {
       status: 1,
