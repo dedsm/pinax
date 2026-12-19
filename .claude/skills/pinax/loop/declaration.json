@@ -448,7 +448,8 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-config/src/validate.rs",
-            "crates/pinax-config/src/value.rs"
+            "crates/pinax-config/src/value.rs",
+            "crates/pinax-config/src/toml_error.rs"
           ]
         }
       ]
