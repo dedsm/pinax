@@ -616,6 +616,20 @@
           "paths": [
             "crates/pinax-git/src/activity_cache.rs"
           ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-git/src/staged.rs"
+          ]
+        },
+        {
+          "part": "test-seam",
+          "what": "the test seam",
+          "paths": [
+            "crates/pinax-git/src/repo.rs"
+          ]
         }
       ]
     },

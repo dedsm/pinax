@@ -495,7 +495,11 @@ surface = ["repo", "universe", "snapshot", "staged", "diff", "index", "objects",
 implements = ["kernel::Revisions", "pages::PageUniverse", "encryption::RepoProbe", "gate::StagedTree",
               "gate::PushRange", "gate::History", "commits::Index", "commits::HooksDir", "commits::Remote",
               "activity::History", "activity::ActivityCache", "workspaces::DirProbe", "lifecycle::RepoSetup"]
-published = [{ part = "files", paths = ["crates/pinax-git/src/activity_cache.rs"] }]
+published = [
+  { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs"] },
+  { part = "output", paths = ["crates/pinax-git/src/staged.rs"] },
+  { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs"] },
+]
 reads = [{ context = "kernel", surface = ["store", "relpath", "message"] }, { context = "pages", surface = ["ports"] },
          { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
