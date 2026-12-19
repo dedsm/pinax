@@ -72,22 +72,22 @@ glossary pins and archcheck too lenient to keep it so. E54 amends the decision:
 
 ## Amended (E64)
 
-Builders rejected findings that asked them to name a published output file in its context's part, reading AGENTS.md
-rule 1 as if every edit of the declaration were a change to the map; so the declaration drifted, and the glossary gap,
-which sees only the files a part names, could not see the rest (`crates/pinax-pages/src/py.rs`, behind published
-messages, is in no part still: naming it is the epic's whose finding asks for it). David drew the line in accepting
-the second retro's P31:
+Builders rejected findings that asked them to name a published output file in its context's part, reading AGENTS.md rule
+1 as if every edit of the declaration were a change to the map; so the declaration drifted, and the glossary gap, which
+sees only the files a part names, could not see the rest (`crates/pinax-pages/src/py.rs`, behind the frontmatter's bytes
+and a finding's text, is in no part still: naming it is the epic's whose finding asks for it). David drew the line in
+accepting the second retro's P31:
 
-- **The map** is all the declaration says, the one exception below aside: the contexts, their paths, `owns`, `reads`
-  and `uses`; their `surface`, `kind`, `pattern` and `crate`, which archcheck enforces (A3's imports, A4 and A5's
-  adapters and their bans); and their `ports`, `implements` and `switch`, which archcheck keeps for their readers and
-  which declare the hexagon's ports and switches to them. Changing it still takes a decision record, in the same
-  change, and a second reviewer (AGENTS.md rule 1).
+- **The map** is all the declaration says, the one exception below aside: the contexts, their paths, `owns`, `reads` and
+  `uses`; their `surface`, `kind`, `pattern` and `crate`, which archcheck enforces (A3's imports, A4 and A5's adapters
+  and their bans); and their `ports`, `implements` and `switch`, which archcheck keeps for their readers and which
+  declare the hexagon's ports and switches to them. Changing it still takes a decision record, in the same change, and a
+  second reviewer (AGENTS.md rule 1).
 - **Naming a file in a context's published part is rule 7's bookkeeping**, not a change to the map: the file is the
-  context's already, and the part only says which of its files hold the published language. A row the context adds
-  for a part the glossary already lists, to name such a file, is the same bookkeeping (py.rs takes a `messages` row
-  in the pages context). It is fixed in the epic whose finding asks for it, beside the glossary, with no decision
-  record.
+  context's already, and the part only says which of its files hold the published language. A row the context adds for a
+  part the glossary already lists, to name such a file, is the same bookkeeping (py.rs needs none: it joins the pages
+  context's `files` and `output` rows, beside `frontmatter.rs` and `field_findings.rs`). It is fixed in the epic whose
+  finding asks for it, beside the glossary, with no decision record.
 - So that such a finding is asked for, the general reviewer's brief lists each file the change leaves in a context with
   published parts that no part of it names (the loop's table, `declaration.json`), and the reviewer judges whether it
   holds published language.
