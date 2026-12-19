@@ -242,7 +242,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         .with_remote_env(remote_env(env));
     let dstask = Dstask::new(
         Tool::find("dstask", DSTASK_VAR, env.dstask_var.as_deref(), BAKED_DSTASK),
-        env.dstask_repo.clone().unwrap_or_else(|| env.home.clone().unwrap_or_default().join(DSTASK_REPO)),
+        env.dstask_repo.clone().or_else(|| env.home.as_ref().map(|home| home.join(DSTASK_REPO))),
     );
     let cx = Context {
         clock,

@@ -17,20 +17,27 @@ use serde_json::Value;
 #[derive(Clone, Debug)]
 pub struct Dstask {
     tool: Tool,
-    repo: PathBuf,
+    repo: Option<PathBuf>,
 }
 
 impl Dstask {
-    /// The dstask `tool` names, whose repository is `repo` (DSTASK_GIT_REPO, else `~/.dstask`).
-    pub fn new(tool: Tool, repo: PathBuf) -> Dstask {
+    /// The dstask `tool` names, whose repository is `repo` (DSTASK_GIT_REPO, else `~/.dstask`; none with neither a
+    /// variable nor a home directory).
+    pub fn new(tool: Tool, repo: Option<PathBuf>) -> Dstask {
         Dstask { tool, repo }
     }
 }
 
 impl Tasks for Dstask {
     fn show_open(&self, timeout_seconds: u64) -> Answer {
-        if self.tool.source() != Source::Variable && !self.repo.is_dir() {
-            return Answer::Absent(format!("no dstask repository at {}", self.repo.display()));
+        if self.tool.source() != Source::Variable {
+            match &self.repo {
+                None => return Answer::Absent("no dstask repository: no home directory".into()),
+                Some(repo) if !repo.is_dir() => {
+                    return Answer::Absent(format!("no dstask repository at {}", repo.display()));
+                }
+                Some(_) => {}
+            }
         }
         let outcome = Command::new(self.tool.program())
             .args(["show-open", "--"])
@@ -110,8 +117,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let tool = Tool::find("dstask", "PINAX_DSTASK", None, None);
         let missing = dir.path().join("none");
-        let answer = Dstask::new(tool, missing.clone()).show_open(1);
+        let answer = Dstask::new(tool, Some(missing.clone())).show_open(1);
         assert_eq!(answer, Answer::Absent(format!("no dstask repository at {}", missing.display())));
+        let tool = Tool::find("dstask", "PINAX_DSTASK", None, None);
+        assert_eq!(
+            Dstask::new(tool, None).show_open(1),
+            Answer::Absent("no dstask repository: no home directory".into())
+        );
     }
 
     #[test]
@@ -119,7 +131,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let program = dir.path().join("dstask");
         let tool = Tool::find("dstask", "PINAX_DSTASK", Some(OsStr::new(program.as_os_str())), None);
-        let Answer::Absent(why) = Dstask::new(tool, dir.path().into()).show_open(1) else { panic!("absent") };
+        let Answer::Absent(why) = Dstask::new(tool, Some(dir.path().into())).show_open(1) else { panic!("absent") };
         assert!(why.ends_with("not found"), "{why}");
     }
 }
