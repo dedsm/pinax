@@ -181,6 +181,9 @@ fn a_read_the_encryption_rules_need_that_fails_is_an_error_never_a_pass() {
 
 // ------------------------------------------------------------------ G4
 
+/// A case of G4: why, the change staged, the errors the gate gives.
+type Case<'a> = (&'a str, &'a dyn Fn(), Vec<String>);
+
 #[test]
 fn the_fixed_files_hold_today_s_bytes_and_git_crypt_s_directory_its_own() {
     let s = store();
@@ -191,7 +194,7 @@ fn the_fixed_files_hold_today_s_bytes_and_git_crypt_s_directory_its_own() {
     s.commit_past_hooks("store: 2 files");
     let holds_only = "holds only git-crypt's .gitattributes and keys/default/0/<fingerprint>.gpg — remove it (git rm \
                       --cached)";
-    let cases: [(&str, &dyn Fn(), Vec<String>); 8] = [
+    let cases: [Case<'_>; 8] = [
         (
             "a changed line in .gitattributes",
             &|| {
