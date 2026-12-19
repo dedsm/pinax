@@ -41,24 +41,22 @@ and no published parts, so the loop's own epics and the tools' would get nothing
 David's decision of 2026-12-19. He accepted this record on 2026-12-19, when he decided that epics stop listing the
 files they will change.
 
-- **An epic declares design-level facts only.** The Files field goes. Each open epic carries
-  `- **Contexts**: <name>; <name>…`: the runtime contexts of the declaration it works in (each with a crate), by their
-  declared names, separated by semicolons (a name may hold a comma). Acceptance tests and Documentation are every
-  epic's and are not named; Build and verification is named when the epic changes the loop, the story reader,
-  archcheck, the dev commands, Nix or CI, never for a dependency alone. The commands the epic adds or extends are
-  named in its text: a command is a code span whose first word is `pinax` followed by a verb the glossary's
-  Command-line surface lists (its `· verb` entries included). Anything a Files entry said
-  beyond its path that the spec needs (a harness helper, a fixture, a library, a crate's own tests, a Nix input) is
-  said in the epic's prose. Done epics keep their Files as history.
+- **An epic declares design-level facts only.** The Files field goes. Each open epic carries `- **Contexts**: <name>;
+  <name>…`: the runtime contexts of the declaration it works in (each with a crate), by their declared names, separated
+  by semicolons (a name may hold a comma). Acceptance tests and Documentation are every epic's and are not named; Build
+  and verification is named when the epic changes the loop, the story reader, archcheck, the dev commands, Nix or CI,
+  never for a dependency alone. The commands the epic adds or extends come from its optional `- **Commands**: `pinax
+  <verb>`, …` line, never from its prose. Anything a Files entry said beyond its path that the spec needs (a harness
+  helper, a fixture, a library, a crate's own tests, a Nix input) is said in the epic's prose. Done epics keep their
+  Files as history.
 - **The brief computes a Read list when the build starts.** From `origin/main`, deterministically: for each declared
   context, its crate root, the file declaring each port the declaration gives it (wherever the port's `defined_in`
-  places it) and the files of its published parts; for each command the epic's text names, the verb's module under
+  places it) and the files of its published parts; for each command on the epic's Commands line, the verb's module under
   `crates/pinax-cli/src/cmd/` when it has one (a helper module such as `json.rs` is never a command) and its glossary
-  text: the verb's entry in the Command-line surface and the paragraphs naming it; the brain.py lines its
-  `Ports (brain.py lines):` cite. Each is given only if it
-  exists at `origin/main`, bounded as E62 bounds the facts file, and E62's facts file prints this list in place of the
-  Files' text. The list says what to read, never what to change, and it is never stale, since it is computed from the
-  tree it describes.
+  text: the verb's entry in the Command-line surface and the paragraphs naming it; the brain.py lines its `Ports
+  (brain.py lines):` cite. Each is given only if it exists at `origin/main`, bounded as E62 bounds the facts file, and
+  E62's facts file prints this list in place of the Files' text. The list says what to read, never what to change, and
+  it is never stale, since it is computed from the tree it describes.
 - **An epic may name files worth reading.** An optional `- **Read**: `path` — why; `path` — why…` line names existing
   files worth reading as context, each with its reason: the loop scripts a loop epic extends, a module a command
   shares. It says what to read, never what to change: nothing holds the build to change a file it names or to leave

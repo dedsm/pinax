@@ -162,19 +162,20 @@ its build starts.
 - **AC40** `check`: (E64) The loop's risk table counts a decision record (`docs/design/decisions/**`) in its
   architecture row, so a change that writes or amends one calls the architecture reviewer at its first review.
 - **AC41** `check`: (E65) The story reader returns each epic's `contexts`, the names its `Contexts:` line gives, in
-  place of `files`, and `read`, each path its optional `Read:` line names with its reason. An open epic with no
-  Contexts, with a name the declaration does not hold (named, beside the names it holds), or with a Files list is a
-  problem of its story; a done epic's Files are history, neither read nor required.
+  place of `files`, `commands`, the verbs its optional `Commands:` line names, and `read`, each path its optional
+  `Read:` line names with its reason. An open epic with no Contexts, with a name the declaration does not hold (named,
+  beside the names it holds), or with a Files list is a problem of its story; a done epic's Files are history, neither
+  read nor required.
 - **AC42** `check`: (E65) The brief computes the builder's Read list from `origin/main` when it runs: for each command
-  the epic's section names (a code span whose first word is `pinax` followed by a verb the glossary's Command-line
-  surface lists, its `· verb` entries included), the verb's module under `crates/pinax-cli/src/cmd/` when it has one,
-  the verb's entry in the Command-line surface and the glossary's paragraphs naming it; the brain.py lines its
-  `Ports (brain.py lines):` cite; the files its Read line names; then, for each declared context in the declaration's
-  order, its crate root, the file declaring each port the declaration gives the context, wherever the port's
-  `defined_in` places it, and the files its published parts name. A helper module under `cmd/` (`json.rs` and the like)
-  is never a command. Each file is given once, only if it exists at `origin/main`, bounded as AC30 bounds the brief's
-  files, and the facts file prints the list where it printed the Files' text; the same epic on the same `origin/main`
-  gives the same list.
+  on the epic's Commands line (each a verb the glossary's Command-line surface lists, its `· verb` entries included, or
+  one the epic adds; prose never counts), the verb's module under `crates/pinax-cli/src/cmd/` when it has one, the
+  verb's entry in the Command-line surface and the glossary's paragraphs naming it; the brain.py lines its `Ports
+  (brain.py lines):` cite; the files its Read line names; then, for each declared context in the declaration's order,
+  its crate root, the file declaring each port the declaration gives the context, wherever the port's `defined_in`
+  places it, and the files its published parts name. A helper module under `cmd/` (`json.rs` and the like) is never a
+  command. Each file is given once, only if it exists at `origin/main`, bounded as AC30 bounds the brief's files, and
+  the facts file prints the list where it printed the Files' text; the same epic on the same `origin/main` gives the
+  same list.
 - **AC43** `check`: (E65) archcheck's derived table gives each context's crate and the names of its ports, and
   `scripts/dev check` fails when the table is stale against the declaration.
 - **AC44** `check`: (E65) The brief reports the declared contexts beside the size and predicts no risk from paths: it
@@ -542,9 +543,6 @@ and a revert of one part would leave the others counting builds the first one ke
 - The judge's thresholds for critical and high findings, red CI runs and later defects go from 0.2 to 0; findings keep
   theirs of 1.
 - `report --status landed` refuses a run whose CI on its pushed head has not passed, naming the step it is at.
-- The feat skill says a report is landed only once CI passed, the retro skill that builds run off their model are kept
-  apart and the trial counted by the effort run, and the loop's README the models by request, the builds kept apart and
-  the thresholds.
 
 - **Size**: M: it changes what health, the baselines, the trial and the judge count, and when a run may be called landed; four behaviours of the loop's numbers, bundled since each corrects what the tally reads from the same reports.
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger), the judge's guarantee and the
@@ -554,10 +552,6 @@ and a revert of one part would leave the others counting builds the first one ke
 - **Depends on**: E58
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
-- **Contexts**: Build and verification
-- **Read**: `.claude/skills/pinax/loop/report.mjs` — how a report reads a transcript and records the brief's model and
-  effort; `.claude/skills/pinax/loop/tally.mjs` — health, the size baselines, the effort trial and the judge's
-  verdicts; `.claude/skills/pinax/loop/brief.mjs` — how the brief puts an epic in the effort trial
 - **Files**:
     - `.claude/skills/pinax/loop/report.mjs` — each role's models and efforts by request, beside the brief's; landed
       refused before CI passed
@@ -598,8 +592,6 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
 - The general reviewer's brief lists each changed file of a context with published parts that no part of it names.
 - The risk table's architecture row takes decision records (`docs/design/decisions/**`), so a change that writes or
   amends one is read by the architecture reviewer at its first review too, not only after a fix.
-- The feat and review skills say when the architecture reviewer and the reviewer of the fixes are called after a fix,
-  and the loop's README the reviews after the fixes and the flat re-rating.
 
 - **Size**: M: three holes in the review guarantee (when a review is due, what records, what the reviewer is shown) and the line between the map and the published language in AGENTS.md rule 1 and D-005; bundled because they share the review's state and the general reviewer's brief.
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger) where the review guarantee is
@@ -611,10 +603,6 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
 - **Depends on**: E57, E59
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
-- **Contexts**: Build and verification
-- **Read**: `.claude/skills/pinax/loop/brief.mjs` — when the architecture reviewer and the reviewer of the fixes are
-  due, and the general reviewer's brief; `.claude/skills/pinax/loop/review.mjs` — how `review record` reads a findings
-  block and the re-rating; `.claude/skills/pinax/loop/config.json` — the risk table and the rows that call a reviewer
 - **Files**:
     - `.claude/skills/pinax/loop/brief.mjs` — the architecture reviewer again on the fixes; the reviewer of the fixes
       never stood in for, called by a severe fix in any record; the flat re-rating asked for; the unnamed published
@@ -658,16 +646,15 @@ commit of their own, which the gate lists for the reviewer (AGENTS.md, "Never").
 
 - The story format: an open epic carries `- **Contexts**: <name>; <name>…`, the declaration's names of the runtime
   contexts it works in (Build and verification when it changes the loop, the story reader, archcheck, the dev commands,
-  Nix or CI), separated by semicolons since a name may hold a comma, and no Files. It may carry
-  `- **Read**: `path` — why; …`, existing files worth reading as context, each with its reason, never a list of files
-  to change. A done epic's Files stay as history.
-- The story reader returns `contexts` in place of `files`, and `read`, each path with its reason, taking the context
-  names from the loop's table of the declaration; an open epic with no Contexts, a name the declaration does not hold,
-  or a Files list is a problem of its story.
+  Nix or CI), separated by semicolons since a name may hold a comma, and no Files. It may carry `- **Commands**: `pinax
+  <verb>`, …`, the commands it adds or extends, and `- **Read**: `path` — why; …`, existing files worth reading as
+  context, each with its reason, never a list of files to change. A done epic's Files stay as history.
+- The story reader returns `contexts` in place of `files`, `commands`, and `read`, each path with its reason, taking the
+  context names from the loop's table of the declaration; an open epic with no Contexts, a name the declaration does not
+  hold, or a Files list is a problem of its story.
 - archcheck's derived table also gives each context's crate and the names of its ports: those its `ports` key lists
   and those a `[[port]]` entry's `defined_in` gives it, so the Kernel's ports count.
-- The brief computes the Read list at `origin/main`: for each command the epic's section names (a code span whose
-  first word is `pinax` followed by a verb the glossary's Command-line surface lists, its `· verb` entries included),
+- The brief computes the Read list at `origin/main`: for each command on the epic's Commands line (prose never counts),
   the verb's module under `crates/pinax-cli/src/cmd/` when it has one, the verb's entry in the Command-line surface and
   the glossary's paragraphs naming it; the brain.py lines its Ports cite; the files its Read line names; then for each
   declared context, in the declaration's order, its crate root, the file declaring each port the declaration gives the

@@ -19,8 +19,9 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax new KIND SLUG` with --title --status --attention --summary --next --due --horizon --parent --tags --person --org --event --digest-of. Slug whitelist, event date prefix from the clock, store-unique stems, body skeletons, typed WriteSet with plan output, ShapeCreator hook (shape flags arrive in E31/E33/E34).
 
-The Slug newtype arrives here, with the first command that takes a new slug. The parser takes `new KIND [SLUG]`, the
-slug optional, with the flags above.
+The Slug newtype arrives here, with the first command that takes a new slug. Until E31, an omitted slug is refused as
+an invalid slug (InvalidSlug), as brain refuses it (brain.py 4261–4262); only the shapes that give a page a neutral id
+(E31, E33, E34) take none.
 
 Ports (brain.py lines): 3905–4467 (minus shape branches).
 
@@ -33,6 +34,7 @@ Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), t
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/new.rs && scripts/dev check`
 - **Contexts**: Pages; Command line (composition root)
+- **Commands**: `pinax new`
 - **Files**:
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/slug.rs`
@@ -49,7 +51,7 @@ Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), t
 
 ### E13: Pages III: set, unset, done, tag
 
-`pinax set`, `pinax unset`, `pinax done` and `pinax tag`: coercion by the registry (settable, bounds, enums, `today`), started/finished stamping, refusal of invalid writes with the "pre-date" message, refusal when removing a tag would break with/subject refs elsewhere, `tag +a -b`.
+`pinax set`, `unset`, `done` and `tag`: coercion by the registry (settable, bounds, enums, `today`), started/finished stamping, refusal of invalid writes with the "pre-date" message, refusal when removing a tag would break with/subject refs elsewhere, `tag +a -b`.
 
 Ports (brain.py lines): 4468–4737.
 
@@ -62,6 +64,7 @@ Brain tests to cover: test_fast_fields (set/unset/tag), test_fast_plan (set/unse
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/set.rs && scripts/dev test tests/tests/tag.rs && scripts/dev check`
 - **Contexts**: Pages; Command line (composition root)
+- **Commands**: `pinax set`, `pinax unset`, `pinax done`, `pinax tag`
 - **Files**:
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/set.rs`

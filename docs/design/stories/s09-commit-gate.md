@@ -45,6 +45,7 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check_staged.rs && scripts/dev check`
 - **Contexts**: Pages; Links; Gate; Store lifecycle (manual and versions); git adapter; Command line (composition root)
+- **Commands**: `pinax check`
 - **Files**:
     - `Cargo.lock`
     - `docs/design/architecture/glossary.md` — the test seam names the verbs the fixed clock refuses
@@ -79,7 +80,7 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
 
 ### E17: Commits I: write-set, staging, message language, commit, reindex --staged
 
-`pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Refuses on version skew with E16's verdict, as brain does (brain.py 12316). Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `pinax reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
+`pinax commit -m MSG [--log E] [paths] [--paths-from-stdin]`. Stages only own paths and refuses foreign staged paths. Refuses on version skew with E16's verdict, as brain does (brain.py 12316). Stage text via hash-object --path (plaintext refused for encrypted paths). --log is applied to both the staged and the working log. NothingToCommit check (`diff --cached --quiet --no-textconv`). Staged reindex of generated files. `reindex --staged`. Kernel message enum (pinax and brain forms; mechanical trailer). FixedClockCommit refusal.
 
 The Commits context's crate begins here, and the kernel's message enum, begun by E56 with the rotate-log subject, is completed. The harness's opted-in store (E16) gains staged foreign paths.
 
@@ -96,6 +97,7 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/commit.rs && scripts/dev test tests/tests/commit_messages.rs && scripts/dev check`
 - **Contexts**: Kernel; Commits; git adapter; Command line (composition root)
+- **Commands**: `pinax commit`, `pinax reindex`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-kernel/src/lib.rs`
@@ -125,7 +127,7 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
 
 G2–G7 in check --staged. G6 via --commit-msg. P1 via --pre-push. Gate mark `pinax-gate:`. Released fixed blob ids, brain's included.
 
-The flags are `pinax check --commit-msg F` and `pinax check --pre-push`; P1 reads the pushed range through the Gate's PushRange port, which the root wires to the git adapter.
+The flags are `check --commit-msg F` and `check --pre-push`; P1 reads the pushed range through the Gate's PushRange port, which the root wires to the git adapter.
 
 The deep findings over history arrive with `pinax encrypt --deep`, the one verb that shows them (E55).
 
@@ -140,6 +142,7 @@ Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_f
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encryption_rules.rs && scripts/dev test tests/tests/push_rules.rs && scripts/dev check`
 - **Contexts**: Gate; git adapter; Command line (composition root)
+- **Commands**: `pinax check`
 - **Files**:
     - `crates/pinax-gate/src/lib.rs`
     - `crates/pinax-gate/src/ports.rs` — PushRange
@@ -176,6 +179,7 @@ Brain tests to cover: test_fast_hooks, test_slow_hooks.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/hooks.rs && scripts/dev test tests/tests/hook_post_commit.rs && scripts/dev check`
 - **Contexts**: Commits; git adapter; Command line (composition root)
+- **Commands**: `pinax hooks`, `pinax hook`, `pinax encrypt`
 - **Files**:
     - `crates/pinax-commits/src/lib.rs`
     - `crates/pinax-commits/src/ports.rs`

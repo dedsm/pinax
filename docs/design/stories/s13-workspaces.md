@@ -36,6 +36,7 @@ Brain tests to cover: track cases of test_slow_encryption (on a locked store), t
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/workspaces.rs && scripts/dev test tests/tests/where.rs && scripts/dev check`
 - **Contexts**: Workspaces; git adapter; Command line (composition root)
+- **Commands**: `pinax where`, `pinax track`, `pinax ignore`, `pinax snooze`, `pinax check`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-workspaces/Cargo.toml`

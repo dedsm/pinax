@@ -53,12 +53,15 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
     declared names, separated by semicolons (a name may hold a comma), in the declaration's order:
     `- **Contexts**: Pages; Command line (composition root)`. Acceptance tests and Documentation are every epic's and
     are not named; Build and verification is named when the epic changes the loop, the story reader, archcheck, the
-    dev commands, Nix or CI, never for a dependency alone. The commands the epic adds or extends are named in its text,
-    each a code span whose first word is `pinax` followed by a verb the glossary's Command-line surface lists. Whatever
+    dev commands, Nix or CI, never for a dependency alone. Whatever
     the build needs that a path alone would hint at (a harness helper, a fixture, a new crate, a library, a crate's own
     tests, a Nix input) the epic's prose says. From E65 on, the brief computes what the builder reads first from the
-    Contexts, the commands and the cited brain.py lines, at `origin/main`, and the Files field goes (D-010); until
+    Contexts, the Commands and the cited brain.py lines, at `origin/main`, and the Files field goes (D-010); until
     then every open epic carries both, and the brief reads the Files.
+  - **Commands** (optional): the commands the epic adds or extends, `` `pinax <verb>`, `pinax <verb>` ``, each a verb
+    the glossary's Command-line surface lists or one the epic adds; left out when the epic touches no command. A
+    command a criterion or the prose only mentions (another epic's, or one the epic runs) is not on it. From E65 on,
+    the brief takes the commands it gives the builder to read from this line alone, never from the prose (D-010).
   - **Read** (optional): existing files worth reading as context, each with its reason,
     `` `path` — why; `path` — why ``, where the computed list gives too little (the loop's and the tools' epics, whose
     context has no crate, ports or published parts) or a file outside the epic's contexts explains it (a module a

@@ -31,6 +31,7 @@ Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/sync.rs && scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); git adapter; Command line (composition root)
+- **Commands**: `pinax sync`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-lifecycle/Cargo.toml` — pinax-capture, pinax-links
@@ -76,6 +77,7 @@ Also: fixtures: tests/fixtures/stores/brain-v22/**
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/adopt.rs && scripts/dev check`
 - **Contexts**: Kernel; Store lifecycle (manual and versions); Workspaces; Command line (composition root)
+- **Commands**: `pinax sync`
 - **Files**:
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/adopt.rs`
@@ -104,7 +106,7 @@ what brain.nix plus agent-harness/default.nix do:
 - No herdr mod.
 - `scripts/dev check --nix` runs `nix flake check` (module eval test + hook-script tests + package checks).
 
-package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths E40, E22, E23 and E25 read. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks. The flake gains a home-manager input for the module's eval test. The Claude Code skill lives under `skills/pinax/`, not under docs/.
+package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths E40, E22, E23 and E25 read. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks. The flake gains a home-manager input for the module's eval test.
 
 It stays whole though its notifier and its agents' hooks could be used apart: nixos-config switches from brain's module to this one in a single step (the story's outcome), so no part ships to anyone before the whole, and every part is proven by the one `nix flake check`.
 

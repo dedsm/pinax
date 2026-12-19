@@ -18,7 +18,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ### E19: Activity I: the activity clock, activity [--json], q --stale
 
-last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `pinax q --stale N`. (Renames: E20.)
+last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: E20.)
 
 History comes from git's `-z` output (`log --raw -z`) instead of a port of `_git_unquote` (D-003).
 
@@ -35,6 +35,7 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity.rs && scripts/dev check`
 - **Contexts**: Activity; git adapter; Command line (composition root)
+- **Commands**: `pinax activity`, `pinax q`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-activity/Cargo.toml`
@@ -74,6 +75,7 @@ Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_act
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity_renames.rs && scripts/dev test tests/tests/activity_cache.rs && scripts/dev check`
 - **Contexts**: Kernel; Activity; git adapter; clock adapter; Command line (composition root)
+- **Commands**: `pinax activity`
 - **Files**:
     - `crates/pinax-activity/src/lib.rs`
     - `crates/pinax-activity/src/renames.rs`
@@ -107,6 +109,7 @@ Brain tests to cover: config --page cases of test_fast_config.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/config_page.rs && scripts/dev check`
 - **Contexts**: Links; Command line (composition root)
+- **Commands**: `pinax config`
 - **Files**:
     - `crates/pinax-links/src/lib.rs`
     - `crates/pinax-links/src/inherit.rs`

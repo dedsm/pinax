@@ -29,6 +29,7 @@ Brain tests to cover: test_fast_fields (mv), test_fast_plan (mv), mv cases of te
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/mv.rs && scripts/dev check`
 - **Contexts**: Pages; Links; Command line (composition root)
+- **Commands**: `pinax mv`
 - **Files**:
     - `crates/pinax-links/src/lib.rs`
     - `crates/pinax-links/src/rewrite.rs`

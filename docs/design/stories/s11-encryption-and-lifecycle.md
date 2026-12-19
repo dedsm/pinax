@@ -34,6 +34,7 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/unlock.rs && scripts/dev test tests/tests/auto_unlock.rs && scripts/dev check`
 - **Contexts**: Encryption; git adapter; git-crypt adapter; Command line (composition root)
+- **Commands**: `pinax encrypt`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-gitcrypt/Cargo.toml`
@@ -55,7 +56,7 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
 
 ### E23: Encryption III: --lock, --repoint, gpg adapter, --verify-key
 
-Three outcomes, bundled as modes of the `pinax encrypt` command over the encryption state: `--lock`, `--repoint` and `--verify-key` (with the gpg adapter). The reviewers judge each, and a revert takes them whole. `--deep` is E55: it changes the gate's logic and ships alone.
+Three outcomes, bundled as modes of the `encrypt` command over the encryption state: `--lock`, `--repoint` and `--verify-key` (with the gpg adapter). The reviewers judge each, and a revert takes them whole. `--deep` is E55: it changes the gate's logic and ships alone.
 
 --lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), gpg colon listings parsed in one place, recipient resolution, --verify-key. gpg is found here, by PINAX_GPG > baked path > PATH; PINAX_GPG is new in pinax (brain runs the gpg on PATH) and joins the glossary's tool row.
 
@@ -72,6 +73,7 @@ Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryptio
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt.rs && scripts/dev test tests/tests/verify_key.rs && scripts/dev check`
 - **Contexts**: Encryption; git-crypt adapter; gpg adapter; Command line (composition root)
+- **Commands**: `pinax encrypt`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-gpg/Cargo.toml`
@@ -105,6 +107,7 @@ Brain tests to cover: test_slow_encryption (deep).
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt_deep.rs && scripts/dev check`
 - **Contexts**: Gate; git adapter; Command line (composition root)
+- **Commands**: `pinax encrypt`
 - **Files**:
     - `crates/pinax-gate/src/lib.rs`
     - `crates/pinax-gate/src/ports.rs` — reading history
@@ -135,6 +138,7 @@ Also: docs: crates/pinax-lifecycle/templates/**
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/init.rs && scripts/dev test tests/tests/manual.rs && scripts/dev check`
 - **Contexts**: Kernel; Encryption; Configuration; Store lifecycle (manual and versions); git adapter; git-crypt adapter; Command line (composition root)
+- **Commands**: `pinax init`
 - **Files**:
     - `Cargo.lock`
     - `Cargo.toml` — include_dir
@@ -175,6 +179,7 @@ Brain tests to cover: clone cases of test_slow_encryption and test_slow_hooks, t
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/clone.rs && scripts/dev test tests/tests/procedures.rs && scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); git adapter; Command line (composition root)
+- **Commands**: `pinax clone`
 - **Files**:
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/clone.rs`

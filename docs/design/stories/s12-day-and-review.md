@@ -41,6 +41,7 @@ Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of te
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/dstask.rs && scripts/dev check`
 - **Contexts**: Capture; Promises; dstask adapter; Command line (composition root)
+- **Commands**: `pinax mv`, `pinax capture`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-promises/Cargo.toml`
@@ -80,6 +81,7 @@ Brain tests to cover: test_fast_day (sections, pick, limits, the text), test_fas
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_state.rs && scripts/dev test tests/tests/day.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); Views; Command line (composition root)
+- **Commands**: `pinax day`
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-attention/Cargo.toml`
@@ -123,6 +125,7 @@ Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_tasks.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); Promises; Command line (composition root)
+- **Commands**: `pinax day`
 - **Files**:
     - `crates/pinax-promises/src/lib.rs`
     - `crates/pinax-promises/src/task.rs` — task dates in their own offset
@@ -154,6 +157,7 @@ Also: fixtures: tests/fixtures/golden/{day,day-minimal,day-plain,health}.json
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day.rs && scripts/dev test tests/tests/health.rs && scripts/dev check`
 - **Contexts**: Commits; Attention (day, health, review); Views; git adapter; Command line (composition root)
+- **Commands**: `pinax health`, `pinax day`
 - **Files**:
     - `crates/pinax-attention/src/lib.rs`
     - `crates/pinax-attention/src/hygiene.rs`
@@ -188,6 +192,7 @@ Brain tests to cover: review cases of test_fast_day, test_fast_activity, test_fa
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/review.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); Views; Command line (composition root)
+- **Commands**: `pinax review`
 - **Files**:
     - `crates/pinax-attention/src/lib.rs`
     - `crates/pinax-attention/src/review.rs`
@@ -216,6 +221,7 @@ Brain tests to cover: test_fast_notify.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/notify.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); File system adapter; Command line (composition root)
+- **Commands**: `pinax notify`
 - **Files**:
     - `Cargo.lock`
     - `Cargo.toml` — sha2

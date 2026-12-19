@@ -29,7 +29,9 @@ pinax deliberately does differently, with why.>
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/<name>.rs` passes
 - **Contexts**: <the declaration's names of the contexts it works in, separated by semicolons> (index.md, D-010)
-- **Read**: `<an existing file>` — <why it is worth reading> (optional; never a file to change)
+- **Commands**: `pinax <verb>`, … (optional: the commands it adds or extends)
+- **Read**: `<an existing file>` — <why it is worth reading> (optional: a file worth reading, which holds the build
+  neither to change it nor to leave it alone)
 - **Files**:
     - `crates/<crate>/src/<file>.rs` — <what changes>
     - `tests/tests/<name>.rs` — <what it specifies>
