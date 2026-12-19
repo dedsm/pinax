@@ -76,7 +76,7 @@ Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and 
 
 - **Size**: M
 - **Risk**: low: new sections in the day's read-only briefing, from a dstask read ST25 already made.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST45, ST25
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_tasks.rs && scripts/dev check`

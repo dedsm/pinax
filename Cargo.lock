@@ -995,7 +995,9 @@ version = "0.1.0"
 dependencies = [
  "pinax-config",
  "pinax-kernel",
+ "pinax-links",
  "pinax-pages",
+ "regex",
 ]
 
 [[package]]

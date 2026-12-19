@@ -10,6 +10,8 @@ use pinax_attention::briefing::{
 };
 use pinax_attention::item::{Flag, Item, ItemType, ThresholdSource};
 use pinax_attention::token::{Class, Token};
+use pinax_kernel::relpath::RelPath;
+use pinax_pages::page::stem;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
@@ -44,8 +46,7 @@ impl<T: Copy + Into<&'static str> + VariantArray + 'static> JsonSchema for Named
     }
 }
 
-/// What can never be built yet: an item's task and its context, which ST52 gives a task item, and an action, which
-/// Pinax never lists (`actions` is always []). Its schema is an object's, as brain's says of a task.
+/// What can never be built: an action, which Pinax never lists (`actions` is always []). Its schema is an object's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Never {}
 
@@ -310,13 +311,45 @@ pub struct ItemJson {
     pub quiet_threshold: Option<i64>,
     pub threshold_source: Option<Named<ThresholdSource>>,
     pub next_milestone: Option<NextMilestoneJson>,
-    pub task: Option<Never>,
+    pub task: Option<TaskJson>,
     pub sensitive: bool,
     pub flags: Vec<Named<Flag>>,
     pub stem: Option<String>,
     pub series: Option<PageRef>,
     pub actions: Vec<Never>,
-    pub context: Option<Never>,
+    pub context: Option<ContextJson>,
+}
+
+/// A task item's own parts, as dstask has them: its uuid, its id as dstask printed it (a number, else its text, else
+/// null), its tags, its project and its priority.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct TaskJson {
+    pub uuid: String,
+    pub id: serde_json::Value,
+    pub tags: Vec<String>,
+    pub project: String,
+    pub priority: String,
+}
+
+/// A page that mentions a task: the page, its own date, and the words of the first line that mentions it.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct MentionJson {
+    pub page: PageRef,
+    pub date: Option<String>,
+    pub line: Option<String>,
+}
+
+/// A task item's context from the store: its project's page, the pages that mention it, its creation date.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct ContextJson {
+    pub project: Option<PageRef>,
+    pub sources: Vec<MentionJson>,
+    pub created: Option<String>,
+}
+
+/// A page as the contracts name it, from its path and title; no page is sensitive until Meetings marks them (E31).
+fn page_ref(path: &RelPath, title: &str) -> PageRef {
+    PageRef { path: path.to_string(), stem: stem(path.as_str()).to_owned(), title: title.to_owned(), sensitive: false }
 }
 
 impl ItemJson {
@@ -341,13 +374,35 @@ impl ItemJson {
                 .next_milestone
                 .as_ref()
                 .map(|m| NextMilestoneJson { date: m.date.to_string(), text: m.text.clone() }),
-            task: None,
+            task: item.task.as_ref().map(|t| TaskJson {
+                uuid: t.uuid.clone(),
+                id: match (t.id.number(), t.id.text()) {
+                    (Some(n), _) => n.into(),
+                    (None, Some(text)) => text.into(),
+                    (None, None) => serde_json::Value::Null,
+                },
+                tags: t.tags.clone(),
+                project: t.project.clone(),
+                priority: t.priority.clone(),
+            }),
             sensitive: item.sensitive,
             flags: item.flags().map(Named).collect(),
             stem: item.stem.clone(),
             series: None,
             actions: Vec::new(),
-            context: None,
+            context: item.context.as_ref().map(|c| ContextJson {
+                project: c.project.as_ref().map(|p| page_ref(&p.path, &p.title)),
+                sources: c
+                    .sources
+                    .iter()
+                    .map(|m| MentionJson {
+                        page: page_ref(&m.page.path, &m.page.title),
+                        date: m.date.map(|d| d.to_string()),
+                        line: m.line.clone(),
+                    })
+                    .collect(),
+                created: c.created.map(|d| d.to_string()),
+            }),
         }
     }
 }

@@ -106,7 +106,7 @@ mod tests {
     }
 
     fn task(uuid: &str, status: &str, project: &str) -> Task {
-        Task { uuid: uuid.into(), id: "1".into(), status: status.into(), tags: vec![], project: project.into() }
+        Task { status: status.into(), project: project.into(), ..Task::bare(uuid) }
     }
 
     fn on(timeout_seconds: u64) -> Settings {

@@ -9,7 +9,9 @@ repository.workspace = true
 [dependencies]
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
+pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
+regex.workspace = true
 
 [lints]
 workspace = true

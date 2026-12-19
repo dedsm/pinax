@@ -5,8 +5,10 @@
 //! stalled and orphaned goals, the limit groups, the sections, the workload tokens, the ranked pick and the summary.
 //!
 //! Each page is dated by its effective activity (an area by its descendants' too); with the clock degraded, by its
-//! `created`. What the tasks owe and are owed (owed, waiting, the task items, the `owed` token) arrives with ST52; the
-//! meetings, the reviews and the sensitive set with the Meetings context; the store tokens and the remote with ST27.
+//! `created`. dstask's open tasks (8663–8706) give the owed and waiting sections, each task with its people and its
+//! context (Promises' `people` and `context`), the owed alert and its token; a task with a due date joins the dated
+//! items. The meetings, the reviews and the sensitive set arrive with the Meetings context; the store tokens (the
+//! `dstask` and `dstask_unmatched` ones among them) and the remote with ST27.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,7 +22,9 @@ use pinax_links::graph::Node;
 use pinax_links::inherit::{Inheritance, PerPage, Setting};
 use pinax_pages::query::Listed;
 use pinax_pages::schema::{Horizon, Kind, is_live_work, is_work};
-use pinax_promises::task::TaskRead;
+use pinax_promises::context::{Contexts, Mention};
+use pinax_promises::people::{People, Tags};
+use pinax_promises::task::{Task, TaskRead};
 use strum::{IntoStaticStr, VariantArray};
 
 use crate::item::{Flag, Item, NextMilestone, ThresholdSource};
@@ -125,6 +129,8 @@ pub struct Reading<'a> {
     pub activity: &'a Activity,
     pub config: &'a Resolved,
     pub tasks: &'a TaskRead,
+    /// The pages' mentions of tasks (Promises' `context::mentions`), read when there are tasks.
+    pub mentions: &'a [Mention],
     pub git: Git,
     pub crypt: &'a CryptState,
 }
@@ -434,6 +440,40 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let over_pages: BTreeSet<RelPath> = over.iter().flat_map(|g| g.items.iter().cloned()).collect();
     let pass = Pass { reading, quiet_days, thresholds, over_pages };
 
+    // -- dstask: open tasks, owed and waiting -----------------------------------------------------------------------
+    let tasks = reading.tasks.tasks();
+    let tags = Tags::of(config);
+    let people = People::of(&nodes, config);
+    let contexts = Contexts::of(&nodes, reading.mentions);
+    let task_item = |t: &Task| Item::task(t, people.of_task(t), contexts.of_task(t), today);
+    let (mut owed, mut waiting): (Vec<Item>, Vec<Item>) = (Vec::new(), Vec::new());
+    // Each owed task past its alert: its threshold and its age.
+    let mut alerts: Vec<(i64, i64)> = Vec::new();
+    for t in tasks {
+        let (is_owed, is_waiting) = (tags.owed(t), tags.waiting(t));
+        if !(is_owed || is_waiting) {
+            continue;
+        }
+        let mut item = task_item(t);
+        if is_owed {
+            let threshold = people.owed_threshold(&item.people);
+            if let Some(age) = item.age_days.filter(|&age| threshold > 0 && age > threshold) {
+                // one item in both sections, as brain's: a waiting task I also owe shows the alert there too
+                item.flag(Flag::OwedAlert);
+                alerts.push((threshold, age));
+            }
+        }
+        if is_waiting {
+            waiting.push(item.clone());
+        }
+        if is_owed {
+            owed.push(item);
+        }
+    }
+    let oldest_first = |a: &Item, b: &Item| (-a.age_days.unwrap_or(0), &a.id).cmp(&(-b.age_days.unwrap_or(0), &b.id));
+    owed.sort_by(oldest_first);
+    waiting.sort_by(oldest_first);
+
     // -- dated items -------------------------------------------------------------------------------------------------
     let window = int(config, "due.window_days");
     let mut dated: Vec<Item> = Vec::new();
@@ -468,6 +508,12 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             // The page's identity and flags; a milestone has no quiet figures of its own.
             let item = Item::milestone(&node.0, &node.1, date, &text).with_flags_of(&pass.item(node));
             add(item, date, lead, planned);
+        }
+    }
+    let task_lead = int(config, "due.lead_days");
+    for t in tasks {
+        if let Some(due) = t.due {
+            add(task_item(t), due, task_lead, false);
         }
     }
     dated.sort_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)));
@@ -567,6 +613,13 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         }
         tokens.push(Token::new(Key::Goals, stalled + orphaned, parts.join(", ")));
     }
+    if let (Some(oldest), Some(least)) = (alerts.iter().map(|a| a.1).max(), alerts.iter().map(|a| a.0).min()) {
+        let n = alerts.len();
+        tokens.push(
+            Token::new(Key::Owed, n, format!("{n} owed, oldest {oldest}d"))
+                .with_line(format!("{n} owed past {least}d")),
+        );
+    }
     if !in_lead.is_empty() {
         tokens.push(Token::new(Key::DueSoon, in_lead.len(), format!("{} due soon", in_lead.len())));
     }
@@ -588,6 +641,10 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         .iter()
         .map(|i| Candidate { reason: Reason::Overdue, rank: Rank::Date(i.date), item: i.clone() })
         .collect();
+    let by_age = |reason: Reason, items: &mut dyn Iterator<Item = &Item>| -> Vec<Candidate> {
+        items.map(|i| Candidate { reason, rank: Rank::Number(-i.age_days.unwrap_or(0)), item: i.clone() }).collect()
+    };
+    candidates.extend(by_age(Reason::OwedAlert, &mut owed.iter().filter(|i| i.has(Flag::OwedAlert))));
     candidates.extend(in_lead.iter().map(|i| Candidate {
         reason: Reason::DueLead,
         rank: Rank::Date(i.date),
@@ -602,6 +659,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             candidates.push(Candidate { reason: Reason::Focus, rank: Rank::Date(due), item });
         }
     }
+    candidates.extend(by_age(Reason::Owed, &mut owed.iter().filter(|i| !i.has(Flag::OwedAlert))));
     candidates.extend(due_soon.iter().filter(|i| !i.has(Flag::InLead)).map(|i| Candidate {
         reason: Reason::DueSoon,
         rank: Rank::Date(i.date),
@@ -618,12 +676,15 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let limits: Vec<Group> = all_groups.iter().filter(|g| g.max > 0).cloned().collect();
     let quiet_paths: BTreeSet<&RelPath> = quiet.iter().map(|(n, _)| &n.0).collect();
     let counted: BTreeSet<&RelPath> = all_groups.iter().flat_map(|g| g.items.iter()).collect();
-    let balance = balance(&pass, &counted, &quiet_paths);
+    let balance = balance(&pass, &counted, &quiet_paths, &alerts);
+    let (owed_count, waiting_count) = (owed.len(), waiting.len());
     let sections = Sections {
         overdue,
+        owed,
         due_soon,
         in_flight,
         quiet: quiet_items.into_iter().chain(goal_items).collect(),
+        waiting,
         blocked,
         horizon,
         unscheduled,
@@ -637,13 +698,13 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         .collect();
     let mut summary = Summary {
         overdue: sections.overdue.len(),
-        owed: 0,
-        owed_alert: 0,
+        owed: owed_count,
+        owed_alert: alerts.len(),
         due_lead: sections.due_soon.iter().filter(|i| i.has(Flag::InLead)).count(),
         due_soon: sections.due_soon.len(),
         meetings_today: 0,
         quiet: quiet.len(),
-        waiting: 0,
+        waiting: waiting_count,
         blocked: sections.blocked.len(),
         unscheduled: sections.unscheduled.len(),
         sensitive: sensitive.len(),
@@ -669,8 +730,14 @@ impl Item {
 }
 
 /// The depth line: deep when a counted page had activity within `quiet.focus` days and another counted page is quiet
-/// (or a task is owed past its alert, ST52). Empty with the clock degraded or `quiet.focus = 0`.
-fn balance(pass: &Pass<'_>, counted: &BTreeSet<&RelPath>, quiet_paths: &BTreeSet<&RelPath>) -> Balance {
+/// or a task is owed past its alert (`alerts`, each its threshold and its age). Empty with the clock degraded or
+/// `quiet.focus = 0`.
+fn balance(
+    pass: &Pass<'_>,
+    counted: &BTreeSet<&RelPath>,
+    quiet_paths: &BTreeSet<&RelPath>,
+    alerts: &[(i64, i64)],
+) -> Balance {
     let window = int(pass.reading.config, "quiet.focus");
     if pass.reading.activity.state != State::Ok || window == 0 {
         return Balance::default();
@@ -685,18 +752,23 @@ fn balance(pass: &Pass<'_>, counted: &BTreeSet<&RelPath>, quiet_paths: &BTreeSet
         }
     }
     let others = counted.iter().filter(|p| quiet_paths.contains(*p) && !deep.iter().any(|(d, _)| d == *p)).count();
-    if deep.is_empty() || others == 0 {
+    if deep.is_empty() || (others == 0 && alerts.is_empty()) {
         return Balance::default();
     }
     let newest = deep.iter().map(|(_, d)| *d).min().unwrap_or(0);
     let when = if newest == 0 { "today".to_owned() } else { format!("{newest}d ago") };
     let slugs: Vec<&str> = deep.iter().map(|(p, _)| pinax_pages::page::stem(p.as_str())).collect();
     let mut line = format!("deep on {} (active {when})", slugs.join(", "));
-    line.push_str(&format!(" · {others} other counted page{} quiet", if others == 1 { "" } else { "s" }));
+    if others > 0 {
+        line.push_str(&format!(" · {others} other counted page{} quiet", if others == 1 { "" } else { "s" }));
+    }
+    if let Some(least) = alerts.iter().map(|a| a.0).min() {
+        line.push_str(&format!(" · {} owed past {least}d", alerts.len()));
+    }
     Balance {
         deep_on: deep.iter().map(|(p, _)| (*p).clone()).collect(),
         others_quiet: others,
-        owed_alert: 0,
+        owed_alert: alerts.len(),
         line: Some(line),
     }
 }

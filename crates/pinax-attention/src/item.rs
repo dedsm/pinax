@@ -1,6 +1,6 @@
 //! A day item (brain.py 8157–8218 `_ITEM_BLANK`, `_item`, `_page_item`, 8789 `_milestone_id`; 7998–8000
-//! `FLAG_ORDER`): one entry of a section or of the pick (a page, a milestone, later a task, a meeting or a review),
-//! with the figures that rank it and its flags, kept in the flags' order.
+//! `FLAG_ORDER`; 8671–8680, a task's): one entry of a section or of the pick (a page, a milestone, a task, later a
+//! meeting or a review), with the figures that rank it and its flags, kept in the flags' order.
 
 use std::collections::BTreeSet;
 
@@ -9,6 +9,8 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::inherit::{Setting, Source};
 use pinax_pages::page::{Page, Value, stem};
+use pinax_promises::context::Context;
+use pinax_promises::task::Task;
 use strum::{IntoStaticStr, VariantArray};
 
 /// What an item is.
@@ -119,10 +121,14 @@ pub struct Item {
     pub quiet_threshold: Option<i64>,
     pub threshold_source: Option<ThresholdSource>,
     pub next_milestone: Option<NextMilestone>,
+    /// A task's own parts, as dstask has them; none on every other item.
+    pub task: Option<Task>,
     pub sensitive: bool,
     flags: BTreeSet<Flag>,
     /// A page's stem, the page of a milestone included.
     pub stem: Option<String>,
+    /// A task's context from the store; none on every other item.
+    pub context: Option<Context>,
 }
 
 /// The text of `key` when the page has a value Python reads as true (`f.get(key) or None`).
@@ -161,9 +167,39 @@ impl Item {
             quiet_threshold: None,
             threshold_source: None,
             next_milestone: None,
+            task: None,
             sensitive: false,
             flags,
             stem: Some(slug),
+            context: None,
+        }
+    }
+
+    /// The item for the dstask task `task`, with `people` and its `context`, its age counted to `today`: keyed by its
+    /// uuid, named by its summary, with no page.
+    pub fn task(task: &Task, people: Vec<String>, context: Context, today: Date) -> Item {
+        Item {
+            kind_of: ItemType::Task,
+            id: format!("dstask:{}", task.uuid),
+            path: None,
+            title: task.summary.clone(),
+            kind: None,
+            status: Some(task.status.clone()),
+            attention: None,
+            next: None,
+            people,
+            date: None,
+            days_until: None,
+            age_days: task.created.map(|c| today.days_since(c)),
+            quiet_days: None,
+            quiet_threshold: None,
+            threshold_source: None,
+            next_milestone: None,
+            task: Some(task.clone()),
+            sensitive: false,
+            flags: BTreeSet::new(),
+            stem: None,
+            context: Some(context),
         }
     }
 
@@ -215,9 +251,11 @@ impl Item {
             quiet_threshold: None,
             threshold_source: None,
             next_milestone: None,
+            task: None,
             sensitive: false,
             flags: BTreeSet::new(),
             stem: None,
+            context: None,
         }
     }
 }

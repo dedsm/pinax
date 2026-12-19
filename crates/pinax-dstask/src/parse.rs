@@ -10,7 +10,7 @@ use std::time::Duration;
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::{Source, Tool};
 use pinax_promises::ports::{Answer, Tasks};
-use pinax_promises::task::Task;
+use pinax_promises::task::{Task, TaskId, date_of};
 use serde_json::Value;
 
 /// dstask, as the composition root found it.
@@ -77,10 +77,21 @@ fn task(item: &Value) -> Option<Task> {
         _ => Vec::new(),
     };
     let id = match object.get("id") {
-        None | Some(Value::Null) => "None".to_owned(),
-        Some(_) => text("id"),
+        None | Some(Value::Null) => TaskId::Missing,
+        Some(Value::Number(n)) if n.is_i64() => TaskId::Number(n.as_i64().unwrap_or_default()),
+        Some(_) => TaskId::Text(text("id")),
     };
-    Some(Task { uuid: text("uuid"), id, status: text("status"), tags, project: text("project") })
+    Some(Task {
+        uuid: text("uuid"),
+        id,
+        status: text("status"),
+        tags,
+        project: text("project"),
+        summary: text("summary"),
+        priority: text("priority"),
+        created: date_of(&text("created")),
+        due: date_of(&text("due")),
+    })
 }
 
 #[cfg(test)]
@@ -91,19 +102,24 @@ mod tests {
 
     #[test]
     fn a_list_of_objects_is_the_tasks() {
-        let out = br#"[{"uuid":"u1","id":4,"status":"pending","tags":["a","b"],"project":"p"}, 3, {"uuid":"u2"}]"#;
+        let out = br#"[{"uuid":"u1","id":4,"status":"pending","tags":["a","b"],"project":"p","summary":"s",
+            "priority":"P1","created":"2026-12-04T23:59:00-05:00","due":"0001-01-01T00:00:00Z"}, 3, {"uuid":"u2"}]"#;
         let Answer::Tasks(tasks) = tasks(out) else { panic!("tasks") };
         assert_eq!(
             tasks[0],
             Task {
                 uuid: "u1".into(),
-                id: "4".into(),
+                id: TaskId::Number(4),
                 status: "pending".into(),
                 tags: vec!["a".into(), "b".into()],
-                project: "p".into()
+                project: "p".into(),
+                summary: "s".into(),
+                priority: "P1".into(),
+                created: "2026-12-04".parse().ok(),
+                due: None,
             }
         );
-        assert_eq!((tasks.len(), tasks[1].id.as_str(), tasks[1].project.as_str()), (2, "None", ""));
+        assert_eq!((tasks.len(), &tasks[1].id, tasks[1].project.as_str()), (2, &TaskId::Missing, ""));
     }
 
     #[test]
