@@ -125,12 +125,10 @@
   },
   "checkTime": { "threshold": 1.25, "least": 5 },
   "costs": {
-    "at": "2026-12-19",
-    "from": "ST68's measures of the loop's tests and of CI",
     "units": [
-      { "what": "a loop step (one run of loop.mjs)", "cost": "about 130 ms of CPU", "platform": "Linux" },
-      { "what": "a test world (the loop tests' harness world())", "cost": "about 175 ms of CPU", "platform": "Linux" },
-      { "what": "a black-box test that starts the binary", "cost": "about twice as costly on macOS as on Linux", "platform": "macOS against Linux" }
+      { "what": "a loop step (one run of loop.mjs)", "cost": "about 130 ms of CPU", "platform": "Linux", "at": "2026-12-19", "from": "ST68's measures of the loop's tests and of CI" },
+      { "what": "a test world (the loop tests' harness world())", "cost": "about 25 ms of CPU, a copy of its test file's template; the first world of each distinct start about 110 ms more, which builds the template", "platform": "Linux", "at": "2026-12-19", "from": "ST71's measure: 31 worlds against 1 in one process, 3 rounds interleaved with the harness before (105 to 148 ms a world), at load 15 to 27" },
+      { "what": "a black-box test that starts the binary", "cost": "about twice as costly on macOS as on Linux", "platform": "macOS against Linux", "at": "2026-12-19", "from": "ST68's measures of the loop's tests and of CI" }
     ]
   },
   "retro": {

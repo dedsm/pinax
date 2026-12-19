@@ -1111,7 +1111,8 @@ const gapLine = (root, from, tip) => {
 
 // What the general reviewer is asked of CI's and the check's time (AC75): the full check's phases at HEAD against the
 // same phases in the base's last gated build, as the gate recorded them, and the unit costs the config records, each
-// with the platform it was measured on. Added time is a finding like any other.
+// with the platform it was measured on, when and by what: a unit measured again keeps its own date (ST71). Added time
+// is a finding like any other.
 const timeLines = (cfg, gate) => {
   const suite = gate?.suite || null
   const before = new Map((suite?.before || []).map((p) => [p.name, p.seconds]))
@@ -1133,8 +1134,10 @@ const timeLines = (cfg, gate) => {
     "Does this change add CI or check time? Weigh the phases below against the base's last gated build, and what the change adds at the unit costs below: a loop step or a test world in the loop's tests, a black-box test that starts the binary, a new dependency (built again on every cold cache), a CI job or a share of one. Added time is a finding like any other, its severity by what it adds against what it buys, and it is answered before `ready`.",
     '',
     phases,
-    `- The unit costs, as the config records them${costs.at ? ` (${costs.from || 'measured'}, ${costs.at})` : ''}:`,
-    ...((costs.units || []).length ? costs.units.map((u) => `  - ${u.what}: ${u.cost} (measured on ${u.platform})`) : ['  - none recorded']),
+    '- The unit costs, as the config records them, each with what measured it and when:',
+    ...((costs.units || []).length
+      ? costs.units.map((u) => `  - ${u.what}: ${u.cost} (measured on ${u.platform}, ${u.at || 'undated'}${u.from ? `, by ${u.from}` : ''})`)
+      : ['  - none recorded']),
   ]
 }
 

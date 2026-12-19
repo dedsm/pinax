@@ -16,8 +16,8 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `xtask/` | The epic reader |
 | `tools/archcheck/` | The declaration's check: A1-A5 on the tree (paths and published parts, reads, surfaces, adapters, generated files), and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005). After changing the declaration, regenerate them with `scripts/dev cargo run -q -p archcheck -- --write` |
 | `scripts/dev` | Every command the build loop runs: `epic`, `test`, `check` (whose conformance checks `scripts/conformance` runs) |
-| `scripts/check.d/` | The conformance checks `scripts/dev check` runs, each in its turn after the Rust phases; one whose header holds the line `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the freshness of the files it generates), `loop` (the build loop's own tests, beside the build; `--shard <i>/<n>` runs the i-th of n shares of its test files, as CI's loop jobs do), `tools` (`.github/tools.env`, the versions the flake pins that CI's macOS job installs without Nix, generated with `nix develop -c scripts/check.d/tools --write`) |
-| `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell |
+| `scripts/check.d/` | The conformance checks `scripts/dev check` runs, each in its turn after the Rust phases; one whose header holds the line `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the freshness of the files it generates), `loop` (the build loop's own tests, beside the build; `--shard <i>/<n>` runs the i-th of n shares of its test files, as CI's loop jobs do), `tools` (`.github/tools.env`, the versions the flake pins that CI's macOS job installs without Nix, and the SHA-256 of each file CI downloads in place of Nix, checked against them: bash's release and patches from ftp.gnu.org, node's archives from nodejs.org, the flake's pins from `nix/ci-downloads.nix`; generated with `nix develop -c scripts/check.d/tools --write`) |
+| `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`) |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
 | `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`); `README.md` says how it works |
 | `.claude/agents/pinax-reader.md` | The read-only agent the loop's reviewers and retro proposer run as |
@@ -141,6 +141,9 @@ platform); a red run is fixed before the next story starts. CI's Nix jobs read t
 which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
 which nothing outside CI uses: Nix trusts only the public key the workflow pins, only a push to `main` writes it (the
 package jobs, naming the environment `cachix`), and a cache that is down or cold costs a build, never a failed job.
+CI's jobs without Nix download node's release archive from nodejs.org and, on macOS, GNU bash's release and its patches
+from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against the SHA-256 `.github/tools.env` pins
+(the flake's, from `nix/ci-downloads.nix`) and refused on a mismatch, never against a sum fetched beside the file.
 
 ## Never
 

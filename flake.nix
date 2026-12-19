@@ -37,28 +37,33 @@
       });
 
       devShells = forAll (pkgs: {
-        default = pkgs.mkShell {
-          packages =
-            with pkgs;
-            [
-              cargo
-              rustc
-              clippy
-              cargo-nextest
-              rustfmt
-              rust-analyzer
-              git
-              (gitCryptFor pkgs)
-              gnupg
-              dstask
-              nodejs
-              shellcheck
-            ]
-            ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-              bubblewrap
-              util-linux
-            ];
-        };
+        # The sums of what CI downloads in place of Nix ride along as the shell's environment (nix/ci-downloads.nix),
+        # for scripts/check.d/tools to write into .github/tools.env and check there.
+        default = pkgs.mkShell (
+          import ./nix/ci-downloads.nix { inherit (pkgs) bash nodejs; }
+          // {
+            packages =
+              with pkgs;
+              [
+                cargo
+                rustc
+                clippy
+                cargo-nextest
+                rustfmt
+                rust-analyzer
+                git
+                (gitCryptFor pkgs)
+                gnupg
+                dstask
+                nodejs
+                shellcheck
+              ]
+              ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+                bubblewrap
+                util-linux
+              ];
+          }
+        );
       });
 
       checks = forAll (

@@ -1,0 +1,22 @@
+name: node
+description: >-
+  Node at the version the flake pins (NODE, from .github/tools.env, which the job has put in its environment), from
+  nodejs.org, checked against the SHA-256 tools.env pins for the runner's platform (NODE_SHA256_<PLATFORM>, from
+  nix/ci-downloads.nix) and refused on a mismatch, unpacked under the runner's temporary folder and put on PATH. In
+  place of actions/setup-node, which copies node into the runner's tool cache first: 4 to 8 s on macOS.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        case $RUNNER_OS-$RUNNER_ARCH in
+          macOS-ARM64) platform=darwin-arm64 sum=$NODE_SHA256_DARWIN_ARM64 ;;
+          Linux-X64) platform=linux-x64 sum=$NODE_SHA256_LINUX_X64 ;;
+          *) echo "node: no pinned sum for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        file=node-v$NODE-$platform.tar.xz dir=$RUNNER_TEMP/node
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 -o "$dir/$file" "https://nodejs.org/dist/v$NODE/$file"
+        (cd "$dir" && echo "$sum  $file" | shasum -a 256 -c -)
+        tar -xJf "$dir/$file" -C "$dir" --strip-components 1
+        echo "$dir/bin" >>"$GITHUB_PATH"

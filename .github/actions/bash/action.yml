@@ -1,0 +1,42 @@
+name: bash
+description: >-
+  The bash the flake pins (GNU_BASH from .github/tools.env, which the job has put in its environment:
+  <release>.<patch level>), on PATH, for a runner whose own is older (macOS ships 3.2; scripts/dev and
+  scripts/conformance need 5.1). Built from GNU's release and its patches the first time, each download checked against
+  the SHA-256 tools.env pins (GNU_BASH_SHA256, GNU_BASH_PATCHES_SHA256: nixpkgs' own, from nix/ci-downloads.nix) and
+  refused on a mismatch, then kept in GitHub's cache under that version. In place of `brew install bash`: 8 to 16 s in
+  each macOS job.
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/bash
+        key: bash-${{ runner.os }}-${{ runner.arch }}-${{ env.GNU_BASH }}-${{ env.GNU_BASH_SHA256 }}
+    - name: bash, from GNU's release and its patches, each checked against its pinned sum
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        release=${GNU_BASH%.*} level=${GNU_BASH##*.} src=$RUNNER_TEMP/bash-src dl=$RUNNER_TEMP/bash-dl
+        read -ra patches <<<"$GNU_BASH_PATCHES_SHA256"
+        if ((${#patches[@]} != level)); then
+          echo "bash: $GNU_BASH has $level patches, tools.env pins ${#patches[@]} sums" >&2
+          exit 1
+        fi
+        mkdir -p "$src" "$dl" ~/.local/bash/bin
+        get() { # a file of GNU's bash folder into $dl, refused unless its SHA-256 is the one pinned
+          curl -fsSL --retry 3 -o "$dl/${1##*/}" "https://ftp.gnu.org/gnu/bash/$1"
+          (cd "$dl" && echo "$2  ${1##*/}" | shasum -a 256 -c -)
+        }
+        get "bash-$release.tar.gz" "$GNU_BASH_SHA256"
+        tar -xzf "$dl/bash-$release.tar.gz" -C "$src" --strip-components 1
+        for ((i = 1; i <= level; i++)); do
+          name=bash${release//./}-$(printf %03d "$i")
+          get "bash-$release-patches/$name" "${patches[i - 1]}"
+          patch -s -d "$src" -p0 <"$dl/$name"
+        done
+        (cd "$src" && ./configure -q && make -s -j"$(getconf _NPROCESSORS_ONLN)")
+        cp "$src/bash" ~/.local/bash/bin/bash
+    - shell: bash
+      run: echo "$HOME/.local/bash/bin" >>"$GITHUB_PATH"

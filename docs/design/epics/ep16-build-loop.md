@@ -1163,7 +1163,7 @@ are proven by `scripts/dev check` and the loop's tests; AC82 David reads in the 
 - **Risk**: medium: `.github/**`, `scripts/**` and `.claude/**` are medium triggers; it changes which binaries CI's
   macOS jobs run, held to pinned sums, and how the loop's tests build their worlds, each test still isolated; nothing
   raises it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST70
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
