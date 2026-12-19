@@ -21,12 +21,12 @@ impl fmt::Display for StagedTreeError {
 /// Which of the commit's changes a staged read lists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
-    /// The paths it adds, copies or modifies (brain's `--diff-filter=ACM`); a renamed path is none of them, as git
-    /// lists renames apart.
+    /// The paths it adds, copies or modifies (brain's `--diff-filter=ACM`), and the new path of a rename that edits
+    /// the file; a file moved whole is none of them.
     Written,
     /// The paths it adds (`--diff-filter=A`).
     Added,
-    /// The paths it modifies in place (`--diff-filter=M`).
+    /// The paths it modifies (`--diff-filter=M`), and the new path of a rename that edits the file.
     Modified,
 }
 

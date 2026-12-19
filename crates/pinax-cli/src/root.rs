@@ -190,7 +190,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let files = DiskStore::new(&store.path);
     let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
     let git = Tool::find("git", GIT_VAR, env.git_var.as_deref(), BAKED_GIT);
-    let hook_index = env.index_var.as_deref().map(|index| absolute(Path::new(index), &env.cwd));
+    let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
     let repo = Repo::new(git, store.path.clone()).with_hook_index(hook_index);
     let cx = Context {
         clock,

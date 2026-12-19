@@ -14,6 +14,7 @@
 //! is read back out of git's quoting. Every read fails closed.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -105,9 +106,9 @@ fn sections(diff: &str) -> BTreeMap<(String, String), Added> {
 }
 
 impl Repo {
-    /// The same repository, whose staged reads name `index` (a commit hook's GIT_INDEX_FILE, absolute) when it is a
-    /// file of the store's own git directory.
-    pub fn with_hook_index(mut self, index: Option<PathBuf>) -> Repo {
+    /// The same repository, whose staged reads name `index` (a commit hook's GIT_INDEX_FILE, absolute, with the
+    /// directory pinax runs in) when that directory is in the store's own repository, wherever the index file is.
+    pub fn with_hook_index(mut self, index: Option<(PathBuf, PathBuf)>) -> Repo {
         self.hook_index = index;
         self
     }
@@ -137,11 +138,21 @@ impl Repo {
         }
     }
 
-    /// The hook's index, when it is a file of the store's git directory `gitdir`.
+    /// The hook's index, when the directory pinax runs in is in the repository whose git directory is `gitdir` (the
+    /// store's): the hook is the store's, and git commits that index.
     fn own_index(&self, gitdir: &Path) -> Option<PathBuf> {
-        let index = self.hook_index.as_deref()?;
-        let parent = index.parent().and_then(|p| std::fs::canonicalize(p).ok())?;
-        (std::fs::canonicalize(gitdir).ok()? == parent).then(|| index.to_path_buf())
+        let (index, cwd) = self.hook_index.as_ref()?;
+        let theirs = match self.git.run([
+            OsStr::new("-C"),
+            cwd.as_os_str(),
+            OsStr::new("rev-parse"),
+            OsStr::new("--absolute-git-dir"),
+        ]) {
+            RunOutcome::Ok(out) => PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()),
+            _ => return None,
+        };
+        let same = std::fs::canonicalize(theirs).ok()? == std::fs::canonicalize(gitdir).ok()?;
+        same.then(|| index.clone())
     }
 
     /// The snapshot, listed once a run.
@@ -314,10 +325,37 @@ impl Repo {
         Ok(diff)
     }
 
-    /// The working file at `path`, when it can be read and is not ciphertext.
+    /// The working file at `path`, when it is a regular file (a link is never followed out of the store) that can
+    /// be read and is not ciphertext.
     fn working(&self, path: &str) -> Option<Vec<u8>> {
-        std::fs::read(self.git.store().join(path)).ok().filter(|bytes| !is_ciphertext(bytes))
+        let file = self.git.store().join(path);
+        std::fs::symlink_metadata(&file).ok().filter(std::fs::Metadata::is_file)?;
+        std::fs::read(file).ok().filter(|bytes| !is_ciphertext(bytes))
     }
+}
+
+/// The paths of `diff --cached --name-status -z --find-renames` (`<status>\0<path>\0`, or `R<score>\0<old>\0<new>\0`
+/// for a rename): each one listed, a rename's new path only when git pairs it with an edit (a score below 100). A
+/// path that is not UTF-8 or no store path fails the read: a page the commit writes is never passed over.
+fn name_status(out: &[u8]) -> Result<Vec<RelPath>, StagedTreeError> {
+    let mut fields = out.split(|b| *b == 0).filter(|f| !f.is_empty());
+    let mut found = Vec::new();
+    while let Some(status) = fields.next() {
+        let status = String::from_utf8_lossy(status);
+        let paired = status.starts_with('R') || status.starts_with('C');
+        if paired {
+            fields.next();
+        }
+        let path =
+            fields.next().ok_or_else(|| StagedTreeError(format!("git diff --cached: no path after {status}")))?;
+        let path = std::str::from_utf8(path).ok().and_then(store_path).ok_or_else(|| {
+            StagedTreeError(format!("git diff --cached: a path pinax cannot read: {}", String::from_utf8_lossy(path)))
+        })?;
+        if status.as_ref() != "R100" {
+            found.push(path);
+        }
+    }
+    Ok(found)
 }
 
 /// `path` as a store path; one git lists that is none (not UTF-8, or outside the grammar) names no page.
@@ -337,19 +375,19 @@ impl StagedTree for Repo {
     fn changed(&self, change: Change, under: Option<&str>) -> Result<Vec<RelPath>, StagedTreeError> {
         let snap = self.snapshot()?;
         let filter = match change {
-            Change::Written => "--diff-filter=ACM",
+            Change::Written => "--diff-filter=ACMR",
             Change::Added => "--diff-filter=A",
-            Change::Modified => "--diff-filter=M",
+            Change::Modified => "--diff-filter=MR",
         };
-        // Renames found whatever the person's diff.renames says, so a moved file is listed as no change of these
-        // (brain's porcelain diff, with git's default).
-        let mut args = vec!["diff", "--cached", "--name-only", "-z", "--find-renames", filter];
+        // Renames found whatever the person's diff.renames says (brain's porcelain diff, with git's default): a move
+        // git pairs whole (R100) is no change of these, while one it pairs with an edit is the new path's.
+        let mut args = vec!["diff", "--cached", "--name-status", "-z", "--find-renames", filter];
         let dir = under.map(|d| format!("{d}/"));
         if let Some(dir) = &dir {
             args.extend(["--", dir.as_str()]);
         }
         let out = self.staged_output(snap.index_file.as_deref(), "diff --cached", args)?;
-        Ok(out.split(|b| *b == 0).filter_map(|p| std::str::from_utf8(p).ok()).filter_map(store_path).collect())
+        name_status(&out)
     }
 
     fn texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, StagedTreeError> {
@@ -436,6 +474,14 @@ impl StagedTree for Repo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rename_git_pairs_with_an_edit_is_listed_and_a_whole_move_is_not() {
+        let out = b"M\0projects/a.md\0R100\0projects/b.md\0projects/c.md\0R086\0raw/x.md\0raw/y.md\0A\0n.md\0";
+        let found: Vec<String> = name_status(out).expect("listed").iter().map(ToString::to_string).collect();
+        assert_eq!(found, ["projects/a.md", "raw/y.md", "n.md"]);
+        assert!(name_status(b"A\0caf\xe9.md\0").is_err(), "a path that is not UTF-8 fails the read");
+    }
 
     #[test]
     fn a_hunk_header_names_the_lines_it_adds() {

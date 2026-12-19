@@ -23,7 +23,7 @@ pub struct Repo {
     pub(crate) git: Git,
     /// The index a commit hook was given (its GIT_INDEX_FILE, absolute), which the staged reads keep when it is the
     /// store's own.
-    pub(crate) hook_index: Option<PathBuf>,
+    pub(crate) hook_index: Option<(PathBuf, PathBuf)>,
     /// The staged tree's snapshot, listed once a run.
     pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
 }
@@ -34,10 +34,10 @@ impl Repo {
         Repo { git: Git::new(tool, store), hook_index: None, snapshot: OnceLock::new() }
     }
 
-    /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`): what
-    /// only a test store does.
+    /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`, in its
+    /// own config, never a global one): what only a test store does.
     pub fn fixed_clock_commits(&self) -> bool {
-        let out = self.git.run(["config", "--type=bool", "--get", "pinax.fixedClockCommits"]);
+        let out = self.git.run(["config", "--local", "--type=bool", "--get", "pinax.fixedClockCommits"]);
         out.ok().is_some_and(|value| value.trim_ascii() == b"true")
     }
 
