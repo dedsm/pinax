@@ -30,7 +30,7 @@ pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
 }
 
 /// What reindex would write, from the store's pages and the generated files this build provides.
-fn computed(cx: &Context<'_>) -> Result<Reindex, Refusal> {
+pub(super) fn computed(cx: &Context<'_>) -> Result<Reindex, Refusal> {
     let providers: Vec<&dyn GeneratedFile> = DIRECTORIES.iter().map(|d| d as &dyn GeneratedFile).collect();
     let refuse = |Unreadable { path, error }: Unreadable| unreadable(&path, error);
     let catalog = Catalog::read(&cx.universe.files(), cx.files).map_err(refuse)?;
@@ -49,7 +49,7 @@ fn check(outcome: &Reindex, out: &mut dyn Write, err: &mut dyn Write) -> io::Res
 }
 
 /// Writes index.md and each generated file that changed, saying so.
-fn write(outcome: &Reindex, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub(super) fn write(outcome: &Reindex, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     let writes = std::iter::once((&INDEX, &outcome.index, format!("reindexed {INDEX}")))
         .chain(outcome.refreshed.iter().map(|r| (&r.path, &r.text, r.said.clone())));
     for (path, text, said) in writes {

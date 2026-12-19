@@ -3,18 +3,14 @@
 //! configuration gives the fields it declares, the Links context answers what only it can say about a reference, and
 //! the plan is applied and its lines printed.
 
-use std::collections::BTreeSet;
 use std::io::{self, Write};
 
-use pinax_config::resolved::{self, Resolved};
-use pinax_config::validate::BuiltinFields;
 use pinax_kernel::finding::Finding;
 use pinax_kernel::refusal::Refusal;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::cycles_through;
 use pinax_links::lint::unresolved;
 use pinax_pages::done::done as plan_done;
-use pinax_pages::fields;
 use pinax_pages::new::Store;
 use pinax_pages::page::Page;
 use pinax_pages::plan::Plan;
@@ -75,10 +71,7 @@ fn edit(
     writer: impl FnOnce(&RelPath, &Store<'_>, &[RelPath]) -> Result<Plan, EditError>,
 ) -> Result<Plan, EditError> {
     let path = cx.page(named)?;
-    let builtin: Vec<&str> = fields::names().collect();
-    let extra: BTreeSet<String> = resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin))
-        .map(|config| Resolved::extra_fields(&config))
-        .unwrap_or_default();
+    let extra = cx.extra_fields();
     let listed = cx.universe.files();
     writer(&path, &Store { files: cx.files, listed: &listed, extra: &extra }, &listed)
 }

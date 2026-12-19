@@ -9,6 +9,7 @@
 
 pub mod discover;
 pub mod done;
+pub mod event;
 pub mod fields;
 pub mod frontmatter;
 pub mod horizon;

@@ -6,13 +6,15 @@
 //!
 //! The domain is pure: it reads the store's files through the kernel's StoreFiles and is given the files git sees
 //! (what the Pages context's PageUniverse lists), which its caller reads; what reindex would write comes back as a
-//! value. Relocation arrives with the command that needs it.
+//! value. Relocation (`mv`) is computed the same way, with the RelocationHook other contexts add their part through.
 
 pub mod directory;
 pub mod generated;
 pub mod graph;
+pub mod hooks;
 pub mod index;
 pub mod lint;
 pub mod region;
+pub mod relocate;
 pub mod verbatim;
 pub mod wikilink;

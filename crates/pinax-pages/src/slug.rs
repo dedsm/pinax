@@ -10,21 +10,16 @@ use std::fmt;
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
+use crate::page::is_slug_part as allowed;
+
 /// A valid slug: one part or more, each in the whitelist.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slug {
     parts: Vec<String>,
 }
 
-/// Whether `part` is one a slug may hold: `[A-Za-z0-9][A-Za-z0-9._-]*`.
-fn allowed(part: &str) -> bool {
-    let mut chars = part.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
-}
-
 /// The length of a `YYYY-MM-DD-` prefix (brain's `\d{4}-\d{2}-\d{2}-`), when `part` starts with one.
-fn date_prefix(part: &str) -> Option<usize> {
+pub(crate) fn date_prefix(part: &str) -> Option<usize> {
     let b = part.as_bytes();
     let digits = |r: std::ops::Range<usize>| b.get(r).is_some_and(|d| d.iter().all(u8::is_ascii_digit));
     let dash = |i: usize| b.get(i) == Some(&b'-');
@@ -32,7 +27,7 @@ fn date_prefix(part: &str) -> Option<usize> {
 }
 
 /// Python's `str.title()` on ASCII text: a letter after a letter is lower case, any other letter upper case.
-fn title_case(text: &str) -> String {
+pub(crate) fn title_case(text: &str) -> String {
     let mut after_letter = false;
     text.chars()
         .map(|c| {

@@ -142,7 +142,8 @@
             "crates/pinax-pages/src/horizon.rs",
             "crates/pinax-pages/src/set.rs",
             "crates/pinax-pages/src/done.rs",
-            "crates/pinax-pages/src/tag.rs"
+            "crates/pinax-pages/src/tag.rs",
+            "crates/pinax-pages/src/event.rs"
           ]
         }
       ]
@@ -171,7 +172,8 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-links/src/lint.rs",
-            "crates/pinax-links/src/graph.rs"
+            "crates/pinax-links/src/graph.rs",
+            "crates/pinax-links/src/relocate.rs"
           ]
         }
       ]

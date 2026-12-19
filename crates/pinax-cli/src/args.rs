@@ -74,6 +74,9 @@ pub enum Command {
     Done(PageArgs),
     /// Add and remove tags: pinax tag PAGE +a -b.
     Tag(TagArgs),
+    /// Move or rename a page, rewriting the [[links]] to it store-wide; a note of raw/ leaves it only as an event
+    /// page (--event).
+    Mv(MvArgs),
 }
 
 impl Command {
@@ -97,9 +100,12 @@ impl Command {
             Command::Log(args) if args.page().is_some() => CommandClass::PageReader,
             Command::Log(_) => CommandClass::Writer,
             Command::RotateLog(_) => CommandClass::Writer,
-            Command::New(_) | Command::Set(_) | Command::Unset(_) | Command::Done(_) | Command::Tag(_) => {
-                CommandClass::Writer
-            }
+            Command::New(_)
+            | Command::Set(_)
+            | Command::Unset(_)
+            | Command::Done(_)
+            | Command::Tag(_)
+            | Command::Mv(_) => CommandClass::Writer,
         }
     }
 }
@@ -197,6 +203,21 @@ pub struct TagArgs {
     /// The changes: +tag to add, -tag to remove.
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     pub changes: Vec<String>,
+}
+
+/// `mv`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct MvArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+    /// Where it goes: <bucket>/<slug> (e.g. archive/foo); .md optional.
+    pub dest: Option<String>,
+    /// Adopt a note you wrote for yourself, mis-filed in raw/, as an event page.
+    #[arg(long)]
+    pub event: bool,
+    /// With --event: the page it serves.
+    #[arg(long, value_name = "P")]
+    pub parent: Option<String>,
 }
 
 /// `capture`'s arguments: the text, once, as the argument or as --text.
@@ -481,6 +502,11 @@ mod tests {
         assert_eq!(class(&["pinax", "unset", "p", "next"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "done", "p"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "tag", "p", "-a", "+b"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "mv", "p", "archive/p"]), Some(CommandClass::Writer));
+        assert_eq!(
+            class(&["pinax", "mv", "raw/n.md", "resources/n", "--event", "--parent", "p"]),
+            Some(CommandClass::Writer)
+        );
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

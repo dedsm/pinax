@@ -75,6 +75,9 @@ impl std::error::Error for WriteError {}
 pub trait StoreWriter {
     /// Replaces the file at `path` with `bytes`, making it, and the directories above it, when they are not there.
     fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError>;
+
+    /// Removes the file at `path` (a link itself, never what it leads to); the directories above it stay.
+    fn remove(&self, path: &RelPath) -> Result<(), WriteError>;
 }
 
 /// Whether `bytes` are git-crypt's ciphertext: they start with its header.
@@ -201,6 +204,13 @@ mod memory {
             }
             files.insert(path.clone(), Entry::File(bytes.to_vec()));
             Ok(())
+        }
+
+        fn remove(&self, path: &RelPath) -> Result<(), WriteError> {
+            match self.files.borrow_mut().remove(path) {
+                Some(_) => Ok(()),
+                None => Err(WriteError("no such file".to_owned())),
+            }
         }
     }
 

@@ -12,7 +12,7 @@ use crate::schema::{ShapeTag, Status};
 use crate::validate::{raw_file, sha256_hex};
 
 /// The captures waiting to be filed: a queue, never a source.
-const INBOX_DIR: &str = "raw/inbox/";
+pub(crate) const INBOX_DIR: &str = "raw/inbox/";
 
 /// What a shape adds to the page `new` creates.
 pub trait ShapeCreator {

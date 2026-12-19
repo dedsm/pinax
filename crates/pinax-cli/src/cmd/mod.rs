@@ -10,6 +10,7 @@ mod encrypt;
 mod json;
 mod links;
 mod log;
+mod mv;
 mod new;
 mod normalize;
 mod q;
@@ -18,11 +19,14 @@ mod rotate_log;
 mod today;
 mod version;
 
+use std::collections::BTreeSet;
 use std::io::{self, Write};
 use std::path::Path;
 
 use path_clean::PathClean;
 use pinax_config::ports::MachineConfig;
+use pinax_config::resolved::{self, Resolved};
+use pinax_config::validate::BuiltinFields;
 use pinax_encryption::ports::RepoProbe;
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
@@ -31,6 +35,7 @@ use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter};
+use pinax_pages::fields;
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::resolve;
 
@@ -83,6 +88,15 @@ impl Context<'_> {
         resolve(named, &in_store, self.universe, self.files)
     }
 
+    /// The fields the store's configuration declares beside the registry's: none when it cannot be read (`check`
+    /// says why).
+    pub fn extra_fields(&self) -> BTreeSet<String> {
+        let builtin: Vec<&str> = fields::names().collect();
+        resolved::load(self.files, self.machine, self.store, BuiltinFields(&builtin))
+            .map(|config| Resolved::extra_fields(&config))
+            .unwrap_or_default()
+    }
+
     /// The store's crypt state. The hooks check joins it with the hooks (E21): until then it passes.
     pub fn crypt_state(&self) -> CryptState {
         crypt_state(self.store, self.repo, self.revisions, self.files)
@@ -117,5 +131,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Unset(args) => edit::unset(args, cx, out, err),
         Command::Done(args) => edit::done(args, cx, out, err),
         Command::Tag(args) => edit::tag(args, cx, out, err),
+        Command::Mv(args) => mv::run(args, cx, out, err),
     }
 }

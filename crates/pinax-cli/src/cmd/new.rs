@@ -4,9 +4,6 @@
 
 use std::io::{self, Write};
 
-use pinax_config::resolved::{self, Resolved};
-use pinax_config::validate::BuiltinFields;
-use pinax_pages::fields;
 use pinax_pages::new::{NewError, Store, new};
 
 use super::{Context, unreadable};
@@ -14,10 +11,7 @@ use crate::args::NewArgs;
 
 /// Runs `new` with `args`: the page's path on stdout, exit 0; a refusal on stderr, exit 1, with nothing written.
 pub fn run(args: &NewArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
-    let builtin: Vec<&str> = fields::names().collect();
-    let extra = resolved::load(cx.files, cx.machine, cx.store, BuiltinFields(&builtin))
-        .map(|config| Resolved::extra_fields(&config))
-        .unwrap_or_default();
+    let extra = cx.extra_fields();
     let listed = cx.universe.files();
     let store = Store { files: cx.files, listed: &listed, extra: &extra };
     let plan = match new(&args.request(), args.shape().as_deref(), &store, cx.clock.today()) {

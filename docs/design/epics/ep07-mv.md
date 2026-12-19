@@ -24,7 +24,7 @@ Brain tests to cover: test_fast_fields (mv), test_fast_plan (mv), mv cases of te
 
 - **Size**: M
 - **Risk**: medium: it moves pages and rewrites links in other pages' bodies and ref fields across the store, outside verbatim spans.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST13
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/mv.rs && scripts/dev check`

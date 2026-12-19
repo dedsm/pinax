@@ -49,6 +49,15 @@ pub fn strip(s: &str) -> &str {
     py::strip(s)
 }
 
+/// Whether `part` is one a page's path may hold under its bucket, `[A-Za-z0-9][A-Za-z0-9._-]*` (ASCII): the whitelist
+/// `new`'s slug and `mv`'s destination share, so `mv` never makes a path `new` could not, and `..`, a hidden name, a
+/// space or a backslash never becomes a file name.
+pub fn is_slug_part(part: &str) -> bool {
+    let mut chars = part.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
 /// The page at `path` as a link names it (brain's `page_ref`): its stem when it lies directly under a bucket (or at the
 /// root), else its path without `.md`.
 pub fn reference(path: &str) -> &str {

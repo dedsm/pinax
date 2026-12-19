@@ -77,6 +77,15 @@ impl StoreWriter for DiskStore {
         }
         std::fs::write(full, bytes).map_err(why)
     }
+
+    fn remove(&self, path: &RelPath) -> Result<(), WriteError> {
+        let full = self.root.join(path.as_str());
+        // The file's own directory must be the store's: a linked directory never carries a removal out of it.
+        if !full.parent().is_some_and(|dir| store_key(dir).starts_with(store_key(&self.root))) {
+            return Err(WriteError("a link leads it out of the store".to_owned()));
+        }
+        std::fs::remove_file(full).map_err(|e| WriteError(e.to_string()))
+    }
 }
 
 /// A failed read as the port says it: brain's `exists()` is false for no file, a dangling link and a parent that
@@ -132,6 +141,21 @@ mod tests {
         std::os::unix::fs::symlink(dir.path().join("projects/p.md"), dir.path().join("in.md")).expect("a link");
         assert_eq!(store.write(&path("in.md"), b"three"), Ok(()), "a link inside the store is written through");
         assert_eq!(store.read_text(&path("projects/p.md")), Ok("three".to_owned()));
+    }
+
+    #[test]
+    fn a_file_is_removed_under_the_root_only() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let store = DiskStore::new(dir.path());
+        assert_eq!(store.write(&path("projects/p.md"), b"x"), Ok(()));
+        assert_eq!(store.remove(&path("projects/p.md")), Ok(()));
+        assert!(!dir.path().join("projects/p.md").exists() && dir.path().join("projects").is_dir());
+        assert!(store.remove(&path("projects/p.md")).is_err(), "no file, no removal");
+        let outside = tempfile::tempdir().expect("a temporary directory");
+        std::fs::write(outside.path().join("o.md"), "o").expect("a file");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("ext")).expect("a link");
+        assert_eq!(store.remove(&path("ext/o.md")), Err(WriteError("a link leads it out of the store".to_owned())));
+        assert!(outside.path().join("o.md").exists());
     }
 
     #[test]

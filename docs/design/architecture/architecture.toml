@@ -93,7 +93,8 @@ published = [
                               "crates/pinax-pages/src/field_findings.rs", "crates/pinax-pages/src/personal.rs",
                               "crates/pinax-pages/src/statelint.rs", "crates/pinax-pages/src/milestones.rs",
                               "crates/pinax-pages/src/horizon.rs", "crates/pinax-pages/src/set.rs",
-                              "crates/pinax-pages/src/done.rs", "crates/pinax-pages/src/tag.rs"] },
+                              "crates/pinax-pages/src/done.rs", "crates/pinax-pages/src/tag.rs",
+                              "crates/pinax-pages/src/event.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib"] },
@@ -122,7 +123,8 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-links/src/region.rs", "crates/pinax-links/src/generated.rs",
                              "crates/pinax-links/src/index.rs", "crates/pinax-links/src/directory.rs"] },
-  { part = "output", paths = ["crates/pinax-links/src/lint.rs", "crates/pinax-links/src/graph.rs"] },
+  { part = "output", paths = ["crates/pinax-links/src/lint.rs", "crates/pinax-links/src/graph.rs",
+                              "crates/pinax-links/src/relocate.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
