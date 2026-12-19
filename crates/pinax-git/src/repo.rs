@@ -73,7 +73,7 @@ impl Repo {
 
 /// One entry of `git ls-tree -z` (`<mode> SP <type> SP <id> TAB <path>`) or `git ls-files -s -z`
 /// (`<mode> SP <id> SP <stage> TAB <path>`): its three words and its path.
-fn entries(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
+pub(crate) fn entries(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
     bytes.split(|b| *b == 0).filter_map(|record| {
         let record = std::str::from_utf8(record).ok()?;
         let (meta, path) = record.split_once('\t')?;

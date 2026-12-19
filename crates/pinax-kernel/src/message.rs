@@ -29,9 +29,6 @@ pub const MESSAGE_BUCKETS: [&str; 9] =
 /// The part every path outside `MESSAGE_BUCKETS` counts under.
 pub const STORE_BUCKET: &str = "store";
 
-/// The log, which is the log part of a message, never a file of `store`.
-const LOG_FILE: &str = "log.md";
-
 // The forms, each written once. `{prog}` is the program that wrote the message: pinax writes `pinax`, and brain's
 // `brain` is recognised.
 const MSG_PART: &str = "{bucket}: {n} file{s}";
@@ -93,16 +90,11 @@ fn bucket_of(path: &str) -> &'static str {
 }
 
 /// The generated message for a commit of `paths` (store paths), `with_log` when it adds a log entry: one part per
-/// bucket in the fixed order, then `, log`. log.md among the paths is the log entry, never a file of `store`. None
-/// when there is nothing to describe (brain's `_commit_message` raising).
+/// bucket in the fixed order, then `, log`. The log itself is the caller's to set apart: it is the log part, never a
+/// path here. None when there is nothing to describe (brain's `_commit_message` raising).
 pub fn generated<'a>(paths: impl IntoIterator<Item = &'a str>, with_log: bool) -> Option<String> {
-    let mut with_log = with_log;
     let mut counts: Vec<(&str, usize)> = MESSAGE_BUCKETS.iter().chain([&STORE_BUCKET]).map(|b| (*b, 0)).collect();
     for path in paths {
-        if path == LOG_FILE {
-            with_log = true;
-            continue;
-        }
         let bucket = bucket_of(path);
         if let Some((_, n)) = counts.iter_mut().find(|(b, _)| *b == bucket) {
             *n += 1;
@@ -250,10 +242,8 @@ mod tests {
             ),
             (&["resources/a.md", "resources/b.md"], true, "resources: 2 files, log"),
             (&[], true, "log"),
-            (&["log.md"], false, "log"),
-            (&["log.md", "projects/p1.md"], false, "projects: 1 file, log"),
             (&["modules/a.toml", "modules/b.toml"], false, "modules: 2 files"),
-            (&["modules/a.toml", "resources/x.md", "log.md"], false, "resources: 1 file; modules: 1 file, log"),
+            (&["modules/a.toml", "resources/x.md"], true, "resources: 1 file; modules: 1 file, log"),
             (&["modules/a.toml", "AGENTS.md"], false, "modules: 1 file; store: 1 file"),
             (&[".pinax-version"], false, "store: 1 file"),
             (&["AGENTS.md", ".agents/rules/x.md"], false, "store: 2 files"),

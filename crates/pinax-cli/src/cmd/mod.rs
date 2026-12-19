@@ -38,6 +38,8 @@ use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter};
+use pinax_links::directory::DIRECTORIES;
+use pinax_links::generated::GeneratedFile;
 use pinax_pages::fields;
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::resolve;
@@ -108,6 +110,12 @@ impl Context<'_> {
     pub fn crypt_state(&self) -> CryptState {
         crypt_state(self.store, self.repo, self.revisions, self.files)
     }
+}
+
+/// The files reindex regenerates beside index.md, each context's provider: the one list `reindex`, `reindex
+/// --staged` and `commit` (whose generated files are never foreign) all read.
+fn generated_files() -> Vec<&'static dyn GeneratedFile> {
+    DIRECTORIES.iter().map(|d| d as &dyn GeneratedFile).collect()
 }
 
 /// Whether a path of the store must be stored encrypted: any but the fixed plaintext files, in a store git-crypt

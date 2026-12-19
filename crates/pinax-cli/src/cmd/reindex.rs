@@ -7,12 +7,11 @@
 use std::io::{self, Write};
 
 use pinax_kernel::refusal::Refusal;
-use pinax_links::directory::DIRECTORIES;
-use pinax_links::generated::{Catalog, GeneratedFile, INDEX, Reindex, Unreadable, reindex};
+use pinax_links::generated::{Catalog, INDEX, Reindex, Unreadable, reindex};
 
 use pinax_commits::reindex_staged::reindex_staged;
 
-use super::{Context, encrypted, unreadable};
+use super::{Context, encrypted, generated_files, unreadable};
 use crate::args::ReindexArgs;
 
 /// Runs `reindex` with `args`. Writing: `reindexed index.md`, then `refreshed …` for each generated file that changed,
@@ -21,7 +20,7 @@ use crate::args::ReindexArgs;
 pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     if args.staged {
         let encrypted = encrypted(&cx.crypt_state());
-        return match reindex_staged(cx.git, cx.files, cx.writer, &encrypted) {
+        return match reindex_staged(&generated_files(), cx.git, cx.files, cx.writer, &encrypted) {
             Ok(()) => Ok(0),
             Err(refusal) => {
                 writeln!(err, "pinax: {refusal}")?;
@@ -44,7 +43,7 @@ pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
 
 /// What reindex would write, from the store's pages and the generated files this build provides.
 pub(super) fn computed(cx: &Context<'_>) -> Result<Reindex, Refusal> {
-    let providers: Vec<&dyn GeneratedFile> = DIRECTORIES.iter().map(|d| d as &dyn GeneratedFile).collect();
+    let providers = generated_files();
     let refuse = |Unreadable { path, error }: Unreadable| unreadable(&path, error);
     let catalog = Catalog::read(&cx.universe.files(), cx.files).map_err(refuse)?;
     reindex(&catalog, cx.files, &providers).map_err(refuse)

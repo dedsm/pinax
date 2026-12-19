@@ -22,7 +22,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::skew::{self, Skew};
 
 use super::check::stamps;
-use super::{Context, encrypted};
+use super::{Context, encrypted, generated_files};
 use crate::args::CommitArgs;
 
 /// Runs `commit` with `args`: git's output, then, when it did not commit, why; its exit status.
@@ -74,7 +74,9 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
     };
     let request = Request { message: args.message.clone(), log: entry, paths };
     let encrypted = encrypted(&cx.crypt_state());
-    let store = Store { index: cx.git, files: cx.files, writer: cx.writer, encrypted: &encrypted };
+    let generated = generated_files();
+    let store =
+        Store { index: cx.git, files: cx.files, writer: cx.writer, generated: &generated, encrypted: &encrypted };
     commit(&request, &store)
 }
 

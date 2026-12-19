@@ -9,7 +9,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter};
-use pinax_links::directory::DIRECTORIES;
 use pinax_links::generated::{Catalog, GeneratedFile, INDEX, Unreadable, reindex};
 
 use crate::ports::Index;
@@ -26,15 +25,16 @@ impl StoreFiles for Staged {
 
 /// Regenerates the generated files from the staged tree of `index`, staging each that changed (never as plaintext
 /// where `encrypted` says it must be ciphertext) and writing its working copy in `files` when that copy was the
-/// staged one.
+/// staged one. The generated files are index.md and those `providers` give (the composition root wires them).
 pub fn reindex_staged(
+    providers: &[&dyn GeneratedFile],
     index: &dyn Index,
     files: &dyn StoreFiles,
     writer: &dyn StoreWriter,
     encrypted: &dyn Fn(&RelPath) -> bool,
 ) -> Result<(), Refusal> {
     let listed = index.listed().map_err(git_refusal)?;
-    let generated = generated_files();
+    let generated = generated_files(providers);
     let wanted: BTreeSet<RelPath> =
         listed.iter().filter(|p| p.as_str().ends_with(".md")).cloned().chain(generated.iter().cloned()).collect();
     let wanted: Vec<RelPath> = wanted.into_iter().collect();
@@ -43,8 +43,7 @@ pub fn reindex_staged(
         Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be read from the index ({error})"))
     };
     let catalog = Catalog::read(&listed, &staged).map_err(unreadable)?;
-    let providers: Vec<&dyn GeneratedFile> = DIRECTORIES.iter().map(|d| d as &dyn GeneratedFile).collect();
-    let outcome = reindex(&catalog, &staged, &providers).map_err(unreadable)?;
+    let outcome = reindex(&catalog, &staged, providers).map_err(unreadable)?;
     let regenerated =
         std::iter::once((INDEX.clone(), outcome.index)).chain(outcome.refreshed.into_iter().map(|r| (r.path, r.text)));
     for (path, new) in regenerated {
@@ -85,7 +84,7 @@ mod tests {
     fn the_index_is_regenerated_from_the_staged_pages_alone() {
         let files = MemoryStore::new().with(path("projects/theirs.md"), MINE.replace("Mine", "Theirs"));
         let index = MemoryIndex::new(&[], files.clone()).staging("projects/mine.md", MINE);
-        reindex_staged(&index, &files, &files, &|_| true).expect("reindexed");
+        reindex_staged(&[], &index, &files, &files, &|_| true).expect("reindexed");
         let staged = index.indexed("index.md").expect("index.md staged");
         assert!(staged.contains("[[mine]]") && !staged.contains("theirs"), "{staged}");
         assert_eq!(files.read_text(&path("index.md")), Ok(staged), "no working copy: it is written");
@@ -95,7 +94,7 @@ mod tests {
     fn a_working_copy_with_edits_of_its_own_stays() {
         let files = MemoryStore::new().with(path("index.md"), "edited by hand\n");
         let index = MemoryIndex::new(&[("index.md", "old\n")], files.clone()).staging("projects/mine.md", MINE);
-        reindex_staged(&index, &files, &files, &|_| true).expect("reindexed");
+        reindex_staged(&[], &index, &files, &files, &|_| true).expect("reindexed");
         assert!(index.indexed("index.md").is_some_and(|t| t.contains("[[mine]]")));
         assert_eq!(files.read_text(&path("index.md")).as_deref(), Ok("edited by hand\n"));
     }

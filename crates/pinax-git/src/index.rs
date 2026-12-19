@@ -13,7 +13,7 @@ use pinax_gate::ports::StagedTree;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::CRYPT_HEADER;
 
-use crate::repo::Repo;
+use crate::repo::{Repo, entries};
 
 /// Why a git run failed, as brain words a git refusal: its stderr, else its stdout, else the run's own detail.
 fn why(out: &RunOutcome) -> String {
@@ -110,12 +110,9 @@ impl Index for Repo {
 
     fn staged_text(&self, path: &RelPath) -> Result<Option<String>, IndexError> {
         let listing = self.index_output(["ls-files", "-s", "-z", "--", path.as_str()])?;
-        let id = listing.split(|b| *b == 0).find_map(|record| {
-            let record = std::str::from_utf8(record).ok()?;
-            let (meta, name) = record.split_once('\t')?;
-            let words: Vec<&str> = meta.split(' ').collect();
-            (name == path.as_str() && words.get(2) == Some(&"0")).then(|| words.get(1).map(|w| (*w).to_owned()))?
-        });
+        let id = entries(&listing)
+            .find(|([_, _, stage], name)| *stage == "0" && *name == path.as_str())
+            .map(|([_, id, _], _)| id.to_owned());
         let Some(id) = id else { return Ok(None) };
         let fail = |e: pinax_gate::ports::StagedTreeError| IndexError::Git(e.0);
         let raw = self.raw_blobs(&BTreeSet::from([id.as_str()])).map_err(fail)?.remove(&id).unwrap_or_default();
