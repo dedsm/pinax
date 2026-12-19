@@ -79,10 +79,11 @@ test("a commit's trailer from before D-012 counts for nothing: Fixes-epic: names
 test("a general reviewer's re-rating nested under `rerating`, as briefs asked before P29, is no re-rating", () => {
   const w = world('rerating-nested')
   builtToGate(w)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
   w.reviewerSaying('g1', briefOf(w.records, 'general'), `Checked.\n\`\`\`json\n${JSON.stringify({ findings: [], rerating: RERATING })}\n\`\`\``)
   const record = w.loop('review', 'record', 'general', 'g1')
-  assert.equal(record.status, 2, record.out + record.err)
-  assert.match(record.out + record.err, /re-rat/)
+  assert.equal(record.status, 1, record.out + record.err)
+  assert.match(record.out + record.err, /no re-rating of the size and the risk/)
 })
 
 test("no path of Proofhouse's Python project remains in the loop or its config", () => {

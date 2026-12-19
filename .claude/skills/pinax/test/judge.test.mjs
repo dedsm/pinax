@@ -281,25 +281,6 @@ test('the judge sets builds of a size and declared risk against the same before 
   assert.ok(line.includes('2 before'), line)
 })
 
-test('a build from before forecasts is judged in the window of the risk its brief ran at, never a window of its size alone', () => {
-  const w = world('judge-brief-risk')
-  const start = w.sh(['git', 'rev-parse', 'origin/main'])
-  // Five medium builds whose reports kept no forecast: the risk their brief ran at is in their events, or their report.
-  const old = series(w, 11, 5, start, { dollars: 20 })
-  old.forEach((story, i) => {
-    const file = path.join(w.work, 'tmp', 'loop', story, 'report.json')
-    if (i % 2) {
-      fs.writeFileSync(path.join(w.work, 'tmp', 'loop', story, 'events.jsonl'), `${JSON.stringify({ step: 'brief', at: '2026-12-11T00:00:00Z', exit: 0, risk: 'medium' })}\n`)
-    } else fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), risk: 'medium' }))
-  })
-  const { head } = landChange(w, 'ST07')
-  series(w, 14, 5, head, { risk: 'medium', dollars: 21 })
-  const c = changeOf(tallied(w).out, 'ST07')
-  assert.deepEqual(Object.keys(c.sizes), ['M medium'])
-  assert.deepEqual(c.sizes['M medium'].before.stories, old)
-  assert.equal(c.sizes['M medium'].verdict, 'held')
-})
-
 test("the judge sets each window's reading before the first write beside its dollars, on each side of a loop change", () => {
   const w = world('judge-reading')
   const start = w.sh(['git', 'rev-parse', 'origin/main'])

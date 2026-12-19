@@ -114,7 +114,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.match(next.why, /security/)
 
   // Re-rated low, a spec's own Risk: high. under it: the spec holds it there.
-  const spec = world('rerate-spec', { story: { done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.' } })
+  const spec = world('rerate-spec', { story: { done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.', spec_risk: 'high' } })
   builtToGate(spec)
   reviewBy(spec, spec.records, 'general', 'g1')
   next = nextOf(spec)

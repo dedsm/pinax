@@ -77,19 +77,18 @@ test("the brief flags a done check that runs a crate's own tests, not the black-
   assert.match(brief.err, /^flag: .*black-box/m)
 })
 
-test("a spec's Risk: high. counts only as a sentence outside a code span", () => {
-  let n = 0
-  // The done check as the base's epic has it, and as the epic reader gives it.
-  const said = (doneWhen) => {
-    const w = world(`spec-risk-${++n}`, { story: { done_when: doneWhen } })
+test("a spec's own Risk: high., as the epic reader gives it, raises the story's risk", () => {
+  // Which sentence counts is the reader's to say (tests/tests/story.rs): the brief takes its answer at the base.
+  const said = (spec_risk) => {
+    const w = world(`spec-risk-${spec_risk || 'none'}`, { story: { spec_risk } })
     const brief = w.loop('brief', 'EP1', 'ST01', '--json')
     assert.equal(brief.status, 0, brief.err)
     return JSON.parse(brief.out).risk
   }
-  let risk = said('`scripts/dev test tests/tests/a.rs && scripts/dev check`, which proves the rule `Risk: high.` quoted')
-  assert.equal(risk.spec, null, 'a code span that quotes the rule rates nothing')
+  let risk = said(null)
+  assert.equal(risk.spec, null, 'no sentence, no spec risk')
   assert.equal(risk.level, 'low')
-  risk = said('`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.')
+  risk = said('high')
   assert.equal(risk.spec, 'high', 'the sentence outside a code span rates the story')
   assert.equal(risk.level, 'high')
 })

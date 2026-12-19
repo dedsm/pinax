@@ -103,6 +103,7 @@ export const epicJson = (status = 'open') => ({
           commands: [],
           read: [],
           refactor: null,
+          section: { start: 3, end: EPIC.trimEnd().split('\n').length },
         }
       : undefined,
   criteria: [
@@ -519,6 +520,7 @@ export const porting = (name, read, { brain = 'brain/brain.py', ports, texts = {
   if (Object.keys(texts).length) atBase(w, texts)
   const said = epicJson()
   said.story.read = read.map((p) => ({ path: p, why: 'worth reading' }))
+  said.story.section = { start: 3, end: portingEpic(read, ports).trimEnd().split('\n').length }
   w.answers({ 'epic.json': said })
   return w
 }
