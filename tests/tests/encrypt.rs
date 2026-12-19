@@ -214,7 +214,7 @@ fn encrypt_takes_one_mode_and_each_modifier_goes_with_its_own() {
     assert_eq!(run.said(), ["pinax: --key-file goes with --unlock"]);
     for mode in ["--lock", "--repoint", "--verify-key"] {
         let run = s.pinax(&["encrypt", mode, "--json"]).code(1);
-        assert_eq!(run.said(), ["pinax: --json goes with --status"], "{mode}");
+        assert_eq!(run.said(), ["pinax: --json goes with --status or --deep"], "{mode}");
     }
     assert_eq!(state(&s).0, "unlocked", "no refused mode ran");
 }
