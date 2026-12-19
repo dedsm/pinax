@@ -410,11 +410,14 @@ export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/S
   return { first: made[0], head: made[made.length - 1] }
 }
 // A landed build as its report has it: the loop its brief ran on, its cost and time, its findings by severity and the
-// CI runs red on its pushed head (none known when null); given, the risk it declared and its findings by reviewer kind;
+// CI runs red on its pushed head (none known when null); given, the risk it declared, its findings by reviewer kind and
+// its builder's reading before its first write;
 // `old`, its report as the loop wrote it before D-012 (its story an E id under `epic`, its epic an S id under `story`).
-export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, old = false } = {}) => {
+export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, old = false, reading = null } = {}) => {
   const r = reportOf(story, { size, dollars, at, start: at, end: at })
   r.usage.minutes = minutes
+  // The builder's reading before its first write, as its report recorded it (ST72); none for a report from before.
+  if (reading) r.reading = reading
   r.ran_on = ranOn
   const n = Object.values(severities).reduce((a, b) => a + b, 0)
   r.review = { findings: n, fixed: n, rejected: 0, severities, ...(byKind ? { by_kind: byKind } : {}) }
@@ -466,6 +469,9 @@ export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn n
   assert.equal(w.loop('gate').status, 0)
 }
 // A file of `n` numbered lines of 40 bytes each, so 1,000 of them pass the 32 KB a file is given whole.
+// A Rust file of `n` lines of 40 bytes each (a one-letter tag), every one a public function named by its tag and number: each a public
+// item an outline gives by its line.
+export const pubFns = (n, tag = 'f') => Array.from({ length: n }, (_, i) => `pub fn ${tag}_${String(i + 1).padStart(5, '0')}() {} //${'.'.repeat(39 - tag.length - 21)}`).join('\n') + '\n'
 export const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
 // The planted epic with its story's Ports line and a Read line naming `read`, and the epic reader's answer to match.
 export const portingEpic = (read, ports = 'Ports (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.') =>

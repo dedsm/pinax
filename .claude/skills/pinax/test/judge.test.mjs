@@ -311,3 +311,21 @@ test('a build from before forecasts is judged in the window of the risk its brie
   assert.deepEqual(c.sizes['M medium'].before.stories, old)
   assert.equal(c.sizes['M medium'].verdict, 'held')
 })
+
+test("the judge sets each window's reading before the first write beside its dollars, on each side of a loop change", () => {
+  const w = world('judge-reading')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  // A build from before the measure, which records no reading, then five that do.
+  series(w, 12, 1, start)
+  series(w, 13, 5, start, { reading: { first_write: '2026-12-13T00:10:00Z', requests: 20, context: 30000, facts_bytes: 98000, reread_bytes: 40000 } })
+  const { head } = landChange(w, 'ST07')
+  series(w, 14, 5, head, { reading: { first_write: '2026-12-14T00:10:00Z', requests: 14, context: 12000, facts_bytes: 30000, reread_bytes: 0 } })
+  const { out, text } = tallied(w)
+  const m = changeOf(out, 'ST07').sizes.M
+  assert.equal(m.before.builds, 6)
+  assert.deepEqual(m.before.reading, { builds: 5, requests: 20, context: 30000, facts_bytes: 98000, reread_bytes: 40000 }, 'the median of the builds that recorded it')
+  assert.deepEqual(m.after.reading, { builds: 5, requests: 14, context: 12000, facts_bytes: 30000, reread_bytes: 0 })
+  const line = lineOf(text, 'ST07', 'reading before the first write')
+  for (const x of ['30,000', '12,000', '98,000', '40,000']) assert.ok(line.includes(x), `${x} in ${line}`)
+  assert.deepEqual(m.regressions, [], 'a measure set beside dollars, never a regression by itself')
+})

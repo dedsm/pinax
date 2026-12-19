@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, BASE, epicJson, world, GLOSSARY, bulk, atBase, porting, builderFacts, READ_TABLE, READ_BASE, reading } from './harness.mjs'
+import { CHECKOUT, BASE, epicJson, world, GLOSSARY, bulk, pubFns, atBase, porting, builderFacts, READ_TABLE, READ_BASE, reading } from './harness.mjs'
 
 test("the brief writes the builder's facts to one file: the story's section, its Read list's text and the brain.py lines its Ports cite, numbered", () => {
   const w = porting('facts-whole', ['crates/pinax-kernel/src/lib.rs', 'crates/pinax-kernel/src', 'assets/logo.png'], {
@@ -29,26 +29,20 @@ test("the brief writes the builder's facts to one file: the story's section, its
   assert.ok(facts.indexOf('\tbrain line 2') < facts.indexOf('pub fn kernel'), 'the brain.py lines before the files its Read line names')
 })
 
-test('the facts file gives a file up to 32 KB whole, cuts a larger one at a line, and past 96 KB names the rest', () => {
-  const files = ['crates/pinax-kernel/src/a.rs', 'crates/pinax-kernel/src/b.rs', 'crates/pinax-kernel/src/c.rs', 'crates/pinax-kernel/src/d.rs', 'crates/pinax-kernel/src/e.rs']
-  // 800 lines (32,000 bytes) whole; 1,000 lines (40,000 bytes) cut; then past 96 KB in all.
-  const texts = { [files[0]]: bulk(800, 'a'), [files[1]]: bulk(1000, 'b'), [files[2]]: bulk(1000, 'c'), [files[3]]: bulk(1000, 'd'), [files[4]]: bulk(10, 'e') }
+test('the facts file stays within 32 KB: a Read file that does not fit what is left is outlined and named so', () => {
+  const files = ['crates/pinax-kernel/src/a.rs', 'crates/pinax-kernel/src/b.rs', 'crates/pinax-kernel/src/e.rs']
+  // 200 lines (8,000 bytes) whole; 1,001 lines (40,016 bytes) past 32 KB, outlined; 10 lines whole after it.
+  const texts = { [files[0]]: pubFns(200, 'a'), [files[1]]: `${bulk(1000, 'b')}pub fn last() {}\n`, [files[2]]: pubFns(10, 'e') }
   const w = porting('facts-bounds', files, { texts })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const facts = builderFacts(w, brief)
-  assert.match(facts, /^ +800\ta 00800 /m, 'a file of 32,000 bytes is given whole')
-  assert.match(facts, /^ +819\tb 00819 /m, 'a larger one to its first 32 KB')
-  assert.doesNotMatch(facts, /^ +820\tb 00820 /m, 'and no further')
-  assert.match(facts, /crates\/pinax-kernel\/src\/b\.rs[^\n]*1000 lines[^\n]*stopped at line 819|crates\/pinax-kernel\/src\/b\.rs[^\n]*stopped at line 819[^\n]*1000 lines/, 'its line count and the line it stopped at')
-  assert.match(facts, /^ +\d+\tc 0\d{4} /m, 'the third file still given, up to the bound')
-  assert.doesNotMatch(facts, /\td 00100 /, 'the whole bounded at 96 KB')
-  assert.match(facts, /crates\/pinax-kernel\/src\/e\.rs[^\n]*400 bytes[^\n]*10 lines/, 'past 96 KB a file is named with its size and line count')
-  assert.doesNotMatch(facts, /\te 00001 /, 'and never printed')
-  // The whole is what the file prints, its section, headings and line numbers included, the names after it aside.
-  const named = facts.split('\n').filter((l) => /^### .*: left out, /.test(l))
-  const bytes = Buffer.byteLength(facts) - named.reduce((n, l) => n + Buffer.byteLength(l) + 2, 0)
-  assert.ok(bytes <= 98304 + 256, `the facts file stays within 96 KB in all: ${bytes}`)
+  assert.ok(Buffer.byteLength(facts) <= 32768, `the facts file stays within 32 KB: ${Buffer.byteLength(facts)} bytes`)
+  assert.match(facts, /^ +200\tpub fn a_00200\(\) \{\} /m, 'a Read file that fits is printed whole')
+  assert.match(facts, /^### `crates\/pinax-kernel\/src\/b\.rs` \(1001 lines, 40016 bytes\)[^\n]*outlined/m, 'one that does not is outlined, with its size, and named so')
+  assert.match(facts, /^- line 1001: pub fn last$/m, 'its public items by line')
+  assert.doesNotMatch(facts, /\tb 0\d{4} /, 'never its text')
+  assert.match(facts, /^ +10\tpub fn e_00010\(\) \{\} /m, 'a Read file after it that fits is still printed whole')
 })
 
 test('a brain.py not where the config says is named, and the brief goes on', () => {
@@ -67,22 +61,35 @@ test("the feat skill has the builder read the brief's facts file before any othe
   assert.ok(step, 'the feat skill has its Brief step')
   assert.match(step, /facts file/)
   assert.match(step, /before any other/)
+  assert.match(step, /prints whole/, 'what it prints whole')
+  assert.match(step, /outline/, 'what it outlines')
+  assert.match(step, /ranges? (?:you|it) needs?/, 'an outlined file opened at the ranges the builder needs')
+  const readme = fs.readFileSync(path.join(CHECKOUT, '.claude/skills/pinax/README.md'), 'utf8')
+  const facts = readme.split(/\n(?=- `)/).find((s) => s.startsWith('- `facts`'))
+  assert.ok(facts, "the README's config has its facts entry")
+  assert.match(facts, /prints whole/)
+  assert.match(facts, /outline/)
+  assert.match(facts, /ranges? (?:the builder|it) needs/)
 })
 
-test('a cited range of brain.py past 32 KB is cut at a line with where it stopped, and one past 96 KB is named alone', () => {
-  const w = porting('facts-ranges', ['crates/pinax-kernel/src/lib.rs'], { ports: 'Ports (brain.py lines): 1–1000, 2001–3000, 4001–5000, 6001–7000.' })
+test('a cited range of brain.py is cut at a line where the 32 KB end, with where it stopped, and one after it is named alone', () => {
+  const w = porting('facts-ranges', ['crates/pinax-kernel/src/lib.rs'], { ports: 'Ports (brain.py lines): 1–1000, 2001–3000.' })
   fs.mkdirSync(path.join(BASE, 'facts-ranges', 'brain'), { recursive: true })
   const brain = path.join(BASE, 'facts-ranges', 'brain', 'brain.py')
   fs.writeFileSync(brain, bulk(8000, 'p'))
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const facts = builderFacts(w, brief)
-  assert.match(facts, /^ +819\tp 00819 /m, 'a range given to its first 32 KB')
-  assert.doesNotMatch(facts, /^ +820\tp 00820 /m, 'and no further')
-  assert.match(facts, /brain\.py lines 1–1000 \(1000 lines, 40000 bytes\): cut[^\n]*stopped at line 819[^\n]*read on from line 820 of [^\n]*brain\.py/, 'its line count, where it stopped and where the rest is')
-  assert.match(facts, /^ +2001\tp 02001 /m, 'the next range from its first line')
-  assert.match(facts, /brain\.py lines 6001–7000: left out, 40000 bytes, 1000 lines/, 'a range past 96 KB named with its size and line count')
-  assert.doesNotMatch(facts, /\tp 06001 /, 'and never printed')
+  assert.ok(Buffer.byteLength(facts) <= 32768, `the facts file stays within 32 KB: ${Buffer.byteLength(facts)} bytes`)
+  const cut = facts.match(/brain\.py lines 1–1000 \(1000 lines, 40000 bytes\): cut[^\n]*stopped at line (\d+)[^\n]*read on from line (\d+) of [^\n]*brain\.py/)
+  assert.ok(cut, `its line count, where it stopped and where the rest is: ${facts.slice(0, 2000)}`)
+  const last = Number(cut[1])
+  assert.equal(Number(cut[2]), last + 1)
+  assert.match(facts, new RegExp(`^ +${last}\\tp ${String(last).padStart(5, '0')} `, 'm'), 'given to the line it stopped at')
+  assert.doesNotMatch(facts, new RegExp(`^ +${last + 1}\\tp `, 'm'), 'and no further')
+  assert.match(facts, /brain\.py lines 2001–3000: left out, 40000 bytes, 1000 lines/, 'a range past the 32 KB named with its size and line count')
+  assert.doesNotMatch(facts, /\tp 02001 /, 'and never printed')
+  assert.match(facts, /^### `crates\/pinax-kernel\/src\/lib\.rs`/m, 'the Read file still named, printed or outlined')
 })
 
 // Files committed on the branch alone, no story's: the checkout has them, origin/main does not.
@@ -116,15 +123,20 @@ test("the brief computes the builder's Read list at origin/main: the commands, t
   assert.ok(said.read.every((r) => r.why), `each with why it is read: ${JSON.stringify(said.read)}`)
   assert.ok(!said.read.some((r) => /json\.rs|mod\.rs|gone\.rs/.test(r.path)), 'a helper module is never a command, and a file not there is not given')
   const facts = builderFacts(w, brief)
-  assert.match(facts, /^ +1\tpub fn q\(\) \{\}$/m, "the command's module")
+  assert.match(facts, /^### `crates\/pinax-cli\/src\/cmd\/q\.rs` \(1 line, 14 bytes\): the module of `pinax q`/m, "the command's module, outlined: its path, size and why")
+  assert.match(facts, /^- line 1: pub fn q$/m, 'its public items by line')
+  assert.doesNotMatch(facts, /^ +1\tpub fn q\(\) \{\}$/m, 'never its text')
+  assert.match(facts, /^ +1\t\[workspace\]$/m, 'a file its Read line names, printed whole')
   assert.match(facts, /(?<!pinax )q \[--status S\] \[--json\]/, "the verb's entry in the Command-line surface")
   assert.match(facts, /^ +7\t`pinax q \[--status S\] \[--json\]` lists the pages/m, 'the paragraph naming it, with its line number')
   assert.match(facts, /^ +13\tA page that `pinax q --json` would list/m, 'every paragraph naming it')
   assert.doesNotMatch(facts, /lints the links/, 'no paragraph that names another command')
-  assert.match(facts, /^ +2\tpub trait PageUniverse \{$/m, 'the file declaring a port of the context')
-  assert.match(facts, /^ +2\tpub trait StoreFiles \{$/m, 'and one another context defines')
-  assert.match(facts, /^ +1\tpub fn query\(\) \{\}$/m, 'a published file, as origin/main has it')
-  assert.doesNotMatch(facts, /on_the_branch_alone/, "never the checkout's text")
+  assert.match(facts, /^### `crates\/pinax-pages\/src\/lib\.rs` \(2 lines, 30 bytes\): the crate root of Pages\n\n- line 1: pub mod ports\n- line 2: pub mod query\n/m, 'the crate root, outlined')
+  assert.match(facts, /^- line 2: pub trait PageUniverse$/m, 'the file declaring a port of the context, outlined')
+  assert.match(facts, /^- line 2: pub trait StoreFiles$/m, 'and one another context defines')
+  assert.doesNotMatch(facts, /fn pages\(&self\)|The pages a store holds/, 'never their text')
+  assert.match(facts, /^### `crates\/pinax-pages\/src\/query\.rs` \(1 line, 18 bytes\)[^\n]*\n\n- line 1: pub fn query$/m, 'a published file, outlined as origin/main has it')
+  assert.doesNotMatch(facts, /on_the_branch_alone/, "never the checkout's text, nor its items")
   assert.doesNotMatch(facts, /pub fn json\(\)/, 'never a helper module')
 })
 
@@ -170,4 +182,44 @@ test('a Read line may name a directory with its trailing slash, and naming the g
   assert.equal(glossary?.why, 'the whole language')
   assert.equal(glossary.glossary, undefined, 'not the excerpt of its commands')
   assert.match(builderFacts(w, brief), /^ +10\t`pinax links \[--strict\]` lints the links/m, 'the whole glossary, a paragraph no command of the story names included')
+})
+
+test('every other file the brief computes is outlined: its path, size and why, a Rust file\'s pub items and a script\'s exports by line, never their text; a generated file by its path and size alone', () => {
+  const pages = { ...READ_TABLE.contexts[1], published: [{ part: 'output', what: 'text and --json output outside the contracts', paths: ['crates/pinax-pages/src/query.rs', 'crates/pinax-pages/clippy.toml'] }] }
+  const tooling = { ...READ_TABLE.contexts[3], published: [{ part: 'loop', what: 'the loop', paths: ['scripts/tool.mjs'] }] }
+  const w = world('facts-outline', { declaration: { ...READ_TABLE, contexts: [READ_TABLE.contexts[0], pages, READ_TABLE.contexts[2], tooling] } })
+  atBase(w, {
+    ...READ_BASE,
+    'crates/pinax-pages/src/query.rs': [
+      '//! Queries.',
+      'pub struct Query {',
+      '    pub field_text: u8,',
+      '}',
+      'pub(crate) fn hidden_item() {}',
+      'impl Query {',
+      '    pub fn method(&self) -> u8 { self.field_text }',
+      '}',
+      'pub use crate::ports::PageUniverse;',
+      'pub const LIMIT: usize = 3;',
+      '',
+    ].join('\n'),
+    'crates/pinax-pages/clippy.toml': 'disallowed-methods = ["std::fs::read"]\n',
+    'scripts/tool.mjs': ['export const alpha = 1', 'const hidden_const = 2', 'export function beta() { return hidden_const }', 'export default beta', ''].join('\n'),
+  })
+  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['Pages', 'Build and verification'], commands: [], read: [{ path: 'Cargo.toml', why: 'the workspace' }] } } })
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.out + brief.err)
+  const facts = builderFacts(w, brief)
+  assert.match(facts, /^ +1\t\[workspace\]$/m, 'the Read line\'s file printed whole')
+  assert.match(facts, /^### `crates\/pinax-pages\/src\/query\.rs` \(10 lines, \d+ bytes\): Pages publishes text and --json output outside the contracts in it/m)
+  for (const item of ['line 2: pub struct Query', 'line 7: pub fn method', 'line 9: pub use crate::ports::PageUniverse', 'line 10: pub const LIMIT']) {
+    assert.match(facts, new RegExp(`^- ${item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'), item)
+  }
+  assert.doesNotMatch(facts, /hidden_item|field_text|Queries\./, 'neither a crate-private item nor any text')
+  assert.match(facts, /^### `scripts\/tool\.mjs` \(4 lines, \d+ bytes\): Build and verification publishes the loop in it/m)
+  for (const item of ['line 1: export const alpha', 'line 3: export function beta', 'line 4: export default']) assert.match(facts, new RegExp(`^- ${item}`, 'm'), item)
+  assert.doesNotMatch(facts, /hidden_const/, 'never what it does not export, nor its text')
+  assert.match(facts, /^### `crates\/pinax-pages\/clippy\.toml` \(39 bytes\)[^\n]*generated/m, 'a generated file by its path and size')
+  assert.doesNotMatch(facts, /disallowed-methods/, 'never its text')
+  assert.ok(Buffer.byteLength(facts) <= 32768)
 })

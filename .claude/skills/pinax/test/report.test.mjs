@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine } from './harness.mjs'
+import { EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine, porting } from './harness.mjs'
 
 test("a build's report records the builder's longest wait and its cache writes at the 5-minute rate", () => {
   const w = world('report-cache')
@@ -314,4 +314,49 @@ test('a report records its findings by reviewer kind and severity', () => {
     docs: { findings: 2, severities: { high: 1, low: 1 } },
     general: { findings: 1, severities: { medium: 1 } },
   })
+})
+
+test("the report records the builder's reading before its first write, through any tool that writes", () => {
+  const writers = {
+    edit: { type: 'tool_use', id: 'w1', name: 'Edit', input: { file_path: 'tests/tests/a.rs', old_string: 'a', new_string: 'b' } },
+    sed: { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "sed -i 's/a/b/' tests/tests/a.rs" } },
+    python: { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "python3 - <<'EOF'\nopen('tests/tests/a.rs', 'w').write('x')\nEOF" } },
+  }
+  for (const [name, writer] of Object.entries(writers)) {
+    const w = porting(`report-reading-${name}`, ['crates/pinax-kernel/src/lib.rs'])
+    const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+    assert.equal(brief.status, 0, brief.err)
+    const facts = JSON.parse(brief.out).facts
+    const t0 = Date.now() + 60000
+    const at = (s) => new Date(t0 + s * 1000).toISOString()
+    const read = (id, file) => ({ type: 'tool_use', id, name: 'Read', input: { file_path: path.join(w.work, file) } })
+    const shell = (id, command) => ({ type: 'tool_use', id, name: 'Bash', input: { command } })
+    w.transcript([
+      // Its opening context: 25,010 tokens.
+      request('m1', at(10), usage(20000, 10, 5000), [read('r1', facts)]),
+      toolResult('r1', at(11), 'f'.repeat(3000)),
+      // A file the facts file printed whole, read again, and the facts file read through the shell.
+      request('m2', at(20), usage(26000, 10, 1000), [read('r2', 'crates/pinax-kernel/src/lib.rs'), shell('r3', `cat ${facts}`)]),
+      toolResult('r2', at(21), 'k'.repeat(500)),
+      toolResult('r3', at(21), 'f'.repeat(200)),
+      // A ranged read of it through the shell, and a file the facts file did not print, which counts not.
+      request('m3', at(30), usage(30000, 10, 1000), [shell('r4', 'sed -n 1,5p crates/pinax-kernel/src/lib.rs'), read('r5', 'Cargo.toml')]),
+      toolResult('r4', at(31), 'k'.repeat(100)),
+      toolResult('r5', at(31), 'c'.repeat(700)),
+      // The first write: its context 61,010 tokens.
+      request('m4', at(40), usage(60000, 10, 1000), [writer]),
+      toolResult('w1', at(41), 'ok'),
+      // After it, nothing counts.
+      request('m5', at(50), usage(62000, 10, 1000), [read('r6', facts)]),
+      toolResult('r6', at(51), 'f'.repeat(999)),
+    ])
+    const done = w.loop('report', '--status', 'stopped')
+    assert.equal(done.status, 0, done.err)
+    const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
+    assert.deepEqual(
+      r.reading,
+      { first_write: at(40), requests: 3, context: 36000, facts_bytes: 3200, reread_bytes: 600 },
+      `${name}: the requests before the first write, its context there less the opening one, the facts file's bytes read and the whole-printed files' read again`,
+    )
+  }
 })
