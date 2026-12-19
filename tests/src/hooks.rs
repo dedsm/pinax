@@ -3,6 +3,7 @@
 //! machine's clone of it, unlocked with the store's key.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::{Run, Sandbox};
@@ -37,6 +38,22 @@ impl Sandbox {
         self.commit_all("store: 1 file");
         self.warm("off");
         self.install_hooks();
+    }
+
+    /// Makes the store's path an opted-in store whose hooks pass the hooks check (so `pinax commit` runs) but run a
+    /// program that judges nothing and pushes nothing: for tests of what a commit records, whatever its files hold,
+    /// which pay for no gate (the gate's own tests are check_staged.rs' and hooks.rs').
+    #[track_caller]
+    pub fn passing_hooks_store(&self) {
+        self.hooked_store();
+        let pass = self.root().join("pass");
+        fs::write(&pass, "#!/bin/sh\nexit 0\n").expect("a program");
+        fs::set_permissions(&pass, fs::Permissions::from_mode(0o755)).expect("executable");
+        for name in HOOKS {
+            let shim = format!("#!/bin/sh\n# pinax-hook {name} v1\nexec {} hook {name} \"$@\"\n", pass.display());
+            fs::write(self.hooks_dir().join(name), shim).expect("a shim");
+        }
+        self.pinax(&["hooks", "--check"]).ok();
     }
 
     /// Makes a bare repository beside the store (`remote.git` under the sandbox's root) the store's `origin`, and

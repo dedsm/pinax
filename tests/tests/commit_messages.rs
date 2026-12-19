@@ -4,25 +4,13 @@
 //! entry. log.md is the log part, never a file; every path outside the buckets counts under `store`; the generated
 //! files count only when the commit holds nothing else. No message names a page.
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use pinax_spec::{STAMP, Sandbox};
 
-use pinax_spec::{HOOKS, STAMP, Sandbox};
-
-/// A store opted in to fixed-clock commits, everything committed, whose hooks pass the hooks check (so `pinax
-/// commit` runs) but run a program that judges nothing: these tests are about the message alone, whatever the files
-/// hold (the gate's own tests are check_staged.rs').
+/// A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
+/// the message alone, whatever the files hold.
 fn store() -> Sandbox {
     let s = Sandbox::new();
-    s.hooked_store();
-    let pass = s.root().join("pass");
-    fs::write(&pass, "#!/bin/sh\nexit 0\n").expect("a program");
-    fs::set_permissions(&pass, fs::Permissions::from_mode(0o755)).expect("executable");
-    for name in HOOKS {
-        let shim = format!("#!/bin/sh\n# pinax-hook {name} v1\nexec {} hook {name} \"$@\"\n", pass.display());
-        fs::write(s.hooks_dir().join(name), shim).expect("a shim");
-    }
-    s.pinax(&["hooks", "--check"]).ok();
+    s.passing_hooks_store();
     s
 }
 

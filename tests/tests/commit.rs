@@ -26,10 +26,11 @@ const NEWER: &str = "store v99 is newer than this CLI (v23): rebuild before comm
 /// The harness's date, as a log entry carries it.
 const TODAY: &str = "2026-01-15";
 
-/// A store opted in to fixed-clock commits, everything committed, its hooks installed.
+/// A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
+/// what a commit records.
 fn store() -> Sandbox {
     let s = Sandbox::new();
-    s.hooked_store();
+    s.passing_hooks_store();
     s
 }
 

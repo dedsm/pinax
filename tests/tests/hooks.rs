@@ -117,6 +117,9 @@ fn install_again_changes_nothing_and_check_says_installed() {
         assert_eq!(run.stdout, "hooks: installed\n", "{args:?}");
         assert_eq!(run.said(), Vec::<&str>::new(), "{args:?}");
     }
+    let run = s.pinax(&["hooks", "--install", "--check"]).ok();
+    assert!(run.stdout.starts_with("installed pre-commit, commit-msg, pre-push, post-commit in "), "{}", run.stdout);
+    assert_eq!(shims(&s), before, "both flags: install, then check, as brain's");
 }
 
 #[test]
