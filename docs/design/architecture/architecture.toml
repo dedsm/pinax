@@ -356,7 +356,11 @@ reads = [
   { context = "links", surface = ["graph", "inherit"] },
   { context = "config", surface = ["resolved"] },
 ]
-published = [{ part = "output", paths = ["crates/pinax-promises/src/retag.rs"] }]
+published = [
+  { part = "output", paths = ["crates/pinax-promises/src/retag.rs"] },
+  { part = "contracts", paths = ["crates/pinax-promises/src/task.rs", "crates/pinax-promises/src/people.rs",
+                                 "crates/pinax-promises/src/context.rs"] },
+]
 uses = []
 ports = ["Tasks"]
 

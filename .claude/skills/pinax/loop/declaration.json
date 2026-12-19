@@ -491,6 +491,15 @@
           "paths": [
             "crates/pinax-promises/src/retag.rs"
           ]
+        },
+        {
+          "part": "contracts",
+          "what": "contracts",
+          "paths": [
+            "crates/pinax-promises/src/task.rs",
+            "crates/pinax-promises/src/people.rs",
+            "crates/pinax-promises/src/context.rs"
+          ]
         }
       ]
     },
