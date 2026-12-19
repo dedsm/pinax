@@ -10,9 +10,11 @@ permissions:
 
 # Jobs side by side, so a run takes as long as the slowest. On each platform the check's Rust phases and its other
 # conformance checks run in one job (`scripts/dev check --without loop`) and the build loop's own tests in jobs of their
-# own, which need only node and git: on macOS, whose runners start processes slowly, in three shares
-# (scripts/check.d/loop --shard), so every test still runs on both platforms. Linux runs the check in the flake's dev
-# shell and builds the package in a job of its own. macOS runs the check with the tools the flake pins installed
+# own, which need only node and git: on macOS, whose runners start processes slowly, in two shares
+# (scripts/check.d/loop --shard), so every test still runs on both platforms. Two, not more: a run then holds four of
+# the five macOS runners a free account may hold at once, and no job waits for one (with three, the package job
+# waited 79 s). Linux runs the check in the flake's dev shell and builds the package in a job of its own. macOS runs
+# the check with the tools the flake pins installed
 # without Nix (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this
 # job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 # Compiled dependencies are cached by Swatinem/rust-cache: keyed by the toolchain, Cargo.lock and the manifests, saved
@@ -119,9 +121,8 @@ jobs:
       matrix:
         include:
           - { platform: linux, os: ubuntu-latest, shard: 1/1 }
-          - { platform: macos, os: macos-latest, shard: 1/3 }
-          - { platform: macos, os: macos-latest, shard: 2/3 }
-          - { platform: macos, os: macos-latest, shard: 3/3 }
+          - { platform: macos, os: macos-latest, shard: 1/2 }
+          - { platform: macos, os: macos-latest, shard: 2/2 }
     steps:
       - uses: actions/checkout@v4
       - name: the tool versions the flake pins
