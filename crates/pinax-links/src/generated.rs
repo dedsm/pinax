@@ -14,6 +14,7 @@ use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, Value, reference, stem};
+use pinax_pages::resolve::shared_stems;
 
 use crate::index;
 use crate::region;
@@ -95,16 +96,7 @@ impl Catalog {
 
     /// The catalog of `pages`, the store's files being `listed`.
     pub fn of(pages: Vec<Entry>, listed: &[RelPath]) -> Catalog {
-        let mut seen = BTreeSet::new();
-        let mut ambiguous = BTreeSet::new();
-        let markdown: BTreeSet<&RelPath> =
-            listed.iter().filter(|f| f.as_str().ends_with(".md") && !discover::is_out(f)).collect();
-        for file in markdown {
-            let s = stem(file.as_str());
-            if !seen.insert(s) {
-                ambiguous.insert(s.to_owned());
-            }
-        }
+        let ambiguous = shared_stems(listed).into_iter().map(str::to_owned).collect();
         Catalog { pages, ambiguous }
     }
 

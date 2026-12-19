@@ -54,6 +54,8 @@ pub enum Command {
     /// Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then
     /// due), as text rows or --json.
     Q(QueryArgs),
+    /// Write one file under raw/inbox/ (or '-' from stdin); with --title, a named raw file instead.
+    Capture(CaptureArgs),
 }
 
 impl Command {
@@ -73,6 +75,7 @@ impl Command {
             Command::Reindex(args) if args.check => CommandClass::PageReader,
             Command::Reindex(_) => CommandClass::Writer,
             Command::Q(_) => CommandClass::PageReader,
+            Command::Capture(_) => CommandClass::Writer,
         }
     }
 }
@@ -132,6 +135,26 @@ pub struct CheckArgs {
     /// Warnings fail the check too.
     #[arg(long)]
     pub strict: bool,
+}
+
+/// `capture`'s arguments: the text, once, as the argument or as --text.
+#[derive(Debug, clap::Args)]
+pub struct CaptureArgs {
+    /// The capture, or '-' to read stdin.
+    pub text: Option<String>,
+    /// The capture as an option (for a caller that cannot use stdin).
+    #[arg(long = "text", id = "text_option", value_name = "TEXT")]
+    pub text_option: Option<String>,
+    /// Write raw/YYYY-MM-DD-SLUG.md instead of an inbox capture (a source file a digest may pin; --about is its only
+    /// other option).
+    #[arg(long, value_name = "SLUG")]
+    pub title: Option<String>,
+    /// The page the capture is about: written as `about: [[<page>]]`.
+    #[arg(long, value_name = "REF")]
+    pub about: Option<String>,
+    /// The view it was captured from (a view id or module:<name>).
+    #[arg(long, value_name = "VIEW")]
+    pub from: Option<String>,
 }
 
 /// `reindex`'s flags.
@@ -270,6 +293,8 @@ mod tests {
         assert_eq!(class(&["pinax", "reindex", "--check"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "q"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "q", "--under", "p", "--json"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "capture", "x"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "capture", "--title", "t", "-"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

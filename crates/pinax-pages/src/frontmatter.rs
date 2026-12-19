@@ -120,8 +120,8 @@ fn needs_quote(s: &str) -> bool {
     "\"'#[]{}>|*&!%@`".contains(first) || s.contains(':') || py::strip(s) != s
 }
 
-/// A value as written: in double quotes when it needs them, with nothing escaped.
-fn scalar(s: &str) -> String {
+/// A value as written (brain's `_emit_scalar`): in double quotes when it needs them, with nothing escaped.
+pub fn scalar(s: &str) -> String {
     if needs_quote(s) { format!("\"{s}\"") } else { s.to_owned() }
 }
 

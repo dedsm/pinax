@@ -1,0 +1,18 @@
+[package]
+name = "pinax-capture"
+description = "Pinax's capture: the inbox's one-file captures, named raw files, and the inbox findings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-pages = { path = "../pinax-pages" }
+sha1_smol.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true

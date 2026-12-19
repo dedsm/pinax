@@ -13,13 +13,14 @@
 //! 2301–2324, `_RefIndex`): a path form by its path, a bare name by the one page with that stem; none, or several, is
 //! no page.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
 
 use crate::discover;
+use crate::frontmatter::parse;
 use crate::page::{Page, Value, stem, strip};
 use crate::ports::PageUniverse;
 
@@ -64,6 +65,36 @@ pub fn ref_target(value: &str) -> &str {
     let v = strip(strip(value).trim_matches(['[', ']']));
     let v = v.split('#').next().unwrap_or_default();
     strip(v.split('|').next().unwrap_or_default())
+}
+
+/// The stems more than one of the store's markdown files has, among `files` (what git sees): a file under a hidden
+/// directory or `tmp/` is none of them (brain's `_dup_stems` over `_store_md_files`). A link to a page with one of these
+/// stems names it by its path.
+pub fn shared_stems(files: &[RelPath]) -> BTreeSet<&str> {
+    let markdown: BTreeSet<&RelPath> =
+        files.iter().filter(|f| f.as_str().ends_with(".md") && !discover::is_out(f)).collect();
+    let mut seen = BTreeSet::new();
+    let mut shared = BTreeSet::new();
+    for file in markdown {
+        let s = stem(file.as_str());
+        if !seen.insert(s) {
+            shared.insert(s);
+        }
+    }
+    shared
+}
+
+/// The store's pages that have frontmatter, among `files`, in discovery's order, each read from the working tree
+/// (brain's `_pages_at("worktree")` less the pages with none): what a `RefIndex` is built over. A page that is not
+/// there, or cannot be read as text, is passed over; the check reports it where it judges pages.
+pub fn store_pages(files: &[RelPath], store: &dyn StoreFiles) -> Vec<(RelPath, Page)> {
+    discover::pages(files)
+        .into_iter()
+        .filter_map(|path| {
+            let page = parse(&store.read_text(&path).ok()?)?;
+            Some((path, page))
+        })
+        .collect()
 }
 
 /// The pages a reference may name: a path form by its path, a bare one by a stem only one page has.

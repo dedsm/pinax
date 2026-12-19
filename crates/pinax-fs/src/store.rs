@@ -64,7 +64,12 @@ impl StoreFiles for DiskStore {
 
 impl StoreWriter for DiskStore {
     fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
-        std::fs::write(self.root.join(path.as_str()), bytes).map_err(|e| WriteError(e.to_string()))
+        let full = self.root.join(path.as_str());
+        let why = |e: std::io::Error| WriteError(e.to_string());
+        if let Some(parent) = full.parent() {
+            std::fs::create_dir_all(parent).map_err(why)?;
+        }
+        std::fs::write(full, bytes).map_err(why)
     }
 }
 
@@ -107,7 +112,10 @@ mod tests {
         assert_eq!(store.write(&path("projects/p.md"), b"one"), Ok(()));
         assert_eq!(store.write(&path("projects/p.md"), b"two"), Ok(()));
         assert_eq!(store.read_text(&path("projects/p.md")), Ok("two".to_owned()));
-        assert!(store.write(&path("none/p.md"), b"x").is_err(), "no directory is made");
+        assert_eq!(store.write(&path("raw/inbox/n.md"), b"x"), Ok(()), "its directories are made");
+        assert_eq!(store.read_text(&path("raw/inbox/n.md")), Ok("x".to_owned()));
+        std::fs::write(dir.path().join("file"), "x").expect("a file");
+        assert!(store.write(&path("file/p.md"), b"x").is_err(), "a file is no directory");
     }
 
     #[test]

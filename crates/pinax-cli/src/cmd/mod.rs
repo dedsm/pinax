@@ -2,6 +2,7 @@
 //! machine's configuration, later the contexts' adapters), writing to the output it is given and returning the run's
 //! exit status.
 
+mod capture;
 mod check;
 mod config;
 mod encrypt;
@@ -104,5 +105,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Check(args) => check::run(args, cx, err),
         Command::Reindex(args) => reindex::run(args, cx, out, err),
         Command::Q(args) => q::run(args, cx, out, err),
+        Command::Capture(args) => capture::run(args, cx, out, err),
     }
 }

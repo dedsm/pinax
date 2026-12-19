@@ -73,7 +73,7 @@ impl std::error::Error for WriteError {}
 /// Writing the files of a store's working tree, by their paths from its root: how a write set a context computed is
 /// applied. The fs adapter implements it on disk.
 pub trait StoreWriter {
-    /// Replaces the file at `path` with `bytes`, making it when it is not there.
+    /// Replaces the file at `path` with `bytes`, making it, and the directories above it, when they are not there.
     fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError>;
 }
 

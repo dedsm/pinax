@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 clap.workspace = true
 path-clean.workspace = true
+pinax-capture = { path = "../pinax-capture" }
 pinax-clock = { path = "../pinax-clock" }
 pinax-config = { path = "../pinax-config" }
 pinax-encryption = { path = "../pinax-encryption" }

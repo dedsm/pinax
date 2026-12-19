@@ -1,10 +1,13 @@
 //! `pinax check [paths] [--strict]` on the working tree (brain.py's `cmd_check` without `--staged`). The rules and
 //! the verdict are the Gate's (`pinax_gate::worktree`), the configuration's findings its own; here the configuration
 //! is loaded and handed to the Gate, the paths named are read from the working directory (one outside the store is passed over, as brain passes
-//! over a path it cannot place), and the verdict is printed: the warnings, then the errors, then their count.
+//! over a path it cannot place), and the verdict is printed: the warnings, then the errors, then their count. With no
+//! path named, the store's pass ends with the Capture context's inbox findings (brain.py 3308–3311), added to the
+//! Gate's verdict here: the Gate reads no capture.
 
 use std::io::{self, Write};
 
+use pinax_capture::findings as inbox;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::validate::BuiltinFields;
 use pinax_gate::verdict::Verdict;
@@ -46,7 +49,11 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Resul
     let target = if args.paths.is_empty() { Target::Store } else { Target::Paths(&named) };
     // Version drift is a note, never a finding: the verdict and its exit status are the Gate's alone.
     let note = stamp::note(&store_version(cx.files));
-    report(&check(&tree, target), note, args.strict, err)
+    let mut verdict = check(&tree, target);
+    if let Target::Store = target {
+        verdict.extend(inbox::worktree(&listed, cx.files));
+    }
+    report(&verdict, note, args.strict, err)
 }
 
 /// The verdict on `err`: each warning, each error, the stamp's note when there is one, then their count when the

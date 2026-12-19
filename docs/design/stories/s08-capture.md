@@ -27,7 +27,7 @@ Brain tests to cover: test_fast_capture_line, test_slow_capture (plain capture a
 
 - **Size**: M
 - **Risk**: low: a new writer that only adds files under raw/, and inbox findings in check.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/capture.rs && scripts/dev check`
