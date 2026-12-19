@@ -7,6 +7,7 @@ mod capture;
 mod check;
 mod commit;
 mod config;
+mod config_page;
 mod edit;
 mod encrypt;
 mod hook;

@@ -1,5 +1,5 @@
-//! `pinax config [--check] [--json] [--defaults]`: the settings in force and where each came from, their check, and
-//! the scaffold (brain.py's `cmd_config`, less `--page`).
+//! `pinax config [--page P] [--check] [--json] [--defaults]`: the settings in force and where each came from, their
+//! check, and the scaffold (brain.py's `cmd_config`); one page's settings (`--page`) are `config_page`'s.
 //!
 //! Brain's table also lists rules compiled into the CLI (`log.max_lines`, `snooze.days`, …), and its JSON holds them
 //! under `builtin`. Each belongs to a context Pinax has not built yet; until those contexts give their rows, the table
@@ -14,7 +14,7 @@ use pinax_config::value::Value;
 use pinax_pages::fields;
 use serde::Serialize;
 
-use super::{Context, json};
+use super::{Context, config_page, json};
 use crate::args::ConfigArgs;
 
 /// Runs `config` with `args`: the scaffold for `--defaults`, which reads nothing; otherwise the configuration in
@@ -39,6 +39,9 @@ pub fn run(args: &ConfigArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     }
     for e in config.problems() {
         writeln!(err, "error: {e} (that file is ignored)")?;
+    }
+    if let Some(page) = &args.page {
+        return config_page::run(page, args.json, &config, cx, out, err);
     }
     if args.json {
         writeln!(out, "{}", json::dumps(&Document::of(&config)))?;
@@ -130,7 +133,7 @@ impl Document<'_> {
 }
 
 /// A value as the JSON holds it (brain's `_config_json_value`): a date as its ISO text, an unset one as null.
-fn json_value(value: &Value) -> serde_json::Value {
+pub(super) fn json_value(value: &Value) -> serde_json::Value {
     match value {
         Value::Int(n) => (*n).into(),
         Value::Bool(b) => (*b).into(),
@@ -193,7 +196,7 @@ mod tests {
             autopush: None,
             hook_push: None,
         };
-        let args = ConfigArgs { check, json, defaults: false };
+        let args = ConfigArgs { page: None, check, json, defaults: false };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let status = run(&args, &cx, &mut out, &mut err).expect("written");
         let text = |b: Vec<u8>| String::from_utf8(b).expect("text");

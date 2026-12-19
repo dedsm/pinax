@@ -8,6 +8,8 @@
 //! Validation, the writers and the manual's table read these rows; a key in neither the registry nor the store's
 //! `schema.extra_fields` is unknown.
 
+use crate::field_findings;
+use crate::page::{Page, Value};
 use crate::schema::{Attention, Horizon, Kind, ShapeTag, Status};
 
 /// What a field's value is.
@@ -87,6 +89,19 @@ impl Field {
     /// A settable shape field of type `ty`.
     const fn shaped(name: &'static str, ty: FieldType, doc: &'static str) -> Field {
         Field { ty, settable: true, doc, ..Field::text(name) }
+    }
+}
+
+impl Field {
+    /// Whether the field may appear on `page`: on one of its shapes or kinds, or anywhere when it names neither
+    /// (brain's `_field_allowed`).
+    pub fn allowed_on(&self, page: &Page) -> bool {
+        field_findings::allowed(self, page)
+    }
+
+    /// Whether `value` is one the field takes (brain's `_bad_value` finding nothing).
+    pub fn takes(&self, value: &Value) -> bool {
+        field_findings::bad_value(self, value).is_none()
     }
 }
 

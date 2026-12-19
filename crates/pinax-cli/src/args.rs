@@ -500,6 +500,9 @@ fn days(text: &str) -> Result<u64, String> {
 /// `config`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct ConfigArgs {
+    /// The resolution chain of one page's settings.
+    #[arg(long, value_name = "PAGE")]
+    pub page: Option<String>,
     /// Validate pinax.toml and local.toml: every error on stderr, exit 1 on any.
     #[arg(long)]
     pub check: bool,

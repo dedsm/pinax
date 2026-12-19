@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-pages = { path = "../pinax-pages" }
 regex.workspace = true

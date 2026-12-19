@@ -8,7 +8,7 @@
 use pinax_config::registry::WORK_KINDS;
 use pinax_kernel::relpath::RelPath;
 
-use crate::page::Page;
+use crate::page::{Page, Value};
 use strum::{EnumString, IntoStaticStr, VariantArray, VariantNames};
 
 /// What a page is.
@@ -203,8 +203,19 @@ pub const LIVE_STATUSES: [Status; 2] = [Status::Active, Status::Blocked];
 /// Whether `page` is live work (brain's `is_live_work`): a kind that carries work (the registry's `WORK_KINDS`), in a
 /// status that implies motion.
 pub fn is_live_work(page: &Page) -> bool {
+    is_work(page) && page.text("status").is_some_and(|s| LIVE_STATUSES.iter().any(|l| l.name() == s))
+}
+
+/// Whether `page` is of a kind that carries work (the registry's `WORK_KINDS`), whatever its status.
+pub fn is_work(page: &Page) -> bool {
     page.text("kind").is_some_and(|k| WORK_KINDS.contains(&k))
-        && page.text("status").is_some_and(|s| LIVE_STATUSES.iter().any(|l| l.name() == s))
+}
+
+impl ShapeTag {
+    /// Whether `page` carries this tag: its `tags`, a list, hold it.
+    pub fn on(self, page: &Page) -> bool {
+        matches!(page.get("tags"), Some(Value::List(tags)) if tags.iter().any(|t| t == self.name()))
+    }
 }
 
 /// The date a scaffold page carries where a real one belongs: the template is a static copy that cannot know the

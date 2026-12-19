@@ -59,11 +59,11 @@ pub(crate) fn tags(page: &Page) -> &[String] {
 
 /// Whether the page's tags hold `tag`.
 pub(crate) fn tagged(page: &Page, tag: ShapeTag) -> bool {
-    tags(page).iter().any(|t| t == tag.name())
+    tag.on(page)
 }
 
 /// Whether `f` may appear on `page`: on one of its shapes, or one of its kinds (brain's `_field_allowed`).
-fn allowed(f: &Field, page: &Page) -> bool {
+pub(crate) fn allowed(f: &Field, page: &Page) -> bool {
     if f.shapes.is_empty() && f.kinds.is_empty() {
         return true;
     }

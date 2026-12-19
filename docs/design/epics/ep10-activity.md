@@ -70,7 +70,7 @@ Brain tests to cover: config --page cases of test_fast_config.
 
 - **Size**: S
 - **Risk**: low: a new read-only command; the field inheritance it adds is read by the day only later.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST20, ST10
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/config_page.rs && scripts/dev check`
