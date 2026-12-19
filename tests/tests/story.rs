@@ -405,10 +405,8 @@ fn a_story_with_no_risk_or_a_risk_with_no_reason_gives_none() {
     let bare = read(&planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}{ONE_CONTEXT}")));
     assert_eq!(bare["story"]["risk"], serde_json::Value::Null, "no Risk line, no risk");
     assert_eq!(bare["story"]["risk_reason"], serde_json::Value::Null);
-    let level = read(&planted(
-        "- **AC1** `check`: (ST1) One line.\n",
-        &format!("{READY}- **Risk**: high\n{ONE_CONTEXT}"),
-    ));
+    let level =
+        read(&planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}- **Risk**: high\n{ONE_CONTEXT}")));
     assert_eq!(level["story"]["risk"], "high");
     assert_eq!(level["story"]["risk_reason"], serde_json::Value::Null, "a level alone has no reason");
 }
@@ -466,7 +464,10 @@ fn a_wrapped_line_that_opens_with_a_number_and_a_parenthesis_is_part_of_its_fiel
     let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", &fields));
     assert_eq!(
         reads(&read),
-        [("xtask/src/main.rs", "the reader (lines 600– 642) and the reviewers' lenses"), ("docs/design/epics/index.md", "the")],
+        [
+            ("xtask/src/main.rs", "the reader (lines 600– 642) and the reviewers' lenses"),
+            ("docs/design/epics/index.md", "the")
+        ],
         "the line opening with 642) joined; one opening with 1. a nested list"
     );
 }
