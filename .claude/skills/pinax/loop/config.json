@@ -108,9 +108,9 @@
   },
   "health": {
     "baseline": {
-      "M": { "dollars": 12.92, "minutes": 64, "provisional": true, "from": "Proofhouse's eight M builds on its loop, until Pinax's first five M builds set its own" },
-      "S": { "dollars": 9.2, "minutes": 35.3, "provisional": true, "from": "Proofhouse's one S build on its loop, until Pinax's first five S builds set its own" },
-      "XS": { "dollars": 5.81, "minutes": 29.4, "provisional": true, "from": "Proofhouse's XS builds on its loop, until Pinax's first five XS builds set its own" }
+      "M": { "dollars": 12.21, "minutes": 38.5, "provisional": false, "at": "2026-12-19", "commit": "b241e33eda98a0942f8e6c019606e47937f4652a", "builds": ["E03", "E04", "E05", "E48", "E49", "E57", "E54", "E41", "E58", "E59", "E08", "E09", "E10", "E63", "E64", "E65", "E15", "E12"], "from": "David's reset with E66: the median of Pinax's landed M builds on the builder's configured model, as the tally counts them once P32 corrects their reports" },
+      "S": { "dollars": 9.46, "minutes": 33.8, "provisional": true, "at": "2026-12-19", "commit": "b241e33eda98a0942f8e6c019606e47937f4652a", "builds": ["E60", "E43", "E62"], "from": "David's reset with E66: the median of Pinax's three landed S builds on the configured model, provisional until its first five" },
+      "XS": { "dollars": 3.95, "minutes": 12.3, "provisional": true, "at": "2026-12-19", "commit": "b241e33eda98a0942f8e6c019606e47937f4652a", "builds": ["E61"], "from": "David's reset with E66: Pinax's one landed XS build on the configured model, provisional until its first five" }
     },
     "settle": 5,
     "threshold": 1.25,
