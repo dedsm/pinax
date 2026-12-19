@@ -31,8 +31,9 @@ case $1 in
     fi
     exit "$(code test)" ;;
   check)
-    # Given --junit <dir>, the check's JUnit reports: the files in $FAKE_DIR/check-junit/, as its run wrote them.
-    if [[ \${2-} == --junit ]]; then mkdir -p "$3"; cp "$FAKE_DIR"/check-junit/*.xml "$3"/ 2>/dev/null; fi
+    # Given --junit <dir>, the check's JUnit reports and its phases' times: the files in $FAKE_DIR/check-junit/, as its
+    # run wrote them.
+    if [[ \${2-} == --junit ]]; then mkdir -p "$3"; cp "$FAKE_DIR"/check-junit/* "$3"/ 2>/dev/null; fi
     exit "$(code check)" ;;
   cargo) exit 0 ;;
   *) exit 2 ;;
