@@ -28,22 +28,27 @@ import {
   loopInfo,
   matches,
   now,
+  offText,
   options,
   patchOf,
+  projectDir,
   readJson,
+  readLines,
   recordsOf,
   refuse,
+  requestsOf,
   riskNow,
   riskOf,
   sameChange,
   specChange,
+  splitOf,
   testsCommitOf,
   testsOnly,
   top,
   touchedAll,
   writeJson,
 } from './lib.mjs'
-import { reports } from './tally.mjs'
+import { reports, trialBuilds } from './tally.mjs'
 
 const ENTRY = `node ${config().home}/loop.mjs`
 
@@ -290,13 +295,14 @@ const reviewersFor = (cfg, level, paths) => {
 }
 
 // The builder's model and effort: the risk's effort, but an epic of a size in the effort trial runs at the trial's
-// effort whatever its risk, while fewer of the trial's builds than it counts have their reports (an epic briefed in
-// the trial stays in it when briefed again).
+// effort whatever its risk, while fewer of the trial's builds than it counts have their reports, a build counted only
+// when every builder request of its transcript ran at the trial's effort on the configured model (S16's AC33; an epic
+// briefed in the trial stays in it when briefed again).
 const builderFor = (cfg, level, epic, past, saved) => {
   const builder = { model: cfg.models.builder.model, effort: cfg.models.builder.effort[level] }
   const trial = cfg.models.builder.trial
   if (!trial || !(trial.sizes || []).includes(epic.size)) return builder
-  const ran = past.filter((r) => r.models?.builder?.trial).length
+  const ran = trialBuilds(cfg, past).length
   if (ran >= trial.builds && !saved?.models?.builder?.trial) return builder
   return { ...builder, effort: trial.effort, trial: true }
 }
@@ -795,13 +801,30 @@ export const state = (root, cfg, epic) => {
   return outgoing(root, cfg, dir, epic, tip)
 }
 
+// The builder's requests in this session since the epic was first briefed, by model and effort, beside the brief's,
+// when they ran off it: nothing in the loop sets a session's effort, so `next` says so while the build goes on
+// (S16's AC33). Null with no session, no transcript, or a builder that ran as briefed.
+const offBrief = (root, cfg, epic, session) => {
+  const said = readJson(path.join(recordsOf(root, cfg, epic), 'brief.json'))
+  const briefed = said?.models?.builder
+  if (!briefed || !session) return null
+  const briefs = readLines(path.join(recordsOf(root, cfg, epic), 'events.jsonl')).filter((e) => e.step === 'brief' && e.exit === 0)
+  const since = Date.parse(briefs[0]?.at || said.at)
+  const split = splitOf(requestsOf(path.join(projectDir(root), `${session}.jsonl`), since))
+  return split.length ? offText(briefed, split) : null
+}
+
 export const next = async (args) => {
   const root = top()
   const cfg = config()
   const { positional, opts } = options(args)
   const epic = currentEpic(root, cfg, opts.epic || positional[0])
   const s = state(root, cfg, epic)
-  return { data: { epic, ...s }, text: `${epic}: ${s.step}: ${s.why}${s.run ? `\nrun: ${s.run}` : ''}` }
+  const off = isSpec(epic) ? null : offBrief(root, cfg, epic, opts.session || process.env.CLAUDE_CODE_SESSION_ID)
+  return {
+    data: { epic, ...s, ...(off ? { off_brief: off } : {}) },
+    text: `${epic}: ${s.step}: ${s.why}${s.run ? `\nrun: ${s.run}` : ''}${off ? `\nnote: ${off}; the brief only says the effort, the session sets it` : ''}`,
+  }
 }
 
 // A reviewer's brief, written by the script from the epic, its criteria, the records and the diff, never by the

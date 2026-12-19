@@ -89,7 +89,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   paths call whatever the risk, an epic's or a specs-only change's (`architecture`, on the declaration and its check); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
-  builds, which the tally judges by review findings), each reviewer's model; `prices`: dollars per million tokens,
+  builds, which the tally judges by review findings, a build counted only when every builder request ran at the
+  trial's effort on the configured model), each reviewer's model; `prices`: dollars per million tokens,
   dated;
   `health`: the baseline per size (Proofhouse's, provisional until Pinax's own five runs of a size set it), the
   threshold and the retro's rhythm (`retro`).
@@ -99,7 +100,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
   many builds before a change it compares, the `least` that must have run on it, the fix trailer it reads, `fixes`,
-  and each quality signal's threshold, `quality`, in findings, red runs or defects a build); and how often a miss
+  and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high
+  findings, red runs and later defects, so a single one in a window of builds is a regression, and 1 for findings);
+  and how often a miss
   (a declared call re-rated, a risk trigger) must repeat before the tally names it (`misses.repeat`).
 - `cache`: the cache-lifetime measure: over how many recent builds the tally sums it (`builds`), and the wait in
   seconds a 5-minute cache would not outlive (`wait`).
@@ -134,6 +137,18 @@ a specs-only one. The tally prices a move that would give a role its facts from 
 remove (those whose every tool call reads facts, a file read through `rtk read` among them: their cache reads and
 output at the role's prices, less the cache write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
 cache lifetime from.
+
+A report counts each build as it ran. For every role it records the requests its transcripts show at each model and
+effort, request by request (`usage.roles.<role>.ran`), beside the model and effort the brief set the builder
+(`models.builder`) and the builder's requests off either (`models.off`). Nothing in the loop sets a session's effort:
+the brief only says it, so the report's line and `next` name a builder that ran off its brief, with its split. A build
+any of whose builder requests ran a model other than the configured one is kept out of health, the size baselines, the
+effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart with
+its split (`apart`); a report written before reports kept the split is read from its transcripts while they remain.
+The effort trial counts a build only when every builder request ran at the trial's effort, the brief keeps briefing XS
+and S epics into it until that many have, and `health` says how many of the builds briefed into it ran off its effort.
+`report --status landed` refuses (exit 2), naming the step the change is at, a run whose CI on its pushed head has not
+passed: still running, rerun for want of a runner, failed, or not yet seen.
 
 An epic's size and risk are judged, each with a reason, by the agent that writes it, and re-rated from its code
 (D-007): the brief reads both as `origin/main`'s story has them and refuses an epic with no risk or a risk with no

@@ -508,7 +508,7 @@ and a revert of one part would leave the others counting builds the first one ke
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger), the judge's guarantee and the
   report's landed status among them, and no product code; nothing raises it: it changes what is counted, refuses one
   more report, and keeps XS and S builds briefed at the trial's effort longer, which changes no rule a build is held to.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E58
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

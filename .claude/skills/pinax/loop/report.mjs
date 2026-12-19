@@ -15,7 +15,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
-import { baselineOf, reports } from './tally.mjs'
+import { baselineOf, builds } from './tally.mjs'
 import {
   allRecords,
   base,
@@ -29,20 +29,23 @@ import {
   head,
   isSpec,
   LEVELS,
-  landedEpic,
   listDirs,
   loopInfo,
   now,
+  offOf,
+  offText,
   options,
   priceOf,
   projectDir,
   readJson,
   readLines,
   recordsOf,
+  refuse,
   riskNow,
   sessionId,
   sharedDir,
   specChange,
+  splitOf,
   top,
   writeJson,
 } from './lib.mjs'
@@ -145,7 +148,7 @@ const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
   const happened = rerating ? riskNow(root, cfg, said, mine, rerating).level : actual.level
   const gap = LEVELS.indexOf(level) - LEVELS.indexOf(happened)
   const declared = said.epic?.size || null
-  const baseline = declared ? baselineOf(cfg, declared, reports(root, cfg).filter(landedEpic)) : null
+  const baseline = declared ? baselineOf(cfg, declared, builds(root, cfg).all) : null
   const predicted = said.declared
     ? { level, declared: said.declared.risk ?? null, reason: said.declared.risk_reason ?? null }
     : { level, triggers: (said.risk?.triggers || []).map((t) => ({ trigger: t.trigger, level: t.level })) }
@@ -190,6 +193,12 @@ export const report = async (args) => {
   const dir = recordsOf(root, cfg, epic)
   const session = sessionId(opts.session)
   const said = readJson(path.join(dir, 'brief.json'), {})
+  // A run is landed once its pushed head's CI passed, as the state reads it from the base and the CI record, never on
+  // the word given: a run still at another step is refused, naming it (S16's AC35).
+  const s = state(root, cfg, epic)
+  if (opts.status === 'landed' && s.step !== 'report' && s.step !== 'done') {
+    refuse(`${epic} has not landed: next is ${s.step}: ${s.why}; report it landed once its CI on its pushed head passed, or report it as it stands (--status stopped)`)
+  }
   const events = readLines(path.join(dir, 'events.jsonl'))
   const others = everyEvent(root, cfg).filter((e) => e.epic !== epic && e.step === 'report' && e.session === session)
   // A change to the specs alone is what it is, never a feat build, and its work began when the session first wrote one
@@ -249,6 +258,8 @@ export const report = async (args) => {
     for (const [k, n] of Object.entries(e.tools)) r.tools[k] = (r.tools[k] || 0) + n
     if (e.dollars !== null) r.dollars = round((r.dollars || 0) + e.dollars, 4)
   }
+  // Each role's requests by model and effort, as its transcripts show them request by request (S16's AC32).
+  for (const [k, r] of Object.entries(roles)) r.ran = splitOf(entries.filter((e) => e.role === k).flatMap((e) => e.list))
   if (roles.builder) {
     roles.builder.failures = failures
     // How long the builder waited between two requests at most, and its cache writes as billed against the 5-minute
@@ -294,7 +305,6 @@ export const report = async (args) => {
   const reviews = reviewRecords(root, cfg, epic)
   const findings = reviews.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
   const rerating = reratingOf(reviews)
-  const s = state(root, cfg, epic)
   // Pushed and its CI passed (the state asks the base, fetched, and the CI record), a run is landed whatever was given.
   const status = opts.status || (s.step === 'report' || s.step === 'done' ? 'landed' : ['push', 'ci'].includes(s.step) ? 'built' : 'stopped')
   const usage = {
@@ -316,10 +326,13 @@ export const report = async (args) => {
       }
     : null
   const agents = entries.filter((e) => e.role !== 'builder').length
+  // The builder against what the brief set it: the requests off its model, off its effort (AC32, AC33).
+  const briefed = said.models?.builder || null
+  const off = briefed && roles.builder ? offText(briefed, roles.builder.ran) : null
   const line =
     `${kind} ${epic} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min, ` +
     `${agents} agents, ${usage.full_checks} full checks, ${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
-    `${usage.unpriced.length ? `; no price for ${usage.unpriced.join(', ')}` : ''}${missing ? `; ${missing}` : ''}`
+    `${usage.unpriced.length ? `; no price for ${usage.unpriced.join(', ')}` : ''}${missing ? `; ${missing}` : ''}${off ? `; ${off}` : ''}`
   const out = {
     epic,
     kind,
@@ -332,8 +345,9 @@ export const report = async (args) => {
     estimate: said.epic ? said.epic.estimate || null : null,
     spec,
     domains: (said.domains || []).map((d) => d.name),
-    // The builder's model and effort as the brief set them, and whether the build was in the effort trial.
-    models: said.models ? { builder: said.models.builder } : null,
+    // The builder's model and effort as the brief set them, whether the build was in the effort trial, and the
+    // requests its transcript shows off that model and off that effort, of all of them.
+    models: briefed ? { builder: briefed, off: roles.builder ? offOf(roles.builder.ran, briefed) : null } : null,
     // The risk review ran at: the brief's and the diff's, the higher.
     // The risk the reviews ran at: the declared one, or the highest re-rating, held at its floors.
     risk: said.risk ? riskNow(root, cfg, said, mine, rerating).level : null,

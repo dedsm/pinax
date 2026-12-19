@@ -722,6 +722,57 @@ export const lineCount = (root, file) => {
   }
 }
 
+// Whether a run ran as configured, for the brief, the report and the tally (S16's AC32, AC33). A model the config
+// names by its family (opus) is any id of that family (claude-opus-5-5, dated or not); a full id is itself.
+export const sameModel = (configured, ran) => {
+  const want = String(configured || '')
+  const got = String(ran || '')
+  return got === want || got === `claude-${want}` || got.startsWith(`claude-${want}-`)
+}
+// A role's requests ({model, effort}) by model and effort: each pair once, in the order first seen, with how many
+// requests ran at it; an effort its transcript does not name is null, unknown.
+export const splitOf = (requests) => {
+  const out = []
+  for (const r of requests) {
+    const model = r.model || null
+    const effort = r.effort || null
+    const x = out.find((y) => y.model === model && y.effort === effort)
+    if (x) x.requests += 1
+    else out.push({ model, effort, requests: 1 })
+  }
+  return out
+}
+const requestsIn = (split) => split.reduce((n, x) => n + x.requests, 0)
+// A builder's split against what it was set: the requests off the configured model, the requests at a known effort
+// other than the briefed one, and all of them. Nothing in the loop sets a session's effort, so the brief only says it.
+export const offOf = (split, { model, effort } = {}) => ({
+  model: requestsIn(split.filter((x) => x.model && !sameModel(model, x.model))),
+  effort: effort ? requestsIn(split.filter((x) => x.effort && x.effort !== effort)) : 0,
+  of: requestsIn(split),
+})
+// Every request of a split at this effort: an unknown effort is not proven to be it.
+export const allAt = (split, effort) => split.length > 0 && split.every((x) => x.effort === effort)
+export const splitText = (split) => split.map((x) => `${x.model}${x.effort ? ` at ${x.effort}` : ''} ${x.requests}`).join(', ')
+// What a report and `next` say of a builder that ran off its brief, or null when it ran as briefed.
+export const offText = (briefed, split) => {
+  const off = offOf(split, briefed)
+  return off.model || off.effort ? `the builder ran off its brief (${briefed.model} at ${briefed.effort}): ${splitText(split)}` : null
+}
+// A transcript's requests from `since` on, each once (a transcript writes one line per content block), with its time,
+// model and effort; a request Claude Code made up itself (model <synthetic>) is none.
+export const requestsOf = (file, since = NaN) => {
+  const seen = new Map()
+  for (const line of readLines(file)) {
+    const t = Date.parse(line.timestamp)
+    if (Number.isFinite(since) && !(t >= since)) continue
+    const m = line.type === 'assistant' && line.message && line.message.usage ? line.message : null
+    if (!m || m.model === '<synthetic>') continue
+    const key = m.id || line.requestId || line.uuid
+    if (!seen.has(key)) seen.set(key, { at: t, model: m.model || null, effort: line.effort || null, usage: m.usage })
+  }
+  return [...seen.values()]
+}
+
 // A model's prices from the config's (dollars per million tokens), by its id or its dated id; null when it has none.
 export const priceOf = (prices, model) => {
   const models = (prices && prices.models) || {}

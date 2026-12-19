@@ -120,7 +120,9 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
     `stop`; it is fixed in a commit of its own before the next epic. Once the epic has landed and the base moved past
     it, `next` says so and points at `scripts/dev story next`; a change pushed by hand gets its CI and its report too.
 11. **Report**: `node .claude/skills/pinax/loop/loop.mjs report --status landed` (or `--status stopped` when the build
-    stops anywhere: a report is written however the run ends). It reads this session's own records and its
+    stops anywhere: a report is written however the run ends). `landed` is refused (exit 2), naming the step the change
+    is at, until CI on its pushed head has passed: run that step, or report the run as it stands. The report, like
+    `next`, names a builder that ran off the model or the effort its brief set, with its requests by model and effort. It reads this session's own records and its
     reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults. Then
     `node .claude/skills/pinax/loop/loop.mjs health`, which compares the recent runs with the baseline and says when a
     retro is due. When it says due, run `/pinax:retro`, with no one asked: its proposals wait for David. Give both

@@ -124,7 +124,7 @@
       "after": 10,
       "least": 5,
       "fixes": "Fixes-epic",
-      "quality": { "severe": 0.2, "findings": 1, "ci_red": 0.2, "defects": 0.2 }
+      "quality": { "severe": 0, "findings": 1, "ci_red": 0, "defects": 0 }
     },
     "guarantees": {
       "red": [".claude/skills/pinax/loop/red.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],

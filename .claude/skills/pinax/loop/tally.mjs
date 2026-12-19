@@ -20,6 +20,7 @@ import {
   LEVELS,
   SIZES,
   agentOf,
+  allAt,
   byTime,
   cacheLifetime,
   config,
@@ -31,6 +32,7 @@ import {
   matches,
   measure,
   now,
+  offOf,
   options,
   priceOf,
   readJson,
@@ -38,6 +40,8 @@ import {
   refuse,
   sessionId,
   sharedDir,
+  splitOf,
+  splitText,
   top,
   writeJson,
 } from './lib.mjs'
@@ -207,7 +211,7 @@ const callsOf = (file, start, end) => {
       const key = m.id || line.requestId || line.uuid
       if (!order.has(key)) {
         order.set(key, order.size)
-        requests.push({ at: t, model: m.model, usage: m.usage })
+        requests.push({ at: t, model: m.model, effort: line.effort || null, usage: m.usage })
       }
       for (const b of m.content) {
         if (b && b.type === 'tool_use') uses.set(b.id, { name: b.name || '?', command: b.name === 'Bash' ? String(b.input?.command || '') : null, at: order.get(key) })
@@ -221,6 +225,45 @@ const callsOf = (file, start, end) => {
     return { ...u, tokens, carried: tokens * Math.max(0, order.size - u.at - 1) }
   })
   return { calls, requests }
+}
+
+// How a build's builder ran, request by request (S16's AC32): the split its report keeps; for a report written before
+// reports kept it, the split its transcript shows while it remains; else the one model its report names, at an effort
+// not known. Set against the model the config sets the builder and the effort its brief set.
+export const ranOf = (cfg, r) => {
+  if (r.ran_as) return r.ran_as
+  const own = r.usage?.roles?.builder
+  let split = Array.isArray(own?.ran) ? own.ran : null
+  let from = 'report'
+  if (!split) {
+    const file = sessionFile(r.session)
+    const a = (r.usage?.agents || []).find((x) => x.role === 'builder')
+    const requests = file && a ? callsOf(file, a.start, a.end).requests : []
+    if (requests.length) {
+      split = splitOf(requests)
+      from = 'transcript'
+    } else split = own?.model ? [{ model: own.model, effort: null, requests: own.requests || 0 }] : []
+  }
+  const briefed = { model: r.models?.builder?.model || cfg.models.builder.model, effort: r.models?.builder?.effort || null }
+  r.ran_as = { split, from, off: offOf(split, briefed) }
+  return r.ran_as
+}
+
+// The builds the numbers count: landed epics alone, never a stopped run or a change to the specs alone. A build any of
+// whose builder requests ran off the configured model is kept apart: out of health, the size baselines, the effort
+// trial, the judge's verdicts on loop changes and the verdict on a role's model, and listed with its split (AC32).
+export const builds = (root, cfg, found = reports(root, cfg)) => {
+  const landed = found.filter(landedEpic)
+  const apart = landed.filter((r) => ranOf(cfg, r).off.model > 0)
+  return { landed, all: landed.filter((r) => !apart.includes(r)), apart }
+}
+
+// The effort trial's builds: briefed into it, and every builder request run at its effort, none off the configured
+// model (AC33). Nothing in the loop sets a session's effort, so the brief's word is not taken for it.
+export const trialBuilds = (cfg, rs) => {
+  const trial = cfg.models.builder.trial
+  if (!trial) return []
+  return rs.filter((r) => r.models?.builder?.trial && ranOf(cfg, r).off.model === 0 && allAt(ranOf(cfg, r).split, trial.effort))
 }
 
 // Each role's tool calls and requests in a report, read from the run's own transcripts, a call's `at` the index of its
@@ -322,13 +365,16 @@ export const baselineOf = (cfg, size, all) => {
   }
 }
 
-// The builder's effort trial: its builds against the earlier builds of their size, by review findings.
-const trialOf = (cfg, all) => {
+// The builder's effort trial: its builds against the earlier builds of their size, by review findings; and the
+// builds briefed into it whose builder ran requests at another effort, which it does not count (AC33).
+const trialOf = (cfg, all, landed) => {
   const trial = cfg.models.builder.trial
   if (!trial) return null
   const findings = (r) => r.review?.findings ?? 0
-  const inTrial = all.filter((r) => r.models?.builder?.trial)
-  const firstAt = inTrial.length ? inTrial[0] : null
+  const inTrial = trialBuilds(cfg, all)
+  const briefed = landed.filter((r) => r.models?.builder?.trial)
+  const off = briefed.filter((r) => ranOf(cfg, r).split.some((x) => x.effort && x.effort !== trial.effort))
+  const firstAt = briefed.length ? briefed[0] : null
   const earlier = all.filter((r) => !r.old && r.review && !r.models?.builder?.trial && trial.sizes.includes(sizeOf(r)) && (!firstAt || byTime(r, firstAt) < 0))
   const bySize = {}
   for (const size of trial.sizes) {
@@ -343,6 +389,8 @@ const trialOf = (cfg, all) => {
     effort: trial.effort,
     builds: inTrial.length,
     of: trial.builds,
+    briefed: briefed.length,
+    off_effort: off.map((r) => ({ epic: r.epic, split: ranOf(cfg, r).split })),
     findings_per_build: actual === null ? null : round(actual),
     earlier: expected === null ? null : round(expected),
     by_size: bySize,
@@ -641,9 +689,12 @@ const missesText = (m) => {
 }
 
 export const tallyOf = (root, cfg) => {
-  // The builds: landed epics alone, never a stopped run or a change to the specs alone.
-  const all = reports(root, cfg).filter(landedEpic)
+  // The builds: landed epics alone, never a stopped run or a change to the specs alone; health, the baselines, the
+  // trial, the judge and the models' verdict count those that ran on the configured model (all, last), and where the
+  // work went counts every landed build (lastLanded).
+  const { landed: every, all, apart } = builds(root, cfg)
   const last = all.slice(-(cfg.health.last || 20))
+  const lastLanded = every.slice(-(cfg.health.last || 20))
   // Health by size against the baseline.
   const health = {}
   for (const r of last) {
@@ -681,7 +732,7 @@ export const tallyOf = (root, cfg) => {
   const roles = new Map()
   const shell = new Map()
   const cache = []
-  for (const r of last) {
+  for (const r of lastLanded) {
     const seen = transcriptsOf(r)
     const lifetime = cacheOf(cfg, r, seen.builder)
     if (lifetime) cache.push({ epic: r.epic, ...lifetime, over: lifetime.longest_wait_seconds > cfg.cache.wait })
@@ -817,7 +868,7 @@ export const tallyOf = (root, cfg) => {
   }
 
   // The builder's effort trial, and a move to end it when its builds' findings rose.
-  const trial = trialOf(cfg, all)
+  const trial = trialOf(cfg, all, every)
   if (trial && trial.verdict === 'rose') {
     moves.push({
       role: 'builder',
@@ -828,7 +879,7 @@ export const tallyOf = (root, cfg) => {
 
   // Each epic's spec weight: its done check's length, its tests against its code, its estimate against what it
   // measures with today's rule (the report's stored number when its commits are not in this clone).
-  const specs = last
+  const specs = lastLanded
     .filter((r) => !r.old)
     .map((r) => {
       const today = remeasure(root, cfg, r)
@@ -851,14 +902,14 @@ export const tallyOf = (root, cfg) => {
   const list = listOf(root, cfg).proposals
   const defects = defectsOf(root, cfg)
   const changes = loopChanges(root, cfg, all, list, defects)
-  const misses = missesOf(cfg, all)
+  const misses = missesOf(cfg, every)
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
   // When the retro is due: every few landed epics since the last retro, or a threshold newly crossed.
   const retros = readLines(path.join(sharedDir(root), 'retros.jsonl'))
   const lastRetro = retros[retros.length - 1] || { landed: 0, crossed: [] }
-  const landed = all.length
+  const landed = every.length
   const since = landed - (lastRetro.landed || 0)
   const keys = crossed.map((c) => `${c.size} ${c.measure}`)
   const fresh = keys.filter((k) => !(lastRetro.crossed || []).includes(k))
@@ -876,6 +927,7 @@ export const tallyOf = (root, cfg) => {
     health,
     crossed,
     line,
+    apart: apart.map((r) => ({ epic: r.epic, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from })),
     roles: ranked,
     shell: shellKinds,
     moves,
@@ -908,7 +960,8 @@ export const tally = async () => {
       const at = (model, effort) => `${model}${effort ? ` at ${effort}` : ''}`
       return `model of ${m.role}: ${at(m.from, m.effort.from)} -> ${at(m.to, m.effort.to)}: ${m.verdict} (${m.before.builds} before, ${m.after.builds} after)`
     }),
-    ...(t.trial ? [`trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`] : []),
+    ...(t.apart.length ? [apartText(t.apart, config())] : []),
+    ...(t.trial ? [`trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`, ...(t.trial.briefed ? [offEffortText(t.trial)] : [])] : []),
     ...missesText(t.misses),
     ...t.moves.map((m) => `move: ${m.what}: ${m.arithmetic}`),
     ...changesText(t.changes, t.shown),
@@ -922,11 +975,17 @@ export const tally = async () => {
   return { data: t, text }
 }
 
+// The builds kept apart, each with its split, and the trial's briefed builds that ran off its effort.
+const apartText = (apart, cfg) =>
+  `kept apart, off the builder's configured model (${cfg.models.builder.model}): ${apart.map((a) => `${a.epic} (${splitText(a.split)})`).join('; ')}`
+const offEffortText = (trial) =>
+  `effort trial: ${trial.off_effort.length} of ${trial.briefed} builds briefed into it ran off its effort${trial.off_effort.length ? ` (${trial.off_effort.map((x) => `${x.epic}: ${splitText(x.split)}`).join('; ')})` : ''}`
+
 export const health = async () => {
   const root = top()
   const t = tallyOf(root, config())
-  const text = `${t.line}${t.retro.due ? `\nretro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}` : ''}`
-  return { data: { line: t.line, crossed: t.crossed, retro: t.retro }, text }
+  const text = `${t.line}${t.trial?.briefed ? `\n${offEffortText(t.trial)}` : ''}${t.retro.due ? `\nretro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}` : ''}`
+  return { data: { line: t.line, crossed: t.crossed, apart: t.apart, trial: t.trial, retro: t.retro }, text }
 }
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a
