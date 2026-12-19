@@ -171,7 +171,10 @@ const world = (name, { config: tweak, declaration, story = STORY } = {}) => {
   }
   // A reviewer, as Claude Code records one: told only to read its brief, ending with its findings, and a general
   // reviewer's re-rating of the size and the risk beside them (RERATING unless one is given; null gives none).
-  const reviewer = (id, briefFile, findings, rerating = /review-brief-general-/.test(briefFile) ? RERATING : null) => {
+  const reviewer = (id, briefFile, findings, rerating = /review-brief-general-/.test(briefFile) ? RERATING : null) =>
+    reviewerSaying(id, briefFile, `Checked.\n\`\`\`json\n${JSON.stringify({ findings, ...(rerating ? { rerating } : {}) })}\n\`\`\``)
+  // A reviewer whose last message is the text given, as it wrote it.
+  const reviewerSaying = (id, briefFile, text) => {
     const folder = path.join(claude, 'projects', work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
     fs.mkdirSync(folder, { recursive: true })
     const at = new Date().toISOString()
@@ -180,7 +183,7 @@ const world = (name, { config: tweak, declaration, story = STORY } = {}) => {
       {
         type: 'assistant',
         timestamp: at,
-        message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Checked.\n\`\`\`json\n${JSON.stringify({ findings, ...(rerating ? { rerating } : {}) })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
+        message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 20 } },
       },
     ]
     fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
@@ -209,7 +212,7 @@ const world = (name, { config: tweak, declaration, story = STORY } = {}) => {
     sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.'], other)
     sh(['git', 'push', '-q', 'origin', 'main'], other)
   }
-  return { work, remote, fake, sh, loop, commit, answers, reviewer, records, write, transcript, report, land }
+  return { work, remote, fake, sh, loop, commit, answers, reviewer, reviewerSaying, records, write, transcript, report, land }
 }
 
 // A transcript's lines: a request of the builder's (its usage, its content blocks) and a tool's result.
@@ -1728,7 +1731,7 @@ test('the general reviewer is given the declared calls and the facts, and review
   assert.match(said, /the sandbox, the dev commands or CI \(medium\)/, "the risk the diff's paths trigger")
   assert.match(said, /\d+ lines, code and tests together/, 'the lines measured')
   assert.match(said, /contexts the diff reaches: [^\n]*New things/, 'the contexts the diff reaches')
-  assert.match(said, /"rerating"/, 'its answer holds the re-rating')
+  assert.match(said, /"risk_reason"/, 'its answer holds the re-rating')
   const before = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n))
   w.reviewer('g0', briefOf(w.records, 'general'), [], null)
   const bare = w.loop('review', 'record', 'general', 'g0')
@@ -2278,4 +2281,229 @@ test('the effort trial counts no build off the configured model, and the brief c
   assert.equal(tallied(w).out.trial.builds, 4)
   const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
   assert.deepEqual(brief.models.builder, trial, 'four builds counted, of the five the trial counts')
+})
+
+// E64: the review guarantee's holes closed: the architecture reviewer on the fixes, the reviewer of the fixes never
+// stood in for, a re-rating that records, the published files no part names (S16's AC36 to AC40, P27, P29, P31).
+
+const TOML = 'docs/design/architecture/architecture.toml'
+const doneStory = (story = STORY) => story.replace('**Status**: open', '**Status**: done')
+
+test('once the architecture reviewer has read a change, a fix that changes the declaration, its check or a decision record calls it again on the fixes since', () => {
+  const w = world('architecture-again')
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, files: [TOML, 'crates/pinax-new/src/lib.rs', 'tests/tests/a.rs'] } } })
+  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [TOML]: '[contexts]\n' })
+  reviewBy(w, w.records, 'general', 'g1', [{ severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
+  reviewBy(w, w.records, 'docs', 'd1')
+  reviewBy(w, w.records, 'architecture', 'a1')
+  // A fix of the code alone calls no one again.
+  const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the nit')
+  assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
+  assert.equal(w.loop('gate').status, 0)
+  let next = nextOf(w)
+  assert.equal(next.step, 'push', next.why)
+
+  let n = 1
+  for (const [file, text] of [
+    [TOML, '[contexts]\n[contexts.new]\n'],
+    ['tools/archcheck/src/main.rs', 'fn main() {}\n'],
+    ['docs/design/decisions/d-009-a-choice.md', '# D-009: A choice\n'],
+  ]) {
+    w.commit({ [file]: text }, `fix(new): ${file}`)
+    assert.equal(w.loop('gate').status, 0)
+    next = nextOf(w)
+    assert.equal(next.step, 'review', `${file}: ${next.why}`)
+    assert.match(next.why, /architecture/, file)
+    assert.equal(w.loop('ready').status, 1, `${file}: not ready before the architecture reviewer reads the fix`)
+    assert.equal(w.loop('review', 'brief', 'architecture').status, 0)
+    const said = briefText(w.records, 'architecture')
+    assert.ok(said.includes(`diff --git a/${file} b/${file}`), `${file}: the fix's diff`)
+    assert.doesNotMatch(said, /^diff --git a\/tests\/tests\/a\.rs/m, `${file}: nothing before its last review`)
+    w.reviewer(`a${++n}`, briefOf(w.records, 'architecture'), [])
+    assert.equal(w.loop('review', 'record', 'architecture', `a${n}`).status, 0)
+    next = nextOf(w)
+    assert.equal(next.step, 'push', `${file}: ${next.why}`)
+  }
+})
+
+test('a change to the specs alone calls the architecture reviewer again when a fix after its review changes the declaration', () => {
+  const w = world('architecture-spec-again')
+  w.write(TOML, '[contexts]\n')
+  w.sh(['git', 'add', TOML])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): a context', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'sp1')
+  reviewBy(w, specDir(w), 'architecture', 'ar1')
+  assert.equal(nextOf(w).step, 'push')
+  w.write(TOML, '[contexts]\n[contexts.new]\n')
+  w.sh(['git', 'add', TOML])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): the context named', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  const next = nextOf(w)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /architecture/)
+})
+
+test('a decision record calls the architecture reviewer at its first review', () => {
+  const w = world('architecture-decision')
+  const record = 'docs/design/decisions/d-009-a-choice.md'
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, files: [record, 'crates/pinax-new/src/lib.rs', 'tests/tests/a.rs'] } } })
+  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  assert.ok(brief.models.reviewers.some((r) => r.kind === 'architecture'), JSON.stringify(brief.models.reviewers))
+  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [record]: '# D-009: A choice\n' })
+  reviewBy(w, w.records, 'general', 'g1')
+  reviewBy(w, w.records, 'docs', 'd1')
+  const next = nextOf(w)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /architecture/)
+  assert.equal(w.loop('review', 'brief', 'architecture').status, 0)
+  assert.match(briefText(w.records, 'architecture'), /decision record/)
+})
+
+test('a review first due after the fixes never stands in for the reviewer of the fixes', () => {
+  // A fix raises the risk to high: the security reviewer, first due then, reads HEAD, and the reviewer of the fixes is
+  // still called.
+  const w = world('fix-not-stood-in')
+  builtToGate(w)
+  reviewBy(w, w.records, 'general', 'g1', [{ severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
+  const fix = w.commit({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n' }, 'fix(gate): the nit')
+  assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
+  assert.equal(w.loop('gate').status, 0)
+  let next = nextOf(w)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /security/)
+  reviewBy(w, w.records, 'security', 's1')
+  next = nextOf(w)
+  assert.equal(next.step, 'review-fix', next.why)
+  assert.equal(w.loop('ready').status, 1, 'not ready before the reviewer of the fixes')
+  assert.equal(w.loop('review', 'brief', 'fix').status, 0)
+  const said = briefText(w.records, 'fix')
+  assert.match(said, /^diff --git a\/crates\/pinax-gate\/src\/lib\.rs/m, "the fix's diff")
+  assert.doesNotMatch(said, /^diff --git a\/tests\/tests\/a\.rs/m, 'nothing before the review it fixes')
+  w.reviewer('f1', briefOf(w.records, 'fix'), [])
+  assert.equal(w.loop('review', 'record', 'fix', 'f1').status, 0)
+  next = nextOf(w)
+  assert.equal(next.step, 'push', next.why)
+
+  // A high finding fixed in a fix that touches the docs: the docs reviewer, first due then, reads HEAD and finds
+  // nothing, and the reviewer of the fixes is still called.
+  const d = world('fix-not-stood-in-docs')
+  builtToGate(d)
+  reviewBy(d, d.records, 'general', 'g1', [{ severity: 'high', title: 'a fault', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
+  const fixed = d.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n', 'docs/guide.md': '# Guide\n' }, 'fix(new): the fault')
+  assert.equal(d.loop('review', 'answer', 'R1', '--fixed', fixed).status, 0)
+  assert.equal(d.loop('gate').status, 0)
+  next = nextOf(d)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /docs/)
+  reviewBy(d, d.records, 'docs', 'd1')
+  next = nextOf(d)
+  assert.equal(next.step, 'review-fix', next.why)
+})
+
+test("a critical or high finding fixed in any record, the tests reviewer's included, calls the reviewer of the fixes", () => {
+  const high = '**Risk**: high: it might touch the commit path'
+  const w = world('fix-tests-finding', { story: declaring(high) })
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  assert.equal(nextOf(w).step, 'review-tests')
+  reviewBy(w, w.records, 'tests', 't1', [{ severity: 'high', title: 'a case unproven', where: 'tests/tests/a.rs:2', why: 'y' }])
+  const fix = w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n#[test]\nfn more() { assert_eq!(1, 3) }\n' }, 'test(kernel): the case')
+  assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': doneStory(declaring(high)) }, 'feat(new): the thing')
+  assert.equal(w.loop('gate').status, 0)
+  // Re-rated low, above no floor: the general reviewer alone, and the tests reviewer's fixed finding still calls the
+  // reviewer of the fixes.
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  w.reviewer('g1', briefOf(w.records, 'general'), [])
+  assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
+  const next = nextOf(w)
+  assert.equal(next.step, 'review-fix', next.why)
+  assert.match(next.why, /critical or high/)
+})
+
+test('the general reviewer is asked for its re-rating flat beside its findings, and the flat and the nested forms both record', () => {
+  const w = world('rerate-flat')
+  builtToGate(w)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const said = briefText(w.records, 'general')
+  assert.match(said, /^\{"findings": \[.*\], "size": "XS\|S\|M\|past M", "size_reason": [^\n]*"risk": "low\|medium\|high", "risk_reason": [^\n]*\}$/m, 'the re-rating flat beside the findings')
+  assert.doesNotMatch(said, /"rerating"/, 'not nested')
+  const file = briefOf(w.records, 'general')
+  w.reviewerSaying('g1', file, `Checked.\n\`\`\`json\n${JSON.stringify({ findings: [], ...RERATING, risk: 'medium' })}\n\`\`\``)
+  const flat = w.loop('review', 'record', 'general', 'g1')
+  assert.equal(flat.status, 0, flat.out + flat.err)
+  assert.match(flat.out, /re-rated: size S \(one function in one crate, as predicted\); risk medium/)
+  w.reviewer('g2', file, [], RERATING)
+  const nested = w.loop('review', 'record', 'general', 'g2')
+  assert.equal(nested.status, 0, nested.out + nested.err)
+  assert.match(nested.out, /re-rated: size S/)
+})
+
+test('review record tells a block that does not parse, with the parser\'s message, from a missing one', () => {
+  const w = world('review-unparsed')
+  builtToGate(w)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const file = briefOf(w.records, 'general')
+  const before = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n))
+  // The nested re-rating closed in the wrong place, as E11's general reviewer wrote it.
+  const broken = '{"findings": [], "rerating": {"size": "S", "size_reason": "x"}, "risk": "low", "risk_reason": "y"}}'
+  let message = ''
+  try {
+    JSON.parse(broken)
+  } catch (e) {
+    message = e.message
+  }
+  assert.ok(message, 'the block does not parse')
+  w.reviewerSaying('g1', file, `Checked.\n\`\`\`json\n${broken}\n\`\`\``)
+  const bad = w.loop('review', 'record', 'general', 'g1')
+  assert.equal(bad.status, 1, bad.out + bad.err)
+  assert.match(bad.out + bad.err, /does not parse/)
+  assert.ok((bad.out + bad.err).includes(message), `the parser's message: ${bad.out + bad.err}`)
+  assert.doesNotMatch(bad.out + bad.err, /no findings block/)
+  w.reviewerSaying('g2', file, 'Checked, and nothing to say.')
+  const missing = w.loop('review', 'record', 'general', 'g2')
+  assert.equal(missing.status, 1, missing.out + missing.err)
+  assert.match(missing.out + missing.err, /no findings block/)
+  assert.doesNotMatch(missing.out + missing.err, /does not parse/)
+  assert.deepEqual(fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)), before, 'nothing recorded')
+})
+
+test("the general reviewer's brief lists each changed file of a context with published parts that no part of it names", () => {
+  const w = world('unnamed-published', { declaration: TABLE })
+  builtToGate(w, {
+    'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n',
+    'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n',
+    'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() -> u8 { 1 }\n',
+  })
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const said = briefText(w.records, 'general')
+  const line = said.split('\n').find((l) => /no part of it names/.test(l))
+  assert.ok(line, 'a line names the files no published part names')
+  assert.match(line, /`crates\/pinax-new\/src\/lib\.rs` \(New things\)/)
+  assert.doesNotMatch(line, /wire\.rs/, 'a file a part names is not listed')
+  assert.doesNotMatch(line, /pinax-kernel/, 'a context with no published parts is not listed')
+  assert.match(line, /rule 7/)
+})
+
+test('AGENTS.md rule 1 and D-005 say naming a file in a published part is rule 7\'s bookkeeping, and the map still takes a decision record', () => {
+  const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')
+  const rule = read('AGENTS.md').split(/^1\. \*\*Contexts own facts\.\*\*/m)[1].split(/^2\. /m)[0].replace(/\s+/g, ' ')
+  assert.match(rule, /published part/)
+  assert.match(rule, /rule 7's bookkeeping/)
+  assert.match(rule, /the epic whose finding asks for it/)
+  assert.match(rule, /`owns`, `reads` and `uses`/)
+  assert.match(rule, /decision record/)
+  assert.match(rule, /second reviewer/)
+  const d005 = read('docs/design/decisions/d-005-published-parts-in-the-declaration.md').replace(/\s+/g, ' ')
+  assert.match(d005, /## Amended \(E64\)/)
+  assert.match(d005, /rule 7's bookkeeping/)
+  const skill = read('.claude/skills/pinax/skills/feat/SKILL.md').replace(/\s+/g, ' ')
+  assert.match(skill, /decision record/)
+  assert.match(skill, /architecture reviewer again/)
+  assert.match(read('.claude/skills/pinax/skills/review/SKILL.md').replace(/\s+/g, ' '), /architecture reviewer again/)
+  assert.match(read('.claude/skills/pinax/README.md').replace(/\s+/g, ' '), /flat beside its findings/)
 })
