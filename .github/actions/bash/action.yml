@@ -4,8 +4,9 @@ description: >-
   <release>.<patch level>), on PATH, for a runner whose own is older (macOS ships 3.2; scripts/dev and
   scripts/conformance need 5.1). Built from GNU's release and its patches the first time, each download checked against
   the SHA-256 tools.env pins (GNU_BASH_SHA256, GNU_BASH_PATCHES_SHA256: nixpkgs' own, from nix/ci-downloads.nix) and
-  refused on a mismatch, then kept in GitHub's cache under that version. In place of `brew install bash`: 8 to 16 s in
-  each macOS job.
+  refused on a mismatch, then kept in GitHub's cache under that version and source sum: the sums guard the build, and a
+  bash restored from the cache, built from checked sources by an earlier run of this repository, is not checked again.
+  In place of `brew install bash`: 8 to 16 s in each macOS job.
 runs:
   using: composite
   steps:

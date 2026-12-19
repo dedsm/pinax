@@ -43,7 +43,7 @@ env:
 # (.github/actions/node, NODE_SHA256_DARWIN_ARM64 and NODE_SHA256_LINUX_X64), in every loop job and the macOS check; and
 # on macOS, whose bash is 3.2, GNU bash's release and its patches from ftp.gnu.org (.github/actions/bash,
 # GNU_BASH_SHA256 and GNU_BASH_PATCHES_SHA256, nixpkgs' own pins), built once and kept in GitHub's cache under its
-# version. git-crypt is cloned at its tag and dstask fetched from its GitHub release, as before.
+# version and source sum (the sums guard that build; a bash restored from the cache is not checked again). git-crypt is cloned at its tag and dstask fetched from its GitHub release, as before.
 jobs:
   linux:
     name: check (linux, nix)
