@@ -11,13 +11,12 @@ use pinax_activity::effective::effective;
 use pinax_config::resolved::Resolved;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_links::graph::Node;
-use pinax_links::inherit::{PerPage, Setting, resolve};
+use pinax_links::inherit::{PerPage, Setting, Value, resolve};
 use pinax_pages::page::{Value as Written, stem};
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_pages::schema::ShapeTag;
 use serde::{Serialize, Serializer};
 
-use super::config::json_value;
 use super::{Context, json};
 
 /// The page's fields shown beside its settings, in brain's order.
@@ -156,6 +155,16 @@ impl View {
             activity: ActivityDoc { date, evidence, clock: self.clock.0, detail: self.clock.1.clone() },
             settings: Ordered(settings),
         }
+    }
+}
+
+/// A setting's value as the JSON holds it (brain's `_config_json_value`): a date as its ISO text, an unset one as null.
+fn json_value(value: &Value) -> serde_json::Value {
+    match value {
+        Value::Int(n) => (*n).into(),
+        Value::Text(s) => s.as_str().into(),
+        Value::Date(d) => d.as_str().into(),
+        Value::Unset => serde_json::Value::Null,
     }
 }
 

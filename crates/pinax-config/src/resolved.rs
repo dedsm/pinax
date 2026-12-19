@@ -21,10 +21,10 @@ use crate::registry::{self, ConfigKey};
 use crate::validate::{
     self, BuiltinFields, ConfigError, ConfigWarning, LOCAL_NAME, STORE_FILE, STORE_NAME, Unavailable,
 };
+use crate::value::Value;
 
 pub use crate::layer::Layer;
 pub use crate::local::NoTable;
-pub use crate::value::Value;
 
 /// A key in force: its value and where it came from.
 #[derive(Clone, Debug)]
