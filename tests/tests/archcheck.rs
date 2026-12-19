@@ -335,6 +335,62 @@ fn a_hand_edited_loop_table_is_drift() {
     passes(t.check());
 }
 
+/// The ports a context's table entry gives, each as its name and the context that defines it.
+#[track_caller]
+fn ports(context: &serde_json::Value) -> Vec<(String, String)> {
+    let rows = context["ports"].as_array().unwrap_or_else(|| panic!("expected the context's ports:\n{context:#}"));
+    rows.iter()
+        .map(|r| match (r["name"].as_str(), r["defined_in"].as_str()) {
+            (Some(name), Some(at)) => (name.to_owned(), at.to_owned()),
+            _ => panic!("expected each port's name and the context it is defined in: {r:#}"),
+        })
+        .collect()
+}
+
+/// A port of the planted declaration: its name and the context that defines it.
+fn port(name: &str, at: &str) -> (String, String) {
+    (name.to_owned(), at.to_owned())
+}
+
+/// The pages context's owns in the passing fixture's declaration, as it writes them.
+const PAGES_OWNS: &str = "owns = [\"page schema\"]";
+
+#[test]
+fn the_loops_table_gives_each_contexts_crate_and_its_ports() {
+    // Pages lists a port of its own and one the kernel defines; the kernel's comes from its `[[port]]` entry alone (S16
+    // AC43, D-010): the brief reads a context's crate root and the files declaring its ports from the table.
+    let t = Tree::plant("passing");
+    t.edit(DECLARATION, PAGES_OWNS, &format!("{PAGES_OWNS}\nports = [\"PageUniverse\", \"StoreFiles\"]"));
+    t.append(DECLARATION, "[[port]]\nname = \"PageUniverse\"\ndefined_in = \"pages\"\nadapters = []\n");
+    t.track();
+    t.generate();
+    let table = t.json(TABLE);
+    assert_eq!(context(&table, "kernel")["crate"], "crates/pinax-kernel");
+    assert_eq!(context(&table, "pages")["crate"], "crates/pinax-pages");
+    assert_eq!(context(&table, "tooling")["crate"], serde_json::Value::Null, "a context with no crate");
+    assert_eq!(ports(context(&table, "kernel")), [port("StoreFiles", "kernel")], "a port its [[port]] entry gives it");
+    assert_eq!(
+        ports(context(&table, "pages")),
+        [port("PageUniverse", "pages"), port("StoreFiles", "kernel")],
+        "the ports its `ports` key lists, each where its [[port]] entry defines it"
+    );
+    assert!(ports(context(&table, "tooling")).is_empty(), "a context with no ports");
+    passes(t.check());
+}
+
+#[test]
+fn a_loop_table_stale_against_the_declarations_ports_is_drift() {
+    // The kernel comes to define a second port: the table, derived before, has drifted.
+    let t = Tree::plant("passing");
+    t.generate();
+    t.append(DECLARATION, "[[port]]\nname = \"Clock\"\ndefined_in = \"kernel\"\nadapters = []\n");
+    t.track();
+    crosses(t.check(), "A5", &[TABLE]);
+    t.generate();
+    assert_eq!(ports(context(&t.json(TABLE), "kernel")), [port("StoreFiles", "kernel"), port("Clock", "kernel")]);
+    passes(t.check());
+}
+
 #[test]
 fn a_published_part_outside_its_contexts_paths_fails() {
     // The cli names the kernel's refusal codes as its own published part.
@@ -698,6 +754,11 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("views", "contracts", "crates/pinax-views/**");
     has("commits", "hook-protocol", "crates/pinax-commits/**");
     has("clock", "test-seam", "crates/pinax-clock/src/fixed.rs");
+    // Each context's crate and its ports (S16 AC43): the gate lists History, which the activity context defines.
+    assert_eq!(context(&table, "kernel")["crate"], "crates/pinax-kernel");
+    assert!(ports(context(&table, "kernel")).contains(&port("Clock", "kernel")), "the kernel's ports come from [[port]]");
+    assert!(ports(context(&table, "gate")).contains(&port("History", "activity")), "a port defined in another context");
+    assert!(ports(context(&table, "pages")).contains(&port("PageUniverse", "pages")));
     // The contexts whose crates are still to come own store files the glossary pins too (Store format v23): the
     // frontmatter grammar, buckets and .gitkeep text, the pinax markers and generated files, raw/inbox and log.md,
     // workspaces.md, meetings.md.
