@@ -40,11 +40,15 @@ case $1 in
 esac
 `
 export const FAKE_GH = `#!/usr/bin/env bash
-# A stand-in for gh, each call logged in $FAKE_DIR/gh-calls: run list answers $FAKE_DIR/runs.json; run view <id> answers
-# $FAKE_DIR/jobs-<id>.json (no jobs when there is none); run rerun and run watch end at once.
+# A stand-in for gh, each call logged in $FAKE_DIR/gh-calls: run list answers $FAKE_DIR/runs-<commit>.json for the commit
+# it names when there is one, else $FAKE_DIR/runs.json; run view <id> answers $FAKE_DIR/jobs-<id>.json (no jobs when
+# there is none); run rerun and run watch end at once.
 echo "$*" >> "$FAKE_DIR/gh-calls"
 case "$1 $2" in
-  "run list") cat "$FAKE_DIR/runs.json" ;;
+  "run list")
+    runs=$FAKE_DIR/runs.json
+    for a in "$@"; do if [[ -f $FAKE_DIR/runs-$a.json ]]; then runs=$FAKE_DIR/runs-$a.json; fi; done
+    cat "$runs" ;;
   "run view") if [[ -f $FAKE_DIR/jobs-$3.json ]]; then cat "$FAKE_DIR/jobs-$3.json"; else echo '{"jobs":[]}'; fi ;;
   "run rerun") exit 0 ;;
   "run watch") exit 0 ;;

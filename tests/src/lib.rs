@@ -21,6 +21,11 @@
 //! `Sandbox::plant` copies a fixture tree to the store's path, and `Sandbox::tool_in` runs a program there (archcheck,
 //! cargo) with the sandbox's environment and the Rust toolchain's.
 //!
+//! A helper that builds a test's world (a repository, a file, a fixture, a clone) and fails says so: its panic begins
+//! with `SETUP`, which the build loop's red step reads as a failure of the test's setup, never as the code's
+//! (`.claude/skills/pinax/loop/config.json`, `red.setup`). A test's own step of setup says so the same way: a run
+//! ended with `Run::set_up` in place of `Run::ok`.
+//!
 //! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
 //! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked, locked and opted in to
 //! fixed-clock commits (`crypt`), the hooks installed and a bare remote with another machine's clone (`hooks`).
@@ -43,6 +48,29 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+
+/// The words a failure of a test's setup begins with: the build loop's red step counts such a failure as the setup's,
+/// never as red (its config's `red.setup`).
+pub const SETUP: &str = "setting up the test: ";
+
+/// A step of a test's setup that must succeed: `what` was being set up, and a failure says so (`SETUP`).
+pub(crate) trait SetUp<T> {
+    fn set_up(self, what: &str) -> T;
+}
+
+impl<T, E: std::fmt::Display> SetUp<T> for Result<T, E> {
+    #[track_caller]
+    fn set_up(self, what: &str) -> T {
+        self.unwrap_or_else(|e| panic!("{SETUP}{what}: {e}"))
+    }
+}
+
+impl<T> SetUp<T> for Option<T> {
+    #[track_caller]
+    fn set_up(self, what: &str) -> T {
+        self.unwrap_or_else(|| panic!("{SETUP}{what}"))
+    }
+}
 
 /// The instant every run sees unless the test chooses another.
 pub const DEFAULT_NOW: &str = "2026-01-15T09:00:00Z";
@@ -82,6 +110,16 @@ impl Run {
     #[track_caller]
     pub fn ok(self) -> Run {
         assert_eq!(self.code, 0, "expected exit 0\nstdout:\n{}\nstderr:\n{}", self.stdout, self.stderr);
+        self
+    }
+
+    /// The run, a step of the test's setup, which must have exited 0; otherwise the test fails in its setup (`SETUP`),
+    /// with everything it printed: never red, since the code under test was not what failed.
+    #[track_caller]
+    pub fn set_up(self) -> Run {
+        if self.code != 0 {
+            panic!("{SETUP}expected exit 0, got {}\nstdout:\n{}\nstderr:\n{}", self.code, self.stdout, self.stderr);
+        }
         self
     }
 
@@ -135,15 +173,15 @@ pub fn fixture(rel: &str) -> PathBuf {
 /// Copies the directory tree at `from` to `to`, making `to` and every directory below it. Plain recursion over
 /// std::fs, for fixtures that hold only directories and regular files: no crate is worth adding for it (D-003).
 fn copy_tree(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap_or_else(|e| panic!("making {}: {e}", to.display()));
-    let entries = fs::read_dir(from).unwrap_or_else(|e| panic!("reading {}: {e}", from.display()));
+    fs::create_dir_all(to).set_up(&format!("making {}", to.display()));
+    let entries = fs::read_dir(from).set_up(&format!("reading {}", from.display()));
     for entry in entries {
-        let entry = entry.expect("a directory entry");
+        let entry = entry.set_up("a directory entry");
         let target = to.join(entry.file_name());
-        if entry.file_type().expect("a file type").is_dir() {
+        if entry.file_type().set_up("a file type").is_dir() {
             copy_tree(&entry.path(), &target);
         } else {
-            fs::copy(entry.path(), &target).unwrap_or_else(|e| panic!("copying to {}: {e}", target.display()));
+            fs::copy(entry.path(), &target).set_up(&format!("copying to {}", target.display()));
         }
     }
 }
@@ -274,8 +312,12 @@ impl Sandbox {
     #[track_caller]
     pub fn plant(&self, rel: &str) {
         let from = fixture(rel);
-        assert!(from.is_dir(), "no fixture at {}", from.display());
-        assert!(!self.store().exists(), "the store's path is taken");
+        if !from.is_dir() {
+            panic!("{SETUP}no fixture at {}", from.display());
+        }
+        if self.store().exists() {
+            panic!("{SETUP}the store's path is taken");
+        }
         copy_tree(&from, &self.store());
     }
 
@@ -308,16 +350,18 @@ impl Sandbox {
     }
 
     /// Writes `text` at `rel` under the store, making its directories.
+    #[track_caller]
     pub fn write(&self, rel: &str, text: &str) {
         self.write_bytes(rel, text.as_bytes());
     }
 
     /// Writes `bytes` at `rel` under the store, making its directories: a file that is not text (git-crypt's
     /// ciphertext, bytes that are not UTF-8).
+    #[track_caller]
     pub fn write_bytes(&self, rel: &str, bytes: &[u8]) {
         let p = self.store().join(rel);
-        fs::create_dir_all(p.parent().expect("a parent")).expect("directories");
-        fs::write(p, bytes).expect("a file written");
+        fs::create_dir_all(p.parent().set_up("a parent")).set_up("directories");
+        fs::write(p, bytes).set_up(&format!("{rel} written"));
     }
 
     /// The file at `rel` under the store.

@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Stdio;
 
-use crate::{Run, Sandbox};
+use crate::{Run, Sandbox, SetUp};
 
 impl Sandbox {
     /// `git <args>` from `cwd`, with the sandbox's environment.
@@ -18,8 +18,8 @@ impl Sandbox {
     /// Makes `dir` (and its parents) a new git repository on `main`.
     #[track_caller]
     pub fn git_init_at(&self, dir: &Path) {
-        fs::create_dir_all(dir).unwrap_or_else(|e| panic!("making {}: {e}", dir.display()));
-        self.git_in(dir, &["init", "-q"]).ok();
+        fs::create_dir_all(dir).set_up(&format!("making {}", dir.display()));
+        self.git_in(dir, &["init", "-q"]).set_up();
     }
 
     /// Makes the store's path a new git repository.
@@ -31,8 +31,8 @@ impl Sandbox {
     /// Stages every change in the repository at `dir` and commits it with `message`.
     #[track_caller]
     pub fn commit_all_at(&self, dir: &Path, message: &str) {
-        self.git_in(dir, &["add", "-A"]).ok();
-        self.git_in(dir, &["commit", "-q", "-m", message]).ok();
+        self.git_in(dir, &["add", "-A"]).set_up();
+        self.git_in(dir, &["commit", "-q", "-m", message]).set_up();
     }
 
     /// Stages every change in the store and commits it with `message`.
@@ -70,16 +70,16 @@ impl Sandbox {
     /// allowed; the commit's id.
     #[track_caller]
     pub fn commit_on(&self, date: &str, message: &str) -> String {
-        self.git(&["add", "-A"]).ok();
-        self.git_on(date, &["commit", "-q", "--allow-empty", "-m", message]).ok();
-        self.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned()
+        self.git(&["add", "-A"]).set_up();
+        self.git_on(date, &["commit", "-q", "--allow-empty", "-m", message]).set_up();
+        self.git(&["rev-parse", "HEAD"]).set_up().stdout.trim().to_owned()
     }
 
     /// Writes `text` at `rel` under the store and stages it.
     #[track_caller]
     pub fn stage(&self, rel: &str, text: &str) {
         self.write(rel, text);
-        self.git(&["add", "--", rel]).ok();
+        self.git(&["add", "--", rel]).set_up();
     }
 
     /// Writes and stages each of `files` (a path under the store and its text) as another session would: staged
@@ -129,7 +129,7 @@ impl Sandbox {
     /// (`hash-object -w --no-filters`).
     #[track_caller]
     pub fn raw_blob(&self, data: &[u8]) -> String {
-        let run = self.git_with_input(&["hash-object", "-w", "--no-filters", "--stdin"], data).ok();
+        let run = self.git_with_input(&["hash-object", "-w", "--no-filters", "--stdin"], data).set_up();
         run.stdout.trim().to_owned()
     }
 
@@ -137,7 +137,7 @@ impl Sandbox {
     /// included), written to the store's repository.
     #[track_caller]
     pub fn filtered_blob(&self, path: &str, data: &[u8]) -> String {
-        let run = self.git_with_input(&["hash-object", "-w", &format!("--path={path}"), "--stdin"], data).ok();
+        let run = self.git_with_input(&["hash-object", "-w", &format!("--path={path}"), "--stdin"], data).set_up();
         run.stdout.trim().to_owned()
     }
 
@@ -146,7 +146,7 @@ impl Sandbox {
     #[track_caller]
     pub fn stage_raw(&self, path: &str, data: &[u8], mode: &str) {
         let id = self.raw_blob(data);
-        self.git(&["update-index", "--add", "--cacheinfo", &format!("{mode},{id},{path}")]).ok();
+        self.git(&["update-index", "--add", "--cacheinfo", &format!("{mode},{id},{path}")]).set_up();
     }
 
     /// `git add <paths>` with git-crypt's clean filter overridden: the files' plaintext in the index.
@@ -154,14 +154,14 @@ impl Sandbox {
     pub fn add_past_the_filter(&self, paths: &[&str]) {
         let mut args = vec!["-c", "filter.git-crypt.clean=cat", "-c", "filter.git-crypt.required=false", "add", "--"];
         args.extend(paths);
-        self.git(&args).ok();
+        self.git(&args).set_up();
     }
 
     /// A commit of what is staged, with `message`, past every hook.
     #[track_caller]
     pub fn commit_past_hooks(&self, message: &str) {
         self.git(&["-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "--allow-empty", "-m", message])
-            .ok();
+            .set_up();
     }
 
     /// A commit of `files` (each a path and the id of the blob it holds) on top of `parent`, with `message`, made
@@ -177,18 +177,16 @@ impl Sandbox {
                 .env("GIT_INDEX_FILE", &index)
                 .args(args)
                 .output()
-                .expect("git runs");
-            let run = Run::from(out);
-            assert_eq!(run.code, 0, "git {args:?}: {}", run.stderr);
-            run.stdout.trim().to_owned()
+                .set_up("git runs");
+            Run::from(out).set_up().stdout.trim().to_owned()
         };
         with_index(&["read-tree", parent]);
         for (path, id) in files {
             with_index(&["update-index", "--add", "--cacheinfo", &format!("100644,{id},{path}")]);
         }
         let tree = with_index(&["write-tree"]);
-        let commit = self.git(&["commit-tree", &tree, "-p", parent, "-m", message]).ok().stdout.trim().to_owned();
-        self.git(&["update-ref", reference, &commit]).ok();
+        let commit = self.git(&["commit-tree", &tree, "-p", parent, "-m", message]).set_up().stdout.trim().to_owned();
+        self.git(&["update-ref", reference, &commit]).set_up();
         commit
     }
 }
@@ -204,8 +202,8 @@ impl Sandbox {
             "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in *'{word}'*) echo 'fatal: simulated {word} failure' >&2; exit \
              128;; esac; done\nexec git \"$@\"\n"
         );
-        fs::write(&path, script).expect("a failing git");
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("its mode");
+        fs::write(&path, script).set_up("a failing git");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).set_up("its mode");
         path
     }
 }

@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, RED, pushStory, reviewBy, nextOf, specDir } from './harness.mjs'
 
-test('a red CI run stops the next story', () => {
+test('a red CI run asks for its fix before the next story', () => {
   const w = world('ci-red')
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
@@ -25,7 +25,7 @@ test('a red CI run stops the next story', () => {
   const ci = w.loop('ci')
   assert.equal(ci.status, 1)
   const next = JSON.parse(w.loop('next', '--json').out)
-  assert.equal(next.step, 'stop')
+  assert.equal(next.step, 'fix')
   assert.match(next.why, /CI failed .*CI failure \(https:\/\/ci\/8\)/)
 })
 
@@ -85,7 +85,7 @@ test("a landed story whose CI was red, or not yet seen to its end, is not left f
   assert.equal(ci.status, 1, ci.out + ci.err)
   assert.equal(JSON.parse(fs.readFileSync(path.join(w.records, 'ci.json'), 'utf8')).head, pushedAt, "the pushed head's CI is followed, not HEAD's")
   next = JSON.parse(w.loop('next', '--json').out)
-  assert.equal(next.step, 'stop', next.why)
+  assert.equal(next.step, 'fix', next.why)
   assert.match(next.why, /CI failed/)
 
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/8' }] })
@@ -219,7 +219,7 @@ test('report --status landed refuses a run whose CI on its pushed head has not p
   landedNow(w, 'ci', 'still running')
   w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/9' }] })
   assert.equal(w.loop('ci').status, 1)
-  landedNow(w, 'stop', 'CI failed')
+  landedNow(w, 'fix', 'CI failed')
   w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/9' }] })
   assert.equal(w.loop('ci').status, 0)
   const done = w.loop('report', '--status', 'landed')

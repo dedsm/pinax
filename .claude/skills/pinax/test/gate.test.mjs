@@ -180,3 +180,21 @@ test("the gate names a change to the loop tests' harness module since red as the
   assert.equal(gate.status, 0, gate.out + gate.err)
   assert.deepEqual(JSON.parse(gate.out).tests_changed, ['.claude/skills/pinax/test/harness.mjs (harness)'])
 })
+
+test('the gate refuses a decision record whose number the base already holds in another file, naming both', () => {
+  const w = world('decision-number')
+  const mine = 'docs/design/decisions/d-013-the-other-lane.md'
+  const theirs = 'docs/design/decisions/d-013-one-lane.md'
+  // The base holds D-012 only: D-013 is free, and the gate passes.
+  w.land({ 'docs/design/decisions/d-012-before.md': '# D-012: Before\n' }, 'docs(decisions): D-012')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  w.sh(['git', 'merge', '-q', '--ff-only', 'origin/main'])
+  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [mine]: '# D-013: The other lane\n' })
+  // Another lane takes D-013 on the base: the gate finds it, the base fetched, before any rebase.
+  w.land({ [theirs]: '# D-013: One lane\n' }, 'docs(decisions): D-013')
+  const gate = w.loop('gate')
+  assert.equal(gate.status, 1, gate.out + gate.err)
+  const line = gate.out.split('\n').find((l) => l.includes(mine) && l.includes(theirs))
+  assert.ok(line, `a line naming both files: ${gate.out}`)
+  assert.match(line, /D-013/)
+})

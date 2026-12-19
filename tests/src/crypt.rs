@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::Sandbox;
+use crate::{SETUP, Sandbox, SetUp};
 
 /// git-crypt's header: the first ten bytes of every file it encrypted.
 pub const CRYPT_HEADER: &[u8] = b"\0GITCRYPT\0";
@@ -57,8 +57,8 @@ impl Sandbox {
         for (rel, text) in [(".gitattributes", GITATTRIBUTES), (".gitignore", GITIGNORE), crate::STAMP, (PAGE, "# p\n")]
         {
             let p = dir.join(rel);
-            std::fs::create_dir_all(p.parent().expect("a parent")).expect("directories");
-            std::fs::write(&p, text).expect("a file written");
+            std::fs::create_dir_all(p.parent().set_up("a parent")).set_up("directories");
+            std::fs::write(&p, text).set_up(&format!("{rel} written"));
         }
         self.commit_all_at(dir, "store: 4 files");
     }
@@ -75,7 +75,7 @@ impl Sandbox {
     #[track_caller]
     pub fn opted_in_store(&self) {
         self.crypt_store();
-        self.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+        self.git(&["config", "pinax.fixedClockCommits", "true"]).set_up();
         self.clean_store();
         self.write(PAGE, &crate::fm("P", "project", "active", &[], ""));
         self.commit_all("store: 2 files");
@@ -98,14 +98,16 @@ impl Sandbox {
         self.crypt_store_at(&origin);
         let store = self.store();
         let (origin, store) = (origin.to_str().expect("UTF-8"), store.to_str().expect("UTF-8"));
-        self.git_in(self.root(), &["clone", "-q", origin, store]).ok();
+        self.git_in(self.root(), &["clone", "-q", origin, store]).set_up();
     }
 
     /// `git-crypt <args>` in `dir`, which must exit 0.
     #[track_caller]
     pub(crate) fn crypt(&self, dir: &Path, args: &[&str]) {
-        let run = self.command(Path::new("git-crypt"), dir).args(args).output().expect("git-crypt runs");
-        assert!(run.status.success(), "git-crypt {args:?}: {}", String::from_utf8_lossy(&run.stderr));
+        let run = self.command(Path::new("git-crypt"), dir).args(args).output().set_up("git-crypt runs");
+        if !run.status.success() {
+            panic!("{SETUP}git-crypt {args:?}: {}", String::from_utf8_lossy(&run.stderr));
+        }
     }
 
     /// Points the git-crypt filter of the repository at `dir` at the absolute path of the git-crypt on PATH, and
@@ -120,8 +122,8 @@ impl Sandbox {
             ("filter.git-crypt.smudge", "smudge"),
             ("diff.git-crypt.textconv", "diff"),
         ] {
-            self.git_in(dir, &["config", key, &format!("\"{gc}\" {verb}")]).ok();
+            self.git_in(dir, &["config", key, &format!("\"{gc}\" {verb}")]).set_up();
         }
-        self.git_in(dir, &["config", "filter.git-crypt.required", "true"]).ok();
+        self.git_in(dir, &["config", "filter.git-crypt.required", "true"]).set_up();
     }
 }

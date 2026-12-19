@@ -62,6 +62,7 @@ test('a failure raised while a test was set up is not red, and is named', () => 
     ['identity', 'a git configuration: Os { code: 13, kind: PermissionDenied }', 'the git identity'],
     ['gnupg', 'gnupg mode: Os { code: 1, kind: PermissionDenied }', 'the GnuPG home'],
     ['binary', 'pinax runs (is PINAX_BIN built?): Os { code: 2, kind: NotFound }', 'the binary'],
+    ['world', 'setting up the test: git ["mv", "a.md", "archive/a.md"] exited 128\nstderr:\nfatal: destination directory does not exist', "the test's world"],
   ]) {
     const w = world(`setup-${name}`)
     assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
@@ -88,4 +89,14 @@ test("red runs only the loop's test files its tests commit changes", () => {
   assert.equal(w.loop('red').status, 0)
   const ran = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8').split('\n').filter((c) => c.startsWith('test '))
   assert.deepEqual(ran, ['test --junit tmp/red/junit.xml .claude/skills/pinax/test/x.test.mjs'])
+})
+
+test("a failure on an assertion past the test's setup is still red", () => {
+  const w = world('past-setup')
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() {}\n' }, 'test(kernel): the thing works')
+  // Run::ok's own assertion on a run of the binary under test, after the world was built.
+  w.answers({ 'junit.xml': junit([['works', 'assertion `left == right` failed: expected exit 0\nstdout:\n\nstderr:\nno such page']]), 'test.exit': '100' })
+  const red = w.loop('red')
+  assert.equal(red.status, 0, red.out + red.err)
 })

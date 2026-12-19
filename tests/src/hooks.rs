@@ -6,7 +6,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use crate::{Run, Sandbox};
+use crate::{Run, Sandbox, SetUp};
 
 /// The hooks Pinax installs, in the order it names them.
 pub const HOOKS: [&str; 4] = ["pre-commit", "commit-msg", "pre-push", "post-commit"];
@@ -62,9 +62,9 @@ impl Sandbox {
     pub fn bare_remote(&self) -> PathBuf {
         let remote = self.root().join("remote.git");
         let path = remote.to_str().expect("UTF-8");
-        self.git_in(self.root(), &["init", "-q", "--bare", path]).ok();
-        self.git(&["remote", "add", "origin", path]).ok();
-        self.git(&["push", "-q", "--no-verify", "-u", "origin", "main"]).ok();
+        self.git_in(self.root(), &["init", "-q", "--bare", path]).set_up();
+        self.git(&["remote", "add", "origin", path]).set_up();
+        self.git(&["push", "-q", "--no-verify", "-u", "origin", "main"]).set_up();
         remote
     }
 
@@ -83,11 +83,11 @@ impl Sandbox {
         let clone = self.root().join("clone");
         let key = self.root().join("store.key");
         let (remote, at) = (self.root().join("remote.git"), clone.to_str().expect("UTF-8"));
-        self.git_in(self.root(), &["clone", "-q", remote.to_str().expect("UTF-8"), at]).ok();
+        self.git_in(self.root(), &["clone", "-q", remote.to_str().expect("UTF-8"), at]).set_up();
         self.crypt(&self.store(), &["export-key", key.to_str().expect("UTF-8")]);
         self.crypt(&clone, &["unlock", key.to_str().expect("UTF-8")]);
         self.filter_at(&clone);
-        self.git_in(&clone, &["config", "core.hooksPath", "/dev/null"]).ok();
+        self.git_in(&clone, &["config", "core.hooksPath", "/dev/null"]).set_up();
         clone
     }
 
@@ -96,10 +96,10 @@ impl Sandbox {
     #[track_caller]
     pub fn push_from(&self, dir: &Path, rel: &str, text: &str, message: &str) {
         let p = dir.join(rel);
-        fs::create_dir_all(p.parent().expect("a parent")).expect("directories");
-        fs::write(&p, text).expect("a file written");
+        fs::create_dir_all(p.parent().set_up("a parent")).set_up("directories");
+        fs::write(&p, text).set_up(&format!("{rel} written"));
         self.commit_all_at(dir, message);
-        self.git_in(dir, &["push", "-q", "origin", "main"]).ok();
+        self.git_in(dir, &["push", "-q", "origin", "main"]).set_up();
     }
 
     /// `pinax hook <args>` from the store, as git runs a hook, with `env` set beside the sandbox's environment.
