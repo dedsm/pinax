@@ -50,7 +50,7 @@ test("a spec reviewer's brief inlines the change's diff", () => {
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'spec').status, 0)
   const said = briefText(specDir(w), 'spec')
-  assert.match(said, /^diff --git a\/docs\/design\/epics\/s01-a\.md b\/docs\/design\/epics\/s01-a\.md$/m)
+  assert.match(said, /^diff --git a\/docs\/design\/epics\/ep01-a\.md b\/docs\/design\/epics\/ep01-a\.md$/m)
   assert.match(said, /^\+A clearer line\.$/m)
 })
 

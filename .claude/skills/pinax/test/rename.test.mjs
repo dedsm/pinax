@@ -219,7 +219,7 @@ test('a build begun in the old words is found, gated, reviewed, pushed and repor
   assert.equal(report.epic, 'EP1', 'in its epic EP1')
   next = nextOf(w)
   assert.equal(next.step, 'done', JSON.stringify(next))
-  assert.match(next.run, /scripts\/dev epic next$/, next.run)
+  assert.match(next.why, /^ST01 landed/, next.why)
 })
 
 // A tree in the old words, as the specs and the living documents stood before the rename.

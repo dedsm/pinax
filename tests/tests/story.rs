@@ -148,7 +148,7 @@ fn a_field_that_wraps_by_two_spaces_is_read_whole() {
 }
 
 #[test]
-fn an_story_gives_its_contexts_its_commands_and_its_read_line_in_place_of_files() {
+fn a_story_gives_its_contexts_its_commands_and_its_read_line_in_place_of_files() {
     let fields = format!(
         "{READY}- **Contexts**: Pages; Attention (day, health, review); Command line (composition root)\n\
          - **Commands**: `pinax q`, `pinax links --to`\n\
@@ -174,7 +174,7 @@ fn an_story_gives_its_contexts_its_commands_and_its_read_line_in_place_of_files(
 }
 
 #[test]
-fn an_story_with_no_commands_or_read_line_has_none() {
+fn a_story_with_no_commands_or_read_line_has_none() {
     let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}{ONE_CONTEXT}")));
     assert_eq!(strings(&read, "contexts"), ["Pages"]);
     assert!(strings(&read, "commands").is_empty(), "no Commands line, no commands");
