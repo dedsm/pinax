@@ -304,7 +304,8 @@ test('the gate never flags a phase measured cold or under load, and sets none ag
   let said = w.loop('gate')
   assert.match(said.out + said.err, /measured cold \(dependencies compiled: clippy 0, build 12\): set against none, never flagged as grown/)
 
-  // Warm, but the tests phase began under a load past the bound (0.5 a CPU): named, never flagged; the others compared.
+  // Warm, but the tests phase began under a load past the base's same phase by more than the bound (0.5 a CPU; the
+  // check's own earlier phases raise both alike): named, never flagged; the others compared.
   plantPhases(w, phasesWith('tests', (p) => [p[0], p[1], p[2], 1000]))
   said = w.loop('gate')
   const loaded = gateOf()
@@ -312,7 +313,7 @@ test('the gate never flags a phase measured cold or under load, and sets none ag
   assert.equal(loaded.suite?.against, 'ST00')
   assert.deepEqual(loaded.suite?.grew, [])
   assert.deepEqual(loaded.suite?.loaded?.map((l) => [l.name, l.load]), [['tests', 1000]])
-  assert.match(said.out + said.err, /measured under a load past 0\.5 a CPU, not set against ST00's: tests \(load 1000\)/)
+  assert.match(said.out + said.err, /measured under a load past ST00's by more than 0\.5 a CPU, not set against it: tests \(load 1000, was 0\.1\)/)
 
   // The base's last gated build measured in another checkout, or cold: set against none.
   for (const [name, suite] of [['elsewhere', { checkout: '/another/checkout' }], ['cold base', { warm: false }]]) {
