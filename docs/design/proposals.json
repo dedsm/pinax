@@ -1896,7 +1896,7 @@
       "kind": "script",
       "title": "A story whose CI went red lands through its fix: after a red run, next names gate, ready and push for the fix commits; landing() takes the newest of push.json and the newest gated head the base holds (patch-equal included); ci follows that head; the report lands with ci.red keeping each red head",
       "why": "lib.mjs:286 landing() returns push.json whenever its head is in the base, so after a red CI brief.mjs:918/934 answers 'stop: CI failed at <first head>' forever, and nothing gives the fix a way through gate, ready, push and ci. ST18's builder fixed the macOS failure (23417d6), gated it, rebased it and pushed it by hand. Its CI passed at 11:57:24, but next still said stop at 86f9f6b, report --status landed was refused, and the build was reported stopped. A build with a red CI can therefore never be reported landed, so the judge's ci_red signal (P23: one red run is a regression) can never fire, and such a build drops out of health, the baselines and the judge.",
-      "arithmetic": "ST18 landed (its commits are on origin/main) but is recorded stopped: $37.93, 59.0 min, M high, 9 full checks (the landed M builds run 2-4), 5 tests-reviewer and 2 general findings, ci.red 1. The tally counts 20 runs without it. ci_red is 0 on both sides of every window of all 19 judged changes, and tally.defects lists 23417d6 against a build the tally does not hold. Adding it puts a $37.93 build with ci_red 1 into the M high window (ST16 $40.99, ST17 $32.25, ST21 $31.39). The fix itself took 22 builder requests ($2.19) that the loop gave no path to.",
+      "arithmetic": "ST18 landed (its commits are on origin/main) but is recorded stopped: $37.93, 59.0 min, M high, 9 full checks (the landed M builds run 2-4), 5 tests-reviewer and 2 general findings, ci.red 1. The tally counts 20 runs without it. ci_red is 0 on both sides of every window of all 19 judged changes, and tally.defects lists 23417d6 against a build the tally does not hold. Adding it puts a $37.93 build with ci_red 1 into the M high window (ST16 $40.99, ST17 $32.25, ST21 $31.39). The fix itself took 22 builder requests ($2.19) that the loop gave no path to. Expected effect: the M median rises once ST18 counts, $22.01 to $24.02 over the last 15 M runs with $37.93 added; minutes by about 1 (59.0 against a median of 35.6).",
       "files": [
         ".claude/skills/pinax/loop/lib.mjs",
         ".claude/skills/pinax/loop/brief.mjs",
@@ -1975,12 +1975,12 @@
         {
           "size": "M",
           "measure": "dollars",
-          "change": 0
+          "change": 2
         },
         {
           "size": "M",
           "measure": "minutes",
-          "change": 0
+          "change": 1
         }
       ],
       "advice": {
