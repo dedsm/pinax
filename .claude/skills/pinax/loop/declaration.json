@@ -389,7 +389,8 @@
           "part": "files",
           "what": "store and machine files and their format",
           "paths": [
-            "crates/pinax-attention/src/notify.rs"
+            "crates/pinax-attention/src/notify.rs",
+            "crates/pinax-attention/src/ports.rs"
           ]
         },
         {
@@ -398,6 +399,7 @@
           "paths": [
             "crates/pinax-attention/src/token.rs",
             "crates/pinax-attention/src/briefing.rs",
+            "crates/pinax-attention/src/notify.rs",
             "crates/pinax-attention/src/item.rs",
             "crates/pinax-attention/src/pick.rs",
             "crates/pinax-attention/src/limits.rs",
