@@ -137,7 +137,7 @@ updated: 2026-01-15
 <!-- APPEND, then check off. `- [ ]` checkbox lines: review counts checked vs
      total from here at read time — never store a percentage anywhere. A dated one,
      `- [ ] 2027-03-31 — <text>` (a real date, an em dash, the text), is due like a
-     `due` date: it shows in `brain day` and goes overdue. -->
+     `due` date: it shows in `pinax day` and goes overdue. -->
 
 ## Decisions
 
