@@ -100,26 +100,14 @@ export const junit = (cases) =>
         : `<testcase name="${name}" classname="pinax-spec::a"/>`,
     )
     .join('\n')}\n</testsuite>\n</testsuites>\n`
-// A world: the clone, its remote, the fakes' folder and Claude Code's records, each test's own.
-// A config tweak, given, edits the loop's config.json before it is committed as origin/main has it; a declaration,
-// given, is the loop's table of the architecture declaration (declaration.json, which archcheck derives), committed
-// with it in place of the checkout's.
-// An epic, given, is the planted epic's text in place of EPIC, as the base has it.
-export const world = (name, { config: tweak, declaration, epic = EPIC } = {}) => {
-  const dir = path.join(BASE, name)
-  fs.rmSync(dir, { recursive: true, force: true })
-  const remote = path.join(dir, 'remote.git')
-  const work = path.join(dir, 'work')
-  const fake = path.join(dir, 'fake')
-  const claude = path.join(dir, 'claude')
-  fs.mkdirSync(path.join(fake, 'bin'), { recursive: true })
-  fs.writeFileSync(path.join(fake, 'bin', 'gh'), FAKE_GH, { mode: 0o755 })
+// A world's environment: its fakes first on PATH, its Claude Code records, git's config only the test identity.
+const envOf = (dir) => {
   const env = { ...process.env }
   for (const k of Object.keys(env)) if (/^(LOOP_|PINAX_|GIT_|CLAUDE_)/.test(k)) delete env[k]
-  Object.assign(env, {
-    FAKE_DIR: fake,
-    PATH: `${path.join(fake, 'bin')}:${process.env.PATH}`,
-    CLAUDE_CONFIG_DIR: claude,
+  return Object.assign(env, {
+    FAKE_DIR: path.join(dir, 'fake'),
+    PATH: `${path.join(dir, 'fake', 'bin')}:${process.env.PATH}`,
+    CLAUDE_CONFIG_DIR: path.join(dir, 'claude'),
     CLAUDE_CODE_SESSION_ID: 'session-1',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
@@ -128,39 +116,75 @@ export const world = (name, { config: tweak, declaration, epic = EPIC } = {}) =>
     GIT_COMMITTER_NAME: 'Test',
     GIT_COMMITTER_EMAIL: 'test@example.invalid',
   })
-  const sh = (argv, cwd = work) => {
-    const done = spawnSync(argv[0], argv.slice(1), { cwd, env, encoding: 'utf8' })
-    if (done.status !== 0) throw new Error(`${argv.join(' ')} failed: ${done.stderr}`)
-    return done.stdout.trim()
-  }
-  sh(['git', 'init', '-q', '--bare', '-b', 'main', remote], dir)
-  sh(['git', 'clone', '-q', remote, work], dir)
-  const write = (rel, text, mode) => {
-    fs.mkdirSync(path.dirname(path.join(work, rel)), { recursive: true })
-    fs.writeFileSync(path.join(work, rel), text, mode ? { mode } : undefined)
-  }
+}
+const shIn = (env, argv, cwd) => {
+  const done = spawnSync(argv[0], argv.slice(1), { cwd, env, encoding: 'utf8' })
+  if (done.status !== 0) throw new Error(`${argv.join(' ')} failed: ${done.stderr}`)
+  return done.stdout.trim()
+}
+const writeIn = (work, rel, text, mode) => {
+  fs.mkdirSync(path.dirname(path.join(work, rel)), { recursive: true })
+  fs.writeFileSync(path.join(work, rel), text, mode ? { mode } : undefined)
+}
+// A world's start in `dir`: a bare remote, its clone with the loop (config.json and declaration.json as given, else
+// the checkout's) and the planted tree pushed as origin/main, the fakes' folder with gh and its first answers.
+const start = (dir, { config, declaration, epic }) => {
+  const env = envOf(dir)
+  const [remote, work, fake] = ['remote.git', 'work', 'fake'].map((n) => path.join(dir, n))
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(path.join(fake, 'bin'), { recursive: true })
+  fs.writeFileSync(path.join(fake, 'bin', 'gh'), FAKE_GH, { mode: 0o755 })
+  shIn(env, ['git', 'init', '-q', '--bare', '-b', 'main', remote], dir)
+  shIn(env, ['git', 'clone', '-q', remote, work], dir)
   fs.cpSync(LOOP, path.join(work, '.claude/skills/pinax/loop'), { recursive: true })
-  if (tweak) {
-    const file = path.join(work, '.claude/skills/pinax/loop/config.json')
-    const cfg = JSON.parse(fs.readFileSync(file, 'utf8'))
-    tweak(cfg)
-    fs.writeFileSync(file, JSON.stringify(cfg, null, 2))
+  if (config) writeIn(work, '.claude/skills/pinax/loop/config.json', config)
+  if (declaration) writeIn(work, '.claude/skills/pinax/loop/declaration.json', declaration)
+  writeIn(work, 'scripts/dev', FAKE_DEV, 0o755)
+  writeIn(work, 'docs/design/epics/ep01-a.md', epic)
+  writeIn(work, 'crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
+  writeIn(work, 'crates/pinax-cli/src/main.rs', 'fn main() { pinax_kernel::kernel() }\n')
+  writeIn(work, 'tests/src/lib.rs', '//! harness\n')
+  writeIn(work, 'Cargo.toml', '[workspace]\n')
+  writeIn(work, '.gitignore', 'tmp/\n')
+  shIn(env, ['git', 'add', '.'], work)
+  shIn(env, ['git', 'commit', '-q', '-m', 'chore: the start'], work)
+  shIn(env, ['git', 'push', '-q', 'origin', 'main'], work)
+  writeIn(fake, 'epic.json', JSON.stringify(epicJson()))
+  writeIn(fake, 'runs.json', JSON.stringify([{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }]))
+}
+// Each distinct start is built once per test file's process, as a template under BASE/.templates/, and each world is a
+// copy of it: a start's git processes run once, a copy runs none. The copy is the test's own; the template's files
+// that name its folder (the clone's origin) are found once and rewritten in each copy to name the world's. Git finds
+// the copied index's stat data stale and checks the files' contents, as for any copied checkout.
+const templates = new Map()
+// A world: the clone, its remote, the fakes' folder and Claude Code's records, each test's own.
+// A config tweak, given, edits the loop's config.json before it is committed as origin/main has it; a declaration,
+// given, is the loop's table of the architecture declaration (declaration.json, which archcheck derives), committed
+// with it in place of the checkout's.
+// An epic, given, is the planted epic's text in place of EPIC, as the base has it.
+export const world = (name, { config: tweak, declaration, epic = EPIC } = {}) => {
+  const dir = path.join(BASE, name)
+  const [remote, work, fake, claude] = ['remote.git', 'work', 'fake', 'claude'].map((n) => path.join(dir, n))
+  const cfg = tweak && JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
+  if (tweak) tweak(cfg)
+  const begin = { config: cfg && JSON.stringify(cfg, null, 2), declaration: declaration && JSON.stringify(declaration, null, 2), epic }
+  const key = JSON.stringify(begin)
+  if (!templates.has(key)) {
+    const at = path.join(BASE, '.templates', String(templates.size))
+    start(at, begin)
+    const files = fs.readdirSync(at, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !/[\\/]objects$|[\\/]objects[\\/]/.test(e.parentPath))
+    templates.set(key, { at, naming: files.map((e) => path.join(e.parentPath, e.name)).filter((f) => fs.readFileSync(f).includes(at + path.sep)).map((f) => path.relative(at, f)) })
   }
-  if (declaration) fs.writeFileSync(path.join(work, '.claude/skills/pinax/loop/declaration.json'), JSON.stringify(declaration, null, 2))
-  write('scripts/dev', FAKE_DEV, 0o755)
-  write('docs/design/epics/ep01-a.md', epic)
-  write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
-  write('crates/pinax-cli/src/main.rs', 'fn main() { pinax_kernel::kernel() }\n')
-  write('tests/src/lib.rs', '//! harness\n')
-  write('Cargo.toml', '[workspace]\n')
-  write('.gitignore', 'tmp/\n')
-  sh(['git', 'add', '.'])
-  sh(['git', 'commit', '-q', '-m', 'chore: the start'])
-  sh(['git', 'push', '-q', 'origin', 'main'])
+  const { at, naming } = templates.get(key)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.cpSync(at, dir, { recursive: true })
+  for (const f of naming.map((rel) => path.join(dir, rel))) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replaceAll(at + path.sep, dir + path.sep))
+  const env = envOf(dir)
+  const sh = (argv, cwd = work) => shIn(env, argv, cwd)
+  const write = (rel, text, mode) => writeIn(work, rel, text, mode)
   const answers = (files) => {
     for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(fake, file), typeof text === 'string' ? text : JSON.stringify(text))
   }
-  answers({ 'epic.json': epicJson(), 'runs.json': [{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }] })
   const loop = (...args) => {
     const done = spawnSync(process.execPath, [path.join(work, '.claude/skills/pinax/loop/loop.mjs'), ...args], { cwd: work, env, encoding: 'utf8' })
     return { status: done.status, out: done.stdout, err: done.stderr, pid: done.pid }
