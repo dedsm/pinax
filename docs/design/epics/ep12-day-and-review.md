@@ -89,7 +89,7 @@ store tokens (encryption, version_drift, hooks, config, inbox, log_quiet, log_si
 
 Health reads the activity clock within the same budget, the machine key activity.budget_seconds, except under `--notify`, which reads it with none (brain.py 9670).
 
-The remote's state arrives here, with the first command that shows it: fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at, as methods of the Remote port ST21 opens for the hooks' push. The day's text arrived with its JSON (ST45).
+The remote's state arrives here, with the first command that shows it: fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at, as methods of the Remote port ST21 opens for the hooks' push. The ahead and behind counts come from one `git rev-list --left-right --count HEAD...@{upstream}`, not a call each. fetched_at is the fetch head's modification time, the fetch head found through git (`git rev-parse --git-path FETCH_HEAD`), so it is right in a store that is a linked git worktree too: a departure from brain, which reads `.git/FETCH_HEAD` directly and so reports a linked worktree's remote as never fetched, its state stale (David, 2026-12-19). The day's text arrived with its JSON (ST45).
 
 Ports (brain.py lines): 6566–6575, 6893–6992, 8485–8513 (git and remote sources), 8527–8616, 9512–9711 (incl. 9534–9572, the remote state).
 
