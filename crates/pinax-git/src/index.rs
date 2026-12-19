@@ -76,7 +76,12 @@ impl Repo {
 
     /// The same repository with nothing read yet: the staged reads list the index afresh.
     fn fresh(&self) -> Repo {
-        Repo { git: self.git.clone(), hook_index: self.hook_index.clone(), snapshot: OnceLock::new() }
+        Repo {
+            git: self.git.clone(),
+            hook_index: self.hook_index.clone(),
+            snapshot: OnceLock::new(),
+            git_dir: self.git_dir.clone(),
+        }
     }
 }
 

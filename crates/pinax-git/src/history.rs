@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use pinax_activity::ports::{BlobId, Change, ChangeKind, Commit, History, HistoryError, Overrun, Repository};
@@ -129,9 +130,11 @@ impl History for Repo {
             RunOutcome::Ok(o) => String::from_utf8_lossy(&o.stdout).lines().map(str::to_owned).collect(),
             _ => Vec::new(),
         };
-        let [_, shallow] = lines.as_slice() else {
+        let [git_dir, shallow] = lines.as_slice() else {
             return Ok(Repository::Failed(out.detail().unwrap_or("rev-parse").to_owned()));
         };
+        // The cache's place, which the clock reads next: asked here once.
+        self.git_dir.get_or_init(|| Some(PathBuf::from(git_dir)));
         if shallow == "true" {
             return Ok(Repository::Shallow);
         }

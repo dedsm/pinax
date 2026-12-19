@@ -26,6 +26,8 @@ pub struct Repo {
     pub(crate) hook_index: Option<(PathBuf, PathBuf)>,
     /// The staged tree's snapshot, listed once a run.
     pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
+    /// The repository's git directory (`rev-parse --absolute-git-dir`), asked once a run: none when git cannot say.
+    pub(crate) git_dir: OnceLock<Option<PathBuf>>,
 }
 
 /// The store's git config key that opts it in to commits under the fixed clock (the test seam's).
@@ -38,7 +40,7 @@ pub const COMMIT_VERBS: [&str; 8] = ["commit", "commit-tree", "merge", "cherry-p
 impl Repo {
     /// The repository at `store`, which git (found as `tool` says) is run on.
     pub fn new(tool: Tool, store: PathBuf) -> Repo {
-        Repo { git: Git::new(tool, store), hook_index: None, snapshot: OnceLock::new() }
+        Repo { git: Git::new(tool, store), hook_index: None, snapshot: OnceLock::new(), git_dir: OnceLock::new() }
     }
 
     /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`, in its
