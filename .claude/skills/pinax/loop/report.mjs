@@ -41,6 +41,7 @@ import {
   readJson,
   readLines,
   recordsOf,
+  redHeadsOf,
   requestOfLine,
   refuse,
   riskNow,
@@ -324,7 +325,8 @@ export const report = async (args) => {
     // The pushed heads whose CI went red, each once however often ci looked: a quality signal the tally weighs. And
     // what CI spent on the head it last followed, as the ci step recorded it (AC72): each run's wall and each job's,
     // and whether the compile cache was cold. A report written before records none, and the tally reads it so.
-    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
+    // Each red head is kept by name too, the ones the ci step's record carries past a fix included (AC93).
+    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, red_heads: redHeadsOf(dir), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
     // What each full check of the run spent, as its gate measured it: its CPU seconds and wall time, with the load.
     suite: gates.filter((e) => e.suite).map((e) => ({ commit: e.commit, ...e.suite })),
     review: {

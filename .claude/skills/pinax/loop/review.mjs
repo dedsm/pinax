@@ -9,6 +9,7 @@ import {
   SIZES,
   agentOf,
   base,
+  commitPatch,
   commits,
   config,
   currentStory,
@@ -192,7 +193,9 @@ const answer = (root, cfg, story, rest, opts) => {
     if (sha === holder.head || git(['merge-base', '--is-ancestor', sha, holder.head], { cwd: root, allow: true }) !== null) {
       refuse(`${opts.fixed} is not after the review of ${holder.head.slice(0, 12)}: a fix is a commit made since`)
     }
-    finding.answer = { fixed: sha, at: now() }
+    // Its patch-id beside its commit: after a rebase the fix is found by it, and an answer the branch no longer holds
+    // either way is stale (AC95).
+    finding.answer = { fixed: sha, patch: commitPatch(root, sha), at: now() }
   } else {
     const stopped = SEVERE.has(finding.severity)
     finding.answer = { rejected: String(opts.reject), at: now(), ...(stopped ? { stopped: true } : {}) }

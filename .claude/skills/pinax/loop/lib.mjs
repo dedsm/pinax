@@ -8,7 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { briefRecord, storyId, storyIds, storyIn } from './mapping.mjs'
+import { briefRecord, fixesIn, storyId, storyIds, storyIn } from './mapping.mjs'
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url))
 const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
@@ -186,13 +186,14 @@ export const spentSince = (start) => {
 // so the change's commits, and its report, are the same after the landing as before it. Pinax has no pull requests:
 // the record is push.json, which `push` writes. A brief written since that record starts the next story: the landed
 // change is history, and the base is where HEAD is. Given the story asking, one with no brief of its own yet (its brief
-// being written) is the next story already: another story's push record is not its base.
+// being written) is the next story already: another story's push record is not its base. A story whose pushed head
+// went red in CI is not history: its fix is built on that head, HEAD ahead of the base, and the change is the story's
+// whole one, told from the base its push left, so its red proof, its gate and its reviews stand for it (AC93).
 export const base = (root, cfg, story = null) => {
   const tip = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
   if (!tip) refuse(`no ${cfg.base} here: fetch it (git fetch origin) before the loop runs`)
   const from = git(['merge-base', 'HEAD', tip], { cwd: root })
   const at = head(root)
-  if (from !== at) return from
   const folders = listDirs(allRecords(root, cfg)).map((d) => path.join(allRecords(root, cfg), d))
   const mtime = (file) => (fs.existsSync(file) ? fs.statSync(file).mtimeMs : -Infinity)
   const lastBrief = Math.max(-Infinity, ...folders.map((d) => mtime(path.join(d, 'brief.json'))))
@@ -201,9 +202,24 @@ export const base = (root, cfg, story = null) => {
     if (fresh && storyId(path.basename(dir)) !== storyId(story)) continue
     const file = path.join(dir, 'push.json')
     const pull = readJson(file)
-    if (pull && pull.head === at && pull.base && lastBrief <= mtime(file)) return pull.base
+    if (!pull?.base || lastBrief > mtime(file)) continue
+    if (from === at ? pull.head === at : redHeadsOf(dir).includes(pull.head) && isAncestor(root, pull.head, at)) return pull.base
   }
   return from
+}
+const isAncestor = (root, a, b) => run(['git', 'merge-base', '--is-ancestor', a, b], { cwd: root }).status === 0
+// The heads of a story CI ran red on, as its ci step recorded them: each earlier one it kept, and the one it follows
+// when that went red. Empty before CI.
+export const redHeadsOf = (dir) => {
+  const ci = readJson(path.join(dir, 'ci.json'))
+  if (!ci?.head) return []
+  return [...new Set([...(ci.red || []), ...(ci.ok === false ? [ci.head] : [])])]
+}
+// The newest red head of the story among its commits `list` that HEAD (`tip`) has moved past: the commits after it are
+// the fix of that red run. Null when none.
+export const redHeadIn = (dir, list, tip) => {
+  const reds = new Set(redHeadsOf(dir))
+  return [...list].reverse().find((c) => reds.has(c.sha) && c.sha !== tip)?.sha || null
 }
 export const head = (root) => git(['rev-parse', 'HEAD'], { cwd: root })
 
@@ -276,25 +292,39 @@ export const landedAs = (root, cfg, sha) => {
   return null
 }
 
-// Where a story's change landed, once it is in the base: its push record, when its head is there; else, pushed by
-// hand (a git push of its own, or the same patches taken into the base another way), the base's commit that holds its
-// newest gated head (P11). Null while it is not pushed or not landed. A landed story is history: `next` points at the
+// Where a story's change landed, once it is in the base: the newest head it gated that the base holds, as it is or as
+// the same patches (pushed by the loop, by hand, or rebased first: P11), its push record when that names it; else its
+// push record, when its head is there. A fix after a red CI run is gated after the head that went red, so the landing
+// follows the fix (AC93). Null while it is not pushed or not landed. A landed story is history: `next` points at the
 // next ready story, never at building it again.
 export const landing = (root, cfg, story) => {
   const dir = recordsOf(root, cfg, story)
   const pushed = readJson(path.join(dir, 'push.json'))
-  if (pushed?.head) return landed(root, cfg, pushed.head) ? pushed : null
   let names = []
   try {
     names = fs.readdirSync(dir).filter((n) => /^gate-[0-9a-f]{40}\.json$/.test(n))
   } catch {
     return null
   }
-  const gated = names.map((n) => readJson(path.join(dir, n))).filter((g) => g?.commit && g.ok).sort(byTime).pop()
-  if (!gated) return null
+  const gated = names.map((n) => readJson(path.join(dir, n))).filter((g) => g?.commit && g.ok).sort(byTime).reverse()
+  if (!gated.length && !pushed?.head) return null
   fetchBase(root, cfg)
-  const at = landedAs(root, cfg, gated.commit)
-  return at ? { head: at, base: null, by: 'hand', built: gated.commit } : null
+  for (const g of gated) {
+    const at = landedAs(root, cfg, g.commit)
+    if (at) return pushed?.head === at ? pushed : { head: at, base: null, by: 'hand', built: g.commit }
+  }
+  return pushed?.head && inBase(root, cfg, pushed.head) ? pushed : null
+}
+// The patch-id of what one commit changes: its identity through a rebase that leaves it as it was.
+export const commitPatch = (root, sha) => patchOf(root, `${sha}^`, sha)
+// The commit among `list` (the story's commits since the base) that holds a finding's fix now: the one its answer
+// named, or, after a rebase, the one with its patch-id (AC95). Null when the branch holds it neither way: the answer
+// is stale.
+export const fixNow = (root, list, answer) => {
+  if (!answer?.fixed) return null
+  if (list.some((c) => c.sha === answer.fixed)) return answer.fixed
+  const want = answer.patch || commitPatch(root, answer.fixed)
+  return (want && list.find((c) => commitPatch(root, c.sha) === want)?.sha) || null
 }
 export const commits = (root, from) => {
   const out = git(['log', '--reverse', '--format=%x1e%H%x1f%T%x1f%B%x1f', '--name-status', '--no-renames', `${from}..HEAD`], {
@@ -315,7 +345,7 @@ export const commits = (root, from) => {
           const [status, ...p] = l.split('\t')
           return { status: status[0], path: p.join('\t') }
         })
-      return { sha: sha.trim(), tree, subject: body.split('\n')[0], story: trailer, files }
+      return { sha: sha.trim(), tree, subject: body.split('\n')[0], story: trailer, fixes: fixesIn(body), files }
     })
 }
 export const dirty = (root) =>

@@ -1334,7 +1334,7 @@ and nothing noticed until a rebase.
   finding's answer names and what red counts, all read by the judge, and the harness's setup helpers, which no trigger
   names, so the general reviewer reads the landing against ST18's and ST70's cases and the tests reviewer that no
   assertion past setup is lost.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST72
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

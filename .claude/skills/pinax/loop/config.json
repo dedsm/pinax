@@ -36,7 +36,8 @@
       { "what": "the sandbox", "match": "^(?:a temporary directory|a sandbox directory): " },
       { "what": "the git identity", "match": "^a git configuration: " },
       { "what": "the GnuPG home", "match": "^gnupg mode: " },
-      { "what": "the binary", "match": "^pinax runs \\(is PINAX_BIN built\\?\\)|^expected tools/archcheck's binary at " }
+      { "what": "the binary", "match": "^pinax runs \\(is PINAX_BIN built\\?\\)|^expected tools/archcheck's binary at " },
+      { "what": "the test's world", "match": "^setting up the test: " }
     ]
   },
   "measure": {
@@ -52,6 +53,7 @@
     "bound": 32768
   },
   "bounds": { "file": 32768, "total": 98304 },
+  "decisions": "^docs/design/decisions/d-(\\d+)-[^/]+\\.md$",
   "generated": ["**/clippy.toml", ".claude/skills/pinax/loop/declaration.json"],
   "blackBox": {
     "check": "^scripts/dev check(?: --nix)?$",

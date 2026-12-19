@@ -17,6 +17,7 @@ import {
   estimateOf,
   fetchBase,
   files,
+  fixNow,
   git,
   head,
   higher,
@@ -36,6 +37,7 @@ import {
   readJson,
   readLines,
   recordsOf,
+  redHeadIn,
   refuse,
   requestsOf,
   riskNow,
@@ -1045,6 +1047,28 @@ const againWhy = (a) =>
 // Whether CI's record leaves the verdict open: a run still going, or one rerun for want of a runner; why, or null.
 const ciOpen = (ci) => (ci.ok === null || (ci.running && ci.ok !== false) ? ci.open || 'still running' : null)
 
+// A red CI run on a story's pushed head: its fix's steps, never a stop that holds the story at that head for good
+// (AC93): a commit of its own carrying the story's trailer and Fixes-story:, as the tally counts a fix of landed code,
+// then the gate, the fix reviewer on the commits since that head, ready and push; `ci` follows the new head, and the
+// story lands once its newest head's CI passed. A change to the specs alone still stops for David.
+const redCi = (story, where, ci) => {
+  const failed = `CI failed at ${where}: ${(ci.why || []).join('; ')}`
+  if (isSpec(story)) return go('stop', `${failed}: fix it in a commit of its own before the next story`)
+  return go(
+    'fix',
+    `${failed}: fix it in a commit of its own carrying Story: ${story} and Fixes-story: ${story} (git commit -m … -m "Story: ${story}" --trailer "Fixes-story: ${story}"); then gate, the fix reviewer on the commits since ${where}, ready, push`,
+    'git commit',
+  )
+}
+
+// Whether the fix reviewer has read the fix since a red head: its latest review is of one of the commits after that
+// head, and no commit follows it.
+const fixRead = (root, from, mine, records, redAt) => {
+  const since = sinceReview(root, from, mine, { head: redAt })
+  const last = lastWith(records, 'fix')
+  return Boolean(last) && since.some((c) => sameChange(root, from, last, c.sha)) && !sinceReview(root, from, mine, last).length
+}
+
 // The last steps, a story's and a spec change's alike: the ready record, the push to the base's branch (Pinax has no
 // pull requests: HEAD goes to main, and only with its ready record), CI on the pushed HEAD, the report. Whether HEAD
 // landed is asked of the base, fetched first, and CI of its runs, never of anyone's word. A change pushed by hand, as
@@ -1067,7 +1091,7 @@ const outgoing = (root, cfg, dir, story, tip) => {
   const where = at.slice(0, 12)
   if (cfg.ci && (!ci || ci.head !== at)) return go('ci', `pushed: follow its CI runs (ci returns within ${cfg.ci.timeout || 240} s; run it again while they go on)`, `${ENTRY} ci`)
   if (cfg.ci && ciOpen(ci)) return go('ci', `CI at ${where}: ${ciOpen(ci)}`, `${ENTRY} ci`)
-  if (cfg.ci && !ci.ok) return go('stop', `CI failed at ${where}: ${(ci.why || []).join('; ')}: fix it in a commit of its own before the next story`)
+  if (cfg.ci && !ci.ok) return redCi(story, where, ci)
   return go('report', `${story} landed: write the run's report`, `${ENTRY} report --status landed`)
 }
 
@@ -1083,7 +1107,7 @@ const landedState = (root, cfg, dir, story) => {
     return go('ci', `${story} landed at ${at}, its CI not yet seen to its end: run ci (it follows the pushed head)`, `${ENTRY} ci`)
   }
   if (cfg.ci && ciOpen(ci)) return go('ci', `${story} landed at ${at}; CI: ${ciOpen(ci)}`, `${ENTRY} ci`)
-  if (cfg.ci && !ci.ok) return go('stop', `CI failed at ${at}: ${(ci.why || []).join('; ')}: fix it in a commit of its own before the next story`)
+  if (cfg.ci && !ci.ok) return redCi(story, at, ci)
   const report = readJson(path.join(dir, 'report.json'))
   if (!report || report.status !== 'landed') return go('report', `${story} landed at ${at}: write the run's report`, `${ENTRY} report --status landed`)
   return go('done', `${story} landed at ${at}: build the next ready story`, `${cfg.launcher} epic next`)
@@ -1159,6 +1183,17 @@ export const state = (root, cfg, story) => {
     return go('review-tests', 'at high risk a reviewer reads the tests commit before the build')
   }
   if (mine.length === testsCommit.count) return go('build', 'the tests are red: build the code, and commit it with the Story: trailer', 'git commit')
+  // After a red CI run on a pushed head of the story, the commits since it are its fix, each carrying Fixes-story:
+  // beside its Story: trailer (AC93); one without it is named before it is gated.
+  const redAt = redHeadIn(dir, mine, tip)
+  const unmarked = redAt ? sinceReview(root, from, mine, { head: redAt }).filter((c) => !c.fixes.map(mapping.storyId).includes(story)) : []
+  if (unmarked.length) {
+    return go(
+      'fix',
+      `${unmarked.map((c) => c.sha.slice(0, 12)).join(', ')} ${unmarked.length > 1 ? 'fix' : 'fixes'} the red CI run at ${redAt.slice(0, 12)} with no Fixes-story: ${story} trailer: amend ${unmarked.length > 1 ? 'each' : 'it'} to carry it beside its Story: ${story}`,
+      'git commit --amend',
+    )
+  }
   const gated = readJson(path.join(dir, `gate-${tip}.json`))
   if (!gated) return go('gate', `no gate record for HEAD ${tip.slice(0, 12)}`)
   if (!gated.ok) return go('build', `the gate failed at HEAD: ${(gated.why || []).join('; ')}`, 'git commit')
@@ -1183,10 +1218,24 @@ export const state = (root, cfg, story) => {
   if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
+  // An answer names its fix by commit; one whose commit the branch holds neither by hash nor by patch (a rebase that
+  // dropped or changed it) is stale, and is answered again before ready (AC95).
+  const stale = all.filter((f) => f.answer?.fixed && !fixNow(root, mine, f.answer))
+  if (stale.length) {
+    return go(
+      'fix',
+      `stale ${stale.length > 1 ? 'answers' : 'answer'}: ${stale.map((f) => `${f.id}'s fix ${f.answer.fixed.slice(0, 12)}`).join(', ')}, which the branch no longer holds by hash or by patch: answer ${stale.length > 1 ? 'each' : 'it'} again with the commit that fixes it now, or in writing`,
+      `${ENTRY} review answer ${stale[0].id} --fixed <commit>`,
+    )
+  }
   // Once the round of fixes is answered, a reviewer the paths call reads it again when a fix after its review touches
   // them: one re-read per round.
   const again = calledAgain(root, cfg, from, mine, after)
   if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
+  // The fix of a red CI run: the fix reviewer reads the commits since the red head (AC93).
+  if (redAt && !fixRead(root, from, mine, records, redAt)) {
+    return go('review-fix', `CI failed at ${redAt.slice(0, 12)}: a reviewer reads the fix, the commits since it`)
+  }
   const fixes = fixesFrom(records, after, level)
   if (fixes && sinceReview(root, from, mine, fixes.record).length) {
     return go('review-fix', level === 'high' ? 'at high risk a reviewer reads the fixes' : 'a critical or high finding was fixed: a reviewer reads the fix')
@@ -1214,11 +1263,28 @@ export const next = async (args) => {
   const story = currentStory(root, cfg, opts.story || positional[0])
   const s = state(root, cfg, story)
   const off = isSpec(story) ? null : offBrief(root, cfg, story, opts.session || process.env.CLAUDE_CODE_SESSION_ID)
+  const fixes = fixesNow(root, cfg, story)
+  const said = fixes.map((f) => `${f.id} in ${f.commit ? f.commit.slice(0, 12) : 'none the branch holds'}${f.commit !== f.was ? ` (was ${f.was.slice(0, 12)})` : ''}`)
   return {
-    data: { story, ...s, ...(off ? { off_brief: off } : {}) },
-    text: `${story}: ${s.step}: ${s.why}${s.run ? `\nrun: ${s.run}` : ''}${off ? `\nnote: ${off}; the brief only says the effort, the session sets it` : ''}`,
+    data: { story, ...s, ...(off ? { off_brief: off } : {}), ...(fixes.length ? { fixes } : {}) },
+    text: `${story}: ${s.step}: ${s.why}${s.run ? `\nrun: ${s.run}` : ''}${said.length ? `\nfixes: ${said.join(', ')}` : ''}${off ? `\nnote: ${off}; the brief only says the effort, the session sets it` : ''}`,
   }
 }
+
+// Each finding answered by a fix, by the commit that holds it now on the branch (by patch identity, through a
+// rebase), beside the one its answer named; null where the branch holds it neither way (AC95). Empty once the change
+// has left the branch.
+const fixesNow = (root, cfg, story) => {
+  const records = reviewRecords(root, cfg, story)
+  const fixed = findingsOf(records).filter((f) => f.answer?.fixed)
+  if (!fixed.length) return []
+  const list = isSpec(story) ? specChange(root, cfg)?.commits || [] : commits(root, base(root, cfg)).filter((c) => c.story === story)
+  if (!list.length) return []
+  return fixed.map((f) => ({ id: f.id, commit: fixNow(root, list, f.answer), was: f.answer.fixed }))
+}
+// A finding as a brief lists it: its answer's fix named by the commit that holds it now (AC95).
+const findingLine = (root, list, f) =>
+  `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${fixNow(root, list, f.answer) || `${f.answer.fixed}, which the branch no longer holds (stale)`}` : `answered: ${f.answer.rejected}`) : 'open'}`
 
 // A reviewer's brief, written by the script from the story, its criteria, the records and the diff, never by the
 // builder: the agent is told to read it and nothing else of the builder's.
@@ -1376,7 +1442,7 @@ const specBrief = (root, cfg, story, kind) => {
     `- The paths it changes: ${spec.paths.join(', ')}.`,
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? (gate.ok ? 'passed' : 'failed') : 'not run'}.`,
     ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since, ${range}.`] : []),
-    ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
+    ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, spec.commits, f))] : []),
     '',
   ]
   lines.push(...diffOf(root, cfg, range, lines), '', ...answerFor(kind))
@@ -1407,10 +1473,13 @@ export const reviewBrief = (root, cfg, story, kind) => {
     at && at !== tip && git(['merge-base', '--is-ancestor', at, tip], { cwd: root, allow: true }) !== null ? `${at}..${tip}` : null
   const again = calledAgain(root, cfg, from, mine, after).find((a) => a.kind === kind)
   const fixes = kind === 'fix' ? fixesFrom(records, after, risk.level)?.record || after[after.length - 1] : null
+  // After a red CI run, the fix reviewer reads the commits since the red head, until it has read them (AC93).
+  const redAt = kind === 'fix' ? redHeadIn(dir, mine, tip) : null
+  const redFix = redAt && !fixRead(root, from, mine, records, redAt) ? sinceHead(redAt) : null
   const range =
     kind === 'tests'
       ? `${from}..${testsCommit}`
-      : (kind === 'fix' ? sinceHead(fixes?.head) : again ? sinceHead(again.head) : null) || `${from}..${tip}`
+      : (kind === 'fix' ? redFix || sinceHead(fixes?.head) : again ? sinceHead(again.head) : null) || `${from}..${tip}`
   const only = testsOnly(cfg, mine, said.epic_path)
   const red = only ? null : proven.red
   const gate = readJson(path.join(dir, `gate-${tip}.json`))
@@ -1449,9 +1518,10 @@ export const reviewBrief = (root, cfg, story, kind) => {
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(rerating ? [`- Re-rated by the general reviewer: size ${rerating.size}, because "${rerating.size_reason}"; risk ${rerating.risk}, because "${rerating.risk_reason}".`] : []),
     ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since, ${range}.`] : []),
+    ...(redFix ? [`- CI failed at ${redAt.slice(0, 12)}, the story's pushed head: ${(readJson(path.join(dir, 'ci.json'))?.why || []).join('; ') || 'its record names no run'}. The fix is the commits since, ${range}: judge whether it fixes what failed, without breaking anything else.`] : []),
     ...(kind === 'general' ? [unnamedLine(root, from, tip), gapLine(root, from, tip)] : []),
     ...(said.domains || []).map((d) => `- Domain ${d.name}: ${d.paths.join(', ')}; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}.`),
-    ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
+    ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, mine, f))] : []),
     ...(kind === 'general' ? ['', ...timeLines(cfg, gate), '', ...rerateLines(cfg, said, mine, gate, risk)] : []),
     '',
   ]

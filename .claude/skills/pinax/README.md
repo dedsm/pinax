@@ -31,7 +31,18 @@ else by the patch-id (`git patch-id --stable`) of the change from its base, and 
 after its first commit's patch-id. The gate, keyed by its commit, runs again on the rebased head. A change pushed by
 hand, as it is or as the same patches (`git cherry`), is found in the base from its newest gated head, and still gets
 its CI verdict and its report (a change to the specs alone by its gate record at HEAD); CI is followed at the base's
-commit that holds that head, so a hand push carries no commit past what the gate saw.
+commit that holds that head, so a hand push carries no commit past what the gate saw. An answer to a finding keeps its
+fix's commit and the commit's patch-id: after a rebase `next` and the briefs name the fix by the commit that holds it
+now, and an answer the branch holds neither way is stale, asked again before `ready` (AC95).
+
+A red CI run on a story's pushed head does not end the story there: `next` asks for its fix, a commit carrying the
+story's `Story:` and `Fixes-story:` trailers, and takes it through the gate, the fix reviewer on the commits since the
+red head, `ready`, `push` and `ci`; while HEAD builds on a red head the story's push record names, the change is told
+from the base that push left, so its red proof, gate and reviews stand. The story lands once its newest head's CI
+passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed build (AC93). A red run
+whose failing jobs failed the same way at the head it was stacked on, another story's commit, is that run's: `ci`
+records it (`inherited`) with no verdict against this one, and passes once the base's CI passes at a commit that holds
+this head (`passed_at`), the record still following this head (AC94).
 
 The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured costs in Proofhouse's
 `docs/platform/development/index.md`), taken whole and adapted: Pinax has no pull requests, so `push` sends a HEAD with
@@ -89,8 +100,11 @@ Everything that is Pinax's own is in `loop/config.json`:
   ran; `red`: the test files red runs, how it asks for the JUnit report
   (`junit`, `report`), the exit statuses that say the tests did not build (`buildFailed`: a verdict, not red), and
   what counts as a failure on an assertion (`assertion`), and what a failure raised while a test was being set up
-  looks like (`setup`: what was being set up, its sandbox, git identity, GnuPG home or the binary, and the harness's
-  panic text; such a failure is named, and the run is not red).
+  looks like (`setup`: what was being set up, its sandbox, git identity, GnuPG home, the binary or the test's world,
+  and the harness's panic text; such a failure is named, and the run is not red; the harness's helpers that build a
+  world, and a test's own `Run::set_up`, fail with `setting up the test: `).
+- `decisions`: the path of a decision record, its first group the number; the gate refuses a record the change adds or
+  changes whose number `origin/main`, fetched, holds in another file, naming both (AC97).
 - `epic`: how Pinax's epic reader maps onto the loop (`contexts`: the story's field that names the contexts it
   declares, D-010;
   `criteria`: the pattern of the story ids a criterion opens with; `done`: the reason the reader gives for a done story;

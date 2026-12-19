@@ -48,7 +48,7 @@ import {
   top,
   writeJson,
 } from './lib.mjs'
-import { SPECS, reportRecord, storyId, storyIds, trailerGrep } from './mapping.mjs'
+import { SPECS, reportRecord, storyId, storyIds, storyIn, trailerGrep } from './mapping.mjs'
 
 export const gate = async () => {
   const root = top()
@@ -142,6 +142,7 @@ export const gate = async () => {
   const glossary_gap = glossaryGap(declarationTable(), [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))])
   const epicDone = spec ? null : epicStatus(root, cfg, said)
   if (epicDone === false) why.push(`${story} is not marked done in its epic`)
+  why.push(...decisionClashes(root, cfg, from))
 
   const ok = why.length === 0
   const record = {
@@ -177,6 +178,26 @@ export const gate = async () => {
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
   return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, ok, full_check: !skip, suite } }
+}
+
+// Each decision record the change adds or changes whose number the base already holds in another file (AC97): two
+// lanes that took the same number find it at their gate, the base fetched first, never after a rebase. The config's
+// `decisions` is the records' path, its first group the number.
+const decisionClashes = (root, cfg, from) => {
+  if (!cfg.decisions) return []
+  const re = new RegExp(cfg.decisions)
+  const numberOf = (p) => Number(p.match(re)[1])
+  const ours = [...new Set(commits(root, from).flatMap((c) => c.files).filter((f) => f.status !== 'D' && re.test(f.path)).map((f) => f.path))]
+    .filter((p) => fs.existsSync(path.join(root, p)))
+    .sort()
+  if (!ours.length) return []
+  fetchBase(root, cfg)
+  const held = (git(['ls-tree', '-r', '--name-only', '-z', cfg.base], { cwd: root, allow: true }) || '').split('\0').filter((p) => re.test(p))
+  return ours.flatMap((p) =>
+    held
+      .filter((q) => q !== p && numberOf(q) === numberOf(p))
+      .map((q) => `the decision record ${p} takes D-${String(numberOf(p)).padStart(3, '0')}, which ${cfg.base} already holds in ${q}: take the next free number`),
+  )
 }
 
 // What a phase must grow by to be named: past `threshold` times its time in the base's last gated build, and by `least`
@@ -452,8 +473,8 @@ export const ci = async () => {
     if (done.status === null || done.status === 126 || done.status === 127) fault(`gh ${args[0]} ${args[1]} could not run: ${(done.error || done.stderr).trim()}`)
     return done
   }
-  const list = () => {
-    const done = gh(['run', 'list', '--commit', tip, '--json', 'databaseId,name,status,conclusion,url,attempt,createdAt,startedAt,updatedAt', '--limit', '50'], call * 1000)
+  const list = (commit = tip) => {
+    const done = gh(['run', 'list', '--commit', commit, '--json', 'databaseId,name,status,conclusion,url,attempt,createdAt,startedAt,updatedAt', '--limit', '50'], call * 1000)
     if (done.status !== 0) fault(`gh run list failed: ${done.stderr.trim()}`)
     return JSON.parse(done.stdout || '[]')
   }
@@ -512,12 +533,27 @@ export const ci = async () => {
   }
   const why = failed.map((r) => `${r.name} ${r.conclusion} (${r.url})`)
   const noRunners = starved.flatMap((r) => r.jobs.filter((j) => j.state === NO_RUNNER).map((j) => `${r.name} / ${j.name}`))
+  // A red run stacked on another story's pushed head whose same jobs failed there is that run's, not this one's
+  // (AC94): the verdict waits for the base's CI to pass again at a commit that holds this head, and the record follows
+  // this head all the while.
+  const left = failed.length ? (pushed?.head === tip ? pushed.base : leftOf(root, story, tip)) : null
+  const inherited = left ? inheritedRed(root, story, left, failed, list, jobsOf) : null
+  let passedAt = null
+  if (inherited) {
+    fetchBase(root, cfg)
+    const top = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
+    const holds = top && top !== tip && run(['git', 'merge-base', '--is-ancestor', tip, top], { cwd: root }).status === 0
+    const there = holds ? list(top) : []
+    if (there.length && there.every((r) => r.status === 'completed' && r.conclusion === 'success')) passedAt = top
+  }
   // A red run is a verdict as soon as it ends, whatever else still runs; a run still going, or one rerun for want of a
   // runner, leaves the verdict open.
-  const ok = failed.length ? false : running.length || starved.length ? null : true
+  const ok = failed.length ? (inherited ? (passedAt ? true : null) : false) : running.length || starved.length ? null : true
   const open = ok !== null
     ? null
-    : starved.length
+    : inherited
+      ? `failed as at ${inherited.head.slice(0, 12)}, ${inherited.by}'s pushed head (${inherited.jobs.join(', ')} failed there too): ${inherited.by}'s run to answer, not this one's; waiting for the base's CI to pass again at a commit that holds ${tip.slice(0, 12)}: run ci again`
+      : starved.length
       ? again.length
         ? `${noRunners.join(', ')} had no runner again after a rerun: wait, or rerun it by hand (gh run rerun ${again.map((r) => r.databaseId).join(' ')} --failed), then run ci again`
         : pending.length
@@ -527,9 +563,25 @@ export const ci = async () => {
   const cache = coldOf(root, cfg, story, tip, pushed?.head === tip ? pushed.base : null, runs.flatMap((r) => r.jobs.map((j) => j.name)))
   for (const j of runs.flatMap((r) => r.jobs)) Object.assign(j, cache.jobs.get(j.name))
   delete cache.jobs
-  const record = { head: tip, ok, running: running.length > 0 || starved.length > 0, open, starved: noRunners, reran, why, cache, runs, at: now() }
+  // Each head of the story CI ran red on is kept past the fix that follows it (AC93): the report names them.
+  const red = [...new Set([...(before?.red || []), ...(before && before.head !== tip && before.ok === false ? [before.head] : [])])]
+  const record = {
+    head: tip,
+    ok,
+    running: running.length > 0 || starved.length > 0,
+    open,
+    starved: noRunners,
+    reran,
+    why,
+    red,
+    ...(inherited ? { inherited, passed_at: passedAt } : {}),
+    cache,
+    runs,
+    at: now(),
+  }
   writeJson(path.join(dir, 'ci.json'), record)
-  const verdict = ok === true ? 'passed' : ok === false ? 'failed' : open
+  const verdict =
+    ok === true ? `passed${passedAt ? ` at ${passedAt.slice(0, 12)}, the base's head, past ${inherited.by}'s red at ${inherited.head.slice(0, 12)}` : ''}` : ok === false ? 'failed' : open
   const text = [
     `CI at ${tip.slice(0, 12)}: ${verdict}`,
     ...runs.flatMap((r) => [
@@ -547,6 +599,32 @@ const stamp = (s) => {
 }
 const secondsBetween = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 100) / 10) : null)
 
+// The base a change left, `tip` holding it: the parent of the story's first commit `tip` holds. Null when none is.
+const leftOf = (root, story, tip) => {
+  const shas = (git(['log', '--format=%H', '-E', `--grep=${trailerGrep(story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+  return shas.length ? git(['rev-parse', '--verify', '-q', `${shas[shas.length - 1]}^`], { cwd: root, allow: true }) : null
+}
+
+// Whether the failed runs at `tip` failed as the head it was stacked on did (AC94): `left`, another story's commit (its
+// Story: trailer names another), whose own runs failed every job that failed here. The jobs, the head and its story;
+// null when any job failed here alone, or when the head is this story's own or no story's.
+const GREEN = new Set(['success', 'skipped', 'neutral'])
+const failingJobs = (r, jobs) => {
+  const bad = (jobs || []).filter((j) => j.status === 'completed' && !GREEN.has(j.conclusion)).map((j) => j.name)
+  return bad.length ? bad : [r.name]
+}
+const inheritedRed = (root, story, left, failed, list, jobsOf) => {
+  const by = storyIn(git(['log', '-1', '--format=%B', left], { cwd: root, allow: true }) || '')
+  if (!by || storyId(by) === storyId(story)) return null
+  const ours = [...new Set(failed.flatMap((r) => failingJobs(r, r.jobs)))]
+  const theirs = new Set(
+    list(left)
+      .filter((r) => r.status === 'completed' && r.conclusion !== 'success')
+      .flatMap((r) => failingJobs(r, jobsOf(r.databaseId))),
+  )
+  return ours.length && ours.every((n) => theirs.has(n)) ? { head: left, by: storyId(by), jobs: ours } : null
+}
+
 // A run's cache as the ci step shows it: warm, cold in the jobs named, or nothing when no job's is known.
 const runCacheText = (r) => {
   const known = r.jobs.filter((j) => j.cold !== null)
@@ -563,12 +641,7 @@ const runCacheText = (r) => {
 // no compile cache, and is warm. Each job's `cold` and `cache_changed` (null and none when the base is not known), and
 // the run's: cold when any job was, with every change.
 const coldOf = (root, cfg, story, tip, from, names) => {
-  const left =
-    from ||
-    (() => {
-      const shas = (git(['log', '--format=%H', '-E', `--grep=${trailerGrep(story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
-      return shas.length ? git(['rev-parse', '--verify', '-q', `${shas[shas.length - 1]}^`], { cwd: root, allow: true }) : null
-    })()
+  const left = from || leftOf(root, story, tip)
   if (!left) return { cold: null, changed: [], jobs: new Map(names.map((n) => [n, { cold: null, cache_changed: [] }])) }
   const paths = (git(['diff', '--no-renames', '--name-only', '-z', left, tip], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
   const updates = new Map()

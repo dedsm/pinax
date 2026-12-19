@@ -89,9 +89,10 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
 3. **Red**: `node .claude/skills/pinax/loop/loop.mjs red`. It runs the tests the tests commit holds once, through
    `scripts/dev test --junit`, and reads its JUnit report (nextest's, and node's for the loop's own tests): red when
    at least one test failed (Rust: it built, ran and panicked, an assertion's or an unwrap's; the loop's tests: an
-   AssertionError), none errored and none failed while it was set up (its sandbox, git identity, GnuPG home, or the
-   binary: the harness's own panics the config's `red.setup` names, each named in red's output); tests that do not
-   build are not red. Not red: fix the
+   AssertionError), none errored and none failed while it was set up (its sandbox, git identity, GnuPG home, the
+   binary, or the test's world: the harness's own panics the config's `red.setup` names, each named in red's output;
+   a helper that builds a test's world fails with `setting up the test: `, and a test's own step of setup says so by
+   ending its run with `.set_up()` in place of `.ok()`); tests that do not build are not red. Not red: fix the
    tests in a new tests-only commit, and run it again; red proves the last of the tests-only commits the story opens
    with. Once red, a test fixed in a later commit keeps the proof, and the gate lists it for the reviewer. At high risk
    `next` then asks for a reviewer of the tests commit before the build (step 6, its kind `tests`). A story that
@@ -106,7 +107,8 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
 5. **Gate**: `node .claude/skills/pinax/loop/loop.mjs gate`, on a clean tree. Once per commit: the formatter must
    change nothing, the full check (`scripts/dev check`) runs once, each command of the done check runs, the size is
    measured (one number: the lines of code and of tests together, the loop's own included; no line count refuses or
-   flags a story, whose size is what it risks and holds), the story must be marked done in its epic, and every test
+   flags a story, whose size is what it risks and holds), the story must be marked done in its epic, no decision
+   record it adds may take a number `origin/main` (fetched) already holds in another file, and every test
    path changed since the red commit is listed, a fixture and the harness named as such.
    Failed: it names what failed; fix, commit, gate again. Never run the full check another way to stand in for it.
    When `origin/main` moves under the build, rebase onto it and run `next`: a rebase that leaves the change as it was
@@ -125,7 +127,10 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    beside its findings.
 7. **Fix**: answer every finding, whatever its severity. Fix it in a commit (with the trailer), then
    `node .claude/skills/pinax/loop/loop.mjs review answer <id> --fixed <commit>`; or reject it in writing,
-   `node .claude/skills/pinax/loop/loop.mjs review answer <id> --reject "<why>"`. A critical or high finding you
+   `node .claude/skills/pinax/loop/loop.mjs review answer <id> --reject "<why>"`. An answer keeps its fix's commit and
+   patch-id: after a rebase, `next` and the briefs name each fix by the commit that holds it now, and an answer whose
+   commit the branch no longer holds, by hash or by patch, is stale: `next` says `fix`, naming it, and `ready` refuses
+   until it is answered again. A critical or high finding you
    reject stops the build: `next` says `stop`, and David decides; say so with the finding and your reason, and go no
    further. After the fixes, gate again (step 5); at high risk (the re-rating's, at its floors), or when a critical or
    high finding was fixed in any record (the tests reviewer's included), `next` asks for a reviewer of the fixes
@@ -143,9 +148,15 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
     it follows every run GitHub made for HEAD and returns within 240 s, so no wait outlives a 5-minute cache, and shows
     each run's jobs, queued, running or done. A run still going is reported as still running and `next` names `ci`
     again: run it again, until it says passed or failed. A job that never ran for want of a runner is no failure: `ci`
-    reruns its run once and the verdict stays open, and `next` names `ci` again. A red run stops the build: `next` says
-    `stop`; it is fixed in a commit of its own before the next story. Once the story has landed and the base moved past
-    it, `next` says so and points at `scripts/dev epic next`; a change pushed by hand gets its CI and its report too.
+    reruns its run once and the verdict stays open, and `next` names `ci` again. A red run on the story's pushed head is
+    fixed before the next story: `next` says `fix`, and the fix is a commit of its own carrying `Story: <id>` and
+    `Fixes-story: <id>` (`-m "Story: <id>" --trailer "Fixes-story: <id>"`), then the gate, the fix reviewer on the
+    commits since the red head (`review brief fix`), ready, push and `ci` again on the new head; the story lands once
+    its newest head's CI passed, its report keeping each red head. A red run whose failing jobs failed the same way at
+    the head it was stacked on, another story's, is that run's: `ci` names it, gives no verdict against this one, and
+    `next` names `ci` until the base's CI passes again at a commit that holds this head. Once the story has landed and
+    the base moved past it, `next` says so and points at `scripts/dev epic next`; a change pushed by hand gets its CI
+    and its report too, followed at the newest head the story gated that the base holds.
 11. **Report**: `node .claude/skills/pinax/loop/loop.mjs report --status landed` (or `--status stopped` when the build
     stops anywhere: a report is written however the run ends). `landed` is refused (exit 2), naming the step the change
     is at, until CI on its pushed head has passed: run that step, or report the run as it stands. The report, like
