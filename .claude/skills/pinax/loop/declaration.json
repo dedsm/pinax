@@ -173,7 +173,8 @@
           "paths": [
             "crates/pinax-links/src/lint.rs",
             "crates/pinax-links/src/graph.rs",
-            "crates/pinax-links/src/relocate.rs"
+            "crates/pinax-links/src/relocate.rs",
+            "crates/pinax-links/src/inherit.rs"
           ]
         }
       ]
@@ -758,7 +759,8 @@
             "crates/pinax-cli/src/cmd/version.rs",
             "crates/pinax-cli/src/cmd/json.rs",
             "crates/pinax-cli/src/cmd/check.rs",
-            "crates/pinax-cli/src/cmd/capture.rs"
+            "crates/pinax-cli/src/cmd/capture.rs",
+            "crates/pinax-cli/src/cmd/config_page.rs"
           ]
         }
       ]

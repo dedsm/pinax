@@ -125,7 +125,7 @@ published = [
   { part = "files", paths = ["crates/pinax-links/src/region.rs", "crates/pinax-links/src/generated.rs",
                              "crates/pinax-links/src/index.rs", "crates/pinax-links/src/directory.rs"] },
   { part = "output", paths = ["crates/pinax-links/src/lint.rs", "crates/pinax-links/src/graph.rs",
-                              "crates/pinax-links/src/relocate.rs"] },
+                              "crates/pinax-links/src/relocate.rs", "crates/pinax-links/src/inherit.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
@@ -592,7 +592,8 @@ published = [
   { part = "environment", paths = ["crates/pinax-cli/src/root.rs"] },
   { part = "output", paths = ["crates/pinax-cli/src/cmd/config.rs", "crates/pinax-cli/src/cmd/encrypt.rs",
                               "crates/pinax-cli/src/cmd/version.rs", "crates/pinax-cli/src/cmd/json.rs",
-                              "crates/pinax-cli/src/cmd/check.rs", "crates/pinax-cli/src/cmd/capture.rs"] },
+                              "crates/pinax-cli/src/cmd/check.rs", "crates/pinax-cli/src/cmd/capture.rs",
+                              "crates/pinax-cli/src/cmd/config_page.rs"] },
 ]
 reads = "all contexts and adapters"
 uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011)", "stdout/stderr", "exit status", "current_exe"]
