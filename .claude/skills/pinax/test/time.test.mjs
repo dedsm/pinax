@@ -66,13 +66,12 @@ test("ci names a run whose compile cache was cold: the lockfile, a manifest or t
   assert.match(ci.out, /cache cold \(Cargo\.lock, crates\/pinax-new\/Cargo\.toml changed\)/)
 })
 
-// A landed build's report with its CI as the ci step recorded it and its full check's phases as its gate did.
 // CI's Nix jobs take the crates' dependencies from a binary cache (ST70), built in a derivation nix/package.nix declares:
-// a change to it builds them again, as a new lockfile does, while a change to the flake alone (its dev shell, its
-// checks) leaves the run warm.
-test("ci names a run cold when the package's recipe changed, the dependencies' derivation it declares built again", () => {
+// a change to it or to the flake, which hands it crane, builds them again, as a new lockfile does, while a change to
+// the workflow alone leaves the run warm.
+test("ci names a run cold when the package's recipe or the flake changed, the dependencies' derivation built again", () => {
   const w = world('ci-cold-nix')
-  pushStory(w, { extra: { 'nix/package.nix': '{ }: { }\n', 'flake.nix': '{ }\n' } })
+  pushStory(w, { extra: { 'nix/package.nix': '{ }: { }\n', 'flake.nix': '{ }\n', '.github/workflows/ci.yml': 'name: ci\n' } })
   w.answers({
     'runs.json': [{ databaseId: 23, name: 'ci', status: 'completed', conclusion: 'success', url: 'https://ci/23', startedAt: t(0), updatedAt: t(220) }],
     'jobs-23.json': { jobs: [job('package (macos, nix)', 1, 220)] },
@@ -81,10 +80,11 @@ test("ci names a run cold when the package's recipe changed, the dependencies' d
   assert.equal(ci.status, 0, ci.out + ci.err)
   const record = readJson(path.join(w.records, 'ci.json'))
   assert.equal(record.cache?.cold, true)
-  assert.deepEqual(record.cache?.changed, ['nix/package.nix'])
-  assert.match(ci.out, /cache cold \(nix\/package\.nix changed\)/)
+  assert.deepEqual(record.cache?.changed, ['flake.nix', 'nix/package.nix'])
+  assert.match(ci.out, /cache cold \(flake\.nix, nix\/package\.nix changed\)/)
 })
 
+// A landed build's report with its CI as the ci step recorded it and its full check's phases as its gate did.
 const timed = (story, minute, { wall, jobs = {}, cold = false, phases = null }) => {
   const r = reportOf(story, { dollars: 10, start: `2026-12-01T10:${minute}:00Z`, end: `2026-12-01T10:${minute}:30Z`, at: `2026-12-01T10:${minute}:40Z` })
   r.ci = { red: 0, cold, runs: [{ name: 'ci', wall_seconds: wall, jobs: Object.entries(jobs).map(([name, seconds]) => ({ name, wall_seconds: seconds })) }] }
