@@ -38,6 +38,15 @@ const NO_REEXEC = new Set(['domains'])
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
 const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'report'])
 
+// The modules of a loop's folder that do not parse, by path: an import's error names none (node 24's SyntaxError
+// stack holds only node's own frames), node --check names each. Run only once a module has failed to load.
+const unparsed = (dir) =>
+  fs
+    .readdirSync(dir, { recursive: true })
+    .filter((f) => String(f).endsWith('.mjs'))
+    .map((f) => path.join(dir, String(f)))
+    .filter((f) => spawnSync(process.execPath, ['--check', f], { stdio: 'ignore' }).status !== 0)
+
 // origin/main's copy, run in this process: the step reads the same argv, and the environment names the copy. One node
 // per step instead of two, and one git process for every file of the copy instead of one each: a step through the copy
 // cost 259 ms against 122 ms for the branch's own, most of a loop test's time (ST68).
@@ -88,9 +97,8 @@ const reexec = async () => {
   try {
     await import(pathToFileURL(path.join(dest, 'loop.mjs')).href)
   } catch (e) {
-    // An import's error does not say which module failed to parse: node --check says it of each, run only now.
-    const modules = files.filter((f) => f.endsWith('.mjs')).map((f) => path.join(dest, path.relative(rel, f)))
-    let failed = modules.filter((f) => spawnSync(process.execPath, ['--check', f], { stdio: 'ignore' }).status !== 0)
+    // The modules loop.mjs imports as it loads; a step's own module loads later, in the copy's main (below).
+    let failed = unparsed(dest)
     if (!failed.length) {
       const frame = String(e && e.stack).match(/file:\/\/[^\s:)]+/)
       failed = [frame ? fileURLToPath(frame[0]) : path.join(dest, 'loop.mjs')]
@@ -163,7 +171,11 @@ const main = async () => {
     }
   }
   try {
-    const fn = await STEPS[step]()
+    const fn = await STEPS[step]().catch((e) => {
+      const failed = unparsed(HERE)
+      if (!failed.length) throw e
+      fault(`the loop at ${HERE} failed to load: ${failed.map((f) => path.relative(HERE, f)).join(', ')}: ${e && e.stack ? e.stack : e}`)
+    })
     const { status = 0, data, text, story, fields } = await fn(rest)
     record(status, story, fields)
     if (text) (asJson ? process.stderr : process.stdout).write(`${text.replace(/\n?$/, '\n')}`)

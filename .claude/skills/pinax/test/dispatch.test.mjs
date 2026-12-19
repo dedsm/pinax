@@ -44,3 +44,14 @@ test("a copy that fails to load ends the step with the loop's fault, naming the 
   assert.equal(done.status, 3, done.out + done.err)
   assert.match(done.err, /lib\.mjs/)
 })
+
+test("a step's own module that fails to load, loaded after the copy, ends the step with the loop's fault, naming it", () => {
+  const w = world('step-fails')
+  const brief = fs.readFileSync(path.join(w.work, COPY, 'brief.mjs'), 'utf8')
+  w.land({ [`${COPY}/brief.mjs`]: `${brief}\nexport const broken = (\n` }, 'chore: a loop whose brief.mjs does not parse')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  const done = w.loop('next')
+  assert.equal(done.status, 3, done.out + done.err)
+  assert.match(done.err, /brief\.mjs/)
+  assert.doesNotMatch(done.err, /lib\.mjs/)
+})
