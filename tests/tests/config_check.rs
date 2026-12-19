@@ -301,8 +301,13 @@ fn a_date_time_is_not_a_date() {
 
 #[test]
 fn a_date_in_year_0_is_no_date() {
-    // TOML reads year 0; Python's `date` cannot hold it, so brain's tomllib refuses it: "Invalid date or datetime".
-    refused_value("[reviews]\ncycle = \"6m\"\nanchor = 0000-01-05\n", "reviews.anchor", "Invalid date or datetime");
+    // TOML reads year 0; Python's `date` cannot hold it, so brain's tomllib refuses the file at the value, as a
+    // syntax error: one error, whatever else the file holds.
+    refused(
+        "[reviews]\ncycle = \"6m\"\nanchor = 0000-01-05\nbogus = 1\n",
+        &["pinax.toml:3:10: Invalid date or datetime"],
+    );
+    refused("x = [1979-05-27, 0000-01-01T00:00:00]\n", &["pinax.toml:1:18: Invalid date or datetime"]);
 }
 
 #[test]
