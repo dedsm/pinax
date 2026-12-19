@@ -473,3 +473,14 @@ fn a_wrapped_line_that_opens_with_a_number_and_a_parenthesis_is_part_of_its_fiel
         "the line opening with 642) joined; one opening with 1. a nested list"
     );
 }
+
+#[test]
+fn a_done_checks_own_risk_sentence_outside_a_code_span_is_its_spec_risk() {
+    let with = |done: &str| {
+        let fields = READY.replace("`scripts/dev check`", done) + ONE_CONTEXT;
+        read(&planted("- **AC1** `check`: (ST1) One line.\n", &fields))["story"]["spec_risk"].clone()
+    };
+    assert_eq!(with("`scripts/dev check`. Risk: high."), "high", "a sentence of its own after a code span");
+    assert_eq!(with("`scripts/dev check`, which proves the rule `Risk: high.` quoted"), serde_json::Value::Null);
+    assert_eq!(with("`scripts/dev check`; Risk: high."), serde_json::Value::Null, "not a sentence of its own");
+}
