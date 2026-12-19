@@ -8,8 +8,8 @@ date: 2026-12-15
 ## Context
 
 AGENTS.md rule 7 pins the published language: a change to a command, flag, exit or refusal code, store file,
-contract or hook protocol updates the glossary. The build loop's brief enforces it before a line is written: an epic
-whose Files change the published language and leave out `docs/design/architecture/glossary.md` gets a gap (S16 AC2,
+contract or hook protocol updates the glossary. The build loop's brief enforced it before a line was written (until E65, D-010): an epic
+whose Files changed the published language and left out `docs/design/architecture/glossary.md` got a gap (S16 AC2,
 built in E48). To know which paths are published language, E48 gave the loop's `config.json` a table of its own:
 each part with its paths.
 
@@ -35,8 +35,8 @@ context declares, or a path across contexts, cannot be written.
 
 archcheck derives the loop's table from the declaration: `.claude/skills/pinax/loop/declaration.json`, the glossary
 and each context's id, name, paths and published parts, written by `archcheck --write` beside the clippy.toml files
-and checked under A5 as they are (missing or different fails `scripts/dev check`). The loop's brief reads that table
-for the contexts an epic's Files reach and for the glossary gap; `config.json` loses its `published` table and its
+and checked under A5 as they are (missing or different fails `scripts/dev check`). The loop's brief read that table
+for the contexts an epic's Files reach and for the glossary gap until E65 (below); `config.json` loses its `published` table and its
 `declaration` key, and the loop loses its TOML reader. The table sits in the loop's folder so it is read as the
 loop that runs has it (`origin/main`'s), like `config.json`: a branch never changes what judges it.
 
