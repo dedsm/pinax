@@ -20,7 +20,8 @@ by the general reviewer's findings, the loop's tests run by step, in parallel an
 each size against Pinax's own builds. The specs name their units as the usual agile usage does, under letters never
 used before, and every past record stays readable through one mapping (D-012). The check and CI run their independent
 parts side by side, every test still on Linux and macOS, and CI's time is a measure the loop records for every build,
-flags when it rises, and asks every change about.
+flags when it rises, and asks every change about; CI's Nix jobs fetch
+what a binary cache holds, trusted by its key alone and written from `main` alone.
 
 ## Acceptance criteria
 
@@ -317,6 +318,24 @@ flags when it rises, and asks every change about.
   `ready`.
 - **AC76** `doc`: (ST69) AGENTS.md and the loop's README say that CI and check time are measures every change answers
   to, where the loop records them and what flags a rise.
+- **AC77** `check`: (ST70) The flake's package builds the crates' dependencies in a derivation of its own (crane), and
+  the package and the flake's checks reuse it: `scripts/dev check --nix` passes, and a change to Pinax's own source
+  rebuilds Pinax alone.
+- **AC78** `person`: (ST70) CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`, trusting only its pinned
+  public key (`dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=`); only a push to `main` writes
+  to it, through a GitHub environment that only `main` may deploy to and that alone holds `CACHIX_AUTH_TOKEN`, so no
+  pull request's job, from this repository or a fork, can read the token; a Cachix failure or outage never fails a
+  job, which then builds what it cannot fetch. Seen in the pushed head's run: the package jobs fetch the dependencies.
+- **AC79** `check`: (ST70) `.github/tools.env` names the bash the flake pins (`GNU_BASH`), checked against the dev
+  shell by `scripts/check.d/tools` like every other line; CI's macOS jobs build that bash once and keep it in GitHub's
+  cache, and take node from nodejs.org, checked against its published SHA-256 sums, in place of Homebrew and
+  `setup-node`.
+- **AC80** `check`: (ST70) The loop's tests copy each test's world from a template built once per test file, and
+  every test stays isolated: a loop test shows one test's change to its world unseen by the next.
+- **AC81** `doc`: (ST70) AGENTS.md, the loop's README and CI's workflow header say what the cache holds, who writes
+  it, the key CI trusts, that nothing outside CI uses it, and what a run does when it is down or cold.
+- **AC82** `person`: (ST70) David creates the GitHub environment the cache's writer uses, limited to `main`, holding
+  `CACHIX_AUTH_TOKEN`, and removes the repository secret of that name.
 
 ## Reference
 
@@ -332,7 +351,8 @@ on 2026-12-19 together with a reset of health's baselines to Pinax's own builds;
 decision of 2026-12-19 (D-012), which renames the units the specs and the loop name. ST68 and ST69 build David's
 direction of 2026-12-19, "ci performance must be taken into account in the loop and future development", with the
 loop's tests kept on macOS, where he will build Pinax too: ST68 lands what the experiments on the branch
-`perf/ci-speed` (draft pull request #2, never merged) measured to pay, and ST69 makes CI time a measure of the loop.
+`perf/ci-speed` (draft pull request #2, never merged) measured to pay, and ST69 makes CI time a measure of the loop. ST70 lands the second round, on the branch `perf/nix-cache` (draft pull request #3,
+never merged): a binary cache for CI's Nix jobs, trusted by its pinned key and written from `main` alone.
 
 ## Stories
 
@@ -1065,3 +1085,51 @@ scripts, their black box.
   health's baselines and thresholds, and what it sets beside each build; `.claude/skills/pinax/loop/brief.mjs` — the
   general reviewer's brief; `.claude/skills/pinax/loop/config.json` — the baselines, thresholds and bounds; `scripts/dev`
   — the full check's phases
+
+### ST70: Loop XVIII: CI's Nix jobs from a binary cache
+
+David's direction of 2026-12-19 again, after ST68: CI faster still, every test and lint run on both platforms, the
+cache trusted by its key alone and used only in CI. A second round of experiments outside the loop, on the branch
+`perf/nix-cache` (draft pull request #3, never merged), measured each change against main's runs after ST68 and
+ST69; this story lands those that paid. The builder may take that branch's commits as its starting point (its two
+temporary commits and their reverts excepted), its tests first, as any story's code, and David welcomes improvements
+on it that are measured. Built by name (`/pinax:feat EP16 ST70`). The check's parts are proven through
+`scripts/dev check --nix` and the loop's tests (AC77, AC79, AC80); what only a CI run shows is read from the `ci`
+step's record of the pushed head's jobs (AC78), which ST69 keeps.
+
+- Where CI's time was after ST68 and ST69: a run about 170 s warm, set by the macOS package job (155 to 172 s: about
+  30 s installing Nix, 34 s fetching nixpkgs and evaluating, 29 s fetching some 90 crates one derivation each, 44 s
+  building) and the macOS check (150 to 166 s); each macOS job spent 8 to 16 s installing bash from Homebrew and 6 to
+  12 s on node.
+- crane alone is slower (macOS package 224 s against 156, one small derivation per crate); with the cache it pays:
+  the macOS package job falls to 74 to 131 s (87 to 131 s when a crate changed, as most stories change one), the Linux
+  package job from about 95 s to 17 to 55 s; locally a rebuild after a change to Pinax's source fell from 92 to 133 s
+  to 63 to 66 s. Writing the cache costs 4 to 8 s a Nix job, on pushes to `main` only. A cold cache (empty, or a
+  nixpkgs bump) costs one run about 220 s.
+- bash built once from the flake's pin and kept in GitHub's cache: 8 to 16 s to about 2 s a macOS job (about 70 s the
+  first run on a new version, fetched from ftp.gnu.org). node from nodejs.org: 6 to 12 s to 3 to 5 s on macOS.
+- Template worlds: 8% less CPU for the loop's tests, within noise in CI's wall; kept for the local check and the red
+  and gate steps, which run them under the machine's load.
+- After: a run 118 to 157 s, set by the macOS check (about 45 s compiling, 68 s running the tests). Not in this
+  story: the loop's tests start about 14,300 git processes a run, mostly repeated `rev-parse` and `merge-base`.
+- Trust: Nix takes a path from the cache only signed with the pinned key; the token can write any path to it, so the
+  environment that holds it is one only `main` may use, and a pull request from this repository, which receives a
+  repository secret, receives none. A poisoned path would reach CI's builds alone (the patched git-crypt, the
+  dependencies, Pinax), never a developer's machine.
+
+- **Size**: S: four changes to how CI gets the same builds and tools (the flake's dependency derivation, the cache,
+  bash and node, the loop's template worlds), the code already measured on a branch; no test, lint or check is
+  removed, and the cache's trust rule is one more guarantee, held by its key and its environment.
+- **Risk**: high: `flake.nix`, `nix/**`, `.github/**` and `scripts/**` are medium triggers, and it is raised because
+  CI then runs binaries it did not build, the patched git-crypt the encryption tests rely on among them: whoever can
+  write the cache can change what CI tests, so the trust rule (the pinned key, the token in an environment only `main`
+  may use, nothing outside CI) is the security reviewer's to read.
+- **Status**: open
+- **Depends on**: ST69
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`
+- **Contexts**: Build and verification
+- **Read**: `nix/package.nix` — how the package and its checks build; `flake.nix` — its inputs and checks;
+  `.github/workflows/ci.yml` — the jobs, their caches and tools; `.github/tools.env` and `scripts/check.d/tools` —
+  the pinned tool versions and their check; `.claude/skills/pinax/test/harness.mjs` — how a test world is built;
+  `AGENTS.md` — Commands and the CI paragraph
