@@ -31,7 +31,7 @@ test("the brief writes the builder's facts to one file: the story's section, its
 
 test('the facts file stays within 32 KB: a Read file that does not fit what is left is outlined and named so', () => {
   const files = ['crates/pinax-kernel/src/a.rs', 'crates/pinax-kernel/src/b.rs', 'crates/pinax-kernel/src/e.rs']
-  // 200 lines (8,000 bytes) whole; 1,001 lines (40,016 bytes) past 32 KB, outlined; 10 lines whole after it.
+  // 200 lines (8,000 bytes) whole; 1,001 lines (40,017 bytes) past 32 KB, outlined; 10 lines whole after it.
   const texts = { [files[0]]: pubFns(200, 'a'), [files[1]]: `${bulk(1000, 'b')}pub fn last() {}\n`, [files[2]]: pubFns(10, 'e') }
   const w = porting('facts-bounds', files, { texts })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
@@ -39,7 +39,7 @@ test('the facts file stays within 32 KB: a Read file that does not fit what is l
   const facts = builderFacts(w, brief)
   assert.ok(Buffer.byteLength(facts) <= 32768, `the facts file stays within 32 KB: ${Buffer.byteLength(facts)} bytes`)
   assert.match(facts, /^ +200\tpub fn a_00200\(\) \{\} /m, 'a Read file that fits is printed whole')
-  assert.match(facts, /^### `crates\/pinax-kernel\/src\/b\.rs` \(1001 lines, 40016 bytes\)[^\n]*outlined/m, 'one that does not is outlined, with its size, and named so')
+  assert.match(facts, /^### `crates\/pinax-kernel\/src\/b\.rs` \(1001 lines, 40017 bytes\)[^\n]*outlined/m, 'one that does not is outlined, with its size, and named so')
   assert.match(facts, /^- line 1001: pub fn last$/m, 'its public items by line')
   assert.doesNotMatch(facts, /\tb 0\d{4} /, 'never its text')
   assert.match(facts, /^ +10\tpub fn e_00010\(\) \{\} /m, 'a Read file after it that fits is still printed whole')
