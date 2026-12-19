@@ -496,9 +496,10 @@ test('a change to the specs alone is reported as specs, counting its own work si
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   // Work from before the change began (a retro, an earlier task) is not the change's.
   w.transcript([request('before', '2020-01-01T00:00:00Z', usage(900000, 9000, 9000)), ...buildLines(at)])
-  const report = w.loop('report', '--status', 'landed')
+  // Not pushed, so not landed (AC35): the run is reported as it stands.
+  const report = w.loop('report', '--status', 'stopped')
   assert.equal(report.status, 0, report.err)
-  assert.match(report.out, /^specs spec-[0-9a-f]{12} landed: /m)
+  assert.match(report.out, /^specs spec-[0-9a-f]{12} stopped: /m)
   assert.doesNotMatch(report.out, /\bfeat\b/)
   const dir = fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-'))
   const said = JSON.parse(fs.readFileSync(path.join(w.work, 'tmp', 'loop', dir, 'report.json'), 'utf8'))
@@ -613,7 +614,7 @@ test("a change to the specs alone counts its own editing from before its first c
     toolResult('e1', '2020-01-01T00:10:01Z', 'ok'),
     request('after', '2020-01-01T00:11:00Z', usage(1000, 10, 10)),
   ])
-  assert.equal(w.loop('report', '--status', 'landed').status, 0)
+  assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const dir = fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-'))
   const said = JSON.parse(fs.readFileSync(path.join(w.work, 'tmp', 'loop', dir, 'report.json'), 'utf8'))
   assert.equal(said.usage.roles.builder.requests, 2, 'the edit of its story and what followed, not the retro before it')
@@ -807,7 +808,8 @@ const specDir = (w) => path.join(w.work, 'tmp', 'loop', fs.readdirSync(path.join
 
 test("a run's report is also kept in the clone's shared git directory, where the tally reads it once its worktree is gone", () => {
   const w = world('shared-report')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  pushEpic(w)
+  assert.equal(w.loop('ci').status, 0)
   const t0 = Date.now() + 60000
   w.transcript(buildLines((s) => new Date(t0 + s * 1000).toISOString()))
   const report = w.loop('report', '--status', 'landed')
@@ -843,7 +845,7 @@ test('a change to the specs alone is charged from its first edit, never from a s
     toolResult('e1', '2020-01-01T00:10:01Z', 'ok'),
     request('after', '2020-01-01T00:11:00Z', usage(1000, 10, 10)),
   ])
-  assert.equal(w.loop('report', '--status', 'landed').status, 0)
+  assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const said = JSON.parse(fs.readFileSync(path.join(specDir(w), 'report.json'), 'utf8'))
   assert.equal(said.usage.roles.builder.requests, 2, 'the edit and what followed, not the read before it')
 })
@@ -2050,3 +2052,203 @@ test('a cited range of brain.py past 32 KB is cut at a line with where it stoppe
   assert.match(facts, /brain\.py lines 6001–7000: left out, 40000 bytes, 1000 lines/, 'a range past 96 KB named with its size and line count')
   assert.doesNotMatch(facts, /\tp 06001 /, 'and never printed')
 })
+// E63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
+// at on its line.
+const ranLine = (id, at, model, effort) => ({
+  type: 'assistant',
+  timestamp: at,
+  ...(effort ? { effort } : {}),
+  message: { id, role: 'assistant', model, content: [{ type: 'text', text: 'ok' }], usage: usage(1000, 10, 10) },
+})
+// A session's own transcript, under any name, in the world's records of Claude Code.
+const sessionLog = (w, session, lines) => {
+  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'))
+  fs.mkdirSync(folder, { recursive: true })
+  fs.writeFileSync(path.join(folder, `${session}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
+}
+// A landed build, its builder briefed at a model and an effort, and its requests by model and effort as it ran them: in
+// its report, or, for a report written before it kept them (old), only in its session's transcript.
+const OPUS_HIGH = [{ model: 'claude-opus-5-5', effort: 'high', requests: 3 }]
+const ranBuild = (w, epic, at, { size = 'S', dollars = 10, briefed = { model: 'opus', effort: 'high' }, split = OPUS_HIGH, old = false, ranOn = null } = {}) => {
+  const session = `session-${epic}`
+  const r = reportOf(epic, { size, dollars, at, start: at, end: at })
+  r.session = session
+  r.usage.agents[0].id = session
+  r.usage.roles.builder.model = split[0].model
+  r.usage.roles.builder.requests = split.reduce((n, x) => n + x.requests, 0)
+  r.models = { builder: briefed }
+  r.ran_on = ranOn
+  if (old) sessionLog(w, session, split.flatMap((x, i) => Array.from({ length: x.requests }, (_, k) => ranLine(`${epic}-${i}-${k}`, at, x.model, x.effort))))
+  else r.usage.roles.builder.ran = split
+  w.report(epic, r)
+}
+
+test("a report records each role's requests by model and effort beside the brief's, and the report and next name a builder off its brief", () => {
+  const w = world('ran-report')
+  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  assert.deepEqual(brief.models.builder, { model: 'opus', effort: 'medium', trial: true }, 'an S epic is briefed into the effort trial')
+  const t0 = Date.now() + 60000
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  // Two requests at high, then one on Sonnet at the briefed effort, written as two lines (one per content block).
+  w.transcript([
+    ranLine('m1', at(0), 'claude-opus-5-5', 'high'),
+    ranLine('m2', at(10), 'claude-opus-5-5', 'high'),
+    ranLine('m3', at(20), 'claude-sonnet-5-5', 'medium'),
+    ranLine('m3', at(21), 'claude-sonnet-5-5', 'medium'),
+  ])
+  w.reviewer('g1', path.join(w.records, 'brief.json'), [])
+
+  const next = w.loop('next')
+  assert.equal(next.status, 0, next.err)
+  assert.match(next.out, /off its brief \(opus at medium\)/)
+  assert.ok(next.out.includes('claude-opus-5-5 at high 2') && next.out.includes('claude-sonnet-5-5 at medium 1'), next.out)
+
+  const done = w.loop('report', '--status', 'stopped')
+  assert.equal(done.status, 0, done.err)
+  const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
+  assert.deepEqual(r.usage.roles.builder.ran, [
+    { model: 'claude-opus-5-5', effort: 'high', requests: 2 },
+    { model: 'claude-sonnet-5-5', effort: 'medium', requests: 1 },
+  ])
+  assert.deepEqual(r.usage.roles.agent.ran, [{ model: 'claude-opus-5-5', effort: null, requests: 1 }], "every role's, an effort its transcript does not name unknown")
+  assert.deepEqual(r.models.builder, brief.models.builder, 'beside what the brief set the builder')
+  assert.deepEqual(r.models.off, { model: 1, effort: 2, of: 3 })
+  assert.match(done.out, /off its brief \(opus at medium\): claude-opus-5-5 at high 2, claude-sonnet-5-5 at medium 1/)
+})
+
+test('a build any of whose builder requests ran off the configured model is kept out of health and the baselines, and listed apart', () => {
+  const w = world('ran-apart')
+  // E53 ran wholly on Sonnet, its report written before reports kept the split: its transcript says so. E11 began on
+  // Sonnet, its report keeping the split.
+  ranBuild(w, 'E53', '2026-12-01T01:00:00Z', { dollars: 2, old: true, split: [{ model: 'claude-sonnet-5-5', effort: 'high', requests: 4 }] })
+  ranBuild(w, 'E11', '2026-12-01T02:00:00Z', {
+    dollars: 3,
+    split: [
+      { model: 'claude-sonnet-5-5', effort: 'high', requests: 1 },
+      { model: 'claude-opus-5-5', effort: 'high', requests: 5 },
+    ],
+  })
+  for (let i = 0; i < 5; i++) ranBuild(w, `E2${i}`, `2026-12-01T1${i}:00:00Z`, { dollars: 10 + i, old: i === 0 })
+  const health = w.loop('health', '--json')
+  assert.equal(health.status, 0, health.err)
+  // Kept out: five runs, $10 to $14, whose first five set the S baseline at their median, $12.
+  assert.match(JSON.parse(health.out).line, /S 5 runs \$12\.00 \(baseline \$12\.00, \+0%\)/)
+  const { out, text } = tallied(w)
+  assert.equal(out.runs, 5)
+  assert.deepEqual(
+    (out.apart || []).map((a) => [a.epic, a.split]),
+    [
+      ['E53', [{ model: 'claude-sonnet-5-5', effort: 'high', requests: 4 }]],
+      [
+        'E11',
+        [
+          { model: 'claude-sonnet-5-5', effort: 'high', requests: 1 },
+          { model: 'claude-opus-5-5', effort: 'high', requests: 5 },
+        ],
+      ],
+    ],
+  )
+  const line = lineOf(text, 'kept apart', 'E53')
+  assert.ok(line.includes('claude-sonnet-5-5 at high 4') && line.includes('E11'), line)
+})
+
+test("a build off the configured model is kept out of the judge's verdicts on loop changes and the verdict on a role's model", () => {
+  const w = world('ran-judge')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start)
+  const { head } = landChange(w, 'E07')
+  ranBuild(w, 'E1400', '2026-12-14T00:00:00Z', { size: 'M', dollars: 40, ranOn: head, split: [{ model: 'claude-sonnet-5-5', effort: 'high', requests: 4 }] })
+  series(w, 14, 5, head, {}, 1)
+  const { out } = tallied(w)
+  const m = changeOf(out, 'E07').sizes.M
+  assert.equal(m.after.builds, 5)
+  assert.ok(!m.after.epics.includes('E1400') && !m.before.epics.includes('E1400'), JSON.stringify(m))
+  assert.ok(!out.models.some((x) => x.role === 'builder'), `the builder's model never changed by design: ${JSON.stringify(out.models)}`)
+})
+
+test("the effort trial counts a build only when every builder request ran at its effort, and the brief keeps XS and S epics in it until that many have", () => {
+  const w = world('ran-trial')
+  const trial = { model: 'opus', effort: 'medium', trial: true }
+  const high = [{ model: 'claude-opus-5-5', effort: 'high', requests: 3 }]
+  const medium = [{ model: 'claude-opus-5-5', effort: 'medium', requests: 3 }]
+  // E60 and E61 were briefed at medium in the trial and ran every request at high, as their transcripts show; E43 too,
+  // its report keeping the split; E30 and E31 ran at medium.
+  ranBuild(w, 'E60', '2026-12-02T01:00:00Z', { briefed: trial, split: high, old: true })
+  ranBuild(w, 'E61', '2026-12-02T02:00:00Z', { briefed: trial, split: high, old: true })
+  ranBuild(w, 'E43', '2026-12-02T03:00:00Z', { briefed: trial, split: high })
+  ranBuild(w, 'E30', '2026-12-02T04:00:00Z', { briefed: trial, split: medium })
+  ranBuild(w, 'E31', '2026-12-02T05:00:00Z', { briefed: trial, split: medium, old: true })
+  const { out, text } = tallied(w)
+  assert.equal(out.trial.builds, 2, JSON.stringify(out.trial))
+  lineOf(text, 'trial of medium effort', '2 of 5 builds')
+  const health = w.loop('health')
+  assert.equal(health.status, 0, health.err)
+  const said = lineOf(health.out, 'trial', 'off its effort')
+  assert.ok(said.includes('3 of 5') && ['E60', 'E61', 'E43'].every((e) => said.includes(e)), said)
+  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  assert.deepEqual(brief.models.builder, trial, 'two trial builds ran at its effort, of the five it counts')
+})
+
+test('a single critical or high finding, red CI run or later defect in a window of five is a regression; findings keep their threshold of 1', () => {
+  const w = world('judge-zero')
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  series(w, 13, 5, start)
+  const { head } = landChange(w, 'E07')
+  const after = [
+    ...series(w, 14, 1, head, { severities: { high: 1 } }),
+    ...series(w, 14, 1, head, { ciRed: 1 }, 1),
+    ...series(w, 14, 3, head, {}, 2),
+  ]
+  landChange(w, 'E20', 'crates/pinax-kernel/src/fix.rs', { fixes: after[2] })
+  const { out, text } = tallied(w)
+  const m = changeOf(out, 'E07').sizes.M
+  assert.deepEqual([m.quality.severe.after, m.quality.ci_red.after, m.quality.defects.after, m.quality.findings.after], [0.2, 0.2, 0.2, 0.2])
+  assert.deepEqual([...m.regressions].sort(), ['ci_red', 'defects', 'severe'], 'a finding of any severity rises past 1 only')
+  assert.equal(m.verdict, 'regressed')
+  lineOf(text, '(E07)', 'regression', 'critical and high')
+})
+
+test('report --status landed refuses a run whose CI on its pushed head has not passed, naming the step it is at', () => {
+  const landedNow = (w, step, why) => {
+    const r = w.loop('report', '--status', 'landed')
+    assert.equal(r.status, 2, `refused at ${step}: ${r.out}${r.err}`)
+    assert.match(r.err, new RegExp(`next is ${step}: .*${why}`))
+    const kept = readJsonFile(path.join(w.records, 'report.json'))
+    assert.ok(!kept || kept.status !== 'landed', 'no landed report written')
+  }
+  let w = world('landed-refused', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  landedNow(w, 'tests', 'no commit')
+  pushEpic(w)
+  landedNow(w, 'ci', 'not yet seen|follow its CI')
+  w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'in_progress', conclusion: '', url: 'https://ci/9' }] })
+  assert.equal(w.loop('ci').status, 0)
+  landedNow(w, 'ci', 'still running')
+  w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/9' }] })
+  assert.equal(w.loop('ci').status, 1)
+  landedNow(w, 'stop', 'CI failed')
+  w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/9' }] })
+  assert.equal(w.loop('ci').status, 0)
+  const done = w.loop('report', '--status', 'landed')
+  assert.equal(done.status, 0, done.err)
+  assert.match(done.out, /feat E01 landed/)
+
+  w = world('landed-refused-runner', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
+  pushEpic(w)
+  w.answers({
+    'runs.json': [{ databaseId: 11, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/11' }],
+    'jobs-11.json': { jobs: [{ name: 'check (macos)', status: 'completed', conclusion: 'cancelled', steps: [] }] },
+  })
+  assert.equal(w.loop('ci').status, 0)
+  landedNow(w, 'ci', 'runner')
+
+  // A change to the specs alone, its CI on its pushed head not yet seen.
+  w = world('landed-refused-spec')
+  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  const r = w.loop('report', '--status', 'landed')
+  assert.equal(r.status, 2, r.out + r.err)
+  assert.match(r.err, /next is gate: /)
+})
+const readJsonFile = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null)
