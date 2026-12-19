@@ -393,6 +393,8 @@ fn a_story_gives_its_risk_with_its_reason_its_done_commands_and_its_status() {
         "the reason after the first colon, its wrapped line joined"
     );
     assert_eq!(read["story"]["status"], "open");
+    // The story's section of its epic, by its lines: from its heading (the planted epic's 13th line) to its last.
+    assert_eq!(read["story"]["section"], serde_json::json!({ "start": 13, "end": 25 }), "{read:#}");
     assert_eq!(
         strings(&read, "done_commands"),
         ["scripts/dev test tests/tests/a.rs", "scripts/dev check", "scripts/dev check --nix"],
