@@ -11,7 +11,7 @@
 
 use std::fs;
 
-use pinax_spec::workload::{DAY, page, project};
+use pinax_spec::workload::{DAY, clean_store, page, project};
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm, golden, task};
 use serde_json::{Value, json};
 
@@ -21,18 +21,9 @@ const NOW: &str = "2026-12-09T09:00:00Z";
 /// pinax.toml's task tags, as brain's `OWED`.
 const OWED: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
-/// A store with nothing to say: an unlocked git-crypt store (the fixed files, the stamp, a file with no frontmatter),
-/// an index.md, a blank PERSONAL.md (no pointer), everything committed on 2026-12-01, its hooks installed, its clock
-/// given no time budget, the stub dstask holding no task. It has no `origin`.
+/// A store with nothing to say (the harness's `clean_store`), at `NOW`.
 fn clean() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
-    s.crypt_store();
-    s.write("index.md", "# Index\n");
-    s.write("PERSONAL.md", "");
-    s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 0\n", s.store().display()));
-    s.commit_on("2026-12-01", "store");
-    s.install_hooks();
-    s
+    clean_store(NOW)
 }
 
 /// The hook's first line: the store, its links resolved. A run under the fixed clock never reaches the default store

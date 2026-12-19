@@ -43,6 +43,20 @@ pub fn project(title: &str, fields: &[(&str, &str)]) -> String {
     page(title, "project", "active", "2026-12-01", fields)
 }
 
+/// A store with nothing to say, its clock at `now`: an unlocked git-crypt store (the fixed files, the stamp, a file
+/// with no frontmatter), an index.md, a blank PERSONAL.md (no pointer), everything committed on 2026-12-01, its hooks
+/// installed, its clock given no time budget, the stub dstask holding no task. It has no `origin`.
+pub fn clean_store(now: &str) -> Sandbox {
+    let s = Sandbox::new().at(now).with_dstask();
+    s.crypt_store();
+    s.write("index.md", "# Index\n");
+    s.write("PERSONAL.md", "");
+    s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 0\n", s.store().display()));
+    s.commit_on("2026-12-01", "store");
+    s.install_hooks();
+    s
+}
+
 impl Sandbox {
     /// `pinax day --json <args>`, which must succeed: the document, valid against pinax.day/1.
     #[track_caller]
