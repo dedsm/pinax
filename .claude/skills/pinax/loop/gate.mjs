@@ -372,7 +372,8 @@ export const push = async () => {
 // The head followed is HEAD as `push` sent it, or the change's commit in the base once it landed, pushed by the loop
 // or by hand (lib.mjs landing). What CI spent is recorded too (AC72): each run's wall, from its start to its last job's
 // end, each job's start, end and wall, and whether the compile cache was cold: a file its key reads (the config's
-// ci.cacheKey: the lockfile, the manifests, the toolchain) changed since the base the change left.
+// ci.cacheKey: the lockfile, the manifests, the toolchain, and the Nix files that make the dependencies' derivation
+// CI's binary cache keeps) changed since the base the change left.
 export const ci = async () => {
   const root = top()
   const cfg = config()
@@ -502,7 +503,7 @@ const stamp = (s) => {
 }
 const secondsBetween = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 100) / 10) : null)
 
-// Whether the compile cache was cold for `tip`: the files the cache's key reads (the config's ci.cacheKey) changed since
+// Whether the compile cache was cold for `tip`: the files its key reads (the config's ci.cacheKey) changed since
 // the base the change left: the push's, else the parent of the story's first commit `tip` holds. Null when neither is
 // known.
 const coldOf = (root, cfg, story, tip, from) => {

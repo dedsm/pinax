@@ -15,10 +15,10 @@ permissions:
 # from it that the key did not sign. Only the package jobs write it, and only on a push to main: there they name the
 # environment `cachix`, which only main may deploy to, and their push step alone is given the token
 # (CACHIX_AUTH_TOKEN; Cachix signs what it receives with the cache's key, which it keeps). A pull request's jobs only
-# read. A cache that is down or slow fails no job: Nix gives up on it after connect-timeout and builds what it cannot
-# fetch (fallback), and the push step's failure is not the job's. A cold cache (empty, or after a change to flake.lock,
-# flake.nix or nix/package.nix, which the loop's ci record names cold) costs one run its dependencies' build, about
-# 220 s.
+# read. A cache that is down or slow fails no job: Nix builds what it cannot fetch (fallback), giving up on a cache it
+# cannot reach after connect-timeout (5 s) and on a download that stalls after its own timeout, and the push step's
+# failure is not the job's. A cold cache (empty, or after a change to flake.lock, flake.nix or nix/package.nix, which
+# the loop's ci record names cold) costs one run its dependencies' build, about 220 s.
 env:
   CACHIX: dedsm-pinax
   CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=

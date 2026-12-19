@@ -289,8 +289,9 @@ lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of 
 package jobs built on `main` (the patched git-crypt, the crates' dependencies, built in a derivation of their own by
 crane in `nix/package.nix`, and the package). Nix takes from it only paths signed by the public key the workflow
 pins; only the package jobs write it, on a push to `main` alone, naming the environment `cachix` that only `main` may
-deploy to, the token given to their push step alone. A cache that is down or slow fails no job: Nix gives up on it
-after 5 s and builds what it cannot fetch, and a failed push is not the job's failure. A cold cache (empty, or after a
+deploy to, the token given to their push step alone. A cache that is down or slow fails no job: Nix builds what it
+cannot fetch, giving up on a cache it cannot reach after 5 s and on a download that stalls after its own timeout, and a
+failed push is not the job's failure. A cold cache (empty, or after a
 change to `flake.lock`, `flake.nix` or `nix/package.nix`, which `cacheKey` names) costs one run its dependencies' build,
 about 220 s. A loop step runs `origin/main`'s copy in its own process (one node, one
 `git cat-file --batch`); a copy that fails to load ends the step with exit status 3, naming the file that failed.
