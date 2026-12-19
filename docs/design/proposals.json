@@ -1434,6 +1434,249 @@
         "why": "It touches red, the gate, review and ready (feat/SKILL.md) and the risk floor (brief.mjs, config.json), and whether Claude Code honours effort in a skill's frontmatter is unverified: it decides between pinning the effort and ending the trial."
       },
       "state": "open"
+    },
+    {
+      "id": "P37",
+      "retro": "2026-12-19T08:58:22.003Z",
+      "kind": "script",
+      "title": "The facts file prints in full only what the checkout cannot give at a path, and gives every file it computes as an outline: the story's section, the glossary's text of its commands, brain.py's cited lines and the Read line's files are printed whole; each declared context's crate root, port files and published files are listed with path, size, why and their public items with line numbers, never their text; 32 KB in all",
+      "why": "The sheet P16 added has not reduced what builders read, it has added to it. Each build read the sheet and then read the files again. ST67 read 40 KB of its 98.6 KB sheet, then lib.mjs whole (43.9 KB; the sheet held lines 1-676) and brief.mjs whole in four ranges (the sheet held 1-297). E66 read its 98 KB sheet in four reads (two spilled to disk and were read back), then gate.mjs (19.3 KB, whole in the sheet) and tally.mjs 449-1134 (the sheet held up to 610). The sheet also spends its space on the wrong files. E12's sheet spent 57 KB on Pages' published files (validate.rs 20.0 KB, field_findings.rs 10.1 KB, query.rs 9.4 KB, schema.rs 9.2 KB, frontmatter.rs 8.3 KB) and left out the composition root (root.rs, args.rs), which the builder then read itself (21 KB). An outline shows the builder where things are without carrying their text on every later request. Text from outside the checkout (brain.py, the glossary, the story's section) stays whole, because the builder cannot read it more cheaply.",
+      "arithmetic": "Builder context at its 20th request, M builds. Ten built on a loop without the sheet (E08 125k, E09 123k, E10 91k, E11 121k, E41 131k, E54 133k, E57 201k, E58 172k, E59 123k, E63 139k): median 128k. Five built with it (E12 155k, E15 118k, E65 115k, E66 154k, ST67 168k): median 154k, +26k. Product builds alone go 123k to 136.5k and loop builds alone 139k to 154k (+13.5k and +15k). The tally's builder move is still 626 of 1446 requests reading facts, $2.91 a build, against P16's expected -$1.43. A M build with the sheet makes a median of 128 requests, so a token read before request 20 rides about 108 later ones. Each 10k tokens costs 10k x 108 x $0.5/M = $0.54 in cache reads plus $0.10 for its 1-hour write, $0.64 in all. Cutting the sheet from about 24.5k tokens (98 KB) to 8k (32 KB) saves 16.5k x $0.064/k = $1.06 a M build. Less the ranged reads the builder then makes of what it needs, I expect -$0.7 a M build. An S build has about 60 requests after its 20th: 16.5k x 60 x $0.5/M + $0.17 = $0.66, so about -$0.3. This shares its saving with open P19 (a read guard); the two do not add up. It adds no agent.",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/facts.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/facts.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.7
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.3
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It revises the accepted P16 and D-010's Read list, brief.mjs enforces review, the done check and the risk floor, config.json's bounds also shape the reviewers' briefs, and feat/SKILL.md enforces every step from red to ci. How an outline is drawn per language (Rust pub items, mjs exports) needs settling first."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P38",
+      "retro": "2026-12-19T08:58:22.003Z",
+      "kind": "measure",
+      "title": "The report records the builder's reading before its tests commit: its context there less its opening context, the requests it took, the bytes of the facts file it read, and the bytes it read again of files the facts file printed; the tally sets them by change beside dollars",
+      "why": "The judge could not grade P16. Its window (ST62) reads 'too early', with the after side ($26.92, 4 builds) all EP16 loop stories against a before side of mixed builds ($11.43, 10 builds). Dollars per build mix the stories' content with what the loop gives the builder to read. The context a builder carries before it writes is what the facts sheet, P19 and proposal 1 aim at, and transcripts already hold it. Recording it per build lets the next retro judge proposal 1 apart from which stories happened to be built.",
+      "arithmetic": "From the builder transcripts, context at request 20 is 128k before the sheet against 154k with it on M builds (+26k), but at the tests commit it is 181.5k against 248k (+66k): the second figure also counts writing the tests, so it depends on the story. Product builds alone at the tests commit fall 209k to 194k, while loop builds rise 180k to 260k. Facts read: E12 107.8k chars in one Read, E15 63.4k, E66 98 KB in four reads, ST67 40 KB of 98.6 KB, E65 12 KB. Read again: ST67 lib.mjs 43.9 KB and brief.mjs; E66 gate.mjs 19.3 KB and tally.mjs 449-610. Each 10k tokens of reading costs a M build about $0.64 (108 later requests x $0.5/M plus a $10/M write). The measure removes nothing by itself and adds no agent.",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/report.test.mjs",
+        ".claude/skills/pinax/test/tally.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes what the judge records (report.mjs enforces ci and the judge, tally.mjs the judge), and the point where the builder starts writing must be defined from its tool calls, because builders edit through python3 and sed -i as well as Edit and Write."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P39",
+      "retro": "2026-12-19T08:58:22.003Z",
+      "kind": "story rule",
+      "title": "A story whose diff will raise its own risk floor declares medium at least: one that creates its context's crate (its generated clippy.toml), adds to the declaration (its generated declaration.json), or changes how the file system adapter writes (crates/pinax-fs/src/store.rs); one specs pass re-weighs ST19, ST25 and ST45",
+      "why": "The tally names a repeated miss: risk declared low and re-rated higher in ST15 and ST12. In both, the diff's floor made medium the lowest the re-rating could be. Both changed crates/pinax-fs/src/store.rs ('the real-store guard or the store's selection'). Both regenerated .claude/skills/pinax/loop/declaration.json (the loop row). ST15 also made crates/pinax-capture and its generated clippy.toml (the architecture row). E12's reviewer also gave a reason beyond the floor: the writer now creates directories and follows links. The person writing the story can see all of these from its Contexts line and the crates that already exist. Eight open M stories are declared low. Three of them name a context whose crate the base does not hold: ST19 (Activity, crates/pinax-activity), ST25 (Promises and the dstask adapter, crates/pinax-promises and crates/pinax-dstask) and ST45 (Attention, crates/pinax-attention, the first of ST45, ST52, ST28 and ST29). Those three will be misses the same way unless their declared risk changes.",
+      "arithmetic": "misses.declared: risk low, under, in ST15 and ST12, which is the repeat threshold of 2. Three more predictable among the 8 open M low stories (ST19, ST25, ST45). Dollars: the brief briefs a low story at medium effort and a medium story at high, but every builder ran at high whatever its brief (E12 102 of 102 requests off the briefed medium, E15 112 of 112; the trial's E43, E60 and E61 also at high). So the cost does not move until something like open P36 makes the briefed effort hold. The pass costs one specs run, $1.3 to $4.6 so far (P25's figures). It adds no agent.",
+      "files": [
+        "docs/design/epics/index.md",
+        "docs/design/epics/ep10-activity.md",
+        "docs/design/epics/ep12-day-and-review.md"
+      ],
+      "facts": [
+        {
+          "path": "docs/design/epics/index.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/epics/ep10-activity.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/epics/ep12-day-and-review.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes a story rule David wrote. The spec reviewer must judge each re-declared risk, and the alternative (a generated file raises no more than its source, which as docs raises nothing) would narrow the risk floor's guarantee instead."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P40",
+      "retro": "2026-12-19T08:58:22.003Z",
+      "kind": "measure",
+      "title": "Health keeps a baseline per size and declared risk, as the judge's windows already do (P33): each provisional until it holds five builds, and the health line names each window against its own",
+      "why": "Health compares every M build with one M baseline ($12.21), the median of 18 builds of mixed risk. EP16 is done and the 25 open M stories are 11 high, 8 low and 6 medium. The M line will then report a crossing every retro whatever the loop does, and the retro will chase story mix as if it were a loop regression. The tally already computes the per-risk windows the judge uses, and they differ more than twofold.",
+      "arithmetic": "Tally windows: M high n=3 $28.57 and 39.9 min, M low n=2 $18.79 and 40.4 min, M medium n=10 $11.86 and 47.7 min. Of the 25 open M stories, the 6 medium at $11.86, 8 low at $18.79 and 11 high at $28.57 put the 13th, the median, at $18.79: +54% on $12.21, the same crossing as today's line ($18.79 against $12.21, threshold 1.25), with no loop change. Against per-risk baselines, each window crosses only when its own builds pass 1.25 times their own median. It moves no build's cost and adds no agent.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/tally.test.mjs",
+        ".claude/skills/pinax/test/report.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "Baselines are David's recorded decisions (the ST66 reset), the change touches the judge (tally.mjs, report.mjs, config.json, which also enforces the done check and the risk floor), and windows as thin as M low n=2 need a rule for when they settle."
+      },
+      "state": "open"
     }
   ]
 }
