@@ -43,6 +43,12 @@
     "skip": "^docs/|(^|/)fixtures/|(^|/)vendor/|^\\.claude/(?!skills/pinax/(?:loop|test)/)|(^|/)Cargo\\.lock$|(^|/)flake\\.lock$|(^|/)clippy\\.toml$|\\.(md|json|jsonl|snap)$"
   },
   "specs": { "doneWords": 250 },
+  "facts": {
+    "file": "facts.md",
+    "reference": "~/Develop/personal/nixos-config/modules/home/agent-harness/skills/brain/brain.py",
+    "ports": "^Ports \\(brain\\.py lines\\):(.*)$"
+  },
+  "bounds": { "file": 32768, "total": 98304 },
   "blackBox": {
     "check": "^scripts/dev check(?: --nix)?$",
     "tests": "^tests(?:/tests)?/?$|^tests/tests/[^/ ]+\\.rs(?:::\\S+)?$|^\\.claude/skills/pinax/test(?:/[^/ ]+\\.test\\.mjs)?/?$"

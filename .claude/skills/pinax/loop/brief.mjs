@@ -2,6 +2,7 @@
 // the builder and the reviewers get their facts first and the same facts every time (AC24), and a new session resumes
 // at the step the branch names (AC27).
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {
   HERE,
@@ -300,6 +301,191 @@ const builderFor = (cfg, level, epic, past, saved) => {
   return { ...builder, effort: trial.effort, trial: true }
 }
 
+// What the builder reads first, and the diff each reviewer reads, bounded so each stays one read (P16): a file, a
+// cited range or a file's diff is given whole up to the config's bounds.file bytes, cut at a line's end past it, and
+// none past bounds.total in all, each one past it named with its size and line count alone.
+const boundsOf = (cfg) => ({ file: cfg.bounds?.file ?? 32768, total: cfg.bounds?.total ?? 98304, used: 0 })
+
+// The first lines of a text that fit what is left of the bounds: all of them, the first few (cut), or none (shown
+// null), with its size in bytes and its line count. Written here, since no library bounds a text by bytes at a line.
+const take = (bounds, text) => {
+  const all = text === '' ? [] : text.replace(/\n$/, '').split('\n')
+  const bytes = Buffer.byteLength(text)
+  const room = Math.min(bounds.file, bounds.total - bounds.used)
+  if (bytes <= room) {
+    bounds.used += bytes
+    return { bytes, lines: all.length, shown: all, cut: false }
+  }
+  let n = 0
+  let size = 0
+  for (const line of all) {
+    const more = Buffer.byteLength(line) + 1
+    if (size + more > room) break
+    size += more
+    n += 1
+  }
+  if (!n) return { bytes, lines: all.length, shown: null, cut: false }
+  bounds.used += size
+  return { bytes, lines: all.length, shown: all.slice(0, n), cut: true }
+}
+
+// A fence longer than any run of backticks in what it holds, so a Markdown file or a diff of one stays inside it.
+const fenceFor = (lines) => '`'.repeat(Math.max(3, ...lines.flatMap((l) => [...l.matchAll(/`+/g)].map((m) => m[0].length + 1))))
+// Lines numbered as the Read tool numbers them, the first numbered `from`.
+const linesOf = (n) => `${n} ${n === 1 ? 'line' : 'lines'}`
+const numbered = (lines, from = 1) => lines.map((l, i) => `${String(from + i).padStart(6)}\t${l}`)
+const fenced = (lines, info = '') => {
+  const f = fenceFor(lines)
+  return [`${f}${info}`, ...lines, f]
+}
+
+// The line ranges a section's Ports lines cite (`Ports (brain.py lines): 4752–4894, 4946–5192 (minus …)`), sorted and
+// merged; a number inside a word (N2) is none.
+export const portsOf = (cfg, section) => {
+  const re = new RegExp(cfg.facts?.ports || '^Ports \\(brain\\.py lines\\):(.*)$', 'gm')
+  const ranges = []
+  for (const line of section.matchAll(re)) {
+    for (const m of line[1].matchAll(/(?<![\w.])(\d+)(?:\s*[–—-]\s*(\d+))?(?![\w.])/g)) {
+      const from = Number(m[1])
+      const to = m[2] ? Number(m[2]) : from
+      if (from > 0 && to >= from) ranges.push([from, to])
+    }
+  }
+  ranges.sort((a, b) => a[0] - b[0])
+  return ranges.reduce((out, r) => {
+    const last = out[out.length - 1]
+    if (last && r[0] <= last[1] + 1) last[1] = Math.max(last[1], r[1])
+    else out.push([...r])
+    return out
+  }, [])
+}
+
+// Where the reference implementation is, as the config names it: under the home for a path that starts with ~/,
+// under the checkout for a relative one.
+const referenceAt = (root, cfg) => {
+  const said = cfg.facts?.reference
+  if (!said) return null
+  return said.startsWith('~/') ? path.join(os.homedir(), said.slice(2)) : path.resolve(root, said)
+}
+
+// One file the epic's Files list, as it stands in the checkout: given within the bounds, or named for what it is.
+const fileFacts = (root, bounds, rel) => {
+  const title = `\`${rel}\``
+  if (/[*?[]/.test(rel)) return [`### ${title}: a pattern, not a path: not printed`, '']
+  let stat
+  try {
+    stat = fs.statSync(path.join(root, rel))
+  } catch {
+    return [`### ${title}: not there yet`, '']
+  }
+  if (stat.isDirectory()) return [`### ${title}: a directory, not printed`, '']
+  const buf = fs.readFileSync(path.join(root, rel))
+  // A NUL in its first 8,000 bytes makes a file binary, as git decides it.
+  if (buf.subarray(0, 8000).includes(0)) return [`### ${title}: a binary file (${buf.length} bytes), not printed`, '']
+  return given(bounds, title, buf.toString('utf8'), 1, (at) => `read on from line ${at}`, 'read it yourself')
+}
+
+// A text given within the bounds, its lines numbered from `from`: whole, cut with its line count and where it
+// stopped, or named alone with its size and line count.
+const given = (bounds, title, text, from, rest, left) => {
+  const got = take(bounds, text)
+  if (!got.shown) return [`### ${title}: left out, ${got.bytes} bytes, ${linesOf(got.lines)}: the facts reached ${bounds.total} bytes in all; ${left}`, '']
+  const end = from + got.shown.length - 1
+  const head = got.cut
+    ? `### ${title} (${linesOf(got.lines)}, ${got.bytes} bytes): cut at a line's end, stopped at line ${end}, its first ${bounds.file} bytes at most; ${rest(end + 1)}`
+    : `### ${title} (${linesOf(got.lines)}, ${got.bytes} bytes)`
+  return [head, '', ...fenced(numbered(got.shown, from)), '']
+}
+
+// The builder's facts file (P16): the epic's own section of its story, the current text of each file its Files list
+// and the lines of the reference its Ports cite, each numbered, bounded; written beside the brief's record.
+const builderFacts = (root, cfg, record, listed) => {
+  const bounds = boundsOf(cfg)
+  const out = [
+    `# ${record.epic.id}: ${record.epic.title}: what the builder reads first`,
+    '',
+    `Written by the brief at ${record.at}, from the checkout as it stood at ${(git(['rev-parse', 'HEAD'], { cwd: root, allow: true }) || '').slice(0, 12)}. Read this before any other file, and open a file only for what it does not hold. Each file and each cited range is given whole up to ${bounds.file} bytes, cut at a line's end past it, and none past ${bounds.total} bytes in all, each left named with its size and line count.`,
+    '',
+  ]
+  let text = ''
+  try {
+    text = fs.readFileSync(path.resolve(root, record.story_path || ''), 'utf8')
+  } catch {
+    text = ''
+  }
+  const section = sectionIn(text, record.epic.id).replace(/\s+$/, '')
+  if (section) {
+    const from = text.slice(0, text.indexOf(section)).split('\n').length
+    out.push(`## Its section of ${record.story_path}, lines ${from}–${from + section.split('\n').length - 1}`, '', ...fenced(numbered(section.split('\n'), from)), '')
+  } else out.push(`## Its section: not found in ${record.story_path || `the story ${record.story}`}`, '')
+
+  out.push(`## The files its Files list, as they stand`, '')
+  if (!listed.length) out.push('Its Files list none.', '')
+  for (const rel of listed) out.push(...fileFacts(root, bounds, rel))
+
+  const ranges = section ? portsOf(cfg, section) : []
+  const at = referenceAt(root, cfg)
+  const name = at ? path.basename(at) : 'the reference'
+  out.push(`## The lines of ${name} its Ports cite`, '')
+  if (!ranges.length) out.push(`Its section cites no lines of ${name}.`, '')
+  else {
+    let lines = null
+    try {
+      lines = fs.readFileSync(at, 'utf8').replace(/\n$/, '').split('\n')
+    } catch {
+      out.push(`${name} is not at ${at || 'any path'} (the loop's config, facts.reference): none of its lines ${ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')} are given.`, '')
+    }
+    for (const [a, b] of lines ? ranges : []) {
+      const title = `${name} ${a === b ? `line ${a}` : `lines ${a}–${b}`}`
+      if (a > lines.length) {
+        out.push(`### ${title}: past its end (${linesOf(lines.length)})`, '')
+        continue
+      }
+      const part = lines.slice(a - 1, Math.min(b, lines.length))
+      out.push(...given(bounds, title, `${part.join('\n')}\n`, a, (next) => `read on from line ${next} of ${at}`, `read them in ${at}`))
+    }
+  }
+  const file = path.join(recordsOf(root, cfg, record.epic.id), cfg.facts?.file || 'facts.md')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, `${out.join('\n').replace(/\n+$/, '')}\n`)
+  return path.relative(root, file)
+}
+
+// The diff of a reviewer's range, inlined under the same bounds as the builder's facts: each file's diff whole, cut at
+// a line's end, or left out, each one cut or left out named with the git diff that shows the rest. The paths the gate
+// does not measure (lock files, generated files, the docs) come after the code and the tests.
+const diffOf = (root, cfg, range) => {
+  const bounds = boundsOf(cfg)
+  const names = (git(['diff', '--no-renames', '--name-only', '-z', range], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
+  const skip = new RegExp(cfg.measure.skip)
+  const ordered = [...names.filter((n) => !skip.test(n)), ...names.filter((n) => skip.test(n))]
+  const shown = []
+  const named = []
+  const quote = (p) => (/^[\w./@+-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`)
+  for (const name of ordered) {
+    const command = `\`git diff ${range} -- ${quote(name)}\``
+    const text = git(['diff', '--no-renames', range, '--', name], { cwd: root, allow: true })
+    if (text === null) {
+      named.push(`- \`${name}\`: its diff could not be read here: ${command}`)
+      continue
+    }
+    const got = take(bounds, `${text}\n`)
+    if (!got.shown) named.push(`- \`${name}\`: left out, ${got.bytes} bytes, ${linesOf(got.lines)} of diff, past ${bounds.total} bytes in all: ${command} shows it`)
+    else {
+      shown.push(...got.shown)
+      if (got.cut) named.push(`- \`${name}\`: cut at line ${got.shown.length} of its ${got.lines} lines of diff (${got.bytes} bytes), its first ${bounds.file} bytes at most: ${command} shows the rest`)
+    }
+  }
+  return [
+    `## The diff`,
+    '',
+    `\`git diff ${range}\`, ${names.length} files, inlined: each file's diff whole up to ${bounds.file} bytes, cut at a line's end past it, and none past ${bounds.total} bytes in all; the code and the tests first.${named.length ? ' Each file cut or left out is named after it, with the command that shows the rest.' : ''}`,
+    '',
+    ...(shown.length ? fenced(shown, 'diff') : ['No change in the range.']),
+    ...(named.length ? ['', ...named] : []),
+  ]
+}
+
 export const brief = async (args) => {
   const [ref, epicArg] = args
   if (!ref) refuse('usage: brief <story> [<epic>]')
@@ -386,6 +572,7 @@ export const brief = async (args) => {
     at: now(),
   }
   record.flags = flagsOf(cfg, epic, record.done_commands)
+  record.facts = builderFacts(root, cfg, record, listed)
   writeJson(path.join(recordsOf(root, cfg, epic.id), 'brief.json'), record)
   record.next = state(root, cfg, epic.id)
   writeJson(path.join(recordsOf(root, cfg, epic.id), 'brief.json'), record)
@@ -406,6 +593,7 @@ export const brief = async (args) => {
       .filter((t) => !triggers.some((d) => d.trigger === t.trigger))
       .map((t) => `trigger in the Files, a fact beside the call: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.trial ? ` (the effort trial on ${cfg.models.builder.trial.sizes.join(' and ')} builds)` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
+    `facts: ${record.facts}: read it before any other file (the epic's section, its Files' text, the lines of brain.py its Ports cite)`,
     `loop: ${record.loop.source} ${record.loop.commit || ''} ${record.loop.digest.slice(0, 12)}`,
     `next: ${record.next.step}: ${record.next.why}`,
   ].join('\n')
@@ -678,7 +866,7 @@ const specBrief = (root, cfg, epic, kind) => {
   const lines = [
     `# Review of ${epic}: a change to the specs alone (${kind})`,
     '',
-    `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file. Run git and read the specs as you need: \`git diff ${range}\`, \`git log ${range}\`, \`git show <commit>\`.`,
+    `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file. The change's diff is inlined below; run git and read the specs for what it does not hold: \`git log ${range}\`, \`git show <commit>\`.`,
     '',
     `## Your focus`,
     '',
@@ -690,6 +878,8 @@ const specBrief = (root, cfg, epic, kind) => {
     `- The paths it changes: ${spec.paths.join(', ')}.`,
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? (gate.ok ? 'passed' : 'failed') : 'not run'}.`,
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
+    '',
+    ...diffOf(root, cfg, range),
     '',
     ...answerFor(kind),
   ]
@@ -725,7 +915,7 @@ export const reviewBrief = (root, cfg, epic, kind) => {
   const lines = [
     `# Review of ${epic}: ${said.epic.title} (${kind})`,
     '',
-    `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file. Run git and read the code as you need: \`git diff ${range}\`, \`git log ${range}\`, \`git show <commit>\`.`,
+    `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file. The diff of the range you review is inlined below; run git and read the code for what it does not hold: \`git log ${range}\`, \`git show <commit>\`, the files around it.`,
     '',
     `## Your focus`,
     '',
@@ -757,6 +947,8 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     ...(said.domains || []).map((d) => `- Domain ${d.name}: ${d.paths.join(', ')}; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}.`),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
     ...(kind === 'general' ? ['', ...rerateLines(cfg, said, mine, gate, risk)] : []),
+    '',
+    ...diffOf(root, cfg, range),
     '',
     ...answerFor(kind),
   ]

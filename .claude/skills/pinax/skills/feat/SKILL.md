@@ -49,8 +49,11 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    the effort trial's for an XS or S epic) and each reviewer's. A size declared with no reason is a gap it names.
    A flag (a done check long enough to prescribe its proofs, or one that runs more than the black-box tests and
    `scripts/dev check`: the stories index's "Slicing") never stops the build: your report says so.
-   Read the fact sheet and the epic's section of its story before any file; read a file only for what they do not
-   say. Brain is the reference for what the epic does (AGENTS.md, "The reference behaviour"): read it read-only.
+   It also writes the builder's facts file, which its `facts:` line names: the epic's own section of its story, the
+   current text of each file its Files list and the lines of brain.py its `Ports (brain.py lines):` cite, each with
+   its line numbers, bounded so it stays one read (a file past 32 KB cut at a line's end, the rest past 96 KB named
+   with their size). Read the facts file before any other, then the fact sheet; open a file only for what they lack
+   (a part cut or left out, a file the Files do not list), and explore (grep, ls, find) as you need. Brain is the reference for what the epic does (AGENTS.md, "The reference behaviour"): read it read-only.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
    harness, `pinax_spec::Sandbox`); a helper several tests need goes into the harness (`tests/src/lib.rs`). The tests
    commit holds test paths alone (`tests/`, `crates/<crate>/tests/`), and they must build against the code as it is:
@@ -91,7 +94,7 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    once the general review is in and the risk is high: the highest re-rating, never below what the diff triggers or the
    spec's `Risk: high.`; architecture, on Opus, when the change touches the declaration or its check: `architecture.toml`,
    `tools/archcheck/**`, a `clippy.toml`), `node .claude/skills/pinax/loop/loop.mjs review brief <kind>` writes the reviewer's brief from the epic, the
-   criteria, the facts and the diff, never from your notes. Start a fresh reviewer with the Agent tool, as
+   criteria, the facts and the diff (inlined, bounded as the facts file is), never from your notes. Start a fresh reviewer with the Agent tool, as
    `subagent_type: pinax-reader` (it reads and changes nothing), on the model the brief names, its description
    `review: <kind>`, its prompt only `Read <the brief's absolute path> and do what it says.`; start the reviewers
    `next` names in parallel. When each ends, `node .claude/skills/pinax/loop/loop.mjs review record <kind> <agent id>`

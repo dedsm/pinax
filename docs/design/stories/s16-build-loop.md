@@ -463,7 +463,7 @@ printed by the same script under the same bound, and a revert takes both.
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger), the brief among them, which
   carries the review, done check and risk floor guarantees, though only what the builder and the reviewers read
   changes; no product code, and nothing raises it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
