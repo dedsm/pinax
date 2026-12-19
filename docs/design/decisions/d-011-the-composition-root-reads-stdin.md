@@ -16,7 +16,9 @@ every outside system the binary reaches (E15's architecture review, R2).
 ## Decision
 
 The Command line context (the composition root) uses stdin: a verb whose text may be given as `-` reads it there,
-once, whole, before anything else of the run reads it, and hands it to its context as a value (capture's `Text`). No
+once, whole, before anything else of the run reads it, and hands it to its context as a value (capture's `Text`).
+So does a verb that takes its arguments from stdin, as `pinax commit --paths-from-stdin` takes its paths (ST17,
+amending this record: NUL-separated, read once, whole, and handed to the Commits context as store paths). No
 context's domain reads stdin, and none gets a port for it. stdin, like stdout/stderr, gives no clippy reach: the generated
 `clippy.toml` names it and bans nothing more or less.
 
@@ -32,6 +34,12 @@ context's domain reads stdin, and none gets a port for it. stdin, like stdout/st
 One more entry in the root's `uses`. A verb reading stdin takes it from the process directly rather than through the
 `Context` the root hands it, as stdout and stderr are; a test of such a verb is black-box, with input piped in
 (`Sandbox::pinax_with_input`).
+
+## Amended
+
+2026-12-19, ST17: `pinax commit --paths-from-stdin` (brain's `cmd_commit`, `sys.stdin.read().split("\0")`) reads its
+paths from stdin, in the root, under the same rule; the root's `uses` entry names it beside the text given as `-`
+(ST17's architecture review, R12).
 
 ## Reversal
 

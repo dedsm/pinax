@@ -628,7 +628,8 @@
           "part": "test-seam",
           "what": "the test seam",
           "paths": [
-            "crates/pinax-git/src/repo.rs"
+            "crates/pinax-git/src/repo.rs",
+            "crates/pinax-git/src/cmd.rs"
           ]
         }
       ]
