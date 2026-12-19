@@ -130,7 +130,11 @@ fn the_config_table_has_a_row_per_key() {
     for line in defaults.lines() {
         if let Some(t) = line.strip_prefix("# [").and_then(|t| t.strip_suffix(']')) {
             table = t;
-        } else if let Some((key, _)) = line.strip_prefix("# ").and_then(|l| l.split_once(" = ")) {
+        } else if let Some((key, _)) = line.strip_prefix("# ").and_then(|l| l.split_once(" = "))
+            && !key.is_empty()
+            && key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        {
+            // A key's line, `# max = 0`; a description line may hold ` = ` too.
             keys.push(format!("{table}.{key}"));
         }
     }
