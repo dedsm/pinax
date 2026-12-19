@@ -238,7 +238,7 @@ reads = [
   { context = "kernel", surface = ["relpath", "date", "clock", "difflib", "message"] },
   { context = "pages", surface = ["page", "schema", "frontmatter"] },
   { context = "links", surface = ["graph", "region", "wikilink"] },
-  { context = "config", surface = ["registry"] },
+  { context = "capture", surface = ["log"] },
 ]
 uses = []
 ports = ["History", "ActivityCache"]
@@ -498,10 +498,10 @@ implements = ["kernel::Revisions", "pages::PageUniverse", "encryption::RepoProbe
               "activity::History", "activity::ActivityCache", "workspaces::DirProbe", "lifecycle::RepoSetup"]
 published = [
   { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs"] },
-  { part = "output", paths = ["crates/pinax-git/src/staged.rs"] },
+  { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/history.rs"] },
   { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs", "crates/pinax-git/src/cmd.rs"] },
 ]
-reads = [{ context = "kernel", surface = ["store", "relpath", "message"] }, { context = "pages", surface = ["ports"] },
+reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"] }, { context = "pages", surface = ["ports"] },
          { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },

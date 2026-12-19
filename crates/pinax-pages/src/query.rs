@@ -15,10 +15,7 @@ use serde::Serialize;
 
 use crate::milestones::Milestone;
 use crate::page::{Page, Value, reference, stem};
-use crate::schema::{Attention, Kind, Status};
-
-/// The statuses of work in motion, which can go unverified (brain's `LIVE_STATUSES`).
-const LIVE: [Status; 2] = [Status::Active, Status::Blocked];
+use crate::schema::{Attention, Kind, Status, is_live_work};
 
 /// The statuses of finished work, which is never overdue nor due.
 const FINISHED: [Status; 2] = [Status::Done, Status::Archived];
@@ -82,11 +79,6 @@ fn is_one_of(page: &Page, key: &str, names: &[&str]) -> bool {
 
 fn is_finished(page: &Page) -> bool {
     is_one_of(page, "status", &FINISHED.map(Status::name))
-}
-
-/// A page that can go stale: work-bearing kind, in a status that implies motion (brain's `is_live_work`).
-fn is_live_work(page: &Page) -> bool {
-    is_one_of(page, "kind", WORK_KINDS) && is_one_of(page, "status", &LIVE.map(Status::name))
 }
 
 /// Whether the page carries `tag`: an item of its `tags` list, or a part of its `tags` text.

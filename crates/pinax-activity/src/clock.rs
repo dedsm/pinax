@@ -13,8 +13,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use pinax_capture::log::{ARCHIVE_DIR, LOG};
 use pinax_kernel::date::Date;
-use pinax_kernel::message::is_mechanical;
+use pinax_kernel::message::is_mechanical_commit;
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::{Page, Value};
 use pinax_pages::schema::Bucket;
@@ -23,18 +24,8 @@ use serde::Serialize;
 use crate::ports::{BlobId, ChangeKind, Commit, History, HistoryError, Repository};
 use crate::substance::{decode, log_net, log_targets, raw_body, stems, substance};
 
-/// The store's activity log.
-pub const LOG: &str = "log.md";
-
-/// The directory of the log's yearly archives.
-pub const LOG_ARCHIVE: &str = "log-archive";
-
 /// How many commits' blobs are read in one batch.
 const CHUNK: usize = 200;
-
-/// The prefixes of a mechanical commit's subject that the clock skips whatever follows (brain's
-/// `MECHANICAL_SUBJECT`, and Pinax's own).
-const MECHANICAL_SUBJECTS: [&str; 2] = ["pinax sync:", "brain sync:"];
 
 /// The remedy for a degraded clock (brain's `TOKEN_TABLE['clock']`).
 pub const REMEDY: &str = "run `pinax activity --warm` (a shallow clone: git fetch --unshallow)";
@@ -44,7 +35,31 @@ pub const REMEDY: &str = "run `pinax activity --warm` (a shallow clone: git fetc
 pub enum State {
     Ok,
     /// It could not, and why: every date is the page's `created`.
-    Degraded(String),
+    Degraded(Degraded),
+}
+
+/// Why the clock could not read the history.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Degraded {
+    /// The store is no git repository.
+    NotARepository,
+    /// A shallow clone: its history is incomplete.
+    Shallow,
+    /// git could not say what the repository holds (its words).
+    GitFailed(String),
+    /// A read of the history failed (`git <verb>: <why>`, or a blob that does not decrypt).
+    ReadFailed(String),
+}
+
+impl fmt::Display for Degraded {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Degraded::NotARepository => f.write_str("not a git repository"),
+            Degraded::Shallow => f.write_str("shallow clone: the history is incomplete"),
+            Degraded::GitFailed(why) => write!(f, "git failed: {why}"),
+            Degraded::ReadFailed(why) => f.write_str(why),
+        }
+    }
 }
 
 /// What dates a page.
@@ -102,7 +117,7 @@ struct Entry {
 
 /// Every path of the store the history read covers: the page buckets, log.md and the log's archives.
 pub fn clock_paths() -> Vec<&'static str> {
-    Bucket::ALL.iter().map(|b| b.dir()).chain([LOG, LOG_ARCHIVE]).collect()
+    Bucket::ALL.iter().map(|b| b.dir()).chain([LOG, ARCHIVE_DIR]).collect()
 }
 
 /// The page buckets.
@@ -115,17 +130,11 @@ fn is_page_path(p: &RelPath) -> bool {
     p.ends_with(".md") && p.split_once('/').is_some_and(|(top, _)| Bucket::of_dir(top).is_some())
 }
 
+/// log.md, or a markdown file anywhere under the archives' folder (brain's `_is_log_path`, which reads deeper than
+/// the archives `rotate-log` writes: a line moved into any of them is no new entry).
 fn is_log_path(p: &RelPath) -> bool {
     let p = p.as_str();
-    p == LOG || (p.starts_with(&format!("{LOG_ARCHIVE}/")) && p.ends_with(".md"))
-}
-
-/// Whether `commit` is mechanical: a sync subject, a mechanical subject of the message language, or a mechanical
-/// trailer (Pinax's or brain's) whose value is exactly `true`, case aside.
-fn mechanical(commit: &Commit) -> bool {
-    MECHANICAL_SUBJECTS.iter().any(|s| commit.subject.starts_with(s))
-        || is_mechanical(&commit.subject)
-        || commit.trailers.iter().flat_map(|t| t.split(',')).any(|v| v.trim().eq_ignore_ascii_case("true"))
+    p == LOG || (p.starts_with(&format!("{ARCHIVE_DIR}/")) && p.ends_with(".md"))
 }
 
 /// Dates `path` by `entry` when it is newer than what dates it already (or as new, unless `strict`).
@@ -213,7 +222,7 @@ fn apply(history: &dyn History, commits: &[Commit]) -> Result<BTreeMap<RelPath, 
                     }
                 }
             }
-            if mechanical(commit) {
+            if is_mechanical_commit(&commit.subject, &commit.trailers) {
                 continue;
             }
             for (path, changed) in &touched {
@@ -268,11 +277,11 @@ fn uncommitted(history: &dyn History) -> Result<BTreeSet<RelPath>, HistoryError>
 }
 
 /// The history's entries and the pages changed in the working tree, or why the clock is degraded.
-fn history_read(history: &dyn History) -> Result<(BTreeMap<RelPath, Entry>, BTreeSet<RelPath>), String> {
+fn history_read(history: &dyn History) -> Result<(BTreeMap<RelPath, Entry>, BTreeSet<RelPath>), Degraded> {
     match history.repository() {
-        Repository::NotARepository => Err("not a git repository".to_owned()),
-        Repository::Failed(why) => Err(format!("git failed: {why}")),
-        Repository::Shallow => Err("shallow clone: the history is incomplete".to_owned()),
+        Repository::NotARepository => Err(Degraded::NotARepository),
+        Repository::Failed(why) => Err(Degraded::GitFailed(why)),
+        Repository::Shallow => Err(Degraded::Shallow),
         // No commit yet: nothing but `created`.
         Repository::Empty => Ok((BTreeMap::new(), BTreeSet::new())),
         Repository::Ready => {
@@ -281,7 +290,7 @@ fn history_read(history: &dyn History) -> Result<(BTreeMap<RelPath, Entry>, BTre
                 let dates = apply(history, &commits)?;
                 Ok((dates, uncommitted(history)?))
             };
-            read().map_err(|HistoryError(why)| why)
+            read().map_err(|HistoryError(why)| Degraded::ReadFailed(why))
         }
     }
 }
@@ -361,7 +370,7 @@ pub struct ActivityJson {
 pub fn clock_json(activity: &Activity) -> ClockJson {
     let (state, detail) = match &activity.state {
         State::Ok => ("ok", None),
-        State::Degraded(why) => ("degraded", Some(why.clone())),
+        State::Degraded(why) => ("degraded", Some(why.to_string())),
     };
     ClockJson { state, kind: "activity", detail }
 }

@@ -3,10 +3,37 @@
 //! never in whether a near name is offered for a plain typo. Each caller passes its own cutoff (0.6 for config keys,
 //! 0.8 for fields, 0.5 for renames).
 
+use std::hash::Hash;
+use std::ops::Range;
+
+use similar::DiffOp;
+
 /// How alike `a` and `b` are, character by character: 2·M / T, where M is the number of characters the two have in
 /// common in order and T the characters in both (1.0 for two equal strings, two empty ones included).
 pub fn ratio(a: &str, b: &str) -> f32 {
     similar::TextDiff::from_chars(a, b).ratio()
+}
+
+/// What turns `a` into `b`, line by line (brain's `SequenceMatcher.get_opcodes()` less its equal runs): each change
+/// as the range of `a` it removes and the range of `b` it adds, in order, either empty for a pure insertion or
+/// deletion. `similar`'s Myers diff may pair a change differently from CPython's matcher in an edge case; the lines
+/// removed and added come out the same.
+pub fn changes<T: Hash + Eq + Ord>(a: &[T], b: &[T]) -> Vec<(Range<usize>, Range<usize>)> {
+    similar::capture_diff_slices(similar::Algorithm::Myers, a, b)
+        .into_iter()
+        .filter_map(|op| match op {
+            DiffOp::Equal { .. } => None,
+            DiffOp::Delete { old_index, old_len, new_index } => {
+                Some((old_index..old_index + old_len, new_index..new_index))
+            }
+            DiffOp::Insert { old_index, new_index, new_len } => {
+                Some((old_index..old_index, new_index..new_index + new_len))
+            }
+            DiffOp::Replace { old_index, old_len, new_index, new_len } => {
+                Some((old_index..old_index + old_len, new_index..new_index + new_len))
+            }
+        })
+        .collect()
 }
 
 /// The `n` candidates most like `word` whose ratio is at least `cutoff` (between 0 and 1), the closest first.
@@ -17,6 +44,13 @@ pub fn close_matches<'a>(word: &str, candidates: &[&'a str], n: usize, cutoff: f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_changes_name_what_is_removed_and_added() {
+        let (a, b) = (["x", "a", "b", "c"], ["a", "B", "c", "d"]);
+        assert_eq!(changes(&a, &b), [(0..1, 0..0), (2..3, 1..2), (4..4, 3..4)]);
+        assert!(changes(&a, &a).is_empty());
+    }
 
     #[test]
     fn the_ratio_counts_common_characters() {

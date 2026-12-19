@@ -621,7 +621,8 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-git/src/staged.rs"
+            "crates/pinax-git/src/staged.rs",
+            "crates/pinax-git/src/history.rs"
           ]
         },
         {

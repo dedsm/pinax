@@ -7,13 +7,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
+use pinax_kernel::difflib::changes;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::region;
 use pinax_links::wikilink::wikilink_targets;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Value, stem};
 use regex::Regex;
-use similar::{Algorithm, DiffOp, capture_diff_slices};
 
 /// A wikilink as the fold blanks it: anything between `[[` and `]]` on one line.
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[[^\]\n]*\]\]").expect("a valid pattern"));
@@ -58,15 +58,7 @@ fn log_diff(old: Option<&str>, new: Option<&str>) -> (Vec<String>, Vec<(String, 
     let a: Vec<String> = a_raw.iter().map(|l| fold(l)).collect();
     let b: Vec<String> = b_raw.iter().map(|l| fold(l)).collect();
     let (mut removed, mut added) = (Vec::new(), Vec::new());
-    for op in capture_diff_slices(Algorithm::Myers, &a, &b) {
-        let (old_range, new_range) = match op {
-            DiffOp::Equal { .. } => continue,
-            DiffOp::Delete { old_index, old_len, .. } => (old_index..old_index + old_len, 0..0),
-            DiffOp::Insert { new_index, new_len, .. } => (0..0, new_index..new_index + new_len),
-            DiffOp::Replace { old_index, old_len, new_index, new_len } => {
-                (old_index..old_index + old_len, new_index..new_index + new_len)
-            }
-        };
+    for (old_range, new_range) in changes(&a, &b) {
         removed.extend(a[old_range].iter().filter(|x| !x.is_empty()).cloned());
         added.extend(new_range.filter(|j| !b[*j].is_empty()).map(|j| (b[j].clone(), b_raw[j].to_owned())));
     }

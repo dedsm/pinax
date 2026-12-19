@@ -28,7 +28,7 @@ use crate::page::{Page, Value, stem, strip};
 use crate::py;
 use crate::resolve::{RefIndex, ref_target};
 use crate::rules;
-use crate::schema::{Attention, Kind, ShapeTag, Status};
+use crate::schema::{Attention, Kind, LIVE_STATUSES, ShapeTag, Status};
 
 pub use crate::personal::personal;
 
@@ -37,9 +37,6 @@ pub(crate) const REQUIRED: [&str; 5] = ["title", "kind", "status", "created", "u
 
 /// The kinds whose pages run from a start to a finish (brain's `TIMELINE_KINDS`).
 const TIMELINE_KINDS: [Kind; 3] = [Kind::Goal, Kind::Initiative, Kind::Project];
-
-/// The statuses of a page still under way (brain's `LIVE_STATUSES`).
-const LIVE_STATUSES: [Status; 2] = [Status::Active, Status::Blocked];
 
 /// The longest summary that is still one (brain's `SUMMARY_MAX`).
 const SUMMARY_MAX: usize = 200;

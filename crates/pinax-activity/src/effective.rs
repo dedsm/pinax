@@ -7,23 +7,13 @@
 
 use std::collections::BTreeSet;
 
-use pinax_config::registry::WORK_KINDS;
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::{Node, descendants};
 use pinax_pages::page::Page;
-use pinax_pages::schema::{Kind, Status};
+use pinax_pages::schema::{Kind, is_live_work};
 
 use crate::clock::{Activity, Dated, Evidence};
-
-/// The statuses that imply motion (brain's `LIVE_STATUSES`).
-const LIVE: [Status; 2] = [Status::Active, Status::Blocked];
-
-/// A page that can go quiet: a kind that carries work, in a status that implies motion (brain's `is_live_work`).
-fn is_live_work(page: &Page) -> bool {
-    page.text("kind").is_some_and(|k| WORK_KINDS.contains(&k))
-        && page.text("status").is_some_and(|s| LIVE.iter().any(|l| l.name() == s))
-}
 
 fn is_kind(page: &Page, kind: Kind) -> bool {
     page.text("kind") == Some(kind.name())

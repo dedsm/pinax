@@ -36,6 +36,9 @@ const MSG_PART_SEP: &str = "; ";
 const MSG_LOG_SUFFIX: &str = ", log";
 const MSG_LOG_ONLY: &str = "log";
 const MSG_STAMP: &str = "{prog} sync: stamp v{version}";
+/// What every `sync` subject opens with: a commit whose subject opens so is mechanical, whatever follows (brain's
+/// `MECHANICAL_SUBJECT`).
+const MSG_SYNC: &str = "{prog} sync:";
 const MSG_REFRESH: &str = "{prog} sync: mechanical refresh (v{old} → v{new})";
 const MSG_ROTATE: &str = "{prog} rotate-log: {n} entries";
 
@@ -75,6 +78,19 @@ impl fmt::Display for Mechanical {
 /// `message` with the trailer that marks a mechanical commit.
 pub fn mechanical(message: &str) -> String {
     format!("{message}\n\n{MECHANICAL_TRAILER}")
+}
+
+/// The keys of the mechanical trailers, Pinax's then brain's (`Pinax-Mechanical`, `Brain-Mechanical`): what a reader of
+/// history asks git for.
+pub fn mechanical_trailer_keys() -> [&'static str; 2] {
+    [MECHANICAL_TRAILER, BRAIN_TRAILER].map(|t| t.split_once(':').map_or(t, |(key, _)| key))
+}
+
+/// Whether a commit whose subject is `subject` and whose mechanical trailers (`mechanical_trailer_keys`) hold the
+/// values `trailers` is mechanical, which the activity clock passes over: a `sync` subject (Pinax's or brain's,
+/// whatever follows), another mechanical subject, or a trailer whose value is exactly `true`, case aside.
+pub fn is_mechanical_commit(subject: &str, trailers: &[String]) -> bool {
+    SYNC.is_match(subject) || is_mechanical(subject) || trailers.iter().any(|v| v.trim().eq_ignore_ascii_case("true"))
 }
 
 /// Whether `message` carries a mechanical trailer, Pinax's or brain's, anywhere in it.
@@ -148,6 +164,11 @@ static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!("^(?:{})(?:{trailer})$", cores.join("|"))).expect("the message grammar is a valid pattern")
 });
 
+/// A `sync` subject's opening, Pinax's or brain's.
+static SYNC: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!("^{}", pattern(MSG_SYNC, &[("prog", PROGRAMS)]))).expect("the sync opening is a valid pattern")
+});
+
 /// The mechanical subjects alone, as one pattern over the whole text, newlines after it allowed.
 static MECHANICAL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!("^(?:{})\n*$", MECHANICAL_FORMS.join("|"))).expect("the mechanical forms are a valid pattern")
@@ -210,6 +231,21 @@ fn field<'a>(fields: &[(&str, &'a str)], name: &str) -> &'a str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mechanical_commit_by_its_subject_or_its_trailer() {
+        assert_eq!(mechanical_trailer_keys(), ["Pinax-Mechanical", "Brain-Mechanical"]);
+        let none: &[String] = &[];
+        for subject in
+            ["pinax sync: anything", "brain sync: mechanical refresh (v19 → v20)", "pinax rotate-log: 3 entries"]
+        {
+            assert!(is_mechanical_commit(subject, none), "{subject}");
+        }
+        assert!(!is_mechanical_commit("projects: 1 file", none));
+        assert!(!is_mechanical_commit("note: pinax sync: x", none), "a sync subject opens the subject");
+        assert!(is_mechanical_commit("projects: 1 file", &[" TRUE ".to_owned()]));
+        assert!(!is_mechanical_commit("projects: 1 file", &["yes".to_owned(), String::new()]));
+    }
 
     const TRAILER: &str = "\n\nPinax-Mechanical: true";
     const BRAIN: &str = "\n\nBrain-Mechanical: true";

@@ -5,6 +5,7 @@
 //!
 //! Each list is an enum, declared once; its names (`VARIANTS`) and its parsing are derived from it.
 
+use pinax_config::registry::WORK_KINDS;
 use pinax_kernel::relpath::RelPath;
 
 use crate::page::Page;
@@ -194,6 +195,16 @@ impl ShapeTag {
     pub fn catalogued_elsewhere(self) -> bool {
         matches!(self, ShapeTag::Person | ShapeTag::Org | ShapeTag::Event | ShapeTag::Digest | ShapeTag::Series)
     }
+}
+
+/// The statuses of work in motion (brain's `LIVE_STATUSES`): what can go quiet or unverified.
+pub const LIVE_STATUSES: [Status; 2] = [Status::Active, Status::Blocked];
+
+/// Whether `page` is live work (brain's `is_live_work`): a kind that carries work (the registry's `WORK_KINDS`), in a
+/// status that implies motion.
+pub fn is_live_work(page: &Page) -> bool {
+    page.text("kind").is_some_and(|k| WORK_KINDS.contains(&k))
+        && page.text("status").is_some_and(|s| LIVE_STATUSES.iter().any(|l| l.name() == s))
 }
 
 /// The date a scaffold page carries where a real one belongs: the template is a static copy that cannot know the

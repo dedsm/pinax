@@ -2,33 +2,30 @@
 //! `_clock_log`; 7326–7343 `_blobs`; 7796–7844 `_clock_history`'s probes and `_clock_uncommitted`). git's `-z` output
 //! is parsed here, once (D-003: no port of `_git_unquote`): `log --raw` for the commits, `diff-index --raw` for the
 //! working tree, `cat-file --batch` for the blobs, decrypted through git's own smudge route when they are ciphertext.
-//! Every read passes `--no-optional-locks`, and the working tree is read with the plumbing `diff-index`, never the
-//! `diff` porcelain, which refreshes a stat-dirty index under index.lock: a concurrent `git add` never meets the lock.
+//! No read takes index.lock (a concurrent `git add` never meets it): `rev-parse`, `log` and `diff-index` pass
+//! `--no-optional-locks`, the blobs are `cat-file` reads, which touch no index, and the working tree is read with the
+//! plumbing `diff-index`, never the `diff` porcelain, which refreshes a stat-dirty index under index.lock.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_activity::ports::{BlobId, Change, ChangeKind, Commit, History, HistoryError, Repository};
 use pinax_exec::run::RunOutcome;
+use pinax_kernel::date::Date;
+use pinax_kernel::message::mechanical_trailer_keys;
 use pinax_kernel::relpath::RelPath;
 
 use crate::repo::Repo;
+use crate::staged::failure;
 
-/// Each commit's header: its id, its author date, the values of its mechanical trailers (Pinax's and brain's), its
-/// subject; each record opens with \x01, and its `--raw` changes follow.
-const FORMAT: &str = "--format=%x01%H%x00%as%x00%(trailers:key=Pinax-Mechanical,key=Brain-Mechanical,valueonly,separator=%x2C)%x00%s%x00";
+/// Each commit's header: its id, its author date, the values of its mechanical trailers (the kernel's keys, Pinax's
+/// and brain's), its subject; each record opens with \x01, and its `--raw` changes follow.
+fn format() -> String {
+    let keys: Vec<String> = mechanical_trailer_keys().iter().map(|k| format!("key={k}")).collect();
+    format!("--format=%x01%H%x00%as%x00%(trailers:{},valueonly,separator=%x2C)%x00%s%x00", keys.join(","))
+}
 
 /// The file modes of a regular file (or none): a symlink or a submodule is no page.
 const FILE_MODES: [&str; 3] = ["000000", "100644", "100755"];
-
-/// The one line that says why a git read failed: `git <verb>: ` and the last line of its stderr (git puts the
-/// `fatal:` summary last), else the run's own detail.
-fn failure(verb: &str, out: &RunOutcome) -> HistoryError {
-    let last = match out {
-        RunOutcome::Unavailable(f) => f.stderr.lines().rev().map(str::trim).find(|l| !l.is_empty()),
-        _ => None,
-    };
-    HistoryError(format!("git {verb}: {}", last.or(out.detail()).unwrap_or_default()))
-}
 
 /// The id `text` names, none for git's null id.
 fn blob_id(text: &str) -> Option<BlobId> {
@@ -69,7 +66,7 @@ fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
         let mut next = || parts.next().ok_or_else(unreadable);
         let (id, date, trailers, subject, rest) = (next()?, next()?, next()?, next()?, next()?);
         let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
-        let date = text(date).parse().map_err(|_| unreadable())?;
+        let date: Date = text(date).parse().map_err(|_| unreadable())?;
         found.push(Commit {
             id: text(id),
             date,
@@ -90,7 +87,7 @@ impl Repo {
     {
         match self.git.run(args) {
             RunOutcome::Ok(out) => Ok(out.stdout),
-            out => Err(failure(verb, &out)),
+            out => Err(HistoryError(failure(verb, &out))),
         }
     }
 }
@@ -102,7 +99,8 @@ impl History for Repo {
         }
         let out = self.git.run(["--no-optional-locks", "rev-parse", "--absolute-git-dir", "--is-shallow-repository"]);
         let lines: Vec<String> = match &out {
-            RunOutcome::Ok(o) => String::from_utf8_lossy(&o.stdout).split_whitespace().map(str::to_owned).collect(),
+            // Lines, not words: the git directory's path may hold a space.
+            RunOutcome::Ok(o) => String::from_utf8_lossy(&o.stdout).lines().map(str::to_owned).collect(),
             _ => Vec::new(),
         };
         let [_, shallow] = lines.as_slice() else {
@@ -118,6 +116,7 @@ impl History for Repo {
     }
 
     fn commits(&self, paths: &[&str]) -> Result<Vec<Commit>, HistoryError> {
+        let format = format();
         let mut args = vec![
             "--no-optional-locks",
             "log",
@@ -129,7 +128,7 @@ impl History for Repo {
             "--abbrev=40",
             "--reverse",
             "--topo-order",
-            FORMAT,
+            &format,
             "HEAD",
             "--",
         ];

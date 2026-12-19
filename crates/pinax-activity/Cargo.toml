@@ -7,14 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-pinax-config = { path = "../pinax-config" }
+pinax-capture = { path = "../pinax-capture" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
 regex.workspace = true
 serde.workspace = true
-# The diff of a log file's folded lines (D-003): brain's `difflib.SequenceMatcher` opcodes, from `similar`.
-similar.workspace = true
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

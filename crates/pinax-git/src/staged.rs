@@ -57,7 +57,7 @@ pub(crate) struct Snapshot {
 
 /// The one line that says why a git run failed: the last line of its stderr (git puts the `fatal:` summary last),
 /// else the run's own detail.
-fn failure(verb: &str, out: &RunOutcome) -> String {
+pub(crate) fn failure(verb: &str, out: &RunOutcome) -> String {
     let last = match out {
         RunOutcome::Unavailable(f) => f.stderr.lines().rev().map(str::trim).find(|l| !l.is_empty()),
         _ => None,
