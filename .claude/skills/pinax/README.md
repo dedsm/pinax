@@ -109,11 +109,21 @@ Everything that is Pinax's own is in `loop/config.json`:
   home: a brain.py not there is named and the brief goes on); the files its Read line names (a directory and a binary
   file named, never printed; a path the base does not hold makes the story not ready); then, for each context it
   declares, in the declaration's order, its crate root, the file declaring each of its ports in the crate of the
-  context that defines it, and the files of its published parts. Each is given as the base has it, numbered as the
-  Read tool numbers lines. `bounds`: what it and each reviewer's brief print, in
-  bytes: a file, a cited range or a file's diff whole up to `file` (32 KB), cut at a line's end past it with its line
+  context that defines it, and the files of its published parts. The file prints whole, numbered as the Read tool
+  numbers lines, only what the builder must work from word for word and cannot read more cheaply elsewhere: the
+  story's section, the glossary's text of its commands, brain.py's cited lines and the files its Read line names
+  (P37). Every other file it computes it gives as an outline, from the file as the base holds it, never written ahead:
+  its path, size and why, and its public items each with its line number, never its text (a Rust file's `pub` items,
+  never a `pub(crate)` one; a script's exports; a Markdown file's headings; a TOML file's tables); a generated file
+  (the config's `generated`: every `clippy.toml`, the loop's `declaration.json`) by its path and size alone. The
+  builder opens an outlined file at the ranges it needs. The whole stays within `bound` (32 KB): each text is printed
+  in what is left once the outlines and the fallback of every text after it are counted, a cited range that does not
+  fit cut at a line's end with where it stopped and where the rest is, a Read file that does not fit outlined and
+  named so. The brief records the files it printed whole (`facts_whole`), whose reading again the report counts.
+  `bounds`: what each reviewer's brief prints, in
+  bytes: a file's diff whole up to `file` (32 KB), cut at a line's end past it with its line
   count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with its size and line
-  count, so each stays one read (P16); the whole is what is printed, the section, the headings, the line numbers and
+  count, so each stays one read (P16); the whole is what is printed, the headings, the line numbers and
   a reviewer's brief before its diff counted. Each reviewer's brief inlines the diff of the range it reviews (the whole
   change, the tests commit, the fixes from where they begin or since the last review of their own kind, or, for a
   reviewer the paths call again, the fixes since its last review; a change to the specs' alike), the code and the tests
@@ -145,8 +155,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
 - `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop"),
-  and those of them generated from elsewhere (`generated`: the declaration's table, which archcheck regenerates for a
-  product story, so such a story is no loop change);
+  and those of them generated from elsewhere (the config's top-level `generated`: the declaration's table, which
+  archcheck regenerates for a product story, so such a story is no loop change);
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
   many builds before a change it compares, the `least` each side of a window must hold, and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high
@@ -221,7 +231,11 @@ first commit, whichever came first, never from a shell command that only names t
 before it. Each report is also kept in the clone's shared git directory (`pinax-loop/reports/<story>--<session>.json`,
 one per run, beside the retros' dates), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose
 worktree is gone is still tallied. For the builder it records the longest wait between two requests and its cache writes as billed
-against the 5-minute rate. The tally, `health` and the retro's rhythm count landed stories alone, never a stopped run or
+against the 5-minute rate, and its reading before its first write (`reading`, P38): the first request that writes
+through any tool (an Edit or Write, or a shell command that writes, as `sed -i`, `python3`, `tee` or a redirection
+to a file do), its context there less its opening context, in tokens, the requests before it, the bytes of the facts
+file its tools read and the bytes it read again of the files the facts file printed whole. The judge sets each
+window's median of them beside dollars, on each side of a loop change, even too early, and never as a regression. The tally, `health` and the retro's rhythm count landed stories alone, never a stopped run or
 a specs-only one. The tally prices a move that would give a role its facts from a script by the requests it would
 remove (those whose every tool call reads facts, a file read through `rtk read` among them: their cache reads and
 output at the role's prices, less the cache write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the

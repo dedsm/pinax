@@ -208,7 +208,7 @@ export const spanRecord = (span) => ({
   end: stamp(span.end),
   nested: span.nested.map((n) => ({ story: n.story, start: n.start, end: n.end })),
 })
-const insideOf = (span) => (t) => Number.isFinite(t) && t >= span.start && t <= span.end && !within(span.nested, t)
+export const insideOf = (span) => (t) => Number.isFinite(t) && t >= span.start && t <= span.end && !within(span.nested, t)
 
 // What the session and its agents spent in the span: the builder's lines it holds, and every agent whose first request
 // it holds, each with its role (a reviewer by the review records' agents or its description, the retro's proposer, or an

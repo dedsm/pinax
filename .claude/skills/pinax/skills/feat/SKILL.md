@@ -66,13 +66,15 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    A flag (a done check long enough to prescribe its proofs, or one that runs more than the black-box tests and
    `scripts/dev check`: the epics index's "Slicing") never stops the build: your report says so.
    It also writes the builder's facts file, which its `facts:` line names: the story's own section of its epic, then
-   the Read list it computes at `origin/main` (D-010), each entry with why: the module and the glossary's text of each
-   command its Commands line names, the lines of brain.py its `Ports (brain.py lines):` cite, the files its Read line
-   names, then each declared context's crate root, the files declaring its ports and its published files, each with
-   its line numbers, bounded so it stays one read (a file past 32 KB cut at a line's end, the rest past 96 KB named
-   with their size). It says what to read, never what to change. Read the facts file before any other, then the fact
-   sheet; open a file only for what they lack (a part cut or left out, a module inside a crate), and explore (grep,
-   ls, find) as you need. Brain is the
+   the Read list it computes at `origin/main` (D-010), each entry with why. It prints whole, numbered, only what you
+   must work from word for word: the story's section, the glossary's text of each command its Commands line names, the
+   lines of brain.py its `Ports (brain.py lines):` cite and the files its Read line names. Every other file it computes
+   (each command's module, each declared context's crate root, the files declaring its ports and its published files)
+   it gives as an outline: its path, size and why, and its public items each with its line number, never its text; a
+   generated file by its path and size alone. It stays within 32 KB: a cited range past it is cut at a line's end,
+   a Read file past it outlined and named so. It says what to read, never what to change. Read the facts file
+   before any other, then the fact sheet; open an outlined file at the ranges you need, never whole, and explore
+   (grep, ls, find) as you need. Brain is the
    reference for what the story does (AGENTS.md, "The reference behaviour"): read it read-only.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
    harness, `pinax_spec::Sandbox`); a helper several tests need goes into the harness (`tests/src/lib.rs`). The tests

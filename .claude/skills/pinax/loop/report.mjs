@@ -14,8 +14,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
-import { dollarsOf, entriesOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf } from './span.mjs'
-import { baselineOf, builds } from './tally.mjs'
+import { dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf } from './span.mjs'
+import { baselineOf, builds, shellKind, shellReads } from './tally.mjs'
 import {
   allRecords,
   base,
@@ -41,6 +41,7 @@ import {
   readJson,
   readLines,
   recordsOf,
+  requestOfLine,
   refuse,
   riskNow,
   sessionId,
@@ -107,6 +108,70 @@ const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
 // The loop a build ran on: the one its brief ran (the last brief that passed), since every step runs as origin/main
 // has it then; the report's own loop is the one the report step ran, after the build landed, which holds the build's own
 // change. With no brief on record, the first step's loop, else none.
+// A shell command that writes a file: an in-place edit (sed -i, perl -i), a script run by python, tee, or output
+// redirected to a file (never /dev/null, never another stream); its quoted text and heredoc bodies aside.
+const shellWrites = (command) => {
+  const bare = String(command || '').replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\2(?:\n|$)/g, '<<heredoc\n').replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''")
+  if (/(?:^|[\s;&|(])(?:sed|perl)\s+(?:-[A-Za-z]*\s+)*-[A-Za-z]*i/.test(bare)) return true
+  if (/(?:^|[\s;&|(])(?:python3?|tee)(?:\s|$)/.test(bare)) return true
+  return /(?:^|[^\d&<>])>>?\s*(?!&|\/dev\/null\b)[^\s;&|]/.test(bare)
+}
+const WRITING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+const resultText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => (b && b.type === 'text' ? b.text : '')).join('') : '')
+
+// The builder's reading before its first write (P38): the requests of the session in the span up to the first that
+// writes through any tool (Edit, Write, or a shell command that writes, as sed -i or python3 do); its context there
+// (input, cache read and cache write) less the opening request's; the requests before it; the bytes of the facts file
+// its tools read (Read, or a shell command that reads and names it); and the bytes it read again of the files the facts
+// file printed whole. With no write yet, the whole span is its reading. Null with no transcript or no brief's facts.
+const readingOf = (root, transcript, span, said) => {
+  if (!fs.existsSync(transcript) || !said.facts) return null
+  const inside = insideOf(span)
+  const order = new Map()
+  const contexts = []
+  const calls = []
+  const results = new Map()
+  for (const line of readLines(transcript)) {
+    const t = Date.parse(line.timestamp)
+    const m = line.message
+    if (!m || !Array.isArray(m.content)) continue
+    if (line.type === 'user') {
+      for (const b of m.content) if (b && b.type === 'tool_result') results.set(b.tool_use_id, Buffer.byteLength(resultText(b.content)))
+      continue
+    }
+    if (!inside(t)) continue
+    const r = requestOfLine(line)
+    if (!r) continue
+    if (!order.has(r.key)) {
+      order.set(r.key, order.size)
+      const u = m.usage || {}
+      contexts.push({ at: t, context: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) })
+    }
+    for (const b of m.content) if (b && b.type === 'tool_use') calls.push({ id: b.id, at: order.get(r.key), name: b.name, input: b.input || {} })
+  }
+  if (!contexts.length) return null
+  const writes = (c) => WRITING_TOOLS.has(c.name) || (c.name === 'Bash' && shellWrites(c.input.command))
+  const first = calls.find(writes)
+  const k = first ? first.at : contexts.length
+  const rel = (p) => (path.isAbsolute(p) ? path.relative(root, p) : path.normalize(p))
+  const reads = (c, file) => {
+    if (c.name === 'Read') return rel(String(c.input.file_path || '')) === file
+    if (c.name !== 'Bash') return false
+    const command = String(c.input.command || '')
+    return shellReads(shellKind(command), command) && command.split(/[\s'"]+/).some((w) => w && rel(w) === file)
+  }
+  const before = calls.filter((c) => c.at < k)
+  const bytes = (files) => before.filter((c) => files.some((f) => reads(c, f))).reduce((n, c) => n + (results.get(c.id) || 0), 0)
+  const there = first ? contexts[k].context : contexts[contexts.length - 1].context
+  return {
+    first_write: first ? new Date(contexts[k].at).toISOString() : null,
+    requests: k,
+    context: there - contexts[0].context,
+    facts_bytes: bytes([path.normalize(said.facts)]),
+    reread_bytes: bytes((said.facts_whole || []).map((f) => path.normalize(f))),
+  }
+}
+
 const ranOnOf = (events) => {
   const known = events.filter((e) => e.loop?.commit)
   const briefs = known.filter((e) => e.step === 'brief' && e.exit === 0)
@@ -270,6 +335,8 @@ export const report = async (args) => {
       by_kind: findingsByKind(reviews),
     },
     usage,
+    // What the builder read before its first write (P38): the tally sets it by loop change beside dollars.
+    reading: kind === 'feat' ? readingOf(root, transcript, span, said) : null,
     loop,
     line,
   }

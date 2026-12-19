@@ -48,9 +48,11 @@
     "file": "facts.md",
     "commands": ["crates/pinax-cli/src/cmd/{module}.rs", "crates/pinax-cli/src/cmd/{module}/mod.rs"],
     "reference": "~/Develop/personal/nixos-config/modules/home/agent-harness/skills/brain/brain.py",
-    "ports": "^Ports \\(brain\\.py lines\\):(.*)$"
+    "ports": "^Ports \\(brain\\.py lines\\):(.*)$",
+    "bound": 32768
   },
   "bounds": { "file": 32768, "total": 98304 },
+  "generated": ["**/clippy.toml", ".claude/skills/pinax/loop/declaration.json"],
   "blackBox": {
     "check": "^scripts/dev check(?: --nix)?$",
     "tests": "^tests(?:/tests)?/?$|^tests/tests/[^/ ]+\\.rs(?:::\\S+)?$|^\\.claude/skills/pinax/test(?:/[^/ ]+\\.test\\.mjs)?/?$"
@@ -134,7 +136,6 @@
   "retro": {
     "every": 5,
     "domain": "the loop",
-    "generated": [".claude/skills/pinax/loop/declaration.json"],
     "misses": { "repeat": 2 },
     "judge": {
       "before": 10,

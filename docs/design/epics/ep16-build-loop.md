@@ -1267,7 +1267,7 @@ to the cache at 12.5 times what reading it again costs, and it reads the files a
   and tally's new measure, with their tests; one concern, what the builder reads first and what that costs.
 - **Risk**: medium: `.claude/**` is a medium trigger; it changes what the builder is given and what the report
   records, no gate, check or floor, so nothing raises it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST71
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

@@ -281,7 +281,7 @@ export const shellKind = (command) => {
   }
   return name
 }
-const shellReads = (kind, command) => SHELL_READS.has(kind) && !(kind === 'sed' && /\s-i/.test(String(command)))
+export const shellReads = (kind, command) => SHELL_READS.has(kind) && !(kind === 'sed' && /\s-i/.test(String(command)))
 
 // Claude Code's projects folder, and a session's transcript in any project of it.
 const projects = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || '', '.claude'), 'projects')
@@ -721,6 +721,19 @@ export const defectsOf = (root, cfg) => {
   })
 }
 
+// The builder's reading before its first write, beside dollars (P38): each measure's median over the builds whose
+// report recorded it, with how many did; null when none did. Never a regression by itself: it says why dollars moved.
+const READING = ['requests', 'context', 'facts_bytes', 'reread_bytes']
+const readingSide = (rs) => {
+  const known = rs.filter((r) => r.reading && READING.every((k) => Number.isFinite(r.reading[k])))
+  if (!known.length) return null
+  return { builds: known.length, ...Object.fromEntries(READING.map((k) => [k, round(median(known.map((r) => r.reading[k])), 0)])) }
+}
+const readingText = (x) =>
+  x
+    ? `context ${grouped(x.context)} tokens, ${x.requests} requests, facts read ${grouped(x.facts_bytes)} bytes, read again ${grouped(x.reread_bytes)} bytes (${x.builds} build${x.builds === 1 ? '' : 's'})`
+    : 'not recorded'
+
 // Each landed loop change on the base: a story whose commits change a file of the loop (or a commit with no story that
 // does), landed at its last commit on the base's first-parent chain. A build ran on it when the loop its brief ran has
 // that commit (by the chain), or, when its loop is not on the chain, when it ran after the change landed. Each window, a
@@ -733,7 +746,7 @@ export const defectsOf = (root, cfg) => {
 // reverts anything: David decides.
 const loopChanges = (root, cfg, all, proposals, defects) => {
   const globs = loopGlobs(cfg)
-  const generated = cfg.retro.generated || []
+  const generated = cfg.generated || []
   // Each commit's time, written as the reports write theirs (UTC, toISOString), so the two compare as text.
   const keys = trailerKeys('story').map((k) => `key=${k}`).join(',')
   const log = git(['log', '--first-parent', '-m', '--name-only', `--format=%x00%H %ct %(trailers:${keys},valueonly,separator=%x2C)`, cfg.base], { cwd: root, allow: true })
@@ -789,6 +802,7 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
         minutes: rs.length ? round(median(rs.map((r) => r.usage.minutes)), 1) : null,
         // Set beside dollars, never a regression: the median per build of the read requests after another (AC90).
         reads_after_reads: ((xs) => (xs.length ? round(median(xs), 1) : null))(rs.map(afterReads).filter(Number.isFinite)),
+        reading: readingSide(rs),
       })
       const per = (rs, of) => {
         const xs = rs.map(of).filter(Number.isFinite)
@@ -863,6 +877,8 @@ const changesText = (changes, shown, least) => {
     if (c.shared.length) lines.push(`${name} shares its window of builds with ${set.filter((d) => d !== c).map(nameOf).join(', ')}: its verdict is read as shared by the set`)
     for (const [size, x] of Object.entries(c.sizes)) {
       const head = `${name}: ${size} ${x.after.builds} build${x.after.builds === 1 ? '' : 's'} on it, ${x.before.builds} before`
+      // The reading before the first write, shown even too early: it tells the builder's reading apart from the stories.
+      if (x.before.reading || x.after.reading) lines.push(`${name}: ${size} reading before the first write, the median of the builds that recorded it: before, ${readingText(x.before.reading)}; after, ${readingText(x.after.reading)}`)
       if (x.verdict === 'too early') {
         lines.push(`${head}: too early, each side needs ${least} (on it: ${x.after.stories.join(', ')}; before: ${x.before.stories.join(', ') || 'none'})`)
         continue

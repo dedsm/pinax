@@ -501,15 +501,21 @@ const readListOf = (root, cfg, at, held, table, story, declaredContexts, section
   for (const r of story.read || []) {
     const p = r.path.replace(/\/$/, '')
     // A Read line naming the glossary asks for the whole of it, not the excerpt of its commands.
+    // A file the Read line names is printed whole (`named`), though a command's module named it first.
     const excerpt = out.find((e) => e.path === p && e.glossary)
     if (excerpt) {
       delete excerpt.glossary
       excerpt.why = r.why || 'its Read line names it'
+      excerpt.named = true
       continue
     }
-    if (has(p)) continue
-    if (held.files.has(p)) out.push({ path: p, why: r.why || 'its Read line names it' })
-    else if (held.dirs.has(p)) out.push({ path: p, why: r.why || 'its Read line names it', directory: true })
+    const there = out.find((e) => e.path === p)
+    if (there) {
+      there.named = true
+      continue
+    }
+    if (held.files.has(p)) out.push({ path: p, why: r.why || 'its Read line names it', named: true })
+    else if (held.dirs.has(p)) out.push({ path: p, why: r.why || 'its Read line names it', directory: true, named: true })
   }
   for (const c of declaredContexts) {
     if (c.crate) {
@@ -534,15 +540,80 @@ const readListOf = (root, cfg, at, held, table, story, declaredContexts, section
   return out
 }
 
-// One file of the Read list, as the base holds it: given within the bounds, or named for what it is.
-const fileAt = (root, at, bounds, entry) => {
+// A file's public items, each with its line number: a Rust file's `pub` items (never a `pub(crate)` one, a method in an
+// impl among them), a script's exports, a Markdown file's headings and a TOML file's tables; none for any other. Read
+// by a pattern a line, as no parser the loop may use (it takes no package) reads Rust, scripts, Markdown and TOML alike,
+// and an outline only says where things are: an item it misses is still in the file, at the path it gives.
+const RUST_ITEM = /^\s*pub\s+(?:(?:async|unsafe|extern(?:\s+"[^"]*")?)\s+)*(?:(const)\s+(?=fn\s))?(fn|struct|enum|trait|mod|type|const|static|union|use|macro)\s+(.+)$/
+const SCRIPT_ITEM = /^export\s+(?:(default)\b\s*)?(?:(?:async\s+)?(function\*?|class|const|let|var)\s+([\w$]+))?/
+const itemsOf = (file, text) => {
+  const lines = text.replace(/\n$/, '').split('\n')
+  const out = []
+  if (/\.rs$/.test(file)) {
+    lines.forEach((l, i) => {
+      const m = l.match(RUST_ITEM)
+      if (!m) return
+      const name = m[2] === 'use' ? m[3].replace(/;.*$/, '').trim() : (m[3].match(/^[A-Za-z_][\w]*/) || [''])[0]
+      if (name) out.push({ line: i + 1, name: `pub ${m[1] ? 'const ' : ''}${m[2]} ${name}` })
+    })
+  } else if (/\.(?:mjs|cjs|js|ts)$/.test(file)) {
+    lines.forEach((l, i) => {
+      const m = l.match(SCRIPT_ITEM)
+      if (!m) return
+      if (m[2]) out.push({ line: i + 1, name: `export ${m[1] ? 'default ' : ''}${m[2]} ${m[3]}` })
+      else if (m[1]) out.push({ line: i + 1, name: 'export default' })
+      else {
+        const names = l.match(/^export\s*\{([^}]*)\}/)
+        if (names) out.push({ line: i + 1, name: `export { ${names[1].split(',').map((x) => x.trim()).filter(Boolean).join(', ')} }` })
+      }
+    })
+  } else if (/\.md$/.test(file)) {
+    let fence = false
+    lines.forEach((l, i) => {
+      if (/^\s*(```|~~~)/.test(l)) fence = !fence
+      else if (!fence && /^#{1,6}\s/.test(l)) out.push({ line: i + 1, name: l.trim() })
+    })
+  } else if (/\.toml$/.test(file)) {
+    lines.forEach((l, i) => {
+      const m = l.match(/^\s*(\[\[?[^\]]+\]\]?)/)
+      if (m) out.push({ line: i + 1, name: m[1] })
+    })
+  }
+  return out
+}
+// The most items an outline lists, the rest counted: an outline shows where things are, never a file's length again.
+const ITEMS = 80
+
+// A file of the Read list as the base holds it, outlined: its path, size and why, and its public items each with its
+// line number, never its text; a generated file (the config's `generated`) by its path and size alone; a directory, a
+// binary file or one the base does not hold named for what it is. `note` says why a file the Read line names is
+// outlined; `bare` leaves its items out, when the outlines alone pass the bound.
+const outlineOf = (root, cfg, at, entry, note = '', bare = false) => {
   const title = `\`${entry.path}\``
   if (entry.directory) return [`### ${title}: a directory, not printed`, '']
   const buf = blobAt(root, at, entry.path)
   if (!buf) return [`### ${title}: not at the base`, '']
   // A NUL in its first 8,000 bytes makes a file binary, as git decides it.
   if (buf.subarray(0, 8000).includes(0)) return [`### ${title}: a binary file (${buf.length} bytes), not printed`, '']
-  return given(bounds, title, buf.toString('utf8'), 1, (n) => `read on from line ${n}`, 'read it yourself')
+  if (matches(cfg.generated || [], entry.path)) return [`### ${title} (${buf.length} bytes): ${entry.why}: generated, neither printed nor outlined`, '']
+  const text = buf.toString('utf8')
+  const lines = text === '' ? 0 : text.replace(/\n$/, '').split('\n').length
+  const head = `### ${title} (${linesOf(lines)}, ${buf.length} bytes): ${entry.why}${note ? `: ${note}` : ''}`
+  if (bare) return [head, '']
+  const items = itemsOf(entry.path, text)
+  const shown = items.slice(0, ITEMS).map((x) => `- line ${x.line}: ${x.name}`)
+  const more = items.length > ITEMS ? [`- and ${items.length - ITEMS} more`] : []
+  return [head, '', ...(items.length ? [...shown, ...more] : ['No public items outlined.']), '']
+}
+
+// A file the Read line names, as the base holds it: printed whole when it fits the bounds, else outlined and named so.
+const fileAt = (root, cfg, at, bounds, entry, fallback) => {
+  const buf = blobAt(root, at, entry.path)
+  if (entry.directory || !buf || buf.subarray(0, 8000).includes(0)) return { lines: fallback, whole: false }
+  const text = buf.toString('utf8')
+  const got = take(bounds, text, NUMBER)
+  if (!got.shown || got.cut) return { lines: fallback, whole: false }
+  return { lines: [`### \`${entry.path}\` (${linesOf(got.lines)}, ${got.bytes} bytes)`, '', ...fenced(numbered(got.shown)), ''], whole: true }
 }
 
 // The glossary's text of the commands: the surface's entries, then the paragraphs naming them, each line with its
@@ -562,28 +633,32 @@ const glossaryAt = (root, at, bounds, entry) => {
   return [`### ${title}`, '', ...head, ...fenced(shown), '', ...cut]
 }
 
-// The lines of the reference its Ports cite, each range given within the bounds; the reference named, and nothing
-// given, when it is not where the config says.
-const referenceLines = (root, cfg, bounds, ranges) => {
+// The lines of the reference its Ports cite, one unit a range, each given within the bounds when it is printed, and
+// named alone (its fallback, its size reckoned at the bound, which no total passes) when nothing of it fits; the reference named, and nothing given, when it is not where the
+// config says.
+const referenceUnits = (root, cfg, ranges, limit) => {
   const at = referenceAt(root, cfg)
   const name = at ? path.basename(at) : 'the reference'
   let lines = null
   try {
     lines = fs.readFileSync(at, 'utf8').replace(/\n$/, '').split('\n')
   } catch {
-    return [`${name} is not at ${at || 'any path'} (the loop's config, facts.reference): none of its lines ${ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')} are given.`, '']
+    const said = [`${name} is not at ${at || 'any path'} (the loop's config, facts.reference): none of its lines ${ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')} are given.`, '']
+    return [{ fallback: said, print: () => ({ lines: said }) }]
   }
-  const out = []
-  for (const [a, b] of ranges) {
+  return ranges.map(([a, b]) => {
     const title = `${name} ${a === b ? `line ${a}` : `lines ${a}–${b}`}`
     if (a > lines.length) {
-      out.push(`### ${title}: past its end (${linesOf(lines.length)})`, '')
-      continue
+      const past = [`### ${title}: past its end (${linesOf(lines.length)})`, '']
+      return { fallback: past, print: () => ({ lines: past }) }
     }
     const part = lines.slice(a - 1, Math.min(b, lines.length))
-    out.push(...given(bounds, title, `${part.join('\n')}\n`, a, (next) => `read on from line ${next} of ${at}`, `read them in ${at}`))
-  }
-  return out
+    const text = `${part.join('\n')}\n`
+    return {
+      fallback: [`### ${title}: left out, ${Buffer.byteLength(text)} bytes, ${linesOf(part.length)}: the facts reached ${limit} bytes in all; read them in ${at}`, ''],
+      print: (bounds) => ({ lines: given(bounds, title, text, a, (next) => `read on from line ${next} of ${at}`, `read them in ${at}`) }),
+    }
+  })
 }
 
 // A text given within the bounds, its lines numbered from `from`: whole, cut with its line count and where it
@@ -599,15 +674,20 @@ const given = (bounds, title, text, from, rest, left) => {
   return [head, '', ...fenced(numbered(got.shown, from)), '']
 }
 
-// The builder's facts file (P16): the story's own section of its epic, then what it reads first, computed from the
-// base (D-010): each entry of the Read list named with why, then its text, numbered and bounded; written beside the
-// brief's record.
+// The builder's facts file (P16, P37): the story's own section of its epic, then what it reads first, computed from the
+// base (D-010), each entry named with why. It prints whole only what the builder must work from word for word: the
+// glossary's text of its commands, the lines of brain.py its Ports cite (outside the checkout) and the files its Read
+// line names, numbered; every other file it computes it outlines (outlineOf). The whole stays within the config's
+// facts.bound (32 KB): the outlines come first in the reckoning, and each text is printed only in what is left after
+// the fallback of every text after it (a Read file's outline, a range named alone) is kept, so whichever falls back
+// fits. A text that does not fit is cut at a line (brain.py's lines, the glossary's) or outlined and named so (a Read
+// file). Written beside the brief's record; it returns the file and the files it printed whole.
 const builderFacts = (root, cfg, record, at) => {
-  const bounds = boundsOf(cfg)
+  const limit = cfg.facts?.bound ?? 32768
   const out = [
     `# ${record.story.id}: ${record.story.title}: what the builder reads first`,
     '',
-    `Written by the brief at ${record.at}, from the checkout as it stood at ${(git(['rev-parse', 'HEAD'], { cwd: root, allow: true }) || '').slice(0, 12)}. Read this before any other file, and open a file only for what it does not hold. Each file and each cited range is given whole up to ${bounds.file} bytes, cut at a line's end past it, and none past ${bounds.total} bytes in all, each left named with its size and line count.`,
+    `Written by the brief at ${record.at}, from the checkout as it stood at ${(git(['rev-parse', 'HEAD'], { cwd: root, allow: true }) || '').slice(0, 12)}. Read this before any other file. It prints whole only what you must work from word for word: the story's section, the glossary's text of its commands, the lines of brain.py its Ports cite and the files its Read line names, numbered. Every other file it outlines: its path, size and why, and its public items each with its line number, never its text; a generated file by its path and size alone. Open an outlined file at the ranges you need. It stays within ${limit} bytes: a cited range that does not fit is cut at a line's end, and a Read file that does not fit is outlined and named so.`,
     '',
   ]
   let text = ''
@@ -630,25 +710,45 @@ const builderFacts = (root, cfg, record, at) => {
   )
   if (!record.read.length) out.push('Nothing: no command, no Ports line, no Read line, and no file its contexts name.', '')
   for (const e of record.read) {
-    out.push(e.reference ? `- ${path.basename(e.path)} lines ${e.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}: ${e.why}` : `- \`${e.path}\`: ${e.why}`)
+    out.push(e.reference ? `- ${path.basename(e.path)} lines ${e.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}: ${e.why}` : `- \`${e.path}\`: ${e.why}${e.reference || e.glossary || e.named ? '' : ' (outlined)'}`)
   }
   out.push('')
-  // The whole is what the file prints: the section, each heading and fence, and each line with its number.
-  const printed = () => {
-    bounds.used = Math.max(bounds.used, Buffer.byteLength(out.join('\n')))
-    return bounds
-  }
-  for (const e of record.read) {
-    if (e.reference) out.push(...referenceLines(root, cfg, printed(), e.ranges))
-    else if (e.glossary) out.push(...glossaryAt(root, at, printed(), e))
-    else out.push(...fileAt(root, at, printed(), e))
-  }
   const ranges = section ? portsOf(cfg, section) : []
   if (!ranges.length) out.push(`Its section cites no lines of brain.py.`, '')
+
+  // What it prints whole, a unit each (a range of brain.py, the glossary's text, a Read file), each with its fallback.
+  const NOT_FIT = `outlined, as it does not fit what is left of the facts file's ${limit} bytes; open the ranges you need`
+  const units = record.read.flatMap((e) => {
+    if (e.reference) return referenceUnits(root, cfg, e.ranges, limit)
+    if (e.glossary) {
+      const fallback = glossaryAt(root, at, { file: limit, total: 0, used: 0 }, e)
+      return [{ fallback, print: (bounds) => ({ lines: glossaryAt(root, at, bounds, e) }) }]
+    }
+    if (e.named) {
+      const fallback = outlineOf(root, cfg, at, e, NOT_FIT)
+      return [{ path: e.path, fallback, print: (bounds) => fileAt(root, cfg, at, bounds, e, fallback) }]
+    }
+    return []
+  })
+  // Every other file, outlined; without their items when the outlines and the fallbacks alone pass the bound.
+  const bytes = (lines) => (lines.length ? Buffer.byteLength(lines.join('\n')) + 1 : 0)
+  const reserve = units.map((_, i) => units.slice(i).reduce((n, u) => n + bytes(u.fallback), 0))
+  const computed = record.read.filter((e) => !(e.reference || e.glossary || e.named))
+  const heading = computed.length ? [`## Outlined, as ${cfg.base} holds them: open the ranges you need`, ''] : []
+  let outlines = [...heading, ...computed.flatMap((e) => outlineOf(root, cfg, at, e))]
+  if (bytes(out) + bytes(outlines) + (reserve[0] || 0) > limit) outlines = [...heading, ...computed.flatMap((e) => outlineOf(root, cfg, at, e, '', true))]
+  const whole = []
+  units.forEach((u, i) => {
+    const bounds = { file: limit, total: limit - bytes(outlines) - (reserve[i + 1] || 0), used: bytes(out) }
+    const got = u.print(bounds)
+    if (got.whole) whole.push(u.path)
+    out.push(...got.lines)
+  })
+  out.push(...outlines)
   const file = path.join(recordsOf(root, cfg, record.story.id), cfg.facts?.file || 'facts.md')
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, `${out.join('\n').replace(/\n+$/, '')}\n`)
-  return path.relative(root, file)
+  return { file: path.relative(root, file), whole }
 }
 
 // The diff of a reviewer's range, inlined under the same bounds as the builder's facts: each file's diff whole, cut at
@@ -802,7 +902,10 @@ export const brief = async (args) => {
   }
   record.flags = flagsOf(cfg, story, record.done_commands)
   record.read = readListOf(root, cfg, at, held, table, story, declaredContexts, sectionAtCheckout(root, record))
-  record.facts = builderFacts(root, cfg, record, at)
+  const written = builderFacts(root, cfg, record, at)
+  record.facts = written.file
+  // The files it printed whole: the report counts the builder's reading them again before its first write (P38).
+  record.facts_whole = written.whole
   writeJson(path.join(recordsOf(root, cfg, story.id), 'brief.json'), record)
   record.next = state(root, cfg, story.id)
   writeJson(path.join(recordsOf(root, cfg, story.id), 'brief.json'), record)
