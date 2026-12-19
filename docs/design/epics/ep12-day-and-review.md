@@ -137,7 +137,7 @@ Brain tests to cover: test_fast_notify.
 
 - **Size**: M
 - **Risk**: low: a new command with its own ledger outside the store, which only ST36's timer reads.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST27
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/notify.rs && scripts/dev check`

@@ -8,8 +8,10 @@ repository.workspace = true
 
 [dependencies]
 path-clean.workspace = true
+pinax-attention = { path = "../pinax-attention" }
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
+serde_json.workspace = true
 tempfile.workspace = true
 
 [lints]

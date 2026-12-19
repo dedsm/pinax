@@ -2,10 +2,7 @@
 //! the session hook and the notifier have nothing to relay), and exit 1 on any token, so a timer can turn it into a
 //! notification. The session hook's text is each store token as a line with its remedy, then at most one Workload
 //! line (information an agent mentions only when asked), then the pointer to the owner's PERSONAL.md; the hook names
-//! the store first when it is not the default one. A notification is every token's detail, workload first.
-//!
-//! Every repeat but `always` is the notify ledger's, and arrives with `pinax notify` (ST29): until then a
-//! notification carries every token each time, as `notify.repeat = always` (the default) sends it.
+//! the store first when it is not the default one. A notification's lines and its repeat policy are `notify`'s.
 
 use std::path::Path;
 
@@ -55,13 +52,6 @@ pub fn store_lines(is_default: bool, resolved: &Path) -> Vec<String> {
     if is_default { Vec::new() } else { vec![format!("store: {}", resolved.display())] }
 }
 
-/// A notification's lines: each token's detail, the workload's first.
-pub fn notify_lines(tokens: &[Token]) -> Vec<String> {
-    let mut ordered: Vec<&Token> = tokens.iter().collect();
-    ordered.sort_by_key(|t| t.class() != Class::Workload);
-    ordered.iter().map(|t| t.detail.clone()).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,14 +80,6 @@ mod tests {
             ]
         );
         assert_eq!(hook_text(&[], None), "");
-    }
-
-    #[test]
-    fn a_notification_puts_the_workload_first() {
-        assert_eq!(
-            notify_lines(&tokens()),
-            ["1 overdue", "2 gone quiet", "store v22 < cli v23 — run pinax sync", "dstask absent: no dstask"]
-        );
     }
 
     #[test]

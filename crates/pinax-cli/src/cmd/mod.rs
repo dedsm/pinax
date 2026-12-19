@@ -22,6 +22,7 @@ mod log;
 mod mv;
 mod new;
 mod normalize;
+mod notify;
 mod q;
 mod reindex;
 mod review;
@@ -35,6 +36,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use path_clean::PathClean;
+use pinax_attention::ports::NotifyLedger;
 use pinax_commits::hooks::problems;
 use pinax_config::ports::MachineConfig;
 use pinax_config::resolved::{self, Resolved};
@@ -80,6 +82,8 @@ pub struct Context<'a> {
     pub universe: &'a dyn PageUniverse,
     /// This machine's configuration.
     pub machine: &'a dyn MachineConfig,
+    /// This machine's notify ledger.
+    pub ledger: &'a dyn NotifyLedger,
     /// The store's repository.
     pub repo: &'a dyn RepoProbe,
     /// The store's paths at HEAD and in the index.
@@ -228,7 +232,8 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Commit(args) => commit::run(args, cx, out, err),
         Command::Activity(args) => activity::run(args, cx, out, err),
         Command::Day(args) => day::run(args, cx, out),
-        Command::Health(args) => health::run(args, cx, out),
+        Command::Health(args) => health::run(args, cx, out, err),
+        Command::Notify(args) => notify::run(args, cx, out, err),
         Command::Review(args) => review::run(args, cx, out, err),
         Command::Hooks(args) => hooks::run(args, cx, out, err),
         Command::Init(args) => init::run(args, cx, out, err),

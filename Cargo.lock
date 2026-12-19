@@ -815,6 +815,7 @@ dependencies = [
 name = "pinax-attention"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "pinax-activity",
  "pinax-capture",
  "pinax-commits",
@@ -826,6 +827,7 @@ dependencies = [
  "pinax-pages",
  "pinax-promises",
  "sha1_smol",
+ "sha2",
  "strum 0.27.2",
 ]
 
@@ -933,8 +935,10 @@ name = "pinax-fs"
 version = "0.1.0"
 dependencies = [
  "path-clean",
+ "pinax-attention",
  "pinax-config",
  "pinax-kernel",
+ "serde_json",
  "tempfile",
 ]
 

@@ -197,6 +197,7 @@ mod tests {
             writer: store,
             universe: &MemoryUniverse::default(),
             machine: &NoMachine,
+            ledger: &pinax_fs::ledger::DiskLedger::new(Some(Path::new("/nowhere")), None),
             repo: &repo,
             revisions: &revisions,
             git: &git,

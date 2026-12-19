@@ -89,6 +89,9 @@ pub enum Command {
     Day(DayArgs),
     /// Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error).
     Health(HealthArgs),
+    /// The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1
+    /// error); --status shows the schedule, the last claimed slot and the next one.
+    Notify(NotifyArgs),
     /// The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since,
     /// what moved in the last N days.
     Review(ReviewArgs),
@@ -141,6 +144,8 @@ impl Command {
             Command::Day(_) => CommandClass::Other,
             // health reads whatever the state, as day does: a locked store is its `locked` token.
             Command::Health(_) => CommandClass::Other,
+            // notify reads the configuration and its ledger, outside the store, whatever the state.
+            Command::Notify(_) => CommandClass::Other,
             Command::Version(args) if args.stamp => CommandClass::Writer,
             Command::Version(_) => CommandClass::Other,
             Command::Config(args) if args.defaults => CommandClass::Other,
@@ -542,9 +547,22 @@ pub struct HealthArgs {
     /// The SessionStart text: store lines, one Workload line, the PERSONAL.md pointer.
     #[arg(long, group = "out_mode")]
     pub hook: bool,
-    /// Every token, workload first, for a notification.
+    /// Every token, workload first, for a notification (with notify.repeat = change: only when a token or a count
+    /// changed, new ones marked `new:`).
     #[arg(long, group = "out_mode")]
     pub notify: bool,
+}
+
+/// `notify`'s modes: one, alone.
+#[derive(Debug, clap::Args)]
+#[command(group = ArgGroup::new("mode").required(true).multiple(false))]
+pub struct NotifyArgs {
+    /// Exit 0 and claim the slot when one is due, 3 when none is.
+    #[arg(long, group = "mode")]
+    pub claim: bool,
+    /// The schedule, the last claimed slot and the next one.
+    #[arg(long, group = "mode")]
+    pub status: bool,
 }
 
 /// `review`'s flags.

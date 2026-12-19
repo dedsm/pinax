@@ -22,6 +22,7 @@ use pinax_dstask::parse::Dstask;
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::Tool;
+use pinax_fs::ledger::DiskLedger;
 use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
@@ -41,6 +42,8 @@ const NOW_VAR: &str = "PINAX_NOW";
 
 /// The variable that names the configuration home, which holds this machine's local.toml.
 const CONFIG_HOME_VAR: &str = "XDG_CONFIG_HOME";
+/// The variable that names the state home, which holds the notify ledger.
+const STATE_HOME_VAR: &str = "XDG_STATE_HOME";
 
 /// The default store, under the home directory.
 const DEFAULT_STORE: &str = "pinax";
@@ -97,6 +100,8 @@ struct Environment {
     home: Option<PathBuf>,
     /// XDG_CONFIG_HOME, unset or empty meaning none: where local.toml is, `~/.config` without it.
     config_home: Option<PathBuf>,
+    /// XDG_STATE_HOME, unset or empty meaning none: where the notify ledger is, `~/.local/state` without it.
+    state_home: Option<PathBuf>,
     /// The working directory, against which a relative store path is read.
     cwd: PathBuf,
     /// PINAX_GIT, unset or empty meaning none: the git to run.
@@ -268,6 +273,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     };
     let files = DiskStore::new(&store.path);
     let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
+    let ledger = DiskLedger::new(env.state_home.as_deref(), env.home.as_deref());
     let git = git_tool(env);
     let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
     let fixed = matches!(clock_kind, ClockKind::Fixed);
@@ -299,6 +305,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         writer: &files,
         universe: &repo,
         machine: &machine,
+        ledger: &ledger,
         repo: &repo,
         revisions: &repo,
         git: &repo,
@@ -371,6 +378,7 @@ impl Environment {
             now_var: nonempty(NOW_VAR),
             home: std::env::home_dir().filter(|h| !h.as_os_str().is_empty()),
             config_home: nonempty(CONFIG_HOME_VAR).map(PathBuf::from),
+            state_home: nonempty(STATE_HOME_VAR).map(PathBuf::from),
             // With no working directory, a relative path is read from the root: it reaches no store by accident.
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
             git_var: nonempty(GIT_VAR),
@@ -480,6 +488,7 @@ mod tests {
             now_var: None,
             home: home.map(PathBuf::from),
             config_home: None,
+            state_home: None,
             cwd: PathBuf::from("/work/dir"),
             git_var: None,
             dstask_var: None,
