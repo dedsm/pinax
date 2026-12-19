@@ -82,7 +82,7 @@ export const gate = async () => {
   const reports = path.join(root, cfg.checkReports.dir)
   const checkArgs = [...cfg.commands.check, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))]
   const check = skip ? { status: null, stdout: '', stderr: '' } : launch(root, cfg, checkArgs)
-  const suite = skip ? null : { ...spentSince(start), ...phasesAgainst(root, cfg, story, reports, since) }
+  const suite = skip ? null : { ...spentSince(start), ...phasesAgainst(root, cfg, story, from, reports, since) }
   if (!skip && check.status !== 0) {
     const failed = junitFailures(reports, since)
     why.push(...(failed.length ? saidOf(failed) : [`the full check failed (exit ${check.status})`]))
@@ -169,7 +169,7 @@ export const gate = async () => {
     `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     ...(suite ? [`  the full check: ${suite.wall_seconds} s wall, ${suite.cpu_seconds} CPU s on ${suite.cpus} CPUs, load ${suite.load.start} at its start and ${suite.load.end} at its end`] : []),
-    ...(suite?.phases ? [`  its phases: ${suite.phases.map((p) => `${p.name} ${p.seconds} s`).join(', ')}`] : []),
+    ...(suite ? [`  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s`).join(', ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`] : []),
     ...(suite?.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s: ${suite.grew.map((g) => `${g.name} ${g.seconds} s (was ${g.before} s)`).join(', ')}`] : []),
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
@@ -202,9 +202,10 @@ const phasesOf = (dir, since) => {
   return rows.length ? rows : null
 }
 
-// The base's last gated build: the latest landed story but this one whose report keeps its full check's phases, from
-// the reports the clone keeps (P10) and this worktree's records. Null when none does.
-export const lastGated = (root, cfg, story) => {
+// The base's last gated build: the latest landed story but this one whose report keeps its full check's phases and
+// whose head the base this change left holds (a build another checkout landed after it is not its base's), from the
+// reports the clone keeps (P10) and this worktree's records. Null when none does.
+export const lastGated = (root, cfg, story, from) => {
   const files = []
   const kept = path.join(sharedDir(root), 'reports')
   const own = allRecords(root, cfg)
@@ -219,6 +220,7 @@ export const lastGated = (root, cfg, story) => {
     files
       .map((f) => reportRecord(readJson(f)))
       .filter((r) => r && r.status === 'landed' && r.story && storyId(r.story) !== storyId(story) && phasesIn(r) && Number.isFinite(Date.parse(r.at)))
+      .filter((r) => /^[0-9a-f]{40}$/.test(String(r.head)) && git(['merge-base', '--is-ancestor', r.head, from], { cwd: root, allow: true }) !== null)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
       .map((r) => ({ story: r.story, at: r.at, phases: phasesIn(r) }))
       .pop() || null
@@ -227,10 +229,10 @@ export const lastGated = (root, cfg, story) => {
 
 // The phases of this run set against the same phases in the base's last gated build (AC74): the phases, the build they
 // are set against with its phases, and those grown past the config's threshold.
-const phasesAgainst = (root, cfg, story, reports, since) => {
+const phasesAgainst = (root, cfg, story, from, reports, since) => {
   const phases = phasesOf(reports, since)
   if (!phases) return { phases: null }
-  const last = lastGated(root, cfg, story)
+  const last = lastGated(root, cfg, story, from)
   if (!last) return { phases, against: null, before: null, grew: [] }
   const { threshold, least } = timeCfg(cfg)
   const grew = phases.flatMap((p) => {

@@ -164,11 +164,17 @@ const plantPhases = (w) => {
   fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
   fs.writeFileSync(path.join(w.fake, 'check-junit', 'phases.tsv'), PHASES.map((p) => `${p.join('\t')}\n`).join(''))
 }
-// The base's last gated build: a landed story whose report keeps its full check's phases.
+// The base's last gated build: a landed story whose report keeps its full check's phases, its head in the base. And
+// one landed later from another checkout, its head not in this change's base: never the one compared.
 const landedBefore = (w) => {
   const r = reportOf('ST00', { dollars: 10, start: '2026-12-18T10:00:00Z', end: '2026-12-18T10:30:00Z', at: '2026-12-18T10:31:00Z' })
+  r.head = w.sh(['git', 'rev-parse', 'origin/main'])
   r.suite = [{ commit: 'b'.repeat(40), wall_seconds: 120, phases: [{ name: 'formatting', seconds: 1 }, { name: 'clippy', seconds: 30 }, { name: 'build', seconds: 8 }, { name: 'tests', seconds: 40 }, { name: 'scripts/check.d/loop', seconds: 50 }] }]
   w.report('ST00', r)
+  const elsewhere = reportOf('ST02', { dollars: 10, start: '2026-12-18T11:00:00Z', end: '2026-12-18T11:30:00Z', at: '2026-12-18T11:31:00Z' })
+  elsewhere.head = 'c'.repeat(40)
+  elsewhere.suite = [{ commit: 'c'.repeat(40), wall_seconds: 60, phases: [{ name: 'tests', seconds: 10 }] }]
+  w.report('ST02', elsewhere)
 }
 
 test("the gate records the full check's wall per phase, and names each phase grown past the threshold against the base's last gated build", () => {
@@ -192,6 +198,13 @@ test("the gate records the full check's wall per phase, and names each phase gro
   assert.deepEqual(gate.suite?.grew, [{ name: 'tests', seconds: 68, before: 40 }])
   const again = w.loop('gate')
   assert.match(again.out + again.err, /phases grown past 125% of ST00's: tests 68 s \(was 40 s\)/)
+})
+
+test('the gate says when the check wrote no phases', () => {
+  const w = world('gate-no-phases')
+  builtToGate(w)
+  const again = w.loop('gate')
+  assert.match(again.out + again.err, /its phases: not recorded: the check wrote no tmp\/check\/junit\/phases\.tsv/)
 })
 
 test("the general reviewer is asked whether the change adds CI or check time, given the phases' deltas and the unit costs with their platforms", () => {
