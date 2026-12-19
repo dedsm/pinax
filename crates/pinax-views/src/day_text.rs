@@ -3,8 +3,8 @@
 //! header, the limits, the balance, the pick and what it left out, counted; `--full` adds every section that has
 //! items and the tokens. The sources that are neither ok nor off without a reason close it.
 
-use pinax_attention::briefing::SourceState;
-use pinax_attention::item::Flag;
+use pinax_attention::briefing::{Reason, Section, SourceState, limit_segment};
+use pinax_attention::item::{Flag, ItemType};
 use pinax_kernel::date::Date;
 
 use crate::day::{DayDoc, ItemJson, Named};
@@ -13,18 +13,18 @@ use crate::day::{DayDoc, ItemJson, Named};
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /// The sections `--full` shows, in order, each with its title.
-const FULL_SECTIONS: [(&str, &str); 11] = [
-    ("overdue", "Overdue"),
-    ("owed", "Owed"),
-    ("due_soon", "Due soon"),
-    ("meetings", "Meetings"),
-    ("prepare", "To prepare"),
-    ("in_flight", "In flight"),
-    ("quiet", "Gone quiet"),
-    ("waiting", "Waiting on others"),
-    ("blocked", "Blocked"),
-    ("unscheduled", "Unscheduled"),
-    ("horizon", "Horizon"),
+const FULL_SECTIONS: [(Section, &str); 11] = [
+    (Section::Overdue, "Overdue"),
+    (Section::Owed, "Owed"),
+    (Section::DueSoon, "Due soon"),
+    (Section::Meetings, "Meetings"),
+    (Section::Prepare, "To prepare"),
+    (Section::InFlight, "In flight"),
+    (Section::Quiet, "Gone quiet"),
+    (Section::Waiting, "Waiting on others"),
+    (Section::Blocked, "Blocked"),
+    (Section::Unscheduled, "Unscheduled"),
+    (Section::Horizon, "Horizon"),
 ];
 
 /// The flags an item's line names, in this order.
@@ -47,20 +47,20 @@ fn has(item: &ItemJson, flag: Flag) -> bool {
 /// task's), how long it has been quiet past its threshold, the flags that matter, its next milestone, then its next
 /// step; after `label` padded to 11 when there is one.
 fn item_line(item: &ItemJson, label: Option<&str>) -> String {
-    let is = |t: &str| item.kind_of.0.name() == t;
-    let mut bits = vec![if is("milestone") {
+    let is = |t: ItemType| item.kind_of.0 == t;
+    let mut bits = vec![if is(ItemType::Milestone) {
         format!("{} (milestone of {})", item.title, item.path.as_deref().unwrap_or_default())
     } else {
         item.title.clone()
     }];
-    if is("task") && !item.people.is_empty() {
+    if is(ItemType::Task) && !item.people.is_empty() {
         bits.push(item.people.join(", "));
     }
     if let Some(date) = &item.date {
-        let what = if is("meeting") { "meeting" } else { "due" };
+        let what = if is(ItemType::Meeting) { "meeting" } else { "due" };
         bits.push(format!("{what} {date} ({})", item.days_until.map(when).unwrap_or_default()));
     }
-    if is("task")
+    if is(ItemType::Task)
         && let (Some(age), None) = (item.age_days, &item.date)
     {
         bits.push(format!("{age}d old"));
@@ -115,24 +115,25 @@ fn counts_line(doc: &DayDoc, window: i64) -> Option<String> {
         .more
         .0
         .iter()
-        .filter(|(reason, n)| *n > 0 && !matches!(reason.name(), "due_lead" | "due_soon"))
+        .filter(|(reason, n)| *n > 0 && !matches!(reason, Reason::DueLead | Reason::DueSoon))
         .map(|(reason, n)| format!("{n} more {}", reason.name().replace('_', " ")))
         .collect();
-    let sec = &doc.sections;
-    let due: Vec<&ItemJson> = sec.due_soon.iter().filter(|i| !picked.contains(&i.id.as_str())).collect();
+    let sec = |section| doc.sections.get(section);
+    let due: Vec<&ItemJson> = sec(Section::DueSoon).iter().filter(|i| !picked.contains(&i.id.as_str())).collect();
     if !due.is_empty() {
         let reach = due.iter().filter_map(|i| i.days_until).fold(window, i64::max);
         segs.push(format!("{} due within {reach}d", due.len()));
     }
-    if !sec.waiting.is_empty() {
-        let oldest = sec.waiting.iter().map(|i| i.age_days.unwrap_or(0)).max().unwrap_or(0);
-        segs.push(format!("{} waiting ({oldest}d)", sec.waiting.len()));
+    let waiting = sec(Section::Waiting);
+    if !waiting.is_empty() {
+        let oldest = waiting.iter().map(|i| i.age_days.unwrap_or(0)).max().unwrap_or(0);
+        segs.push(format!("{} waiting ({oldest}d)", waiting.len()));
     }
-    if !sec.blocked.is_empty() {
-        segs.push(format!("{} blocked", sec.blocked.len()));
+    if !sec(Section::Blocked).is_empty() {
+        segs.push(format!("{} blocked", sec(Section::Blocked).len()));
     }
-    if !sec.unscheduled.is_empty() {
-        segs.push(format!("{} unscheduled", sec.unscheduled.len()));
+    if !sec(Section::Unscheduled).is_empty() {
+        segs.push(format!("{} unscheduled", sec(Section::Unscheduled).len()));
     }
     (!segs.is_empty()).then(|| format!("+ {}", segs.join(" · ")))
 }
@@ -152,11 +153,7 @@ pub fn text(doc: &DayDoc, full: bool, window: i64) -> String {
         head.push_str(&format!(" · fetched {fetched}"));
     }
     let mut out = vec![head];
-    let limits: Vec<String> = doc
-        .limits
-        .iter()
-        .map(|g| format!("{} {}/{}{}", g.key.0.name(), g.count, g.max, if g.over { " ⚠" } else { "" }))
-        .collect();
+    let limits: Vec<String> = doc.limits.iter().map(|g| limit_segment(g.key.0, g.count, g.max, g.over)).collect();
     if !limits.is_empty() {
         out.push(limits.join(" · "));
     }
@@ -175,9 +172,8 @@ pub fn text(doc: &DayDoc, full: bool, window: i64) -> String {
         out.extend([String::new(), counts]);
     }
     if full {
-        let sections = doc.sections();
         for (key, title) in FULL_SECTIONS {
-            let items = sections.iter().find(|(k, _)| *k == key).map(|(_, items)| *items).unwrap_or_default();
+            let items = doc.sections.get(key);
             if !items.is_empty() {
                 out.extend([String::new(), format!("{title} ({})", items.len())]);
                 out.extend(items.iter().map(|i| format!("  {}", item_line(i, None))));

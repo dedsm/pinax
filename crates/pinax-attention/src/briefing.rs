@@ -24,6 +24,7 @@ use pinax_promises::task::TaskRead;
 use strum::{IntoStaticStr, VariantArray};
 
 use crate::item::{Flag, Item, NextMilestone, ThresholdSource};
+// The briefing is the face of what it holds: its limit groups and its pick are read through it.
 pub use crate::limits::{Group, GroupKey};
 pub use crate::pick::{Picked, Reason};
 
@@ -145,7 +146,31 @@ pub struct Summary {
     pub line: String,
 }
 
-/// The sections, in the order the day shows them.
+/// A section of the day, in the order the document lists them: the one list of the sections, whose names the
+/// document's keys are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
+#[strum(serialize_all = "snake_case")]
+pub enum Section {
+    Overdue,
+    Owed,
+    DueSoon,
+    Meetings,
+    Prepare,
+    InFlight,
+    Quiet,
+    Waiting,
+    Blocked,
+    Horizon,
+    Unscheduled,
+}
+
+impl Section {
+    pub fn name(self) -> &'static str {
+        self.into()
+    }
+}
+
+/// The sections' items.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sections {
     pub overdue: Vec<Item>,
@@ -162,21 +187,21 @@ pub struct Sections {
 }
 
 impl Sections {
-    /// Each section by its key, in order.
-    pub fn named(&self) -> [(&'static str, &[Item]); 11] {
-        [
-            ("overdue", &self.overdue),
-            ("owed", &self.owed),
-            ("due_soon", &self.due_soon),
-            ("meetings", &self.meetings),
-            ("prepare", &self.prepare),
-            ("in_flight", &self.in_flight),
-            ("quiet", &self.quiet),
-            ("waiting", &self.waiting),
-            ("blocked", &self.blocked),
-            ("horizon", &self.horizon),
-            ("unscheduled", &self.unscheduled),
-        ]
+    /// The items of `section`.
+    pub fn get(&self, section: Section) -> &[Item] {
+        match section {
+            Section::Overdue => &self.overdue,
+            Section::Owed => &self.owed,
+            Section::DueSoon => &self.due_soon,
+            Section::Meetings => &self.meetings,
+            Section::Prepare => &self.prepare,
+            Section::InFlight => &self.in_flight,
+            Section::Quiet => &self.quiet,
+            Section::Waiting => &self.waiting,
+            Section::Blocked => &self.blocked,
+            Section::Horizon => &self.horizon,
+            Section::Unscheduled => &self.unscheduled,
+        }
     }
 }
 
@@ -528,10 +553,9 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         unscheduled,
         ..Sections::default()
     };
-    let sensitive: BTreeSet<&str> = sections
-        .named()
+    let sensitive: BTreeSet<&str> = Section::VARIANTS
         .iter()
-        .flat_map(|(_, items)| items.iter())
+        .flat_map(|&section| sections.get(section))
         .filter(|i| i.sensitive)
         .map(|i| i.id.as_str())
         .collect();
@@ -601,12 +625,14 @@ fn balance(pass: &Pass<'_>, counted: &BTreeSet<&RelPath>, quiet_paths: &BTreeSet
     }
 }
 
-/// The segments of the limits with a maximum: `<group> <count>/<max>`, ` ⚠` when over.
-pub fn limit_segments(limits: &[Group]) -> Vec<String> {
-    limits
-        .iter()
-        .map(|g| format!("{} {}/{}{}", g.key.name(), g.items.len(), g.max, if g.over() { " ⚠" } else { "" }))
-        .collect()
+/// A limit's segment, as the summary line and the day's header show it: `<group> <count>/<max>`, ` ⚠` when over.
+pub fn limit_segment(key: GroupKey, count: usize, max: usize, over: bool) -> String {
+    format!("{} {count}/{max}{}", key.name(), if over { " ⚠" } else { "" })
+}
+
+/// The segments of the limits with a maximum.
+fn limit_segments(limits: &[Group]) -> Vec<String> {
+    limits.iter().map(|g| limit_segment(g.key, g.items.len(), g.max, g.over())).collect()
 }
 
 /// The summary line: the limits, the counts, and the first pick's next step unless it is sensitive.

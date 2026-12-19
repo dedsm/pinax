@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 
 use pinax_attention::briefing::{
-    Balance, Briefing, ClockKind, Group, GroupKey, Picked, Reason, Source, SourceState, Summary,
+    Balance, Briefing, ClockKind, Group, GroupKey, Picked, Reason, Section, Source, SourceState, Summary,
 };
 use pinax_attention::item::{Flag, Item, ItemType, ThresholdSource};
 use pinax_attention::token::{Class, Token};
@@ -304,19 +304,39 @@ pub struct PickJson {
     pub item: ItemJson,
 }
 
-#[derive(Clone, Debug, Serialize, JsonSchema)]
-pub struct SectionsJson {
-    pub overdue: Vec<ItemJson>,
-    pub owed: Vec<ItemJson>,
-    pub due_soon: Vec<ItemJson>,
-    pub meetings: Vec<ItemJson>,
-    pub prepare: Vec<ItemJson>,
-    pub in_flight: Vec<ItemJson>,
-    pub quiet: Vec<ItemJson>,
-    pub waiting: Vec<ItemJson>,
-    pub blocked: Vec<ItemJson>,
-    pub horizon: Vec<ItemJson>,
-    pub unscheduled: Vec<ItemJson>,
+/// The sections' items, every section a key in order, as the Attention context's `Section` names them.
+#[derive(Clone, Debug)]
+pub struct SectionsJson(Vec<(Section, Vec<ItemJson>)>);
+
+impl SectionsJson {
+    /// The items of `section`.
+    pub fn get(&self, section: Section) -> &[ItemJson] {
+        self.0.iter().find(|(s, _)| *s == section).map(|(_, items)| items.as_slice()).unwrap_or_default()
+    }
+}
+
+impl Serialize for SectionsJson {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (section, items) in &self.0 {
+            map.serialize_entry(section.name(), items)?;
+        }
+        map.end()
+    }
+}
+
+impl JsonSchema for SectionsJson {
+    fn schema_name() -> Cow<'static, str> {
+        Cow::Borrowed("Sections")
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let items = generator.subschema_for::<Vec<ItemJson>>();
+        let names: Vec<&'static str> = Section::VARIANTS.iter().map(|s| s.name()).collect();
+        let properties: serde_json::Map<String, serde_json::Value> =
+            names.iter().map(|n| ((*n).to_owned(), items.clone().to_value())).collect();
+        json_schema!({"type": "object", "properties": properties, "required": names})
+    }
 }
 
 /// A token as the contracts publish it: no Workload line.
@@ -367,7 +387,6 @@ impl DayDoc {
     /// The document of `briefing`, made at `made`, of the store `store` whose configuration is `config`.
     pub fn new(made: Made, store: Option<DayStore>, config: DayConfig, briefing: &Briefing) -> DayDoc {
         let items = |items: &[Item]| items.iter().map(ItemJson::of).collect::<Vec<_>>();
-        let s = &briefing.sections;
         let src = &briefing.sources;
         DayDoc {
             schema: SchemaName::default(),
@@ -403,39 +422,11 @@ impl DayDoc {
                     item: ItemJson::of(item),
                 })
                 .collect(),
-            sections: SectionsJson {
-                overdue: items(&s.overdue),
-                owed: items(&s.owed),
-                due_soon: items(&s.due_soon),
-                meetings: items(&s.meetings),
-                prepare: items(&s.prepare),
-                in_flight: items(&s.in_flight),
-                quiet: items(&s.quiet),
-                waiting: items(&s.waiting),
-                blocked: items(&s.blocked),
-                horizon: items(&s.horizon),
-                unscheduled: items(&s.unscheduled),
-            },
+            sections: SectionsJson(
+                Section::VARIANTS.iter().map(|&section| (section, items(briefing.sections.get(section)))).collect(),
+            ),
             tokens: briefing.tokens.iter().map(TokenJson::of).collect(),
         }
-    }
-
-    /// The sections by their key, in order.
-    pub fn sections(&self) -> [(&'static str, &[ItemJson]); 11] {
-        let s = &self.sections;
-        [
-            ("overdue", &s.overdue),
-            ("owed", &s.owed),
-            ("due_soon", &s.due_soon),
-            ("meetings", &s.meetings),
-            ("prepare", &s.prepare),
-            ("in_flight", &s.in_flight),
-            ("quiet", &s.quiet),
-            ("waiting", &s.waiting),
-            ("blocked", &s.blocked),
-            ("horizon", &s.horizon),
-            ("unscheduled", &s.unscheduled),
-        ]
     }
 
     /// The sources by their name, in order: state and detail.
