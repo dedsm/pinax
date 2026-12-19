@@ -3,6 +3,13 @@
 //! store's path, with every other variable of the caller's environment removed. Nothing a test runs can reach the
 //! person's home, keys, agents or store.
 //!
+//! The sandbox is reached through a symbolic link (`Sandbox::root`), as macOS reaches every temporary directory
+//! through `/var` → `/private/var`: the store, `HOME` and `GNUPGHOME` are given under the link, and the directory it
+//! names (`Sandbox::real`) everywhere else (`TMPDIR`, the git configuration, dstask's repository). Code that resolves
+//! links (git, `std::fs::canonicalize`, the real-store guard's `store_key`) then names another path on Linux too, so
+//! a test shows on every platform what only macOS's CI showed before (ST18's red run, fixed in 23417d6). The link and
+//! the directory are both inside the temporary directory, so a path resolved through the link stays in the sandbox.
+//!
 //! The clock is fixed: every run sees `PINAX_NOW` (an RFC 3339 instant, `DEFAULT_NOW` unless the test sets another
 //! with `Sandbox::at`), so no test races real time.
 //!
@@ -42,7 +49,12 @@ pub const DEFAULT_NOW: &str = "2026-01-15T09:00:00Z";
 
 /// One test's world.
 pub struct Sandbox {
-    dir: tempfile::TempDir,
+    /// The temporary directory, which holds the link and the directory it names; removed with the sandbox.
+    _dir: tempfile::TempDir,
+    /// The link every run names the sandbox by (`root`).
+    link: PathBuf,
+    /// The directory the link names (`real`).
+    real: PathBuf,
     now: String,
     /// Changes to the environment every run sees, in the order the test made them: a value set, or `None` for a
     /// variable removed.
@@ -145,21 +157,24 @@ impl Default for Sandbox {
 impl Sandbox {
     pub fn new() -> Sandbox {
         let dir = tempfile::Builder::new().prefix("pinax-spec-").tempdir().expect("a temporary directory");
+        // Short names: gpg's sockets live in GNUPGHOME, under the link, and a socket's path has a length limit (about
+        // 107 bytes on Linux, 104 on macOS, whose temporary directory is long already).
+        let (real, link) = (dir.path().join("real"), dir.path().join("l"));
         for d in ["home", "gnupg", "dstask"] {
-            fs::create_dir_all(dir.path().join(d)).expect("a sandbox directory");
+            fs::create_dir_all(real.join(d)).expect("a sandbox directory");
         }
-        #[cfg(unix)]
+        std::os::unix::fs::symlink(&real, &link).expect("a sandbox directory");
         {
             use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(dir.path().join("gnupg"), fs::Permissions::from_mode(0o700)).expect("gnupg mode");
+            fs::set_permissions(real.join("gnupg"), fs::Permissions::from_mode(0o700)).expect("gnupg mode");
         }
         fs::write(
-            dir.path().join("gitconfig"),
+            real.join("gitconfig"),
             "[user]\n\tname = Pinax Test\n\temail = test@pinax.invalid\n[init]\n\tdefaultBranch = main\n\
              [commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[advice]\n\tdetachedHead = false\n",
         )
         .expect("a git configuration");
-        Sandbox { dir, now: DEFAULT_NOW.into(), extra: Vec::new() }
+        Sandbox { _dir: dir, link, real, now: DEFAULT_NOW.into(), extra: Vec::new() }
     }
 
     /// The same sandbox, with the clock at `now` (RFC 3339) for every later run.
@@ -174,8 +189,15 @@ impl Sandbox {
         self
     }
 
+    /// The sandbox as every run names it: the link (see the module's doc). The store, the home and every path a test
+    /// builds from it are under the link.
     pub fn root(&self) -> &Path {
-        self.dir.path()
+        &self.link
+    }
+
+    /// The directory the link names: what a path under `root` resolves to.
+    pub fn real(&self) -> &Path {
+        &self.real
     }
 
     pub fn home(&self) -> PathBuf {
@@ -188,17 +210,18 @@ impl Sandbox {
         if let Some(path) = std::env::var_os("PATH") {
             c.env("PATH", path);
         }
-        let root = self.root();
+        // The store, the home and the GnuPG home under the link; the rest by the directory it names.
+        let (root, real) = (self.root(), self.real());
         c.env("HOME", root.join("home"))
             .env("GNUPGHOME", root.join("gnupg"))
-            .env("GIT_CONFIG_GLOBAL", root.join("gitconfig"))
+            .env("GIT_CONFIG_GLOBAL", real.join("gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("DSTASK_GIT_REPO", root.join("dstask"))
+            .env("DSTASK_GIT_REPO", real.join("dstask"))
             .env("PINAX_DIR", root.join("store"))
             .env("PINAX_NOW", &self.now)
             .env("TZ", "UTC")
             .env("LANG", "C.UTF-8")
-            .env("TMPDIR", root);
+            .env("TMPDIR", real);
         for (k, v) in &self.extra {
             match v {
                 Some(v) => c.env(k, v),
@@ -273,7 +296,7 @@ impl Sandbox {
                 c.env(key, v);
             }
         }
-        c.env("CARGO_TARGET_DIR", self.root().join("target")).env("CARGO_NET_OFFLINE", "true");
+        c.env("CARGO_TARGET_DIR", self.real().join("target")).env("CARGO_NET_OFFLINE", "true");
         let out = c.args(args).output().unwrap_or_else(|e| panic!("{} runs: {e}", program.display()));
         Run::from(out)
     }

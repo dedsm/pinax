@@ -199,3 +199,81 @@ test("--shard <i>/<n> runs the i-th of n shares of the loop's test files, every 
     assert.equal(refused.status, 2, `--shard ${JSON.stringify(wrong)}: ${refused.all}`)
   }
 })
+
+// A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest run` runs the planted tests ($D/tests, a name a
+// line) as nextest's `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1),
+// each test it runs appended to $D/ran; every other command does nothing.
+const FAKE_CARGO = `#!/usr/bin/env bash
+echo "$*" >> "$D/cargo-calls"
+[[ $1 == nextest ]] || exit 0
+i=1 n=1 args=("$@")
+for ((a = 0; a < \${#args[@]}; a++)); do
+  part=
+  [[ \${args[a]} == --partition ]] && part=\${args[a + 1]}
+  [[ \${args[a]} == --partition=* ]] && part=\${args[a]#--partition=}
+  if [[ -n $part ]]; then
+    [[ $part =~ ^count:([0-9]+)/([0-9]+)$ ]] || exit 3
+    i=\${BASH_REMATCH[1]} n=\${BASH_REMATCH[2]}
+  fi
+done
+k=0
+while read -r t; do
+  if ((k % n == i - 1)); then echo "$t" >> "$D/ran"; fi
+  k=$((k + 1))
+done < "$D/tests"
+`
+// The checkout's scripts/dev and its conformance runner in a planted tree, with a planted conformance check and a
+// stand-in cargo, run as CI runs it (no sandbox; the dev shell's tools taken as there).
+const devTree = (name, tests) => {
+  const dir = tree(name, { one: { body: 'echo one >> "$D/checks"' } }, {
+    'scripts/dev': fs.readFileSync(path.join(CHECKOUT, 'scripts/dev'), 'utf8'),
+    'scripts/conformance': fs.readFileSync(RUNNER, 'utf8'),
+    'bin/cargo': FAKE_CARGO,
+    'target/debug/pinax-schemas': '#!/usr/bin/env bash\necho {}\n',
+  })
+  fs.writeFileSync(path.join(dir, 'tests'), tests.map((t) => `${t}\n`).join(''))
+  return dir
+}
+const lines = (dir, file) => (fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), 'utf8').split('\n').filter(Boolean) : [])
+const dev = (dir, args) => {
+  for (const f of ['ran', 'cargo-calls', 'checks']) fs.rmSync(path.join(dir, f), { force: true })
+  return run(dir, ['scripts/dev', 'check', ...args], { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
+}
+
+test("scripts/dev check --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests, every test in exactly one share", () => {
+  const tests = ['a::one', 'a::two', 'b::three', 'b::four', 'c::five']
+  const dir = devTree('tests-share', tests)
+  const ran = []
+  const calls = {}
+  for (const share of ['1/2', '2/2']) {
+    const done = dev(dir, ['--tests-share', share])
+    assert.equal(done.status, 0, done.all)
+    const these = lines(dir, 'ran')
+    assert.ok(these.length > 0 && these.length < tests.length, `share ${share} runs some of the tests, not all: ${these}`)
+    ran.push(...these)
+    calls[share] = { cargo: lines(dir, 'cargo-calls').join('\n'), checks: lines(dir, 'checks') }
+  }
+  assert.deepEqual([...ran].sort(), [...tests].sort(), 'the shares together run every test once')
+  // The build and its share of the tests in each; formatting, clippy and the conformance checks in the first share, the
+  // doctests in the last, so no share pays for them twice.
+  for (const share of ['1/2', '2/2']) assert.match(calls[share].cargo, /^build /m, `share ${share} builds`)
+  assert.match(calls['1/2'].cargo, /^fmt --all --check$/m)
+  assert.match(calls['1/2'].cargo, /^clippy /m)
+  assert.deepEqual(calls['1/2'].checks, ['one'])
+  assert.doesNotMatch(calls['1/2'].cargo, /--doc/)
+  assert.match(calls['2/2'].cargo, /^test .*--doc/m)
+  assert.doesNotMatch(calls['2/2'].cargo, /^fmt |^clippy /m)
+  assert.deepEqual(calls['2/2'].checks, [])
+
+  // With no share, every test and every phase.
+  const whole = dev(dir, [])
+  assert.equal(whole.status, 0, whole.all)
+  assert.deepEqual(lines(dir, 'ran').sort(), [...tests].sort())
+  assert.match(lines(dir, 'cargo-calls').join('\n'), /^clippy [\s\S]*^test .*--doc/m)
+  assert.deepEqual(lines(dir, 'checks'), ['one'])
+
+  for (const wrong of ['3/2', '0/2', 'x', '1/0']) {
+    const refused = dev(dir, ['--tests-share', wrong])
+    assert.equal(refused.status, 2, `--tests-share ${JSON.stringify(wrong)}: ${refused.all}`)
+  }
+})
