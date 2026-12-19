@@ -17,10 +17,7 @@ use crate::page::{Page, PageRef, Value, stem};
 use crate::schema::{Bucket, Kind, ShapeTag, Status};
 use crate::shapes::INBOX_DIR;
 use crate::slug::{date_prefix, title_case};
-use crate::validate::{self, validate_page};
-
-/// The directory of what was exchanged: immutable.
-const RAW_DIR: &str = "raw/";
+use crate::validate::{self, RAW_DIR, validate_page};
 
 /// The bucket an adopted note goes to: an event page is a resource.
 pub const BUCKET: Bucket = Bucket::Resources;
@@ -30,7 +27,7 @@ static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^#\s+(.+?)\s
 
 /// Whether `path` is under raw/.
 pub fn is_raw(path: &RelPath) -> bool {
-    path.as_str().starts_with(RAW_DIR)
+    path.as_str().strip_prefix(RAW_DIR).is_some_and(|rest| rest.starts_with('/'))
 }
 
 /// Whether the file of raw/ at `path` may leave it, `event` being whether it is asked to as an event page: only then,

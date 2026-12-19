@@ -45,7 +45,7 @@ const LIVE_STATUSES: [Status; 2] = [Status::Active, Status::Blocked];
 const SUMMARY_MAX: usize = 200;
 
 /// The directory of captured inputs a digest compiles.
-const RAW_DIR: &str = "raw";
+pub(crate) const RAW_DIR: &str = "raw";
 
 /// Hosts where anything is an issue view (brain's `TRACKER_HOSTS`).
 const TRACKER_HOSTS: [&str; 6] =
@@ -114,7 +114,7 @@ pub(crate) fn raw_file(source: &str, listed: &[RelPath]) -> Option<RelPath> {
     if target.is_empty() {
         return None;
     }
-    let under_raw = |p: &&RelPath| p.as_str().strip_prefix(RAW_DIR).is_some_and(|rest| rest.starts_with('/'));
+    let under_raw = |p: &&RelPath| crate::event::is_raw(p);
     if target.contains('/') {
         let candidate = RelPath::new(&format!("{target}.md")).ok()?;
         return (under_raw(&&candidate) && listed.contains(&candidate)).then_some(candidate);
