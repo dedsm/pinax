@@ -15,6 +15,8 @@ permissions:
 # shell and builds the package in a job of its own. macOS runs the check with the tools the flake pins installed
 # without Nix (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this
 # job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
+# Compiled dependencies are cached by Swatinem/rust-cache: keyed by the toolchain, Cargo.lock and the manifests, saved
+# whenever that key is new, holding no workspace crate (they are rebuilt from the checkout every run anyway).
 jobs:
   linux:
     name: check (linux, nix)
@@ -25,14 +27,9 @@ jobs:
         with:
           extra_nix_config: |
             accept-flake-config = false
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-linux-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-linux-
+      - name: the dev shell's cargo and rustc on PATH, for the cache's key
+        run: nix develop -c which cargo rustc | xargs -n 1 dirname >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
       - name: scripts/dev check, its loop tests in the loop job
         run: nix develop -c scripts/dev check --without loop
 
@@ -96,14 +93,7 @@ jobs:
         run: |
           command -v gpg >/dev/null || brew install gnupg
           [[ $(bash -c 'echo "${BASH_VERSINFO[0]}"') -ge 5 ]] || brew install bash
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-macos-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-macos-${{ env.RUST }}-
+      - uses: Swatinem/rust-cache@v2
       - name: scripts/dev check, its loop tests in the loop jobs
         run: scripts/dev check --without loop
 
