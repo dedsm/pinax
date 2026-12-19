@@ -205,8 +205,9 @@ fn an_added_line_is_an_error_where_an_old_one_is_a_warning() {
     );
 
     s.stage("pinax.toml", "[schema]\nextra_fields = [\"mood\"]\n");
+    s.write("pinax.toml", "");
     let run = gate(&s).code(1);
-    assert!(!run.stderr.contains("unknown key 'mood'"), "{}", run.stderr);
+    assert!(!run.stderr.contains("unknown key 'mood'"), "the index's extra fields: {}", run.stderr);
     assert!(run.stderr.contains("parent cycle"), "{}", run.stderr);
 }
 
@@ -262,7 +263,25 @@ fn horizon_nesting_is_judged_over_the_index_whatever_is_staged() {
     s.stage("projects/p1.md", &project("P1", ""));
     let run = gate(&s).code(1);
     assert_eq!(holding(&run.errors(), "goals/g2.md: horizon nesting"), 1, "{:?}", run.said());
-    s.stage("goals/g1.md", &fm("G1", "goal", "active", &[], "due: 2026-12-31\nhorizon: half\n"));
+    s.write("goals/g1.md", &fm("G1", "goal", "active", &[], "due: 2026-12-31\nhorizon: half\n"));
+    let run = gate(&s).code(1);
+    assert_eq!(holding(&run.errors(), "goals/g2.md: horizon nesting"), 1, "a repair in the working tree alone");
+    s.git(&["add", "goals/g1.md"]).ok();
+    s.write("goals/g1.md", &fm("G1", "goal", "active", &[], "due: 2026-12-31\n"));
+    gate(&s).ok();
+}
+
+#[test]
+fn parent_cycles_are_judged_over_the_index() {
+    let s = store();
+    s.stage("areas/c1.md", &fm("T", "area", "active", &[], "parent: \"[[c2]]\"\n"));
+    s.stage("areas/c2.md", &fm("T", "area", "active", &[], "parent: \"[[c1]]\"\n"));
+    s.write("areas/c2.md", &fm("T", "area", "active", &[], ""));
+    let run = gate(&s).code(1);
+    assert_eq!(holding(&run.errors(), "parent cycle"), 1, "{:?}", run.said());
+    s.pinax(&["check"]).ok();
+    s.git(&["add", "areas/c2.md"]).ok();
+    s.write("areas/c2.md", &fm("T", "area", "active", &[], "parent: \"[[c1]]\"\n"));
     gate(&s).ok();
 }
 
@@ -352,6 +371,20 @@ fn the_gate_judges_the_staged_stamp() {
 }
 
 #[test]
+fn a_newer_stamp_in_the_index_or_the_working_tree_alone_is_refused() {
+    let s = store();
+    s.stage(STAMP.0, "99\n");
+    s.write(STAMP.0, "23\n");
+    let run = gate(&s).code(1);
+    assert_eq!(run.errors(), [NEWER], "the index's stamp");
+    s.stage(STAMP.0, "23\n");
+    s.write(STAMP.0, "99\n");
+    let run = gate(&s).code(1);
+    assert_eq!(run.errors(), [NEWER], "the working stamp");
+    assert_eq!(run.said()[1], "pinax check: 1 error(s)", "the note is the index's stamp's: none");
+}
+
+#[test]
 fn a_committed_newer_stamp_cannot_be_hidden() {
     let s = store();
     s.stage(STAMP.0, "99\n");
@@ -431,4 +464,74 @@ fn the_hook_judges_the_index_git_commits() {
     }
     s.write(PAGE, &project("P", "\nmore\n"));
     s.git(&["commit", "-q", "-a", "-m", "projects: 1 file"]).ok();
+}
+
+#[test]
+fn a_staged_page_that_does_not_decrypt_is_an_error_never_skipped() {
+    let s = store();
+    s.stage("projects/q.md", &project("Q", ""));
+    let fail = s.root().join("fail-smudge");
+    fs::write(&fail, "#!/bin/sh\nexit 1\n").expect("a script");
+    fs::set_permissions(&fail, fs::Permissions::from_mode(0o755)).expect("its mode");
+    s.git(&["config", "filter.git-crypt.smudge", &format!("{} smudge", fail.display())]).ok();
+    let run = gate(&s).code(1);
+    let errors = run.errors();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].starts_with("cannot read the staged tree: "), "{errors:?}");
+    assert!(errors[0].contains("projects/q.md"), "{errors:?}");
+}
+
+#[test]
+fn every_chunk_of_the_staged_diff_is_read() {
+    let s = store();
+    let name = |n: usize| format!("projects/c{n:03}.md");
+    for n in 0..201 {
+        s.write(&name(n), &project("C", ""));
+    }
+    s.commit_all("projects: 201 files");
+    for n in 0..201 {
+        s.write(&name(n), &project("C", "\nmore\n"));
+    }
+    let last = name(200);
+    s.write(&last, &fm("C", "project", "active", &[], "mood: fine\n"));
+    s.git(&["add", "projects"]).ok();
+    let run = gate(&s).code(1);
+    assert_eq!(
+        run.errors(),
+        [format!("{last}: unknown key 'mood' — declare it under [schema] extra_fields in pinax.toml, or remove it")]
+    );
+}
+
+#[test]
+fn another_repository_s_index_is_not_the_store_s() {
+    let s = store();
+    let other = s.root().join("other");
+    s.git_init_at(&other);
+    fs::write(other.join("a.txt"), "a\n").expect("a file");
+    s.git_in(&other, &["add", "a.txt"]).ok();
+    s.stage("projects/q.md", &project("Q", "\nsee [[nope]]\n"));
+    let s = s
+        .with_env("GIT_DIR", &other.join(".git").display().to_string())
+        .with_env("GIT_INDEX_FILE", &other.join(".git/index").display().to_string());
+    let run = s.pinax_in(&other, &["check", "--staged"]).code(1);
+    assert_eq!(run.errors(), ["projects/q.md: broken link [[nope]] — no such page"]);
+}
+
+#[test]
+fn the_index_and_head_are_listed_once_a_run() {
+    let s = store();
+    s.stage("projects/q.md", &project("Q", ""));
+    s.stage("projects/r.md", &project("R", "\nsee [[q]]\n"));
+    let log = s.root().join("git.log");
+    let wrapper = s.root().join("git-wrapper");
+    fs::write(&wrapper, format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec git \"$@\"\n", log.display()))
+        .expect("a wrapper");
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).expect("its mode");
+    let s = s.with_env("PINAX_GIT", &wrapper.display().to_string());
+    gate(&s).ok();
+    let calls = fs::read_to_string(&log).expect("git ran");
+    let store = store_arg(&s);
+    let listing = |verb: &str| calls.lines().filter(|l| *l == format!("--literal-pathspecs -C {store} {verb}")).count();
+    assert_eq!(listing("ls-files -s -z"), 1, "{calls}");
+    assert_eq!(listing("ls-tree -r -z HEAD"), 1, "{calls}");
 }
