@@ -445,6 +445,20 @@ impl Sandbox {
         copy_tree(&from, &self.store());
     }
 
+    /// `sh -c <script>` from the sandbox's root, with the sandbox's environment, the `pinax` under test first on PATH
+    /// and `env` set beside it: a procedure the shipped manual gives, run exactly as written.
+    pub fn shell(&self, script: &str, env: &[(&str, &str)]) -> Run {
+        let mut c = self.command(Path::new("sh"), self.root());
+        let dir = bin().parent().map(Path::to_path_buf).unwrap_or_default();
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let path = std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&path))).expect("PATH joins");
+        c.env("PATH", path);
+        for (k, v) in env {
+            c.env(k, v);
+        }
+        Run::from(c.args(["-c", script]).output().expect("sh runs"))
+    }
+
     /// `program <args>` from `cwd`, with the sandbox's environment and what the Rust toolchain needs besides: cargo's
     /// home (where the crates were fetched; `~/.cargo` of the caller unless CARGO_HOME names another) and rustup's,
     /// a target directory of the sandbox's own (beside the store, never inside it), and no network.
