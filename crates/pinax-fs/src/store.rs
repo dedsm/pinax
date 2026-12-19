@@ -84,6 +84,27 @@ impl StoreWriter for DiskStore {
         std::fs::write(full, bytes).map_err(why)
     }
 
+    fn replace(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+        let full = self.root.join(path.as_str());
+        let why = |e: std::io::Error| WriteError(e.to_string());
+        // The file must be one of the store's own, a regular file in a directory of the store's: no link, of a
+        // directory on the way or of the file itself, carries the write out of it (D-006).
+        let meta = std::fs::symlink_metadata(&full).map_err(why)?;
+        let dir = full.parent().ok_or_else(|| WriteError("no directory".to_owned()))?;
+        if !meta.is_file() || !store_key(dir).starts_with(store_key(&self.root)) {
+            return Err(WriteError("a link leads it out of the store".to_owned()));
+        }
+        let mut file = tempfile::Builder::new().prefix(".pinax-unlock-").tempfile_in(dir).map_err(why)?;
+        file.write_all(bytes).map_err(why)?;
+        file.as_file()
+            .set_permissions(std::fs::Permissions::from_mode(meta.permissions().mode() & 0o7777))
+            .map_err(why)?;
+        file.persist(&full).map_err(|e| why(e.error))?;
+        Ok(())
+    }
+
     fn remove(&self, path: &RelPath) -> Result<(), WriteError> {
         let full = self.root.join(path.as_str());
         // The file's own directory must be the store's: a linked directory never carries a removal out of it.
@@ -147,6 +168,29 @@ mod tests {
         std::os::unix::fs::symlink(dir.path().join("projects/p.md"), dir.path().join("in.md")).expect("a link");
         assert_eq!(store.write(&path("in.md"), b"three"), Ok(()), "a link inside the store is written through");
         assert_eq!(store.read_text(&path("projects/p.md")), Ok("three".to_owned()));
+    }
+
+    #[test]
+    fn a_file_is_replaced_whole_its_mode_kept_and_never_through_a_link_out() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let store = DiskStore::new(dir.path());
+        assert_eq!(store.write(&path("projects/run.sh"), b"ciphertext"), Ok(()));
+        let file = dir.path().join("projects/run.sh");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).expect("its mode");
+        assert_eq!(store.replace(&path("projects/run.sh"), b"plaintext"), Ok(()));
+        assert_eq!(store.read_text(&path("projects/run.sh")), Ok("plaintext".to_owned()));
+        assert_eq!(std::fs::metadata(&file).expect("it").permissions().mode() & 0o7777, 0o755);
+        assert_eq!(std::fs::read_dir(dir.path().join("projects")).expect("listed").count(), 1, "nothing beside it");
+        assert!(store.replace(&path("projects/none.md"), b"x").is_err(), "only a file that is there");
+        let outside = tempfile::tempdir().expect("a temporary directory");
+        std::fs::write(outside.path().join("p.md"), "ciphertext").expect("a file");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("ext")).expect("a link");
+        std::os::unix::fs::symlink(outside.path().join("p.md"), dir.path().join("l.md")).expect("a link");
+        let out = Err(WriteError("a link leads it out of the store".to_owned()));
+        assert_eq!(store.replace(&path("ext/p.md"), b"plaintext"), out, "through a linked directory");
+        assert_eq!(store.replace(&path("l.md"), b"plaintext"), out, "a link itself");
+        assert_eq!(std::fs::read(outside.path().join("p.md")).expect("read"), b"ciphertext");
     }
 
     #[test]

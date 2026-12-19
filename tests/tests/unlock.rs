@@ -92,6 +92,27 @@ fn a_locked_clone_unlocks_with_a_key_file() {
 }
 
 #[test]
+fn a_callers_repository_never_moves_the_unlock() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    // The key installed, the files still ciphertext: the unlock decrypts them with the key git-crypt finds itself.
+    let installed = s.installed_key(&s.store());
+    std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
+    std::fs::copy(&key, &installed).expect("setting up the test: the key installed");
+    let elsewhere = s.root().join("elsewhere");
+    s.git_init_at(&elsewhere);
+    let git_dir = elsewhere.join(".git");
+    let (git_dir, work_tree) = (git_dir.to_str().expect("UTF-8"), elsewhere.to_str().expect("UTF-8"));
+    let run = s.pinax_env(
+        &[("GIT_DIR", git_dir), ("GIT_WORK_TREE", work_tree), ("GIT_INDEX_FILE", "/nonexistent/index")],
+        &["encrypt", "--unlock"],
+    );
+    assert_eq!(run.ok().stdout, UNLOCKED);
+    assert_eq!(state(&s, &s.store()), "unlocked");
+    assert_eq!(s.read(Q), q_page());
+}
+
+#[test]
 fn an_unlock_installs_the_hooks() {
     let s = Sandbox::new();
     s.locked_clone();

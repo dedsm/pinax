@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{CRYPT_HEADER, Revisions, StoreFiles, is_ciphertext};
+use pinax_kernel::store::{CRYPT_HEADER, Revisions, StoreFiles, StoreWriter, is_ciphertext};
 
 use crate::fixed::is_plaintext_path;
 use crate::keys::{RECIPIENTS, has_recipients, is_key, key_path, sample};
@@ -64,6 +64,8 @@ pub struct Unlock<'a> {
     pub repo: &'a dyn RepoProbe,
     pub revisions: &'a dyn Revisions,
     pub files: &'a dyn StoreFiles,
+    /// The working files' writer, which replaces each decrypted file (D-006: never through a link out of the store).
+    pub writer: &'a dyn StoreWriter,
     pub gitcrypt: &'a dyn GitCrypt,
 }
 
@@ -305,7 +307,7 @@ impl Unlock<'_> {
                     break;
                 }
             };
-            if let Err(why) = self.gitcrypt.replace_file(&self.store.join(path.as_str()), &plain) {
+            if let Err(why) = self.writer.replace(path, &plain) {
                 stopped = Err(self.undecryptable(path, &format!("not written: {why}")));
                 break;
             }

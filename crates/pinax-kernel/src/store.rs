@@ -78,6 +78,13 @@ pub trait StoreWriter {
 
     /// Removes the file at `path` (a link itself, never what it leads to); the directories above it stay.
     fn remove(&self, path: &RelPath) -> Result<(), WriteError>;
+
+    /// Replaces the existing file at `path` with `bytes` in one step, its mode kept: a new file beside it, renamed
+    /// over it, so a reader sees the old bytes or the new, never part of them (an unlock's decrypted file). An
+    /// implementation that cannot do better writes it (`write`).
+    fn replace(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
+        self.write(path, bytes)
+    }
 }
 
 /// Whether `bytes` are git-crypt's ciphertext: they start with its header.

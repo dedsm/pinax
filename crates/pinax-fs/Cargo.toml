@@ -10,8 +10,6 @@ repository.workspace = true
 path-clean.workspace = true
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
-
-[dev-dependencies]
 tempfile.workspace = true
 
 [lints]

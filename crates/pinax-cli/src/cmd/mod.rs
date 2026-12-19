@@ -154,6 +154,7 @@ impl Context<'_> {
             repo: self.repo,
             revisions: self.revisions,
             files: self.files,
+            writer: self.writer,
             gitcrypt: self.gitcrypt,
         }
     }

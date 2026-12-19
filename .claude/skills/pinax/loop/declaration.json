@@ -262,7 +262,9 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-encryption/src/state.rs"
+            "crates/pinax-encryption/src/state.rs",
+            "crates/pinax-encryption/src/unlock.rs",
+            "crates/pinax-encryption/src/auto_unlock.rs"
           ]
         },
         {
@@ -658,6 +660,14 @@
         {
           "part": "files",
           "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-gitcrypt/src/cli.rs",
+            "crates/pinax-gitcrypt/src/lock.rs"
+          ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-gitcrypt/src/cli.rs"
           ]

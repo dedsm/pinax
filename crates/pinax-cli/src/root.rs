@@ -257,12 +257,19 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let git = git_tool(env);
     let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
     let fixed = matches!(clock_kind, ClockKind::Fixed);
-    let gitcrypt =
-        GitCryptCli::new(gitcrypt_tool(env), git.clone(), store.path.clone(), env.path_var.clone(), env.cwd.clone());
+
     let repo = Repo::new(git, store.path.clone())
         .with_hook_index(hook_index)
         .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()))
         .with_remote_env(remote_env(env));
+    let gitcrypt = GitCryptCli::new(
+        gitcrypt_tool(env),
+        git_tool(env),
+        store.path.clone(),
+        env.path_var.clone(),
+        env.cwd.clone(),
+        Box::new(|| repo.local_vars()),
+    );
     let dstask = Dstask::new(
         Tool::find("dstask", DSTASK_VAR, env.dstask_var.as_deref(), BAKED_DSTASK),
         env.dstask_repo.clone().or_else(|| env.home.as_ref().map(|home| home.join(DSTASK_REPO))),

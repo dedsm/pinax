@@ -183,7 +183,8 @@ owns = [
 ]
 published = [
   { part = "files", paths = ["crates/pinax-encryption/src/fixed.rs"] },
-  { part = "output", paths = ["crates/pinax-encryption/src/state.rs"] },
+  { part = "output", paths = ["crates/pinax-encryption/src/state.rs", "crates/pinax-encryption/src/unlock.rs",
+                              "crates/pinax-encryption/src/auto_unlock.rs"] },
   { part = "refusal-codes", paths = ["crates/pinax-encryption/src/refusal.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["relpath", "store", "refusal"] }]
@@ -519,9 +520,13 @@ crate = "crates/pinax-gitcrypt"
 paths = ["crates/pinax-gitcrypt/**"]
 surface = ["cli"]
 implements = ["encryption::GitCrypt"]
-published = [{ part = "files", paths = ["crates/pinax-gitcrypt/src/cli.rs"] }]
+published = [
+  { part = "files", paths = ["crates/pinax-gitcrypt/src/cli.rs", "crates/pinax-gitcrypt/src/lock.rs"] },
+  { part = "output", paths = ["crates/pinax-gitcrypt/src/cli.rs"] },
+]
 reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
-uses = ["git-crypt (patched for files under 22 bytes)", "processes", "flock (.git/pinax/unlock.lock)"]
+uses = ["git-crypt (patched for files under 22 bytes)", "processes", "flock (.git/pinax/unlock.lock)",
+        "file system (the key file --key-file names, and the key an unlock stages and installs as git-crypt/keys/default in a git directory, D-017)"]
 
 [[context]]
 id = "gpg"

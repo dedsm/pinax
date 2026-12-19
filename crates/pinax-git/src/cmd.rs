@@ -126,7 +126,7 @@ impl Git {
 
     /// The variables git reads to find a repository, which an invocation aimed at the store must not inherit.
     /// None when git does not run: then nothing it would have read matters.
-    fn local_vars(&self) -> &[OsString] {
+    pub(crate) fn local_vars(&self) -> &[OsString] {
         self.local_vars.get_or_init(|| {
             let out = Command::new(self.tool.program()).args(["rev-parse", "--local-env-vars"]).run().ok();
             out.map(|bytes| parse_lines(&bytes)).unwrap_or_default()

@@ -117,9 +117,6 @@ pub trait GitCrypt {
     /// before it is installed; removed when the staged key is dropped uninstalled.
     fn stage_key(&self, dir: &Path, data: &[u8]) -> Result<Box<dyn StagedKey>, String>;
 
-    /// The working file at `path` replaced by `bytes` (a new file beside it, its mode kept, renamed over it).
-    fn replace_file(&self, path: &Path, bytes: &[u8]) -> Result<(), String>;
-
     /// The unlock lock in `dir` (`pinax/unlock.lock`, made when missing), held alone: taken at once, or after
     /// `on_wait` is called and another holder lets go within `wait`. `Busy` when it did not. With no lock file to be
     /// had, held without one.
@@ -313,10 +310,6 @@ mod memory {
         }
 
         fn stage_key(&self, _dir: &Path, _data: &[u8]) -> Result<Box<dyn StagedKey>, String> {
-            Err("no file system".to_owned())
-        }
-
-        fn replace_file(&self, _path: &Path, _bytes: &[u8]) -> Result<(), String> {
             Err("no file system".to_owned())
         }
 

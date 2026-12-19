@@ -1,12 +1,12 @@
 //! git-crypt, run on one store: found as its tool says (PINAX_GITCRYPT > the path the build baked in > PATH) and
 //! named by its absolute path; run in the store with its own directory and git's first on PATH (git-crypt runs
-//! `git`); and the files an unlock writes beside it: a key staged in, then renamed over, `git-crypt/keys/default` in
-//! a git directory (its owner's alone), a working file replaced by its plaintext (a new file beside it, its mode
-//! kept, renamed over it), and the unlock lock (`pinax/unlock.lock` in a git directory).
+//! `git`), without the variables that would point git at another repository; and the files an unlock reads and
+//! writes beside it (D-017): the key file `--key-file` names, a key staged in, then renamed over,
+//! `git-crypt/keys/default` in a git directory (its owner's alone), and the unlock lock (`pinax/unlock.lock` in a git
+//! directory). The store's working files are the fs adapter's to write (D-006).
 
 use std::ffi::OsString;
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -17,8 +17,7 @@ use pinax_exec::tool::Tool;
 use crate::lock;
 
 /// git-crypt as an unlock runs it on the store at `store`.
-#[derive(Clone, Debug)]
-pub struct GitCryptCli {
+pub struct GitCryptCli<'a> {
     tool: Tool,
     git: Tool,
     store: PathBuf,
@@ -26,19 +25,27 @@ pub struct GitCryptCli {
     path: Option<OsString>,
     /// The working directory, against which a tool named by a relative path is read.
     cwd: PathBuf,
+    /// The variables git reads to find a repository (git's own list, from the git adapter): git-crypt runs git, which
+    /// must find the store's repository, never a caller's.
+    local_vars: Box<dyn Fn() -> Vec<OsString> + 'a>,
 }
-
-/// The prefix of the files an unlock makes beside the one it replaces.
-const STAGED: &str = ".pinax-unlock-";
 
 /// The prefix of a key staged beside where it is installed.
 const STAGED_KEY: &str = ".pinax-key-";
 
-impl GitCryptCli {
+impl<'a> GitCryptCli<'a> {
     /// git-crypt as `tool` finds it, with git as `git` finds it, on the store at `store`; `path` is PATH's value and
-    /// `cwd` the working directory, read once at the composition root.
-    pub fn new(tool: Tool, git: Tool, store: PathBuf, path: Option<OsString>, cwd: PathBuf) -> GitCryptCli {
-        GitCryptCli { tool, git, store, path, cwd }
+    /// `cwd` the working directory, read once at the composition root; `local_vars` gives the variables git-crypt's
+    /// runs must not inherit.
+    pub fn new(
+        tool: Tool,
+        git: Tool,
+        store: PathBuf,
+        path: Option<OsString>,
+        cwd: PathBuf,
+        local_vars: Box<dyn Fn() -> Vec<OsString> + 'a>,
+    ) -> GitCryptCli<'a> {
+        GitCryptCli { tool, git, store, path, cwd, local_vars }
     }
 
     /// `git-crypt <args>` in the store, `input` on its stdin.
@@ -49,11 +56,17 @@ impl GitCryptCli {
             .filter_map(|p| p.parent().map(Path::to_path_buf));
         let path =
             std::env::join_paths(dirs.chain(self.path.iter().flat_map(std::env::split_paths))).unwrap_or_default();
-        Command::new(program).args(args).current_dir(&self.store).env("PATH", path).stdin(input.to_vec()).run()
+        Command::new(program)
+            .args(args)
+            .current_dir(&self.store)
+            .env_remove((self.local_vars)())
+            .env("PATH", path)
+            .stdin(input.to_vec())
+            .run()
     }
 }
 
-impl GitCrypt for GitCryptCli {
+impl GitCrypt for GitCryptCli<'_> {
     fn program(&self) -> Result<PathBuf, String> {
         self.tool.locate(self.path.as_deref(), &self.cwd).ok_or_else(|| {
             format!(
@@ -98,17 +111,6 @@ impl GitCrypt for GitCryptCli {
         Ok(Box::new(Staged(file)))
     }
 
-    fn replace_file(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
-        let why = |e: std::io::Error| e.to_string();
-        let mode = std::fs::metadata(path).map_err(why)?.permissions().mode() & 0o7777;
-        let dir = path.parent().ok_or("no directory")?;
-        let mut file = tempfile::Builder::new().prefix(STAGED).tempfile_in(dir).map_err(why)?;
-        file.write_all(bytes).map_err(why)?;
-        file.as_file().set_permissions(std::fs::Permissions::from_mode(mode)).map_err(why)?;
-        file.persist(path).map_err(|e| e.error.to_string())?;
-        Ok(())
-    }
-
     fn lock(&self, dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Result<Held, Busy> {
         lock::lock(dir, wait, on_wait)
     }
@@ -139,13 +141,15 @@ impl StagedKey for Staged {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
 
-    fn gitcrypt(dir: &Path) -> GitCryptCli {
+    fn gitcrypt(dir: &Path) -> GitCryptCli<'static> {
         let tool =
             Tool::find("git-crypt", "PINAX_GITCRYPT", Some(std::ffi::OsStr::new("/nonexistent/git-crypt")), None);
         let git = Tool::find("git", "PINAX_GIT", None, None);
-        GitCryptCli::new(tool, git, dir.to_path_buf(), None, dir.to_path_buf())
+        GitCryptCli::new(tool, git, dir.to_path_buf(), None, dir.to_path_buf(), Box::new(Vec::new))
     }
 
     #[test]
@@ -159,18 +163,6 @@ mod tests {
                     .to_owned()
             )
         );
-    }
-
-    #[test]
-    fn a_replaced_file_keeps_its_mode() {
-        let dir = tempfile::tempdir().expect("a directory");
-        let file = dir.path().join("run.sh");
-        std::fs::write(&file, "ciphertext").expect("written");
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).expect("its mode");
-        gitcrypt(dir.path()).replace_file(&file, b"plaintext").expect("replaced");
-        assert_eq!(std::fs::read(&file).expect("read"), b"plaintext");
-        assert_eq!(std::fs::metadata(&file).expect("it").permissions().mode() & 0o7777, 0o755);
-        assert_eq!(std::fs::read_dir(dir.path()).expect("listed").count(), 1, "nothing left beside it");
     }
 
     #[test]

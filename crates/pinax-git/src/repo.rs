@@ -51,6 +51,12 @@ impl Repo {
         }
     }
 
+    /// The variables git reads to find a repository (`git rev-parse --local-env-vars`, asked once a run): what another
+    /// program that runs git on the store (git-crypt) must not pass down either.
+    pub fn local_vars(&self) -> Vec<std::ffi::OsString> {
+        self.git.local_vars().to_vec()
+    }
+
     /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`, in its
     /// own config, never a global one): what only a test store does.
     pub fn fixed_clock_commits(&self) -> bool {

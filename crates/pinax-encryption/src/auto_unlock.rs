@@ -135,7 +135,14 @@ mod tests {
     fn run(gitcrypt: &MemoryGitCrypt) -> (Result<CryptState, Refusal>, String) {
         let (repo, files) = locked_store();
         let revisions = MemoryRevisions::without_head();
-        let unlock = Unlock { store: Path::new("/store"), repo: &repo, revisions: &revisions, files: &files, gitcrypt };
+        let unlock = Unlock {
+            store: Path::new("/store"),
+            repo: &repo,
+            revisions: &revisions,
+            files: &files,
+            writer: &files,
+            gitcrypt,
+        };
         let mut notes = Vec::new();
         let state = auto_unlock(&unlock, &mut || Ok(()), &mut notes);
         (state, String::from_utf8(notes).expect("text"))
@@ -181,6 +188,7 @@ mod tests {
             repo: &repo,
             revisions: &revisions,
             files: &files,
+            writer: &files,
             gitcrypt: &gitcrypt,
         };
         let mut notes = Vec::new();
