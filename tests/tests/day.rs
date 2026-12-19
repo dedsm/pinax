@@ -360,6 +360,12 @@ fn a_dated_milestone_is_an_item_of_its_own() {
     );
     assert_eq!(flags(m), ["overdue"]);
     assert_eq!(token(&doc, "overdue")["detail"], "1 overdue");
+    // planned work past its date is overdue, and says it was planned
+    s.write("projects/p1.md", &page("P1", "project", "planned", "2026-12-01", &[("due", "2026-12-05")]));
+    let doc = s.day(&[]);
+    let p1 = item(&doc, "overdue", "projects/p1.md");
+    assert_eq!(flags(&p1), ["overdue", "planned_past"]);
+    assert_eq!(token(&doc, "overdue")["detail"], "2 overdue");
     assert!(
         text(&s, &[]).contains("  1. overdue     ship it (milestone of projects/m1.md) · due 2026-12-05 (4d ago)"),
         "{}",
@@ -477,7 +483,8 @@ fn the_day_document() {
     s.write("projects/q1.md", &page("Q1", "project", "active", "2026-10-01", &[]));
     s.write("goals/g1.md", &page("G1", "goal", "active", "2026-12-01", &[("horizon", "year"), ("due", "2027-06-30")]));
     let before = s.tree();
-    let doc = s.day(&[]);
+    let printed = s.pinax(&["day", "--json"]).ok();
+    let doc = printed.json();
     assert_eq!((&doc["schema"], &doc["date"]), (&json!("pinax.day/1"), &json!(DAY)));
     assert_eq!(doc["generated_at"], "2026-12-09T09:00:00+00:00");
     assert_eq!(doc["store"], json!({"path": s.store().display().to_string(), "version": 23, "cli_version": 23}));
@@ -503,7 +510,7 @@ fn the_day_document() {
     );
     assert_eq!(flags(&page_item), ["overdue", "focus", "over_limit"]);
     // the sections in brain's order, in the bytes printed (a parsed object keeps no order)
-    let printed = s.pinax(&["day", "--json"]).ok().stdout;
+    let printed = &printed.stdout;
     let sections = &printed[printed.find("\n  \"sections\": {").expect("the sections")..];
     let at = |key: &str| sections.find(&format!("\n    \"{key}\": [")).unwrap_or_else(|| panic!("no section {key}"));
     let order = [
