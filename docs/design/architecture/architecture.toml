@@ -505,7 +505,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "message"] }, { co
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
          { context = "exec", surface = ["run", "tool"] }]
-uses = ["git", "processes", "file system (.git/pinax; the store's files PageUniverse lists, and its walk, D-006; the working copies of the pages the staged reads compare with the index, and the git directory's path a hook's index is matched against, D-009)"]
+uses = ["git", "processes", "file system (.git/pinax; the store's files PageUniverse lists, and its walk, D-006; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009)"]
 
 [[context]]
 id = "gitcrypt"

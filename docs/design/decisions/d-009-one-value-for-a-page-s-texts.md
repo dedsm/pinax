@@ -34,8 +34,8 @@ decides for the state lint's readings.
 
 - **The git adapter's staged reads use the file system twice more**, declared in its `uses`: the working copy of a
   page the commit leaves unchanged is read instead of decrypting its blob, when git lists no difference before and
-  after the read (brain's `_staged_texts`), and the git directory's path is resolved to match a commit hook's
-  GIT_INDEX_FILE against the store's own.
+  after the read (brain's `_staged_texts`), when it is a regular file, and the git directories are resolved to match
+  a commit hook's repository against the store's, whose GIT_INDEX_FILE is then kept.
 - **The store version's verdicts on a commit stay the Store lifecycle context's** (`skew`), worded there; the root
   hands their words to the Gate, which makes them errors of its own rule and orders them in its verdict, as it does
   for an unreadable staged tree.
