@@ -123,6 +123,18 @@ test('the tally sets CI and the check\'s phases beside each build, and health fl
   lineOf(w.loop('health').out, 'CI', 'ST16', 'cold')
 })
 
+test('a cold run before the latest is left out of the CI baseline', () => {
+  const w = world('ci-cold-baseline', { config: (c) => Object.assign(c.health, { ci: { ...CI_HEALTH, settle: 2, last: 5 } }) })
+  w.report('ST10', timed('ST10', '00', { wall: 100, jobs: JOBS }))
+  w.report('ST11', timed('ST11', '01', { wall: 100, jobs: JOBS }))
+  for (const [i, story] of ['ST12', 'ST13', 'ST14'].entries()) w.report(story, timed(story, `0${i + 2}`, { wall: 400, cold: true, jobs: JOBS }))
+  w.report('ST15', timed('ST15', '05', { wall: 110, jobs: JOBS }))
+  // The warm runs before the latest, ST10 and ST11: 100 s; with the cold runs counted it would be 400 s.
+  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.equal(ci.baseline?.seconds, 100, JSON.stringify(ci.baseline))
+  assert.deepEqual(ci.baseline?.builds, ['ST10', 'ST11'])
+})
+
 test("health's CI baseline is the config's, with its date, until enough warm runs set it, and the checkout's config records it so", () => {
   const w = world('ci-baseline', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
   w.report('ST10', timed('ST10', '00', { wall: 150, jobs: JOBS }))
