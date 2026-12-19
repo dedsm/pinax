@@ -28,7 +28,9 @@
 //!
 //! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
 //! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked, locked and opted in to
-//! fixed-clock commits (`crypt`), the hooks installed and a bare remote with another machine's clone (`hooks`).
+//! fixed-clock commits, their keys exported, a key of no store, a linked worktree and a checkout's unlock lock held by
+//! the test (`crypt`), the hooks installed and a bare remote with another machine's clone (`hooks`). A run may be
+//! left running (`Sandbox::start`) while the test holds what it waits on, its stderr read as it comes (`Running`).
 
 mod contract;
 mod crypt;
@@ -139,6 +141,63 @@ impl Run {
             .unwrap_or_else(|e| panic!("stdout is not JSON ({e}):\n{}\nstderr:\n{}", self.stdout, self.stderr));
         contract::validate(&doc);
         doc
+    }
+}
+
+/// A pinax run left running (`Sandbox::start`): its stderr read line by line as it comes.
+pub struct Running {
+    child: std::process::Child,
+    lines: std::sync::mpsc::Receiver<String>,
+    seen: Vec<String>,
+}
+
+/// How long a test waits for a running command's next line before it fails: far past what any run here takes.
+const LINE_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+impl Running {
+    /// Reads its stderr until a line holds `needle`; the test fails with what it said when the run ends first or
+    /// says nothing for a minute.
+    #[track_caller]
+    pub fn until(&mut self, needle: &str) {
+        loop {
+            match self.lines.recv_timeout(LINE_WAIT) {
+                Ok(line) => {
+                    let found = line.contains(needle);
+                    self.seen.push(line);
+                    if found {
+                        return;
+                    }
+                }
+                Err(_) => {
+                    let _ = self.child.kill();
+                    panic!("no {needle:?} on its stderr; it said:\n{}", self.seen.join("\n"));
+                }
+            }
+        }
+    }
+
+    /// Waits for it to end: what it did, its stderr whole (the lines `until` read included).
+    pub fn finish(mut self) -> Run {
+        use std::io::Read;
+        let mut stdout = Vec::new();
+        if let Some(mut out) = self.child.stdout.take() {
+            let _ = out.read_to_end(&mut stdout);
+        }
+        let status = self.child.wait().expect("pinax finishes");
+        self.seen.extend(self.lines.iter());
+        let mut stderr = self.seen.join("\n");
+        if !stderr.is_empty() {
+            stderr.push('\n');
+        }
+        Run { code: status.code().unwrap_or(-1), stdout: String::from_utf8_lossy(&stdout).into_owned(), stderr }
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        // A run the test let go of (it failed first) is never left behind.
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -261,7 +320,11 @@ impl Sandbox {
             .env("PINAX_NOW", &self.now)
             .env("TZ", "UTC")
             .env("LANG", "C.UTF-8")
-            .env("TMPDIR", real);
+            .env("TMPDIR", real)
+            // Nobody at the desk: no terminal on stdin, no display, and a session over SSH, so no pinentry can ask and
+            // a locked store never unlocks by itself (on macOS, where any local session could ask, too). A test of the
+            // auto-unlock removes it and sets a display or GPG_TTY.
+            .env("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22");
         for (k, v) in &self.extra {
             match v {
                 Some(v) => c.env(k, v),
@@ -291,6 +354,43 @@ impl Sandbox {
             .output()
             .expect("pinax runs (is PINAX_BIN built?)");
         Run::from(out)
+    }
+
+    /// `pinax <args>`, from the sandbox's root, with `env` set beside the sandbox's environment for this run alone.
+    pub fn pinax_env(&self, env: &[(&str, &str)], args: &[&str]) -> Run {
+        let mut c = self.command(&bin(), self.root());
+        for (k, v) in env {
+            c.env(k, v);
+        }
+        Run::from(c.args(args).output().expect("pinax runs (is PINAX_BIN built?)"))
+    }
+
+    /// `pinax <args>`, from the sandbox's root, with `env` set beside the sandbox's environment, started and left
+    /// running: a run the test watches (`Running::until`) while it holds what the run waits on.
+    pub fn start(&self, env: &[(&str, &str)], args: &[&str]) -> Running {
+        let mut c = self.command(&bin(), self.root());
+        for (k, v) in env {
+            c.env(k, v);
+        }
+        let mut child = c
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("pinax runs (is PINAX_BIN built?)");
+        let stderr = child.stderr.take().expect("its stderr");
+        let (send, lines) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use std::io::BufRead;
+            for line in std::io::BufReader::new(stderr).lines() {
+                let Ok(line) = line else { break };
+                if send.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        Running { child, lines, seen: Vec::new() }
     }
 
     /// `pinax <args>`, from the sandbox's root, with `input` on its stdin.

@@ -1,0 +1,315 @@
+//! `pinax encrypt --unlock [--key-file F]`: the key installed (from the file given, the one already here, or a linked
+//! worktree's main checkout), never one that does not decrypt the store; the filter pointed at git-crypt by absolute
+//! path and required; every working file still ciphertext decrypted from its own bytes, and git's index refreshed so
+//! git sees them unchanged; the hooks installed. Two commands never unlock one checkout at once (the unlock lock,
+//! `pinax/unlock.lock` in its git directory), and every command waits for an unlock that is still decrypting rather
+//! than read ciphertext (brain.py's `_encrypt_unlock`, `_resmudge`, `_unlock_lock`, `_await_unlock_in_progress` and
+//! `cmd_encrypt`; brain's test_slow_encryption Unlock cases and test_fast_encryption's mode refusals). GPG's recipient
+//! key is ST23's: a store with no key to be had here says to unlock with --key-file.
+
+use std::path::{Path, PathBuf};
+
+use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, fm};
+
+/// A page with frontmatter, which `q` lists.
+const Q: &str = "projects/q.md";
+
+const LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
+
+/// What an unlock of a locked clone prints: each file still ciphertext, in git's order, then the verdict.
+const UNLOCKED: &str = "decrypted .pinax-version\ndecrypted projects/p.md\ndecrypted projects/q.md\nunlocked\n";
+
+fn q_page() -> String {
+    fm("Q", "project", "active", &[], "")
+}
+
+/// Makes the store a locked clone (its hooks installed) of `origin`, an unlocked store that also holds `Q`; the
+/// origin's key, exported.
+fn locked(s: &Sandbox) -> PathBuf {
+    let origin = s.root().join("origin");
+    s.crypt_store_at(&origin);
+    std::fs::write(origin.join(Q), q_page()).expect("setting up the test: the page");
+    s.commit_all_at(&origin, "store: 1 file");
+    let (from, to) = (origin.to_str().expect("UTF-8"), s.store());
+    s.git_in(s.root(), &["clone", "-q", from, to.to_str().expect("UTF-8")]).set_up();
+    s.install_hooks();
+    s.origin_key()
+}
+
+fn origin(s: &Sandbox) -> PathBuf {
+    s.root().join("origin")
+}
+
+/// `pinax <args>` on the store at `dir`.
+fn on(s: &Sandbox, dir: &Path, args: &[&str]) -> pinax_spec::Run {
+    s.pinax_env(&[("PINAX_DIR", dir.to_str().expect("UTF-8"))], args)
+}
+
+/// The crypt state's name of the store at `dir`.
+fn state(s: &Sandbox, dir: &Path) -> String {
+    on(s, dir, &["encrypt", "--status", "--json"]).ok().json()["state"].as_str().unwrap_or_default().to_owned()
+}
+
+/// `git status --porcelain` in `dir`.
+fn porcelain(s: &Sandbox, dir: &Path) -> String {
+    s.git_in(dir, &["status", "--porcelain"]).ok().stdout
+}
+
+fn is_ciphertext(path: &Path) -> bool {
+    std::fs::read(path).expect("a file read").starts_with(CRYPT_HEADER)
+}
+
+fn key_flag(key: &Path) -> String {
+    key.to_str().expect("UTF-8").to_owned()
+}
+
+#[test]
+fn a_locked_clone_unlocks_with_a_key_file() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    let want = on(&s, &origin(&s), &["q"]).ok().stdout;
+    assert!(is_ciphertext(&s.store().join(Q)));
+    let run = s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&key)]).ok();
+    assert_eq!(run.stdout, UNLOCKED);
+    assert_eq!((s.read(PAGE), s.read(Q)), ("# p\n".to_owned(), q_page()));
+    assert_eq!(state(&s, &s.store()), "unlocked");
+    assert_eq!(porcelain(&s, &s.store()), "", "git sees the decrypted files unchanged: the index was refreshed");
+    assert_eq!(s.pinax(&["q"]).ok().stdout, want);
+    let installed = s.installed_key(&s.store());
+    assert_eq!(std::fs::read(&installed).expect("the key installed"), std::fs::read(&key).expect("the key"));
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&installed).expect("the key").permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "the key is the owner's alone");
+    }
+    assert_eq!(s.pinax(&["encrypt", "--unlock"]).ok().stdout, "unlocked\n", "again: the key here, nothing to decrypt");
+}
+
+#[test]
+fn an_unlock_installs_the_hooks() {
+    let s = Sandbox::new();
+    s.locked_clone();
+    let key = s.origin_key();
+    assert_eq!(s.pinax(&["hooks"]).code, 1, "a fresh clone has no hooks");
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&key)]).ok();
+    assert_eq!(s.pinax(&["hooks"]).ok().stdout, "hooks: installed\n");
+}
+
+#[test]
+fn a_working_file_whose_ciphertext_is_not_heads_keeps_its_content() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    // An older ciphertext of a page HEAD holds, encrypted by the origin's clean filter.
+    let older = s.root().join("older.md");
+    std::fs::write(&older, fm("first version", "project", "active", &[], "")).expect("setting up the test: older");
+    let oid = s.git_in(&origin(&s), &["hash-object", "-w", "--path", Q, older.to_str().expect("UTF-8")]).set_up();
+    let bytes = s.git_bytes_in(&origin(&s), &["cat-file", "blob", oid.stdout.trim()]);
+    assert!(bytes.starts_with(CRYPT_HEADER), "setting up the test: the older blob is ciphertext");
+    s.write_bytes(Q, &bytes);
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&key)]).ok();
+    assert!(s.read(Q).contains("title: first version"), "decrypted from its own bytes, not HEAD's");
+    assert_eq!(state(&s, &s.store()), "unlocked");
+    assert_eq!(porcelain(&s, &s.store()), format!(" M {Q}\n"), "a change it was, a change it stays");
+}
+
+#[test]
+fn an_unlock_stopped_by_a_file_that_will_not_decrypt_heals_on_the_next_one() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    let p = s.store().join(PAGE);
+    let mut tampered = std::fs::read(&p).expect("the page");
+    tampered.extend_from_slice(b"an edit made while locked\n");
+    std::fs::write(&p, tampered).expect("setting up the test: the tampered page");
+    let run = s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&key)]).code(1);
+    assert_eq!(run.stdout, "decrypted .pinax-version\n", "the files before it were decrypted");
+    assert!(run.stderr.contains(&format!("pinax: {PAGE}: could not be decrypted (")), "{}", run.stderr);
+    assert!(
+        run.stderr.contains(&format!(
+            "— nothing else was changed after the files already listed; restore it (`git -C {} checkout -- {PAGE}` \
+             drops its change) and run `pinax encrypt --unlock` again",
+            s.store().display()
+        )),
+        "{}",
+        run.stderr
+    );
+    // The file decrypted before it had its index entry refreshed: git lists the tampered page, never a decrypted one.
+    let listed = porcelain(&s, &s.store());
+    let listed: Vec<&str> = listed.lines().map(|l| &l[3..]).collect();
+    assert!(listed.contains(&PAGE), "{listed:?}");
+    assert!(!is_ciphertext(&s.store().join(".pinax-version")));
+    for path in listed.iter().filter(|p| **p != PAGE) {
+        assert!(is_ciphertext(&s.store().join(path)), "{path} is listed, and decrypted");
+    }
+    s.git(&["checkout", "--", PAGE]).set_up();
+    s.pinax(&["encrypt", "--unlock"]).ok();
+    assert_eq!(porcelain(&s, &s.store()), "");
+    assert_eq!((s.read(PAGE), s.read(Q)), ("# p\n".to_owned(), q_page()));
+}
+
+#[test]
+fn a_wrong_or_foreign_key_is_never_installed() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    let installed = s.installed_key(&s.store());
+    let before = s.tree();
+    let other = s.other_key();
+    let run = s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&other)]).code(1);
+    assert_eq!(
+        run.said(),
+        ["pinax: that key does not decrypt this store (it belongs to another store, or the file is damaged) — \
+          nothing was installed; the checkout stays locked"]
+    );
+    assert!(!installed.exists());
+    assert_eq!(state(&s, &s.store()), "locked");
+    assert_eq!(s.tree(), before, "no working file touched");
+
+    let bogus = s.root().join("bogus.key");
+    std::fs::write(&bogus, "not a key").expect("setting up the test: a file");
+    let run = s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&bogus)]).code(1);
+    assert_eq!(run.said(), ["pinax: that is not a git-crypt key file"]);
+    assert!(!installed.exists());
+
+    std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
+    std::fs::copy(&other, &installed).expect("setting up the test: a wrong key installed");
+    let run = s.pinax(&["encrypt", "--unlock"]).code(1);
+    let shown = installed.display();
+    assert_eq!(
+        run.said(),
+        [format!(
+            "pinax: {shown} holds a key that does not decrypt this store — remove it (`rm {shown}`) and run `pinax \
+             encrypt --unlock` again"
+        )]
+    );
+    assert_eq!(s.tree(), before);
+    let run = s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&key)]).ok();
+    assert!(run.said().contains(&format!("replacing {shown}: it does not decrypt this store").as_str()), "{run:?}");
+    assert_eq!(std::fs::read(&installed).expect("the key"), std::fs::read(&key).expect("the key"));
+    assert_eq!(state(&s, &s.store()), "unlocked");
+}
+
+#[test]
+fn a_linked_worktree_takes_the_main_checkouts_key() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let wt = s.linked_worktree();
+    assert_eq!(state(&s, &wt), "locked");
+    let run = on(&s, &wt, &["encrypt", "--unlock"]).ok();
+    let lines: Vec<&str> = run.stdout.lines().collect();
+    assert!(
+        lines.first().is_some_and(|l| l.starts_with("using the key of /") && l.ends_with("/store")),
+        "{}",
+        run.stdout
+    );
+    assert_eq!(lines.last(), Some(&"unlocked"));
+    assert_eq!(state(&s, &wt), "unlocked");
+    assert_eq!(std::fs::read_to_string(wt.join(PAGE)).expect("the page"), "# p\n", "checked out, decrypted");
+    assert_eq!(porcelain(&s, &wt), "");
+    let main = s.installed_key(&s.store());
+    assert_eq!(std::fs::read(s.installed_key(&wt)).expect("its key"), std::fs::read(main).expect("the main key"));
+}
+
+#[test]
+fn each_mode_alone_and_key_file_with_unlock() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    for args in [&["encrypt"][..], &["encrypt", "--status", "--unlock"]] {
+        s.pinax(args).code(2);
+    }
+    let run = s.pinax(&["encrypt", "--status", "--key-file", "k"]).code(1);
+    assert_eq!(run.said(), ["pinax: --key-file goes with --unlock"]);
+}
+
+#[test]
+fn what_there_is_nothing_to_unlock_in_says_so() {
+    let s = Sandbox::new();
+    std::fs::create_dir_all(s.store()).expect("setting up the test: a directory");
+    let run = s.pinax(&["encrypt", "--unlock"]).code(1);
+    assert_eq!(run.said(), [format!("pinax: {} is not a git repository", s.store().display())]);
+    s.git_init();
+    s.write("projects/p.md", "# p\n");
+    s.commit_all("store: 1 file");
+    let run = s.pinax(&["encrypt", "--unlock"]).code(1);
+    assert_eq!(run.said(), ["pinax: this store is not encrypted: nothing to unlock"]);
+}
+
+#[test]
+fn a_store_with_no_key_to_be_had_says_to_use_a_key_file() {
+    let s = Sandbox::new();
+    locked(&s);
+    let before = s.tree();
+    let run = s.pinax(&["encrypt", "--unlock"]).code(1);
+    assert_eq!(
+        run.said(),
+        ["pinax: no GPG recipient in this store (.git-crypt/keys/default/0/ is empty): unlock with --key-file"]
+    );
+    assert!(!s.installed_key(&s.store()).exists());
+    assert_eq!(s.tree(), before);
+}
+
+#[test]
+fn a_git_crypt_that_is_not_there_is_named() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    let nowhere = s.root().join("nowhere").join("git-crypt");
+    let run = s.pinax_env(
+        &[("PINAX_GITCRYPT", nowhere.to_str().expect("UTF-8"))],
+        &["encrypt", "--unlock", "--key-file", &key_flag(&key)],
+    );
+    let run = run.code(1);
+    assert!(run.stderr.contains("pinax: git-crypt not found"), "{}", run.stderr);
+    assert!(run.stderr.contains("PINAX_GITCRYPT"), "{}", run.stderr);
+    assert!(!s.installed_key(&s.store()).exists());
+}
+
+#[test]
+fn an_unlock_waits_for_another_commands_unlock() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    let lock = s.hold_unlock_lock(&s.store());
+    let mut run = s.start(&[], &["encrypt", "--unlock", "--key-file", &key_flag(&key)]);
+    run.until("pinax: another command is unlocking the store: waiting for it");
+    drop(lock);
+    let run = run.finish().ok();
+    assert_eq!(run.stdout, UNLOCKED);
+    assert!(!run.stderr.contains("to finish"), "a store locked for want of its key is no unlock to wait out");
+}
+
+#[test]
+fn a_command_waits_while_an_unlock_is_still_decrypting() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    let want = on(&s, &origin(&s), &["q"]).ok().stdout;
+    // Past the key: the state already says unlocked while the files are still ciphertext.
+    let installed = s.installed_key(&s.store());
+    std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
+    std::fs::copy(&key, &installed).expect("setting up the test: the key installed");
+    s.filter_at(&s.store());
+    assert_eq!(state(&s, &s.store()), "unlocked");
+    let lock = s.hold_unlock_lock(&s.store());
+
+    let run = s.pinax_env(&[("GIT_EXEC_PATH", "/x")], &["q"]);
+    assert!(!run.stderr.contains("waiting"), "nothing git runs waits on the unlock: {}", run.stderr);
+
+    let mut run = s.start(&[], &["q"]);
+    run.until("pinax: another command is unlocking the store: waiting for it to finish");
+    // The unlock the lock covers decrypts the files, then lets go.
+    for (rel, text) in [(".pinax-version", "23\n".to_owned()), (PAGE, "# p\n".to_owned()), (Q, q_page())] {
+        s.write(rel, &text);
+    }
+    drop(lock);
+    let run = run.finish().ok();
+    assert_eq!(run.stdout, want);
+}
+
+#[test]
+fn a_command_never_waits_on_an_unlock_still_asking_for_the_key() {
+    let s = Sandbox::new();
+    locked(&s);
+    let _lock = s.hold_unlock_lock(&s.store());
+    let run = s.pinax(&["q"]).code(1);
+    assert_eq!(run.said(), [LOCKED_REFUSAL]);
+    assert_eq!(
+        s.pinax(&["encrypt", "--status"]).ok().stdout.lines().next(),
+        Some("state: locked (no key on this checkout)")
+    );
+}

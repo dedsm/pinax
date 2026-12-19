@@ -113,7 +113,13 @@ impl Sandbox {
     /// ciphertext included (`Run`'s text would not keep its bytes).
     #[track_caller]
     pub fn git_bytes(&self, args: &[&str]) -> Vec<u8> {
-        let out = self.command(Path::new("git"), &self.store()).args(args).output().expect("git runs");
+        self.git_bytes_in(&self.store(), args)
+    }
+
+    /// The bytes `git <args>` writes to stdout in `dir`, which must exit 0 (`git_bytes`, in another repository).
+    #[track_caller]
+    pub fn git_bytes_in(&self, dir: &Path, args: &[&str]) -> Vec<u8> {
+        let out = self.command(Path::new("git"), dir).args(args).output().expect("git runs");
         assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
         out.stdout
     }

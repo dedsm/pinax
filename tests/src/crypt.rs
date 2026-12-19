@@ -114,7 +114,7 @@ impl Sandbox {
     /// requires it. git-crypt writes the filter with the path it was started by, which is bare when PATH found it:
     /// the store gets the absolute one, as `pinax init` sets it.
     #[track_caller]
-    pub(crate) fn filter_at(&self, dir: &Path) {
+    pub fn filter_at(&self, dir: &Path) {
         let gc = git_crypt();
         let gc = gc.to_str().expect("UTF-8");
         for (key, verb) in [
@@ -125,5 +125,65 @@ impl Sandbox {
             self.git_in(dir, &["config", key, &format!("\"{gc}\" {verb}")]).set_up();
         }
         self.git_in(dir, &["config", "filter.git-crypt.required", "true"]).set_up();
+    }
+}
+
+impl Sandbox {
+    /// The key of the store at `dir`, exported by `git-crypt export-key` to `keys/<name>.key` under the sandbox's root:
+    /// what `pinax encrypt --unlock --key-file` is given. Its path.
+    #[track_caller]
+    pub fn export_key_at(&self, dir: &Path, name: &str) -> PathBuf {
+        let key = self.root().join("keys").join(format!("{name}.key"));
+        std::fs::create_dir_all(key.parent().set_up("a parent")).set_up("the keys directory");
+        self.crypt(dir, &["export-key", key.to_str().expect("UTF-8")]);
+        key
+    }
+
+    /// The key of the store a locked clone was cloned from (`origin`, `locked_clone`), exported (`export_key_at`).
+    #[track_caller]
+    pub fn origin_key(&self) -> PathBuf {
+        self.export_key_at(&self.root().join("origin"), "origin")
+    }
+
+    /// A git-crypt key of no store here (`git-crypt keygen`), at `keys/other.key` under the sandbox's root.
+    #[track_caller]
+    pub fn other_key(&self) -> PathBuf {
+        let key = self.root().join("keys").join("other.key");
+        std::fs::create_dir_all(key.parent().set_up("a parent")).set_up("the keys directory");
+        self.crypt(self.root(), &["keygen", key.to_str().expect("UTF-8")]);
+        key
+    }
+
+    /// The git directory of the checkout at `dir` (`git rev-parse --absolute-git-dir`): a linked worktree's own.
+    #[track_caller]
+    pub fn git_dir_of(&self, dir: &Path) -> PathBuf {
+        PathBuf::from(self.git_in(dir, &["rev-parse", "--absolute-git-dir"]).set_up().stdout.trim())
+    }
+
+    /// Where the checkout at `dir` keeps git-crypt's key: `git-crypt/keys/default` in its git directory.
+    #[track_caller]
+    pub fn installed_key(&self, dir: &Path) -> PathBuf {
+        self.git_dir_of(dir).join("git-crypt").join("keys").join("default")
+    }
+
+    /// A linked worktree of the store (an unlocked one, `crypt_store`), made as an agent's is, without a checkout
+    /// (`git worktree add --no-checkout`, on a new branch `side`), at `wt` under the sandbox's root: it has neither the
+    /// key nor a working file, so it is locked. Its path.
+    #[track_caller]
+    pub fn linked_worktree(&self) -> PathBuf {
+        let wt = self.root().join("wt");
+        self.git(&["worktree", "add", "-q", "--no-checkout", "-b", "side", wt.to_str().expect("UTF-8")]).set_up();
+        wt
+    }
+
+    /// The unlock lock of the checkout at `dir` (`pinax/unlock.lock` in its git directory), held exclusively by the
+    /// test, as a command that is unlocking holds it, until the file returned is dropped.
+    #[track_caller]
+    pub fn hold_unlock_lock(&self, dir: &Path) -> std::fs::File {
+        let path = self.git_dir_of(dir).join("pinax").join("unlock.lock");
+        std::fs::create_dir_all(path.parent().set_up("a parent")).set_up("the lock's directory");
+        let file = std::fs::OpenOptions::new().create(true).append(true).open(&path).set_up("the lock file");
+        file.try_lock().set_up("the unlock lock, held");
+        file
     }
 }
