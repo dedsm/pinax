@@ -2,9 +2,15 @@
   description = "pinax: a local-first second brain that coding agents keep";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # crane builds the package in two derivations, the crates' dependencies apart (nix/package.nix).
+  inputs.crane.url = "github:ipetkov/crane";
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      crane,
+    }:
     let
       systems = [
         "x86_64-linux"
@@ -13,14 +19,20 @@
       ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       gitCryptFor = pkgs: pkgs.callPackage ./nix/git-crypt.nix { };
+      pinaxFor =
+        pkgs:
+        pkgs.callPackage ./nix/package.nix {
+          craneLib = crane.mkLib pkgs;
+          git-crypt = gitCryptFor pkgs;
+        };
     in
     {
       overlays.default = final: _prev: {
-        pinax = final.callPackage ./nix/package.nix { git-crypt = gitCryptFor final; };
+        pinax = pinaxFor final;
       };
 
       packages = forAll (pkgs: rec {
-        pinax = pkgs.callPackage ./nix/package.nix { git-crypt = gitCryptFor pkgs; };
+        pinax = pinaxFor pkgs;
         default = pinax;
       });
 
