@@ -10,10 +10,11 @@ use pinax_spec::{Run, Sandbox, fm};
 /// The day the runs see: after the pages' own dates, as brain's tests have it.
 const DAY: &str = "2026-12-09";
 
-/// A clean store at `DAY`.
+/// A clean store at `DAY`, with the now page the index.md reindex starts from links to.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.clean_store();
+    s.write("now.md", "# Now\n");
     s
 }
 
