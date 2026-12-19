@@ -1683,7 +1683,7 @@
       "retro": "2026-12-19T11:16:17.194Z",
       "kind": "measure",
       "title": "The report records each compaction of the builder's context (when, at which loop step, tokens before and after, requests and cache reads after it), and the tally lists compacted builds beside their dollars and the findings recorded after the compaction",
-      "why": "Four builds ran into Claude Code's context ceiling and were auto-compacted mid-build, and no record says so. E08, ST16, ST17 and ST67 are 3 of the last 8 M builds; each compacted at 365,933-368,264 tokens down to 41,047-43,137 (compact_boundary, trigger auto). E65 (362k) and E66 (342k) came close. Compaction makes a build's later requests much cheaper, so the judge's windows, health and the context figures P37 and P38 rely on (context at request 20, at the tests commit) read differently across a compaction without saying so. Nothing yet tells whether losing the builder's context during fixes costs quality.",
+      "why": "Four builds ran into Claude Code's context ceiling and were auto-compacted mid-build, and no record says so. ST16, ST17 and ST67 are 3 of the last 8 M builds, and E08 an earlier one; each compacted at 365,933-368,264 tokens down to 41,047-43,137 (compact_boundary, trigger auto). E65 (362k) and E66 (342k) came close. Compaction makes a build's later requests much cheaper, so the judge's windows, health and the context figures P37 and P38 rely on (context at request 20, at the tests commit) read differently across a compaction without saying so. Nothing yet tells whether losing the builder's context during fixes costs quality.",
       "arithmetic": "Builder transcripts, from span start to end. Requests after compaction / average context after: E08 22 / 113k, ST16 67 / 142k, ST17 21 / 113k, ST67 23 / 118k; each restarted at 97-101k. Against staying at 368k, compaction saved them (n x 368k - sum of their contexts) x $0.5/M: $2.80, $7.54, $2.66, $2.87. All four landed with 0 CI runs red and 0 later defects (the tally's one defect fixes ST64). Review rounds after the compaction found little: ST16 architecture round 3 found 0 and the fix reviewer 1 low; ST17 architecture round 2 found 1 low. The measure removes nothing by itself and adds no agent; its cost is one pass over transcript lines the report already reads.",
       "files": [
         ".claude/skills/pinax/loop/span.mjs",
@@ -1749,7 +1749,7 @@
       "id": "P42",
       "retro": "2026-12-19T11:16:17.194Z",
       "kind": "config",
-      "title": "A trial: build sessions auto-compact at about 250k tokens of context instead of the ceiling's 368k, over five M builds, judged as the effort trial is: general-reviewer findings per build, CI runs red and later defects against the builds before",
+      "title": "A trial: build sessions auto-compact at about 250k tokens of context instead of the ceiling's 368k, over five M builds, judged on the judge's quality measures (the general reviewer's findings per build, CI runs red and later defects) against the builds before, which the effort trial's rule, judged on all review findings alone, does not give",
       "why": "Context per request drives the builder's cost: $200.68 of its $293.83 over 20 builds is cache reads. M builds spend their second half at 250-366k. The four builds that compacted ran on at a third of that context and landed clean. Compacting earlier, at a point most M builds pass while fixing review findings, is the one lever on context that needs no change to what the builder reads (open P19 and P37). Claude Code 2.1.352 has the settings for it (autoCompactWindow; the environment variables CLAUDE_CODE_AUTO_COMPACT_WINDOW and CLAUDE_AUTOCOMPACT_PCT_OVERRIDE), but what exactly each does is still to be checked. Setting it in the checked-in .claude/settings.json would reach David's own conversations, his reason for dropping P18. It belongs on the build session alone (its launch, or the build worktree's ignored settings.local.json), the same mechanism open P21 needs.",
       "arithmetic": "15 of 20 M builds passed 250k (between request 42 and 112), with 11-141 requests after (E08 96, E09 78, E12 49, E41 73, E65 90, E66 67, ST13 51, ST16 141, ST17 94, ST67 83 ...); 5 never did. No S build passed it (highest: ST56 213k, E43 211k, ST68 201k). A compaction restarted context at 97-101k in all four observed builds, so each later request carries about 150k fewer tokens: 150k x $0.5/M = $0.075. Over the 20 M builds the median is 36.5 such requests, $2.74. Less the compaction pass itself (about 250k read, $0.13, plus a summary of about 10k output, $0.25; it may be billed outside the main transcript, which shows 'precomputed', 41 ms), $2.34. Halved for what the builder must re-read after losing context: about -$1.2 a M build. Observed compactions so far: 4 builds, 0 CI runs red, 0 defects, 0-2 low findings in the reviews after. It shares its saving with open P19 and P37 (less reading means fewer requests past 250k) and with the read-batching proposal; they do not add up. It adds no agent.",
       "files": [
@@ -1881,7 +1881,7 @@
         {
           "size": "S",
           "measure": "dollars",
-          "change": -0.4
+          "change": -0.5
         }
       ],
       "advice": {
