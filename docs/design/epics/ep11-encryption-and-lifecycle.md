@@ -21,7 +21,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax encrypt --unlock [--key-file F]`: unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s with std File::lock/try_lock; every command waits for an unlock in progress), re-smudge through the git adapter, --key-file, auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY). --lock, --repoint and --deep move to ST23; procedures to ST44.
 
-The git-crypt adapter's crate begins here; the re-smudge's index work is the git adapter's (`update-index --stdin` of the files whose ciphertext was their index blob; `--refresh` would take each size change as a change). The harness gains a passphrase-less GnuPG key and a locked clone.
+The git-crypt adapter's crate begins here; the re-smudge's index work is the git adapter's (`update-index --stdin` of the files whose ciphertext was their index blob; `--refresh` would take each size change as a change). The harness gains a locked clone and its key files (export, a foreign key, a linked worktree); the passphrase-less GnuPG key goes with the recipient key, ST23.
 
 Ports (brain.py lines): 12918–13019 (re-smudge), 13071–13170 (the unlock lock), 13171–13248 (unlock), 14262–14296 (auto-unlock).
 

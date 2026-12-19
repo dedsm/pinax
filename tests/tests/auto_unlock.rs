@@ -55,6 +55,32 @@ fn a_page_reader_unlocks_the_store_first_and_carries_on() {
     assert_eq!(std::fs::read_to_string(wt.join(PAGE)).expect("the page"), "# p\n");
 }
 
+/// Checks out `paths` of HEAD in the worktree `wt` as their ciphertext, the filter passed over: files an unlock
+/// decrypts where it re-smudges.
+fn ciphertext_in(s: &Sandbox, wt: &Path, paths: &[&str]) {
+    s.git_in(wt, &["read-tree", "HEAD"]).ok();
+    let mut args = vec!["-c", "filter.git-crypt.smudge=cat", "-c", "filter.git-crypt.required=false"];
+    args.extend(["checkout", "-q", "-f", "HEAD", "--"]);
+    args.extend(paths);
+    s.git_in(wt, &args).ok();
+}
+
+#[test]
+fn the_unlock_counts_the_files_it_decrypts() {
+    let s = at_the_desk();
+    let wt = worktree(&s);
+    ciphertext_in(&s, &wt, &[Q]);
+    let run = on(&s, &wt, &[], &["q"]).ok();
+    assert_eq!(run.said(), [UNLOCKING, "pinax: unlocked (1 file decrypted); carrying on"]);
+    assert!(std::fs::read_to_string(wt.join(Q)).expect("the page").contains("title: Q"));
+    let s = at_the_desk();
+    let wt = worktree(&s);
+    ciphertext_in(&s, &wt, &["."]);
+    let run = on(&s, &wt, &[], &["q"]).ok();
+    assert_eq!(run.said(), [UNLOCKING, "pinax: unlocked (3 files decrypted); carrying on"]);
+    assert_eq!(std::fs::read_to_string(wt.join(PAGE)).expect("the page"), "# p\n");
+}
+
 #[test]
 fn a_wayland_display_can_ask_too() {
     let s = Sandbox::new().without("SSH_CONNECTION").with_env("WAYLAND_DISPLAY", "wayland-1");
