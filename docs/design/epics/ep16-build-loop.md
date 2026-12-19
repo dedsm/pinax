@@ -273,38 +273,49 @@ flags when it rises, and asks every change about.
 - **AC64** `person`: (ST67) David reads the renamed specs, the index and AGENTS.md's Commits after the build and finds
   no swapped word that reads wrong (a quotation, a word the script should not have touched), and runs the next
   `/pinax:feat` and `/pinax:retro` in the new words.
-- **AC65** `check`: (ST68) `loop.mjs` runs the loop's scripts as `origin/main` holds them in its own process, read
-  from git in one call, rather than starting a second node per step; each step still runs the base's copy, and a
-  step's output and exit status are as before (a base copy that fails to load is named, with its own exit status).
-- **AC66** `check`: (ST68) `scripts/dev check` starts each conformance check whose header says it needs nothing the
-  check builds (`# check.d: beside the build`; the loop's tests) at its start, beside formatting, clippy, the build and
-  the tests, and prints its output in its turn; a failure anywhere ends the check and every check still running, with
-  no process left behind; the loop's JUnit report is written whole or not at all, so the gate never reads part of one.
-- **AC67** `check`: (ST68) `scripts/check.d/loop --shard <i>/<n>` runs the i-th of n shares of the loop's test files,
-  the n shares together running every test once, and `scripts/dev check --without <check>` leaves one conformance
-  check out, saying so; CI runs the loop's tests in jobs of their own (one on Linux, as many shares on macOS as keep
-  the run within GitHub's macOS runners) beside `scripts/dev check --without loop`, and the flake's checks in a job of
-  their own, so every test and lint still runs on both platforms, and no job runs another's work after its own.
-- **AC68** `check`: (ST68) CI caches compiled dependencies with `Swatinem/rust-cache`, keyed by the lockfile, the
-  manifests and the toolchain, in place of the cache of `~/.cargo` alone that never refreshed; the Nix store is not
-  cached (measured: its restore cost what it saved).
-- **AC69** `person`: (ST68) David runs `scripts/dev check` on his Mac, a failing formatting check among its runs, and
+- **AC65** `check`: (ST68) A loop step costs about half of what it did, measured by the loop's tests: each step still
+  runs the loop's scripts as `origin/main` holds them, its output and exit status as before, and a base copy that fails
+  to load ends the step with exit status 3, naming the file that failed.
+- **AC66** `check`: (ST68) The conformance checks that need nothing the check builds (the loop's tests; a check says so
+  in its header) start with the full check, beside formatting, clippy, the build and the tests, and each prints its
+  output in its turn; a failure anywhere ends the check and every check still running, no process left behind; the
+  loop's JUnit report is written whole or not at all, so the gate never reads part of one. The runner of the
+  conformance checks is a script of its own that `scripts/dev check` calls, so the loop's tests drive it on planted
+  checks and a planted failing phase.
+- **AC67** `check`: (ST68) `scripts/check.d/loop --shard <i>/<n>` runs the i-th of n shares of the loop's test files
+  (or of the files given), the n shares together running every test file once, proven by a loop test on planted test
+  files; `scripts/dev check --without <check>` leaves that conformance check out and says so, proven on the runner
+  (AC66); a name that is no check is a usage error.
+- **AC68** `person`: (ST68) The `ci` step's listing of the pushed head's jobs shows CI running the loop's tests in jobs
+  of their own (one on Linux, as many shares on macOS as keep a run within GitHub's macOS runners) beside
+  `scripts/dev check --without loop` on each platform, and the flake's checks in a Linux job of their own, every job
+  passing; together they run every test and lint on both platforms, and no job runs another's work after its own.
+- **AC69** `person`: (ST68) CI caches compiled dependencies with `Swatinem/rust-cache`, keyed by the lockfile, the
+  manifests and the toolchain, in place of the `actions/cache` of `~/.cargo/registry`, `~/.cargo/git` and `target`,
+  which never refreshed once its key hit; the Nix store is not cached (measured: its restore cost what it saved). Seen
+  in the pushed head's run: the cache restored in seconds, and a run after a lockfile change rebuilt once.
+- **AC70** `doc`: (ST68) AGENTS.md's Commands and `scripts/check.d` row, and the loop's README, give `--without`,
+  `--shard`, the header that starts a check beside the build, and which CI job runs what.
+- **AC71** `person`: (ST68) David runs `scripts/dev check` on his Mac, a failing formatting check among its runs, and
   finds the loop's tests run beside the build and stop with it, no process left behind.
-- **AC70** `check`: (ST69) The `ci` step records, for each run on the pushed head, the run's wall time and each job's
-  name, start, end and wall, and whether the run's compile cache was cold (the lockfile or the toolchain changed since
-  the base); the report keeps them, and a report written before this story records none and is read as such.
-- **AC71** `check`: (ST69) The tally sets CI beside dollars and minutes for each build: the run's wall, its longest
-  job, each job's wall, and the full check's wall per phase (AC72); health keeps a CI baseline (the median run wall
+- **AC72** `check`: (ST69) The `ci` step records, for each run on the pushed head, the run's wall time and each job's
+  name, start, end and wall, and whether the run's compile cache was cold (the lockfile, a manifest or the toolchain
+  changed since the base, as the cache's key reads them); the report keeps them, and a report written before this
+  story records none and is read as such.
+- **AC73** `check`: (ST69) The tally sets CI beside dollars and minutes for each build: the run's wall, its longest
+  job, each job's wall, and the full check's wall per phase (AC74); health keeps a CI baseline (the median run wall
   of the last landed builds, recorded with its date as the dollar baselines are) and flags a build whose run wall
   passes it by the config's threshold, any job past the config's ceiling, and a loop shard longer than the longest
   other job; a cold-cache run is named and left out of the baseline and the flags.
-- **AC72** `check`: (ST69) The gate records the full check's wall per phase (formatting, clippy, the build, the tests,
+- **AC74** `check`: (ST69) The gate records the full check's wall per phase (formatting, clippy, the build, the tests,
   the doctests, each conformance check), and names the phases that grew past the config's threshold against the same
   phase in the base's last gated build, so a slow test shows in the build that added it.
-- **AC73** `check`: (ST69) The general reviewer's brief asks whether the change adds CI or check time, giving the
-  gate's phase deltas (AC72) and the unit costs the config records (a loop step, a test world, a black-box test that
-  starts the binary, on Linux and on macOS); a finding of added time is a finding like any other.
-- **AC74** `doc`: (ST69) AGENTS.md and the loop's README say that CI and check time are measures every change answers
+- **AC75** `check`: (ST69) The general reviewer's brief asks whether the change adds CI or check time, giving the
+  gate's phase deltas (AC74) and the unit costs the config records as ST68 measured them, each with the platform it was
+  measured on (a loop step about 130 ms and a test world about 175 ms of CPU, on Linux; a black-box test that starts
+  the binary about twice as costly on macOS as on Linux); added time is a finding like any other, answered before
+  `ready`.
+- **AC76** `doc`: (ST69) AGENTS.md and the loop's README say that CI and check time are measures every change answers
   to, where the loop records them and what flags a rise.
 
 ## Reference
@@ -972,7 +983,7 @@ David's direction of 2026-12-19: CI and the local check faster, every test and l
 loop's tests kept on macOS. Experiments outside the loop, on the branch `perf/ci-speed` (draft pull request #2), measured
 each change against main's runs (run 50462987087 at f5b2c2c and the ten before it); this story lands those that paid.
 The builder may take that branch's commits as its starting point, its tests first, as any story's code. Built by name
-(`/pinax:feat EP16 ST68`). Each behaviour is proven through the loop's scripts and `scripts/dev`, their black box.
+(`/pinax:feat EP16 ST68`). The check's parts are proven by the loop's tests, which drive the conformance checks' runner and `scripts/check.d/loop` on planted trees (AC66, AC67); what only a CI run shows is read from the `ci` step's listing of the pushed head's jobs (AC68, AC69).
 
 - Where CI's time went: the Linux job 219 to 343 s (median about 312), the macOS check 344 to 528 s (about 428), of
   which Pinax's 757 tests took about 10 s and the loop's 117 took 85 s on Linux and 251 s on macOS (481 CPU s on a
@@ -984,10 +995,10 @@ The builder may take that branch's commits as its starting point, its tests firs
 - The loop's tests beside the build (AC66): locally, after a change to Rust, the check's median fell from 46.6 to
   36.8 s, faster in each of three interleaved rounds; with nothing to rebuild, within the noise. In CI, before
   sharding, the macOS check fell 250 to 190 s and Linux 127 to 108 s.
-- Jobs of their own (AC67): the loop's tests in one Linux job and two macOS shares, the flake's checks in a Linux
+- Jobs of their own (AC67, AC68): the loop's tests in one Linux job and two macOS shares, the flake's checks in a Linux
   job beside the check: the macOS check fell to about 117 s and Linux to about 121 s. Three macOS shares asked for five
   macOS runners at once and kept the package job waiting 79 s, so two.
-- The dependency cache (AC68): restore fell from 27 to 50 s to 6 to 8 s, the doctest phase (no doctests, but serde,
+- The dependency cache (AC69): restore fell from 27 to 50 s to 6 to 8 s, the doctest phase (no doctests, but serde,
   schemars and the proc-macros recompiled each run) from 12 to 22 s to 2 to 4 s; a run after a lockfile or toolchain
   change is cold, once (196 and 236 s measured).
 - Tried and left out: caching the Nix store (its restore took 67 s on macOS, about what it saved, and saving a new key
@@ -998,8 +1009,11 @@ The builder may take that branch's commits as its starting point, its tests firs
 - Measured after, from two and three runs, so approximate: the whole run about 160 s against about 428, set by the
   macOS package job; check jobs about 90 to 140 s; macOS loop shares at most about 120 s; Linux loop job 46 to 58 s.
 
-- **Size**: S: four changes to how the same tests run, in `scripts/dev`, `scripts/check.d/loop`, `loop.mjs` and CI's
-  workflow, the code already measured on a branch; no test, lint or guarantee changes.
+- **Size**: S: the same tests run faster, in `scripts/dev`, the conformance checks' runner, `scripts/check.d/loop`,
+  `loop.mjs` and CI's workflow, the code already measured on a branch. It adds guarantees to how the check stops (a
+  failure ends every running check, the loop's report whole or absent) and two options (`--without`, `--shard`), and
+  removes none. AC65 could ship apart from the rest; it stays, as a loop story is split only by what it risks
+  (index.md, "Slicing"), and it carries the same medium risk as the rest, for about twenty lines of `loop.mjs`.
 - **Risk**: medium: `scripts/**`, `.claude/**` and `.github/**` are medium triggers; it changes how the check that
   every gate reads runs and stops (process groups, a report written whole), and the loop's dispatch to the base's copy;
   nothing raises it: every test still runs once per platform, and the gate reads the same reports.
@@ -1008,7 +1022,8 @@ The builder may take that branch's commits as its starting point, its tests firs
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
-- **Read**: `scripts/dev` — what `check` runs, in what order, and its options; `scripts/check.d/loop` — how the loop's
+- **Read**: `scripts/dev` — what `check` runs, in what order, and its options; `AGENTS.md` — Commands and the
+  `scripts/check.d` row; `scripts/check.d/loop` — how the loop's
   tests run and write their JUnit report; `.github/workflows/ci.yml` — the jobs, their caches and what each runs;
   `.claude/skills/pinax/loop/loop.mjs` — how a step runs the base's copy of the loop;
   `.claude/skills/pinax/test/harness.mjs` — the stand-in for `scripts/dev` the loop's tests drive
@@ -1023,14 +1038,14 @@ scripts, their black box.
 - What CI costs a build: the loop waits for CI before a build counts as landed (ST63), so CI's wall is in every
   build's minutes; until ST68 it was about seven minutes a run, and nothing recorded it. The `ci` step already reads
   each run's jobs from `gh run view --json jobs` and keeps only their names and states; their start and end are in the
-  same answer (AC70).
-- What the tally then sets beside each build (AC71), against ST68's figures: the run about 160 s, the macOS package job
+  same answer (AC72).
+- What the tally then sets beside each build (AC73), against ST68's figures: the run about 160 s, the macOS package job
   about 156 s, the check jobs about 90 to 140 s, the macOS loop shares at most about 120 s. A loop share longer than
   the longest other job is the signal to add a share, within GitHub's macOS runners, or to make the tests cheaper.
   A cold-cache run costs about 110 s more, once, and is named rather than flagged.
-- The local side (AC72): the gate records what the full check spent in all (its wall, CPU and load); per phase, a slow
+- The local side (AC74): the gate records what the full check spent in all (its wall, CPU and load); per phase, a slow
   test or a new dependency shows in the build that added it rather than months later.
-- The reviewers (AC73): the unit costs ST68 measured, a loop step about 130 ms of CPU, a test world about 175 ms, a
+- The reviewers (AC75): the unit costs ST68 measured, a loop step about 130 ms of CPU, a test world about 175 ms, a
   black-box test that starts the binary about twice as much on macOS as on Linux, are recorded in the loop's config
   with their date, as a decision taken at a date, and given to the general reviewer with the gate's deltas; a new
   dependency, job or test world is CI time too.
@@ -1038,7 +1053,8 @@ scripts, their black box.
 - **Size**: M: what the `ci` step records, the report, the tally and health, the gate's phases, the general
   reviewer's brief and the loop's config, with their tests; one concern across the loop's records, so it stays whole.
 - **Risk**: medium: `.claude/**` and `scripts/**` (the check's phase timings) are medium triggers; it adds measures
-  and a reviewer's question and changes no rule a build is held to, so nothing raises it.
+  and a kind of finding the general reviewer may raise, added time, which a build answers before `ready` as any
+  other; no gate, check or floor changes, so nothing raises it.
 - **Status**: open
 - **Depends on**: ST68
 - **Open decisions**: none
