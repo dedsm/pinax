@@ -137,7 +137,7 @@ cold caches read from the caches.
   replaces the Files entry with the Contexts and Read lines, AC41.
 - **AC30** `check`: (ST62) The brief gives the builder, in one file its output names and the feat skill has it read
   before any other, the story's own section of its epic, the current text of each file its Files list, and the lines
-  of brain.py its `Ports (brain.py lines):` cite, each with its line numbers. A file or a cited range up to 32 KB is
+  of brain.py its `Brain's behaviour (brain.py lines):` line cites (`Ports` before ST78), each with its line numbers. A file or a cited range up to 32 KB is
   given whole; a larger one to its first 32 KB, cut at a line's end, with its line count and the line it stopped at;
   once the whole reaches 96 KB, the files left are named with their size and line count alone. A path the Files list
   that does not exist yet, a directory and a binary file are named as such, never printed; brain.py not where the
@@ -811,7 +811,7 @@ printed by the same script under the same bound, and a revert takes both.
 
 - The brief writes the story's facts to one file, which its output names and the builder reads before any other: the
   story's own section of its epic, the current text of each file its Files list, and the lines of brain.py its
-  `Ports (brain.py lines):` cite, each with its line numbers, brain.py found where the loop's config says.
+  `Brain's behaviour (brain.py lines):` line cites (`Ports` before ST78), each with its line numbers, brain.py found where the loop's config says.
 - A file or a cited range up to 32 KB is given whole, a larger one to its first 32 KB cut at a line's end with its line
   count and where it stopped, and past 96 KB in all the rest are named with their size and line count alone, so the file stays one
   read. A path not there yet, a directory and a binary file are named, never printed.
