@@ -108,7 +108,7 @@ pub fn has_tracker_link(page: &Page) -> bool {
 
 /// The raw/ markdown file a digest's `source` names, among the store's `listed` files: a path form under raw/, or a
 /// stem only one file under raw/ has (brain's `_raw_file`).
-fn raw_file(source: &str, listed: &[RelPath]) -> Option<RelPath> {
+pub(crate) fn raw_file(source: &str, listed: &[RelPath]) -> Option<RelPath> {
     let target = ref_target(source);
     let target = target.strip_suffix(".md").unwrap_or(target);
     if target.is_empty() {
@@ -128,7 +128,7 @@ fn raw_file(source: &str, listed: &[RelPath]) -> Option<RelPath> {
 }
 
 /// The lowercase hex sha256 of `bytes`.
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 

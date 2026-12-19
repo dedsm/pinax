@@ -8,9 +8,11 @@ use std::fmt;
 use std::str::FromStr;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{ArgGroup, CommandFactory, FromArgMatches, Parser, Subcommand};
 use pinax_encryption::refusal::CommandClass;
-use pinax_pages::schema::{Attention, Kind, Status};
+use pinax_pages::new::Request;
+use pinax_pages::schema::{Attention, Horizon, Kind, Status};
+use pinax_pages::shapes::{DigestOf, Event, Org, Person, ShapeCreator};
 
 /// A local-first second brain that coding agents keep.
 #[derive(Debug, Parser)]
@@ -56,6 +58,8 @@ pub enum Command {
     Q(QueryArgs),
     /// Write one file under raw/inbox/ (or '-' from stdin); with --title, a named raw file instead.
     Capture(CaptureArgs),
+    /// Create a schema-perfect page: its kind's body skeleton (or its shape's), its path printed.
+    New(NewArgs),
 }
 
 impl Command {
@@ -76,6 +80,7 @@ impl Command {
             Command::Reindex(_) => CommandClass::Writer,
             Command::Q(_) => CommandClass::PageReader,
             Command::Capture(_) => CommandClass::Writer,
+            Command::New(_) => CommandClass::Writer,
         }
     }
 }
@@ -198,6 +203,82 @@ pub struct QueryArgs {
     pub json: bool,
 }
 
+/// `new`'s arguments: the kind, the slug, the fields, and one shape at most.
+#[derive(Debug, clap::Args)]
+#[command(group = ArgGroup::new("shape").multiple(false))]
+pub struct NewArgs {
+    #[arg(value_parser = one_of::<Kind>(Kind::NAMES))]
+    pub kind: Kind,
+    /// The page's slug; it may carry directories (scripts/deploy).
+    pub slug: Option<String>,
+    #[arg(long)]
+    pub title: Option<String>,
+    #[arg(long, value_parser = one_of::<Status>(Status::NAMES))]
+    pub status: Option<Status>,
+    #[arg(long, value_parser = one_of::<Attention>(Attention::NAMES))]
+    pub attention: Option<Attention>,
+    #[arg(long)]
+    pub summary: Option<String>,
+    /// The single next concrete move.
+    #[arg(long)]
+    pub next: Option<String>,
+    #[arg(long)]
+    pub due: Option<String>,
+    /// Goals only: how far ahead the goal reaches (default quarter).
+    #[arg(long, value_parser = one_of::<Horizon>(Horizon::NAMES))]
+    pub horizon: Option<Horizon>,
+    #[arg(long)]
+    pub parent: Option<String>,
+    /// Comma-separated.
+    #[arg(long)]
+    pub tags: Option<String>,
+    /// A person page (resource + tags:[person], person skeleton).
+    #[arg(long, group = "shape")]
+    pub person: bool,
+    /// An organisation page (resource + tags:[org]; mocs/orgs.md).
+    #[arg(long, group = "shape")]
+    pub org: bool,
+    /// A dated note you wrote for yourself (resource + tags:[event]; the file name gets today's date; default status
+    /// done).
+    #[arg(long, group = "shape")]
+    pub event: bool,
+    /// The compiled reading of a raw/ file (resource + tags:[digest], source + sha256 pinned).
+    #[arg(long, group = "shape", value_name = "RAW_FILE")]
+    pub digest_of: Option<String>,
+}
+
+impl NewArgs {
+    /// What the flags ask the Pages context for.
+    pub fn request(&self) -> Request {
+        Request {
+            kind: self.kind,
+            slug: self.slug.clone(),
+            title: self.title.clone(),
+            status: self.status,
+            attention: self.attention,
+            summary: self.summary.clone(),
+            next: self.next.clone(),
+            due: self.due.clone(),
+            horizon: self.horizon,
+            parent: self.parent.clone(),
+            tags: self.tags.clone(),
+        }
+    }
+
+    /// The shape a flag asks for, when one does.
+    pub fn shape(&self) -> Option<Box<dyn ShapeCreator>> {
+        if self.person {
+            Some(Box::new(Person))
+        } else if self.org {
+            Some(Box::new(Org))
+        } else if self.event {
+            Some(Box::new(Event))
+        } else {
+            self.digest_of.clone().map(|raw| Box::new(DigestOf(raw)) as Box<dyn ShapeCreator>)
+        }
+    }
+}
+
 /// A value of one of the page schema's lists, by its name: clap offers the names as the choices.
 fn one_of<T>(names: &'static [&'static str]) -> impl TypedValueParser<Value = T>
 where
@@ -295,6 +376,7 @@ mod tests {
         assert_eq!(class(&["pinax", "q", "--under", "p", "--json"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "capture", "x"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "capture", "--title", "t", "-"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "new", "project", "p"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

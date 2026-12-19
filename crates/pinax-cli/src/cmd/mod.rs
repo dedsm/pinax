@@ -8,6 +8,7 @@ mod config;
 mod encrypt;
 mod json;
 mod links;
+mod new;
 mod normalize;
 mod q;
 mod reindex;
@@ -106,5 +107,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Reindex(args) => reindex::run(args, cx, out, err),
         Command::Q(args) => q::run(args, cx, out, err),
         Command::Capture(args) => capture::run(args, cx, out, err),
+        Command::New(args) => new::run(args, cx, out, err),
     }
 }

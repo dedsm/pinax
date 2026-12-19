@@ -22,6 +22,7 @@ use pinax_kernel::store::{ReadError, StoreFiles};
 use crate::discover;
 use crate::frontmatter::{parse, serialize};
 use crate::page::{Page, PageRef, Value};
+use crate::plan::{Unreadable, Write, WriteSet};
 use crate::ports::PageUniverse;
 use crate::py;
 use crate::schema::{GITKEEP, SCAFFOLD_DATE, kind_synonym, status_synonym};
@@ -33,38 +34,6 @@ pub enum Target {
     Store,
     /// These files, in this order; one that is not there is skipped.
     Paths(Vec<RelPath>),
-}
-
-/// One file to write: its path and its new text.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Write {
-    pub path: RelPath,
-    pub text: String,
-}
-
-/// The files a run of `normalize` changes, in the order it says so.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct WriteSet {
-    writes: Vec<Write>,
-}
-
-impl WriteSet {
-    /// The writes, in order.
-    pub fn writes(&self) -> &[Write] {
-        &self.writes
-    }
-
-    /// Whether nothing changes.
-    pub fn is_empty(&self) -> bool {
-        self.writes.is_empty()
-    }
-}
-
-/// A file `normalize` had to read and could not: still ciphertext, not text, or not readable.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unreadable {
-    pub path: RelPath,
-    pub error: ReadError,
 }
 
 /// The write set that normalizes `target` in the store whose files are `files` (and, for the whole store, whose
@@ -85,7 +54,7 @@ pub fn normalize(
     };
     let mut set = WriteSet::default();
     for path in paths {
-        if set.writes.iter().any(|w| w.path == path) {
+        if set.has(&path) {
             continue;
         }
         let text = match files.read_text(&path) {
@@ -98,13 +67,13 @@ pub fn normalize(
         normalize_page(&mut page, today);
         let after = serialize(&page);
         if before != after {
-            set.writes.push(Write { path, text: after });
+            set.push(Write { path, text: after });
         }
     }
     for path in keeps {
         // brain's `st_size == 0` on a regular file: anything that cannot be read is no empty `.gitkeep`.
         if files.read_prefix(&path, 1).is_ok_and(|b| b.is_empty()) {
-            set.writes.push(Write { path, text: GITKEEP.to_owned() });
+            set.push(Write { path, text: GITKEEP.to_owned() });
         }
     }
     Ok(set)
