@@ -140,8 +140,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
   never "CI failed". Once a story's pushed head is in the base and the base has moved past
   it, `next` says the story landed and points at `scripts/dev epic next`. The files the compile cache's key reads
-  (`cacheKey`: the lockfile, the workspace members' manifests, the toolchain, and `nix/package.nix`, which declares the
-  dependencies' derivation CI's Nix jobs take from the binary cache), which tell a cold run; and the jobs that run the loop's
+  (`cacheKey`: the lockfile, the workspace members' manifests, the toolchain, and `nix/package.nix` and
+  `flake.nix`, which make the dependencies' derivation CI's Nix jobs take from the binary cache), which tell a cold run; and the jobs that run the loop's
   tests (`loopJob`, a pattern of their names).
 
 ## CI and check time
@@ -291,5 +291,6 @@ crane in `nix/package.nix`, and the package). Nix takes from it only paths signe
 pins; only the package jobs write it, on a push to `main` alone, naming the environment `cachix` that only `main` may
 deploy to, the token given to their push step alone. A cache that is down or slow fails no job: Nix gives up on it
 after 5 s and builds what it cannot fetch, and a failed push is not the job's failure. A cold cache (empty, or after a
-change to `flake.lock` or `nix/package.nix`, which `cacheKey` names) costs one run its dependencies' build, about 220 s. A loop step runs `origin/main`'s copy in its own process (one node, one
+change to `flake.lock`, `flake.nix` or `nix/package.nix`, which `cacheKey` names) costs one run its dependencies' build,
+about 220 s. A loop step runs `origin/main`'s copy in its own process (one node, one
 `git cat-file --batch`); a copy that fails to load ends the step with exit status 3, naming the file that failed.
