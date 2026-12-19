@@ -20,8 +20,8 @@
       "why": "Facts given by a script still enter the context, are written to the cache and are re-read; only the extra requests go away. Pricing by share overstates the move about 6 times and would steer the next retro wrong.",
       "arithmetic": "The tally's moves: builder 19/52 x $5.64 = $2.06, general reviewer 18/19 x $1.12 = $1.06, docs reviewer 4/5 x $0.17 = $0.14, total $3.26. Priced by removed requests (cache reads of each read request plus its output): about $0.37 + $0.11 for the builder, $0.05-0.10 for the general reviewer, about $0.02 for the docs reviewer, total about $0.55. Even the read outputs' whole carried cost in the tally's shell table is only $0.69 (cat $0.4813 + sed $0.1151 + grep $0.0771 + ls $0.0165).",
       "state": "accepted",
-      "epic": "E48",
-      "decided": "2026-12-13T22:46:57.163Z"
+      "decided": "2026-12-13T22:46:57.163Z",
+      "story": "ST48"
     },
     {
       "id": "P3",
@@ -31,8 +31,8 @@
       "why": "E03's 19 Touches included args.rs, refusal.rs and cmd/version.rs but not the glossary. Finding R1 (docs reviewer) was the missing output and exit rule of `pinax version` (AGENTS.md rule 7), and R4 was a test copying the glossary's refusal-code list. A gap in the brief makes the glossary part of the plan, not a fix after review.",
       "arithmetic": "1 of 4 findings (25%) came from this omission. The fix cost the builder 2 requests at a context of about 160k tokens (22:21:16, 22:21:23): about 320k cache reads = $0.16, plus about 650 output tokens = $0.02, plus a commit after review (cc8e809). The check costs no tokens. Keep the docs reviewer: at $0.17 it found R1.",
       "state": "accepted",
-      "epic": "E48",
-      "decided": "2026-12-13T22:46:57.443Z"
+      "decided": "2026-12-13T22:46:57.443Z",
+      "story": "ST48"
     },
     {
       "id": "P4",
@@ -42,8 +42,8 @@
       "why": "Every builder cache write was billed at the 1-hour rate, yet no wait in the run needed it: the longest was 3m47s (the CI wait, 22:21:59-22:25:46), the next 1m34s (the review wait). The reviewers already use the 5-minute rate. The lifetime is a Claude Code setting for the session, so the loop would have to change how it launches the session; which setting does it still needs checking. One run is too few to switch on.",
       "arithmetic": "135,731 builder cache-write tokens x $10/M (1h) = $1.357 against x $6.25/M (5m) = $0.848, a saving of $0.51 a build (9% of the builder's $5.64, 7% of the run). A 5-minute expiry rewrites about 165k tokens x $6.25/M = $1.03, so the 5-minute rate stays cheaper while fewer than about 1 build in 2 waits over 5 minutes. Decision rule: after 5 runs, switch if fewer than 2 had a wait over 300 s.",
       "state": "accepted",
-      "epic": "E48",
-      "decided": "2026-12-13T22:46:57.898Z"
+      "decided": "2026-12-13T22:46:57.898Z",
+      "story": "ST48"
     },
     {
       "id": "P5",
@@ -53,8 +53,8 @@
       "why": "The builder's longest wait in every build is the CI wait (225, 241, 238, 291 s), growing and 10 s short of 300 in E48; ci blocks in gh run watch up to 3,600 s, so once P4 switches the builder to the 5-minute cache one long CI run rewrites its whole context.",
       "arithmetic": "Switch saves $6.94 - $4.34 = $2.60 over 4 builds, $0.65 a build; one expiry rewrites about 200k tokens (E05: 221,195) x $6.25/M = $1.25, two builds' saving; a re-call of ci is about 200k x $0.5/M = $0.10 of cache read plus about 100 output tokens. Net about $0.55 a build kept instead of a loss whenever CI runs past 5 minutes. Review waits (124, 146, 228, 183 s) are the next risk, bounded by the size cap.",
       "state": "accepted",
-      "epic": "E49",
-      "decided": "2026-12-14T22:20:17.199Z"
+      "decided": "2026-12-14T22:20:17.199Z",
+      "story": "ST49"
     },
     {
       "id": "P6",
@@ -64,8 +64,8 @@
       "why": "base() uses push.base only while HEAD equals push.head; once main moves past E05's push, base is HEAD, currentEpic takes the newest brief (E05) and state() answers 'tests: no commit of E05 yet'.",
       "arithmetic": "Costs correctness, not dollars: a session that follows it re-briefs or rebuilds a landed epic (E05 was $14.03 and 28.3 min), or at least spends requests at 45k-150k context ($0.02-0.08 each) finding out; the 4 builds made 7 next calls ($0.07 carried). The fix costs no tokens.",
       "state": "accepted",
-      "epic": "E49",
-      "decided": "2026-12-14T22:20:17.463Z"
+      "decided": "2026-12-14T22:20:17.463Z",
+      "story": "ST49"
     },
     {
       "id": "P7",
@@ -75,8 +75,8 @@
       "why": "measure() sets over on code+tests but the gate's line reads as code against the limit; builder and reviewers misread it in E04 and E05; and .claude/ is skipped, so loop epics measure 0 and get no cap.",
       "arithmetic": "E04 at review was 1,228 + 480 = 1,708 lines, 42% over, rejected as '28 lines over (2%)'; E05 1,558 + 764 = 2,322, 94% over: the 2 rejected findings of 18, both on the misread number. E48 becomes 212 code + 203 tests = 415 lines (tests per code 0.96, not null). No dollar case for splitting: builder $/line 0.0052/0.0049/0.0049 and general reviewer 0.00103/0.00075/0.00104 for E03-E05, linear; findings per 1,000 lines fell 3.7 to 2.9 to 2.6. The story rule ('split before it is built') and the gate ('reported, not refused') disagree: David's call. At 0.45 tests per code line, M is about 830 code lines; S2 averaged 2,034 lines an epic.",
       "state": "accepted",
-      "epic": "E49",
-      "decided": "2026-12-14T22:20:17.658Z"
+      "decided": "2026-12-14T22:20:17.658Z",
+      "story": "ST49"
     },
     {
       "id": "P8",
@@ -86,8 +86,8 @@
       "why": "The table is a second copy of what architecture.toml gives each context (rule 4) and already drifted: E48's R1 found rows naming paths no context declares, and it still omits local.toml's files. Changing the declaration needs a decision record.",
       "arithmetic": "Costs correctness: E48 R1 (medium, its only medium) found crates/pinax-hooks/**, schemas/**, templates/** in the table; an epic changing a contract (Views) or the hook protocol (Commits) would have got no glossary gap. Missing glossary updates were 2 of 15 findings on the code epics (E03 R1, E05 R1); P3 priced one at about $0.18 of builder work plus a commit after review. Still missing: crates/pinax-config/src/local.rs and crates/pinax-fs/src/machine.rs (XDG_CONFIG_HOME/local.toml, E05 docs R1).",
       "state": "accepted",
-      "epic": "E50",
-      "decided": "2026-12-14T22:20:18.113Z"
+      "decided": "2026-12-14T22:20:18.113Z",
+      "story": "ST50"
     },
     {
       "id": "P9",
@@ -97,8 +97,8 @@
       "why": "shellKind strips rtk, so 'rtk read <file>' has kind read, which SHELL_READS lacks; the builder's file reads through rtk are counted as non-reads, understating the measure P1 is weighed by.",
       "arithmetic": "3 calls, 8,780 output tokens (2,927 a call, the most per call of any kind: cat 1,727, sed 1,256), 569,059 carried tokens ($0.28) marked as not reads: the read-carried total of $3.46 is understated by 8%, and up to 3 of the 111 removable requests are missed (at most about $0.20 of the builder's $7.32 move).",
       "state": "accepted",
-      "epic": "E49",
-      "decided": "2026-12-14T22:20:17.910Z"
+      "decided": "2026-12-14T22:20:17.910Z",
+      "story": "ST49"
     },
     {
       "id": "P10",
@@ -108,8 +108,8 @@
       "why": "Builds whose worktree was removed are lost to the tally: tally.mjs reports() only reads <tree>/tmp/loop of the trees `git worktree list` still shows, so removing a worktree drops its build. Its transcripts survive under ~/.claude/projects/<path>, which the copied report still points to. Spec reports are charged for the whole session, and the cause is this: report.mjs firstWrite counts any Bash command whose text contains a changed path (command.includes(p)), a read included, and began = min(commit, wrote). So an orchestrator session that read the stories early is charged from its start. The tally already keeps the date of the last retro in the shared git directory, so this adds no new place.",
       "arithmetic": "The tally counts $47.04 over 5 landed M builds (6.93, 9.98, 14.03, 8.33, 7.77; median $8.33, 124.5 min). Adding E40 ($25.14) and E50 ($8.84) gives $81.02 over 7: 42% of the dollars are invisible. The median goes to $8.84 (+6%) and the mean from $9.41 to $11.57. E40's 31.1M tokens are 57% of all five tallied runs' 54.5M, its 4 full checks against 2 in every tallied build, and its 16 findings make it the build the retro most needed to see. The cache-lifetime rule (P4: switch if fewer than 2 of 5 waited over 300 s) is judged without E40's 36.2-min run. Spec reports charged from session start: spec-88f3729d56bc $178.20 / 1,902.8 min, spec-2dc9ff9ef9ee $52.56 / 1,161.6 min, spec-8bda9925a775 $19.13 / 1,396.1 min (builder from 2026-12-13T23:24Z, first commit 2026-12-14T22:25Z, its reviewer 22:25:44Z). That is $249.89 in total, against $1.54 / 11.2 min and $2.36 / 10.4 min for the two spec runs with a correct span. Cost: no tokens, one file copy of a few KB per run.",
       "state": "accepted",
-      "epic": "E57",
-      "decided": "2026-12-15T18:53:06.738Z"
+      "decided": "2026-12-15T18:53:06.738Z",
+      "story": "ST57"
     },
     {
       "id": "P11",
@@ -119,8 +119,8 @@
       "why": "Records are keyed by commit id, so a rebase loses them: Gate records are gate-<sha>.json. redRecord falls back to %T, the whole repository's tree, which changes on any rebase onto a moved base. Tests and fix reviews are matched by r.head === testsCommit.sha or latest.head !== tip. A spec id is spec-<first sha>. ci refuses to run without push.json. A review judged an identical diff, and a red proof stands as it was made, so neither needs to run again. The gate does: the merged tree is new code.",
       "arithmetic": "The builder estimated E40's refused push cost 1 red, 1 opus tests review, 1 gate and 1 fix review. The gate stays, which leaves: a tests review at the general reviewer's median of $1.29 a review (range $1.09-$2.43); a sonnet fix review at about $0.15 (the docs reviewer's $0.74 over 5); red at about 2 builder requests x $0.12 = $0.24; and briefing, recording and answering two reviewers at about 6 requests x $0.12 = $0.72. That is about $2.40 per rebase, 10% of E40's $25.14, plus two review waits of 124-228 s each (P5's data). With builds running side by side in worktrees, every landing moves origin/main under each build still in flight; 1 of the 7 S3 builds was hit. Cost of the change: one git patch-id call per record lookup.",
       "state": "accepted",
-      "epic": "E57",
-      "decided": "2026-12-15T18:53:06.913Z"
+      "decided": "2026-12-15T18:53:06.913Z",
+      "story": "ST57"
     },
     {
       "id": "P12",
@@ -130,8 +130,8 @@
       "why": "A runner shortage reads as a CI failure, and a queued job as running: gate.mjs ci only reads gh run list at the run level and counts completed with conclusion !== 'success' as failed, cancelled included. A run in progress with its macOS job still queued is shown as running. A 'CI failed' that wasn't a failure also teaches the session to rerun real failures.",
       "arithmetic": "There were 5 false failures in two days, and each rerun passed. Each one cost: next saying 'stop: CI failed … fix it in a commit of its own'; the session reading the run (about 2-4 requests x $0.12 = $0.24-0.48); a rerun by hand; and another ci call (up to 240 s, about $0.12). That is about $0.40-0.60 each, about $2-3 over the five, plus the stall until someone notices. Rerunning automatically costs one gh call and no tokens. Telling queued from running costs nothing, and the 240 s bound is unchanged.",
       "state": "accepted",
-      "epic": "E57",
-      "decided": "2026-12-15T18:53:07.099Z"
+      "decided": "2026-12-15T18:53:07.099Z",
+      "story": "ST57"
     },
     {
       "id": "P13",
@@ -141,8 +141,8 @@
       "why": "The gate never lists a fixture or harness change made after red: gate.mjs filters tests_changed by cfg.red.tests, which only matches tests/tests/*.rs, crates/*/tests/*.rs and the loop's *.test.mjs. red.fixtures is [] while testPaths covers all of tests/. A fixture or harness change after red can weaken proven tests (AGENTS.md 'Never'), yet the line says 'none'.",
       "arithmetic": "The script costs no tokens. Each listed fixture costs the general reviewer about one more read request: ($3.17 cache read + $1.74 output) / 125 turns = about $0.04. Against that: one weakened test that lands unreviewed costs a later epic, at the median M of $8.33-8.84.",
       "state": "accepted",
-      "epic": "E57",
-      "decided": "2026-12-15T18:53:07.288Z"
+      "decided": "2026-12-15T18:53:07.288Z",
+      "story": "ST57"
     },
     {
       "id": "P14",
@@ -152,8 +152,8 @@
       "why": "No reviewer has the architecture lens: the reviewer kinds are general, docs, security, tests, fix and spec. AGENTS.md rule 1 asks for 'a decision record, in the same change, and a second reviewer' when the map changes, and the loop enforces neither. specPaths (docs/**) lets a spec-only change edit architecture.toml with only the spec reviewer. After E50 landed, the review the orchestrator ran by hand found 1 high, 2 medium and 4 low, now epic E54.",
       "arithmetic": "Priced as one more general-reviewer-sized opus agent. Over 5 reviews, $2.44 cache write, $3.17 cache read and $1.74 output, so per review $0.49 to write its own context (about 78k tokens at $6.25/M, 5-minute rate), $0.63 to re-read it over about 25 turns (about 1.27M tokens at $0.5/M), and $0.35 of output. For the builder, about 3 requests to brief, record and answer it (3 x $0.12 = $0.36), and about 2k tokens of findings re-read on its remaining requests (about 20 x 2k x $0.5/M = $0.02). That is about $1.85 per build that triggers it, 1 of 7 S3 builds (E50), about $0.26 a build averaged. Against that, E54 is a whole extra epic (median M $8.33-8.84) plus the review run by hand. The reviewer pays for itself if it saves one follow-up epic per about 4-5 triggered builds ($8.33 / $1.85 = 4.5).",
       "state": "accepted",
-      "epic": "E57",
-      "decided": "2026-12-15T18:53:07.446Z"
+      "decided": "2026-12-15T18:53:07.446Z",
+      "story": "ST57"
     },
     {
       "id": "P15",
@@ -174,8 +174,8 @@
       "why": "Reading files is still the biggest cost the loop could remove. E41's context grew from 28k to 205k tokens before red, and its 131 requests averaged a 244k context. A fact sheet can replace whole-file reads of named paths, not grep or ls exploration. It adds no agent: the cache write of the facts is already counted in the tally's move.",
       "arithmetic": "Tally moves: builder 280 of 685 requests read only facts: 33,026,337 cache reads ($16.51) + 209,881 output ($5.25) - 432,261 tokens of facts written ($4.32) = $17.44 over 10 builds, $1.74 a build; general reviewer 220 of 236 requests, $6.14, $0.61 a build. Reads of whole files at named paths (sed $4.43, cat $3.38, rtk read $1.29 at 4,449 tokens a call, head and tail $0.05) are $9.15 of the $11.22 that reads carry, summed over every role (82%); exploration (grep $0.97, ls $0.88, find $0.06) is not replaceable. Expected saving about 0.82 x $1.74 = $1.43 a build for the builder, plus up to $0.61 for the general reviewer.",
       "state": "accepted",
-      "epic": "E62",
-      "decided": "2026-12-19T02:56:00.250Z"
+      "decided": "2026-12-19T02:56:00.250Z",
+      "story": "ST62"
     },
     {
       "id": "P17",
@@ -388,8 +388,8 @@
         "why": "Counting by the transcript's effort is a plain change to the judge (report.mjs, tally.mjs), but making the session run at the briefed effort needs a mechanism the loop lacks, and brief.mjs and config.json carry the review, done check and risk floor guarantees."
       },
       "state": "accepted",
-      "epic": "E63",
-      "decided": "2026-12-19T02:56:01.228Z"
+      "decided": "2026-12-19T02:56:01.228Z",
+      "story": "ST63"
     },
     {
       "id": "P21",
@@ -543,8 +543,8 @@
         "why": "One key of the judge's config, whose meaning (strictly over the threshold) stays; a crossing only prompts a look, since David decides every revert."
       },
       "state": "accepted",
-      "epic": "E63",
-      "decided": "2026-12-19T02:56:01.455Z"
+      "decided": "2026-12-19T02:56:01.455Z",
+      "story": "ST63"
     },
     {
       "id": "P24",
@@ -873,8 +873,8 @@
         "why": "It changes when the review guarantee is met (brief.mjs state) and adds decision records to the architecture row, and it needs a choice of what the second review reads: the fixes' range or the whole change."
       },
       "state": "accepted",
-      "epic": "E64",
-      "decided": "2026-12-19T02:56:01.667Z"
+      "decided": "2026-12-19T02:56:01.667Z",
+      "story": "ST64"
     },
     {
       "id": "P28",
@@ -932,8 +932,8 @@
         "why": "It changes what the judge counts. It needs a threshold (every request on the configured model puts E11 out; 90% keeps it in) and a choice of whether effort also excludes, which would empty S and XS since E60, E61 and E43 all ran at high; best decided together with P20."
       },
       "state": "accepted",
-      "epic": "E63",
-      "decided": "2026-12-19T02:56:00.972Z"
+      "decided": "2026-12-19T02:56:00.972Z",
+      "story": "ST63"
     },
     {
       "id": "P29",
@@ -997,8 +997,8 @@
         "why": "A narrow change to the block's shape and to record's message. The refusal without a re-rating stays, so the review guarantee is unchanged."
       },
       "state": "accepted",
-      "epic": "E64",
-      "decided": "2026-12-19T02:56:01.915Z"
+      "decided": "2026-12-19T02:56:01.915Z",
+      "story": "ST64"
     },
     {
       "id": "P30",
@@ -1140,8 +1140,8 @@
         "why": "It draws the line between the map and the published language in AGENTS.md rule 1, which only David moves. The brief's fact is obvious once the line is drawn."
       },
       "state": "accepted",
-      "epic": "E64",
-      "decided": "2026-12-19T02:56:02.141Z"
+      "decided": "2026-12-19T02:56:02.141Z",
+      "story": "ST64"
     },
     {
       "id": "P32",
@@ -1192,8 +1192,8 @@
         "why": "It touches the judge and ci (report.mjs), and a run nested in another's span needs a rule for which run owns the overlap before it is built."
       },
       "state": "accepted",
-      "epic": "E66",
-      "decided": "2026-12-19T07:02:48.272Z"
+      "decided": "2026-12-19T07:02:48.272Z",
+      "story": "ST66"
     },
     {
       "id": "P33",
@@ -1248,8 +1248,8 @@
         "why": "It changes what the judge compares (tally.mjs, config.json): which reviewer stands for quality, and how thin a risk-matched window may be before it reads too early, need deciding first."
       },
       "state": "accepted",
-      "epic": "E66",
-      "decided": "2026-12-19T07:02:48.514Z"
+      "decided": "2026-12-19T07:02:48.514Z",
+      "story": "ST66"
     },
     {
       "id": "P34",
@@ -1297,8 +1297,8 @@
         "why": "The test files enforce no guarantee (retro facts) and red, the done check and check.d/loop already take several *.test.mjs files; it is a mechanical move of tests behind one harness."
       },
       "state": "accepted",
-      "epic": "E66",
-      "decided": "2026-12-19T07:02:48.742Z"
+      "decided": "2026-12-19T07:02:48.742Z",
+      "story": "ST66"
     },
     {
       "id": "P35",
@@ -1361,8 +1361,8 @@
         "why": "It weakens the done check's evidence unless the coverage is derived, not copied (rule 4): the gate must learn from the check's own run that it ran those tests, not from a second list of what check.d/loop runs."
       },
       "state": "accepted",
-      "epic": "E66",
-      "decided": "2026-12-19T07:02:48.969Z"
+      "decided": "2026-12-19T07:02:48.969Z",
+      "story": "ST66"
     },
     {
       "id": "P36",
