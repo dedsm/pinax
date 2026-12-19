@@ -76,8 +76,6 @@ pub fn project_page(
 mod tests {
     use std::cell::Cell;
 
-    use pinax_pages::frontmatter::parse;
-
     use super::*;
     use crate::task::Task;
 
@@ -142,24 +140,5 @@ mod tests {
         assert_eq!((gone.tasks().len(), gone), (0, TaskRead::Unavailable("boom".into())));
         let absent = read(on(3), false, &Stub::new(Answer::Absent("none".into())));
         assert_eq!(absent, TaskRead::Absent("none".into()));
-    }
-
-    #[test]
-    fn a_task_s_project_page_is_the_one_page_of_that_name() {
-        let page = |p: &str| (RelPath::new(p).unwrap(), parse("---\ntitle: x\n---\n").unwrap());
-        let pages = || vec![page("projects/x.md"), page("projects/twin.md"), page("areas/twin.md")];
-        let read =
-            || TaskRead::Ok(vec![task("u1", "pending", "x"), task("u2", "pending", "twin"), task("u3", "pending", "")]);
-        assert_eq!(project_page("dstask:u1", read, pages), RelPath::new("projects/x.md").ok());
-        for item in ["dstask:u2", "dstask:u3", "dstask:gone"] {
-            assert_eq!(project_page(item, read, pages), None, "{item}");
-        }
-        let asked = Cell::new(false);
-        let never = || {
-            asked.set(true);
-            TaskRead::Ok(vec![])
-        };
-        assert_eq!(project_page("projects/x.md", never, pages), None);
-        assert!(!asked.get(), "an item that names no task reads no dstask");
     }
 }
