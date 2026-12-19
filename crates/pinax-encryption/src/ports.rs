@@ -70,7 +70,7 @@ pub trait RepoProbe {
 
     /// The blob id of each working file at `paths`, in order: as it is (`cleaned` false: past every filter), or as
     /// the clean filter would store it (`cleaned` true); none when git cannot say.
-    fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<String>>;
+    fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<ObjectId>>;
 
     /// Adds the working files at `paths` to the index again (`update-index --stdin`), through the clean filter; why
     /// not, when git refuses.
@@ -80,7 +80,7 @@ pub trait RepoProbe {
     fn restore_entries(&self, entries: &[Entry]) -> Result<(), String>;
 
     /// A blob's bytes as git stores them (ciphertext stays ciphertext), by its id; none when git cannot read it.
-    fn blob(&self, id: &str) -> Option<Vec<u8>>;
+    fn blob(&self, id: &ObjectId) -> Option<Vec<u8>>;
 
     /// Sets `key` to `value` in the repository's own configuration; why not, when git refuses.
     fn set_config(&self, key: &str, value: &str) -> Result<(), String>;
@@ -94,8 +94,48 @@ pub trait RepoProbe {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub path: RelPath,
-    pub mode: String,
-    pub id: String,
+    pub mode: FileMode,
+    pub id: ObjectId,
+}
+
+/// A git object's id: 40 (SHA-1) or 64 (SHA-256) lowercase hexadecimal digits, as git prints them.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ObjectId(String);
+
+impl ObjectId {
+    /// The id `text` is, or none when it is not one.
+    pub fn parse(text: &str) -> Option<ObjectId> {
+        let hex = text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        (hex && matches!(text.len(), 40 | 64)).then(|| ObjectId(text.to_owned()))
+    }
+
+    /// Its text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for ObjectId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A blob's mode in a tree or the index, as git prints it: six octal digits (`100644`, `100755`, `120000`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileMode(String);
+
+impl FileMode {
+    /// The mode `text` is, or none when it is not one.
+    pub fn parse(text: &str) -> Option<FileMode> {
+        (text.len() == 6 && text.bytes().all(|b| (b'0'..=b'7').contains(&b))).then(|| FileMode(text.to_owned()))
+    }
+}
+
+impl std::fmt::Display for FileMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
 }
 
 /// git-crypt, as an unlock runs it, and the unlock lock a checkout's commands take turns on.
@@ -172,7 +212,7 @@ mod memory {
 
     use pinax_kernel::relpath::RelPath;
 
-    use super::{Busy, Checkout, Entry, GitCrypt, Held, RepoProbe, StagedKey};
+    use super::{Busy, Checkout, Entry, GitCrypt, Held, ObjectId, RepoProbe, StagedKey};
 
     /// A repository in memory: the RepoProbe the context's domain tests hold.
     #[derive(Clone, Debug)]
@@ -181,12 +221,19 @@ mod memory {
         config: BTreeMap<String, String>,
         executables: BTreeSet<PathBuf>,
         tracked: Vec<RelPath>,
+        restore_fails: Option<String>,
     }
 
     impl MemoryRepo {
         /// A checkout as `checkout` says, with no configuration, no executable and nothing tracked.
         pub fn new(checkout: Checkout) -> MemoryRepo {
-            MemoryRepo { checkout, config: BTreeMap::new(), executables: BTreeSet::new(), tracked: Vec::new() }
+            MemoryRepo {
+                checkout,
+                config: BTreeMap::new(),
+                executables: BTreeSet::new(),
+                tracked: Vec::new(),
+                restore_fails: None,
+            }
         }
 
         /// The same repository, with `key` set to `value`.
@@ -210,6 +257,12 @@ mod memory {
         /// The same repository, tracking `path`.
         pub fn tracking(mut self, path: RelPath) -> MemoryRepo {
             self.tracked.push(path);
+            self
+        }
+
+        /// The same repository, where putting index entries back fails as `why` says.
+        pub fn failing_restore(mut self, why: &str) -> MemoryRepo {
+            self.restore_fails = Some(why.to_owned());
             self
         }
     }
@@ -259,7 +312,7 @@ mod memory {
             Vec::new()
         }
 
-        fn hash_files(&self, _paths: &[RelPath], _cleaned: bool) -> Option<Vec<String>> {
+        fn hash_files(&self, _paths: &[RelPath], _cleaned: bool) -> Option<Vec<ObjectId>> {
             None
         }
 
@@ -268,10 +321,10 @@ mod memory {
         }
 
         fn restore_entries(&self, _entries: &[Entry]) -> Result<(), String> {
-            Ok(())
+            self.restore_fails.clone().map_or(Ok(()), Err)
         }
 
-        fn blob(&self, _id: &str) -> Option<Vec<u8>> {
+        fn blob(&self, _id: &ObjectId) -> Option<Vec<u8>> {
             None
         }
 

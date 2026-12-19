@@ -45,6 +45,10 @@ paths from stdin, in the root, under the same rule; the root's `uses` entry name
 pre-push lines from stdin, in the root, under the same rule: read whole, once, parsed by the git adapter and handed to the Gate's P1;
 the root's `uses` entry names it (D-014).
 
+2026-12-19, ST22: the root asks whether stdin is a terminal (brain's `_pinentry_can_ask`, `sys.stdin.isatty()`), never
+reading it, so the auto-unlock knows whether gpg's pinentry could ask there; the answer is a value of the
+Environment handed to Encryption's policy, and the root's `uses` entry names it (D-017).
+
 ## Reversal
 
 A verb that reads stdin interactively (prompts, line by line) or a domain that must read input itself: then stdin

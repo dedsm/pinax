@@ -577,7 +577,7 @@ paths = ["crates/pinax-exec/**"]
 surface = ["run", "tool"]
 published = [{ part = "environment", paths = ["crates/pinax-exec/src/tool.rs"] }]
 reads = []
-uses = ["processes", "PATH"]
+uses = ["processes", "PATH", "file system (whether a program named by its path, or on PATH, is an executable file, D-017)"]
 
 # ---------------------------------------------------------------- composition root
 [[context]]
@@ -604,7 +604,7 @@ published = [
                               "crates/pinax-cli/src/cmd/config_page.rs"] },
 ]
 reads = "all contexts and adapters"
-uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011)", "stdout/stderr", "exit status", "current_exe"]
+uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017)", "stdout/stderr", "exit status", "current_exe"]
 
 # ---------------------------------------------------------------- non-runtime areas
 [[context]]

@@ -2,11 +2,10 @@
 //! hold it (the kernel's Revisions). git's output is parsed here, once, into those types.
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use pinax_encryption::ports::{Checkout, Entry, RepoProbe};
+use pinax_encryption::ports::{Checkout, Entry, FileMode, ObjectId, RepoProbe};
 use pinax_exec::run::RunOutcome;
 use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
@@ -166,7 +165,7 @@ impl RepoProbe for Repo {
     }
 
     fn is_executable(&self, path: &Path) -> bool {
-        std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        pinax_exec::tool::is_executable(path)
     }
 
     fn tracked_files(&self) -> Vec<RelPath> {
@@ -241,7 +240,7 @@ impl RepoProbe for Repo {
             .collect()
     }
 
-    fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<String>> {
+    fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<ObjectId>> {
         if paths.is_empty() {
             return Some(Vec::new());
         }
@@ -253,8 +252,8 @@ impl RepoProbe for Repo {
         let args: &[&str] =
             if cleaned { &["hash-object", "--stdin-paths"] } else { &["hash-object", "--no-filters", "--stdin-paths"] };
         let out = self.git.run_with_input(args, input.into_bytes()).ok()?;
-        let ids: Vec<String> = String::from_utf8_lossy(&out).lines().map(str::to_owned).collect();
-        (ids.len() == paths.len()).then_some(ids)
+        let ids: Option<Vec<ObjectId>> = String::from_utf8_lossy(&out).lines().map(ObjectId::parse).collect();
+        ids.filter(|ids| ids.len() == paths.len())
     }
 
     fn re_add(&self, paths: &[RelPath]) -> Result<(), String> {
@@ -267,8 +266,8 @@ impl RepoProbe for Repo {
             entries.iter().flat_map(|e| format!("{} {}\t{}\0", e.mode, e.id, e.path).into_bytes()).collect();
         changed(self.git.run_with_input(&["update-index", "-z", "--index-info"], input))
     }
-    fn blob(&self, id: &str) -> Option<Vec<u8>> {
-        Repo::blob(self, id).ok()
+    fn blob(&self, id: &ObjectId) -> Option<Vec<u8>> {
+        Repo::blob(self, id.as_str()).ok()
     }
 
     fn set_config(&self, key: &str, value: &str) -> Result<(), String> {
@@ -282,7 +281,7 @@ impl RepoProbe for Repo {
 
 /// An entry of a listing, when its path is a store path.
 fn entry(path: &str, mode: &str, id: &str) -> Option<Entry> {
-    Some(Entry { path: RelPath::new(path).ok()?, mode: mode.to_owned(), id: id.to_owned() })
+    Some(Entry { path: RelPath::new(path).ok()?, mode: FileMode::parse(mode)?, id: ObjectId::parse(id)? })
 }
 
 /// What a git command that changes the repository came to: nothing when it exits 0, else why (its stderr, else its

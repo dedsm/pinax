@@ -25,6 +25,12 @@ adapters have no clippy.toml, so no check could.
   installs as git-crypt/keys/default in a git directory, D-017)`. The key is git-crypt's file, in git-crypt's place,
   beside the runs of git-crypt that read it, as the unlock lock in the same git directory already is. Nothing else
   in the declaration changes.
+- The process toolkit's `uses` gains `file system (whether a program named by its path, or on PATH, is an executable
+  file, D-017)`: an unlock names git-crypt by its absolute path in the filter, so `Tool::locate` stats each
+  candidate. Its `is_executable` is the one test of an executable file; the git adapter's crypt state calls it in
+  place of its own copy.
+- The command line's stdin entry gains whether stdin is a terminal (D-011's ledger), which the auto-unlock's
+  pinentry check reads (ST22's architecture review, R15-R17).
 
 ## Rejected
 

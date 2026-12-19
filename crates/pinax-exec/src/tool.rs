@@ -88,8 +88,9 @@ impl Tool {
     }
 }
 
-/// An existing regular file someone may execute.
-fn is_executable(path: &Path) -> bool {
+/// An existing regular file someone may execute (through any link): the one test of it, which finding a tool and the
+/// crypt state's filter check both use.
+pub fn is_executable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 

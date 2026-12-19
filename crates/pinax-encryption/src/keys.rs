@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use pinax_kernel::store::is_ciphertext;
 
 use crate::fixed::is_plaintext_path;
-use crate::ports::{Entry, RepoProbe};
+use crate::ports::{Entry, ObjectId, RepoProbe};
 
 /// What every git-crypt key file starts with.
 pub const KEY_MAGIC: &[u8] = b"\0GITCRYPTKEY";
@@ -31,7 +31,7 @@ pub fn is_key(data: &[u8]) -> bool {
 /// One ciphertext blob of the store, from HEAD's tree, else the index (the first of the files that are not
 /// plaintext by rule, among the first 64), to try a key on before it is installed: none when there is none.
 pub fn sample(repo: &dyn RepoProbe) -> Option<Vec<u8>> {
-    let encrypted = |blobs: Vec<Entry>| -> Vec<String> {
+    let encrypted = |blobs: Vec<Entry>| -> Vec<ObjectId> {
         blobs.into_iter().filter(|e| !is_plaintext_path(&e.path)).map(|e| e.id).take(SAMPLED).collect()
     };
     let mut ids = encrypted(repo.blobs_at_head());
