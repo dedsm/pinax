@@ -77,7 +77,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   brief goes on), each numbered as the Read tool numbers lines. `bounds`: what it and each reviewer's brief print, in
   bytes: a file, a cited range or a file's diff whole up to `file` (32 KB), cut at a line's end past it with its line
   count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with its size and line
-  count, so each stays one read (P16). Each reviewer's brief inlines the diff of the range it reviews (the whole
+  count, so each stays one read (P16); the whole is what is printed, the section, the headings, the line numbers and
+  a reviewer's brief before its diff counted. Each reviewer's brief inlines the diff of the range it reviews (the whole
   change, the tests commit, or the fixes since the last review; a change to the specs' alike), the code and the tests
   before the paths `measure` skips, each file cut or left out named with the `git diff` that shows the rest.
 - `blackBox`: what an epic's done check may run, its full check (`check`) and the black-box tests (`tests`: the

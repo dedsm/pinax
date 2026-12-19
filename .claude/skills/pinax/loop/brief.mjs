@@ -307,21 +307,25 @@ const builderFor = (cfg, level, epic, past, saved) => {
 const boundsOf = (cfg) => ({ file: cfg.bounds?.file ?? 32768, total: cfg.bounds?.total ?? 98304, used: 0 })
 
 // The first lines of a text that fit what is left of the bounds: all of them, the first few (cut), or none (shown
-// null), with its size in bytes and its line count. Written here, since no library bounds a text by bytes at a line.
-const take = (bounds, text) => {
+// null), with its size in bytes and its line count. A text is bounded by its own bytes; the whole, by what is printed,
+// each line costing `extra` bytes more (its number). Written here, since no library bounds a text by bytes at a line.
+const take = (bounds, text, extra = 0) => {
   const all = text === '' ? [] : text.replace(/\n$/, '').split('\n')
   const bytes = Buffer.byteLength(text)
-  const room = Math.min(bounds.file, bounds.total - bounds.used)
-  if (bytes <= room) {
-    bounds.used += bytes
+  // Room kept for what is printed around a text: its heading, its fences, a diff's opening lines.
+  const left = bounds.total - bounds.used - 512
+  if (bytes <= bounds.file && bytes + extra * all.length <= left) {
+    bounds.used += bytes + extra * all.length
     return { bytes, lines: all.length, shown: all, cut: false }
   }
   let n = 0
   let size = 0
+  let cost = 0
   for (const line of all) {
     const more = Buffer.byteLength(line) + 1
-    if (size + more > room) break
+    if (size + more > bounds.file || cost + more + extra > left) break
     size += more
+    cost += more + extra
     n += 1
   }
   if (!n) {
@@ -331,7 +335,7 @@ const take = (bounds, text) => {
     if (!long) bounds.used = bounds.total
     return { bytes, lines: all.length, shown: null, cut: false, long }
   }
-  bounds.used += size
+  bounds.used += cost
   return { bytes, lines: all.length, shown: all.slice(0, n), cut: true }
 }
 
@@ -339,7 +343,8 @@ const take = (bounds, text) => {
 const fenceFor = (lines) => '`'.repeat(Math.max(3, ...lines.flatMap((l) => [...l.matchAll(/`+/g)].map((m) => m[0].length + 1))))
 // Lines numbered as the Read tool numbers them, the first numbered `from`.
 const linesOf = (n) => `${n} ${n === 1 ? 'line' : 'lines'}`
-const numbered = (lines, from = 1) => lines.map((l, i) => `${String(from + i).padStart(6)}\t${l}`)
+const NUMBER = 7
+const numbered = (lines, from = 1) => lines.map((l, i) => `${String(from + i).padStart(NUMBER - 1)}\t${l}`)
 const fenced = (lines, info = '') => {
   const f = fenceFor(lines)
   return [`${f}${info}`, ...lines, f]
@@ -394,7 +399,7 @@ const fileFacts = (root, bounds, rel) => {
 // A text given within the bounds, its lines numbered from `from`: whole, cut with its line count and where it
 // stopped, or named alone with its size and line count.
 const given = (bounds, title, text, from, rest, left) => {
-  const got = take(bounds, text)
+  const got = take(bounds, text, NUMBER)
   if (got.long) return [`### ${title}: left out, ${got.bytes} bytes, ${linesOf(got.lines)}: its first line alone passes ${bounds.file} bytes; ${left}`, '']
   if (!got.shown) return [`### ${title}: left out, ${got.bytes} bytes, ${linesOf(got.lines)}: the facts reached ${bounds.total} bytes in all; ${left}`, '']
   const end = from + got.shown.length - 1
@@ -428,7 +433,12 @@ const builderFacts = (root, cfg, record, listed) => {
 
   out.push(`## The files its Files list, as they stand`, '')
   if (!listed.length) out.push('Its Files list none.', '')
-  for (const rel of listed) out.push(...fileFacts(root, bounds, rel))
+  // The whole is what the file prints: the section, each heading and fence, and each line with its number.
+  const printed = () => {
+    bounds.used = Math.max(bounds.used, Buffer.byteLength(out.join('\n')))
+    return bounds
+  }
+  for (const rel of listed) out.push(...fileFacts(root, printed(), rel))
 
   const ranges = section ? portsOf(cfg, section) : []
   const at = referenceAt(root, cfg)
@@ -449,7 +459,7 @@ const builderFacts = (root, cfg, record, listed) => {
         continue
       }
       const part = lines.slice(a - 1, Math.min(b, lines.length))
-      out.push(...given(bounds, title, `${part.join('\n')}\n`, a, (next) => `read on from line ${next} of ${at}`, `read them in ${at}`))
+      out.push(...given(printed(), title, `${part.join('\n')}\n`, a, (next) => `read on from line ${next} of ${at}`, `read them in ${at}`))
     }
   }
   const file = path.join(recordsOf(root, cfg, record.epic.id), cfg.facts?.file || 'facts.md')
@@ -459,10 +469,13 @@ const builderFacts = (root, cfg, record, listed) => {
 }
 
 // The diff of a reviewer's range, inlined under the same bounds as the builder's facts: each file's diff whole, cut at
-// a line's end, or left out, each one cut or left out named with the git diff that shows the rest. The paths the gate
+// a line's end, or left out, each one cut or left out named with the git diff that shows the rest; the brief's text
+// before it counts toward the whole. The paths the gate
 // does not measure (lock files, generated files, the docs) come after the code and the tests.
-const diffOf = (root, cfg, range) => {
+const diffOf = (root, cfg, range, before = []) => {
   const bounds = boundsOf(cfg)
+  // The whole is the brief: what it says before the diff counts.
+  bounds.used = Buffer.byteLength(before.join('\n'))
   const names = (git(['diff', '--no-renames', '--name-only', '-z', range], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
   const skip = new RegExp(cfg.measure.skip)
   const ordered = [...names.filter((n) => !skip.test(n)), ...names.filter((n) => skip.test(n))]
@@ -887,10 +900,8 @@ const specBrief = (root, cfg, epic, kind) => {
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? (gate.ok ? 'passed' : 'failed') : 'not run'}.`,
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
     '',
-    ...diffOf(root, cfg, range),
-    '',
-    ...answerFor(kind),
   ]
+  lines.push(...diffOf(root, cfg, range, lines), '', ...answerFor(kind))
   return writeBrief(cfg, dir, kind, tip, range, lines)
 }
 
@@ -956,10 +967,8 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
     ...(kind === 'general' ? ['', ...rerateLines(cfg, said, mine, gate, risk)] : []),
     '',
-    ...diffOf(root, cfg, range),
-    '',
-    ...answerFor(kind),
   ]
+  lines.push(...diffOf(root, cfg, range, lines), '', ...answerFor(kind))
   return writeBrief(cfg, dir, kind, kind === 'tests' ? testsCommit : tip, range, lines)
 }
 

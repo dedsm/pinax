@@ -1922,9 +1922,10 @@ test('the facts file gives a file up to 32 KB whole, cuts a larger one at a line
   assert.doesNotMatch(facts, /\td 00100 /, 'the whole bounded at 96 KB')
   assert.match(facts, /crates\/pinax-kernel\/src\/e\.rs[^\n]*400 bytes[^\n]*10 lines/, 'past 96 KB a file is named with its size and line count')
   assert.doesNotMatch(facts, /\te 00001 /, 'and never printed')
-  const printed = facts.split('\n').filter((l) => /^ +\d+\t/.test(l)).map((l) => l.replace(/^ +\d+\t/, ''))
-  const bytes = printed.reduce((n, l) => n + Buffer.byteLength(l) + 1, 0)
-  assert.ok(bytes <= 98304 + 2048, `the files given stay within 96 KB in all, the section aside: ${bytes}`)
+  // The whole is what the file prints, its section, headings and line numbers included, the names after it aside.
+  const named = facts.split('\n').filter((l) => /^### .*: left out, /.test(l))
+  const bytes = Buffer.byteLength(facts) - named.reduce((n, l) => n + Buffer.byteLength(l) + 2, 0)
+  assert.ok(bytes <= 98304 + 256, `the facts file stays within 96 KB in all: ${bytes}`)
 })
 
 test('a brain.py not where the config says is named, and the brief goes on', () => {
@@ -2013,6 +2014,10 @@ test("a reviewer's diff is bounded as the facts are: a file's cut at 32 KB and p
   assert.doesNotMatch(said, /^\+e 00001 /m, 'a file past 96 KB is left out')
   assert.match(said, new RegExp(`crates/pinax-new/src/e\\.rs[^\\n]*left out[^\\n]*\`git diff ${range} -- crates/pinax-new/src/e\\.rs\``), 'and named with the git diff that shows it')
   assert.match(said, new RegExp(`tests/tests/a\\.rs[^\\n]*\`git diff ${range} -- tests/tests/a\\.rs\``), 'every file after it too')
+  // The whole is the brief: what it says before the diff counts, and so does every line of the diff.
+  const named = said.split('\n').filter((l) => /^- `[^`]+`: (?:cut|left out)/.test(l))
+  const bytes = Buffer.byteLength(said.split('\n## Your answer')[0]) - named.reduce((n, l) => n + Buffer.byteLength(l) + 1, 0)
+  assert.ok(bytes <= 98304 + 256, `the brief up to its diff's end stays within 96 KB: ${bytes}`)
 })
 
 test('a file whose first line alone passes 32 KB is named for that, and the files after it are still given', () => {
