@@ -1677,6 +1677,218 @@
         "why": "Baselines are David's recorded decisions (the ST66 reset), the change touches the judge (tally.mjs, report.mjs, config.json, which also enforces the done check and the risk floor), and windows as thin as M low n=2 need a rule for when they settle."
       },
       "state": "open"
+    },
+    {
+      "id": "P41",
+      "retro": "2026-12-19T11:16:17.194Z",
+      "kind": "measure",
+      "title": "The report records each compaction of the builder's context (when, at which loop step, tokens before and after, requests and cache reads after it), and the tally lists compacted builds beside their dollars and the findings recorded after the compaction",
+      "why": "Four builds ran into Claude Code's context ceiling and were auto-compacted mid-build, and no record says so. E08, ST16, ST17 and ST67 are 3 of the last 8 M builds; each compacted at 365,933-368,264 tokens down to 41,047-43,137 (compact_boundary, trigger auto). E65 (362k) and E66 (342k) came close. Compaction makes a build's later requests much cheaper, so the judge's windows, health and the context figures P37 and P38 rely on (context at request 20, at the tests commit) read differently across a compaction without saying so. Nothing yet tells whether losing the builder's context during fixes costs quality.",
+      "arithmetic": "Builder transcripts, from span start to end. Requests after compaction / average context after: E08 22 / 113k, ST16 67 / 142k, ST17 21 / 113k, ST67 23 / 118k; each restarted at 97-101k. Against staying at 368k, compaction saved them (n x 368k - sum of their contexts) x $0.5/M: $2.80, $7.54, $2.66, $2.87. All four landed with 0 CI runs red and 0 later defects (the tally's one defect fixes ST64). Review rounds after the compaction found little: ST16 architecture round 3 found 0 and the fix reviewer 1 low; ST17 architecture round 2 found 1 low. The measure removes nothing by itself and adds no agent; its cost is one pass over transcript lines the report already reads.",
+      "files": [
+        ".claude/skills/pinax/loop/span.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/report.test.mjs",
+        ".claude/skills/pinax/test/tally.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/span.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "The transcripts already carry compact_boundary with its trigger and preTokens/postTokens. It adds a field and a listing and changes no verdict, though report.mjs, span.mjs and tally.mjs enforce ci and the judge, so the tests must show verdicts unchanged."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P42",
+      "retro": "2026-12-19T11:16:17.194Z",
+      "kind": "config",
+      "title": "A trial: build sessions auto-compact at about 250k tokens of context instead of the ceiling's 368k, over five M builds, judged as the effort trial is: general-reviewer findings per build, CI runs red and later defects against the builds before",
+      "why": "Context per request drives the builder's cost: $200.68 of its $293.83 over 20 builds is cache reads. M builds spend their second half at 250-366k. The four builds that compacted ran on at a third of that context and landed clean. Compacting earlier, at a point most M builds pass while fixing review findings, is the one lever on context that needs no change to what the builder reads (open P19 and P37). Claude Code 2.1.352 has the settings for it (autoCompactWindow; the environment variables CLAUDE_CODE_AUTO_COMPACT_WINDOW and CLAUDE_AUTOCOMPACT_PCT_OVERRIDE), but what exactly each does is still to be checked. Setting it in the checked-in .claude/settings.json would reach David's own conversations, his reason for dropping P18. It belongs on the build session alone (its launch, or the build worktree's ignored settings.local.json), the same mechanism open P21 needs.",
+      "arithmetic": "15 of 20 M builds passed 250k (between request 42 and 112), with 11-141 requests after (E08 96, E09 78, E12 49, E41 73, E65 90, E66 67, ST13 51, ST16 141, ST17 94, ST67 83 ...); 5 never did. No S build passed it (highest: ST56 213k, E43 211k, ST68 201k). A compaction restarted context at 97-101k in all four observed builds, so each later request carries about 150k fewer tokens: 150k x $0.5/M = $0.075. Over the 20 M builds the median is 36.5 such requests, $2.74. Less the compaction pass itself (about 250k read, $0.13, plus a summary of about 10k output, $0.25; it may be billed outside the main transcript, which shows 'precomputed', 41 ms), $2.34. Halved for what the builder must re-read after losing context: about -$1.2 a M build. Observed compactions so far: 4 builds, 0 CI runs red, 0 defects, 0-2 low findings in the reviews after. It shares its saving with open P19 and P37 (less reading means fewer requests past 250k) and with the read-batching proposal; they do not add up. It adds no agent.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/tally.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -1.2
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It needs a per-session setting that never reaches David's own conversations, shared with P21. The threshold's semantics in Claude Code must be checked. It also needs the compaction measure first, and a trial rule beside the effort trial's in config.json and tally.mjs (the done check, the risk floor, the judge)."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P43",
+      "retro": "2026-12-19T11:16:17.194Z",
+      "kind": "skill rule",
+      "title": "The builder and the reviewers issue the reads they already know they need together, as several tool calls in one message or one shell command that prints several ranges, because each request re-reads the whole context",
+      "why": "The builder makes 1.08 tool calls per read-only request (565 calls in 521 requests) and the general reviewer 1.13 (353 in 312). In practice reads go one per request, and each request carries the whole context again, about 240k for a builder fixing review findings and about 71k for the general reviewer. The facts sheet and open P19/P37 cut how much is read; this cuts how many times the context is paid to read it. Neither feat/SKILL.md (which says only 'explore (grep, ls, find) as you need') nor the reader agent asks for it.",
+      "arithmetic": "From the builder transcripts, read-only requests (Read, or a shell command starting with sed -n, grep, cat, head, tail, ls, wc, awk, rtk read, git show/diff/log/grep) that directly follow another read-only request: per M build a median of 23.5 (9 to 66), whose cache reads cost a median $1.93 (E65 $6.64, ST16 $4.04, ST67 $3.32, E66 $3.32, ST13 $2.01 ...). Per S build a median of 15.5, costing $0.87. If 30% of them merge into the request before (my assumption; reads that depend on the one before cannot), that is $0.58 a M build and $0.26 a S build. The tally's general reviewer: 312 read requests over 13 builds, 22,127,046 cache-read tokens ($11.06), $0.85 a build; 30% of that is $0.26 on every build. Together about -$0.8 a M build and -$0.4 a S build. It shares its saving with open P19 and P37 and with the compaction trial; they do not add up. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/agents/pinax-reader.md",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/agents/pinax-reader.md",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.8
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.4
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "Two sentences of practice that change no step, record or verdict. feat/SKILL.md and pinax-reader.md enforce red through ci and review, so the wording must leave those steps' text untouched. The tally's read requests per build will show whether it held."
+      },
+      "state": "open"
     }
   ]
 }
