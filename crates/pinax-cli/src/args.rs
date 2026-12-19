@@ -274,7 +274,11 @@ impl NewArgs {
         } else if self.event {
             Some(Box::new(Event))
         } else {
-            self.digest_of.clone().map(|raw| Box::new(DigestOf(raw)) as Box<dyn ShapeCreator>)
+            // brain tests the flag for truth: an empty one asks for no shape.
+            self.digest_of
+                .clone()
+                .filter(|raw| !raw.is_empty())
+                .map(|raw| Box::new(DigestOf(raw)) as Box<dyn ShapeCreator>)
         }
     }
 }

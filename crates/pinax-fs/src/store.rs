@@ -66,6 +66,12 @@ impl StoreWriter for DiskStore {
     fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
         let full = self.root.join(path.as_str());
         let why = |e: std::io::Error| WriteError(e.to_string());
+        // A writer reaches only its store's files (D-006): no link, of a directory on the way or of the file itself,
+        // carries a write out of the store, and a dangling link is never written through.
+        let dangling = std::fs::symlink_metadata(&full).is_ok_and(|m| m.is_symlink()) && !full.exists();
+        if dangling || !store_key(&full).starts_with(store_key(&self.root)) {
+            return Err(WriteError("a link leads it out of the store".to_owned()));
+        }
         if let Some(parent) = full.parent() {
             std::fs::create_dir_all(parent).map_err(why)?;
         }
@@ -116,6 +122,16 @@ mod tests {
         assert_eq!(store.read_text(&path("raw/inbox/n.md")), Ok("x".to_owned()));
         std::fs::write(dir.path().join("file"), "x").expect("a file");
         assert!(store.write(&path("file/p.md"), b"x").is_err(), "a file is no directory");
+        let outside = tempfile::tempdir().expect("a temporary directory");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("ext")).expect("a link");
+        std::os::unix::fs::symlink(outside.path().join("none"), dir.path().join("gone.md")).expect("a link");
+        let out = Err(WriteError("a link leads it out of the store".to_owned()));
+        assert_eq!(store.write(&path("ext/deep/p.md"), b"x"), out, "through a linked directory");
+        assert_eq!(store.write(&path("gone.md"), b"x"), out, "through a dangling link");
+        assert!(!outside.path().join("deep").exists() && !outside.path().join("none").exists());
+        std::os::unix::fs::symlink(dir.path().join("projects/p.md"), dir.path().join("in.md")).expect("a link");
+        assert_eq!(store.write(&path("in.md"), b"three"), Ok(()), "a link inside the store is written through");
+        assert_eq!(store.read_text(&path("projects/p.md")), Ok("three".to_owned()));
     }
 
     #[test]

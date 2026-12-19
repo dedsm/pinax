@@ -762,3 +762,29 @@ fn a_plain_store_refuses_it() {
         "pinax: this store is not encrypted: create an encrypted store with `pinax init` and copy its content in"
     );
 }
+
+#[test]
+fn a_link_out_of_the_store_is_never_written_through() {
+    let s = store();
+    let outside = s.root().join("outside");
+    std::fs::create_dir_all(&outside).expect("a directory");
+    for dir in ["resources", "projects"] {
+        std::fs::create_dir_all(s.store().join(dir)).expect("a directory");
+    }
+    std::os::unix::fs::symlink(&outside, s.store().join("resources/ext")).expect("a link");
+    std::os::unix::fs::symlink(outside.join("gone.md"), s.store().join("projects/gone.md")).expect("a link");
+    let run = s.pinax(&["new", "resource", "ext/x"]).code(1);
+    assert_eq!(run.said(), ["pinax: resources/ext/x.md: cannot be written (a link leads it out of the store)"]);
+    let run = s.pinax(&["new", "project", "gone"]).code(1);
+    assert_eq!(run.stdout, "");
+    assert_eq!(std::fs::read_dir(&outside).expect("the directory").count(), 0, "nothing was written outside");
+}
+
+#[test]
+fn an_empty_digest_of_asks_for_no_shape() {
+    // brain tests the flag for truth.
+    let s = store();
+    let text = created(&s, &["resource", "plain", "--digest-of", ""], "resources/plain.md");
+    assert!(!text.contains("tags:") && !text.contains("source:"), "{text}");
+    created(&s, &["area", "home", "--digest-of", ""], "areas/home.md");
+}
