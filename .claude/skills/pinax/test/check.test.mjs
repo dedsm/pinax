@@ -202,9 +202,19 @@ test("--shard <i>/<n> runs the i-th of n shares of the loop's test files, every 
 
 // A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest run` runs the planted tests ($D/tests, a name a
 // line) as nextest's `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1),
-// each test it runs appended to $D/ran; every other command does nothing.
+// each test it runs appended to $D/ran; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
+// dependency, a workspace crate compiled, and as many dependencies compiled as $D/compiled says (none without it); every
+// other command does nothing.
 const FAKE_CARGO = `#!/usr/bin/env bash
 echo "$*" >> "$D/cargo-calls"
+if [[ $1 == clippy || $1 == build ]] && [[ " $* " == *" --message-format=json-render-diagnostics "* ]]; then
+  echo '{"reason":"compiler-artifact","package_id":"registry+https://github.com/rust-lang/crates.io-index#fresh@1.0.0","fresh":true}'
+  echo '{"reason":"compiler-artifact","package_id":"path+file:///w/crates/pinax-cli#0.1.0","fresh":false}'
+  for ((c = 0; c < $(cat "$D/compiled" 2>/dev/null || echo 0); c++)); do
+    echo '{"reason":"compiler-artifact","package_id":"registry+https://github.com/rust-lang/crates.io-index#dep'$c'@1.0.0","fresh":false}'
+  done
+  echo '{"reason":"build-finished","success":true}'
+fi
 [[ $1 == nextest ]] || exit 0
 i=1 n=1 args=("$@")
 for ((a = 0; a < \${#args[@]}; a++)); do
@@ -276,4 +286,32 @@ test("scripts/dev check --tests-share <i>/<n> runs the i-th of n shares of the w
     const refused = dev(dir, ['--tests-share', wrong])
     assert.equal(refused.status, 2, `--tests-share ${JSON.stringify(wrong)}: ${refused.all}`)
   }
+})
+
+test("scripts/dev check --junit writes each phase's and each check's load at its start, and the dependencies clippy and the build compiled", () => {
+  const dir = devTree('phases-written', ['a::one'])
+  const rowsOf = () =>
+    Object.fromEntries(
+      lines(dir, 'junit/phases.tsv')
+        .map((l) => l.split('\t'))
+        .map(([name, ...rest]) => [name, rest]),
+    )
+  fs.writeFileSync(path.join(dir, 'compiled'), '3')
+  const cold = dev(dir, ['--junit', 'junit'])
+  assert.equal(cold.status, 0, cold.all)
+  const rows = rowsOf()
+  assert.deepEqual(Object.keys(rows).sort(), ['build', 'clippy', 'doctests', 'formatting', 'scripts/check.d/one', 'tests'])
+  for (const [name, [start, end, load]] of Object.entries(rows)) {
+    assert.ok(Number(end) >= Number(start), `${name}: ${rows[name]}`)
+    assert.match(load, /^\d+(\.\d+)?$/, `${name} has the load at its start: ${rows[name]}`)
+  }
+  // Three dependencies compiled in each of clippy and the build, the fresh one and the workspace's crate not counted;
+  // no count for a phase that compiles nothing it says.
+  assert.equal(rows.clippy[3], '3')
+  assert.equal(rows.build[3], '3')
+  for (const name of ['formatting', 'tests', 'doctests', 'scripts/check.d/one']) assert.equal(rows[name].length, 3, `${name}: ${rows[name]}`)
+
+  fs.writeFileSync(path.join(dir, 'compiled'), '0')
+  assert.equal(dev(dir, ['--junit', 'junit']).status, 0)
+  assert.equal(rowsOf().build[3], '0', 'a warm build compiled none')
 })

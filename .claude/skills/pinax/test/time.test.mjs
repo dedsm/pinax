@@ -58,9 +58,10 @@ const BASE_LOCK = lock(['serde', '1.0.1'], ['syn', '2.0.0'])
 const CI_JOBS = ['check (linux, nix)', 'check (macos, 1/2)', 'check (macos, 2/2)', 'package (linux, nix)', 'loop tests (linux, 1/1)']
 // A world whose base holds BASE_LOCK, its story pushed with `extra`, and CI's run of its head with every job of CI_JOBS
 // done: the ci step's record and output.
+const BASE_TOOLS = 'RUST=1.90.0\nNODE=22.11.0\nGNU_BASH=5.2\n'
 const coldWorld = (name, extra) => {
   const w = world(name)
-  w.land({ 'Cargo.lock': BASE_LOCK }, 'build: a lockfile')
+  w.land({ 'Cargo.lock': BASE_LOCK, '.github/tools.env': BASE_TOOLS, 'flake.lock': '{ "nixpkgs": "a" }\n' }, 'build: a lockfile, the pins')
   w.sh(['git', 'pull', '-q', '--ff-only', 'origin', 'main'])
   pushStory(w, { extra })
   w.answers({
@@ -102,10 +103,17 @@ test('ci names the check jobs cold when the lockfile changes a package they held
   assert.deepEqual(updated.changed('check (macos, 2/2)'), ['Cargo.lock: serde 1.0.1 → 1.0.2'])
   assert.match(updated.ci.out, /check \(macos, 2\/2\): done success, 101 s, cache cold \(Cargo\.lock: serde 1\.0\.1 → 1\.0\.2\)/)
 
-  // The toolchain: the macOS check's Rust from tools.env, the Linux check's from the flake's pins.
-  const tools = coldWorld('ci-cold-toolchain', { '.github/tools.env': 'RUST=1.99.0\n' })
+  // The toolchain: the macOS check's Rust from tools.env's RUST pin, the Linux check's from the flake's pins.
+  const tools = coldWorld('ci-cold-toolchain', { '.github/tools.env': BASE_TOOLS.replace('RUST=1.90.0', 'RUST=1.99.0') })
   assert.deepEqual(tools.cold, { 'check (linux, nix)': false, 'check (macos, 1/2)': true, 'check (macos, 2/2)': true, 'package (linux, nix)': false, 'loop tests (linux, 1/1)': false })
-  assert.deepEqual(tools.changed('check (macos, 1/2)'), ['.github/tools.env'])
+  assert.deepEqual(tools.changed('check (macos, 1/2)'), ['.github/tools.env: RUST'])
+  // Another pin of tools.env (node's, bash's) is in no compile cache's key: every job stays warm.
+  const node = coldWorld('ci-warm-pins', { '.github/tools.env': BASE_TOOLS.replace('NODE=22.11.0', 'NODE=22.12.0').replace('GNU_BASH=5.2', 'GNU_BASH=5.3') })
+  assert.equal(node.record.cache?.cold, false, JSON.stringify(node.cold))
+  // The flake's pins: the Linux check's Rust and the package's inputs, never the macOS check's.
+  const flake = coldWorld('ci-cold-flake', { 'flake.lock': '{ "nixpkgs": "b" }\n' })
+  assert.deepEqual(flake.cold, { 'check (linux, nix)': true, 'check (macos, 1/2)': false, 'check (macos, 2/2)': false, 'package (linux, nix)': true, 'loop tests (linux, 1/1)': false })
+  assert.deepEqual(flake.changed('check (linux, nix)'), ['flake.lock'])
 })
 
 // CI's Nix jobs take the crates' dependencies from a binary cache (ST70), built in a derivation nix/package.nix declares:
@@ -316,6 +324,21 @@ test('the gate never flags a phase measured cold or under load, and sets none ag
     assert.deepEqual(apart.suite?.grew, [], name)
     assert.match(said.out + said.err, /set against: none: no landed build in the base measured its phases warm in this checkout/, name)
   }
+})
+
+test("the gate sets nothing against phases whose check counted no dependencies compiled, as a check from before wrote them", () => {
+  const w = world('gate-phases-uncounted', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  landedBefore(w)
+  plantPhases(w, PHASES.map((p) => p.slice(0, 3)))
+  builtToGate(w)
+  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  const gate = readJson(path.join(w.records, `gate-${tip}.json`))
+  assert.equal(gate.suite?.phases?.length, PHASES.length, 'its phases still recorded')
+  assert.equal(gate.suite?.warm, null)
+  assert.equal(gate.suite?.against, null)
+  assert.deepEqual(gate.suite?.grew, [])
+  const said = w.loop('gate')
+  assert.match(said.out + said.err, /measured with no count of the dependencies compiled: set against none, never flagged as grown/)
 })
 
 test('the gate says when the check wrote no phases', () => {
