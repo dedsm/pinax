@@ -11,6 +11,7 @@ pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-pages = { path = "../pinax-pages" }
 regex.workspace = true
+strum.workspace = true
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

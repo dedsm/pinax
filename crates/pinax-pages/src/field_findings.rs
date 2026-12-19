@@ -28,13 +28,13 @@ const REFERENCE: &str = r"\[\[[^\]]+\]\]";
 
 /// Whether `pattern` matches the whole of `text` (Python's `re.fullmatch`).
 fn full_match(pattern: &'static str, text: &str) -> bool {
-    // Each pattern is a constant of the code (the registry's and REFERENCE), compiled once; its tests compile them.
+    // Each pattern is a constant of the code (the registry's and REFERENCE), compiled once: a bad one fails loudly.
     static COMPILED: LazyLock<BTreeMap<&'static str, Regex>> = LazyLock::new(|| {
         FIELDS
             .iter()
             .filter_map(|f| f.pattern)
             .chain([REFERENCE])
-            .filter_map(|p| Regex::new(&format!("^(?:{p})$")).ok().map(|re| (p, re)))
+            .map(|p| (p, Regex::new(&format!("^(?:{p})$")).expect("a field's pattern is a valid regex")))
             .collect()
     });
     COMPILED.get(pattern).is_some_and(|re| re.is_match(text))

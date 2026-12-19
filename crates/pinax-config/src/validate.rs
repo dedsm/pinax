@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use pinax_kernel::date::Date;
 use pinax_kernel::difflib;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::ReadError;
@@ -200,8 +201,11 @@ pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFi
             Ok(Value::Str(s.to_owned()))
         }
         Rule::Date => match raw {
-            toml::Value::Datetime(toml::value::Datetime { date: Some(date), time: None, offset: None }) => {
-                Ok(Value::Date(Some(*date)))
+            // A date TOML reads that the calendar has no day for (year 0) is refused in brain's words: Python's
+            // `date` cannot hold it, so brain's TOML reader refuses the file.
+            toml::Value::Datetime(toml::value::Datetime { date: Some(d), time: None, offset: None }) => {
+                let date = Date::new(i32::from(d.year), d.month, d.day).map_err(|_| ValueError::NoSuchDate)?;
+                Ok(Value::Date(Some(date)))
             }
             _ => Err(ValueError::NotADate { got: toml_type(raw) }),
         },
@@ -461,6 +465,8 @@ pub enum ValueError {
     NotADate {
         got: &'static str,
     },
+    /// A date the calendar has no day for.
+    NoSuchDate,
     Empty,
     ItemType {
         index: usize,
@@ -494,6 +500,7 @@ impl fmt::Display for ValueError {
             }
             ValueError::Pattern { value, pattern } => write!(f, "\"{value}\" does not match {pattern}"),
             ValueError::NotADate { got } => write!(f, "expected a TOML date (YYYY-MM-DD, not quoted), got {got}"),
+            ValueError::NoSuchDate => f.write_str("Invalid date or datetime"),
             ValueError::Empty => f.write_str("must not be empty"),
             ValueError::ItemType { index, got } => write!(f, "item {index}: expected string, got {got}"),
             ValueError::ItemBlank { index } => write!(f, "item {index}: must not be blank"),

@@ -4,30 +4,12 @@
 
 use std::fmt;
 
-/// Declares `RefusalCode` once: its variants, `ALL` and each code's name, from one list.
-macro_rules! refusal_codes {
-    ($($(#[$doc:meta])* $code:ident,)+) => {
-        /// A published refusal code (the glossary's `kernel::refusal::RefusalCode`).
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-        pub enum RefusalCode {
-            $($(#[$doc])* $code,)+
-        }
+use strum::{Display, IntoStaticStr, VariantArray};
 
-        impl RefusalCode {
-            /// Every code, in the glossary's order.
-            pub const ALL: &'static [RefusalCode] = &[$(RefusalCode::$code,)+];
-
-            /// The code's published name, as the glossary writes it.
-            pub const fn name(self) -> &'static str {
-                match self {
-                    $(RefusalCode::$code => stringify!($code),)+
-                }
-            }
-        }
-    };
-}
-
-refusal_codes! {
+/// A published refusal code (the glossary's `kernel::refusal::RefusalCode`), named as written; every code, in the
+/// glossary's order, is `RefusalCode::VARIANTS`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, VariantArray, IntoStaticStr, Display)]
+pub enum RefusalCode {
     /// No store where the run looked (or no home to find the default one in).
     NoStore,
     /// The store is not a git repository.
@@ -89,12 +71,6 @@ impl RefusalCode {
     }
 }
 
-impl fmt::Display for RefusalCode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
 /// A refusal: its code, and the message the person reads, which names the remedy (brain v22's text, renamed).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal {
@@ -137,16 +113,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_code_is_named_as_written() {
-        // The list is the macro's one copy: no count or names restated here.
-        for code in RefusalCode::ALL {
-            assert_eq!(code.name(), format!("{code:?}"));
-        }
-    }
-
-    #[test]
     fn every_refusal_exits_1() {
-        for code in RefusalCode::ALL {
+        for code in RefusalCode::VARIANTS {
             assert_eq!(code.exit_status(), 1, "{code}");
             assert_eq!(Refusal::new(*code, "why").exit_status(), 1, "{code}");
         }

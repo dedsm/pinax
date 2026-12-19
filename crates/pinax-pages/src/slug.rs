@@ -52,6 +52,11 @@ impl Slug {
         Ok(Slug { parts })
     }
 
+    /// Its parts, in order: directories, then the stem.
+    pub fn parts(&self) -> &[String] {
+        &self.parts
+    }
+
     /// Its last part: the page's file name less `.md`, its stem.
     pub fn stem(&self) -> &str {
         self.parts.last().map_or("", String::as_str)

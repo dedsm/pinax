@@ -8,12 +8,6 @@ use std::ops::Range;
 
 use similar::DiffOp;
 
-/// How alike `a` and `b` are, character by character: 2·M / T, where M is the number of characters the two have in
-/// common in order and T the characters in both (1.0 for two equal strings, two empty ones included).
-pub fn ratio(a: &str, b: &str) -> f32 {
-    similar::TextDiff::from_chars(a, b).ratio()
-}
-
 /// How alike the sequences `a` and `b` are, item by item (brain's `SequenceMatcher(None, a, b,
 /// autojunk=False).ratio()` over lines, as the activity clock pairs renames): 2·M / T, where M is the number of items
 /// the two have in common in order and T the items in both (1.0 for two empty sequences).
@@ -71,15 +65,6 @@ mod tests {
     }
 
     #[test]
-    fn the_ratio_counts_common_characters() {
-        assert!((ratio("abc", "abc") - 1.0).abs() < f32::EPSILON);
-        assert!((ratio("", "") - 1.0).abs() < f32::EPSILON);
-        assert!(ratio("abc", "xyz").abs() < f32::EPSILON);
-        // 2·3 / 7: brain's SequenceMatcher gives the same.
-        assert!((ratio("max", "maxx") - 6.0 / 7.0).abs() < 1e-6);
-    }
-
-    #[test]
     fn the_closest_candidate_above_the_cutoff_comes_first() {
         let tables = ["day", "due", "limits", "meetings", "notify", "quiet", "reviews", "schema", "tasks", "verify"];
         assert_eq!(close_matches("limit", &tables, 1, 0.6), ["limits"]);
@@ -90,7 +75,6 @@ mod tests {
     #[test]
     fn two_thirds_alike_passes_a_cutoff_of_0_6_and_not_0_8() {
         // `dew` and `due`: 2·2 / 6, two thirds.
-        assert!((ratio("dew", "due") - 2.0 / 3.0).abs() < 1e-6);
         assert_eq!(close_matches("dew", &["day", "due"], 1, 0.6), ["due"]);
         assert!(close_matches("dew", &["day", "due"], 1, 0.8).is_empty());
     }

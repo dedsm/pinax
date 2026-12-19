@@ -72,8 +72,19 @@ pub fn spans(text: &str) -> Vec<Range<usize>> {
 /// `text` with its verbatim spans blanked, each character in them but a newline made a space: an example link in
 /// code or a comment never counts, and no line moves.
 pub fn lintable(text: &str) -> String {
+    // One walk: the spans are sorted by their start, so those begun by `i` are taken in turn, and `i` is in one of
+    // them exactly when it is before the farthest end among them.
     let spans = spans(text);
-    text.char_indices().map(|(i, c)| if c != '\n' && spans.iter().any(|s| s.contains(&i)) { ' ' } else { c }).collect()
+    let (mut next, mut covered_to) = (0, 0);
+    text.char_indices()
+        .map(|(i, c)| {
+            while let Some(s) = spans.get(next).filter(|s| s.start <= i) {
+                covered_to = covered_to.max(s.end);
+                next += 1;
+            }
+            if c != '\n' && i < covered_to { ' ' } else { c }
+        })
+        .collect()
 }
 
 #[cfg(test)]

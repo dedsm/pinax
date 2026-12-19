@@ -8,6 +8,7 @@
 
 use pinax_kernel::relpath::RelPath;
 
+use crate::page::stem;
 use crate::schema::{Bucket, GITKEEP_NAME};
 
 /// The directories of `path` (its parts but the last).
@@ -27,6 +28,15 @@ pub fn is_out(path: &RelPath) -> bool {
 /// names (brain's `_store_md_files`).
 pub fn markdown(files: &[RelPath]) -> impl Iterator<Item = &RelPath> {
     files.iter().filter(|p| p.as_str().ends_with(".md") && !is_out(p))
+}
+
+/// The store's markdown files among `files` whose stem is `wanted`, by path and once each: the files a bare
+/// `[[wanted]]` could name, so a new or renamed page keeps every stem store-unique.
+pub fn with_stem<'f>(files: &'f [RelPath], wanted: &str) -> Vec<&'f RelPath> {
+    let mut found: Vec<&RelPath> = markdown(files).filter(|p| stem(p.as_str()) == wanted).collect();
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 /// The bucket `path` is under, when it is under one.

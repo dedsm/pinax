@@ -90,11 +90,11 @@ fn on_host(host: &str, known: &[&str]) -> bool {
 /// `_has_tracker_link`).
 pub fn has_tracker_link(page: &Page) -> bool {
     let Some(Value::List(links)) = page.get("links") else { return false };
-    // The patterns are constants of the code, compiled once; its tests compile them.
-    static PATTERNS: LazyLock<Option<(Regex, Regex, Regex)>> = LazyLock::new(|| {
-        Some((Regex::new(ISSUE_KEY_ENTRY).ok()?, Regex::new(URL).ok()?, Regex::new(FORGE_ISSUE_PATH).ok()?))
+    // The patterns are constants of the code, compiled once: a bad one fails loudly.
+    static PATTERNS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
+        [ISSUE_KEY_ENTRY, URL, FORGE_ISSUE_PATH].map(|p| Regex::new(p).expect("a tracker pattern is a valid regex"))
     });
-    let Some((key, url, issue)) = PATTERNS.as_ref() else { return false };
+    let [key, url, issue] = &*PATTERNS;
     links.iter().map(|item| strip(item)).any(|entry| {
         key.is_match(entry)
             || url.captures_iter(entry).any(|m| {

@@ -114,7 +114,7 @@ change to it.
 - **Risk**: medium: no path of it is a trigger, and it is raised, judged, by the verdicts it moves (the year-0 date, the
   pattern caches, which decide two checks) and by the stamp, which the commit gate's skew guard and `pinax version`'s
   exit read; the general reviewer reads that each other swap keeps its verdicts.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST78
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/version.rs tests/tests/version_stamp.rs tests/tests/config_check.rs tests/tests/fields.rs tests/tests/mv.rs tests/tests/links.rs tests/tests/parent_cycles.rs tests/tests/capture.rs && scripts/dev check`

@@ -12,6 +12,7 @@ use std::sync::LazyLock;
 
 use pinax_kernel::manual_table::{ManualTable, Table};
 use regex::Regex;
+use strum::{VariantArray, VariantNames};
 
 use crate::switches::{ContextSwitch, Switch};
 use crate::value::Value;
@@ -283,7 +284,7 @@ fn text(
 
 /// A context's switch (`switches`): auto, on or off.
 fn switch(context: ContextSwitch) -> ConfigKey {
-    choice(context.key(), Switch::Auto.name(), Switch::NAMES, Scope::Store, "", context.doc())
+    choice(context.key(), Switch::Auto.into(), Switch::VARIANTS, Scope::Store, "", context.doc())
 }
 
 /// A group of work-in-progress limits (brain's `_limit_keys`): its keys' names are written out, so each is found
@@ -458,7 +459,7 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
         int("day.pick_max", 7, 1, 20, "", "most items in the day view's pick list"),
         int("day.focus_reserve", 2, 0, 5, "", "pick-list places kept for `focus` work (at most `pick_max`)"),
     ]);
-    keys.extend(ContextSwitch::ALL.map(switch));
+    keys.extend(ContextSwitch::VARIANTS.iter().copied().map(switch));
     keys.extend([
         ConfigKey {
             scope: Scope::Machine,
@@ -540,9 +541,9 @@ mod tests {
 
     #[test]
     fn each_context_has_its_switch() {
-        for context in ContextSwitch::ALL {
+        for &context in ContextSwitch::VARIANTS {
             let k = key(context.key()).expect("a switch key");
-            assert!(matches!(k.rule, Rule::Choice { choices } if choices == Switch::NAMES), "{}", k.key);
+            assert!(matches!(k.rule, Rule::Choice { choices } if choices == Switch::VARIANTS), "{}", k.key);
             assert_eq!(k.default, Value::Str("auto".into()));
             assert_eq!(k.scope, Scope::Store);
         }

@@ -10,17 +10,19 @@
 use std::fmt;
 
 use pinax_config::resolved::{Layer, Resolved};
-use pinax_config::value::{Date, Value};
+use pinax_config::value::Value;
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::fields::{Field, FieldType, field};
 use pinax_pages::page::{Page, Value as Written};
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::{Attention, ShapeTag, Status, is_work};
+use strum::IntoStaticStr;
 
 use crate::graph::{Node, ancestors};
 
-/// A setting a page takes, a field of the registry whose default is a configuration key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A setting a page takes, a field of the registry whose default is a configuration key, named as the field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
 pub enum PerPage {
     QuietDays,
     LeadDays,
@@ -33,14 +35,7 @@ pub enum PerPage {
 impl PerPage {
     /// The field's name.
     pub fn name(self) -> &'static str {
-        match self {
-            PerPage::QuietDays => "quiet_days",
-            PerPage::LeadDays => "lead_days",
-            PerPage::OwedAlertDays => "owed_alert_days",
-            PerPage::GraceDays => "grace_days",
-            PerPage::ReviewCycle => "review_cycle",
-            PerPage::ReviewAnchor => "review_anchor",
-        }
+        self.into()
     }
 
     /// The field of the registry.
@@ -159,10 +154,7 @@ fn own(page: &Page, f: &Field) -> Option<Value> {
         // An int field takes digits alone, within its bounds.
         FieldType::Int => Value::Int(text.parse().ok()?),
         // A date field takes a real ISO date alone, held as a date key holds one.
-        FieldType::Date => {
-            let d: pinax_kernel::date::Date = text.parse().ok()?;
-            Value::Date(Some(Date { year: u16::try_from(d.year()).ok()?, month: d.month(), day: d.day() }))
-        }
+        FieldType::Date => Value::Date(Some(text.parse().ok()?)),
         _ => Value::Str(text.clone()),
     })
 }

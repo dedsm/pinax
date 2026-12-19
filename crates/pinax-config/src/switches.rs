@@ -3,10 +3,13 @@
 //! come from them. Configuration only parses and shows a switch: what `auto` means for a store (brain's detection of
 //! series, perf and evidence pages, or of workspaces.md) is the switched context's to work out.
 
+use strum::{EnumString, IntoStaticStr, VariantArray, VariantNames};
+
 use crate::resolved::Resolved;
 
-/// A switch's setting.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A switch's setting, named in lower case as a file writes it: its names are `Switch::VARIANTS`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, VariantNames, IntoStaticStr, EnumString)]
+#[strum(serialize_all = "lowercase")]
 pub enum Switch {
     /// On when the store holds what the context keeps.
     Auto,
@@ -16,32 +19,8 @@ pub enum Switch {
     Off,
 }
 
-impl Switch {
-    /// Every setting's name, as a file writes it.
-    pub const NAMES: &'static [&'static str] = &["auto", "on", "off"];
-
-    /// The setting a file names, if it is one.
-    pub fn parse(name: &str) -> Option<Switch> {
-        match name {
-            "auto" => Some(Switch::Auto),
-            "on" => Some(Switch::On),
-            "off" => Some(Switch::Off),
-            _ => None,
-        }
-    }
-
-    /// Its name, as a file writes it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Switch::Auto => "auto",
-            Switch::On => "on",
-            Switch::Off => "off",
-        }
-    }
-}
-
 /// A context that a switch turns on and off.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, VariantArray)]
 pub enum ContextSwitch {
     /// Meetings and reviews.
     Meetings,
@@ -50,9 +29,6 @@ pub enum ContextSwitch {
 }
 
 impl ContextSwitch {
-    /// Every switched context, in the registry's order.
-    pub const ALL: [ContextSwitch; 2] = [ContextSwitch::Meetings, ContextSwitch::Workspaces];
-
     /// Its switch's key.
     pub fn key(self) -> &'static str {
         match self {
@@ -79,20 +55,7 @@ impl ContextSwitch {
 impl Resolved {
     /// The setting of `context`'s switch in force.
     pub fn switch(&self, context: ContextSwitch) -> Switch {
-        // A value in force has passed its rule, whose choices are `Switch::NAMES`.
-        self.value(context.key()).as_str().and_then(Switch::parse).unwrap_or(Switch::Auto)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_name_is_a_setting_and_back() {
-        for name in Switch::NAMES {
-            assert_eq!(Switch::parse(name).map(Switch::name), Some(*name));
-        }
-        assert_eq!(Switch::parse("maybe"), None);
+        // A value in force has passed its rule, whose choices are `Switch::VARIANTS`.
+        self.value(context.key()).as_str().and_then(|name| name.parse().ok()).unwrap_or(Switch::Auto)
     }
 }

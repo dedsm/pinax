@@ -96,20 +96,19 @@ pub fn parent_cycles(pages: &[Node]) -> Vec<Vec<&Node>> {
 
 /// An error for every loop in the `parent` graph of `pages`, from its first page, naming the loop round to it again.
 pub fn cycle_findings(pages: &[Node]) -> Vec<Finding> {
-    parent_cycles(pages)
-        .into_iter()
-        .map(|cycle| {
-            let names: Vec<&str> = cycle.iter().chain(cycle.first()).map(|n| reference(n.0.as_str())).collect();
-            let why = format!("parent cycle: {} — break it with `pinax unset <page> parent`", names.join(" → "));
-            Finding::error(PARENT_CYCLE, &cycle[0].0, why)
-        })
-        .collect()
+    parent_cycles(pages).iter().map(|cycle| cycle_finding(cycle)).collect()
+}
+
+/// The error for one loop, from its first page, naming the loop round to it again.
+fn cycle_finding(cycle: &[&Node]) -> Finding {
+    let names: Vec<&str> = cycle.iter().chain(cycle.first()).map(|n| reference(n.0.as_str())).collect();
+    let why = format!("parent cycle: {} — break it with `pinax unset <page> parent`", names.join(" → "));
+    Finding::error(PARENT_CYCLE, &cycle[0].0, why)
 }
 
 /// The errors of `cycle_findings` for the loops through the page at `path`: what a writer saving that page asks.
 pub fn cycles_through(pages: &[Node], path: &RelPath) -> Vec<Finding> {
-    let through: Vec<bool> = parent_cycles(pages).iter().map(|c| c.iter().any(|n| &n.0 == path)).collect();
-    cycle_findings(pages).into_iter().zip(through).filter_map(|(f, through)| through.then_some(f)).collect()
+    parent_cycles(pages).iter().filter(|c| c.iter().any(|n| &n.0 == path)).map(|c| cycle_finding(c)).collect()
 }
 
 #[cfg(test)]

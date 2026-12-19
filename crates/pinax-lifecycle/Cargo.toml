@@ -12,6 +12,8 @@ pinax-config = { path = "../pinax-config" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-pages = { path = "../pinax-pages" }
+# The stamp's grammar (Python's `int` of a base-10 string), one pattern.
+regex.workspace = true
 shlex.workspace = true
 
 [dev-dependencies]

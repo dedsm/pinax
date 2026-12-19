@@ -16,18 +16,7 @@ pub fn captured_on(path: &RelPath) -> Option<Date> {
 
 /// The inbox's captures among `files` (the store's files): each `.md` file directly in `raw/inbox/`, once, by path.
 pub fn captures(files: &[RelPath]) -> Vec<&RelPath> {
-    let mut found: Vec<&RelPath> = files
-        .iter()
-        .filter(|f| {
-            f.as_str()
-                .strip_prefix(INBOX_DIR)
-                .and_then(|rest| rest.strip_prefix('/'))
-                .is_some_and(|name| name.ends_with(".md") && !name.contains('/'))
-        })
-        .collect();
-    found.sort();
-    found.dedup();
-    found
+    crate::markdown_in(files, INBOX_DIR)
 }
 
 /// How many captures the inbox holds: its pending entries.

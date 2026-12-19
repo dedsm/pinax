@@ -4,11 +4,13 @@
 //! The stamp, `.pinax-version`, holds the format the store was last brought to, a whole number on a line. `pinax
 //! version` compares it with the CLI's: `cli v23, store <shown>`, current only when the two are equal.
 
-use std::cmp::Ordering;
+use std::cmp::Reverse;
 use std::fmt;
+use std::sync::LazyLock;
 
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
+use regex::Regex;
 
 /// The store format this CLI reads and writes: brain's v22, adopted as v23.
 pub const CLI_VERSION: i64 = 23;
@@ -17,77 +19,65 @@ pub const CLI_VERSION: i64 = 23;
 pub const STAMP: RelPath = RelPath::from_static(".pinax-version");
 
 /// A stamp's whole number, of any size, as Python's `int` reads brain's: a stamp too large for a machine integer is
-/// still a version (newer than the CLI), never "unstamped". Ordered as numbers.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Stamp {
-    /// Below zero (never for zero itself).
-    negative: bool,
-    /// The decimal digits, without leading zeros (`0` for zero).
-    digits: String,
+/// still a version, never "unstamped". Ordered as numbers: past 64 bits, newer than every CLI above zero and older
+/// below it, two such ordered by their digits (no leading zeros: the longer is the larger magnitude).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Stamp {
+    /// Below zero past 64 bits: its digits' count and its digits, the larger magnitude the smaller number.
+    Below(Reverse<(usize, String)>),
+    /// A number whose magnitude 64 bits hold, of either sign.
+    Number(i128),
+    /// Above zero past 64 bits: its digits' count and its digits.
+    Above((usize, String)),
 }
 
+/// Python's `int(text)` in base 10, as brain's stamp is read: an optional sign, then ASCII digits with single
+/// underscores between them, leading zeros allowed. Python also takes the decimal digits of other scripts; no store
+/// writes them, so they read as no number.
+static GRAMMAR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\A([+-]?)([0-9]+(?:_[0-9]+)*)\z").expect("the stamp's grammar is a valid regex"));
+
 impl Stamp {
-    /// The number `text` writes, as Python's `int(text.strip())` reads it in base 10: whitespace around it dropped,
-    /// an optional sign, ASCII digits with single underscores between them, leading zeros allowed; anything else is
-    /// none. Python also takes the decimal digits of other scripts; no store writes them, so they read as no number.
-    /// A grammar this small is written here rather than taken from a big-number crate (D-003): only its order is
-    /// needed.
+    /// The number `text` writes, as Python's `int(text.strip())` reads it: whitespace around it dropped, then
+    /// `GRAMMAR`; anything else is none.
     pub fn parse(text: &str) -> Option<Stamp> {
-        let t = text.trim();
-        let (negative, body) = match t.as_bytes().first() {
-            Some(b'-') => (true, &t[1..]),
-            Some(b'+') => (false, &t[1..]),
-            _ => (false, t),
-        };
-        if body.is_empty()
-            || body.split('_').any(|group| group.is_empty() || !group.bytes().all(|b| b.is_ascii_digit()))
-        {
-            return None;
-        }
-        let digits: String = body.chars().filter(|c| *c != '_').skip_while(|c| *c == '0').collect();
-        if digits.is_empty() {
-            return Some(Stamp { negative: false, digits: "0".to_owned() });
-        }
-        Some(Stamp { negative, digits })
+        let found = GRAMMAR.captures(text.trim())?;
+        let negative = &found[1] == "-";
+        let digits = found[2].replace('_', "");
+        Some(match digits.parse::<u64>() {
+            Ok(magnitude) if negative => Stamp::Number(-i128::from(magnitude)),
+            Ok(magnitude) => Stamp::Number(i128::from(magnitude)),
+            // The digits are digits: past 64 bits is the one way std's parse refuses them.
+            Err(_) => {
+                let digits = digits.trim_start_matches('0').to_owned();
+                let key = (digits.len(), digits);
+                if negative { Stamp::Below(Reverse(key)) } else { Stamp::Above(key) }
+            }
+        })
     }
 
     /// The stamp of `v`.
     pub fn of(v: i64) -> Stamp {
-        Stamp { negative: v < 0, digits: v.unsigned_abs().to_string() }
+        Stamp::Number(i128::from(v))
     }
 
     /// Its number, when it fits in 64 bits (every stamp a CLI writes does).
     pub fn to_i64(&self) -> Option<i64> {
-        let magnitude: u64 = self.digits.parse().ok()?;
-        if self.negative { 0i64.checked_sub_unsigned(magnitude) } else { i64::try_from(magnitude).ok() }
-    }
-}
-
-impl Ord for Stamp {
-    fn cmp(&self, other: &Stamp) -> Ordering {
-        // Without leading zeros, a longer run of digits is the larger magnitude.
-        let magnitude = self.digits.len().cmp(&other.digits.len()).then_with(|| self.digits.cmp(&other.digits));
-        match (self.negative, other.negative) {
-            (false, false) => magnitude,
-            (true, true) => magnitude.reverse(),
-            (false, true) => Ordering::Greater,
-            (true, false) => Ordering::Less,
+        match self {
+            Stamp::Number(n) => i64::try_from(*n).ok(),
+            Stamp::Below(_) | Stamp::Above(_) => None,
         }
     }
 }
 
-impl PartialOrd for Stamp {
-    fn partial_cmp(&self, other: &Stamp) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
+/// As Python prints the number.
 impl fmt::Display for Stamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.negative {
-            f.write_str("-")?;
+        match self {
+            Stamp::Number(n) => write!(f, "{n}"),
+            Stamp::Below(Reverse((_, digits))) => write!(f, "-{digits}"),
+            Stamp::Above((_, digits)) => f.write_str(digits),
         }
-        f.write_str(&self.digits)
     }
 }
 
@@ -199,6 +189,18 @@ mod tests {
         assert_eq!(s("0023"), Stamp::of(23));
         assert_eq!(s("-0"), Stamp::of(0));
         assert_eq!(Stamp::of(i64::MIN).to_string(), i64::MIN.to_string());
+        // Past 64 bits: above zero newer than every CLI, below it older, each ordered as a number and shown as one.
+        let (huge, huger) = (s("18446744073709551616"), s("0_100000000000000000000"));
+        assert!(
+            huger > s("99999999999999999999") && s("99999999999999999999") > huge && huge > s("18446744073709551615")
+        );
+        assert!(s("-18446744073709551616") < s("-18446744073709551615"));
+        assert!(s("-100000000000000000000") < s("-99999999999999999999"));
+        assert!(s("-99999999999999999999") < Stamp::of(i64::MIN));
+        assert_eq!(
+            (huger.to_string(), s("-0100000000000000000000").to_string()),
+            ("100000000000000000000".to_owned(), "-100000000000000000000".to_owned())
+        );
     }
 
     #[test]

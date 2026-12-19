@@ -21,7 +21,7 @@ use pinax_kernel::store::{ReadError, StoreFiles};
 use crate::discover;
 use crate::frontmatter::{parse, serialize};
 use crate::horizon;
-use crate::page::{Page, PageRef, Value, stem};
+use crate::page::{Page, PageRef, Value};
 use crate::plan::{Plan, Unreadable};
 use crate::schema::{Attention, Horizon, Kind, ShapeTag, Status};
 use crate::shapes::ShapeCreator;
@@ -458,9 +458,7 @@ fn strip(s: &str) -> &str {
 /// StemClash when a markdown file of the store (what git sees, or a walk finds; hidden directories and `tmp/` out)
 /// already has the stem `wanted`: the stems are store-unique, as `mv` keeps them, so a bare link names one page.
 fn stem_unique(listed: &[RelPath], wanted: &str) -> Result<(), Refusal> {
-    let mut clash: Vec<&str> = discover::markdown(listed).map(RelPath::as_str).filter(|p| stem(p) == wanted).collect();
-    clash.sort_unstable();
-    clash.dedup();
+    let clash: Vec<&str> = discover::with_stem(listed, wanted).into_iter().map(RelPath::as_str).collect();
     if clash.is_empty() {
         return Ok(());
     }

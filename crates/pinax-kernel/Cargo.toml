@@ -13,6 +13,7 @@ jiff.workspace = true
 # as brain's `_fmt_regex` makes it.
 regex.workspace = true
 similar.workspace = true
+strum.workspace = true
 
 [lints]
 workspace = true

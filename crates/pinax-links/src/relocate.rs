@@ -24,10 +24,11 @@ use pinax_kernel::store::ReadError;
 use pinax_pages::discover;
 use pinax_pages::event;
 use pinax_pages::frontmatter::{parse, serialize};
-use pinax_pages::page::{Page, Value, is_slug_part, reference, stem};
+use pinax_pages::page::{Page, Value, reference, stem};
 use pinax_pages::plan::Store;
 use pinax_pages::resolve::shared_stems;
 use pinax_pages::schema::{Bucket, Kind, Status};
+use pinax_pages::slug::Slug;
 use regex::{Captures, Regex};
 
 use crate::generated::Unreadable;
@@ -209,25 +210,23 @@ pub fn relocate(
     Ok(Relocation { from: from.clone(), writes: writes.collect(), to, notes, said, after: after_lines })
 }
 
-/// The path `dest` names and its bucket: `<bucket>/<slug>` with `.md` optional, read as a path (slashes at its ends,
-/// repeated ones and `.` parts read away), each part in the slug whitelist and the first a bucket.
+/// The path `dest` names and its bucket: `<bucket>/<slug>` with `.md` optional, read as a slug is (`Slug::parse`:
+/// slashes at its ends, repeated ones and `.` parts read away, each part in the whitelist), of two parts or more, the
+/// first a bucket.
 fn destination(dest: &str, from: &RelPath) -> Result<(RelPath, Bucket), RelocateError> {
-    let trimmed = dest.trim_matches('/');
-    let trimmed = trimmed.strip_suffix(".md").unwrap_or(trimmed);
-    let parts: Vec<&str> = trimmed.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
     let invalid = || {
         let why = format!("invalid destination '{dest}' — use <bucket>/<slug>, e.g. archive/{}", stem(from.as_str()));
         refuse(RefusalCode::InvalidSlug, why)
     };
-    if dest.starts_with('/') || parts.len() < 2 || !parts.iter().all(|p| is_slug_part(p)) {
-        return Err(invalid());
-    }
-    let Some(bucket) = Bucket::of_dir(parts[0]) else {
+    let trimmed = dest.trim_end_matches('/');
+    let slug = Slug::parse(trimmed.strip_suffix(".md").unwrap_or(trimmed)).map_err(|_| invalid())?;
+    let [first, _, ..] = slug.parts() else { return Err(invalid()) };
+    let Some(bucket) = Bucket::of_dir(first) else {
         let names: Vec<String> = BUCKETS.iter().map(|b| format!("'{b}'")).collect();
-        let why = format!("destination bucket '{}' must be one of [{}]", parts[0], names.join(", "));
+        let why = format!("destination bucket '{first}' must be one of [{}]", names.join(", "));
         return Err(refuse(RefusalCode::BadValue, why));
     };
-    let to = RelPath::new(&format!("{}.md", parts.join("/"))).map_err(|_| invalid())?;
+    let to = RelPath::new(&format!("{slug}.md")).map_err(|_| invalid())?;
     Ok((to, bucket))
 }
 
@@ -235,12 +234,8 @@ fn destination(dest: &str, from: &RelPath) -> Result<(RelPath, Bucket), Relocate
 /// no other markdown file has `new`, and none has `old` (a bare `[[old]]` meant for it would be taken).
 fn stems_stay_unique(listed: &[RelPath], from: &RelPath, old: &str, new: &str) -> Result<(), RelocateError> {
     let others = |wanted: &str| {
-        let mut found: Vec<&str> = discover::markdown(listed)
-            .filter(|p| *p != from && stem(p.as_str()) == wanted)
-            .map(RelPath::as_str)
-            .collect();
-        found.sort_unstable();
-        found.dedup();
+        let found: Vec<&str> =
+            discover::with_stem(listed, wanted).into_iter().filter(|p| *p != from).map(RelPath::as_str).collect();
         found.join(", ")
     };
     let clash = others(new);

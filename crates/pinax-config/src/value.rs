@@ -1,8 +1,7 @@
 //! A configuration value, typed: what a key holds once its TOML has passed the key's rule (brain's `_check_value`),
 //! and the names of TOML's types as the messages say them (brain's `_toml_type`).
 
-/// A date as TOML writes it unquoted (`2026-01-05`): the only form a date key takes.
-pub type Date = toml::value::Date;
+use pinax_kernel::date::Date;
 
 /// The value of a key.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -11,7 +10,7 @@ pub enum Value {
     Bool(bool),
     Str(String),
     List(Vec<String>),
-    /// A date, or none (a date key's default: unset).
+    /// A date, as TOML writes it unquoted (`2026-01-05`), or none (a date key's default: unset).
     Date(Option<Date>),
 }
 
@@ -116,7 +115,7 @@ mod tests {
 
     #[test]
     fn a_value_is_written_as_toml_and_shown_as_config_shows_it() {
-        let date = Date { year: 2026, month: 1, day: 5 };
+        let date = Date::new(2026, 1, 5).expect("a date");
         let cases = [
             (Value::Int(3), "3", "3"),
             (Value::Bool(false), "false", "false"),

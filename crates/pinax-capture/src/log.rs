@@ -115,18 +115,7 @@ fn entries(store: &dyn StoreFiles, path: &RelPath) -> Vec<String> {
 /// log-archive/, a dot-name included, as brain's `pathlib` glob of `*.md` finds them. Brain's glob also found an
 /// archive git ignores; the store's file list is how the domain sees a folder, so such an archive is passed over.
 fn archives(files: &[RelPath]) -> Vec<&RelPath> {
-    let mut found: Vec<&RelPath> = files
-        .iter()
-        .filter(|f| {
-            f.as_str()
-                .strip_prefix(ARCHIVE_DIR)
-                .and_then(|rest| rest.strip_prefix('/'))
-                .is_some_and(|name| name.ends_with(".md") && !name.contains('/'))
-        })
-        .collect();
-    found.sort();
-    found.dedup();
-    found
+    crate::markdown_in(files, ARCHIVE_DIR)
 }
 
 #[cfg(test)]

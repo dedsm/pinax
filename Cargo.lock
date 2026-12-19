@@ -900,6 +900,7 @@ version = "0.1.0"
 dependencies = [
  "pinax-kernel",
  "regex",
+ "strum 0.27.2",
  "toml",
 ]
 
@@ -993,6 +994,7 @@ dependencies = [
  "jiff",
  "regex",
  "similar",
+ "strum 0.27.2",
 ]
 
 [[package]]
@@ -1004,6 +1006,7 @@ dependencies = [
  "pinax-encryption",
  "pinax-kernel",
  "pinax-pages",
+ "regex",
  "shlex",
 ]
 
@@ -1015,6 +1018,7 @@ dependencies = [
  "pinax-kernel",
  "pinax-pages",
  "regex",
+ "strum 0.27.2",
 ]
 
 [[package]]
