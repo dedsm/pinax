@@ -26,11 +26,19 @@ decides for the state lint's readings.
   it as one argument.
 - **Links builds it**, in one place: `blanking::texts`, from its own `region::blank` and `verbatim::lintable`. Links
   reads Pages' `texts`; `region::authored` is gone.
-- **The Gate reads `blanking`** (no longer `region`) and Pages' `texts`, and passes the value in both trees; `q` builds
-  it the same way for its milestones.
+- **The Gate reads `blanking`** (no longer `region`), and passes the value it builds in both trees, never building one
+  itself (it does not read Pages' `texts`); `q` builds it the same way for its milestones.
 - **The Gate weighs milestones.** Milestones hands back its near misses (`NearMiss`, as the state lint hands back
   `Reading`s), each with `finding(path, severity)`; the working tree's check makes them warnings, the staged check an
   error on a line the commit adds and a warning elsewhere.
+
+- **The git adapter's staged reads use the file system twice more**, declared in its `uses`: the working copy of a
+  page the commit leaves unchanged is read instead of decrypting its blob, when git lists no difference before and
+  after the read (brain's `_staged_texts`), and the git directory's path is resolved to match a commit hook's
+  GIT_INDEX_FILE against the store's own.
+- **The store version's verdicts on a commit stay the Store lifecycle context's** (`skew`), worded there; the root
+  hands their words to the Gate, which makes them errors of its own rule and orders them in its verdict, as it does
+  for an unreadable staged tree.
 
 ## Rejected
 
