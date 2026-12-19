@@ -427,7 +427,8 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-capture/src/capture.rs",
-            "crates/pinax-capture/src/findings.rs"
+            "crates/pinax-capture/src/findings.rs",
+            "crates/pinax-capture/src/inbox.rs"
           ]
         }
       ]

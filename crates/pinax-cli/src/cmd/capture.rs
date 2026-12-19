@@ -39,11 +39,12 @@ pub fn run(args: &CaptureArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
 
 /// The file to write, or why there is none, each argument checked in brain's order.
 fn plan(args: &CaptureArgs, cx: &Context<'_>) -> Result<Capture, Refusal> {
-    let given = match (&args.text, &args.text_option) {
-        (Some(_), Some(_)) => {
+    // An empty argument beside --text is none, as brain tests it for truth.
+    let given = match (args.text.as_deref(), args.text_option.as_deref()) {
+        (Some(argument), Some(_)) if !argument.is_empty() => {
             return Err(Refusal::new(RefusalCode::BadValue, "give the text once: as the argument or as --text"));
         }
-        (Some(text), None) | (None, Some(text)) => text,
+        (_, Some(text)) | (Some(text), None) => text,
         (None, None) => {
             return Err(Refusal::new(
                 RefusalCode::MissingArgument,
@@ -51,8 +52,9 @@ fn plan(args: &CaptureArgs, cx: &Context<'_>) -> Result<Capture, Refusal> {
             ));
         }
     };
-    let text = Text::new(if given == "-" { stdin()? } else { given.clone() })?;
-    // An empty --about or --from is none, as brain tests them for truth.
+    let text = Text::new(if given == "-" { stdin()? } else { given.to_owned() })?;
+    // An empty --about is none, and so is an empty --from beside --title, as brain tests them for truth; an empty
+    // --from on an inbox capture is refused, as brain checks it against its grammar whenever it is given.
     let about = args.about.as_deref().filter(|a| !a.is_empty());
     let link = || -> Result<Option<PageRef>, Refusal> {
         about.map(|named| Ok(capture::about(&cx.page(named)?, &cx.universe.files()))).transpose()

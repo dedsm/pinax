@@ -1,7 +1,7 @@
 //! The inbox findings (brain.py 10961–11022, `_inbox_findings` on the working tree): whether each capture in the
 //! inbox is well formed. It is when it is named `<YYYY-MM-DD>-<HHMM>-e-<8 hex>.md` after its own `captured` stamp and
 //! its content's hash, has frontmatter holding only a capture's keys, each one non-empty value, a `captured` stamp
-//! that is a real date and a time, and some text. A capture that is not is a warning in the working tree (a
+//! that is a real date and a time, and some text after it. A capture that is not is a warning in the working tree (a
 //! malformed file is the person's to fix or delete); an `about` that names no single page is a warning wherever it is
 //! judged, since the page may have moved since the capture was made. A file that cannot be read as text is passed
 //! over.
@@ -82,11 +82,10 @@ fn judge(texts: &[(&RelPath, String)], pages: &dyn Fn() -> Vec<(RelPath, Page)>,
                         soft.push(format!("`about` {about} names no single page"));
                     }
                 }
+                if strip(page.body()).is_empty() {
+                    found.push("no text".to_owned());
+                }
             }
-        }
-        let body = page.as_ref().map_or(text.as_str(), Page::body);
-        if strip(body).is_empty() {
-            found.push("no text".to_owned());
         }
         findings.extend(found.into_iter().map(|m| Finding::warning(MALFORMED, path, m).as_severity(malformed)));
         findings.extend(soft.into_iter().map(|m| Finding::warning(ABOUT, path, m)));
@@ -193,6 +192,14 @@ mod tests {
         }
         assert!(is_stamp("2026-12-10 99:99"));
         assert!(!is_stamp("2026-13-10 08:00") && !is_stamp("2026-12-10T08:00") && !is_stamp("2026-12-10 08:0"));
+    }
+
+    #[test]
+    fn a_file_with_no_frontmatter_is_not_judged_for_its_text() {
+        let p = "raw/inbox/2026-12-10-0800-e-00000001.md";
+        let not_hash = format!("{p}: the id in its name is not the hash of its content ({})", EntryId::of(""));
+        let no_frontmatter = format!("{p}: no frontmatter: a capture opens with `---` and `captured: …`");
+        assert_eq!(said(&[(p, "")]), [not_hash, no_frontmatter]);
     }
 
     #[test]

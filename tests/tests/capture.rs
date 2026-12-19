@@ -130,6 +130,14 @@ fn the_text_may_come_as_an_option_or_from_stdin() {
 }
 
 #[test]
+fn an_empty_argument_beside_text_is_none() {
+    let s = store();
+    let run = capture(&s, &["", "--text", "from an option"]).ok();
+    assert_eq!(run.stdout, wrote("e-2ccdd624", 1));
+    assert_eq!(s.read(&inbox_path("e-2ccdd624")), content("", "from an option\n"));
+}
+
+#[test]
 fn the_same_capture_in_the_same_minute_is_refused() {
     let s = store();
     capture(&s, &["--text", "from an option"]).ok();
