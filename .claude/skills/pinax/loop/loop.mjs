@@ -29,10 +29,10 @@
 //   domains [--walk] [ignored…]  each file in no domain; exits 1 when there is one
 //   domains --touches <file>     each Touches entry of the file's JSON list that names no domain; exits 1 when one does
 import { spawnSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { HERE, Stop, config, currentEpic, event, git, now, refuse, top } from './lib.mjs'
+import { HERE, Stop, config, currentEpic, event, git, now, refuse, run, top } from './lib.mjs'
 
 const NO_REEXEC = new Set(['domains'])
 // The steps whose every run is an event in the epic's record, however it ends: the report reads them.
