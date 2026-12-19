@@ -255,12 +255,15 @@ fn a_person_shows_its_alert_its_review_cycle_and_its_dstask_tag() {
     s.write("resources/pat-doe.md", &page("Pat Doe", "resource", "active", pat));
     let doc = document(&s, "pat-doe");
     let settings = doc["settings"].as_object().expect("settings");
-    assert_eq!(settings.keys().collect::<Vec<_>>(), ["owed_alert_days", "review_cycle", "review_anchor"]);
+    assert_eq!(settings.len(), 3);
     let pick = |name: &str| (settings[name]["value"].clone(), settings[name]["source"].clone());
     assert_eq!(pick("owed_alert_days"), (json!(5), json!("page")));
     assert_eq!(pick("review_cycle"), (json!("6m"), json!("pinax.toml reviews.cycle")));
     assert_eq!(pick("review_anchor"), (json!("2026-01-05"), json!("pinax.toml reviews.anchor")));
     let shown = text(&s, "pat-doe");
+    let rows: Vec<&str> =
+        shown.lines().filter_map(|l| l.split_whitespace().next()).filter(|w| w.contains('_')).collect();
+    assert_eq!(rows, ["owed_alert_days", "review_cycle", "review_anchor", "dstask_tag"], "brain's order");
     assert!(shown.contains("\nowed_alert_days  5            page\n"), "{shown}");
     assert!(shown.ends_with("\ndstask_tag       pat-doe      filename stem\n"), "{shown}");
 
