@@ -385,6 +385,17 @@
           "paths": [
             "crates/pinax-attention/src/notify.rs"
           ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-attention/src/token.rs",
+            "crates/pinax-attention/src/briefing.rs",
+            "crates/pinax-attention/src/item.rs",
+            "crates/pinax-attention/src/pick.rs",
+            "crates/pinax-attention/src/limits.rs"
+          ]
         }
       ]
     },
@@ -590,7 +601,8 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-views/src/review.rs"
+            "crates/pinax-views/src/review.rs",
+            "crates/pinax-views/src/day_text.rs"
           ]
         }
       ]

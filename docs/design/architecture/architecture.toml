@@ -264,6 +264,9 @@ published = [
   { part = "hook-protocol", paths = ["crates/pinax-attention/src/health.rs", "crates/pinax-attention/src/notify.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-attention/src/health.rs", "crates/pinax-attention/src/notify.rs"] },
   { part = "files", paths = ["crates/pinax-attention/src/notify.rs"] },
+  { part = "output", paths = ["crates/pinax-attention/src/token.rs", "crates/pinax-attention/src/briefing.rs",
+                              "crates/pinax-attention/src/item.rs", "crates/pinax-attention/src/pick.rs",
+                              "crates/pinax-attention/src/limits.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "finding", "manual_table"] },
@@ -459,7 +462,7 @@ owns = [
 ]
 published = [
   { part = "contracts", paths = ["crates/pinax-views/**"] },
-  { part = "output", paths = ["crates/pinax-views/src/review.rs"] },
+  { part = "output", paths = ["crates/pinax-views/src/review.rs", "crates/pinax-views/src/day_text.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath"] },
