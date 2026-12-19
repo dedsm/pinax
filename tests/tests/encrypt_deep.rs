@@ -76,6 +76,32 @@ fn each_finding_names_the_ref_it_came_from() {
 }
 
 #[test]
+fn a_stash_that_holds_plaintext_is_named() {
+    let s = pushed();
+    let stash = plumb(&s, &[("projects/stashed.md", b"plain\n")], "WIP on main: notes", "refs/stash");
+    let run = deep(&s).code(1);
+    assert_eq!(run.said(), [format!("pinax-gate: refs/stash: {stash} projects/stashed.md: not ciphertext")]);
+}
+
+#[test]
+fn a_history_git_cannot_read_is_never_a_clean_check() {
+    let s = pushed().with_failing_git("for-each-ref");
+    let run = deep(&s).code(1);
+    assert_eq!(run.stdout, "state: unlocked\n");
+    assert_eq!(
+        run.said(),
+        ["pinax-gate: cannot list the refs: git for-each-ref: fatal: simulated for-each-ref failure"]
+    );
+    let s = pushed().with_failing_git("zz-unreadable");
+    s.git(&["update-ref", "refs/tags/zz-unreadable", "HEAD"]).set_up();
+    let run = deep(&s).code(1);
+    assert_eq!(run.stdout, "state: unlocked\n");
+    let said = run.said();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with("pinax-gate: refs/tags/zz-unreadable: cannot be read: "), "{said:?}");
+}
+
+#[test]
 fn a_commit_two_refs_reach_is_named_once_under_the_first() {
     let s = pushed();
     let leak = plumb(&s, &[("projects/leak.md", b"plain\n")], "projects: 1 file", "refs/heads/a");
@@ -136,6 +162,7 @@ fn a_locked_store_is_a_finding_of_its_own_in_either_form() {
     s.locked_store();
     let run = deep(&s).code(1);
     assert!(run.stdout.starts_with("state: locked (no key on this checkout)\n"), "{}", run.stdout);
+    assert!(!run.stdout.contains("deep:"), "never a clean line: {}", run.stdout);
     assert_eq!(run.said(), [LOCKED]);
     let run = s.pinax(&["encrypt", "--deep", "--json"]).code(1);
     let doc = run.json();
