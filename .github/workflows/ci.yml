@@ -8,10 +8,13 @@ on:
 permissions:
   contents: read
 
-# Three jobs side by side, so a run takes as long as the slowest. Linux runs the check in the flake's dev shell and
-# builds the package. macOS runs the same check with the tools the flake pins installed without Nix (.github/tools.env,
-# generated from the dev shell and checked by scripts/check.d/tools, which runs in this job too), since Nix's setup
-# cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
+# Jobs side by side, so a run takes as long as the slowest. On each platform the check's Rust phases and its other
+# conformance checks run in one job (`scripts/dev check --without loop`) and the build loop's own tests in jobs of their
+# own, which need only node and git: on macOS, whose runners start processes slowly, in three shares
+# (scripts/check.d/loop --shard), so every test still runs on both platforms. Linux runs the check in the flake's dev
+# shell and builds the package in a job of its own. macOS runs the check with the tools the flake pins installed
+# without Nix (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this
+# job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 jobs:
   linux:
     name: check (linux, nix)
@@ -30,8 +33,18 @@ jobs:
             target
           key: cargo-linux-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-linux-
-      - name: scripts/dev check
-        run: nix develop -c scripts/dev check
+      - name: scripts/dev check, its loop tests in the loop job
+        run: nix develop -c scripts/dev check --without loop
+
+  linux-package:
+    name: package (linux, nix)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = false
       - name: the flake's checks (the package builds and runs)
         run: nix flake check --print-build-logs
 
@@ -79,6 +92,7 @@ jobs:
           gh release download "v$DSTASK" -R naggie/dstask -p dstask-darwin-arm64 -O "$HOME/.local/bin/dstask"
           chmod +x "$HOME/.local/bin/dstask"
       - name: gnupg, and a bash newer than macOS's 3.2 (scripts/dev expands arrays that may be empty under set -u)
+        env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1 }
         run: |
           command -v gpg >/dev/null || brew install gnupg
           [[ $(bash -c 'echo "${BASH_VERSINFO[0]}"') -ge 5 ]] || brew install bash
@@ -90,8 +104,8 @@ jobs:
             target
           key: cargo-macos-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-macos-${{ env.RUST }}-
-      - name: scripts/dev check
-        run: scripts/dev check
+      - name: scripts/dev check, its loop tests in the loop jobs
+        run: scripts/dev check --without loop
 
   macos-package:
     name: package (macos, nix)
@@ -104,3 +118,30 @@ jobs:
             accept-flake-config = false
       - name: the flake's checks (the package builds and runs)
         run: nix flake check --print-build-logs
+
+  # The build loop's own tests (scripts/check.d/loop), every share of them on each platform: node at the version the
+  # flake pins, the runner's git, and on macOS a bash newer than its 3.2, as the check job has them.
+  loop:
+    name: loop tests (${{ matrix.platform }}, ${{ matrix.shard }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux, os: ubuntu-latest, shard: 1/1 }
+          - { platform: macos, os: macos-latest, shard: 1/3 }
+          - { platform: macos, os: macos-latest, shard: 2/3 }
+          - { platform: macos, os: macos-latest, shard: 3/3 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: the tool versions the flake pins
+        run: grep -v '^#' .github/tools.env >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE }}
+      - name: a bash newer than macOS's 3.2
+        if: runner.os == 'macOS'
+        env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1 }
+        run: '[[ $(bash -c ''echo "${BASH_VERSINFO[0]}"'') -ge 5 ]] || brew install bash'
+      - name: scripts/check.d/loop --shard ${{ matrix.shard }}
+        run: scripts/check.d/loop --shard ${{ matrix.shard }}
