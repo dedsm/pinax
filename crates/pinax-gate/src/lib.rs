@@ -8,9 +8,11 @@
 //! PERSONAL.md. The staged check (`staged`), the commit gate, applies the same rules to the index a commit records,
 //! read through the StagedTree port (`ports`), and refuses what the commit adds. The encryption rules
 //! (`crypt_rules`: G2–G5 on the raw bytes the index holds, G7 on conflict markers) run in both, G6 (`message_rules`)
-//! on a commit message, and P1 (`push`) on what a push would send, read through the PushRange port.
+//! on a commit message, and P1 (`push`) on what a push would send, read through the PushRange port, and over
+//! every local ref (`deep`, `pinax encrypt --deep`), with G5.
 
 pub mod crypt_rules;
+pub mod deep;
 pub mod message_rules;
 pub mod ports;
 pub mod push;

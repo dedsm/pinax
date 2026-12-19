@@ -2,8 +2,8 @@
 //! record (brain.py 1161–1357 `_snapshot`, `_staged_texts`, `_index_entries`, `_head_entries`; 2081–2160
 //! `_staged_added_lines`; 3438–3450 `_staged_raw_modifications`, `_staged_pages`), its raw blobs and their decrypting
 //! reads (7257–7330 `_raw_blobs`, `_decrypt`), and the repository's attribute sources (2798–2855). The pushed range
-//! (PushRange): the history a push would send (2957–3049 `_object_types`, `_range_objects`, `_introducing_commits`,
-//! `_message_findings`, `_has_object`). Every read fails closed: what cannot be read is an error, never an empty
+//! (PushRange): the history a push would send, or each local ref reaches (2957–3049 `_object_types`,
+//! `_range_objects`, `_introducing_commits`, `_message_findings`, `_has_object`; 3084–3106 `_deep_findings`). Every read fails closed: what cannot be read is an error, never an empty
 //! answer (an empty list would judge nothing and pass).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -151,21 +151,64 @@ pub enum PushLine {
     Unreadable { remote_ref: RemoteRef, local: String },
 }
 
-/// What a push of one branch sends: the commits from `tip` back, less `known` (the remote's id, when it is here) and
-/// what any of `remote`'s remote-tracking branches holds.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Range {
-    pub tip: ObjectId,
-    pub known: Option<ObjectId>,
-    pub remote: String,
+/// A ref of the repository by its full name, as `for-each-ref` lists it: `refs/` then the rest, no whitespace.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RefName(String);
+
+impl RefName {
+    /// The ref `name` names, when it is a full ref name git would list.
+    pub fn parse(name: &str) -> Option<RefName> {
+        (name.starts_with("refs/") && name.len() > 5 && !name.contains(char::is_whitespace))
+            .then(|| RefName(name.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Whether it is a branch or a remote-tracking ref (`refs/heads/…`, `refs/remotes/…`): the refs whose commits'
+    /// messages the deep check judges.
+    pub fn holds_messages(&self) -> bool {
+        self.0.starts_with("refs/heads/") || self.0.starts_with("refs/remotes/")
+    }
 }
 
-/// The history a push would send.
+impl fmt::Display for RefName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A range of the history P1 judges.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Range {
+    /// What a push of one branch sends: the commits from `tip` back, less `known` (the remote's id, when it is here)
+    /// and what any of `remote`'s remote-tracking branches holds.
+    Push { tip: ObjectId, known: Option<ObjectId>, remote: String },
+    /// What `reference` reaches, less what each of `walked` reaches: one ref's share of the deep check.
+    Reach { reference: RefName, walked: Vec<RefName> },
+}
+
+impl Range {
+    /// How a finding names the range when git cannot say which commit brought a blob: the pushed id, or the ref.
+    pub fn tip(&self) -> String {
+        match self {
+            Range::Push { tip, .. } => tip.to_string(),
+            Range::Reach { reference, .. } => reference.to_string(),
+        }
+    }
+}
+
+/// The history P1 reads: what a push would send, or what each local ref reaches (the deep check).
 pub trait PushRange {
+    /// Every ref of the repository, in git's order (`for-each-ref`).
+    fn refs(&self) -> Result<Vec<RefName>, PushRangeError>;
+
     /// Whether the repository holds the object `id`.
     fn has_object(&self, id: &ObjectId) -> bool;
 
-    /// Every blob `range` brings, with the path it is brought at, in git's order (`rev-list --objects`).
+    /// Every blob `range` brings, with the path it is brought at, in git's order (`rev-list --objects`); a blob that
+    /// no tree holds (a ref naming it directly) is an error, never passed over.
     fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError>;
 
     /// The bytes git stores for each blob of `ids` (ciphertext as it is).

@@ -48,7 +48,7 @@ pub fn pre_push(state: &CryptState, remote: &str, lines: &[PushLine], history: &
         let found =
             sent.map_err(|local| PushRangeError(format!("{local} is no object id"))).and_then(|(local, known)| {
                 let known = known.clone().filter(|id| history.has_object(id));
-                let range = Range { tip: local.clone(), known, remote: remote.to_owned() };
+                let range = Range::Push { tip: local.clone(), known, remote: remote.to_owned() };
                 let mut found = blob_findings(&range, history)?;
                 found.extend(message_findings(&range, history)?);
                 Ok(found)
@@ -61,8 +61,9 @@ pub fn pre_push(state: &CryptState, remote: &str, lines: &[PushLine], history: &
     out
 }
 
-/// The blobs of `range` that may not leave, each `<commit> <path>: <why>`, the commit the one that brought it.
-fn blob_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, PushRangeError> {
+/// The blobs of `range` that may not leave, each `<commit> <path>: <why>`, the commit the one that brought it (the
+/// range's tip when git cannot say).
+pub(crate) fn blob_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, PushRangeError> {
     let blobs = history.blobs(range)?;
     let ids: Vec<ObjectId> = blobs.iter().map(|(id, _)| id.clone()).collect();
     let raw = history.blob_bytes(&ids)?;
@@ -91,14 +92,14 @@ fn blob_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, 
     Ok(bad
         .into_iter()
         .map(|(id, path, why)| {
-            let commit = introduced.get(&id).unwrap_or(&range.tip);
+            let commit = introduced.get(&id).map_or_else(|| range.tip(), ToString::to_string);
             format!("{commit} {path}: {why}")
         })
         .collect())
 }
 
 /// The commits of `range` whose message is not generated, each `<commit>: …`.
-fn message_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, PushRangeError> {
+pub(crate) fn message_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, PushRangeError> {
     Ok(history
         .messages(range)?
         .into_iter()
@@ -119,6 +120,9 @@ mod tests {
     struct Unread;
 
     impl PushRange for Unread {
+        fn refs(&self) -> Result<Vec<crate::ports::RefName>, PushRangeError> {
+            panic!("P1 read the history for a line it decides alone")
+        }
         fn has_object(&self, _id: &ObjectId) -> bool {
             panic!("P1 read the history for a line it decides alone")
         }

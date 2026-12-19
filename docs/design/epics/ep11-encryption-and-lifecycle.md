@@ -63,9 +63,9 @@ Ports (brain.py lines): 3084–3106 (deep findings), 13249–13258 (deep).
 
 Brain tests to cover: test_slow_encryption (deep).
 
-- **Size**: S
+- **Size**: S: one mode that runs P1's checks, already built, over each ref's range.
 - **Risk**: high: it is the one check that says whether plaintext ever reached history, so a false clean hides a leak.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST22, ST18
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt_deep.rs && scripts/dev check`

@@ -1,12 +1,14 @@
 //! git's objects as the encryption rules read them (brain.py 2747–2765 `_decrypt_problems`, 2798–2855
 //! `_attribute_sources`, 2957–3049 `_object_types`, `_range_objects`, `_introducing_commits`, `_message_findings`,
 //! `_has_object`; 7296–7311 `_decrypt`): the decrypting read of an encrypted blob judged (G3), the repository's
-//! attribute sources (G5), and the history a push would send (the Gate's PushRange).
+//! attribute sources (G5), and the history a push would send or each local ref reaches (the Gate's PushRange).
 //!
 //! A blob is decrypted through git's own smudge route (`cat-file --filters --path`), up to `DECRYPT_WORKERS` at a
 //! time. The pushed range is `<tip> --not [<remote id>] --remotes=<remote>`: its blobs from `rev-list --objects`, typed
 //! by one `cat-file --batch-check`; the commit that brought each blob from one `log --reverse --raw` over the range,
-//! as brain reads it; the messages from `log --format`. git's pre-push lines are parsed here too (`push_lines`). The
+//! as brain reads it; the messages from `log --format`. The deep check's range is `<ref> [--not <refs walked before>…]`,
+//! over the refs `for-each-ref` lists; a blob a ref names directly, which no tree holds, is an error (brain passed it
+//! over). git's pre-push lines are parsed here too (`push_lines`). The
 //! working tree's attribute files are the ones `ls-files --others` lists (every file git does not track, ignored ones included):
 //! git's listing stands in for brain's walk of the store, and the tracked ones are the index's (D-014).
 
@@ -15,8 +17,8 @@ use std::io::ErrorKind;
 
 use pinax_exec::run::RunOutcome;
 use pinax_gate::ports::{
-    AttributeSources, InfoAttributes, ObjectId, PushLine, PushRange, PushRangeError, Range, RemoteRef, StagedTreeError,
-    Undecryptable,
+    AttributeSources, InfoAttributes, ObjectId, PushLine, PushRange, PushRangeError, Range, RefName, RemoteRef,
+    StagedTreeError, Undecryptable,
 };
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::is_ciphertext;
@@ -43,22 +45,45 @@ pub fn push_lines(text: &str) -> Vec<PushLine> {
         .collect()
 }
 
-/// The arguments naming `range` to rev-list and log.
+/// The arguments naming `range` to rev-list and log: a push's `<tip> --not [<remote id>] --remotes=<remote>`, a
+/// ref's `<ref> [--not <walked>…]` (every name a full ref name, so none reads as an option).
 fn range_args(range: &Range) -> Vec<String> {
-    let mut args = vec![range.tip.to_string(), "--not".to_owned()];
-    args.extend(range.known.iter().map(ToString::to_string));
-    args.push(format!("--remotes={}", range.remote));
-    args
+    match range {
+        Range::Push { tip, known, remote } => {
+            let mut args = vec![tip.to_string(), "--not".to_owned()];
+            args.extend(known.iter().map(ToString::to_string));
+            args.push(format!("--remotes={remote}"));
+            args
+        }
+        Range::Reach { reference, walked } => {
+            let mut args = vec![reference.to_string()];
+            if !walked.is_empty() {
+                args.push("--not".to_owned());
+                args.extend(walked.iter().map(ToString::to_string));
+            }
+            args
+        }
+    }
 }
 
-/// The objects `rev-list --objects` lists with a path (blobs and trees below the root), each with its path.
-fn listed_objects(out: &[u8]) -> Vec<(ObjectId, String)> {
+/// The objects `rev-list --objects` lists past the commits (trees, blobs and tags), each with its path: none for a
+/// root tree, or for an object a ref names directly.
+fn listed_objects(out: &[u8]) -> Vec<(ObjectId, Option<String>)> {
     String::from_utf8_lossy(out)
         .lines()
         .filter_map(|line| {
             let (id, path) = line.split_once(' ')?;
-            Some((ObjectId::parse(id)?, path.to_owned())).filter(|(_, p)| !p.is_empty())
+            Some((ObjectId::parse(id)?, Some(path.to_owned()).filter(|p| !p.is_empty())))
         })
+        .collect()
+}
+
+/// The refs `for-each-ref --format=%(refname)` lists, in its order; a line that is no full ref name is an error.
+fn listed_refs(out: &[u8]) -> Result<Vec<RefName>, PushRangeError> {
+    String::from_utf8_lossy(out)
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| RefName::parse(l).ok_or_else(|| PushRangeError(format!("git for-each-ref: {l:?} is no ref name"))))
         .collect()
 }
 
@@ -177,6 +202,13 @@ impl Repo {
 }
 
 impl PushRange for Repo {
+    fn refs(&self) -> Result<Vec<RefName>, PushRangeError> {
+        match self.git.run(["for-each-ref", "--format=%(refname)"]) {
+            RunOutcome::Ok(out) => listed_refs(&out.stdout),
+            out => Err(PushRangeError(failure("for-each-ref", &out))),
+        }
+    }
+
     fn has_object(&self, id: &ObjectId) -> bool {
         self.git.run(["cat-file", "-e", id.as_str()]).ok().is_some()
     }
@@ -210,10 +242,14 @@ impl PushRange for Repo {
         objects
             .into_iter()
             .filter(|(id, _)| types.get(id.as_str()).is_some_and(|t| t == "blob"))
-            // A path that is no store path is read as an error, never passed over: the blob is still sent.
-            .map(|(id, path)| match RelPath::new(&path) {
-                Ok(path) => Ok((id, path)),
-                Err(_) => Err(PushRangeError(format!("git rev-list --objects: {path:?} is no store path"))),
+            // A path that is no store path, or a blob no tree holds, is read as an error, never passed over: the blob
+            // is still in the history.
+            .map(|(id, path)| match path.as_deref().map(RelPath::new) {
+                Some(Ok(path)) => Ok((id, path)),
+                Some(Err(_)) => Err(PushRangeError(format!("git rev-list --objects: {path:?} is no store path"))),
+                None => {
+                    Err(PushRangeError(format!("{id} is a blob no tree holds (a ref names it): it cannot be judged")))
+                }
             })
             .collect()
     }
@@ -253,10 +289,8 @@ mod tests {
     fn rev_list_names_its_objects_with_their_paths() {
         let a = "a".repeat(40);
         let out = format!("{a}\n{a} \n{a} projects/p q.md\nnot-an-id x\n");
-        assert_eq!(
-            listed_objects(out.as_bytes()),
-            [(ObjectId::parse(&a).expect("an id"), "projects/p q.md".to_owned())]
-        );
+        let id = ObjectId::parse(&a).expect("an id");
+        assert_eq!(listed_objects(out.as_bytes()), [(id.clone(), None), (id, Some("projects/p q.md".to_owned()))]);
     }
 
     #[test]
@@ -282,7 +316,7 @@ mod tests {
         git(&["commit", "-q", "-am", "projects: 1 file"]);
         let head = String::from_utf8(repo.git.run(["rev-parse", "HEAD"]).ok().expect("HEAD")).expect("text");
         let id = |t: &str| ObjectId::parse(t.trim()).expect("an id");
-        let range = Range { tip: id(&head), known: Some(id(&base)), remote: "origin".into() };
+        let range = Range::Push { tip: id(&head), known: Some(id(&base)), remote: "origin".into() };
         let blobs = repo.blobs(&range).expect("the blobs");
         let paths: Vec<&str> = blobs.iter().map(|(_, p)| p.as_str()).collect();
         assert_eq!(paths, ["a.md", "d/b.md"], "no tree among them, nothing the base holds");
@@ -293,7 +327,7 @@ mod tests {
         assert_eq!(messages.iter().map(|(_, m)| m.trim()).collect::<Vec<_>>(), ["projects: 1 file", "notes"]);
         assert!(repo.has_object(&id(&base)));
         assert!(!repo.has_object(&id(&"2".repeat(40))));
-        let gone = Range { tip: id(&"1".repeat(40)), known: None, remote: "origin".into() };
+        let gone = Range::Push { tip: id(&"1".repeat(40)), known: None, remote: "origin".into() };
         assert!(repo.blobs(&gone).is_err());
     }
 
@@ -325,7 +359,7 @@ mod tests {
         crate::repo::tests::git(dir.path(), &["commit", "-q", "-am", "projects: 1 file\n\u{1}narrative"]);
         let head = String::from_utf8(repo.git.run(["rev-parse", "HEAD"]).ok().expect("HEAD")).expect("text");
         let id = |t: &str| ObjectId::parse(t.trim()).expect("an id");
-        let range = Range { tip: id(&head), known: Some(id(&base)), remote: "origin".into() };
+        let range = Range::Push { tip: id(&head), known: Some(id(&base)), remote: "origin".into() };
         let messages = repo.messages(&range).expect("the messages");
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].1.trim_end(), "projects: 1 file\n\u{1}narrative");

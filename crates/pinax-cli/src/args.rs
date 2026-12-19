@@ -155,10 +155,12 @@ pub struct VersionArgs {
     pub stamp: bool,
 }
 
-/// `encrypt`'s flags: exactly one mode (`--status`, `--unlock`, `--lock`, `--verify-key` or `--repoint`), and what
-/// goes with it.
+/// `encrypt`'s flags: exactly one mode (`--status`, `--unlock`, `--lock`, `--verify-key`, `--repoint` or `--deep`),
+/// and what goes with it.
 #[derive(Debug, clap::Args)]
-#[command(group(ArgGroup::new("mode").required(true).args(["status", "unlock", "lock", "verify_key", "repoint"])))]
+#[command(group(
+    ArgGroup::new("mode").required(true).args(["status", "unlock", "lock", "verify_key", "repoint", "deep"])
+))]
 pub struct EncryptArgs {
     /// Unlocked, locked or plain, why, and the remedy.
     #[arg(long)]
@@ -176,7 +178,10 @@ pub struct EncryptArgs {
     /// Point the git-crypt filter at git-crypt by its absolute path again, and require it.
     #[arg(long)]
     pub repoint: bool,
-    /// With --status: the state as JSON.
+    /// The state, then the gate's findings over every ref's history (P1) and the attribute sources (G5).
+    #[arg(long)]
+    pub deep: bool,
+    /// With --status or --deep: as JSON.
     #[arg(long)]
     pub json: bool,
     /// With --unlock: the git-crypt key file to unlock with.
