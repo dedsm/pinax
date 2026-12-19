@@ -98,8 +98,9 @@ fn entries(store: &dyn StoreFiles, path: &RelPath) -> Vec<String> {
     text.lines().filter(|l| l.starts_with("- ")).map(str::to_owned).collect()
 }
 
-/// The yearly archives among `files`: each `.md` file directly in log-archive/ whose name does not start with a dot
-/// (what a glob of `*.md` finds).
+/// The yearly archives among `files` (the store's files git sees, tracked or not ignored): each `.md` file directly in
+/// log-archive/, a dot-name included, as brain's `pathlib` glob of `*.md` finds them. Brain's glob also found an
+/// archive git ignores; the store's file list is how the domain sees a folder, so such an archive is passed over.
 fn archives(files: &[RelPath]) -> Vec<&RelPath> {
     let mut found: Vec<&RelPath> = files
         .iter()
@@ -107,7 +108,7 @@ fn archives(files: &[RelPath]) -> Vec<&RelPath> {
             f.as_str()
                 .strip_prefix(ARCHIVE_DIR)
                 .and_then(|rest| rest.strip_prefix('/'))
-                .is_some_and(|name| name.ends_with(".md") && !name.contains('/') && !name.starts_with('.'))
+                .is_some_and(|name| name.ends_with(".md") && !name.contains('/'))
         })
         .collect();
     found.sort();
@@ -161,7 +162,7 @@ mod tests {
             .with(files[3].clone(), "- 2023-01-01 — [[p]]\n");
         assert_eq!(
             entries_for(&path("a/p.md"), &files, &store),
-            ["- 2026-02-01 — [[a/p]]", "- 2026-01-01 — [[p]]", "- 2025-01-01 — [[p]]"]
+            ["- 2026-02-01 — [[a/p]]", "- 2026-01-01 — [[p]]", "- 2025-05-01 — [[p]]", "- 2025-01-01 — [[p]]"]
         );
         assert!(entries_for(&path("a/r.md"), &files, &store).is_empty());
         assert_eq!(no_entries(&path("a/r.md")), "(no log entries for r)");
