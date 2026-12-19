@@ -12,7 +12,7 @@
 use std::fs;
 
 use pinax_spec::workload::{DAY, page, project};
-use pinax_spec::{Run, Sandbox, fm, golden, task};
+use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm, golden, task};
 use serde_json::{Value, json};
 
 /// The instant every run here is made at: brain's workload day.
@@ -217,6 +217,22 @@ fn stale_overrides_every_quiet_threshold_and_says_so() {
     assert_eq!(run.stdout, format!("{}\nWorkload: 1 quiet — run pinax day\n", named(&s)));
 }
 
+#[test]
+fn notify_reads_the_clock_with_no_time_budget() {
+    // brain.py 9670: the notification run is the full build; every other run gives the clock its budget
+    let s = clean();
+    s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 1\n", s.store().display()));
+    let git = s.slow_git("log", 2);
+    let s = s.with_env("PINAX_GIT", &git);
+    let run = health(&s, &["--no-fetch"]).code(1);
+    assert_eq!(
+        run.stdout,
+        "activity clock degraded (time budget exceeded (1 s)) — run `pinax activity --warm` (a shallow clone: git fetch --unshallow)\n"
+    );
+    let run = health(&s, &["--no-fetch", "--notify"]).ok();
+    assert_eq!(run.stdout, "");
+}
+
 // -- the documents ---------------------------------------------------------------------------------------------------
 
 #[test]
@@ -387,6 +403,26 @@ fn the_day_document_of_the_same_store_matches_its_golden() {
     golden("day", &normalised);
 }
 
+#[test]
+fn the_day_document_of_a_plain_store_matches_its_golden() {
+    // brain's test_day_of_a_plain_store: a never-encrypted store's document, with its `encryption` token, an old
+    // stamp raising no drift, and no hooks installed
+    let s = Sandbox::new().at(NOW).with_dstask();
+    s.git_init();
+    s.write(".pinax-version", "19\n");
+    s.write("index.md", "# Index\n");
+    s.commit_on("2026-12-01", "store");
+    let day = s.pinax(&["day", "--json"]).ok();
+    assert_eq!(day.json()["sources"]["encryption"]["state"], "plain");
+    let path = s.store().display().to_string();
+    let generated = day.json()["generated_at"].as_str().expect("when it was made").to_owned();
+    let normalised = day
+        .stdout
+        .replace(&format!("\"path\": \"{path}\""), "\"path\": \"<store>\"")
+        .replace(&format!("\"generated_at\": \"{generated}\""), "\"generated_at\": \"<generated_at>\"");
+    golden("day-plain", &normalised);
+}
+
 // -- the store tokens ------------------------------------------------------------------------------------------------
 
 #[test]
@@ -398,6 +434,23 @@ fn version_drift_names_the_stamp_and_is_no_remedy_of_a_plain_store() {
     assert_eq!(token(&d, "version_drift").expect("drift")["remedy"], "run `pinax sync`");
     s.write(".pinax-version", "22\n");
     assert_eq!(detail(&doc(&s, &[]), "version_drift"), DRIFT);
+}
+
+#[test]
+fn working_files_still_ciphertext_in_an_unlocked_store_are_an_encryption_token() {
+    let s = clean();
+    let mut bytes = CRYPT_HEADER.to_vec();
+    bytes.extend_from_slice(b"\x01\x02 sealed");
+    s.write_bytes("notes/sealed.md", &bytes);
+    let enc = token(&doc(&s, &[]), "encryption").expect("the encryption token");
+    assert_eq!(
+        (&enc["count"], &enc["detail"], &enc["remedy"]),
+        (
+            &json!(1),
+            &json!("1 working file(s) still ciphertext: notes/sealed.md"),
+            &json!("run `pinax encrypt --unlock`")
+        )
+    );
 }
 
 #[test]
@@ -716,6 +769,46 @@ fn a_fetch_past_its_timeout_falls_back_to_the_last_fetched_state() {
     let run = health(&s, &["--json"]).ok();
     let remote = &run.json()["sources"]["remote"];
     assert_eq!((&remote["state"], &remote["behind"], &remote["ahead"]), (&json!("ok"), &json!(0), &json!(0)));
+}
+
+#[test]
+fn the_fetch_is_bounded_by_pinax_fetch_timeout() {
+    // a fetch that takes a second: past a bound of none it is stopped, the store never fetched; within one of three
+    // (shorter than the default four, so the variable is what bounds it), it brings the other machine's commit
+    let s = with_origin();
+    let clone = s.other_machine();
+    s.push_from(&clone, "index.md", "# Index\n\nfrom the other machine\n", "theirs");
+    let git = s.slow_git("fetch", 1);
+    let s = s.with_env("PINAX_GIT", &git).with_env("PINAX_FETCH_TIMEOUT", "0");
+    let remote = health(&s, &["--json"]).ok().json()["sources"]["remote"].clone();
+    assert_eq!(
+        (&remote["state"], &remote["behind"], &remote["fetched_at"]),
+        (&json!("stale"), &json!(0), &Value::Null)
+    );
+    let s = s.with_env("PINAX_FETCH_TIMEOUT", "3");
+    let remote = health(&s, &["--json"]).code(1).json()["sources"]["remote"].clone();
+    assert_eq!((&remote["state"], &remote["behind"]), (&json!("ok"), &json!(1)));
+}
+
+#[test]
+fn the_fetch_runs_with_batch_mode_ssh_unless_one_is_set() {
+    // a git that writes down, on a fetch, the ssh command it was given
+    let s = with_origin();
+    let seen = s.root().join("ssh-seen");
+    let git = s.root().join("git-recording");
+    let script = format!(
+        "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in fetch) printf '%s\\n' \"$GIT_SSH_COMMAND\" > '{}';; esac; done\nexec git \"$@\"\n",
+        seen.display()
+    );
+    fs::write(&git, script).expect("setting up the test: a recording git");
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    fs::set_permissions(&git, mode).expect("setting up the test: its mode");
+    let s = s.with_env("PINAX_GIT", git.to_str().expect("UTF-8"));
+    health(&s, &["--json"]).ok();
+    assert_eq!(fs::read_to_string(&seen).expect("the fetch ran"), "ssh -oBatchMode=yes\n");
+    let s = s.with_env("GIT_SSH_COMMAND", "ssh -i mine");
+    health(&s, &["--json"]).ok();
+    assert_eq!(fs::read_to_string(&seen).expect("the fetch ran"), "ssh -i mine\n");
 }
 
 #[test]

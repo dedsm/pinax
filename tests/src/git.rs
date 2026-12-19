@@ -213,6 +213,20 @@ impl Sandbox {
         path
     }
 
+    /// A git that runs the git on PATH, but takes `seconds` more before a run one of whose arguments is `word`: the
+    /// program to name in PINAX_GIT, for a bound that must tell a short wait from a shorter one.
+    #[track_caller]
+    pub fn slow_git(&self, word: &str, seconds: u32) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let path = self.root().join(format!("git-slow-{word}"));
+        let script = format!(
+            "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in {word}) sleep {seconds};; esac; done\nexec git \"$@\"\n"
+        );
+        fs::write(&path, script).set_up("a slow git");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).set_up("its mode");
+        path.display().to_string()
+    }
+
     /// A git that runs the git on PATH, but hangs (sleeps a minute) on a run one of whose arguments is `word`: the
     /// program to name in PINAX_GIT.
     #[track_caller]
