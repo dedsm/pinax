@@ -1189,7 +1189,9 @@
         "route": "design",
         "why": "It touches the judge and ci (report.mjs), and a run nested in another's span needs a rule for which run owns the overlap before it is built."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E66",
+      "decided": "2026-12-19T07:02:48.272Z"
     },
     {
       "id": "P33",
@@ -1243,7 +1245,9 @@
         "route": "design",
         "why": "It changes what the judge compares (tally.mjs, config.json): which reviewer stands for quality, and how thin a risk-matched window may be before it reads too early, need deciding first."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E66",
+      "decided": "2026-12-19T07:02:48.514Z"
     },
     {
       "id": "P34",
@@ -1290,7 +1294,9 @@
         "route": "obvious",
         "why": "The test files enforce no guarantee (retro facts) and red, the done check and check.d/loop already take several *.test.mjs files; it is a mechanical move of tests behind one harness."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E66",
+      "decided": "2026-12-19T07:02:48.742Z"
     },
     {
       "id": "P35",
@@ -1352,7 +1358,9 @@
         "route": "design",
         "why": "It weakens the done check's evidence unless the coverage is derived, not copied (rule 4): the gate must learn from the check's own run that it ran those tests, not from a second list of what check.d/loop runs."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E66",
+      "decided": "2026-12-19T07:02:48.969Z"
     },
     {
       "id": "P36",
