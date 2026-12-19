@@ -609,7 +609,9 @@
         "route": "design",
         "why": "It touches the review brief (the review guarantee) and must settle what counts as missed (own story file, fixtures, Cargo.lock, generated clippy.toml) before it is built."
       },
-      "state": "open"
+      "state": "dropped",
+      "reason": "Superseded by D-010: epics declare Contexts and the brief computes a Read list at brief time, so there are no Files to measure a build against.",
+      "decided": "2026-12-19T03:58:54.915Z"
     },
     {
       "id": "P25",

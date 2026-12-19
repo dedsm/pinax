@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-19
 ---
 
@@ -11,10 +11,10 @@ Every epic lists its **Files**, "every file the epic adds or changes" (the stori
 epic is, often weeks before its build. The loop reads them in four places: the brief's fact sheet per domain and the
 contexts it reports beside the size (E49, E50), the glossary gap (AGENTS.md rule 7: published-part paths in the Files
 and no glossary, E48 and D-005), the risk triggers the Files' paths raise, facts beside the declared call (D-007),
-and the reviewers those paths call before any code exists. E62, being built now, adds a fifth: the builder's facts
+and the reviewers those paths call before any code exists. E62 (landed in 6f34c49) adds a fifth: the builder's facts
 file prints each listed file's current text.
 
-The lists do not hold. The S5 retro's P24 counted, for each build to E08, the paths its commits changed outside its
+The lists do not hold. The S4 retro's P24 (2026-12-16) counted, for each build to E08, the paths its commits changed outside its
 Files, story files and fixtures aside: E03 3, E05 10, E54 6, E41 13, E08 12; E04 is the one product build that matched.
 The same count for S5 gives E09 20, E10 16, E53 3, E11 4 and E43 5, and in each of the five a path its list named
 (`crates/pinax-cli/src/root.rs`) was never changed; over the fourteen product builds from E01 to E43, thirteen changed
@@ -24,17 +24,20 @@ $32.42, E41 $28.85, E05 $14.03), and E08's misses, not its list, set its floor a
 drafting and building: E10 created a file E11's list said E11 would add, and E43 moved page resolution out of where
 later lists expect it. A list of files to change is a prediction, and once in the brief it reads as an instruction:
 it says where the code lands, which is the architecture declaration's job and the builder's judgement, and it can
-steer the builder into a module the code no longer has. P24 (open, from the retro of 2026-12-16) proposes to measure
-the misses; it would keep the lists and add a report of how wrong they are.
+steer the builder into a module the code no longer has. P24 proposed to measure the misses: it would have kept the
+lists and added a report of how wrong they are.
 
 What the builder needs before it writes is to read: the crate roots and ports of the contexts the epic works in, the
 files that hold their published language, the command it extends and its glossary section, the brain.py lines it
 ports. All of that is known when the build starts, from `origin/main` and the declaration, and none of it needs a
-guess made weeks before.
+guess made weeks before. The tooling context (Build and verification) is the exception: it has no crate, no ports
+and no published parts, so the loop's own epics and the tools' would get nothing from it, though the files they extend
+(the loop's scripts, the story reader) are as known as a crate root.
 
 ## Decision
 
-David's decision of 2026-12-19:
+David's decision of 2026-12-19. He accepted this record on 2026-12-19, when he decided that epics stop listing the
+files they will change.
 
 - **An epic declares design-level facts only.** The Files field goes. Each open epic carries
   `- **Contexts**: <name>; <name>…`: the runtime contexts of the declaration it works in (each with a crate), by their
@@ -51,6 +54,12 @@ David's decision of 2026-12-19:
   exists at `origin/main`, bounded as E62 bounds the facts file, and E62's facts file prints this list in place of the
   Files' text. The list says what to read, never what to change, and it is never stale, since it is computed from the
   tree it describes.
+- **An epic may name files worth reading.** An optional `- **Read**: `path` — why; `path` — why…` line names existing
+  files worth reading as context, each with its reason: the loop scripts a loop epic extends, a module a command
+  shares. It says what to read, never what to change: nothing holds the build to change a file it names or to leave
+  one alone, and it never names a file that does not exist yet. The brief prints them
+  with the computed list, under the same bound, and refuses the epic as not ready when a Read path does not exist at
+  `origin/main`, so an entry gone stale is caught when the build starts, not trusted.
 - **Risk before the code is the declared call alone.** The Risk with its reason (D-007) sets what runs before the
   code; the brief no longer computes triggers from a list of paths to set beside it. Once code exists, the diff's
   paths set the floor and call the reviewers they call, as they already do.
@@ -61,25 +70,28 @@ David's decision of 2026-12-19:
   epic with no Contexts, with a name the declaration does not hold, or still listing Files, is a problem of its story.
 - **The size guideline that counts contexts reads the Contexts line.** The brief reports the declared contexts beside
   the size; the general reviewer is still given the contexts the diff reaches (D-007).
-- **P24 would be dropped**, superseded: there are no lists left to measure against the diff. David decides it with
-  this record.
+- **P24 is dropped**, superseded: there are no lists left to measure against the diff (`retro decide P24 --drop`,
+  2026-12-19).
 
 E65 (S16) builds it, and every open epic is converted in the same change, so no brief meets a half-converted story.
-D-005's "the contexts an epic's Files reach" and D-007's "the Files' triggers stay, as facts beside the call" are read
-through this record: the table D-005 derives also gives each context's crate and ports, and D-007's prediction has no
-Files triggers left beside it.
+E65 amends D-005 and D-007 where they rely on Files, each with a line pointing here: D-005's "the contexts an epic's
+Files reach" (the table it derives also gives each context's crate and ports), and D-007's "the Files' triggers stay,
+as facts beside the call" and its Reversal, "the Files' triggers return as the prediction", which can no longer
+happen: a prediction that returns is computed from what the tree holds (see Reversal), never from a list of files.
 
 ## Rejected
 
-- **Keep Files, and measure the misses (P24).** It records how wrong the lists are without making them right, and
+- **Keep Files, and measure the misses (P24, now dropped).** It records how wrong the lists are without making them right, and
   keeps the instruction a list carries. Thirteen of fourteen product builds missed; the measure would confirm it
   every build and cost a field in every report.
 - **Drop the list with nothing in its place.** The builder would open every file itself, the reads E62 removes
   (280 of the builder's 685 requests over ten builds only read facts, $1.74 a build, P16), and the brief would lose
   the contexts it reports beside the size and the declaration's crate roots and ports it can give for nothing.
-- **A hand-written Read list in the story.** It is a prediction of the same kind, made at the same time, and goes
-  stale as Files did when a file moves or a crate is split. What the builder should read follows from the contexts
-  and commands, which the declaration and the tree already say.
+- **A hand-written Read list in place of the computed one.** It is a prediction of the same kind, made at the same
+  time, and goes stale as Files did when a file moves or a crate is split. What the builder should read follows from
+  the contexts and commands, which the declaration and the tree already say. The optional Read line is kept narrow
+  instead: it adds to the computed list, names files that exist (the brief refuses one that does not), and says why
+  each is worth reading, so it can neither steer where the code lands nor go stale unseen.
 - **Contexts named by their ids (`pages`, `cli`).** The ids are archcheck's keys; the names are what the stories, the
   glossary and the reviewers read. The reader checks either against the same table, so the readable one is kept.
 - **Name every context a path falls in, Acceptance tests and Documentation included.** Every epic has black-box tests
@@ -95,7 +107,10 @@ not the modules the epic will touch, so the builder still explores inside a crat
 to it. The brief's per-domain fact sheet covers the domains a context's paths reach, whole crates, where it covered
 the files listed. The tally's trigger misses (S16's AC22) have no prediction left to compare from E65 on; the declared
 risk against its re-rating (AC27) remains. A published file changed with no glossary change is now found after the
-code, not before it; the reviewer sees it, and the builder learns it from the gate rather than the brief.
+code, not before it; the reviewer sees it, and the builder learns it from the gate rather than the brief. The Read
+line is hand-written, so it can still name a file that has moved: the brief then refuses the epic until a change to
+the specs fixes the line, a build's delay rather than a wrong read; and the spec reviewer judges that each entry is a
+file worth reading, not a prediction of what changes.
 
 ## Reversal
 
