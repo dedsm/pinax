@@ -385,31 +385,10 @@ fn a_shallow_clone_gives_the_clock_created_only_and_says_so() {
     assert_eq!(full.stdout, "(no matches)\n");
 }
 
-/// A sandbox whose git (PINAX_GIT) is real git, except that the verb `verb` fails as git fails.
-fn failing(verb: &str) -> Sandbox {
-    let s = git_store();
-    let shim = s.root().join(format!("git-no-{verb}"));
-    std::fs::write(
-        &shim,
-        format!(
-            "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = {verb} ] && {{ echo \"fatal: simulated {verb} failure\" >&2; \
-             exit 128; }}; done\nexec git \"$@\"\n"
-        ),
-    )
-    .expect("the shim written");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).expect("the shim's mode");
-    }
-    let shim = shim.to_str().expect("UTF-8").to_owned();
-    s.with_env("PINAX_GIT", &shim)
-}
-
 #[test]
 fn a_git_that_fails_degrades_the_clock() {
     for (verb, detail) in [("log", "git log: "), ("diff-index", "git diff-index: ")] {
-        let s = failing(verb);
+        let s = git_store().with_failing_git(verb);
         project(&s, &format!("{P}px.md"), "2026-11-01");
         s.commit_on("2026-11-20", "store: 3 files");
         let doc = activity(&s);

@@ -58,6 +58,27 @@ impl Sandbox {
         self.git_env(&[("GIT_AUTHOR_DATE", &at), ("GIT_COMMITTER_DATE", &at)], &argv)
     }
 
+    /// The same sandbox, its git (PINAX_GIT) real git, except that the verb `verb` fails as git fails (`fatal:
+    /// simulated <verb> failure`, exit 128).
+    pub fn with_failing_git(self, verb: &str) -> Sandbox {
+        let shim = self.root().join(format!("git-no-{verb}"));
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = {verb} ] && {{ echo \"fatal: simulated {verb} failure\" \
+                 >&2; exit 128; }}; done\nexec git \"$@\"\n"
+            ),
+        )
+        .expect("the shim written");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).expect("the shim's mode");
+        }
+        let shim = shim.to_str().expect("UTF-8").to_owned();
+        self.with_env("PINAX_GIT", &shim)
+    }
+
     /// Stages every change in the store and commits it with `message` on `date` (`git_on`), an empty commit
     /// allowed; the commit's id.
     #[track_caller]
