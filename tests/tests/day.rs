@@ -502,22 +502,24 @@ fn the_day_document() {
         (&json!("page"), &json!("o1"), &json!("O1"), &json!("project"), &json!("active"))
     );
     assert_eq!(flags(&page_item), ["overdue", "focus", "over_limit"]);
-    assert_eq!(
-        doc["sections"].as_object().expect("sections").keys().collect::<Vec<_>>(),
-        [
-            "overdue",
-            "owed",
-            "due_soon",
-            "meetings",
-            "prepare",
-            "in_flight",
-            "quiet",
-            "waiting",
-            "blocked",
-            "horizon",
-            "unscheduled"
-        ]
-    );
+    // the sections in brain's order, in the bytes printed (a parsed object keeps no order)
+    let printed = s.pinax(&["day", "--json"]).ok().stdout;
+    let sections = &printed[printed.find("\n  \"sections\": {").expect("the sections")..];
+    let at = |key: &str| sections.find(&format!("\n    \"{key}\": [")).unwrap_or_else(|| panic!("no section {key}"));
+    let order = [
+        "overdue",
+        "owed",
+        "due_soon",
+        "meetings",
+        "prepare",
+        "in_flight",
+        "quiet",
+        "waiting",
+        "blocked",
+        "horizon",
+        "unscheduled",
+    ];
+    assert!(order.windows(2).all(|w| at(w[0]) < at(w[1])), "{sections}");
     // day never changes the store
     text(&s, &[]);
     text(&s, &["--full"]);
