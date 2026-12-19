@@ -21,8 +21,9 @@ encrypts to itself, so a second resolver in Pinax would only repeat it (AGENTS.m
   file's bytes on its stdin. The Keyring port it implements has the one method, `decrypt`.
 - No colon listing is parsed anywhere. ST24's `--gpg-key K` (or git's `user.signingkey`) goes to `git-crypt
   add-gpg-user` as given, and git-crypt's own failure is reported.
-- Encryption's published output gains `lock.rs`, `repoint.rs` and `keys.rs`, which hold the text `--lock`,
-  `--repoint`, `--verify-key` and the unlock's GPG refusals print (rule 7's bookkeeping, D-005).
+- Encryption's published output gains `lock.rs`, `repoint.rs`, `keys.rs` and `filters.rs`, which hold the text
+  `--lock`, `--repoint`, `--verify-key`, the unlock's GPG refusals and the filter's refusal print (rule 7's
+  bookkeeping, D-005).
 
 ## Rejected
 

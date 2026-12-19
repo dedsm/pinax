@@ -185,7 +185,8 @@ published = [
   { part = "files", paths = ["crates/pinax-encryption/src/fixed.rs"] },
   { part = "output", paths = ["crates/pinax-encryption/src/state.rs", "crates/pinax-encryption/src/unlock.rs",
                               "crates/pinax-encryption/src/auto_unlock.rs", "crates/pinax-encryption/src/lock.rs",
-                              "crates/pinax-encryption/src/repoint.rs", "crates/pinax-encryption/src/keys.rs"] },
+                              "crates/pinax-encryption/src/repoint.rs", "crates/pinax-encryption/src/keys.rs",
+                              "crates/pinax-encryption/src/filters.rs"] },
   { part = "refusal-codes", paths = ["crates/pinax-encryption/src/refusal.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["relpath", "store", "refusal"] }]

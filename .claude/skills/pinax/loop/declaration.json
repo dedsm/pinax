@@ -267,7 +267,8 @@
             "crates/pinax-encryption/src/auto_unlock.rs",
             "crates/pinax-encryption/src/lock.rs",
             "crates/pinax-encryption/src/repoint.rs",
-            "crates/pinax-encryption/src/keys.rs"
+            "crates/pinax-encryption/src/keys.rs",
+            "crates/pinax-encryption/src/filters.rs"
           ]
         },
         {
