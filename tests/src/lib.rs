@@ -217,6 +217,17 @@ impl Sandbox {
         Run::from(out)
     }
 
+    /// `pinax <args>`, from the sandbox's root, with `key` set to `value` for this run alone.
+    pub fn pinax_with_env(&self, args: &[&str], key: &str, value: &str) -> Run {
+        let out = self
+            .command(&bin(), self.root())
+            .env(key, value)
+            .args(args)
+            .output()
+            .expect("pinax runs (is PINAX_BIN built?)");
+        Run::from(out)
+    }
+
     /// `pinax <args>`, from the sandbox's root, with `input` on its stdin.
     pub fn pinax_with_input(&self, args: &[&str], input: &str) -> Run {
         let mut child = self

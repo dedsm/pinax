@@ -10,7 +10,7 @@
 //! branches are pushed; a locked or plain checkout pushes nothing. Each refusal is a line on stderr starting
 //! `pinax-gate:`, naming the commit that brought the blob; any refusal fails the push (exit 1).
 
-use pinax_spec::{BRAIN_GITATTRIBUTES, Run, Sandbox, fm};
+use pinax_spec::{BRAIN_GITATTRIBUTES, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
 
 /// The id git gives no object: a branch's id on the side that has none.
 const ZERO: &str = "0000000000000000000000000000000000000000";
@@ -106,6 +106,58 @@ fn only_what_the_remote_lacks_is_judged() {
     pre_push(&s, &head_line(&s)).ok();
     let side = s.plumb(&[], "HEAD", "projects: 1 file", "refs/heads/side");
     pre_push(&s, &format!("refs/heads/side {side} refs/heads/side {ZERO}\n")).ok();
+}
+
+#[test]
+fn the_remote_s_own_id_is_left_out_and_one_not_here_is_no_failure() {
+    let s = pushed();
+    s.commit_past_hooks("notes about the day");
+    let notes = id(&s, "HEAD");
+    s.git(&["push", "-q", "--no-verify", "origin", "main"]).ok();
+    s.git(&["update-ref", "-d", "refs/remotes/origin/main"]).ok();
+    commit_page(&s, "projects/q.md", &page("Q"));
+    let run = pre_push(&s, &main_line(&id(&s, "HEAD"), &notes)).ok();
+    assert_eq!(run.said(), Vec::<&str>::new(), "the remote's id is here, though no remote-tracking branch holds it");
+    let s = pushed();
+    commit_page(&s, "projects/q.md", &page("Q"));
+    let elsewhere = "2222222222222222222222222222222222222222";
+    let run = pre_push(&s, &main_line(&id(&s, "HEAD"), elsewhere)).ok();
+    assert_eq!(run.said(), Vec::<&str>::new(), "another machine pushed what is not here");
+}
+
+#[test]
+fn a_first_push_of_a_store_pinax_wrote_leaves() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    let remote = remote(&s);
+    s.git_in(s.root(), &["init", "-q", "--bare", &remote]).ok();
+    s.git(&["remote", "add", "origin", &remote]).ok();
+    let run = pre_push(&s, &main_line(&id(&s, "HEAD"), ZERO)).ok();
+    assert_eq!(run.said(), Vec::<&str>::new());
+}
+
+#[test]
+fn each_fixed_file_leaves_in_today_s_form_and_no_other_unreleased_one() {
+    let s = pushed();
+    let today = [
+        (".gitattributes", s.raw_blob(GITATTRIBUTES.as_bytes())),
+        (".gitignore", s.raw_blob(GITIGNORE.as_bytes())),
+        (".git-crypt/.gitattributes", s.raw_blob(GITCRYPT_ATTRIBUTES.as_bytes())),
+    ];
+    let mut base = s.plumb(&[(".gitattributes", &s.raw_blob(b"# x\n"))], "HEAD", "projects: 1 file", "refs/heads/base");
+    s.git(&["push", "-q", "--no-verify", "origin", "base"]).ok();
+    for (path, blob) in &today {
+        let side = s.plumb(&[(path, blob)], &base, "projects: 1 file", "refs/heads/side");
+        let run = pre_push(&s, &format!("refs/heads/side {side} refs/heads/side {ZERO}\n")).ok();
+        assert_eq!(run.said(), Vec::<&str>::new(), "today's {path}");
+        base = side;
+    }
+    for path in [".gitignore", ".git-crypt/.gitattributes"] {
+        let plain = s.raw_blob(b"plain\n");
+        let bad = s.plumb(&[(path, &plain)], &base, "projects: 1 file", "refs/heads/other");
+        let run = pre_push(&s, &format!("refs/heads/other {bad} refs/heads/other {ZERO}\n")).code(1);
+        assert_eq!(run.said(), [format!("pinax-gate: {bad} {path}: not a released form of this fixed file")]);
+    }
 }
 
 #[test]

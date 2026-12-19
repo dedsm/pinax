@@ -162,6 +162,22 @@ fn a_plaintext_file_committed_past_the_hooks_blocks_the_next_commit() {
     assert_eq!(run.said(), [format!("error: projects/leak.md: {PLAINTEXT}").as_str(), "pinax check: 1 error(s)"]);
 }
 
+#[test]
+fn a_read_the_encryption_rules_need_that_fails_is_an_error_never_a_pass() {
+    let s = store();
+    s.stage("projects/q.md", &page("Q", ""));
+    for (word, want) in [
+        ("ls-files", "simulated ls-files failure"),
+        ("--batch", "simulated --batch failure"),
+        ("attr.tree", "cannot tell whether attr.tree is set: "),
+        ("--filters", "projects/q.md: does not decrypt (tampered, or written by a locked checkout)"),
+    ] {
+        let git = s.failing_git(word);
+        let run = s.pinax_with_env(&["check", "--staged"], "PINAX_GIT", &git.display().to_string()).code(1);
+        assert!(run.errors().iter().any(|e| e.contains(want)), "{word}: {:?}", run.said());
+    }
+}
+
 // ------------------------------------------------------------------ G4
 
 #[test]
@@ -314,9 +330,12 @@ fn the_message_is_judged_as_git_stores_it() {
 #[test]
 fn a_message_file_is_read_from_the_working_directory_and_one_missing_is_an_error() {
     let s = store();
-    fs::write(s.store().join(".git/COMMIT_EDITMSG"), "notes\n").expect("a message file");
-    let run = s.pinax_in(&s.store(), &["check", "--commit-msg", ".git/COMMIT_EDITMSG"]).code(1);
-    assert_eq!(run.said(), [G6]);
+    let elsewhere = s.root().join("elsewhere");
+    fs::create_dir_all(&elsewhere).expect("a directory");
+    fs::write(elsewhere.join("msg"), "notes\n").expect("a message file");
+    s.write("msg", "projects: 1 file\n");
+    let run = s.pinax_in(&elsewhere, &["check", "--commit-msg", "msg"]).code(1);
+    assert_eq!(run.said(), [G6], "the file is the working directory's, not the store's");
     let run = s.pinax(&["check", "--commit-msg", "nowhere"]).code(1);
     let said = run.said();
     assert_eq!(said.len(), 1, "{said:?}");

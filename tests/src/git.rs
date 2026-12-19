@@ -184,3 +184,20 @@ impl Sandbox {
         commit
     }
 }
+
+impl Sandbox {
+    /// A git that fails, as git fails (`fatal: simulated <word> failure`, exit 128), every run one of whose arguments
+    /// holds `word`, and runs the git on PATH otherwise: the program to name in PINAX_GIT.
+    #[track_caller]
+    pub fn failing_git(&self, word: &str) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = self.root().join(format!("git-failing-{}", word.trim_start_matches('-')));
+        let script = format!(
+            "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in *'{word}'*) echo 'fatal: simulated {word} failure' >&2; exit \
+             128;; esac; done\nexec git \"$@\"\n"
+        );
+        fs::write(&path, script).expect("a failing git");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("its mode");
+        path
+    }
+}
