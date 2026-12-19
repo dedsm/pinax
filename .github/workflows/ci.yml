@@ -13,12 +13,13 @@ permissions:
 # main: the patched git-crypt, the crates' dependencies (a derivation of their own, nix/package.nix) and the package.
 # Every Nix job reads it, trusting only this public key (CACHIX_KEY, pinned here, never fetched): Nix takes no path
 # from it that the key did not sign. Only the package jobs write it, and only on a push to main: there they name the
-# environment `cachix`, which only main may deploy to, and their push step alone is given the token
-# (CACHIX_AUTH_TOKEN; Cachix signs what it receives with the cache's key, which it keeps). A pull request's jobs only
-# read. A cache that is down or slow fails no job: Nix builds what it cannot fetch (fallback), giving up on a cache it
-# cannot reach after connect-timeout (5 s) and on a download that stalls after its own timeout, and the push step's
-# failure is not the job's. A cold cache (empty, or after a change to flake.lock, flake.nix or nix/package.nix, which
-# the loop's ci record names cold) costs one run its dependencies' build, about 220 s.
+# environment `cachix`, which only main may deploy to, their push step alone is given the token (CACHIX_AUTH_TOKEN;
+# Cachix signs what it receives with the cache's key, which it keeps), and every action they run is pinned by its
+# commit. A pull request's jobs only read. A cache that is down or slow fails no job: Nix builds what it cannot fetch
+# (fallback), giving up on a cache it cannot reach after connect-timeout (5 s) and on a download that stalls after its
+# own timeout, and the push step's failure is not the job's. A cold cache (empty, or after a change to flake.lock,
+# flake.nix or nix/package.nix, which the loop's ci record names cold) costs one run its dependencies' build, about
+# 220 s.
 env:
   CACHIX: dedsm-pinax
   CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=
@@ -43,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - &nix
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
           # CI's binary cache, read and trusted by its pinned key alone; one down or slow costs a build, never the job.
           extra_nix_config: |
@@ -71,11 +72,12 @@ jobs:
           - { platform: linux, os: ubuntu-latest }
           - { platform: macos, os: macos-latest }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - *nix
       - name: what this job builds goes to the cache (pushes to main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        # v17, pinned by its commit: the step that holds the token runs no code a moved tag could change.
+        # v17. Every action of this job is pinned by its commit: the token, once this step has it, stays in the job,
+        # where no code a moved tag could change runs.
         uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
         continue-on-error: true
         with:
