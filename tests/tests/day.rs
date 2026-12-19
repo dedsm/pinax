@@ -307,7 +307,8 @@ fn in_flight_blocked_and_unscheduled() {
     assert_eq!(ids(&doc["sections"]["unscheduled"]), ["projects/p1.md"]);
     assert!(flags(&doc["sections"]["unscheduled"][0]).contains(&"unscheduled"));
     assert_eq!((&doc["summary"]["blocked"], &doc["summary"]["unscheduled"]), (&json!(1), &json!(1)));
-    assert_eq!(keys(&doc), Vec::<String>::new()); // planned pages never push
+    // planned pages never push: the one token is the store's own (it is no git repository, so the clock degrades)
+    assert_eq!(keys(&doc), ["clock"]);
 }
 
 #[test]
@@ -623,6 +624,9 @@ fn an_empty_section_is_left_out_of_the_full_view_and_an_empty_pick_says_so() {
             "",
             "Pick",
             "  nothing to pick",
+            "",
+            "Tokens",
+            "  clock [store] activity clock degraded (not a git repository) — run `pinax activity --warm` (a shallow clone: git fetch --unshallow)",
             "",
             "git off (not a git repository) · clock degraded (not a git repository) · encryption off (not a git repository)",
         ]

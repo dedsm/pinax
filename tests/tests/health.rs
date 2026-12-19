@@ -35,12 +35,15 @@ fn clean() -> Sandbox {
     s
 }
 
-/// The same store, also the default one (`~/pinax` links to it), which the hook does not name.
-fn default_clean() -> Sandbox {
-    let s = clean();
-    fs::create_dir_all(s.home()).expect("setting up the test: the home");
-    std::os::unix::fs::symlink(s.store(), s.default_store()).expect("setting up the test: ~/pinax");
-    s
+/// The hook's first line: the store, its links resolved. A run under the fixed clock never reaches the default store
+/// (the real-store guard), so the hook names every store a test reaches.
+fn named(s: &Sandbox) -> String {
+    format!("store: {}", s.real().join("store").display())
+}
+
+/// The store as a remedy names it: its links resolved.
+fn resolved(s: &Sandbox) -> String {
+    s.real().join("store").display().to_string()
 }
 
 /// `pinax health <args>`.
@@ -87,11 +90,11 @@ const DRIFT: &str = "store v22 < cli v23 — run pinax sync";
 
 #[test]
 fn a_clean_store_prints_nothing_and_exits_0() {
-    let s = default_clean();
+    let s = clean();
     let run = health(&s, &["--no-fetch"]).ok();
     assert_eq!(run.stdout, "");
     let run = health(&s, &["--no-fetch", "--hook"]).ok();
-    assert_eq!(run.stdout, "");
+    assert_eq!(run.stdout, format!("{}\n", named(&s)));
     let d = doc(&s, &[]);
     assert_eq!(d["schema"], "pinax.health/1");
     assert_eq!(d["date"], DAY);
@@ -101,17 +104,16 @@ fn a_clean_store_prints_nothing_and_exits_0() {
 #[test]
 fn the_hook_lines() {
     // brain's test_the_hook_lines: one store taken through each state the hook reports
-    let s = default_clean();
+    let s = clean();
     let hook = |s: &Sandbox| health(s, &["--no-fetch", "--hook"]);
-    let pointer = format!(
-        "Pinax owner's instructions: {}/PERSONAL.md — read before writing to the store",
-        s.store().display()
-    );
+    let named = named(&s);
+    let pointer =
+        format!("Pinax owner's instructions: {}/PERSONAL.md — read before writing to the store", s.store().display());
 
     // the owner's pointer appears once PERSONAL.md says something; it is no token
     s.write("PERSONAL.md", "# Mine\n\nRead the index first.\n");
     let run = hook(&s).ok();
-    assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [pointer.as_str()]);
+    assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), pointer.as_str()]);
     // nor does plain health show it
     assert_eq!(health(&s, &["--no-fetch"]).ok().stdout, "");
     s.write("PERSONAL.md", "");
@@ -119,25 +121,19 @@ fn the_hook_lines() {
     // a store line alone
     s.write(".pinax-version", "22\n");
     let run = hook(&s).code(1);
-    assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [DRIFT]);
+    assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), DRIFT]);
     s.write(".pinax-version", "23\n");
 
     // the workload line alone, and the JSON carries it
     overdue(&s);
     let run = hook(&s).code(1);
-    assert_eq!(run.stdout.lines().collect::<Vec<_>>(), ["Workload: 1 overdue — run pinax day"]);
+    assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), "Workload: 1 overdue — run pinax day"]);
+    // the JSON's hook names no store
     let run = health(&s, &["--no-fetch", "--json"]).code(1);
     assert_eq!(run.json()["hook"], "Workload: 1 overdue — run pinax day");
-
-    // a store other than the default is named first
-    fs::remove_file(s.default_store()).expect("setting up the test: ~/pinax removed");
-    let named = format!("store: {}", s.real().join("store").display());
-    let run = hook(&s).code(1);
-    assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), "Workload: 1 overdue — run pinax day"]);
     s.write("projects/o1.md", &project("O1", &[]));
     let run = hook(&s).ok();
     assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str()]);
-    std::os::unix::fs::symlink(s.store(), s.default_store()).expect("setting up the test: ~/pinax");
 
     // store lines first, then one workload line, the pointer last
     s.write("pinax.toml", &format!("{OWED}[limits.active]\nmax = 1\n"));
@@ -152,13 +148,13 @@ fn the_hook_lines() {
     let run = hook(&s).code(1);
     assert_eq!(
         run.stdout.lines().collect::<Vec<_>>(),
-        [DRIFT, "Workload: 1 overdue · 1 owed past 3d · active 2/1 — run pinax day", pointer.as_str()]
+        [named.as_str(), DRIFT, "Workload: 1 overdue · 1 owed past 3d · active 2/1 — run pinax day", pointer.as_str()]
     );
 }
 
 #[test]
 fn plain_health_prints_the_store_lines_then_the_workload_line() {
-    let s = default_clean();
+    let s = clean();
     s.write(".pinax-version", "22\n");
     overdue(&s);
     let run = health(&s, &["--no-fetch"]).code(1);
@@ -168,7 +164,7 @@ fn plain_health_prints_the_store_lines_then_the_workload_line() {
 #[test]
 fn class_filters() {
     // brain's test_class_filters
-    let s = default_clean();
+    let s = clean();
     s.write(".pinax-version", "22\n");
     overdue(&s);
     let run = health(&s, &["--no-fetch", "--class", "store"]).code(1);
@@ -186,7 +182,7 @@ fn class_filters() {
 
 #[test]
 fn hook_and_notify_go_alone() {
-    let s = default_clean();
+    let s = clean();
     let run = health(&s, &["--no-fetch", "--hook", "--notify"]).code(2);
     assert_eq!(run.stdout, "");
 }
@@ -195,7 +191,7 @@ fn hook_and_notify_go_alone() {
 fn notify_carries_every_token_workload_first() {
     // brain's test_notify_carries_every_token_workload_first_and_names_no_sensitive_title (the sensitive titles are
     // the Meetings context's); notify.repeat is `always` by default, so every token's detail is sent each time
-    let s = default_clean();
+    let s = clean();
     s.write(".pinax-version", "22\n");
     overdue(&s);
     let run = health(&s, &["--no-fetch", "--notify"]).code(1);
@@ -210,7 +206,7 @@ fn notify_carries_every_token_workload_first() {
 
 #[test]
 fn stale_overrides_every_quiet_threshold_and_says_so() {
-    let s = default_clean();
+    let s = clean();
     s.write("projects/q1.md", &page("Q1", "project", "active", "2026-12-01", &[]));
     s.commit_on("2026-12-04", "q1");
     // five days quiet: inside the default threshold, past `--stale 3`
@@ -218,7 +214,7 @@ fn stale_overrides_every_quiet_threshold_and_says_so() {
     let d = doc(&s, &["--stale", "3"]);
     assert_eq!(detail(&d, "quiet"), "1 gone quiet >3d");
     let run = health(&s, &["--no-fetch", "--hook", "--stale", "3"]).code(1);
-    assert_eq!(run.stdout, "Workload: 1 quiet — run pinax day\n");
+    assert_eq!(run.stdout, format!("{}\nWorkload: 1 quiet — run pinax day\n", named(&s)));
 }
 
 // -- the documents ---------------------------------------------------------------------------------------------------
@@ -300,7 +296,7 @@ fn the_locked_documents() {
 
 #[test]
 fn day_and_health_report_the_same_tokens_and_sources() {
-    let s = default_clean();
+    let s = clean();
     s.write(".pinax-version", "22\n");
     overdue(&s);
     let (day, health) = (s.day(&[]), doc(&s, &[]));
@@ -321,7 +317,7 @@ fn day_and_health_report_the_same_tokens_and_sources() {
 /// one blocked, one planned with no date, a year's goal with a milestone and a quarter's goal with no live child, all
 /// written and none committed; three tasks (one owed past its alert, one waited on, one owed with no person).
 fn rich() -> Sandbox {
-    let s = default_clean();
+    let s = clean();
     s.write(
         "pinax.toml",
         &format!("{OWED}[due]\nlead_days = 3\n[limits.active]\nmax = 1\n[verify]\ngrace_days = 90\n"),
@@ -395,7 +391,7 @@ fn the_day_document_of_the_same_store_matches_its_golden() {
 
 #[test]
 fn version_drift_names_the_stamp_and_is_no_remedy_of_a_plain_store() {
-    let s = default_clean();
+    let s = clean();
     fs::remove_file(s.store().join(".pinax-version")).expect("setting up the test: the stamp removed");
     let d = doc(&s, &[]);
     assert_eq!(detail(&d, "version_drift"), "store unstamped < cli v23 — run pinax sync");
@@ -421,7 +417,7 @@ fn a_plain_store_is_an_encryption_token_and_no_drift() {
 
 #[test]
 fn an_unlocked_store_whose_fixed_files_or_attributes_moved_is_an_encryption_token() {
-    let s = default_clean();
+    let s = clean();
     s.write(".gitignore", "*.tmp\n");
     s.write("notes/.gitattributes", "* -filter\n");
     let d = doc(&s, &[]);
@@ -437,7 +433,7 @@ fn an_unlocked_store_whose_fixed_files_or_attributes_moved_is_an_encryption_toke
 
 #[test]
 fn a_repository_without_the_hooks_is_a_hooks_token() {
-    let s = default_clean();
+    let s = clean();
     fs::remove_dir_all(s.hooks_dir()).expect("setting up the test: the hooks removed");
     let d = doc(&s, &[]);
     let t = token(&d, "hooks").expect("the hooks token");
@@ -454,7 +450,7 @@ fn a_repository_without_the_hooks_is_a_hooks_token() {
 
 #[test]
 fn an_invalid_configuration_is_a_config_token() {
-    let s = default_clean();
+    let s = clean();
     s.write("pinax.toml", "[due]\nlead_days = 999\n");
     let d = doc(&s, &[]);
     let t = token(&d, "config").expect("the config token");
@@ -462,16 +458,20 @@ fn an_invalid_configuration_is_a_config_token() {
         (&t["count"], &t["detail"]),
         (&json!(1), &json!("pinax.toml invalid (1 error(s)) — run pinax config --check"))
     );
+    // a file that is no TOML is invalid too; one that cannot be read at all is unavailable, the run on the defaults
     s.write("pinax.toml", "[due\n");
+    assert_eq!(detail(&doc(&s, &[]), "config"), "pinax.toml invalid (1 error(s)) — run pinax config --check");
+    s.write_bytes("pinax.toml", b"[due]\nwindow_days = \xff\n");
     let d = doc(&s, &[]);
     let t = token(&d, "config").expect("the config token");
     assert_eq!(t["count"], 1);
     assert!(t["detail"].as_str().expect("a detail").ends_with(" — run pinax check"), "{t}");
+    assert_eq!(d["sources"]["git"]["state"], "ok");
 }
 
 #[test]
 fn a_live_page_never_verified_is_an_unverified_token() {
-    let s = default_clean();
+    let s = clean();
     s.write("projects/u1.md", &fm("U1", "project", "active", &[], ""));
     s.commit_on("2026-12-08", "u1");
     assert_eq!(detail(&doc(&s, &[]), "unverified"), "1 never verified");
@@ -479,19 +479,19 @@ fn a_live_page_never_verified_is_an_unverified_token() {
 
 #[test]
 fn the_inbox_is_a_token_once_its_oldest_capture_is_three_days_old() {
-    let s = default_clean();
+    let s = clean();
     s.write("raw/inbox/2026-12-07-1000-e-0000abcd.md", "a capture\n");
     assert_eq!(token(&doc(&s, &[]), "inbox"), None);
     s.write("raw/inbox/2026-12-01-1000-e-0000abce.md", "an older capture\n");
     assert_eq!(detail(&doc(&s, &[]), "inbox"), "inbox 2 pending (oldest 8d)");
-    let s = default_clean();
+    let s = clean();
     s.write("raw/inbox/by-hand.md", "a capture of no date\n");
     assert_eq!(detail(&doc(&s, &[]), "inbox"), "inbox 1 pending (age unknown)");
 }
 
 #[test]
 fn a_log_quiet_a_week_is_a_token() {
-    let s = default_clean();
+    let s = clean();
     s.write("log.md", "# Log\n\n- 2026-12-02 shipped it\n");
     assert_eq!(token(&doc(&s, &[]), "log_quiet"), None);
     s.write("log.md", "# Log\n\n- 2026-12-01 shipped it\n");
@@ -500,7 +500,7 @@ fn a_log_quiet_a_week_is_a_token() {
 
 #[test]
 fn a_long_log_with_enough_entries_to_rotate_is_a_token() {
-    let s = default_clean();
+    let s = clean();
     // 401 lines in 21 entries: rotate-log can act
     let mut lines = vec!["# Log".to_owned()];
     for i in 0..21 {
@@ -524,7 +524,7 @@ fn a_long_log_with_enough_entries_to_rotate_is_a_token() {
 
 #[test]
 fn a_heavy_raw_file_undigested_past_a_week_is_a_token() {
-    let s = default_clean();
+    let s = clean();
     let heavy = "x".repeat(16 * 1024) + "\n";
     s.write("raw/2026-12-05-fresh.md", &heavy);
     s.write("raw/2026-11-01-light.md", "small\n");
@@ -550,7 +550,7 @@ fn a_heavy_raw_file_undigested_past_a_week_is_a_token() {
 
 #[test]
 fn a_digest_whose_source_changed_is_a_token() {
-    let s = default_clean();
+    let s = clean();
     s.write("raw/2026-11-01-source.md", "what it said\n");
     let sum = ONCE_SHA256;
     s.write(
@@ -568,7 +568,7 @@ fn a_digest_whose_source_changed_is_a_token() {
 
 #[test]
 fn a_page_that_cannot_be_read_is_a_token() {
-    let s = default_clean();
+    let s = clean();
     s.write_bytes("projects/bad.md", b"---\ntitle: \xff\n---\n");
     let d = doc(&s, &[]);
     let t = token(&d, "unreadable").expect("the unreadable token");
@@ -577,14 +577,14 @@ fn a_page_that_cannot_be_read_is_a_token() {
 
 #[test]
 fn a_broken_link_is_a_token() {
-    let s = default_clean();
+    let s = clean();
     s.write("projects/l1.md", &(project("L1", &[]) + "\nSee [[nowhere]].\n"));
     assert_eq!(detail(&doc(&s, &[]), "links"), "1 broken link(s) — run pinax links");
 }
 
 #[test]
 fn a_now_page_too_long_or_behind_the_log_is_a_token() {
-    let s = default_clean();
+    let s = clean();
     let head = "---\ntitle: Now\nkind: moc\nupdated: 2026-11-01\n---\n\n<!-- REWRITE this page -->\n";
     s.write("mocs/now.md", &format!("{head}# Now\n"));
     assert_eq!(token(&doc(&s, &[]), "now_rot"), None);
@@ -600,7 +600,7 @@ fn a_now_page_too_long_or_behind_the_log_is_a_token() {
 #[test]
 fn dstask_unreadable_while_tagged_is_a_token() {
     // test_fast_dstask's source states: the token only once a tag is configured
-    let s = default_clean().with_env("PINAX_DSTASK", "/nowhere/dstask");
+    let s = clean().with_env("PINAX_DSTASK", "/nowhere/dstask");
     let d = doc(&s, &[]);
     assert_eq!(token(&d, "dstask"), None);
     assert_eq!(d["sources"]["dstask"]["state"], "absent");
@@ -608,7 +608,7 @@ fn dstask_unreadable_while_tagged_is_a_token() {
     let d = doc(&s, &[]);
     let t = token(&d, "dstask").expect("the dstask token");
     assert!(t["detail"].as_str().expect("a detail").starts_with("dstask absent: "), "{t}");
-    let s = default_clean();
+    let s = clean();
     s.write("pinax.toml", OWED);
     s.dstask_mode("exit1");
     assert!(detail(&doc(&s, &[]), "dstask").starts_with("dstask unavailable: "));
@@ -617,7 +617,7 @@ fn dstask_unreadable_while_tagged_is_a_token() {
 #[test]
 fn an_open_task_of_no_person_is_a_token() {
     // test_fast_dstask's unmatched task
-    let s = default_clean();
+    let s = clean();
     s.write("pinax.toml", OWED);
     let mut t = task("u3", 3, &["owed"], "");
     t["summary"] = json!("follow up");
@@ -653,7 +653,7 @@ fn a_degraded_clock_is_a_store_token_the_hook_shows() {
 
 /// A clean store with a bare `origin` it pushed `main` to.
 fn with_origin() -> Sandbox {
-    let s = default_clean();
+    let s = clean();
     s.bare_remote();
     s
 }
@@ -664,7 +664,7 @@ fn a_commit_not_pushed_is_an_ahead_token_and_a_never_fetched_remote_is_stale() {
     s.write("index.md", "# Index\n\nmore\n");
     s.commit_on("2026-12-08", "more");
     let d = doc(&s, &[]);
-    let store = s.store().display().to_string();
+    let store = resolved(&s);
     assert_eq!(
         token(&d, "ahead").expect("the ahead token"),
         json!({"key": "ahead", "class": "store", "count": 1, "detail": "1 unpushed commit(s)",
@@ -689,7 +689,7 @@ fn health_fetches_and_names_the_commits_behind_but_no_fetch_does_not() {
     assert_eq!(d["sources"]["remote"]["behind"], 0);
     let run = health(&s, &["--json"]).code(1);
     let d = run.json();
-    let store = s.store().display().to_string();
+    let store = resolved(&s);
     let fix = format!("git -C {store} pull --rebase before writing");
     assert_eq!(
         token(&d, "behind").expect("the behind token"),
@@ -741,7 +741,7 @@ fn a_store_that_is_a_linked_worktree_knows_when_it_fetched() {
 
 #[test]
 fn a_store_with_no_origin_has_the_remote_off() {
-    let s = default_clean();
+    let s = clean();
     assert_eq!(
         doc(&s, &[])["sources"]["remote"],
         json!({"state": "off", "detail": null, "fetched_at": null, "behind": null, "ahead": null})
