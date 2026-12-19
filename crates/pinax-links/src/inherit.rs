@@ -10,7 +10,7 @@
 use std::fmt;
 
 use pinax_config::resolved::{Layer, Resolved};
-use pinax_config::value::Value;
+use pinax_config::value::{Date, Value};
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::fields::{Field, FieldType, field};
 use pinax_pages::page::{Page, Value as Written};
@@ -148,6 +148,11 @@ fn own(page: &Page, f: &Field) -> Option<Value> {
     Some(match f.ty {
         // An int field takes digits alone, within its bounds.
         FieldType::Int => Value::Int(text.parse().ok()?),
+        // A date field takes a real ISO date alone, held as a date key holds one.
+        FieldType::Date => {
+            let d: pinax_kernel::date::Date = text.parse().ok()?;
+            Value::Date(Some(Date { year: u16::try_from(d.year()).ok()?, month: d.month(), day: d.day() }))
+        }
         _ => Value::Str(text.clone()),
     })
 }
@@ -269,5 +274,8 @@ mod tests {
         let cycle = PerPage::ReviewCycle.field();
         assert_eq!(own(&node("r.md", "resource", "review_cycle: 6m\n").1, cycle), Some(Value::Str("6m".into())));
         assert_eq!(own(&node("r.md", "resource", "review_cycle: 0m\n").1, cycle), None);
+        let anchor = PerPage::ReviewAnchor.field();
+        let own_anchor = own(&node("r.md", "resource", "review_anchor: 2026-01-05\n").1, anchor);
+        assert_eq!(own_anchor.as_ref().and_then(Value::as_date).map(|d| d.to_string()).as_deref(), Some("2026-01-05"));
     }
 }
