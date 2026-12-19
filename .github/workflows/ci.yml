@@ -112,11 +112,11 @@ jobs:
         run: |
           gh release download "v$DSTASK" -R naggie/dstask -p dstask-darwin-arm64 -O "$HOME/.local/bin/dstask"
           chmod +x "$HOME/.local/bin/dstask"
-      - name: gnupg, and a bash newer than macOS's 3.2 (scripts/dev expands arrays that may be empty under set -u)
+      - name: gnupg
         env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1 }
-        run: |
-          command -v gpg >/dev/null || brew install gnupg
-          [[ $(bash -c 'echo "${BASH_VERSINFO[0]}"') -ge 5 ]] || brew install bash
+        run: command -v gpg >/dev/null || brew install gnupg
+      - name: bash at the version the flake pins (macOS ships 3.2)
+        uses: ./.github/actions/bash
       - uses: Swatinem/rust-cache@v2
       - name: scripts/dev check, its loop tests in the loop jobs
         run: scripts/dev check --without loop
@@ -132,8 +132,8 @@ jobs:
         run: nix flake check --print-build-logs
 
   # The build loop's own tests (scripts/check.d/loop), every share of them on each platform: node at the version the
-  # flake pins (.github/actions/node), the runner's git, and on macOS a bash newer than its 3.2, as the check job has
-  # them.
+  # flake pins (.github/actions/node), the runner's git, and on macOS the flake's bash (.github/actions/bash), as the
+  # check job has them.
   loop:
     name: loop tests (${{ matrix.platform }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
@@ -150,9 +150,8 @@ jobs:
         run: grep -v '^#' .github/tools.env >> "$GITHUB_ENV"
       - name: node at the version the flake pins
         uses: ./.github/actions/node
-      - name: a bash newer than macOS's 3.2
+      - name: bash at the version the flake pins (macOS ships 3.2)
         if: runner.os == 'macOS'
-        env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1 }
-        run: '[[ $(bash -c ''echo "${BASH_VERSINFO[0]}"'') -ge 5 ]] || brew install bash'
+        uses: ./.github/actions/bash
       - name: scripts/check.d/loop --shard ${{ matrix.shard }}
         run: scripts/check.d/loop --shard ${{ matrix.shard }}
