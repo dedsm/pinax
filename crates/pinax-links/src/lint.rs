@@ -137,6 +137,12 @@ fn readable_pages(listed: &[RelPath], files: &dyn StoreFiles) -> Vec<Source> {
     discover::pages(listed).iter().filter_map(|p| Source::read(files, p).ok()).collect()
 }
 
+/// Why the wikilink target `target` names no single markdown file among `listed` (what git sees), or `None` when it
+/// names one: what a writer asks of a reference it is about to save.
+pub fn problem(listed: &[RelPath], target: &str) -> Option<Problem> {
+    Universe::of(listed).problem(target)
+}
+
 /// The link lint of the store whose files are `files`, those git sees (its PageUniverse) being `listed`.
 pub fn lint(listed: &[RelPath], files: &dyn StoreFiles) -> Result<Report, StillCiphertext> {
     let known = Universe::of(listed);

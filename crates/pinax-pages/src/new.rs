@@ -492,9 +492,7 @@ fn horizon_added(path: &RelPath, page: &Page, store: &Store<'_>) -> Result<Vec<F
             pages.push((p, found));
         }
     }
-    let before = horizon::findings(&pages);
-    pages.push((path.clone(), page.clone()));
-    Ok(horizon::findings(&pages).into_iter().filter(|f| !before.contains(f)).collect())
+    Ok(horizon::added(&pages, path, page))
 }
 
 #[cfg(test)]

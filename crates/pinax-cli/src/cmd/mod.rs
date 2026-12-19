@@ -5,6 +5,7 @@
 mod capture;
 mod check;
 mod config;
+mod edit;
 mod encrypt;
 mod json;
 mod links;
@@ -112,5 +113,9 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::New(args) => new::run(args, cx, out, err),
         Command::Log(args) => log::run(args, cx, out, err),
         Command::RotateLog(args) => rotate_log::run(args, cx, out, err),
+        Command::Set(args) => edit::set(args, cx, out, err),
+        Command::Unset(args) => edit::unset(args, cx, out, err),
+        Command::Done(args) => edit::done(args, cx, out, err),
+        Command::Tag(args) => edit::tag(args, cx, out, err),
     }
 }

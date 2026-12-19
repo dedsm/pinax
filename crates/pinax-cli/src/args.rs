@@ -66,6 +66,14 @@ pub enum Command {
     RotateLog(RotateLogArgs),
     /// Create a schema-perfect page: its kind's body skeleton (or its shape's), its path printed.
     New(NewArgs),
+    /// Set one frontmatter field, coerced and validated: a page the write would break is refused.
+    Set(SetArgs),
+    /// Remove one optional frontmatter field.
+    Unset(UnsetArgs),
+    /// Mark a page done: its status, and its finished date unless it has one.
+    Done(PageArgs),
+    /// Add and remove tags: pinax tag PAGE +a -b.
+    Tag(TagArgs),
 }
 
 impl Command {
@@ -89,7 +97,9 @@ impl Command {
             Command::Log(args) if args.page().is_some() => CommandClass::PageReader,
             Command::Log(_) => CommandClass::Writer,
             Command::RotateLog(_) => CommandClass::Writer,
-            Command::New(_) => CommandClass::Writer,
+            Command::New(_) | Command::Set(_) | Command::Unset(_) | Command::Done(_) | Command::Tag(_) => {
+                CommandClass::Writer
+            }
         }
     }
 }
@@ -149,6 +159,44 @@ pub struct CheckArgs {
     /// Warnings fail the check too.
     #[arg(long)]
     pub strict: bool,
+}
+
+/// `set`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct SetArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+    /// A settable field of the registry.
+    pub field: String,
+    /// Its value (it may start with a dash); `today` for a date field.
+    #[arg(allow_hyphen_values = true)]
+    pub value: String,
+}
+
+/// `unset`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct UnsetArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+    /// The field to remove: any but a required one.
+    pub field: String,
+}
+
+/// The arguments of a verb that takes one page.
+#[derive(Debug, clap::Args)]
+pub struct PageArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+}
+
+/// `tag`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct TagArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+    /// The changes: +tag to add, -tag to remove.
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    pub changes: Vec<String>,
 }
 
 /// `capture`'s arguments: the text, once, as the argument or as --text.
@@ -429,6 +477,10 @@ mod tests {
             class(&["pinax", "rotate-log", "--force", "--keep", "1", "--threshold", "9"]),
             Some(CommandClass::Writer)
         );
+        assert_eq!(class(&["pinax", "set", "p", "next", "-x"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "unset", "p", "next"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "done", "p"]), Some(CommandClass::Writer));
+        assert_eq!(class(&["pinax", "tag", "p", "-a", "+b"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "encrypt"]), None, "--status is required");
     }
 }

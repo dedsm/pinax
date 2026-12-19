@@ -33,7 +33,7 @@ use crate::schema::{Attention, Kind, ShapeTag, Status};
 pub use crate::personal::personal;
 
 /// The fields every page must have (brain's `REQUIRED`).
-const REQUIRED: [&str; 5] = ["title", "kind", "status", "created", "updated"];
+pub(crate) const REQUIRED: [&str; 5] = ["title", "kind", "status", "created", "updated"];
 
 /// The kinds whose pages run from a start to a finish (brain's `TIMELINE_KINDS`).
 const TIMELINE_KINDS: [Kind; 3] = [Kind::Goal, Kind::Initiative, Kind::Project];
@@ -287,7 +287,7 @@ fn digest_findings(path: &RelPath, page: &Page, store: Store<'_>, found: &mut Ve
 }
 
 /// The values of a reference field: a list's items, or a single value when it is not empty (brain's `_ref_values`).
-fn ref_values(value: Option<&Value>) -> Vec<&str> {
+pub(crate) fn ref_values(value: Option<&Value>) -> Vec<&str> {
     match value {
         Some(Value::List(items)) => items.iter().map(String::as_str).collect(),
         Some(Value::Text(v)) if !v.is_empty() => vec![v.as_str()],

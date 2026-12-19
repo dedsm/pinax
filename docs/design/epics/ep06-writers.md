@@ -44,9 +44,9 @@ Ports (brain.py lines): 4468–4737.
 
 Brain tests to cover: test_fast_fields (set/unset/tag), test_fast_plan (set/unset/done), test_fast_horizon (set horizon), test_fast_store_flag (set via --store), test_slow_encryption (writer refusals).
 
-- **Size**: M
+- **Size**: M: four verbs that share one read, coerce, validate and write path over one page, so their tests and their code stay one slice.
 - **Risk**: medium: it rewrites the frontmatter of pages a person keeps, in place, where a wrong coercion or a lost field corrupts the page.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST12
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/set.rs && scripts/dev test tests/tests/tag.rs && scripts/dev check`

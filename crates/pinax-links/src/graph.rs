@@ -99,6 +99,12 @@ pub fn cycle_findings(pages: &[Node]) -> Vec<Finding> {
         .collect()
 }
 
+/// The errors of `cycle_findings` for the loops through the page at `path`: what a writer saving that page asks.
+pub fn cycles_through(pages: &[Node], path: &RelPath) -> Vec<Finding> {
+    let through: Vec<bool> = parent_cycles(pages).iter().map(|c| c.iter().any(|n| &n.0 == path)).collect();
+    cycle_findings(pages).into_iter().zip(through).filter_map(|(f, through)| through.then_some(f)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use pinax_pages::frontmatter::parse;

@@ -50,6 +50,16 @@ pub fn findings(pages: &[(RelPath, Page)]) -> Vec<Finding> {
     found
 }
 
+/// The nesting errors saving the goal `page` at `path` would add to the store whose pages with frontmatter are
+/// `on_disk` (brain's `_horizon_findings`): the page takes the place of its copy there, or joins them, and what is
+/// already wrong does not block it.
+pub fn added(on_disk: &[(RelPath, Page)], path: &RelPath, page: &Page) -> Vec<Finding> {
+    let before = findings(on_disk);
+    let after: Vec<(RelPath, Page)> =
+        on_disk.iter().filter(|(p, _)| p != path).cloned().chain([(path.clone(), page.clone())]).collect();
+    findings(&after).into_iter().filter(|f| !before.contains(f)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -123,6 +123,13 @@ impl Page {
         }
     }
 
+    /// Removes `key`, every time the page holds it; whether it held it.
+    pub fn remove(&mut self, key: &str) -> bool {
+        self.order.retain(|k| k != key);
+        self.key_lines.remove(key);
+        self.fields.remove(key).is_some()
+    }
+
     /// The keys in the page's order, a key held twice listed twice.
     pub fn order(&self) -> &[String] {
         &self.order
