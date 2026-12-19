@@ -16,19 +16,12 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use pinax_config::resolved::Resolved;
+use pinax_config::resolved::{DAYS as WEEKDAYS, Resolved};
 use pinax_kernel::date::LocalDateTime;
 use sha2::{Digest, Sha256};
 
 use crate::ports::{LedgerError, NotifyLedger, slot_text};
 use crate::token::{Class, Token};
-
-/// The weekdays as `notify.days` names them, Monday first (`Date::weekday`'s order). The configuration registry
-/// validates the key against its own list; this one only reads a validated value.
-const WEEKDAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-
-/// `notify.at` when it cannot be read: the registry's default (a validated configuration always has one).
-const DEFAULT_AT: (u8, u8) = (10, 0);
 
 /// When a notification goes out again: every slot with something to say, or only when it changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,23 +54,31 @@ pub struct Schedule {
 impl Schedule {
     /// The schedule `config` sets (`notify.enabled`, `notify.days`, `notify.at`, `notify.repeat`).
     pub fn of(config: &Resolved) -> Schedule {
-        let days = config
-            .value("notify.days")
-            .as_list()
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|d| WEEKDAYS.iter().position(|w| w == d))
-            .filter_map(|i| u8::try_from(i).ok())
-            .collect();
-        let at = config
-            .value("notify.at")
-            .as_str()
-            .and_then(|at| at.split_once(':'))
-            .and_then(|(h, m)| Some((h.parse().ok()?, m.parse().ok()?)))
-            .unwrap_or(DEFAULT_AT);
-        let repeat =
-            if config.value("notify.repeat").as_str() == Some("change") { Repeat::Change } else { Repeat::Always };
-        Schedule { enabled: config.value("notify.enabled").as_bool().unwrap_or(true), days, at, repeat }
+        // a resolved configuration holds each key validated; its defaults stand in for a value of another shape
+        let defaults = Resolved::defaults();
+        let days = |c: &Resolved| -> Option<Vec<u8>> {
+            c.value("notify.days")
+                .as_list()?
+                .iter()
+                .map(|d| WEEKDAYS.iter().position(|w| w == d).and_then(|i| u8::try_from(i).ok()))
+                .collect()
+        };
+        let at = |c: &Resolved| -> Option<(u8, u8)> {
+            let (h, m) = c.value("notify.at").as_str()?.split_once(':')?;
+            Some((h.parse().ok()?, m.parse().ok()?))
+        };
+        let enabled = |c: &Resolved| c.value("notify.enabled").as_bool();
+        let repeat = |c: &Resolved| match c.value("notify.repeat").as_str()? {
+            "change" => Some(Repeat::Change),
+            "always" => Some(Repeat::Always),
+            _ => None,
+        };
+        Schedule {
+            enabled: enabled(config).or_else(|| enabled(&defaults)).unwrap_or_default(),
+            days: days(config).or_else(|| days(&defaults)).unwrap_or_default(),
+            at: at(config).or_else(|| at(&defaults)).unwrap_or_default(),
+            repeat: repeat(config).or_else(|| repeat(&defaults)).unwrap_or(Repeat::Always),
+        }
     }
 
     /// The slot on the day of `day`, when that day is one of the schedule's.

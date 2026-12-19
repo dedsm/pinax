@@ -25,6 +25,7 @@ use crate::value::Value;
 
 pub use crate::layer::Layer;
 pub use crate::local::NoTable;
+pub use crate::registry::DAYS;
 
 /// A key in force: its value and where it came from.
 #[derive(Clone, Debug)]

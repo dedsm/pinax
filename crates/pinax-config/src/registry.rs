@@ -200,7 +200,8 @@ impl ManualTable for KeysTable {
 
 /// The kinds of page that hold work: what a work-kind key may name, and the pages whose milestones a check reads.
 pub const WORK_KINDS: &[&str] = &["goal", "initiative", "project", "area"];
-const DAYS: &[&str] = &["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+/// The weekdays a day-list key (`notify.days`) may name, Monday first.
+pub const DAYS: &[&str] = &["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const TAG: &str = r"[A-Za-z0-9_.-]+";
 /// A zero count never moves a date on: refused.
 const CADENCE: &str = r"[1-9]\d*[dwm]";
