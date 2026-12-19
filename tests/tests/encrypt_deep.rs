@@ -31,6 +31,11 @@ fn page(title: &str) -> String {
     fm(title, "project", "active", &[], "")
 }
 
+/// The id `spec` names in the store.
+fn id(s: &Sandbox, spec: &str) -> String {
+    s.git(&["rev-parse", spec]).set_up().stdout.trim().to_owned()
+}
+
 /// A commit holding `files` (each a path and the bytes it holds, written as they are, past every filter) on top of
 /// HEAD, with `message`, at `reference`; its id.
 fn plumb(s: &Sandbox, files: &[(&str, &[u8])], message: &str, reference: &str) -> String {
@@ -99,6 +104,30 @@ fn a_history_git_cannot_read_is_never_a_clean_check() {
     let said = run.said();
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].starts_with("pinax-gate: refs/tags/zz-unreadable: cannot be read: "), "{said:?}");
+}
+
+#[test]
+fn a_replace_ref_hides_nothing() {
+    let s = pushed();
+    let leak = plumb(&s, &[("projects/leak.md", b"plain\n")], "projects: 1 file", "refs/heads/leak");
+    let clean = plumb(&s, &[], "projects: 1 file", "refs/heads/clean");
+    s.git(&["replace", &leak, &clean]).set_up();
+    let plain = s.raw_blob(b"plain too\n");
+    let cipher = id(&s, "HEAD:projects/p.md");
+    plumb(&s, &[("projects/other.md", b"plain too\n")], "projects: 1 file", "refs/heads/other");
+    s.git(&["replace", &plain, &cipher]).set_up();
+    let run = deep(&s).code(1);
+    let said = run.said();
+    assert!(
+        said.contains(&format!("pinax-gate: refs/heads/leak: {leak} projects/leak.md: not ciphertext").as_str()),
+        "a replaced commit is read as it is: {said:?}"
+    );
+    assert!(
+        said.iter().any(
+            |l| l.starts_with("pinax-gate: refs/heads/other: ") && l.ends_with("projects/other.md: not ciphertext")
+        ),
+        "a replaced blob is read as it is: {said:?}"
+    );
 }
 
 #[test]

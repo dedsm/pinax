@@ -86,6 +86,19 @@ fn a_plaintext_blob_is_refused_naming_the_commit_that_brought_it() {
 }
 
 #[test]
+fn a_replace_ref_hides_nothing_a_push_sends() {
+    let s = pushed();
+    s.write("projects/leak.md", &page("Leak"));
+    s.add_past_the_filter(&["projects/leak.md"]);
+    s.commit_past_hooks("projects: 1 file");
+    let leak = id(&s, "HEAD");
+    let clean = s.plumb(&[], "HEAD~1", "projects: 1 file", "refs/heads/clean");
+    s.git(&["replace", &leak, &clean]).set_up();
+    let run = pre_push(&s, &head_line(&s)).code(1);
+    assert_eq!(run.said(), [format!("pinax-gate: {leak} projects/leak.md: not ciphertext")]);
+}
+
+#[test]
 fn a_message_that_is_not_generated_is_refused() {
     let s = pushed();
     s.commit_past_hooks("notes about the day");
