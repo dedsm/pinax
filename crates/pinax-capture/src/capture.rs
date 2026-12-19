@@ -124,8 +124,9 @@ pub struct Item(String);
 impl Item {
     /// `given`, refused when it is not one.
     pub fn new(given: &str) -> Result<Item, Refusal> {
-        let ok = given.chars().next().is_some_and(|c| !c.is_whitespace())
-            && given.chars().next_back().is_some_and(|c| !c.is_whitespace())
+        // Python's whitespace (`\S` in brain's pattern), the information separators included: none at either end.
+        let ok = !given.is_empty()
+            && strip(given) == given
             && given.chars().count() <= ITEM_MAX
             && !given.contains(['\n', '\r']);
         if !ok {
@@ -324,7 +325,7 @@ mod tests {
         for ok in ["x", "dstask:u-1", "projects/a b.md", &"é".repeat(300)] {
             assert_eq!(Item::new(ok).map(|i| i.as_str().to_owned()), Ok(ok.to_owned()), "{ok:?}");
         }
-        for bad in ["", " x", "x ", "a\nb", "a\rb", &"x".repeat(301)] {
+        for bad in ["", " x", "x ", "\u{1c}x", "x\u{1f}", "a\nb", "a\rb", &"x".repeat(301)] {
             assert_eq!(Item::new(bad).map_err(|r| r.code()), Err(RefusalCode::BadValue), "{bad:?}");
         }
     }
