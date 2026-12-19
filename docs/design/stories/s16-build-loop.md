@@ -17,7 +17,8 @@ the architecture reviewer again, while naming a published file is bookkeeping, n
 contexts it works in rather than predicting its files, and the builder's Read list is computed from `origin/main` when
 its build starts. Each report counts its own run alone, the judge sets builds of one size and risk against each other
 by the general reviewer's findings, the loop's tests run by step, in parallel and once a gate, and health measures
-each size against Pinax's own builds.
+each size against Pinax's own builds. The specs name their units as the usual agile usage does, under letters never
+used before, and every past record stays readable through one mapping (D-012).
 
 ## Acceptance criteria
 
@@ -237,6 +238,32 @@ each size against Pinax's own builds.
   of its landed builds on the builder's configured model (as the tally counts them, AC4 and AC32) as AC48 to AC50
   correct them, in place of Proofhouse's values; a size with fewer than five such builds the median of those it has
   (Proofhouse's value while it has none), marked provisional; and the verdicts past retros recorded left as they were.
+- **AC59** `check`: (E67) The specs are read from `docs/design/epics/`, one file `epNN-<name>.md` per epic (today's
+  story), the index and the template beside them, by `scripts/dev epic <epic id | path | next> [--story <id>]`: an
+  epic is `# EPn: <title>` with its `## Stories`, each `### STnn: <title>` (today's epic), each criterion tagged
+  `(STnn)`, and the reader's JSON, usage and problems name the epic and the story to build in those words. Story ids
+  are unique across every epic. `scripts/dev story` is gone (D-012).
+- **AC60** `check`: (E67) `/pinax:feat <epic> <story>` (`/pinax:feat EP6 ST12`) and `/pinax:review` take the new ids;
+  a new run's records are under its ST id and their fields name its story and epic in the new words; the brief and red
+  ask for, and the tally, the judge and the defect count read, the trailers `Story: <ST id>` and
+  `Fixes-story: <ST id>`; `retro decide <id> --accept` takes an ST id (D-012).
+- **AC61** `check`: (E67) What was written before the rename is read through the mapping (`Enn` as `STnn`, `Sn` as
+  `EPn`), never rewritten: a commit's `Epic: E12` as `Story: ST12` and `Fixes-epic: E12` as `Fixes-story: ST12`, a run
+  directory named by an E id and a report or shared report carrying old ids as that ST id's, a proposal accepted into
+  an E id as accepted into its ST id. The tally over the same history counts the same builds, costs, defects and
+  verdicts before the rename and after it, each keyed by its ST id.
+- **AC62** `check`: (E67) A build that crosses the rename completes: a run whose brief, records and tests commit the
+  loop wrote in the old words (`tmp/loop/E67/`, `Epic: E67`, its section in `docs/design/stories/` at `origin/main`)
+  is found, gated, reviewed, pushed and reported as ST67's by the renamed loop for as long as `origin/main` still
+  holds the old layout.
+- **AC63** `doc`: (E67) Every living document speaks the new words and ids: the epics, their index and template, the
+  glossary's ids, AGENTS.md (its table, Commands and Commits: `Story: <id>`, `Fixes-story: <that story>`), the loop's
+  README, skills and plugin description, and archcheck's table text. Decision records, the proposals' past text, and
+  E67's own prose and criteria, which describe the rename in the words before it, stay as written; product crates,
+  their tests and the harness keep the old ids their comments cite, read through the mapping (D-012).
+- **AC64** `person`: (E67) David reads the renamed specs, the index and AGENTS.md's Commits after the build and finds
+  no swapped word that reads wrong (a quotation, a word the script should not have touched), and runs the next
+  `/pinax:feat` and `/pinax:retro` in the new words.
 
 ## Reference
 
@@ -248,7 +275,8 @@ David accepted on 2026-12-19: P16, P20 and P23 (the retros of 2026-12-16), and P
 2026-12-18); P1 is dropped, superseded by P16. E65 builds David's decision of 2026-12-19 (D-010): an epic declares
 its contexts and the brief computes the Read list; P24 (the Files' misses measured against the diff, from the S4 retro
 of 2026-12-16) is dropped, superseded by it. E66 carries P32 to P35 (the retro of 2026-12-19), which David accepted
-on 2026-12-19 together with a reset of health's baselines to Pinax's own builds; P36 stays open.
+on 2026-12-19 together with a reset of health's baselines to Pinax's own builds; P36 stays open. E67 builds David's
+decision of 2026-12-19 (D-012), which renames the units the specs and the loop name.
 
 ## Epics
 
@@ -829,3 +857,85 @@ reports of the files P34 splits.
   `.claude/skills/pinax/loop/config.json` — health's baselines, the judge's `least`, the bounds and `testsChanged`;
   `.claude/skills/pinax/test/loop.test.mjs` — the loop's tests and the helpers they share; `scripts/check.d/loop` —
   how the full check runs them
+
+### E67: Loop XV: stories become epics and epics stories
+
+David's decision of 2026-12-19, recorded in D-012. The specs name the large unit a story (S1 to S16) and the slice one
+build delivers an epic (E01 to E67), the inverse of the usual agile usage, so David and every agent the loop briefs
+read them backwards. The large unit becomes an **epic**, EP1 to EP16, and the slice a **story**, ST01 to ST67, the
+numbers kept, under letters never used before so that every old id reads one way: an old `E12` is `ST12`, an old `S6`
+is `EP6`. Built by name (`/pinax:feat S16 E67`), after E66, since both change the report and the tally. This section
+and its criteria (AC59 to AC64) describe the rename in the words before it, and stay as written once it lands, as a
+decision record does: only the section's heading and the ids of its fields are renamed.
+
+- The specs move: `docs/design/stories/` to `docs/design/epics/`, `sNN-<name>.md` to `epNN-<name>.md`, the index and
+  the template with them; inside, `## Epics` becomes `## Stories`, each `### STnn: <title>`, each criterion tagged
+  `(STnn)`, and the loop's config names the new folder. The reader becomes `scripts/dev epic <epic | path | next>
+  [--story <id>]` (xtask's `epic`), its JSON, usage and problems in the new words. Its black-box test keeps its file,
+  `tests/tests/story.rs`, since the reader still answers with the story to build, so the done check below runs on
+  either side of the rename; its tests and the loop's change in a commit of their own, which the gate lists for the
+  reviewer (AGENTS.md, "Never").
+- The loop speaks the new words: `/pinax:feat <epic> <story>` (`/pinax:feat EP6 ST12`) and `/pinax:review` take the
+  new ids; a new run's records are under its ST id, their fields naming its story and its epic; the brief and red ask
+  for `Story: <ST id>`, and a fix of code an earlier story landed carries `Fixes-story: <that story>` (the judge's key
+  in the loop's config); the brief, the gate, the reviewers' briefs, the report, the tally, health and the retro say
+  story and epic in the new sense; `retro decide <id> --accept` takes an ST id, and `docs/design/proposals.json` keeps
+  its past text.
+- History is read through the mapping, never rewritten: an old trailer, a run directory named by an E id, a report or
+  a shared report (AC15) carrying old ids, and a proposal accepted into an E id are each read as its ST or EP id. The
+  tally over the same history counts the same builds, costs, defects and verdicts before and after the rename, keyed
+  by the new ids.
+- The build crosses its own rename. Its brief, its records and its tests commit come from the loop as `origin/main`
+  has it, in the old words (`tmp/loop/E67/`, `Epic: E67`, this section in `docs/design/stories/s16-build-loop.md`,
+  where the brief reads its size, risk and done check at the base); its later steps run the renamed loop, which must
+  find them as ST67's while `origin/main` still holds the old layout, until it lands.
+- The prose is renamed by a deterministic script, not by hand. The one prepared for an earlier plan to rename stories to
+  milestones (the main checkout's `tmp/scratch/rename-milestones.mjs`, untracked) moves the files with `git mv`,
+  rewrites the paths to them everywhere and the words in the living Markdown, and leaves decision records' and
+  `proposals.json`'s words as written. The build adapts it to this rename:
+  - two words change at once, each into the other, so it goes through a placeholder: `story` to a placeholder,
+    `epic` to `story`, the placeholder to `epic`, with their plurals and capitals and the trailers' `Epic:` and
+    `Fixes-epic:` among them; one after the other would turn both into one word. Ids move as `Sn` to `EPn` and `Enn`
+    to `STnn`, which no new id matches;
+  - it leaves decision records whole, their paths included (D-012 states the mapping in both words), `proposals.json`
+    as written but for the paths to the moved files, and this section's prose and its criteria as written;
+  - it refuses a tree it has already renamed (the specs no longer under `docs/design/stories/`), since a swap run
+    twice swaps back. On a new base the build restores the base's prose and reruns it, which replaces resolving
+    conflicts by hand.
+  The script stays in the build's own `tmp/scratch/`, never committed. Code is the builder's, held by the tests:
+  identifiers, regexes, the records' fields and the trailers need judgement, so the script leaves `.mjs`, `.rs`,
+  `.json` and shell scripts to it, and archcheck's table text changes by hand, its generated table regenerated.
+- What keeps its old ids: commit messages, run records, accepted decision records and the proposals' past text; and
+  the product crates, their tests and the harness, whose comments cite old ids as history (`(from E21)`), read through
+  the mapping as a commit message is. The rename changes no product code: a comment in `crates/pinax-gate/**` alone
+  would floor the diff at high.
+
+It stays whole, as a loop epic is split only by what it risks (index.md, "Slicing"): the move, the reader and the loop
+cannot land apart, since a reader that does not find the files the specs moved to, or a loop that reads the reader's
+answer in the other words, stops every build, and each would be reverted with the rest; the prose is one script's run.
+
+- **Size**: M: one change of names across the specs, the reader and the loop's scripts, config, skills and tests, with
+  history read through a mapping and a build that crosses its own rename; a loop epic split only by what it risks, and
+  it changes no declaration (archcheck's table changes its text, no context, path or read), so nothing goes apart.
+- **Risk**: medium: `.claude/**` (the loop's scripts, config, skills and generated table), `scripts/**`
+  (`scripts/dev`'s command) and `tools/archcheck/**` (the table's text, which calls the architecture reviewer) are
+  medium triggers, and `xtask/**`, the specs, AGENTS.md and the glossary trigger none, since the script leaves
+  `docs/design/decisions/**` whole. It changes what every build writes and reads (the reader, the trailers, the
+  records) and crosses its own rename, so not low; nothing raises it: no product code changes, AGENTS.md's commit
+  rules keep every rule and change their trailers' words, the glossary changes the epic ids its prose cites and no
+  published word of `pinax`, and history is read, never rewritten, with the tally's numbers pinned equal before and
+  after.
+- **Status**: open
+- **Depends on**: E66
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/story.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `xtask/src/main.rs` — the story reader: its command, its JSON fields, the heading and criterion forms, its
+  problems; `tests/tests/story.rs` — the reader's black-box test and the stories it plants;
+  `.claude/skills/pinax/loop/lib.mjs` — the `Epic:` trailer a commit is read by, the records' folder per epic, the
+  shared reports, the epic a branch builds; `.claude/skills/pinax/loop/brief.mjs` — how it runs the reader and reads an
+  epic's size, risk and done check from the base's stories folder, and the trailer it asks for;
+  `.claude/skills/pinax/loop/tally.mjs` — the trailers it greps history for, `Fixes-epic` in the judge's defects, and
+  `retro decide --accept`; `.claude/skills/pinax/loop/report.mjs` — the ids a report records;
+  `.claude/skills/pinax/loop/config.json` — the stories folder, the records folder and the judge's `fixes` key;
+  `scripts/dev` — the `story` command; `tools/archcheck/src/table.rs` — the table's text naming the story reader
