@@ -1301,7 +1301,7 @@ effort (P36). Built by name (`/pinax:feat EP16 ST73`).
   tally); kept in one story because three builds would each pay an opening context for one build's work.
 - **Risk**: medium: `.claude/**` is a medium trigger; the guard refuses a kind of read and must leave every step's
   own reads (the facts file, the brief, Edit's read before it) working, so the general reviewer reads that it does.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST71
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

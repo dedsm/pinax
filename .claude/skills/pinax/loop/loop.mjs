@@ -8,6 +8,7 @@
 // built while origin/main has no loop, and every record says so. `domains` runs as the tree has it: it is a check.
 //
 //   brief <epic> [<story>]       the story, its criteria, its done check, its facts, its risk, and the next step
+//   start <epic> <story>         the command line that starts the story's build session, at its brief's model and effort
 //   next                         the one next step, from the branch's state
 //   red                          the tests commit, proven failing on an assertion
 //   gate                         the formatter, the full check, the done check's commands, the size: a record per commit
@@ -110,6 +111,7 @@ const reexec = async () => {
 const STEPS = {
   brief: () => import('./brief.mjs').then((m) => m.brief),
   next: () => import('./brief.mjs').then((m) => m.next),
+  start: () => import('./brief.mjs').then((m) => m.start),
   red: () => import('./red.mjs').then((m) => m.red),
   gate: () => import('./gate.mjs').then((m) => m.gate),
   ready: () => import('./gate.mjs').then((m) => m.ready),

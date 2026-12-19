@@ -60,7 +60,9 @@ $ARGUMENTS
    review, ready and push, ci, the done check, the risk floor, the judge). `retro facts <path>...` gives the same for
    any path.
 3. **Propose**: start the one agent it names with the Agent tool, as `subagent_type: pinax-reader` on Opus, its
-   description `retro: proposals`, its prompt only `Read <the brief's absolute path> and do what it says.` Each
+   description `retro: proposals`, its prompt the line `retro brief` printed, `Read <the brief's absolute path> and do
+   what it says.`, and nothing else: the brief the loop wrote and records is the proposer's one source, never a prompt
+   of your own (a summary of the tally, a list of questions), which `retro record` cannot set against it. Each
    proposal it ends with names its files, its expectations in the tally's units (a size, dollars or minutes, a change
    per build) and its advice, obvious or design with a one-line reason.
 4. **Record**: `node .claude/skills/pinax/loop/loop.mjs retro record <agent id>` puts its proposals in

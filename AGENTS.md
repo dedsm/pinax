@@ -108,6 +108,11 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   conformance check out and says so (CI's check jobs leave out `loop`, which its loop jobs run; the gate never does);
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
 - `scripts/dev epic <epic | next> [--story <id>]`: the next ready story, as JSON.
+- `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>`: the command line that starts a story's build
+  session, `claude` at the model and the effort the story's brief sets the builder (its declared risk's, or the effort
+  trial's for an XS or S story while the trial runs) with `/pinax:feat <epic> <story>` as its first message. A build
+  session is started by it: nothing inside a session changes its effort, so the trial and the risk's effort hold only
+  when the session starts at them.
 - `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox. Never run a bare
   `cargo`: it runs outside the sandbox. An agent's shell may have the dev shell's tools on its PATH (a
   checkout can pin direnv's PATH in its ignored `.claude/settings.local.json`) or none; `scripts/dev` enters the dev

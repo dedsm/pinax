@@ -1,6 +1,12 @@
 ---
 description: Build the next ready story of an epic, tests first, then review it, push it to main and watch its CI
 argument-hint: <epic id or path> [story id]
+hooks:
+  PreToolUse:
+    - matcher: 'Read|Bash'
+      hooks:
+        - type: command
+          command: 'node "$CLAUDE_PROJECT_DIR/.claude/skills/pinax/loop/guard.mjs"'
 ---
 
 Builds one story of an epic in this session, the one that reads this: you write its tests and its code yourself, and a
@@ -20,6 +26,15 @@ The scripts run as `origin/main` has them, so a change that edits the loop never
 record names the loop's commit and digest. Each step exits 0 when it did its work, 1 on a verdict against the change
 (not red, the gate failed, not ready, CI failed), 2 when it refuses (a dirty tree, a wrong argument, out of turn), and
 3 when the loop itself failed (a command it could not start): say so, with its output, and never work around it.
+
+A build session starts at the model and the effort its brief sets, since nothing inside a session changes its effort:
+`node .claude/skills/pinax/loop/loop.mjs start <epic> <story>` prints its command line (`claude --model <model> --effort
+<effort> '/pinax:feat <epic> <story>'`), which David runs. Issue together the reads you already know you need, as
+several tool calls in one message or one shell command that prints several ranges: each request re-reads the whole
+context, and the tally counts the read requests that directly follow another. This skill carries the loop's read
+guard (`loop/guard.mjs`, in its frontmatter, and in the reviewers' agent): reading a file past 32 KB whole, by Read
+without a range or a shell command such as `cat`, is refused; search it, then read the range you need. The loop's own
+records (the facts file, a brief) pass whole.
 
 ## Current state
 

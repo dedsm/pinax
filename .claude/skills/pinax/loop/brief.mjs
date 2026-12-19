@@ -690,12 +690,12 @@ const diffOf = (root, cfg, range, before = []) => {
   ]
 }
 
-export const brief = async (args) => {
+// The story as the base declares it, whether it is ready, its risk at its floors and the builder's model and effort:
+// what the brief records and what `start` sets the session at, computed once for both. Writes nothing.
+const planOf = (root, cfg, args, usage) => {
   // An id given in the words before D-012 (`brief S16 E67`) is read as its new one.
   const [ref, storyArg] = [mapping.epicId(args[0]), args[1] && mapping.storyId(args[1])]
-  if (!ref) refuse('usage: brief <epic> [<story>]')
-  const root = top()
-  const cfg = config()
+  if (!ref) refuse(usage)
   const out = epic(root, cfg, ref, storyArg)
   const saved = storyArg ? mapping.briefRecord(readJson(path.join(recordsOf(root, cfg, storyArg), 'brief.json'))) : null
   let story = out.story
@@ -733,6 +733,25 @@ export const brief = async (args) => {
       text: `not ready:\n${stale.map((r) => `  - ${story.id}'s Read line names \`${r.path}\`, which ${cfg.base} at ${at.slice(0, 12)} does not hold: name a file that exists, in a change to the specs (docs/design/epics/index.md, Format; D-010)`).join('\n')}`,
     }
   }
+  // The risk the story declares, raised by its floors (what the diff already triggers, a spec's own Risk: as the base
+  // has it), and never by a list of paths: before the code the declared call is the prediction (D-007, D-010).
+  // The story's own base: right after another story landed, before this one has a brief, that story's diff is not this one's.
+  const changed = commits(root, at).flatMap((c) => c.files)
+  const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
+  const fromDiff = riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
+  const spec = atBase ? specRisk(atBase.done_when) : !out.story && saved ? saved.risk?.spec || null : specRisk(story.done_when)
+  const level = [declared.risk || 'low', fromDiff.level, spec || 'low'].reduce(higher, 'low')
+  const past = reports(root, cfg).filter((r) => r.story !== story.id)
+  const builder = builderFor(root, cfg, level, story, past, saved)
+  return { out, saved, story, criteria, atBase, declared, at, held, changed, fromDiff, spec, level, past, builder }
+}
+
+export const brief = async (args) => {
+  const root = top()
+  const cfg = config()
+  const plan = planOf(root, cfg, args, 'usage: brief <epic> [<story>]')
+  if (plan.status) return plan
+  const { out, saved, story, criteria, atBase, declared, at, held, changed, fromDiff, spec, level, past } = plan
   const table = declarationTable()
   // The contexts the story declares, in the declaration's order (D-010).
   const declaredContexts = (table?.contexts || []).filter((c) => (story[cfg.epic?.contexts || 'contexts'] || []).includes(c.name))
@@ -741,7 +760,6 @@ export const brief = async (args) => {
   // A declared context's crate counts for the map before it exists, so a crate the story creates is a domain already.
   const roots = declaredContexts.filter((c) => c.crate).map((c) => `${c.crate}/src/lib.rs`)
   const map = domains(cfg, [...new Set([...list, ...roots])])
-  const past = reports(root, cfg).filter((r) => r.story !== story.id)
   const named = []
   const gaps = []
   for (const entry of story.touches || []) {
@@ -761,15 +779,6 @@ export const brief = async (args) => {
   if (declared.gap) gaps.push(declared.gap)
   const sheet = named.map((d) => facts(root, cfg, map, list, d, past))
 
-  // The risk the story declares, raised by its floors (what the diff already triggers, a spec's own Risk: as the base
-  // has it), and never by a list of paths: before the code the declared call is the prediction (D-007, D-010).
-  // The story's own base: right after another story landed, before this one has a brief, that story's diff is not this one's.
-  const from = at
-  const changed = commits(root, from).flatMap((c) => c.files)
-  const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
-  const fromDiff = riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
-  const spec = atBase ? specRisk(atBase.done_when) : !out.story && saved ? saved.risk?.spec || null : specRisk(story.done_when)
-  const level = [declared.risk || 'low', fromDiff.level, spec || 'low'].reduce(higher, 'low')
   const triggers = fromDiff.triggers
 
   const record = {
@@ -784,7 +793,7 @@ export const brief = async (args) => {
     declared: { size: declared.size, size_reason: declared.size_reason, risk: declared.risk, risk_reason: declared.risk_reason },
     risk: { level, declared: declared.risk, reason: declared.risk_reason, diff: fromDiff.level, spec, triggers },
     models: {
-      builder: builderFor(root, cfg, level, story, past, saved),
+      builder: plan.builder,
       // The reviewers paths call, from the diff's paths alone.
       reviewers: reviewersFor(cfg, level, [...new Set(changed.map((f) => f.path))]),
     },
@@ -816,6 +825,26 @@ export const brief = async (args) => {
     `next: ${record.next.step}: ${record.next.why}`,
   ].join('\n')
   return { data: record, text, story: story.id, fields: { risk: level } }
+}
+
+// The command line that starts a story's build session (EP16's AC91, P36): `claude` at the model and the effort its
+// brief sets the builder, `/pinax:feat <epic> <story>` its first message. Nothing inside a session changes its effort,
+// so the risk's effort and the effort trial hold only when the session starts at them. It refuses a story the brief
+// would, and writes nothing: the session briefs the story itself.
+const quoted = (word) => (/^[A-Za-z0-9_./:=@%+-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`)
+export const start = async (args) => {
+  if (!args[1]) refuse('usage: start <epic> <story>')
+  const root = top()
+  const cfg = config()
+  const plan = planOf(root, cfg, args, 'usage: start <epic> <story>')
+  if (plan.status) return plan
+  const { builder } = plan
+  const argv = ['claude', '--model', builder.model, '--effort', builder.effort, `/pinax:feat ${plan.out.epic} ${plan.story.id}`]
+  const line = argv.map(quoted).join(' ')
+  return {
+    data: { epic: plan.out.epic, story: plan.story.id, model: builder.model, effort: builder.effort, trial: Boolean(builder.trial), argv, line },
+    text: line,
+  }
 }
 
 // The story's review records, oldest first: each round of reviewers at one commit, with their findings and answers.

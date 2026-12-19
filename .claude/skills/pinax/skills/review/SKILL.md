@@ -1,6 +1,12 @@
 ---
 description: Review a story's change with fresh read-only reviewers the loop's script briefs, and record their findings
 argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs|security|tests|fix|architecture]'
+hooks:
+  PreToolUse:
+    - matcher: 'Read|Bash'
+      hooks:
+        - type: command
+          command: 'node "$CLAUDE_PROJECT_DIR/.claude/skills/pinax/loop/guard.mjs"'
 ---
 
 Reviews the change a story's commits make ahead of `origin/main` (each with its `Story: <id>` trailer), as

@@ -41,6 +41,26 @@ going reported as still running; red reads nextest's JUnit report
 opens with its id. It replaced a Workflow-tool loop of 13 to 41 agents a story (relays, a triage, a test author, an
 implementer, review lenses and an arbiter), whose harness and relays cost more than the builds.
 
+## How a build session starts and reads
+
+A build session is started by `node loop/loop.mjs start <epic> <story>`, which prints its command line: `claude
+--model <model> --effort <effort> '/pinax:feat <epic> <story>'`, at the model and the effort the story's brief sets the
+builder (its declared risk's, or the effort trial's for an XS or S story while the trial runs; P36). Nothing inside a
+session changes its effort, so the trial and the risk's effort hold only when the session starts at them: a session
+started at another effort builds at that one, and the tally counts it so. `start` refuses a story the brief would, and
+writes nothing; the session briefs the story itself.
+
+Every request re-reads the whole context, so the feat skill and the reviewers' agent ask for the reads a builder or a
+reviewer already knows it needs together, as several tool calls in one message or one shell command that prints
+several ranges (P43); the tally counts, for each role of each build, the read requests that directly follow another and
+sets them by loop change beside dollars. The loop's sessions alone carry a read guard (`loop/guard.mjs`, P19): a
+PreToolUse hook the feat and review skills and `.claude/agents/pinax-reader.md` declare in their frontmatter, never a
+project setting, which would bind every session in the checkout. It refuses reading a file past the config's
+`bounds.file` whole, by Read without a range or by a shell command that prints it whole (`cat`, `rtk read`…), with its
+remedy: search it, then read the range. A ranged read passes, the one an Edit needs before it among them, and so do the
+loop's records a step reads whole (the facts file, a brief), but not the loop's copy of its scripts under them. The
+guard runs as the checkout has it: it judges no change.
+
 ## The steps run as origin/main has them
 
 Every step but `domains` takes the loop's folder from `origin/main` into `tmp/loop/loop/<commit>/` and runs that copy,

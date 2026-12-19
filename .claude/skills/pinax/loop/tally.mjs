@@ -384,15 +384,21 @@ export const trialBuilds = (cfg, rs) => {
 
 // Each role's tool calls and requests in a report, read from the run's own transcripts, a call's `at` the index of its
 // request in the role's list: none for a role whose transcripts are gone.
+// Each agent's first request is named in `starts`, so a measure of one request after another never joins two agents.
+// Read once per report: the role measures and the loop changes' windows both ask.
+const seenByReport = new WeakMap()
 const transcriptsOf = (r) => {
+  if (seenByReport.has(r)) return seenByReport.get(r)
   const file = sessionFile(r.session)
   const byRole = {}
+  seenByReport.set(r, byRole)
   if (!file) return byRole
   for (const a of r.usage?.agents || []) {
     const own = a.role === 'builder' ? file : path.join(path.dirname(file), r.session, 'subagents', `agent-${a.id}.jsonl`)
     if (!fs.existsSync(own)) continue
     const { calls, requests } = a.role === 'builder' ? callsOf(own, a.start, a.end) : callsOf(own, null, null)
-    const x = (byRole[a.role] = byRole[a.role] || { calls: [], requests: [] })
+    const x = (byRole[a.role] = byRole[a.role] || { calls: [], requests: [], starts: [] })
+    x.starts.push(x.requests.length)
     x.calls.push(...calls.map((c) => ({ ...c, at: c.at + x.requests.length })))
     x.requests.push(...requests)
   }
@@ -400,6 +406,40 @@ const transcriptsOf = (r) => {
 }
 
 const readsFacts = (c) => FACT_TOOLS.has(c.name) || (c.command !== null && shellReads(shellKind(c.command), c.command))
+
+// Whether reads went together (P43, EP16's AC90): a role's read requests, those whose every tool call only reads, and
+// those of them that directly follow another read request of the same agent, each paying the whole context again for
+// a read that could have gone with the one before. Null for a role whose transcripts are gone.
+const togetherOf = (seen) => {
+  if (!seen || !seen.requests.length) return null
+  const byRequest = new Map()
+  for (const c of seen.calls) byRequest.set(c.at, [...(byRequest.get(c.at) || []), c])
+  const reads = (i) => (byRequest.get(i) || []).length > 0 && byRequest.get(i).every(readsFacts)
+  const starts = new Set(seen.starts || [0])
+  const out = { reads: 0, after_read: 0 }
+  for (let i = 0; i < seen.requests.length; i++) {
+    if (!reads(i)) continue
+    out.reads += 1
+    if (!starts.has(i) && reads(i - 1)) out.after_read += 1
+  }
+  return out
+}
+// A build's read requests by role, from its transcripts; null when none of its transcripts remains.
+const buildTogether = (r) => {
+  const seen = transcriptsOf(r)
+  const roles = Object.fromEntries(
+    Object.keys(seen)
+      .sort()
+      .map((role) => [role, togetherOf(seen[role])])
+      .filter(([, t]) => t),
+  )
+  return Object.keys(roles).length ? roles : null
+}
+// The read requests after another in a build, every role's together: what the loop changes set beside dollars.
+const afterReads = (r) => {
+  const roles = buildTogether(r)
+  return roles ? Object.values(roles).reduce((n, t) => n + t.after_read, 0) : null
+}
 
 // What giving a role its facts from a script would save in one build (the first retro's P2): the requests it would
 // remove, those whose every tool call reads facts, priced by their cache reads and output at the role's prices; less the
@@ -747,6 +787,8 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
         stories: rs.map((r) => r.story),
         dollars: rs.length ? round(median(rs.map((r) => r.usage.dollars))) : null,
         minutes: rs.length ? round(median(rs.map((r) => r.usage.minutes)), 1) : null,
+        // Set beside dollars, never a regression: the median per build of the read requests after another (AC90).
+        reads_after_reads: ((xs) => (xs.length ? round(median(xs), 1) : null))(rs.map(afterReads).filter(Number.isFinite)),
       })
       const per = (rs, of) => {
         const xs = rs.map(of).filter(Number.isFinite)
@@ -811,6 +853,7 @@ const othersText = (x) => {
   const kinds = Object.entries(x.quality.others || {})
   return kinds.length ? `; other reviewers' findings, apart: ${kinds.map(([k, v]) => `${k} ${v.before ?? 'unknown'} a build before, ${v.after ?? 'unknown'} after`).join('; ')}` : ''
 }
+const readsText = (x) => `; reads after reads ${x.before.reads_after_reads ?? 'unknown'} a build before, ${x.after.reads_after_reads ?? 'unknown'} after`
 const changesText = (changes, shown, least) => {
   const lines = []
   const nameOf = (c) => `loop change ${c.commit.slice(0, 12)} (${c.stories.join(', ') || 'no story'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
@@ -831,8 +874,8 @@ const changesText = (changes, shown, least) => {
       const at = c.shared.length ? `: it points at the set ${set.flatMap((d) => d.stories).join(', ')}` : ''
       lines.push(
         x.regressions.length
-          ? `${head}: regression in ${x.regressions.map(both).join('; ')}${at}; David decides any revert, the loop reverts nothing`
-          : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})${othersText(x)}`,
+          ? `${head}: regression in ${x.regressions.map(both).join('; ')}${at}; David decides any revert, the loop reverts nothing${readsText(x)}`
+          : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})${readsText(x)}${othersText(x)}`,
       )
       for (const e of x.expectations) lines.push(`  ${size} ${e.measure}: expected ${signed(e.measure, e.expected)} (${e.proposals.join(', ')}), measured ${signed(e.measure, e.measured)}`)
     }
@@ -970,6 +1013,7 @@ export const tallyOf = (root, cfg) => {
         tools: {},
         builds: 0,
         reads: { calls: 0, shell: 0, from_transcripts: 0 },
+        together: { builds: 0, reads: 0, after_read: 0 },
         removed: { builds: 0, requests: 0, of: 0, cache_read: 0, output: 0, facts: 0, read_dollars: 0, output_dollars: 0, facts_dollars: 0, dollars: 0 },
         by_kind: Object.fromEntries(KINDS.map((k) => [k, 0])),
       }
@@ -981,6 +1025,12 @@ export const tallyOf = (root, cfg) => {
       const kinds = byKindOf(cfg, v)
       if (kinds) for (const k of KINDS) x.by_kind[k] += kinds[k]
       const calls = seen[role]?.calls
+      const together = togetherOf(seen[role])
+      if (together) {
+        x.together.builds += 1
+        x.together.reads += together.reads
+        x.together.after_read += together.after_read
+      }
       const removed = removedOf(cfg, v.model, seen[role])
       if (removed) {
         x.removed.builds += 1
@@ -1159,6 +1209,8 @@ export const tallyOf = (root, cfg) => {
     start_not_found: asWritten.filter((r) => r.as_written === 'its start not found').map((r) => r.story),
     apart: apart.map((r) => ({ story: r.story, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from })),
     roles: ranked,
+    // Each recent build's read requests by role, and those right after another (AC90).
+    reads_together: lastLanded.map((r) => ({ story: r.story, roles: buildTogether(r) })).filter((b) => b.roles),
     shell: shellKinds,
     moves,
     cache: waits,
@@ -1188,7 +1240,8 @@ export const tally = async () => {
     ...t.roles.map(
       (r) =>
         `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
-        `${r.turns} turns, ${r.calls} tool calls, ${Math.round(r.scriptable.share * 100)}% reading facts, ${r.reads.shell} through the shell (${money(r.scriptable.dollars)})`,
+        `${r.turns} turns, ${r.calls} tool calls, ${Math.round(r.scriptable.share * 100)}% reading facts, ${r.reads.shell} through the shell (${money(r.scriptable.dollars)})` +
+        (r.together.builds ? `, ${r.together.after_read} of ${r.together.reads} read requests right after another, over ${r.together.builds} build${r.together.builds === 1 ? '' : 's'}` : ''),
     ),
     ...t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
     ...t.models.map((m) => {
