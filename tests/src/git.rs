@@ -39,6 +39,32 @@ impl Sandbox {
         self.commit_all_at(&self.store(), message);
     }
 
+    /// `git <args>` in the store, with `env` set beside the sandbox's environment.
+    pub fn git_env(&self, env: &[(&str, &str)], args: &[&str]) -> Run {
+        let mut c = self.command(Path::new("git"), &self.store());
+        for (k, v) in env {
+            c.env(k, v);
+        }
+        Run::from(c.args(args).output().expect("git runs"))
+    }
+
+    /// `git <args>` in the store, authored and committed at noon UTC on `date` (YYYY-MM-DD; GIT_AUTHOR_DATE and
+    /// GIT_COMMITTER_DATE), no hook run: a merge or a commit of a history whose dates the test chooses.
+    pub fn git_on(&self, date: &str, args: &[&str]) -> Run {
+        let at = format!("{date}T12:00:00+00:00");
+        let argv: Vec<&str> = ["-c", "core.hooksPath=/dev/null"].into_iter().chain(args.iter().copied()).collect();
+        self.git_env(&[("GIT_AUTHOR_DATE", &at), ("GIT_COMMITTER_DATE", &at)], &argv)
+    }
+
+    /// Stages every change in the store and commits it with `message` on `date` (`git_on`), an empty commit
+    /// allowed; the commit's id.
+    #[track_caller]
+    pub fn commit_on(&self, date: &str, message: &str) -> String {
+        self.git(&["add", "-A"]).ok();
+        self.git_on(date, &["commit", "-q", "--allow-empty", "-m", message]).ok();
+        self.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned()
+    }
+
     /// Writes `text` at `rel` under the store and stages it.
     #[track_caller]
     pub fn stage(&self, rel: &str, text: &str) {
