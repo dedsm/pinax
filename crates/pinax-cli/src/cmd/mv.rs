@@ -59,7 +59,10 @@ pub fn run(args: &MvArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn W
     if status != 0 {
         return Ok(status);
     }
-    for line in &relocation.after {
+    for line in &relocation.after.err {
+        writeln!(err, "{line}")?;
+    }
+    for line in &relocation.after.out {
         writeln!(out, "{line}")?;
     }
     Ok(0)

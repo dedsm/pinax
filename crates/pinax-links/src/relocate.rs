@@ -31,7 +31,7 @@ use pinax_pages::schema::{Bucket, Kind, Status};
 use regex::{Captures, Regex};
 
 use crate::generated::Unreadable;
-use crate::hooks::RelocationHook;
+use crate::hooks::{Moving, RelocationHook, Said};
 use crate::lint::EXAMPLE_FILES;
 use crate::verbatim::spans;
 
@@ -69,7 +69,7 @@ pub struct Relocation {
     /// The line for stdout: what moved, and the links rewritten.
     pub said: String,
     /// The hooks' lines, printed last.
-    pub after: Vec<String>,
+    pub after: Said,
 }
 
 /// Why `mv` writes nothing.
@@ -177,27 +177,32 @@ pub fn relocate(
         rewritten.push((path.clone(), text));
     }
 
-    let page: Option<Page> = if adopting {
+    let mut page: Option<Page> = if adopting {
         let store = Store { listed: &after, ..*store };
         Some(event::adopt(&to, &moved_text, request.parent, &store, today)?)
     } else {
         parse(&moved_text)
     };
     let mut notes = Vec::new();
-    let mut after_lines = Vec::new();
-    if let Some(mut page) = page {
+    if let Some(page) = page.as_mut() {
         page.set("updated", Value::Text(today.to_string()));
-        moved_text = serialize(&page);
-        notes.extend(misfiled(&page, bucket, new_ref));
-        if new != old {
-            after_lines = hooks.iter().flat_map(|h| h.renamed(&page, old, new)).collect();
-        }
+        moved_text = serialize(page);
+        notes.extend(misfiled(page, bucket, new_ref));
     }
 
-    let said = if rewritten.is_empty() {
+    let touched: Vec<RelPath> = rewritten.iter().map(|(p, _)| p.clone()).collect();
+    let moving = Moving { from, to: &to, page: page.as_ref(), rewritten: &touched };
+    let mut after_lines = Said::default();
+    for hook in hooks {
+        let said = hook.moving(&moving)?;
+        after_lines.out.extend(said.out);
+        after_lines.err.extend(said.err);
+    }
+
+    let said = if touched.is_empty() {
         format!("moved {from} → {to} (no links to rewrite)")
     } else {
-        let names: Vec<&str> = rewritten.iter().map(|(p, _)| p.as_str()).collect();
+        let names: Vec<&str> = touched.iter().map(RelPath::as_str).collect();
         format!("moved {from} → {to} ({total} link(s) rewritten in {} file(s): {})", names.len(), names.join(", "))
     };
     let writes = std::iter::once((to.clone(), moved_text)).chain(rewritten.into_iter().filter(|(p, _)| p != &to));
@@ -401,19 +406,27 @@ mod tests {
             (from.as_str() == "projects/no.md").then(|| Refusal::new(RefusalCode::BadValue, "no".to_owned()))
         }
 
-        fn renamed(&self, _: &Page, old: &str, new: &str) -> Vec<String> {
-            vec![format!("{old} → {new}")]
+        fn moving(&self, moving: &Moving<'_>) -> Result<Said, Refusal> {
+            if moving.to.as_str() == "projects/never.md" {
+                return Err(Refusal::new(RefusalCode::BadValue, "never".to_owned()));
+            }
+            let (old, new) = (stem(moving.from.as_str()), stem(moving.to.as_str()));
+            let titled = moving.page.and_then(|p| p.text("title")).unwrap_or_default();
+            let rewritten: Vec<&str> = moving.rewritten.iter().map(RelPath::as_str).collect();
+            Ok(Said { out: vec![format!("{old} → {new}: {titled}")], err: vec![rewritten.join(", ")] })
         }
     }
 
     #[test]
-    fn a_hook_may_refuse_a_move_and_speak_after_a_rename() {
+    fn a_hook_sees_the_move_before_it_is_written_and_may_refuse_it_or_speak_after_it() {
         let page =
             "---\ntitle: A\nkind: project\nstatus: idea\nowner: me\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n";
-        let files = [("projects/a.md", page), ("projects/no.md", page)];
+        let files = [("projects/a.md", page), ("projects/no.md", page), ("log.md", "[[a]]\n")];
         let refused = moved("projects/no.md", "projects/yes", &files, &[&Hook]);
         assert!(matches!(refused, Err(RelocateError::Refused(r)) if r.to_string() == "no"));
-        assert_eq!(moved("projects/a.md", "projects/b", &files, &[&Hook]).expect("a move").after, ["a → b"]);
-        assert!(moved("projects/a.md", "areas/a", &files, &[&Hook]).expect("a move").after.is_empty());
+        let refused = moved("projects/a.md", "projects/never", &files, &[&Hook]);
+        assert!(matches!(refused, Err(RelocateError::Refused(r)) if r.to_string() == "never"));
+        let said = moved("projects/a.md", "projects/b", &files, &[&Hook]).expect("a move").after;
+        assert_eq!((said.out, said.err), (vec!["a → b: A".to_owned()], vec!["log.md".to_owned()]));
     }
 }
