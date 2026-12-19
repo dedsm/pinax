@@ -33,10 +33,10 @@ const tree = (name, checks, files = {}) => {
   return dir
 }
 // The environment a planted run sees: none of this run's own test runner's or check's variables (a nested node --test
-// would otherwise report to this run, and a report would land in the real check's folder).
+// would otherwise report to this run, and a report or a phase's time would land in the real check's folder).
 const envOf = (dir, extra = {}) => {
   const env = { ...process.env }
-  for (const k of Object.keys(env)) if (/^(NODE_TEST|CHECK_JUNIT|LOOP_|PINAX_)/.test(k)) delete env[k]
+  for (const k of Object.keys(env)) if (/^(NODE_TEST|CHECK_|LOOP_|PINAX_)/.test(k)) delete env[k]
   return { ...env, D: dir, ...extra }
 }
 // The runner, or a check, on a planted tree; a run past 60 s is ended (its status null), so a runner that waits for a
@@ -124,6 +124,29 @@ test('--without leaves a check out and says so; a name that is no check is a usa
   assert.equal(wrong.status, 2, wrong.all)
   assert.match(wrong.err, /nope/)
   assert.doesNotMatch(wrong.out, /a says/)
+})
+
+test('the runner records when each conformance check started and ended where CHECK_TIMES names, one beside the build too', () => {
+  // a runs in its turn, before b's, for longer than b, which started beside the build: b's end is when it ended, not
+  // when the runner reached its turn after a.
+  const dir = tree('times', { a: { body: 'sleep 1.5' }, b: { beside: true, body: 'sleep 0.3' }, c: { body: 'echo "c says"' } }, { phase: '#!/usr/bin/env bash\nsleep 0.1\n' })
+  const times = path.join(dir, 'phases.tsv')
+  const done = run(dir, [RUNNER, '--without', 'c', '--', './phase'], { CHECK_TIMES: times })
+  assert.equal(done.status, 0, done.all)
+  assert.ok(fs.existsSync(times), `the times written to CHECK_TIMES: ${done.all}`)
+  const rows = fs
+    .readFileSync(times, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => l.split('\t'))
+  assert.deepEqual(rows.map((r) => r[0]).sort(), ['scripts/check.d/a', 'scripts/check.d/b'], 'each check that ran, none left out')
+  const wall = Object.fromEntries(rows.map(([name, start, end]) => [name, Number(end.replace(',', '.')) - Number(start.replace(',', '.'))]))
+  assert.ok(wall['scripts/check.d/a'] >= 1.5 && wall['scripts/check.d/a'] < 30, `a's wall: ${wall['scripts/check.d/a']}`)
+  assert.ok(wall['scripts/check.d/b'] >= 0.3 && wall['scripts/check.d/b'] < 1.4, `b's wall, beside the build, its own: ${wall['scripts/check.d/b']}`)
+  // With no CHECK_TIMES, nothing is written.
+  fs.rmSync(times)
+  assert.equal(run(dir, [RUNNER, '--', './phase']).status, 0)
+  assert.equal(fs.existsSync(times), false)
 })
 
 // The loop's check, copied into a planted tree whose loop test files are planted too.

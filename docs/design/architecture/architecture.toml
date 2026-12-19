@@ -498,7 +498,7 @@ implements = ["kernel::Revisions", "pages::PageUniverse", "encryption::RepoProbe
 published = [
   { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs"] },
   { part = "output", paths = ["crates/pinax-git/src/staged.rs"] },
-  { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs"] },
+  { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs", "crates/pinax-git/src/cmd.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["store", "relpath", "message"] }, { context = "pages", surface = ["ports"] },
          { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
@@ -593,7 +593,7 @@ published = [
                               "crates/pinax-cli/src/cmd/check.rs", "crates/pinax-cli/src/cmd/capture.rs"] },
 ]
 reads = "all contexts and adapters"
-uses = ["argv", "environment", "stdin (a verb's text given as `-`, D-011)", "stdout/stderr", "exit status", "current_exe"]
+uses = ["argv", "environment", "stdin (a verb's text given as `-`, and commit's paths with --paths-from-stdin, D-011)", "stdout/stderr", "exit status", "current_exe"]
 
 # ---------------------------------------------------------------- non-runtime areas
 [[context]]

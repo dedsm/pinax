@@ -798,6 +798,7 @@ dependencies = [
  "path-clean",
  "pinax-capture",
  "pinax-clock",
+ "pinax-commits",
  "pinax-config",
  "pinax-encryption",
  "pinax-exec",
@@ -822,6 +823,15 @@ dependencies = [
  "jiff",
  "pinax-kernel",
  "tempfile",
+]
+
+[[package]]
+name = "pinax-commits"
+version = "0.1.0"
+dependencies = [
+ "pinax-capture",
+ "pinax-kernel",
+ "pinax-links",
 ]
 
 [[package]]
@@ -874,6 +884,7 @@ dependencies = [
 name = "pinax-git"
 version = "0.1.0"
 dependencies = [
+ "pinax-commits",
  "pinax-encryption",
  "pinax-exec",
  "pinax-gate",
@@ -888,6 +899,7 @@ name = "pinax-kernel"
 version = "0.1.0"
 dependencies = [
  "jiff",
+ "regex",
  "similar",
 ]
 

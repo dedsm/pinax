@@ -52,7 +52,8 @@ pub enum Command {
     /// locked or plain store fails.
     Check(CheckArgs),
     /// Rebuild index.md's generated region from the pages' frontmatter, and the "Where they appear" column of
-    /// mocs/people.md and mocs/orgs.md; with --check, say what is stale instead.
+    /// mocs/people.md and mocs/orgs.md; with --check, say what is stale instead; with --staged, rebuild them from the
+    /// staged tree and stage them.
     Reindex(ReindexArgs),
     /// Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then
     /// due), as text rows or --json.
@@ -77,9 +78,17 @@ pub enum Command {
     /// Move or rename a page, rewriting the [[links]] to it store-wide; a note of raw/ leaves it only as an event
     /// page (--event).
     Mv(MvArgs),
+    /// Commit only the given paths (and the --log entry), with a message that names no page.
+    Commit(CommitArgs),
 }
 
 impl Command {
+    /// Whether the verb records a commit: under the fixed clock it is refused before anything else, unless the store
+    /// opts in.
+    pub fn commits(&self) -> bool {
+        matches!(self, Command::Commit(_))
+    }
+
     /// What the verb does with the store, which decides what a locked or plain store refuses it (the encryption
     /// context's table). Each verb states its class here, once, beside its name.
     pub fn class(&self) -> CommandClass {
@@ -93,7 +102,7 @@ impl Command {
             Command::Normalize(_) => CommandClass::Writer,
             Command::Links(args) if args.page().is_some() && args.json => CommandClass::ContractRead,
             Command::Links(_) => CommandClass::PageReader,
-            Command::Reindex(args) if args.check => CommandClass::PageReader,
+            Command::Reindex(args) if args.check && !args.staged => CommandClass::PageReader,
             Command::Reindex(_) => CommandClass::Writer,
             Command::Q(_) => CommandClass::PageReader,
             Command::Capture(_) => CommandClass::Writer,
@@ -105,7 +114,8 @@ impl Command {
             | Command::Unset(_)
             | Command::Done(_)
             | Command::Tag(_)
-            | Command::Mv(_) => CommandClass::Writer,
+            | Command::Mv(_)
+            | Command::Commit(_) => CommandClass::Writer,
         }
     }
 }
@@ -280,6 +290,27 @@ pub struct ReindexArgs {
     /// Write nothing: exit 1, naming the stale files, when reindex would change any.
     #[arg(long)]
     pub check: bool,
+    /// Regenerate from the staged tree and stage the result (the pre-commit hook's): other sessions' unsaved pages
+    /// stay out.
+    #[arg(long)]
+    pub staged: bool,
+}
+
+/// `commit`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct CommitArgs {
+    /// The commit message; without it one is generated from the staged paths (`projects: 2 files, log`), naming no
+    /// page.
+    #[arg(short = 'm', long = "message")]
+    pub message: Option<String>,
+    /// This session's log.md entry (dated from the clock), committed without anyone else's uncommitted entries.
+    #[arg(long, value_name = "ENTRY")]
+    pub log: Option<String>,
+    /// The files this session wrote or moved (both sides of a move).
+    pub paths: Vec<PathBuf>,
+    /// Read NUL-separated store paths from stdin and make one commit of them.
+    #[arg(long)]
+    pub paths_from_stdin: bool,
 }
 
 /// `q`'s filters, each given one narrowing what it lists (`--stale` arrives with the activity clock).

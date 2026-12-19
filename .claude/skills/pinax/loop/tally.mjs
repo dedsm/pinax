@@ -513,6 +513,72 @@ const trialOf = (cfg, all, landed) => {
   }
 }
 
+// What CI and the full check spent on a build (AC73), from its report: its CI runs' wall (the longest of them, the
+// runs going side by side), its longest job, each job's wall, whether the compile cache was cold, and the full check's
+// wall per phase from its last gate that measured them. A report written before CI was recorded records none.
+const phasesOfReport = (r) => [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => Array.isArray(x?.phases))?.phases || null
+const ciBuildOf = (r) => {
+  const runs = Array.isArray(r.ci?.runs) ? r.ci.runs : []
+  const phases = phasesOfReport(r)
+  if (!runs.length) return { story: r.story, at: r.at, recorded: false, phases }
+  const walls = runs.map((x) => x.wall_seconds).filter(Number.isFinite)
+  const jobs = runs.flatMap((x) => (x.jobs || []).filter((j) => Number.isFinite(j.wall_seconds)).map((j) => ({ name: j.name, seconds: j.wall_seconds })))
+  const longest = jobs.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
+  return { story: r.story, at: r.at, recorded: true, run: walls.length ? Math.max(...walls) : null, longest, jobs, cold: r.ci.cold ?? null, phases }
+}
+
+// CI's health (AC73): the baseline, the config's (a decision taken at a date) until `settle` warm runs are recorded,
+// then the median run wall of the last `last` landed warm runs before the latest; and the latest build flagged when its
+// run passes the baseline by the threshold, a job passes the ceiling, or a loop share (a job the config's ci.loopJob
+// names) runs longer than the longest other job: add a share, within GitHub's macOS runners, or make the tests
+// cheaper. A cold-cache run is named, and left out of the baseline and the flags.
+const ciHealthOf = (cfg, builds) => {
+  const h = { threshold: 1.25, ceiling: 180, settle: 5, last: 10, ...(cfg.health.ci || {}) }
+  const recorded = builds.filter((b) => b.recorded && Number.isFinite(b.run))
+  const latest = recorded[recorded.length - 1] || null
+  const warm = recorded.filter((b) => b !== latest && b.cold !== true).slice(-h.last)
+  const baseline =
+    warm.length >= h.settle
+      ? {
+          seconds: round(median(warm.map((b) => b.run)), 1),
+          provisional: false,
+          at: String(warm[warm.length - 1].at || '').slice(0, 10) || null,
+          builds: warm.map((b) => b.story),
+          from: `the median of the last ${warm.length} landed warm runs`,
+        }
+      : h.baseline || null
+  const flags = []
+  if (latest && latest.cold !== true) {
+    if (baseline && latest.run > baseline.seconds * h.threshold) {
+      flags.push({ kind: 'run', story: latest.story, seconds: latest.run, baseline: baseline.seconds, threshold: h.threshold })
+    }
+    // A loop share longer than every other job is flagged as that, with its remedy, and not again past the ceiling.
+    const loop = new RegExp(cfg.ci?.loopJob || '^loop tests\\b')
+    const others = latest.jobs.filter((x) => !loop.test(x.name))
+    const top = others.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
+    const shares = latest.jobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds)
+    for (const j of latest.jobs.filter((x) => x.seconds > h.ceiling && !shares.includes(x))) flags.push({ kind: 'job', story: latest.story, name: j.name, seconds: j.seconds, ceiling: h.ceiling })
+    for (const j of shares) flags.push({ kind: 'loop', story: latest.story, name: j.name, seconds: j.seconds, longest: top })
+  }
+  const pctOf = (b) => (baseline ? `, ${pct(b.run / baseline.seconds)}` : '')
+  const flagText = (f) =>
+    f.kind === 'run'
+      ? `its run past ${Math.round(f.threshold * 100)}% of the baseline`
+      : f.kind === 'job'
+        ? `${f.name} ${f.seconds} s past the ${f.ceiling} s ceiling`
+        : `${f.name} ${f.seconds} s longer than every other job (${f.longest.name} ${f.longest.seconds} s): add a share, within GitHub's macOS runners, or make the tests cheaper`
+  const line = !latest
+    ? 'CI: no landed build records its CI yet'
+    : latest.cold === true
+      ? `CI of ${latest.story}: run ${latest.run} s, a cold cache: named, and left out of the baseline and the flags`
+      : `CI of ${latest.story}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}`
+  const where = baseline?.provisional !== false && baseline?.at ? `, recorded ${baseline.at}` : baseline?.at ? `, as of ${baseline.at}` : ''
+  const baselineText = baseline
+    ? `CI baseline: ${baseline.seconds} s${baseline.provisional ? ', provisional' : ''}${where}, from ${baseline.from || 'no builds'}${(baseline.builds || []).length ? ` (${baseline.builds.join(', ')})` : ''}`
+    : 'CI baseline: none'
+  return { baseline, flags, cold: latest?.cold === true ? latest.story : null, latest: latest?.story || null, line, baseline_text: baselineText, threshold: h.threshold, ceiling: h.ceiling }
+}
+
 // The project's list of proposals: each with its id and its state, as the retro recorded it and David decided.
 const proposalsFile = (root, cfg) => path.join(root, cfg.proposals)
 const listOf = (root, cfg) => {
@@ -880,6 +946,9 @@ export const tallyOf = (root, cfg) => {
       const where = b.at ? `, recorded ${b.at} by the tally at ${String(b.commit || 'an unnamed commit').slice(0, 12)}, from ${(b.builds || []).join(', ') || 'no builds'}` : b.from ? `, from ${b.from}` : ''
       return { ...b, text: `baseline ${b.size}: ${money(b.dollars)} and ${b.minutes} min${b.provisional ? ', provisional' : ''}${where}` }
     })
+  // CI and the full check beside each landed build, and CI's health (AC73).
+  const ciBuilds = every.map(ciBuildOf)
+  const ci = { builds: ciBuilds.slice(-(cfg.health.last || 20)), ...ciHealthOf(cfg, ciBuilds) }
   // The landed builds counted as their reports were written: their transcripts gone, or their start not found (AC50).
   const asWritten = every.filter((r) => r.as_written)
 
@@ -1085,6 +1154,7 @@ export const tallyOf = (root, cfg) => {
     crossed,
     line,
     baselines,
+    ci,
     as_written: asWritten.filter((r) => r.as_written === 'its transcripts gone').map((r) => r.story),
     start_not_found: asWritten.filter((r) => r.as_written === 'its start not found').map((r) => r.story),
     apart: apart.map((r) => ({ story: r.story, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from })),
@@ -1111,6 +1181,9 @@ export const tally = async () => {
   const text = [
     t.line,
     ...t.baselines.map((b) => b.text),
+    t.ci.line,
+    t.ci.baseline_text,
+    ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText),
     ...asWrittenText(t),
     ...t.roles.map(
       (r) =>
@@ -1137,6 +1210,11 @@ export const tally = async () => {
   return { data: t, text }
 }
 
+// A build's CI and full check, as the tally sets them beside its dollars and minutes.
+const ciBuildText = (b) =>
+  `CI ${b.story}: run ${b.run} s${b.cold ? ' (cold cache)' : ''}${b.longest ? `, longest ${b.longest.name} ${b.longest.seconds} s` : ''}; jobs: ${b.jobs.map((j) => `${j.name} ${j.seconds} s`).join(', ') || 'none'}` +
+  `; check phases: ${(b.phases || []).map((p) => `${p.name} ${p.seconds} s`).join(', ') || 'not recorded'}`
+
 // The builds kept apart, each with its split, and the trial's briefed builds that ran off its effort.
 const apartText = (apart, cfg) =>
   `kept apart, off the builder's configured model (${cfg.models.builder.model}): ${apart.map((a) => `${a.story} (${splitText(a.split)})`).join('; ')}`
@@ -1155,10 +1233,13 @@ export const health = async () => {
   const text = [
     t.line,
     ...t.baselines.map((b) => b.text),
+    t.ci.line,
+    t.ci.baseline_text,
     ...(t.trial?.briefed ? [offEffortText(t.trial)] : []),
     ...(t.retro.due ? [`retro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}`] : []),
   ].join('\n')
-  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, apart: t.apart, trial: t.trial, retro: t.retro }, text }
+  const { builds: _, ...ci } = t.ci
+  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, apart: t.apart, trial: t.trial, retro: t.retro }, text }
 }
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a

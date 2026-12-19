@@ -31,6 +31,10 @@ pub struct Repo {
 /// The store's git config key that opts it in to commits under the fixed clock (the test seam's).
 pub const FIXED_CLOCK_COMMITS: &str = "pinax.fixedClockCommits";
 
+/// The git verbs that record a commit (brain's `GIT_COMMIT_VERBS`), each refused under the fixed clock unless the
+/// store opts in (the test seam's).
+pub const COMMIT_VERBS: [&str; 8] = ["commit", "commit-tree", "merge", "cherry-pick", "revert", "rebase", "pull", "am"];
+
 impl Repo {
     /// The repository at `store`, which git (found as `tool` says) is run on.
     pub fn new(tool: Tool, store: PathBuf) -> Repo {
@@ -40,8 +44,14 @@ impl Repo {
     /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`, in its
     /// own config, never a global one): what only a test store does.
     pub fn fixed_clock_commits(&self) -> bool {
-        let out = self.git.run(["config", "--local", "--type=bool", "--get", FIXED_CLOCK_COMMITS]);
-        out.ok().is_some_and(|value| value.trim_ascii() == b"true")
+        self.git.fixed_clock_commits()
+    }
+
+    /// The same repository, every git verb that records a commit refused with `refusal` (the fixed clock is in force;
+    /// its text as the composition root words it) unless the store opts in to fixed-clock commits.
+    pub fn with_fixed_clock(mut self, refusal: Option<String>) -> Repo {
+        self.git = self.git.with_fixed_clock(refusal);
+        self
     }
 
     /// The output of a git command that must exit 0, or why it did not.
@@ -63,7 +73,7 @@ impl Repo {
 
 /// One entry of `git ls-tree -z` (`<mode> SP <type> SP <id> TAB <path>`) or `git ls-files -s -z`
 /// (`<mode> SP <id> SP <stage> TAB <path>`): its three words and its path.
-fn entries(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
+pub(crate) fn entries(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
     bytes.split(|b| *b == 0).filter_map(|record| {
         let record = std::str::from_utf8(record).ok()?;
         let (meta, path) = record.split_once('\t')?;

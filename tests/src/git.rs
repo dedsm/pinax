@@ -45,4 +45,13 @@ impl Sandbox {
         self.write(rel, text);
         self.git(&["add", "--", rel]).ok();
     }
+
+    /// Writes and stages each of `files` (a path under the store and its text) as another session would: staged
+    /// paths a commit given other paths does not own.
+    #[track_caller]
+    pub fn stage_foreign(&self, files: &[(&str, &str)]) {
+        for (rel, text) in files {
+            self.stage(rel, text);
+        }
+    }
 }

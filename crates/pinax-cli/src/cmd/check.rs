@@ -77,23 +77,27 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Resul
     report(&verdict, note, args.strict, err)
 }
 
-/// The commit gate on the staged tree.
-fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Write) -> io::Result<u8> {
-    let tree: &dyn StagedTree = cx.git;
-    let store = cx.store.to_string_lossy();
-    let store = shlex::try_quote(&store).map_or_else(|_| store.to_string(), |q| q.into_owned());
-    // The index's stamp, read apart from the snapshot: a snapshot that cannot be read still leaves HEAD's and the
-    // working stamp to judge, and its failure is reported once.
-    let staged_stamp = tree.texts(&[STAMP]).ok().and_then(|mut texts| texts.remove(&STAMP));
-    let staged_version = staged_stamp.as_deref().and_then(Stamp::parse);
+/// The three copies of the stamp a commit is judged by: HEAD's, the index's and the working tree's. The index's is
+/// read apart from the snapshot: a snapshot that cannot be read still leaves HEAD's and the working stamp to judge,
+/// and its failure is reported once.
+pub(super) fn stamps(tree: &dyn StagedTree, cx: &Context<'_>) -> Stamps {
+    let staged = tree.texts(&[STAMP]).ok().and_then(|mut texts| texts.remove(&STAMP));
     let working = match store_version(cx.files) {
         StoreVersion::Stamped(v) => Some(v),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
     let head = tree.at_head(&STAMP).ok().flatten().as_deref().and_then(Stamp::parse);
-    let stamps = Stamps { head, staged: staged_version.clone(), working };
+    Stamps { head, staged: staged.as_deref().and_then(Stamp::parse), working }
+}
+
+/// The commit gate on the staged tree.
+fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Write) -> io::Result<u8> {
+    let tree: &dyn StagedTree = cx.git;
+    let store = cx.store.to_string_lossy();
+    let store = shlex::try_quote(&store).map_or_else(|_| store.to_string(), |q| q.into_owned());
+    let stamps = stamps(tree, cx);
     let version: Vec<String> = skew::verdicts(&stamps, &store).iter().map(ToString::to_string).collect();
-    let note = stamp::note(&staged_version.map_or(StoreVersion::Unstamped, StoreVersion::Stamped));
+    let note = stamp::note(&stamps.staged.clone().map_or(StoreVersion::Unstamped, StoreVersion::Stamped));
     let verdict = match Snapshot::read(tree) {
         Ok(snapshot) => {
             let builtin: Vec<&str> = fields::names().collect();

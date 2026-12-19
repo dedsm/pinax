@@ -1109,6 +1109,35 @@ const gapLine = (root, from, tip) => {
   return `- Published files the change touches with the glossary (${table?.glossary || 'none named'}) unchanged: ${gap.map((g) => `\`${g.path}\` (${g.what}, ${g.context})`).join(', ') || 'none'}.${gap.length ? ' Each one whose change alters a published word (a command, flag, exit or refusal code, store file, contract, output, message or the hook protocol) is a finding: the glossary says what changes (AGENTS.md rule 7); a change behind the published words needs none.' : ''}`
 }
 
+// What the general reviewer is asked of CI's and the check's time (AC75): the full check's phases at HEAD against the
+// same phases in the base's last gated build, as the gate recorded them, and the unit costs the config records, each
+// with the platform it was measured on. Added time is a finding like any other.
+const timeLines = (cfg, gate) => {
+  const suite = gate?.suite || null
+  const before = new Map((suite?.before || []).map((p) => [p.name, p.seconds]))
+  const grew = new Set((suite?.grew || []).map((g) => g.name))
+  const threshold = Math.round(((cfg.checkTime || {}).threshold || 1.25) * 100)
+  const delta = (p) => {
+    if (!suite?.against) return `${p.name} ${p.seconds} s`
+    if (!before.has(p.name)) return `${p.name} ${p.seconds} s, new`
+    const d = Math.round((p.seconds - before.get(p.name)) * 10) / 10
+    return `${p.name} ${p.seconds} s, was ${before.get(p.name)} s in ${suite.against} (${d >= 0 ? '+' : ''}${d} s)${grew.has(p.name) ? `, grown past ${threshold}%` : ''}`
+  }
+  const phases = suite?.phases
+    ? `- The full check's phases at HEAD${suite.against ? `, against the base's last gated build, ${suite.against}` : ', with no gated build before to set them against'}: ${suite.phases.map(delta).join('; ')}.`
+    : "- The full check's phases at HEAD: not recorded (no gate measured them)."
+  const costs = cfg.costs || {}
+  return [
+    '## CI and check time',
+    '',
+    "Does this change add CI or check time? Weigh the phases below against the base's last gated build, and what the change adds at the unit costs below: a loop step or a test world in the loop's tests, a black-box test that starts the binary, a new dependency (built again on every cold cache), a CI job or a share of one. Added time is a finding like any other, its severity by what it adds against what it buys, and it is answered before `ready`.",
+    '',
+    phases,
+    `- The unit costs, as the config records them${costs.at ? ` (${costs.from || 'measured'}, ${costs.at})` : ''}:`,
+    ...((costs.units || []).length ? costs.units.map((u) => `  - ${u.what}: ${u.cost} (measured on ${u.platform})`) : ['  - none recorded']),
+  ]
+}
+
 // The words every reviewer's brief ends with: the one answer the script reads from its transcript; the general
 // reviewer's holds its re-rating flat beside its findings (D-007), with no object nested to close (P29).
 const FINDINGS = '"findings": [{"severity": "critical|high|medium|low", "title": "one line", "where": "path:line", "why": "what is wrong and what would show it"}]'
@@ -1265,7 +1294,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
     ...(kind === 'general' ? [unnamedLine(root, from, tip), gapLine(root, from, tip)] : []),
     ...(said.domains || []).map((d) => `- Domain ${d.name}: ${d.paths.join(', ')}; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}.`),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
-    ...(kind === 'general' ? ['', ...rerateLines(cfg, said, mine, gate, risk)] : []),
+    ...(kind === 'general' ? ['', ...timeLines(cfg, gate), '', ...rerateLines(cfg, said, mine, gate, risk)] : []),
     '',
   ]
   lines.push(...diffOf(root, cfg, range, lines), '', ...answerFor(kind))

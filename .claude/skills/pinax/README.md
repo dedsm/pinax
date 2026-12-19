@@ -116,7 +116,13 @@ Everything that is Pinax's own is in `loop/config.json`:
   (`commit`) and the builds it was taken from (`builds`): the median dollars and minutes of the size's landed builds
   on the builder's configured model, as the tally counts them; provisional while a size has fewer than `settle`
   builds, it then settles at the median of its first five. Health names each. The threshold and the retro's rhythm
-  (`retro`).
+  (`retro`). `health.ci`: CI's baseline, recorded with its date as the dollar baselines are (provisional until
+  `settle` warm runs are recorded, then the median run wall of the last `last` landed warm runs), the `threshold` a
+  run's wall must pass it by to be flagged, and the `ceiling` no job may pass.
+- `checkTime`: how far a phase of the full check must grow against the same phase in the base's last gated build for
+  the gate to name it: past `threshold` times its time, and by `least` seconds at least.
+- `costs`: the unit costs of CI and check time the general reviewer is given, a decision taken at a date (`at`), each
+  with the platform it was measured on (ST68's: a loop step, a test world, a black-box test that starts the binary).
 - `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop"),
   and those of them generated from elsewhere (`generated`: the declaration's table, which archcheck regenerates for a
   product story, so such a story is no loop change);
@@ -133,7 +139,29 @@ Everything that is Pinax's own is in `loop/config.json`:
   still running, and `next` names `ci` again. Each run's jobs are shown, queued, running or done; a job cancelled
   before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
   never "CI failed". Once a story's pushed head is in the base and the base has moved past
-  it, `next` says the story landed and points at `scripts/dev epic next`.
+  it, `next` says the story landed and points at `scripts/dev epic next`. The files the compile cache's key reads
+  (`cacheKey`: the lockfile, the workspace members' manifests, the toolchain), which tell a cold run; and the jobs that run the loop's
+  tests (`loopJob`, a pattern of their names).
+
+## CI and check time
+
+CI and check time are measures every change answers to, as its dollars and minutes are: the loop waits for CI before
+a build counts as landed, so CI's wall is in every build's minutes, and the full check runs at every gate.
+
+- The full check writes when each of its phases (formatting, clippy, the build, the tests, the doctests, each
+  conformance check) started and ended to `phases.tsv` beside its JUnit reports (`CHECK_TIMES`, `scripts/dev` and
+  `scripts/conformance`); the gate records each phase's wall per phase in its record (`suite.phases`), sets it against
+  the same phase in the base's last gated build (the latest landed report that keeps them), and names a phase grown
+  past `checkTime`'s threshold, so a slow test or a new dependency shows in the build that added it.
+- The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
+  job's start, end and wall, and whether the compile cache was cold (a file of `ci.cacheKey` changed since the base);
+  the report keeps them (`ci.runs`, `ci.cold`), and a report written before records none and is read so.
+- The tally sets beside each build its run's wall, its longest job, each job's wall and the check's wall per phase;
+  `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a job passes the
+  `ceiling`, or a loop share runs longer than every other job (add a share, within GitHub's macOS runners, or make the
+  tests cheaper). A cold-cache run, about 110 s more once, is named, and left out of the baseline and the flags.
+- The general reviewer's brief asks whether the change adds CI or check time, with the phases' deltas and the unit
+  costs of `costs`; added time is a finding like any other, answered before `ready`.
 
 ## declaration.json
 
@@ -240,7 +268,7 @@ David: the loop reverts nothing and builds no proposal by itself.
 
 `scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI) runs the loop offline
 with `node --test`, every test file at once (P34): one file per step (red, the gate, review, ready and push, ci, the
-report, the tally, its judge and the retro, the brief and its facts), each within the brief's per-file bound, over
+report, the tally, its judge and the retro, the brief and its facts, CI's and the check's time), each within the brief's per-file bound, over
 one harness module, `harness.mjs`, which is no test file; red runs only the files its tests commit changes. Each test
 builds throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop
 committed as `origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's

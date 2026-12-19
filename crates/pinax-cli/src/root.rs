@@ -191,7 +191,10 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
     let git = Tool::find("git", GIT_VAR, env.git_var.as_deref(), BAKED_GIT);
     let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
-    let repo = Repo::new(git, store.path.clone()).with_hook_index(hook_index);
+    let fixed = matches!(clock_kind, ClockKind::Fixed);
+    let repo = Repo::new(git, store.path.clone())
+        .with_hook_index(hook_index)
+        .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()));
     let cx = Context {
         clock,
         store: &store.path,
@@ -203,8 +206,14 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         repo: &repo,
         revisions: &repo,
         git: &repo,
-        fixed_clock: matches!(clock_kind, ClockKind::Fixed),
+        fixed_clock: fixed,
     };
+    // A commit refuses the fixed clock first, before the store's state is looked at (brain's `_state_refusal`).
+    if command.commits() && fixed && !repo.fixed_clock_commits() {
+        let refused = fixed_clock_commit();
+        eprintln!("pinax: {refused}");
+        return ExitCode::from(refused.exit_status());
+    }
     // The table, before the verb reads anything: only a class it can refuse costs a look at the repository.
     let class = command.class();
     if class != CommandClass::Other

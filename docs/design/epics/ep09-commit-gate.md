@@ -61,7 +61,7 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
 
 - **Size**: M
 - **Risk**: high: it is the Commits context: the write set, staging, refusing plaintext for an encrypted path, and the fixed-clock refusal of every commit verb.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST16
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/commit.rs && scripts/dev test tests/tests/commit_messages.rs && scripts/dev check`

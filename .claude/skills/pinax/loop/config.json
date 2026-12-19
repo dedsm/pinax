@@ -114,7 +114,24 @@
     },
     "settle": 5,
     "threshold": 1.25,
-    "last": 20
+    "last": 20,
+    "ci": {
+      "baseline": { "seconds": 160, "provisional": true, "at": "2026-12-19", "builds": ["ST68"], "from": "ST68's measure of a warm run after its change (its cold run took 236 s, a cold cache costing about 110 s more, once)" },
+      "settle": 5,
+      "last": 10,
+      "threshold": 1.25,
+      "ceiling": 180
+    }
+  },
+  "checkTime": { "threshold": 1.25, "least": 5 },
+  "costs": {
+    "at": "2026-12-19",
+    "from": "ST68's measures of the loop's tests and of CI",
+    "units": [
+      { "what": "a loop step (one run of loop.mjs)", "cost": "about 130 ms of CPU", "platform": "Linux" },
+      { "what": "a test world (the loop tests' harness world())", "cost": "about 175 ms of CPU", "platform": "Linux" },
+      { "what": "a black-box test that starts the binary", "cost": "about twice as costly on macOS as on Linux", "platform": "macOS against Linux" }
+    ]
   },
   "retro": {
     "every": 5,
@@ -139,5 +156,12 @@
     }
   },
   "cache": { "builds": 5, "wait": 300, "from": "the first retro's P4: after 5 builds, the builder's cache goes to the 5-minute rate if fewer than 2 waited over 300 s" },
-  "ci": { "runs": 1, "appear": 180, "timeout": 240, "poll": 15 }
+  "ci": {
+    "runs": 1,
+    "appear": 180,
+    "timeout": 240,
+    "poll": 15,
+    "cacheKey": ["Cargo.lock", "Cargo.toml", "crates/*/Cargo.toml", "tests/Cargo.toml", "tools/*/Cargo.toml", "xtask/Cargo.toml", "flake.lock", ".github/tools.env", "rust-toolchain", "rust-toolchain.toml", ".cargo/config.toml"],
+    "loopJob": "^loop tests\\b"
+  }
 }
