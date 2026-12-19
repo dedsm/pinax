@@ -481,18 +481,25 @@ fn stem_unique(listed: &[RelPath], wanted: &str) -> Result<(), Refusal> {
 /// The horizon nesting errors saving the goal `page` at `path` would add to the store: what is already wrong there
 /// does not block a new page (brain's `_horizon_findings`).
 fn horizon_added(path: &RelPath, page: &Page, store: &Store<'_>) -> Result<Vec<Finding>, NewError> {
+    Ok(horizon::added(&on_disk(store)?, path, page))
+}
+
+/// The store's pages with frontmatter, read from the working tree in discovery's order, for a writer's check over
+/// the whole store: a page that cannot be read (still ciphertext, not text) is Unreadable, never passed over, so the
+/// check never vouches for a page it could not see.
+pub(crate) fn on_disk(store: &Store<'_>) -> Result<Vec<(RelPath, Page)>, Unreadable> {
     let mut pages = Vec::new();
     for p in discover::pages(store.listed) {
         let read = match store.files.read_text(&p) {
             Ok(read) => read,
             Err(ReadError::Missing) => continue,
-            Err(error) => return Err(Unreadable { path: p, error }.into()),
+            Err(error) => return Err(Unreadable { path: p, error }),
         };
         if let Some(found) = parse(&read) {
             pages.push((p, found));
         }
     }
-    Ok(horizon::added(&pages, path, page))
+    Ok(pages)
 }
 
 #[cfg(test)]

@@ -12,10 +12,9 @@ use pinax_kernel::relpath::RelPath;
 
 use crate::fields::FIELDS;
 use crate::frontmatter::serialize;
-use crate::new::Store;
+use crate::new::{Store, on_disk};
 use crate::page::{Page, Value, strip};
-use crate::plan::Plan;
-use crate::resolve::store_pages;
+use crate::plan::{Plan, Unreadable};
 use crate::rules;
 use crate::set::{EditError, INVALID, bad, errors, invalid, read, with_page};
 use crate::validate::refers_to;
@@ -85,7 +84,7 @@ pub fn tag(path: &RelPath, changes: &[String], store: &Store<'_>, today: Date) -
         return Err(invalid(INVALID, &errors));
     }
     let removed: Vec<&String> = old.iter().filter(|t| !tags.contains(t)).collect();
-    let broken = inbound_breaks(path, &page, &removed, store);
+    let broken = inbound_breaks(path, &page, &removed, store)?;
     if !broken.is_empty() {
         return Err(invalid(
             "refusing: other pages name this one as a person — repoint or clear their field first:",
@@ -104,13 +103,14 @@ fn inbound_breaks(
     page: &Page,
     removed: &[&String],
     store: &Store<'_>,
-) -> Vec<pinax_kernel::finding::Finding> {
+) -> Result<Vec<pinax_kernel::finding::Finding>, Unreadable> {
     let referred = FIELDS.iter().filter_map(|f| f.refers_to).any(|tag| removed.iter().any(|r| *r == tag.name()));
     if !referred {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let before = refers_to(&store_pages(store.listed, store.files));
-    refers_to(&with_page(store, path, page)).into_iter().filter(|f| !before.contains(f)).collect()
+    let pages = on_disk(store)?;
+    let before = refers_to(&pages);
+    Ok(refers_to(&with_page(pages, path, page)).into_iter().filter(|f| !before.contains(f)).collect())
 }
 
 #[cfg(test)]

@@ -24,11 +24,11 @@ use crate::field_findings::bad_value;
 use crate::fields::{FIELDS, Field, FieldType, field};
 use crate::frontmatter::{parse, serialize};
 use crate::horizon;
-use crate::new::Store;
+use crate::new::{Store, on_disk};
 use crate::page::{Page, PageRef, Value, strip};
 use crate::plan::{Plan, Unreadable};
 use crate::py;
-use crate::resolve::{ref_target, store_pages};
+use crate::resolve::ref_target;
 use crate::schema::{Attention, Kind, Status};
 use crate::validate::{self, REQUIRED, ref_values, refers_to, validate_page};
 
@@ -48,6 +48,12 @@ pub trait StoreLinks {
 pub enum EditError {
     Refused(Refusal),
     Unreadable(Unreadable),
+}
+
+impl From<Unreadable> for EditError {
+    fn from(unreadable: Unreadable) -> EditError {
+        EditError::Unreadable(unreadable)
+    }
 }
 
 impl From<Refusal> for EditError {
@@ -207,10 +213,10 @@ pub fn set(
 
     let mut errors = errors(path, &page, store);
     if ["with", "subject", "parent"].contains(&f.name) {
-        errors.extend(store_findings(path, &page, store, links));
+        errors.extend(store_findings(path, &page, store, links)?);
     }
     if ["horizon", "parent"].contains(&f.name) && is_goal(&page) {
-        errors.extend(horizon::added(&store_pages(store.listed, store.files), path, &page));
+        errors.extend(horizon::added(&on_disk(store)?, path, &page));
     }
     if !errors.is_empty() {
         return Err(invalid(INVALID, &errors));
@@ -224,23 +230,27 @@ pub fn set(
 /// What only the whole store can say about `page`, about to be saved at `path` (brain's `_store_findings`): each
 /// `with` or `subject` reference that names no single file, each that names a page that is not a person, and each
 /// parent loop through it. The page takes the place of its copy on disk.
-fn store_findings(path: &RelPath, page: &Page, store: &Store<'_>, links: &dyn StoreLinks) -> Vec<Finding> {
+fn store_findings(
+    path: &RelPath,
+    page: &Page,
+    store: &Store<'_>,
+    links: &dyn StoreLinks,
+) -> Result<Vec<Finding>, Unreadable> {
     let mut found = Vec::new();
     for name in ["with", "subject"] {
         for reference in ref_values(page.get(name)).into_iter().filter(|r| strip(r) != "me") {
             found.extend(links.unresolved(path, ref_target(reference)));
         }
     }
-    let pages = with_page(store, path, page);
+    let pages = with_page(on_disk(store)?, path, page);
     found.extend(refers_to(&pages).into_iter().filter(|f| f.path.as_ref() == Some(path)));
     found.extend(links.cycles_through(&pages, path));
-    found
+    Ok(found)
 }
 
-/// The store's pages with frontmatter, `page` in the place of its copy at `path`, or after them.
-pub(crate) fn with_page(store: &Store<'_>, path: &RelPath, page: &Page) -> Vec<(RelPath, Page)> {
-    let mut pages: Vec<(RelPath, Page)> =
-        store_pages(store.listed, store.files).into_iter().filter(|(p, _)| p != path).collect();
+/// The store's pages `on_disk`, `page` in the place of its copy at `path`, or after them.
+pub(crate) fn with_page(on_disk: Vec<(RelPath, Page)>, path: &RelPath, page: &Page) -> Vec<(RelPath, Page)> {
+    let mut pages: Vec<(RelPath, Page)> = on_disk.into_iter().filter(|(p, _)| p != path).collect();
     pages.push((path.clone(), page.clone()));
     pages
 }
@@ -275,7 +285,7 @@ pub fn unset(unsetting: &Unsetting, path: &RelPath, store: &Store<'_>, today: Da
     let mut errors = errors(path, &page, store);
     // Unsetting a goal's horizon makes it a quarter goal: the nesting rule holds here as in `set` and `new`.
     if ["horizon", "parent"].contains(&field) && is_goal(&page) {
-        errors.extend(horizon::added(&store_pages(store.listed, store.files), path, &page));
+        errors.extend(horizon::added(&on_disk(store)?, path, &page));
     }
     if !errors.is_empty() {
         return Err(invalid(INVALID, &errors));
@@ -340,6 +350,27 @@ mod tests {
         assert_eq!(code(run("quiet_days", "x")), RefusalCode::BadValue);
         assert_eq!(code(run("horizon", "year")), RefusalCode::InvalidPage);
         assert_eq!(Unsetting::parse("created").map(|_| ()).map_err(|r| r.code()), Err(RefusalCode::FieldNotSettable));
+    }
+
+    #[test]
+    fn a_page_still_ciphertext_stops_a_check_over_the_store() {
+        let goal = "---\ntitle: G\nkind: goal\nstatus: active\ncreated: 2026-12-01\nupdated: 2026-12-01\n---\n";
+        let mut cipher = pinax_kernel::store::CRYPT_HEADER.to_vec();
+        cipher.push(1);
+        let (g, child) = (path("goals/g.md"), path("goals/c.md"));
+        let files = MemoryStore::new().with(g.clone(), goal).with(child.clone(), cipher);
+        let listed = [g.clone(), child.clone()];
+        let extra = BTreeSet::new();
+        let store = Store { files: &files, listed: &listed, extra: &extra };
+        let setting = Setting::parse("g", "horizon", "year").expect("a setting");
+        let unreadable = Unreadable { path: child, error: pinax_kernel::store::ReadError::Locked };
+        assert_eq!(set(&setting, &g, &store, &NoLinks, today()), Err(EditError::Unreadable(unreadable.clone())));
+        let unsetting = Unsetting::parse("horizon").expect("an unsetting");
+        let held = MemoryStore::new()
+            .with(g.clone(), goal.replace("updated: 2026-12-01\n", "updated: 2026-12-01\nhorizon: year\n"))
+            .with(path("goals/c.md"), pinax_kernel::store::CRYPT_HEADER);
+        let store = Store { files: &held, listed: &listed, extra: &extra };
+        assert!(matches!(unset(&unsetting, &g, &store, today()), Err(EditError::Unreadable(_))));
     }
 
     #[test]
