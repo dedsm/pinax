@@ -454,12 +454,12 @@ fn the_staged_reindex_leaves_a_working_copy_with_its_own_edits() {
     let s = store();
     s.pinax(&["reindex", "--staged"]).ok();
     s.git(&["-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "-m", "store: 1 file"]).ok();
-    let edited = format!("{}\nhand edit\n", s.read("index.md"));
+    let edited = format!("{}\na line of my own\n", s.read("index.md"));
     s.write("index.md", &edited);
     s.stage("projects/mine.md", &fm("Mine", "project", "active", &[], "summary: my page\n"));
     s.pinax(&["reindex", "--staged"]).ok();
     assert!(show(&s, ":index.md").contains("[[mine]]"));
-    assert!(!show(&s, ":index.md").contains("hand edit"));
+    assert!(!show(&s, ":index.md").contains("a line of my own"));
     assert_eq!(s.read("index.md"), edited);
 }
 
