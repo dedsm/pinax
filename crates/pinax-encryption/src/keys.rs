@@ -64,9 +64,16 @@ fn key_unavailable(message: String) -> Refusal {
     Refusal::new(RefusalCode::KeyUnavailable, message)
 }
 
-/// The recipient file at `path` decrypted by gpg; why not.
+/// The most a recipient file may hold: a git-crypt key encrypted to one GPG key is a few hundred bytes.
+const RECIPIENT_MAX: usize = 64 * 1024;
+
+/// The recipient file at `path` decrypted by gpg; why not. It is read as a regular file of at most `RECIPIENT_MAX`
+/// bytes: a link to a device or a FIFO, or a file past the bound, never reaches gpg.
 fn decrypt(files: &dyn StoreFiles, keyring: &dyn Keyring, path: &RelPath, batch: bool) -> Result<Vec<u8>, String> {
-    let bytes = files.read_raw(path).map_err(|e| format!("cannot be read ({e})"))?;
+    let bytes = files.read_prefix(path, RECIPIENT_MAX + 1).map_err(|e| format!("cannot be read ({e})"))?;
+    if bytes.len() > RECIPIENT_MAX {
+        return Err(format!("larger than {} KiB: no recipient file", RECIPIENT_MAX / 1024));
+    }
     keyring.decrypt(&bytes, batch)
 }
 
@@ -161,6 +168,21 @@ mod tests {
         }
         let names: Vec<String> = recipients(&repo).into_iter().map(|(_, name)| name).collect();
         assert_eq!(names, ["AAAA.gpg", "BBBB.gpg"]);
+    }
+
+    #[test]
+    fn a_recipient_file_past_the_bound_never_reaches_gpg() {
+        let path = RelPath::new(".git-crypt/keys/default/0/AAAA.gpg").expect("a path");
+        let repo = MemoryRepo::new(Checkout::Repository { has_key: false }).tracking(path.clone());
+        let big = vec![b'x'; RECIPIENT_MAX + 1];
+        let keyring = MemoryKeyring { opens: [(big.clone(), b"\0GITCRYPTKEY".to_vec())].into() };
+        let files = pinax_kernel::store::MemoryStore::new().with(path, big);
+        let refused = recipient_key(&repo, &files, &keyring).expect_err("refused");
+        assert_eq!(
+            refused.to_string(),
+            "gpg could not decrypt the store key with any key here (AAAA.gpg: larger than 64 KiB: no recipient file) \
+             — is your GPG key available?"
+        );
     }
 
     #[test]
