@@ -586,7 +586,7 @@ fn the_index_and_head_are_listed_once_a_run() {
     gate(&s).ok();
     let calls = fs::read_to_string(&log).expect("git ran");
     let store = store_arg(&s);
-    let listing = |verb: &str| calls.lines().filter(|l| *l == format!("--literal-pathspecs -C {store} {verb}")).count();
+    let listing = |verb: &str| calls.lines().filter(|l| *l == format!("--literal-pathspecs --no-replace-objects -C {store} {verb}")).count();
     assert_eq!(listing("ls-files -s -z"), 1, "{calls}");
     assert_eq!(listing("ls-tree -r -z HEAD"), 1, "{calls}");
 }
