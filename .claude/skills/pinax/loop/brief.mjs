@@ -764,10 +764,11 @@ const specState = (root, cfg, epic) => {
   const missing = ['spec', ...calledBy(cfg, spec.paths)].filter((k) => !done.has(k))
   if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
   const from = base(root, cfg)
-  const again = calledAgain(root, cfg, from, spec.commits, records)
-  if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
+  // Once the round of fixes is answered, a reviewer the paths call reads it again: one re-read per round.
+  const again = calledAgain(root, cfg, from, spec.commits, records)
+  if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
   // A critical or high finding fixed, in any record: a spec reviewer reads the change again, an architecture review
   // made since standing in for nothing.
   const severeFixed = all.some((f) => SEVERE.has(f.severity) && f.answer?.fixed)
@@ -836,11 +837,12 @@ export const state = (root, cfg, epic) => {
   ]
   const missing = due.filter((k) => !kinds(after).has(k))
   if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
-  // A reviewer the paths call, read again on a fix after its review that touches them.
-  const again = calledAgain(root, cfg, from, mine, after)
-  if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
+  // Once the round of fixes is answered, a reviewer the paths call reads it again when a fix after its review touches
+  // them: one re-read per round.
+  const again = calledAgain(root, cfg, from, mine, after)
+  if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
   const fixes = fixesFrom(records, after, level)
   if (fixes && sinceReview(root, from, mine, fixes.record).length) {
     return go('review-fix', level === 'high' ? 'at high risk a reviewer reads the fixes' : 'a critical or high finding was fixed: a reviewer reads the fix')
