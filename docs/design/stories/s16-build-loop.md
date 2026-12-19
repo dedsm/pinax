@@ -202,9 +202,8 @@ each size against Pinax's own builds.
   (AC15), not only from the live worktree's events, so a run in another worktree of the same session is neither charged
   to this one nor charged from the session's start (proposal P32).
 - **AC50** `check`: (E66) A report written before AC48's span is read by the tally from its transcripts while they
-  remain, by the same span the report computes, and never rewritten: E64's report counts E64's builder and reviewers,
-  and the spec runs' count their own work and their reviewers. A report whose transcripts are gone is counted as it
-  was written, and the tally names it (proposal P32).
+  remain, by the same span the report computes, and never rewritten. A report whose transcripts are gone is counted
+  as it was written, and the tally names it (proposal P32).
 - **AC51** `check`: (E66) The judge's findings signals (findings per build, critical and high among them) count the
   general reviewer's findings alone. Each report records its findings by reviewer kind and severity, an earlier one
   read from its review records while they remain, and the tally shows each other kind's findings per build beside
@@ -221,19 +220,23 @@ each size against Pinax's own builds.
 - **AC54** `check`: (E66) Red runs only the loop's test files a tests commit changes; `scripts/check.d/loop` runs every
   test file of the folder at once, in parallel, each file's throwaway clones apart from every other's; and the gate
   names a change to the harness module since red as the harness (AC18, proposal P34).
-- **AC55** `check`: (E66) The gate counts the full check's pass for a done command `scripts/dev test <paths>` when the
-  check passed at the same commit and the check's own JUnit reports of that run name every test file those paths hold,
-  and records the command as reused with those files. A done command any of whose files the check's reports do not
+- **AC55** `check`: (E66) `scripts/dev check` writes JUnit reports of the tests it runs (cargo's and the loop's), as
+  `scripts/dev test --junit` does, where the gate reads them. The gate counts the full check's pass for a done command
+  `scripts/dev test <paths>` when the check passed at the same commit and its own JUnit reports of that run name every
+  test file those paths hold, and records the command as reused with those files. A done command any of whose files the check's reports do not
   name runs as before. What the check ran is read from its own run, never from a second list (AGENTS.md rule 4,
   proposal P35).
-- **AC56** `check`: (E66) Health's baseline for each size is the median dollars and minutes of the landed builds of
-  that size on the builder's configured model (as the tally counts them, AC4 and AC32), as AC48 to AC50 correct them,
-  taken once by this epic and recorded in the loop's config with the date, the loop commit whose tally computed it and
-  the builds it was taken from, in place of Proofhouse's values. A size with fewer than five such builds records the
-  median of those it has (Proofhouse's value while it has none), marked provisional, and settles at the median of its
-  first five once it has them. Health names each baseline's date, commit and builds. The judge, which sets builds
-  against builds and never against a baseline, moves no verdict for it, and the verdicts past retros recorded stay as
-  they were.
+- **AC56** `check`: (E66) Health reads each size's baseline from the loop's config as recorded there, with the date,
+  the loop commit whose tally computed it and the builds it was taken from, and names them; a provisional baseline (a
+  size with fewer than five landed builds) settles at the median of its first five once it has them. The judge, which
+  sets builds against builds and never against a baseline, moves no verdict for a baseline.
+- **AC57** `person`: (E66) David checks, after the build, that the tally counts E64's report as E64's builder and
+  reviewers ran (about $11.47 and 62.7 minutes) and the spec runs' as their own work and their reviewers
+  (spec-1d3c9a3bf691 no longer from its session's start), as AC48 to AC50 correct them (proposal P32).
+- **AC58** `person`: (E66) David checks the baselines the epic records: for each size, the median dollars and minutes
+  of its landed builds on the builder's configured model (as the tally counts them, AC4 and AC32) as AC48 to AC50
+  correct them, in place of Proofhouse's values; a size with fewer than five such builds the median of those it has
+  (Proofhouse's value while it has none), marked provisional; and the verdicts past retros recorded left as they were.
 
 ## Reference
 
@@ -758,8 +761,9 @@ open. Built by name (`/pinax:feat S16 E66`). Each behaviour is proven through th
   only its own worktree's events, so spec-1d3c9a3bf691 was charged $365.04 and 9,424 minutes from its session's start,
   against its six siblings' $1.76 to $5.98. Now an agent counts from its first request, a feat build from its first
   brief in the session, less any run nested in it, and a change to the specs from its own first event; the session's
-  other runs come from the shared reports; a later report of a run never narrows an earlier one. The span rule came
-  with E57 (P10), so the commits that fix it carry `Fixes-epic: E57` beside `Epic: E66`.
+  other runs come from the shared reports; a later report of a run never narrows an earlier one. The three faults
+  came with the loop's port (3a389c7), before any epic (E57 changed only where a spec run's first edit is found), so
+  their fix names no earlier epic and carries no `Fixes-epic:`.
 - The reports already written are corrected by the tally, not rewritten: it reads a report written before the new
   span from its transcripts while they remain, by the same span the report computes, as E63 reads an earlier report's
   models (AC32). A `report` rerun on a landed run was the other way: it would rewrite a landed record, would need the
@@ -784,10 +788,11 @@ open. Built by name (`/pinax:feat S16 E66`). Each behaviour is proven through th
   grows back. It is a refactor the epic needs, declared with what must not change: every test keeps its name and
   its assertions, and none is lost. The tests that move pass as they did; red proves the new ones.
 - The done check's tests run once (P35). The gate reuses the full check only for a done command equal to it, so every
-  S16 gate runs the loop's suite twice, about six minutes a loop M build. Now a `scripts/dev test` done command whose
-  every test file the check's own JUnit reports name, at the same commit and passing, is counted from that run. The
-  evidence stays the check's own run (AGENTS.md rule 4): no list of what the check runs is kept beside it, and a done
-  command the reports do not cover runs as before.
+  S16 gate runs the loop's suite twice, about six minutes a loop M build. Now `scripts/dev check` writes JUnit reports
+  of the tests it runs, as `scripts/dev test --junit` already does (today it writes none, and the gate looks for
+  failures in reports nothing writes), and a `scripts/dev test` done command whose every test file those reports name,
+  at the same commit and passing, is counted from that run. The evidence stays the check's own run (AGENTS.md rule 4):
+  no list of what the check runs is kept beside it, and a done command the reports do not cover runs as before.
 - The baselines reset (David). Health's baseline for each size becomes the median dollars and minutes of its landed
   builds on the builder's configured model, as the tally already counts them (stopped runs, changes to the specs and
   builds off the model left out), taken once P32's corrections apply, so E64 and the others count as they ran. Each is
@@ -802,12 +807,14 @@ risks (index.md, "Slicing"): P32, P33 and the reset change what the numbers coun
 and the baselines from the corrected reports), and P34 and P35 change how the same suite runs, P35's reuse reading the
 reports of the files P34 splits.
 
-- **Size**: M: four proposals of one retro and the baseline reset, in the report, the tally, the gate, the loop's
-  config and its tests; a loop epic split only by what it risks, and it changes no declaration, so nothing goes apart.
-- **Risk**: medium: it changes the loop's own scripts and its check (`.claude/**` and `scripts/check.d/loop`, medium
-  triggers), the judge's and the done check's guarantees among them, and no product code; nothing raises it: the judge
-  and health change what they count, never a rule a build is held to, and the done check counts a command only on the
-  check's own evidence that its tests ran and passed at the same commit, so no test goes unrun.
+- **Size**: M: four proposals of one retro and the baseline reset, in the report, the tally, the gate, the full
+  check's JUnit reports (`scripts/dev`), the loop's config and its tests; a loop epic split only by what it risks, and
+  it changes no declaration, so nothing goes apart.
+- **Risk**: medium: it changes the loop's own scripts, its check and the dev commands (`.claude/**`,
+  `scripts/check.d/loop` and `scripts/dev`, medium triggers), the judge's and the done check's guarantees among them,
+  and no product code; nothing raises it: the judge and health change what they count, never a rule a build is held
+  to, `scripts/dev check` only adds the reports of the tests it already runs, and the done check counts a command only
+  on the check's own evidence that its tests ran and passed at the same commit, so no test goes unrun.
 - **Status**: open
 - **Depends on**: E65
 - **Open decisions**: none
@@ -815,7 +822,10 @@ reports of the files P34 splits.
 - **Contexts**: Build and verification
 - **Read**: `.claude/skills/pinax/loop/report.mjs` — the span: where a run starts, agents dated by their first line,
   the session's other runs from this worktree's events; `.claude/skills/pinax/loop/tally.mjs` — the judge's windows and
-  quality signals, health and `baselineOf`, the earlier reports read from their transcripts;
-  `.claude/skills/pinax/loop/gate.mjs` — the done check's reuse of the full check and its JUnit reports;
+  quality signals, health's baselines, the earlier reports read from their transcripts;
+  `.claude/skills/pinax/loop/gate.mjs` — the done check's reuse of the full check, and where it looks for the check's
+  JUnit reports, which nothing writes today; `scripts/dev` — what `check` runs, and how `test` writes its JUnit
+  reports;
   `.claude/skills/pinax/loop/config.json` — health's baselines, the judge's `least`, the bounds and `testsChanged`;
-  `.claude/skills/pinax/test/loop.test.mjs` — the tests to split; `scripts/check.d/loop` — how the full check runs them
+  `.claude/skills/pinax/test/loop.test.mjs` — the loop's tests and the helpers they share; `scripts/check.d/loop` —
+  how the full check runs them
