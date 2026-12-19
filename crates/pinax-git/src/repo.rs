@@ -28,6 +28,9 @@ pub struct Repo {
     pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
 }
 
+/// The store's git config key that opts it in to commits under the fixed clock (the test seam's).
+pub const FIXED_CLOCK_COMMITS: &str = "pinax.fixedClockCommits";
+
 impl Repo {
     /// The repository at `store`, which git (found as `tool` says) is run on.
     pub fn new(tool: Tool, store: PathBuf) -> Repo {
@@ -37,7 +40,7 @@ impl Repo {
     /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`, in its
     /// own config, never a global one): what only a test store does.
     pub fn fixed_clock_commits(&self) -> bool {
-        let out = self.git.run(["config", "--local", "--type=bool", "--get", "pinax.fixedClockCommits"]);
+        let out = self.git.run(["config", "--local", "--type=bool", "--get", FIXED_CLOCK_COMMITS]);
         out.ok().is_some_and(|value| value.trim_ascii() == b"true")
     }
 

@@ -18,7 +18,7 @@ use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::Tool;
 use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, store_key};
-use pinax_git::repo::Repo;
+use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo};
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -109,7 +109,7 @@ pub(crate) fn fixed_clock_commit() -> Refusal {
         RefusalCode::FixedClockCommit,
         format!(
             "test clock set: refusing to commit ({NOW_VAR} set; unset it — only a test store opts in, with `git config \
-             pinax.fixedClockCommits true`)"
+             {FIXED_CLOCK_COMMITS} true`)"
         ),
     )
 }
