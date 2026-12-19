@@ -174,6 +174,7 @@ fn paths_on_stdin_and_as_arguments_are_refused() {
 fn the_whole_store_and_a_path_outside_it_are_refused() {
     let s = store();
     let resolved = fs::canonicalize(s.store()).expect("the store resolves");
+    let outside = s.root().join("x.md").display().to_string();
     let before = state(&s);
     let cases = [
         (s.store(), ".", ". is the whole store — name the files to commit".to_owned()),
@@ -181,6 +182,7 @@ fn the_whole_store_and_a_path_outside_it_are_refused() {
         (s.store(), "../x.md", format!("../x.md is outside {}", resolved.display())),
         (s.root().to_path_buf(), "./x.md", format!("./x.md is outside {}", resolved.display())),
         (s.store(), "projects/../../x.md", format!("projects/../../x.md is outside {}", resolved.display())),
+        (s.store(), &outside, format!("{outside} is outside {}", resolved.display())),
     ];
     for (cwd, raw, why) in cases {
         let run = s.pinax_in(&cwd, &["commit", raw]).code(1);
@@ -203,6 +205,9 @@ fn a_path_inside_the_store_is_its_whatever_form_names_it() {
     s.write("log.md", "# Log\n\n- 2026-01-02 — y\n- 2026-01-01 — x\n");
     s.pinax_in(&s.store().join("projects"), &["commit", "../log.md"]).ok();
     assert!(show(&s, "HEAD:log.md").contains("2026-01-02"));
+    s.write("log.md", "# Log\n\n- 2026-01-03 — z\n");
+    s.pinax_in(&s.store(), &["commit", "./log.md"]).ok();
+    assert!(show(&s, "HEAD:log.md").contains("2026-01-03"));
 }
 
 // ------------------------------------------------------------------ refusals
@@ -300,6 +305,15 @@ fn a_store_newer_than_the_binary_is_refused() {
 }
 
 #[test]
+fn a_newer_stamp_in_the_index_alone_is_refused() {
+    let s = store();
+    s.stage(STAMP.0, "99\n");
+    s.write(STAMP.0, "23\n");
+    s.write("projects/p2.md", &project("P2"));
+    refused(&s, &["projects/p2.md"], &format!("pinax: {NEWER}"));
+}
+
+#[test]
 fn a_committed_newer_stamp_cannot_be_hidden() {
     let s = store();
     s.stage(STAMP.0, "99\n");
@@ -317,11 +331,26 @@ fn plaintext_is_never_staged_for_an_encrypted_path() {
     fs::write(&fake, "#!/bin/sh\nexec cat\n").expect("written");
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("executable");
     s.git(&["config", "filter.git-crypt.clean", &format!("\"{}\" clean", fake.display())]).ok();
-    refused(
-        &s,
-        &["--log", "mine"],
-        "pinax: log.md: the clean filter did not encrypt it — refusing to stage plaintext (pinax encrypt --status)",
-    );
+    let why =
+        "pinax: log.md: the clean filter did not encrypt it — refusing to stage plaintext (pinax encrypt --status)";
+    refused(&s, &["--log", "mine"], why);
+    // With paths beside it, nothing is staged either: the log is checked before any path is.
+    s.write("projects/mine.md", &project("Mine"));
+    refused(&s, &["--log", "mine", "projects/mine.md"], why);
+}
+
+#[test]
+fn whether_anything_is_staged_is_asked_of_the_blobs() {
+    let s = store();
+    // A textconv that shows every file as the same text: a change it hides is still a change.
+    let fake = s.root().join("fake-git-crypt");
+    fs::write(&fake, "#!/bin/sh\necho same\n").expect("written");
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("executable");
+    s.git(&["config", "diff.git-crypt.textconv", &format!("\"{}\" diff", fake.display())]).ok();
+    s.write(PAGE, &format!("{}\nchanged\n", project("P")));
+    let n = count(&s);
+    commit(&s, &[PAGE]).ok();
+    assert_eq!(count(&s), n + 1);
 }
 
 // ------------------------------------------------------------------ the log entry
@@ -387,6 +416,21 @@ fn a_mechanical_message_carries_the_trailer() {
     s.write("log.md", "# Log\n\n- 2026-01-03 — z\n");
     commit(&s, &["-m", "pinax sync: stamp v23\n\nPinax-Mechanical: true", "log.md"]).ok();
     assert_eq!(message(&s), "pinax sync: stamp v23\n\nPinax-Mechanical: true", "a trailer given is not doubled");
+    for (n, given) in [
+        "pinax sync: stamp v23",
+        "pinax sync: mechanical refresh (v22 → v23)",
+        "brain sync: mechanical refresh (v? → v22)",
+    ]
+    .iter()
+    .enumerate()
+    {
+        s.write("log.md", &format!("# Log\n\n- 2026-01-1{n} — w\n"));
+        commit(&s, &["-m", given, "log.md"]).ok();
+        assert_eq!(message(&s), format!("{given}\n\nPinax-Mechanical: true"));
+    }
+    s.write("log.md", "# Log\n\n- 2026-01-04 — v\n");
+    commit(&s, &["-m", "brain sync: stamp v22\n\nBrain-Mechanical: true", "log.md"]).ok();
+    assert_eq!(message(&s), "brain sync: stamp v22\n\nBrain-Mechanical: true", "brain's trailer counts");
 }
 
 // ------------------------------------------------------------------ reindex --staged
@@ -437,4 +481,30 @@ fn the_staged_reindex_stages_ciphertext() {
     let id = s.git(&["rev-parse", ":index.md"]).ok().stdout;
     let raw = s.git(&["cat-file", "blob", id.trim()]).ok().stdout;
     assert!(raw.as_bytes().starts_with(pinax_spec::CRYPT_HEADER), "index.md is staged encrypted");
+}
+
+/// mocs/people.md with a "Where they appear" column and one person's row.
+const PEOPLE: &str = "---\ntitle: People\nkind: moc\nstatus: active\nowner: me\ncreated: 2026-12-01\nupdated: \
+                      2026-12-01\nsummary: who\ntags: [people]\n---\n\n# People\n\n| Person | Where they appear |\n\
+                      |---|---|\n| [[pat]] | — |\n";
+
+#[test]
+fn the_staged_reindex_refreshes_the_directories_from_the_index() {
+    let s = store();
+    s.write("resources/pat.md", &fm("Pat", "resource", "active", &["person"], "summary: a person\n"));
+    s.write("mocs/people.md", PEOPLE);
+    s.commit_all("store: 2 files");
+    s.stage("projects/mine.md", &format!("{}\nwith [[pat]]\n", project("Mine")));
+    s.write("projects/theirs.md", &format!("{}\nwith [[pat]]\n", project("Theirs")));
+    s.pinax(&["reindex", "--staged"]).ok();
+    let people = show(&s, ":mocs/people.md");
+    assert!(people.contains("| [[pat]] | [[mine]] |"), "{people}");
+    assert!(!people.contains("theirs"), "{people}");
+    assert_eq!(s.read("mocs/people.md"), people);
+    // A staged directory is the commit's own, as index.md is.
+    let n = count(&s);
+    s.write("projects/other.md", &project("Other"));
+    s.git(&["reset", "-q", "--", "projects/mine.md"]).ok();
+    commit(&s, &["projects/other.md"]).ok();
+    assert_eq!(count(&s), n + 1);
 }
