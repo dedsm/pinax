@@ -16,6 +16,8 @@ clap = { version = "4", features = ["derive"] }
 globset = "0.4"
 # The tests crate's goldens (D-003): the published output that must match brain's, byte for byte, as snapshots.
 insta = "1"
+# pinax-lifecycle (D-003): the manual and the store's scaffold, embedded in the binary as a directory tree.
+include_dir = "0.7"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 # The tests crate (D-003): every contract document a test reads validated against the schema derived from its type.
 jsonschema = { version = "0.66", default-features = false }

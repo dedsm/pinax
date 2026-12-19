@@ -12,6 +12,7 @@ use clap::{ArgGroup, CommandFactory, FromArgMatches, Parser, Subcommand};
 use pinax_attention::token::Class;
 use pinax_capture::rotate::{KEEP_ENTRIES, MAX_LINES};
 use pinax_encryption::refusal::CommandClass;
+use pinax_kernel::manual_table::{ManualTable, Table};
 use pinax_pages::new::Request;
 use pinax_pages::schema::{Attention, Horizon, Kind, Status};
 use pinax_pages::shapes::{DigestOf, Event, Org, Person, ShapeCreator};
@@ -93,6 +94,9 @@ pub enum Command {
     Hooks(HooksArgs),
     /// What a git hook's shim runs (pre-commit, commit-msg, pre-push, post-commit), on the repository git runs it in.
     Hook(HookArgs),
+    /// Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG
+    /// key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed.
+    Init(InitArgs),
 }
 
 impl Command {
@@ -123,6 +127,8 @@ impl Command {
             Command::Today | Command::Encrypt(_) | Command::Check(_) => CommandClass::Other,
             // The hooks work on the repository, whatever its state; each hook judges the state as its check does.
             Command::Hooks(_) | Command::Hook(_) => CommandClass::Other,
+            // init makes the store: there is no state yet for the table to refuse.
+            Command::Init(_) => CommandClass::Other,
             // day reads whatever the state, and says what it could not read (ST27: the locked and empty documents).
             Command::Day(_) => CommandClass::Other,
             // health reads whatever the state, as day does: a locked store is its `locked` token.
@@ -370,6 +376,37 @@ pub struct HooksArgs {
     /// Say whether git runs the hooks, naming every problem; repair nothing.
     #[arg(long)]
     pub check: bool,
+}
+
+/// `init`'s arguments: where, and the GPG key the store's key is encrypted to.
+#[derive(Debug, clap::Args)]
+pub struct InitArgs {
+    /// Where to make the store (absent: the store this run names); nothing may be there but an empty directory.
+    pub dir: Option<PathBuf>,
+    /// The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it,
+    /// git's user.signingkey.
+    #[arg(long, value_name = "K", conflicts_with = "no_gpg")]
+    pub gpg_key: Option<String>,
+    /// No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key).
+    #[arg(long)]
+    pub no_gpg: bool,
+}
+
+/// The manual's table of the verbs (`verbs`): each, with the first clause of what its help says it does.
+pub struct VerbsTable;
+
+impl ManualTable for VerbsTable {
+    fn name(&self) -> &'static str {
+        "verbs"
+    }
+
+    fn table(&self) -> Table {
+        Cli::command().get_subcommands().fold(Table::new(&["Verb", "What it does"]), |table, verb| {
+            let about = verb.get_about().map(ToString::to_string).unwrap_or_default();
+            let clause = about.split([':', ';']).next().unwrap_or_default().trim().trim_end_matches('.');
+            table.row(vec![format!("`pinax {}`", verb.get_name()), clause.to_owned()])
+        })
+    }
 }
 
 /// `hook`'s arguments: the hook's name, and what git passes it.

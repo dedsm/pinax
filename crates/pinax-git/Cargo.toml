@@ -13,6 +13,7 @@ pinax-encryption = { path = "../pinax-encryption" }
 pinax-exec = { path = "../pinax-exec" }
 pinax-gate = { path = "../pinax-gate" }
 pinax-kernel = { path = "../pinax-kernel" }
+pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-pages = { path = "../pinax-pages" }
 tempfile.workspace = true
 walkdir.workspace = true

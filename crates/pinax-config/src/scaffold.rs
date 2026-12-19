@@ -6,6 +6,9 @@
 use crate::registry::{self, ConfigKey, Items, Rule, Scope};
 use crate::validate::STORE_NAME;
 
+/// The file the scaffold is the text of: a new store's pinax.toml.
+pub use crate::validate::STORE_FILE;
+
 /// The scaffold's text.
 pub fn text() -> String {
     let mut out = vec![

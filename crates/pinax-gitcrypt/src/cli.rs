@@ -48,6 +48,20 @@ impl<'a> GitCryptCli<'a> {
         GitCryptCli { tool, git, store, path, cwd, local_vars }
     }
 
+    /// `git-crypt <args>` in the store, run to its end; what it said on stderr (else why it did not run) when it
+    /// failed.
+    fn verb(&self, args: &[&str]) -> Result<(), String> {
+        let program = self.program()?;
+        let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+        match self.run(&program, &args, &[]) {
+            RunOutcome::Ok(_) => Ok(()),
+            RunOutcome::Unavailable(failure) if !failure.stderr.trim().is_empty() => {
+                Err(failure.stderr.trim().to_owned())
+            }
+            other => Err(other.detail().unwrap_or("git-crypt failed").to_owned()),
+        }
+    }
+
     /// `git-crypt <args>` in the store, `input` on its stdin.
     fn run(&self, program: &Path, args: &[OsString], input: &[u8]) -> RunOutcome {
         let dirs = [Some(program.to_path_buf()), self.git.locate(self.path.as_deref(), &self.cwd)]
@@ -102,14 +116,15 @@ impl GitCrypt for GitCryptCli<'_> {
     }
 
     fn lock_checkout(&self) -> Result<(), String> {
-        let program = self.program()?;
-        match self.run(&program, &[OsString::from("lock")], &[]) {
-            RunOutcome::Ok(_) => Ok(()),
-            RunOutcome::Unavailable(failure) if !failure.stderr.trim().is_empty() => {
-                Err(failure.stderr.trim().to_owned())
-            }
-            other => Err(other.detail().unwrap_or("git-crypt failed").to_owned()),
-        }
+        self.verb(&["lock"])
+    }
+
+    fn init(&self) -> Result<(), String> {
+        self.verb(&["init"])
+    }
+
+    fn add_gpg_user(&self, key: &str) -> Result<(), String> {
+        self.verb(&["add-gpg-user", "--no-commit", key])
     }
 
     fn stage_key(&self, dir: &Path, data: &[u8]) -> Result<Box<dyn StagedKey>, String> {

@@ -89,7 +89,8 @@
           "part": "files",
           "what": "store and machine files and their format",
           "paths": [
-            "crates/pinax-kernel/src/store.rs"
+            "crates/pinax-kernel/src/store.rs",
+            "crates/pinax-kernel/src/manual_table.rs"
           ]
         },
         {
@@ -535,7 +536,8 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-lifecycle/src/version.rs",
-            "crates/pinax-lifecycle/src/skew.rs"
+            "crates/pinax-lifecycle/src/skew.rs",
+            "crates/pinax-lifecycle/src/init.rs"
           ]
         },
         {

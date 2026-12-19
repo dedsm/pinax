@@ -191,6 +191,7 @@ mod tests {
         let cx = Context {
             clock: &clock,
             store: Path::new("/s"),
+            bare_store: None,
             cwd: Path::new("/"),
             files: store,
             writer: store,

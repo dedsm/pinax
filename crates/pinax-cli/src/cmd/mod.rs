@@ -14,6 +14,7 @@ mod encrypt;
 mod health;
 mod hook;
 mod hooks;
+mod init;
 mod json;
 mod links;
 mod log;
@@ -64,6 +65,9 @@ pub struct Context<'a> {
     pub clock: &'a dyn Clock,
     /// The run's store's path: absolute, as the root settled it.
     pub store: &'a Path,
+    /// The store a bare `pinax` reaches (PINAX_DIR, else the default store), which init's first commit need not name;
+    /// none without a home to find the default in.
+    pub bare_store: Option<&'a Path>,
     /// The working directory, against which a path an argument names is read.
     pub cwd: &'a Path,
     /// The files of the run's store.
@@ -224,6 +228,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Day(args) => day::run(args, cx, out),
         Command::Health(args) => health::run(args, cx, out),
         Command::Hooks(args) => hooks::run(args, cx, out, err),
+        Command::Init(args) => init::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),
     }
 }

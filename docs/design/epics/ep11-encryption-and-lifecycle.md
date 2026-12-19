@@ -86,7 +86,7 @@ Also: docs: crates/pinax-lifecycle/templates/**
 
 - **Size**: M
 - **Risk**: high: init sets up a new store's encryption (git-crypt init, the gpg user, the filters) and its hooks, so a wrong setup leaves a store that commits plaintext.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST23, ST21
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/init.rs && scripts/dev test tests/tests/manual.rs && scripts/dev check`

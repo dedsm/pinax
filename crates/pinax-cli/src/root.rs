@@ -203,9 +203,13 @@ struct Store {
 /// Runs the parsed command line and returns the process's exit status.
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
-    // A hook works on the repository git runs it in, whatever --store or PINAX_DIR say (brain's `cmd_hook`).
+    // A hook works on the repository git runs it in, whatever --store or PINAX_DIR say (brain's `cmd_hook`); init
+    // makes its store at the directory it names, when it names one.
     let hook_store = match &cli.command {
         Command::Hook(_) => toplevel(&git_tool(&env), &env.cwd),
+        Command::Init(args) => {
+            args.dir.as_deref().map(|dir| absolute(&expand_user(dir, env.home.as_deref()), &env.cwd))
+        }
         _ => None,
     };
     match prepare(&cli, &name, &env, hook_store, &mut io::stderr()) {
@@ -267,6 +271,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let git = git_tool(env);
     let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
     let fixed = matches!(clock_kind, ClockKind::Fixed);
+    let bare = choose_store(None, env).ok();
 
     let repo = Repo::new(git, store.path.clone())
         .with_hook_index(hook_index)
@@ -288,6 +293,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let cx = Context {
         clock,
         store: &store.path,
+        bare_store: bare.as_ref().map(|s| s.path.as_path()),
         cwd: &env.cwd,
         files: &files,
         writer: &files,
@@ -309,8 +315,9 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         hook_push: env.hook_push.as_deref(),
     };
     // Every command first waits for an unlock another command is finishing, unless git runs it (brain's
-    // `_await_unlock_in_progress`).
+    // `_await_unlock_in_progress`), or it makes the store, where none can be under way.
     if !env.under_git
+        && !matches!(command, Command::Init(_))
         && let Err(refused) = cx.unlock().await_in_progress(&mut io::stderr())
     {
         eprintln!("pinax: {refused}");

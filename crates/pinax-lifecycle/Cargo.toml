@@ -1,13 +1,18 @@
 [package]
 name = "pinax-lifecycle"
-description = "Pinax's store lifecycle: the store format version and the store's stamp"
+description = "Pinax's store lifecycle: the store format version, the store's stamp, the manual and init"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
+include_dir.workspace = true
+pinax-config = { path = "../pinax-config" }
+pinax-encryption = { path = "../pinax-encryption" }
 pinax-kernel = { path = "../pinax-kernel" }
+pinax-pages = { path = "../pinax-pages" }
+shlex.workspace = true
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

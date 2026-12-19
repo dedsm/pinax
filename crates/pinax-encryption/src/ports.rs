@@ -122,7 +122,7 @@ impl std::fmt::Display for FileMode {
     }
 }
 
-/// git-crypt, as an unlock runs it, and the unlock lock a checkout's commands take turns on.
+/// git-crypt, as init and an unlock run it, and the unlock lock a checkout's commands take turns on.
 pub trait GitCrypt {
     /// git-crypt's absolute path, what the filter must name; why it cannot be found, with the remedy.
     fn program(&self) -> Result<PathBuf, String>;
@@ -140,6 +140,14 @@ pub trait GitCrypt {
 
     /// Whether a file is at `path`.
     fn has_key(&self, path: &Path) -> bool;
+
+    /// Makes the store's key (`git-crypt init`, in the store), kept in its git directory; what git-crypt said, when it
+    /// refused.
+    fn init(&self) -> Result<(), String>;
+
+    /// Encrypts the store's key to the GnuPG key `key`, as given (`git-crypt add-gpg-user --no-commit`, in the store:
+    /// a recipient file under `.git-crypt/`, staged, nothing committed); what git-crypt said, when it refused.
+    fn add_gpg_user(&self, key: &str) -> Result<(), String>;
 
     /// `data` written to a new file of its owner's alone in `dir` (made when missing), which a key is tried from
     /// before it is installed; removed when the staged key is dropped uninstalled.
@@ -362,6 +370,14 @@ mod memory {
         }
 
         fn lock_checkout(&self) -> Result<(), String> {
+            Err("no git-crypt".to_owned())
+        }
+
+        fn init(&self) -> Result<(), String> {
+            Err("no git-crypt".to_owned())
+        }
+
+        fn add_gpg_user(&self, _key: &str) -> Result<(), String> {
             Err("no git-crypt".to_owned())
         }
 

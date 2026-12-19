@@ -1,7 +1,7 @@
 //! The registry: every configuration key, declared once (brain.py's `CONFIG_KEYS`, `LOCAL_ONLY_KEYS` and
 //! `ALL_CONFIG_KEYS`, renamed). Its rule validates a value, its default is the value in force when no file sets it,
 //! and its scope says which file may set it. Validation, and later `config`, its JSON and the scaffold, all come from
-//! this one table.
+//! this one table, and so does the manual's table of the keys (`KeysTable`).
 //!
 //! Brain's `ui.order`, `ui.show` and `ui.hide` are retired keys (`retired`): a file may still hold them, with a
 //! warning, and they set nothing. Pinax adds the context switches (`contexts.*`, from `switches`) and two machine keys
@@ -10,6 +10,7 @@
 use std::fmt;
 use std::sync::LazyLock;
 
+use pinax_kernel::manual_table::{ManualTable, Table};
 use regex::Regex;
 
 use crate::switches::{ContextSwitch, Switch};
@@ -174,6 +175,27 @@ fn below(prefix: &str, names: impl Iterator<Item = &'static str>) -> Vec<&'stati
     names.sort_unstable();
     names.dedup();
     names
+}
+
+/// The manual's table of the keys (`config`): each key in the registry's order, its default, and what it sets, with
+/// the file that may set it when that is not pinax.toml alone.
+pub struct KeysTable;
+
+impl ManualTable for KeysTable {
+    fn name(&self) -> &'static str {
+        "config"
+    }
+
+    fn table(&self) -> Table {
+        keys().iter().fold(Table::new(&["Key", "Default", "What it sets"]), |table, key| {
+            let file = match key.scope {
+                Scope::Store => "",
+                Scope::Machine => " (also local.toml)",
+                Scope::LocalOnly => " (local.toml only)",
+            };
+            table.row(vec![format!("`{}`", key.key), format!("`{}`", key.default.toml()), format!("{}{file}", key.doc)])
+        })
+    }
 }
 
 /// The kinds of page that hold work: what a work-kind key may name, and the pages whose milestones a check reads.
