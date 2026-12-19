@@ -7,7 +7,7 @@
 //! window have no case in brain and are pinned here from its code.
 
 use pinax_spec::workload::{page, project};
-use pinax_spec::{Sandbox, task};
+use pinax_spec::{Sandbox, fm, task};
 use serde_json::{Value, json};
 
 /// The instant every run here is made at: brain's workload day.
@@ -366,4 +366,59 @@ fn the_weekly_cut() {
     assert_eq!(d["log_entries"], 1);
     // nothing in the window
     assert!(text(&s, &["--since", "0"]).contains("Started (0)    (none)\n"));
+}
+
+#[test]
+fn a_configuration_that_cannot_be_read_stops_the_review() {
+    let s = store();
+    s.write_bytes("pinax.toml", b"[due]\nwindow_days = \xff\n");
+    let run = s.pinax(&["review"]).code(1);
+    assert_eq!(run.said(), ["pinax: pinax.toml: cannot be read: not UTF-8 text"]);
+    assert_eq!(run.stdout, "");
+}
+
+#[test]
+fn unreadable_pages_and_drifted_digests() {
+    let s = store();
+    s.write_bytes("projects/bad.md", b"---\ntitle: \xff\n---\n");
+    s.write("raw/2026-11-01-source.md", "what it said\n");
+    let pin = format!("verified: 2026-12-01\nsource: \"[[raw/2026-11-01-source]]\"\nsha256: {}\n", "a".repeat(64));
+    s.write("resources/digest.md", &fm("Digest", "resource", "active", &["digest"], &pin));
+    let d = doc(&s, &[]);
+    assert_eq!(d["unreadable"], json!(["projects/bad.md"]));
+    assert_eq!(values(&d["digest_drift"], "ref"), [&json!("digest")]);
+    let out = text(&s, &[]);
+    assert!(out.contains("\nUnreadable (1)\n  projects/bad.md\n"), "{out}");
+    assert!(out.contains("\nDigest source changed (1) — raw/ is immutable; see pinax check\n  digest\n"), "{out}");
+}
+
+#[test]
+fn a_now_page_behind_the_log() {
+    let s = store();
+    s.write("mocs/now.md", "---\nupdated: 2026-11-01\n---\n\nwhy this order\n");
+    s.write("log.md", "# Log\n\n- 2026-12-08 x\n");
+    let out = text(&s, &[]);
+    assert!(
+        out.contains(
+            "\nnow.md — 1 lines of content, 37d behind the newest log entry\n   ⚠ the work moved on without it — re-read \
+             it, rewrite the judgment that changed, and delete what has been settled\n"
+        ),
+        "{out}"
+    );
+}
+
+#[test]
+fn the_long_lists_are_cut() {
+    let s = store();
+    for n in 0..10 {
+        s.write(
+            &format!("projects/u{n:02}.md"),
+            &format!("---\ntitle: U{n}\nkind: project\nstatus: active\nowner: me\ncreated: 2026-12-08\nupdated: 2026-12-08\nstarted: 2026-12-08\n---\n\n# U\n"),
+        );
+    }
+    s.tasks(&json!((1..=12).map(|i| task(&format!("u{i}"), i, &["x"], "")).collect::<Vec<_>>()));
+    let out = text(&s, &[]);
+    assert!(out.contains("\nNever verified (10)\n  u00, u01, u02, u03, u04, u05, u06, u07, … 2 more\n"), "{out}");
+    assert!(out.contains("\ndstask (12 open)\n    1  +x               a task\n"), "{out}");
+    assert!(out.contains("\n   10  +x               a task\n  … 2 more\n"), "{out}");
 }
