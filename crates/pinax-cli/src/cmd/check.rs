@@ -9,7 +9,8 @@
 //! Under `--staged`, the commit gate: G1 first, then the fixed clock's refusal unless the store opts in to fixed-clock
 //! commits (brain.py 3125–3126), then the staged tree read once through the git adapter, its configuration loaded from
 //! the index, and the store version's verdicts on the commit (the Store lifecycle context's, judged from HEAD's, the
-//! index's and the working stamp) wrapped as findings for the Gate. The version note is the index's stamp's.
+//! index's and the working stamp) handed to the Gate. The version note is the index's stamp's. With no path named,
+//! the store's pass ends with the inbox findings on the captures the commit adds (brain.py 3301–3303).
 
 use std::io::{self, Write};
 
@@ -113,7 +114,11 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
                 synced: VersionReport::read(cx.files).current(),
                 store: &store,
             };
-            staged::check(&staged, args.paths.is_empty())
+            let mut verdict = staged::check(&staged, args.paths.is_empty());
+            if args.paths.is_empty() {
+                verdict.extend(inbox::staged(snapshot.new_files(), snapshot.listed(), &snapshot));
+            }
+            verdict
         }
         Err(error) => staged::unreadable(state, &error, &version),
     };

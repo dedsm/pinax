@@ -15,6 +15,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_gate::ports::{Change, StagedTree, StagedTreeError};
@@ -31,6 +32,10 @@ type Decrypted<'p> = Result<Vec<(&'p str, Vec<u8>)>, StagedTreeError>;
 
 /// How many pages one staged diff reads.
 const CHUNK: usize = 200;
+
+/// How long one staged diff may run before it fails closed (brain's 120 s): a textconv waiting on a key never hangs
+/// the commit.
+const DIFF_LIMIT: Duration = Duration::from_secs(120);
 
 /// How many blobs are decrypted, or staged diffs read, at once (brain's `_DECRYPT_WORKERS`): each is a git process
 /// and its git-crypt runs.
@@ -293,7 +298,7 @@ impl Repo {
             "--",
         ];
         args.extend(chunk.iter().map(|p| p.as_str()));
-        let diff = match self.staged_command(snap.index_file.as_deref(), args).run() {
+        let diff = match self.staged_command(snap.index_file.as_deref(), args).timeout(DIFF_LIMIT).run() {
             RunOutcome::Ok(out) => String::from_utf8_lossy(&out.stdout).into_owned(),
             out => {
                 let why = failure("diff --cached --textconv", &out);
@@ -333,9 +338,12 @@ impl StagedTree for Repo {
         let snap = self.snapshot()?;
         let filter = match change {
             Change::Written => "--diff-filter=ACM",
+            Change::Added => "--diff-filter=A",
             Change::Modified => "--diff-filter=M",
         };
-        let mut args = vec!["diff", "--cached", "--name-only", "-z", "--no-renames", filter];
+        // Renames found whatever the person's diff.renames says, so a moved file is listed as no change of these
+        // (brain's porcelain diff, with git's default).
+        let mut args = vec!["diff", "--cached", "--name-only", "-z", "--find-renames", filter];
         let dir = under.map(|d| format!("{d}/"));
         if let Some(dir) = &dir {
             args.extend(["--", dir.as_str()]);

@@ -2,7 +2,7 @@
 //! inbox is well formed. It is when it is named `<YYYY-MM-DD>-<HHMM>-e-<8 hex>.md` after its own `captured` stamp and
 //! its content's hash, has frontmatter holding only a capture's keys, each one non-empty value, a `captured` stamp
 //! that is a real date and a time, and some text after it. A capture that is not is a warning in the working tree (a
-//! malformed file is the person's to fix or delete); an `about` that names no single page is a warning wherever it is
+//! malformed file is the person's to fix or delete) and an error in a capture the commit adds (`staged`); an `about` that names no single page is a warning wherever it is
 //! judged, since the page may have moved since the capture was made. A file that cannot be read as text is passed
 //! over.
 
@@ -30,6 +30,15 @@ pub fn worktree(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Finding> {
     let texts: Vec<(&RelPath, String)> =
         captures(files).into_iter().filter_map(|path| Some((path, store.read_text(path).ok()?))).collect();
     judge(&texts, &|| store_pages(files, store), Severity::Warning)
+}
+
+/// The inbox findings of a commit (brain's `_inbox_findings` with `staged`): each capture among `added` (the files the
+/// commit adds) read from `store` (the staged tree, whose files are `files`); a malformed one is an error, since nothing
+/// can fix a committed capture but deleting it.
+pub fn staged(added: &[RelPath], files: &[RelPath], store: &dyn StoreFiles) -> Vec<Finding> {
+    let texts: Vec<(&RelPath, String)> =
+        captures(added).into_iter().filter_map(|path| Some((path, store.read_text(path).ok()?))).collect();
+    judge(&texts, &|| store_pages(files, store), Severity::Error)
 }
 
 /// The findings on each capture of `texts`, by path: what makes it malformed weighs `malformed`; an `about` naming no

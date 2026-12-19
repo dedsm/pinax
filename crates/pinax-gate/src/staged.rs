@@ -79,6 +79,7 @@ pub struct Snapshot {
     written: Vec<RelPath>,
     added: BTreeMap<RelPath, Added>,
     raw_modified: Vec<RelPath>,
+    new_files: Vec<RelPath>,
 }
 
 impl Snapshot {
@@ -97,12 +98,18 @@ impl Snapshot {
             written.iter().filter(|p| judged(p).is_some() && texts.contains_key(*p)).cloned().collect();
         let added = tree.added_lines(&judged_pages)?;
         let raw_modified = tree.changed(Change::Modified, Some(RAW_DIR))?;
-        Ok(Snapshot { listed, texts, written, added, raw_modified })
+        let new_files = tree.changed(Change::Added, None)?;
+        Ok(Snapshot { listed, texts, written, added, raw_modified, new_files })
     }
 
     /// The paths the index holds.
     pub fn listed(&self) -> &[RelPath] {
         &self.listed
+    }
+
+    /// The paths the commit adds; the text of each page among them (`.md`) is the snapshot's.
+    pub fn new_files(&self) -> &[RelPath] {
+        &self.new_files
     }
 }
 
@@ -213,7 +220,8 @@ mod tests {
 
         fn changed(&self, change: Change, _under: Option<&str>) -> Result<Vec<RelPath>, StagedTreeError> {
             Ok(match change {
-                Change::Written => self.written.clone(),
+                // No HEAD here: what the commit writes, it adds.
+                Change::Written | Change::Added => self.written.clone(),
                 Change::Modified => self.raw.clone(),
             })
         }
