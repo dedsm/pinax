@@ -1856,3 +1856,159 @@ test("the stories index says how an epic declares its risk and its size's reason
   assert.match(why, /## Decision/)
   assert.match(why, /## Rejected/)
 })
+
+// E62: what the builder reads first, and the diff in each reviewer's brief (proposal P16).
+
+// A file of `n` numbered lines of 40 bytes each, so 1,000 of them pass the 32 KB a file is given whole.
+const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
+// The planted story with its epic's Ports line and its Files replaced, and the story reader's answer to match.
+const portingStory = (files, ports = 'Ports (brain.py lines): 2–4, 7 (one line).') =>
+  STORY.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
+    /- \*\*Files\*\*:\n[\s\S]*$/,
+    `- **Files**:\n${files.map((f) => `    - \`${f}\``).join('\n')}\n`,
+  )
+const porting = (name, files, { brain = 'brain/brain.py', ports } = {}) => {
+  const w = world(name, { story: portingStory(files, ports), config: (c) => { c.facts = { ...(c.facts || {}), reference: path.join(BASE, name, brain) } } })
+  const said = storyJson()
+  said.epic.files = files
+  w.answers({ 'story.json': said })
+  return w
+}
+const builderFacts = (w, brief) => {
+  const data = JSON.parse(brief.out)
+  assert.ok(data.facts, `the brief names its facts file: ${brief.out}`)
+  assert.match(brief.err, new RegExp(`^facts: ${data.facts.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b.*read it before any other file`, 'm'))
+  return fs.readFileSync(path.resolve(w.work, data.facts), 'utf8')
+}
+
+test("the brief writes the builder's facts to one file: the epic's section, its Files' text and the brain.py lines its Ports cite, numbered", () => {
+  const w = porting('facts-whole', ['crates/pinax-kernel/src/lib.rs', 'crates/pinax-new/src/lib.rs', 'crates/pinax-kernel/src', 'assets/logo.png'])
+  fs.mkdirSync(path.join(BASE, 'facts-whole', 'brain'), { recursive: true })
+  fs.writeFileSync(path.join(BASE, 'facts-whole', 'brain', 'brain.py'), Array.from({ length: 10 }, (_, i) => `brain line ${i + 1}`).join('\n') + '\n')
+  w.write('assets/logo.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x01, 0x02]))
+  w.sh(['git', 'add', 'assets/logo.png'])
+  w.sh(['git', 'commit', '-q', '-m', 'chore: a logo'])
+  w.sh(['git', 'push', '-q', 'origin', 'main'])
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = builderFacts(w, brief)
+  assert.match(facts, /^ +3\t### E01: A thing$/m, "the epic's section, with the story's line numbers")
+  assert.match(facts, /^ +\d+\tPorts \(brain\.py lines\): 2–4, 7/m)
+  assert.match(facts, /^ +\d+\t- \*\*Done when\*\*:/m, 'the section whole')
+  assert.match(facts, /crates\/pinax-kernel\/src\/lib\.rs[^\n]*\n[\s\S]*?^ +1\tpub fn kernel\(\) \{\}$/m, "a listed file's text, numbered")
+  assert.match(facts, /crates\/pinax-new\/src\/lib\.rs[^\n]*not there yet/, 'a path not there yet is named')
+  assert.match(facts, /crates\/pinax-kernel\/src`?[^\n/]*a directory/, 'a directory is named')
+  assert.match(facts, /assets\/logo\.png[^\n]*a binary file/, 'a binary file is named')
+  assert.doesNotMatch(facts, /PNG/, 'never printed')
+  for (const n of [2, 3, 4, 7]) assert.match(facts, new RegExp(`^ +${n}\\tbrain line ${n}$`, 'm'), `brain.py line ${n}, numbered`)
+  for (const n of [1, 5, 6, 8]) assert.doesNotMatch(facts, new RegExp(`\\tbrain line ${n}$`, 'm'), `brain.py line ${n} is not cited`)
+  assert.ok(facts.indexOf('### E01: A thing') < facts.indexOf('pub fn kernel'), 'the section first')
+})
+
+test('the facts file gives a file up to 32 KB whole, cuts a larger one at a line, and past 96 KB names the rest', () => {
+  const files = ['crates/pinax-kernel/src/a.rs', 'crates/pinax-kernel/src/b.rs', 'crates/pinax-kernel/src/c.rs', 'crates/pinax-kernel/src/d.rs', 'crates/pinax-kernel/src/e.rs']
+  const w = porting('facts-bounds', files)
+  // 800 lines (32,000 bytes) whole; 1,000 lines (40,000 bytes) cut; then past 96 KB in all.
+  const texts = { [files[0]]: bulk(800, 'a'), [files[1]]: bulk(1000, 'b'), [files[2]]: bulk(1000, 'c'), [files[3]]: bulk(1000, 'd'), [files[4]]: bulk(10, 'e') }
+  for (const [f, t] of Object.entries(texts)) w.write(f, t)
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = builderFacts(w, brief)
+  assert.match(facts, /^ +800\ta 00800 /m, 'a file of 32,000 bytes is given whole')
+  assert.match(facts, /^ +819\tb 00819 /m, 'a larger one to its first 32 KB')
+  assert.doesNotMatch(facts, /^ +820\tb 00820 /m, 'and no further')
+  assert.match(facts, /crates\/pinax-kernel\/src\/b\.rs[^\n]*1000 lines[^\n]*stopped at line 819|crates\/pinax-kernel\/src\/b\.rs[^\n]*stopped at line 819[^\n]*1000 lines/, 'its line count and the line it stopped at')
+  assert.match(facts, /^ +\d+\tc 0\d{4} /m, 'the third file still given, up to the bound')
+  assert.doesNotMatch(facts, /\td 00100 /, 'the whole bounded at 96 KB')
+  assert.match(facts, /crates\/pinax-kernel\/src\/e\.rs[^\n]*400 bytes[^\n]*10 lines/, 'past 96 KB a file is named with its size and line count')
+  assert.doesNotMatch(facts, /\te 00001 /, 'and never printed')
+  const printed = facts.split('\n').filter((l) => /^ +\d+\t/.test(l)).map((l) => l.replace(/^ +\d+\t/, ''))
+  const bytes = printed.reduce((n, l) => n + Buffer.byteLength(l) + 1, 0)
+  assert.ok(bytes <= 98304 + 2048, `the files given stay within 96 KB in all, the section aside: ${bytes}`)
+})
+
+test('a brain.py not where the config says is named, and the brief goes on', () => {
+  const w = porting('facts-no-brain', ['crates/pinax-kernel/src/lib.rs'], { brain: 'nowhere/brain.py' })
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = builderFacts(w, brief)
+  assert.match(facts, /brain\.py[^\n]*not (?:found )?at [^\n]*nowhere\/brain\.py/, 'brain.py named as missing, with where it was looked for')
+  assert.match(facts, /^ +1\tpub fn kernel\(\) \{\}$/m, 'the rest still given')
+  assert.equal(JSON.parse(brief.out).next.step, 'tests')
+})
+
+test("the feat skill has the builder read the brief's facts file before any other", () => {
+  const skill = fs.readFileSync(path.join(CHECKOUT, '.claude/skills/pinax/skills/feat/SKILL.md'), 'utf8')
+  const step = skill.split(/\n(?=\d+\. \*\*)/).find((s) => s.startsWith('1. **Brief**'))
+  assert.ok(step, 'the feat skill has its Brief step')
+  assert.match(step, /facts file/)
+  assert.match(step, /before any other/)
+})
+
+// The reviewer's brief of a kind, its text.
+const briefText = (dir, kind) => fs.readFileSync(briefOf(dir, kind), 'utf8')
+
+test("each reviewer's brief inlines the diff of the range it reviews: the whole change, the tests commit, the fixes", () => {
+  // At high risk, a reviewer of the tests commit reads its diff alone.
+  const w = world('diff-ranges', { story: STORY.replace(LOW, '**Risk**: high: it changes the gate') })
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  assert.equal(nextOf(w).step, 'review-tests')
+  assert.equal(w.loop('review', 'brief', 'tests').status, 0)
+  let said = briefText(w.records, 'tests')
+  assert.match(said, /^diff --git a\/tests\/tests\/a\.rs b\/tests\/tests\/a\.rs$/m, "the tests commit's diff")
+  assert.match(said, /^\+fn works\(\) \{ assert_eq!\(1, 2\) \}$/m)
+  reviewBy(w, w.records, 'tests', 't1')
+
+  // The general reviewer reads the whole change.
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace(LOW, '**Risk**: high: it changes the gate').replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  assert.equal(w.loop('gate').status, 0)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  said = briefText(w.records, 'general')
+  assert.match(said, /^diff --git a\/crates\/pinax-new\/src\/lib\.rs b\/crates\/pinax-new\/src\/lib\.rs$/m, "the code's diff")
+  assert.match(said, /^\+pub fn new\(\) \{\}$/m)
+  assert.match(said, /^diff --git a\/tests\/tests\/a\.rs b\/tests\/tests\/a\.rs$/m, "and the tests'")
+  w.reviewer('g1', briefOf(w.records, 'general'), [{ severity: 'high', title: 'a fault', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
+  assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
+  if (nextOf(w).step === 'review') reviewBy(w, w.records, 'security', 's1')
+
+  // The reviewer of the fixes reads the fixes since the last review alone.
+  const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the fault')
+  assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
+  assert.equal(w.loop('gate').status, 0)
+  assert.equal(nextOf(w).step, 'review-fix')
+  assert.equal(w.loop('review', 'brief', 'fix').status, 0)
+  said = briefText(w.records, 'fix')
+  assert.match(said, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")
+  assert.doesNotMatch(said, /^diff --git a\/tests\/tests\/a\.rs/m, 'nothing before the last review')
+})
+
+test("a spec reviewer's brief inlines the change's diff", () => {
+  const w = world('diff-spec')
+  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  assert.equal(w.loop('review', 'brief', 'spec').status, 0)
+  const said = briefText(specDir(w), 'spec')
+  assert.match(said, /^diff --git a\/docs\/design\/stories\/s01-a\.md b\/docs\/design\/stories\/s01-a\.md$/m)
+  assert.match(said, /^\+A clearer line\.$/m)
+})
+
+test("a reviewer's diff is bounded as the facts are: a file's cut at 32 KB and past 96 KB left out, each named with the git diff that shows the rest", () => {
+  const w = world('diff-bounds')
+  const big = { 'crates/pinax-new/src/a.rs': bulk(1000, 'a'), 'crates/pinax-new/src/b.rs': bulk(1000, 'b'), 'crates/pinax-new/src/c.rs': bulk(1000, 'c'), 'crates/pinax-new/src/d.rs': bulk(1000, 'd') }
+  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', ...big })
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const said = briefText(w.records, 'general')
+  const range = '[0-9a-f]{40}\\.\\.[0-9a-f]{40}'
+  assert.match(said, /^\+a 00001 /m, 'the first file given')
+  assert.doesNotMatch(said, /^\+a 01000 /m, 'to its first 32 KB')
+  assert.match(said, new RegExp(`crates/pinax-new/src/a\\.rs[^\\n]*cut[^\\n]*\`git diff ${range} -- crates/pinax-new/src/a\\.rs\``), 'the cut file named with the git diff that shows the rest')
+  assert.doesNotMatch(said, /^\+d 00001 /m, 'a file past 96 KB is left out')
+  assert.match(said, new RegExp(`crates/pinax-new/src/d\\.rs[^\\n]*left out[^\\n]*\`git diff ${range} -- crates/pinax-new/src/d\\.rs\``), 'and named with the git diff that shows it')
+  assert.match(said, new RegExp(`tests/tests/a\\.rs[^\\n]*\`git diff ${range} -- tests/tests/a\\.rs\``), 'every file after it too')
+})
