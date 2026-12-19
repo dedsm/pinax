@@ -286,6 +286,7 @@ fn the_fixed_clock_refuses_a_commit_unless_the_store_opts_in() {
     let run = refused(&s, &["projects/mine.md"], FIXED_CLOCK);
     assert_eq!(run.said(), [FIXED_CLOCK]);
     s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    s.warm("off");
     s.install_hooks();
     commit(&s, &["projects/mine.md"]).ok();
     assert!(tracked(&s, "projects/mine.md"));
