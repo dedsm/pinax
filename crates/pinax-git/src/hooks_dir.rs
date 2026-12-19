@@ -14,9 +14,6 @@ use pinax_exec::run::RunOutcome;
 
 use crate::repo::Repo;
 
-/// A shim's mode: executable by everyone, written by its owner.
-const MODE: u32 = 0o755;
-
 /// The git config key that names the directory git runs hooks from.
 const HOOKS_PATH: &str = "core.hooksPath";
 
@@ -45,10 +42,7 @@ impl HooksDir for Repo {
             return HookFile::Missing;
         }
         let executable = meta.permissions().mode() & 0o111 != 0;
-        match fs::read_to_string(&path) {
-            Ok(text) => HookFile::Present { executable, text },
-            Err(_) => HookFile::Unreadable,
-        }
+        HookFile::Present { executable, text: fs::read_to_string(&path).ok() }
     }
 
     fn exists(&self, path: &str) -> bool {
@@ -63,7 +57,7 @@ impl HooksDir for Repo {
         Ok(resolved(&self.git.store().join(path)))
     }
 
-    fn write(&self, name: &str, text: &str) -> Result<(), String> {
+    fn write(&self, name: &str, text: &str, mode: u32) -> Result<(), String> {
         let dir = self.location();
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join(name);
@@ -72,7 +66,7 @@ impl HooksDir for Repo {
         if !same {
             fs::write(&path, text).map_err(|e| e.to_string())?;
         }
-        fs::set_permissions(&path, fs::Permissions::from_mode(MODE)).map_err(|e| e.to_string())
+        fs::set_permissions(&path, fs::Permissions::from_mode(mode)).map_err(|e| e.to_string())
     }
 
     fn pin(&self) -> Result<(), String> {
@@ -118,19 +112,21 @@ mod tests {
         assert_eq!(repo.git_runs_from(), Ok(hooks.clone()));
         fs::remove_dir_all(&hooks).ok();
         assert_eq!(repo.read("pre-commit"), HookFile::Missing);
-        repo.write("pre-commit", "#!/bin/sh\n").expect("written");
+        repo.write("pre-commit", "#!/bin/sh\n", 0o755).expect("written");
         let mode = fs::metadata(hooks.join("pre-commit")).expect("a file").permissions().mode() & 0o777;
-        assert_eq!(mode, MODE);
-        assert_eq!(repo.read("pre-commit"), HookFile::Present { executable: true, text: "#!/bin/sh\n".into() });
+        assert_eq!(mode, 0o755);
+        assert_eq!(repo.read("pre-commit"), HookFile::Present { executable: true, text: Some("#!/bin/sh\n".into()) });
         fs::set_permissions(hooks.join("pre-commit"), fs::Permissions::from_mode(0o644)).expect("its mode");
         assert!(matches!(repo.read("pre-commit"), HookFile::Present { executable: false, .. }));
-        repo.write("pre-commit", "#!/bin/sh\n").expect("written again");
+        repo.write("pre-commit", "#!/bin/sh\n", 0o755).expect("written again");
         assert!(matches!(repo.read("pre-commit"), HookFile::Present { executable: true, .. }), "made executable");
         git(dir.path(), &["config", "--local", "core.hooksPath", "/nonexistent-hooks"]);
         assert_eq!(repo.git_runs_from(), Ok(PathBuf::from("/nonexistent-hooks")));
         repo.pin().expect("pinned");
-        assert_eq!(repo.git_runs_from(), Ok(hooks));
+        assert_eq!(repo.git_runs_from(), Ok(hooks.clone()));
         assert!(repo.exists("/") && !repo.exists("/nonexistent-hooks/x"));
+        fs::write(hooks.join("commit-msg"), b"\xff\xfe").expect("not UTF-8");
+        assert_eq!(repo.read("commit-msg"), HookFile::Present { executable: false, text: None });
     }
 
     #[test]

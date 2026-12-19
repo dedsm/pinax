@@ -88,10 +88,8 @@ pub trait Index {
 pub enum HookFile {
     /// No regular file there.
     Missing,
-    /// A file that cannot be read as UTF-8 text.
-    Unreadable,
-    /// A file: whether it is executable, and its text.
-    Present { executable: bool, text: String },
+    /// A file: whether it is executable, and its text, none when it cannot be read as UTF-8 text.
+    Present { executable: bool, text: Option<String> },
 }
 
 /// The store's hooks directory: its shims, and where git runs hooks from.
@@ -110,9 +108,9 @@ pub trait HooksDir {
     /// cannot say, when it cannot.
     fn git_runs_from(&self) -> Result<PathBuf, String>;
 
-    /// Writes `text` as the hook `name`, making the directory, when the file does not already hold it, and makes it
-    /// executable (0755) either way.
-    fn write(&self, name: &str, text: &str) -> Result<(), String>;
+    /// Writes `text` as the hook `name`, making the directory, when the file does not already hold it, and gives it
+    /// `mode` either way.
+    fn write(&self, name: &str, text: &str, mode: u32) -> Result<(), String>;
 
     /// Pins the store's own `core.hooksPath` (`config --local`) to `location`; git's reason when it cannot.
     fn pin(&self) -> Result<(), String>;

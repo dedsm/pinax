@@ -312,15 +312,14 @@ pub struct ReindexArgs {
     pub staged: bool,
 }
 
-/// `hooks`' flags: one mode at most; none is --check.
+/// `hooks`' flags: neither is --check; --install checks after it installs, beside --check or not (as brain's).
 #[derive(Debug, clap::Args)]
-#[command(group = ArgGroup::new("mode").multiple(false))]
 pub struct HooksArgs {
     /// Write each hook's shim and pin this store's core.hooksPath to the hooks directory, then check them.
-    #[arg(long, group = "mode")]
+    #[arg(long)]
     pub install: bool,
     /// Say whether git runs the hooks, naming every problem; repair nothing.
-    #[arg(long, group = "mode")]
+    #[arg(long)]
     pub check: bool,
 }
 

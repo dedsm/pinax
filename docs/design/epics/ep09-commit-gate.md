@@ -103,7 +103,7 @@ Ports (brain.py lines): 12417–12731.
 
 Brain tests to cover: test_fast_hooks, test_slow_hooks.
 
-- **Size**: M
+- **Size**: M: one hook protocol, whose post-commit hook is the push and its rebase; split, the hooks would ship a post-commit that pushes nothing, and the push a hook that never runs it.
 - **Risk**: high: it installs the hooks that make the gate run on every commit and push, and pushes and rebases a person's store by itself.
 - **Status**: done
 - **Depends on**: ST18, ST20

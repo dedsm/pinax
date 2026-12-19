@@ -17,6 +17,9 @@ use crate::ports::{HookFile, HooksDir};
 /// The shims' version, in their marker.
 pub const VERSION: u32 = 1;
 
+/// A shim's mode: executable by everyone, written by its owner.
+pub const MODE: u32 = 0o755;
+
 /// The hooks Pinax installs, each a shim running `pinax hook <name>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hook {
@@ -93,15 +96,15 @@ pub fn problems(dir: &dyn HooksDir) -> Vec<String> {
                 problems.push(format!("{hook}: missing"));
                 continue;
             }
-            HookFile::Unreadable => {
-                problems.push(format!("{hook}: unreadable"));
-                continue;
-            }
             HookFile::Present { executable, text } => (executable, text),
         };
         if !executable {
             problems.push(format!("{hook}: not executable"));
         }
+        let Some(text) = text else {
+            problems.push(format!("{hook}: unreadable"));
+            continue;
+        };
         if !text.lines().take(3).any(|l| l == hook.marker()) {
             problems.push(format!("{hook}: no `{}` marker", hook.marker()));
             continue;
@@ -134,7 +137,7 @@ pub fn problems(dir: &dyn HooksDir) -> Vec<String> {
 /// `core.hooksPath` to the hooks directory.
 pub fn install(dir: &dyn HooksDir, program: &str) -> Result<(), Refusal> {
     for hook in Hook::ALL {
-        dir.write(hook.name(), &hook.shim(program)).map_err(|why| {
+        dir.write(hook.name(), &hook.shim(program), MODE).map_err(|why| {
             Refusal::new(
                 RefusalCode::BadValue,
                 format!("cannot write the {hook} hook in {}: {why}", dir.location().display()),
@@ -169,11 +172,11 @@ mod tests {
 
     use super::*;
 
-    /// A hooks directory in memory: its files (text, executable), the words that exist, and where git runs hooks
-    /// from.
+    /// A hooks directory in memory: its files (text, none when unreadable; executable), the words that exist, and
+    /// where git runs hooks from.
     #[derive(Default)]
     struct Dir {
-        files: RefCell<BTreeMap<String, (String, bool)>>,
+        files: RefCell<BTreeMap<String, (Option<String>, bool)>>,
         existing: Vec<String>,
         runs_from: Option<PathBuf>,
         pinned: RefCell<bool>,
@@ -195,8 +198,8 @@ mod tests {
         fn git_runs_from(&self) -> Result<PathBuf, String> {
             self.runs_from.clone().ok_or_else(String::new)
         }
-        fn write(&self, name: &str, text: &str) -> Result<(), String> {
-            self.files.borrow_mut().insert(name.to_owned(), (text.to_owned(), true));
+        fn write(&self, name: &str, text: &str, mode: u32) -> Result<(), String> {
+            self.files.borrow_mut().insert(name.to_owned(), (Some(text.to_owned()), mode & 0o111 != 0));
             Ok(())
         }
         fn pin(&self) -> Result<(), String> {
@@ -234,6 +237,18 @@ mod tests {
         install(&dir, "/bin/pinax").expect("installed");
         assert!(*dir.pinned.borrow());
         assert_eq!(problems(&dir), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_hook_that_is_neither_executable_nor_readable_says_both() {
+        let dir = Dir {
+            existing: vec!["/bin/pinax".into()],
+            runs_from: Some(PathBuf::from("/s/.git/hooks")),
+            ..Dir::default()
+        };
+        install(&dir, "/bin/pinax").expect("installed");
+        dir.files.borrow_mut().insert("pre-push".into(), (None, false));
+        assert_eq!(problems(&dir), ["pre-push: not executable", "pre-push: unreadable"]);
     }
 
     #[test]

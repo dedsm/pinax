@@ -290,6 +290,21 @@ mod tests {
     }
 
     #[test]
+    fn a_detached_program_runs_on_its_own_and_a_missing_one_says_so() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let fifo = dir.path().join("fifo");
+        let fifo_arg = fifo.to_str().expect("UTF-8");
+        assert!(Command::new("mkfifo").args([fifo_arg]).run().ok().is_some(), "a FIFO");
+        // Its stdin is empty and its stdout no pipe of ours: it reads nothing and writes only where it is told.
+        let script = "exec >\"$1\"; read -r line; printf '%s|%s' \"$0\" \"$line\"";
+        sh(script).args(["warm", fifo_arg]).detach().expect("started");
+        // Reading the FIFO waits for the program to write it and close it: no sleep.
+        assert_eq!(std::fs::read_to_string(&fifo).expect("its output"), "warm|");
+        let missing = Command::new("/nonexistent/pinax").detach();
+        assert_eq!(missing, Err("/nonexistent/pinax: not found".to_owned()));
+    }
+
+    #[test]
     fn a_program_that_exits_0_is_ok_with_its_output() {
         assert_eq!(
             sh("echo hi; echo note >&2").run(),

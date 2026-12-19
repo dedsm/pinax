@@ -872,6 +872,7 @@ dependencies = [
 name = "pinax-exec"
 version = "0.1.0"
 dependencies = [
+ "tempfile",
  "wait-timeout",
 ]
 
