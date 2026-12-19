@@ -12,8 +12,6 @@
 //! The skeletons are store text: brain's, with its command named `pinax` (the glossary's rename table). Each section
 //! says whether it is rewritten in place or appended to, so "current state" sections do not pile up.
 
-use std::collections::BTreeSet;
-
 use pinax_kernel::date::Date;
 use pinax_kernel::finding::Finding;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -293,13 +291,8 @@ pub struct Request {
     pub tags: Option<String>,
 }
 
-/// The store a page is created in: its files, those git sees (or a walk finds), and the fields it declares.
-#[derive(Clone, Copy)]
-pub struct Store<'a> {
-    pub files: &'a dyn StoreFiles,
-    pub listed: &'a [RelPath],
-    pub extra: &'a BTreeSet<String>,
-}
+/// The store a page is created in (the store every writer plans in).
+pub use crate::plan::Store;
 
 /// Why `new` writes nothing: a refusal with its code, or a file it had to read and could not.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -504,6 +497,8 @@ pub(crate) fn on_disk(store: &Store<'_>) -> Result<Vec<(RelPath, Page)>, Unreada
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use pinax_kernel::store::MemoryStore;
 
     use super::*;

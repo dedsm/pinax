@@ -3,17 +3,16 @@
 //! for oneself that was filed there by mistake (a prep, a call script) is the one file that leaves it, adopted as an
 //! event page in resources/: its frontmatter stamped, or kept and tagged when it has some.
 
-use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::StoreFiles;
 use regex::Regex;
 
 use crate::frontmatter::parse;
 use crate::page::{Page, PageRef, Value, stem};
+use crate::plan::Store;
 use crate::schema::{Bucket, Kind, ShapeTag, Status};
 use crate::shapes::INBOX_DIR;
 use crate::slug::{date_prefix, title_case};
@@ -52,16 +51,8 @@ pub fn may_leave(path: &RelPath, event: bool) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The store an adopted note is checked in: its files, those git sees (the note at its new path among them), and the
-/// fields it declares.
-#[derive(Clone, Copy)]
-pub struct Store<'a> {
-    pub files: &'a dyn StoreFiles,
-    pub listed: &'a [RelPath],
-    pub extra: &'a BTreeSet<String>,
-}
-
-/// The event page the note `text`, moved to `path`, becomes, `parent` being the page it serves when one is given and
+/// The event page the note `text`, moved to `path`, becomes (checked in `store`, the note at its new path among the
+/// files git sees), `parent` being the page it serves when one is given and
 /// `today` the clock's day. A note without frontmatter gets it: its title from its first heading (else its file name,
 /// dashes made spaces, in title case), `kind: resource`, `status: done`, `owner: me`, `created` the date its file name
 /// starts with (the day it was written; else today) and `updated` today. Either way it is tagged `event` (the tags
@@ -127,6 +118,8 @@ fn fresh(path: &RelPath, text: &str, today: Date) -> Page {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use pinax_kernel::store::MemoryStore;
 
     use super::*;

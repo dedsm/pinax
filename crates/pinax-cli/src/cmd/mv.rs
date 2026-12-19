@@ -8,7 +8,7 @@ use std::io::{self, Write};
 use pinax_kernel::refusal::Refusal;
 use pinax_links::hooks::RelocationHook;
 use pinax_links::relocate::{RelocateError, Request, relocate};
-use pinax_pages::event::Store;
+use pinax_pages::plan::Store;
 
 use super::{Context, reindex, unreadable};
 use crate::args::MvArgs;

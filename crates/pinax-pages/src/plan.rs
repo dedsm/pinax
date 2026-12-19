@@ -3,8 +3,19 @@
 //! it creates; and the lines the verb prints once it is applied. Nothing here writes: the caller applies the write set
 //! whole (the kernel's StoreWriter port, D-006), then prints the lines.
 
+use std::collections::BTreeSet;
+
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
+
+/// The store a writer plans in: its files, those git sees (or a walk finds), and the fields its configuration
+/// declares.
+#[derive(Clone, Copy)]
+pub struct Store<'a> {
+    pub files: &'a dyn StoreFiles,
+    pub listed: &'a [RelPath],
+    pub extra: &'a BTreeSet<String>,
+}
 
 /// One file to write: its path and its new text.
 #[derive(Clone, Debug, PartialEq, Eq)]
