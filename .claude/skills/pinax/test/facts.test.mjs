@@ -235,3 +235,28 @@ test("a Read line naming a glossary past 32 KB still gives the text of the story
   assert.match(facts, /(?<!pinax )q \[--status S\] \[--json\]/, "the verb's entry in the Command-line surface")
   assert.doesNotMatch(facts, /lints the links/, 'not the whole glossary, which does not fit')
 })
+
+test('two Read files that each fit 32 KB but not together: the first printed whole, the second outlined and named so', () => {
+  const files = ['crates/pinax-kernel/src/a.rs', 'crates/pinax-kernel/src/b.rs']
+  // 500 lines (20,000 bytes) each.
+  const w = porting('facts-together', files, { texts: { [files[0]]: pubFns(500, 'a'), [files[1]]: pubFns(500, 'b') } })
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = builderFacts(w, brief)
+  assert.ok(Buffer.byteLength(facts) <= 32768, `within 32 KB: ${Buffer.byteLength(facts)}`)
+  assert.match(facts, /^ +500\tpub fn a_00500\(\) \{\} /m, 'the first whole')
+  assert.match(facts, /^### `crates\/pinax-kernel\/src\/b\.rs` \(500 lines, 20000 bytes\)[^\n]*outlined/m, 'the second outlined and named so')
+  assert.doesNotMatch(facts, /\tpub fn b_00001/, 'never its text')
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.records, 'brief.json'), 'utf8')).facts_whole, [files[0]], 'the brief records the file it printed whole')
+})
+
+test('many Read files whose outlines alone pass 32 KB: their items go, and the facts file stays within it', () => {
+  const files = Array.from({ length: 24 }, (_, i) => `crates/pinax-kernel/src/m${String(i).padStart(2, '0')}.rs`)
+  const w = porting('facts-many', files, { texts: Object.fromEntries(files.map((f, i) => [f, pubFns(100, String.fromCharCode(97 + (i % 26)))])) })
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = builderFacts(w, brief)
+  assert.ok(Buffer.byteLength(facts) <= 32768, `within 32 KB: ${Buffer.byteLength(facts)}`)
+  for (const f of files) assert.ok(facts.includes(`\`${f}\``), `${f} named`)
+  assert.match(facts, /^### `crates\/pinax-kernel\/src\/m23\.rs` \(100 lines, 4000 bytes\)[^\n]*outlined/m, 'the last outlined and named so')
+})

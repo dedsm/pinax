@@ -669,7 +669,7 @@ const referenceUnits = (root, cfg, ranges, limit) => {
 const given = (bounds, title, text, from, rest, left) => {
   const got = take(bounds, text, NUMBER)
   if (got.long) return [`### ${title}: left out, ${got.bytes} bytes, ${linesOf(got.lines)}: its first line alone passes ${bounds.file} bytes; ${left}`, '']
-  if (!got.shown) return [`### ${title}: left out, ${got.bytes} bytes, ${linesOf(got.lines)}: the facts reached ${bounds.total} bytes in all; ${left}`, '']
+  if (!got.shown) return [`### ${title}: left out, ${got.bytes} bytes, ${linesOf(got.lines)}: the facts reached ${bounds.limit ?? bounds.total} bytes in all; ${left}`, '']
   const end = from + got.shown.length - 1
   const head = got.cut
     ? `### ${title} (${linesOf(got.lines)}, ${got.bytes} bytes): cut at a line's end, stopped at line ${end}, its first ${bounds.file} bytes at most; ${rest(end + 1)}`
@@ -719,7 +719,8 @@ const builderFacts = (root, cfg, record, at) => {
   const ranges = section ? portsOf(cfg, section) : []
   if (!ranges.length) out.push(`Its section cites no lines of brain.py.`, '')
 
-  // What it prints whole, a unit each (a range of brain.py, the glossary's text, a Read file), each with its fallback.
+  // What it prints whole, a unit each (a range of brain.py, the glossary's text, a Read file), each with its fallback:
+  // a Read file's outline, which `bare` gives without its items.
   const NOT_FIT = `outlined, as it does not fit what is left of the facts file's ${limit} bytes; open the ranges you need`
   const units = record.read.flatMap((e) => {
     if (e.reference) return referenceUnits(root, cfg, e.ranges, limit)
@@ -735,21 +736,30 @@ const builderFacts = (root, cfg, record, at) => {
       return [{ path: e.path, fallback, print: (bounds) => fileAt(root, cfg, at, bounds, e, null) || { lines: glossaryAt(root, at, bounds, excerpt), whole: false } }]
     }
     if (e.named) {
-      const fallback = outlineOf(root, cfg, at, e, NOT_FIT)
-      return [{ path: e.path, fallback, print: (bounds) => fileAt(root, cfg, at, bounds, e, fallback) }]
+      const unit = { path: e.path, fallback: outlineOf(root, cfg, at, e, NOT_FIT), bare: outlineOf(root, cfg, at, e, NOT_FIT, true) }
+      unit.print = (bounds) => fileAt(root, cfg, at, bounds, e, unit.fallback)
+      return [unit]
     }
     return []
   })
-  // Every other file, outlined; without their items when the outlines and the fallbacks alone pass the bound.
+  // Every other file, outlined. When the outlines and the fallbacks alone pass the bound, the outlines lose their items,
+  // then the Read files' fallbacks theirs, then the outlines go, the list above naming each file: the whole stays within.
   const bytes = (lines) => (lines.length ? Buffer.byteLength(lines.join('\n')) + 1 : 0)
-  const reserve = units.map((_, i) => units.slice(i).reduce((n, u) => n + bytes(u.fallback), 0))
+  const reserveOf = () => units.map((_, i) => units.slice(i).reduce((n, u) => n + bytes(u.fallback), 0))
   const computed = record.read.filter((e) => !(e.reference || e.glossary || e.named))
   const heading = computed.length ? [`## Outlined, as ${cfg.base} holds them: open the ranges you need`, ''] : []
   let outlines = [...heading, ...computed.flatMap((e) => outlineOf(root, cfg, at, e))]
-  if (bytes(out) + bytes(outlines) + (reserve[0] || 0) > limit) outlines = [...heading, ...computed.flatMap((e) => outlineOf(root, cfg, at, e, '', true))]
+  let reserve = reserveOf()
+  const over = () => bytes(out) + bytes(outlines) + (reserve[0] || 0) > limit
+  if (over()) outlines = [...heading, ...computed.flatMap((e) => outlineOf(root, cfg, at, e, '', true))]
+  if (over()) {
+    for (const u of units) if (u.bare) u.fallback = u.bare
+    reserve = reserveOf()
+  }
+  if (over() && computed.length) outlines = [`## Outlined: left out, as the outlines pass the facts file's ${limit} bytes; the list above names each file`, '']
   const whole = []
   units.forEach((u, i) => {
-    const bounds = { file: limit, total: limit - bytes(outlines) - (reserve[i + 1] || 0), used: bytes(out) }
+    const bounds = { file: limit, total: limit - bytes(outlines) - (reserve[i + 1] || 0), used: bytes(out), limit }
     const got = u.print(bounds)
     if (got.whole) whole.push(u.path)
     out.push(...got.lines)
