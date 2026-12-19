@@ -154,8 +154,7 @@ const start = (dir, { config, declaration, epic }) => {
   shIn(env, ['git', 'commit', '-q', '-m', 'chore: the start'], work)
   shIn(env, ['git', 'push', '-q', 'origin', 'main'], work)
   writeIn(fake, 'epic.json', JSON.stringify(epicJson()))
-  // The full check's loop.xml, empty, as a check that ran the loop's tests writes it: a test of a check that ran none
-  // removes it.
+  // The check's loop.xml, as one that ran the loop's tests writes it.
   writeIn(fake, 'check-junit/loop.xml', '<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n</testsuites>\n')
   writeIn(fake, 'runs.json', JSON.stringify([{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }]))
 }
@@ -475,13 +474,11 @@ export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn n
   w.commit({ ...code, 'docs/design/epics/ep01-a.md': epic.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
 }
-// A file of `n` numbered lines of 40 bytes each, so 1,000 of them pass the 32 KB a file is given whole.
-// A Rust file of `n` lines of 40 bytes each (a one-letter tag), every one a public function named by its tag and number: each a public
-// item an outline gives by its line.
+// A Rust file of `n` public functions, a line of 40 bytes each, named by a tag and a number, for outlines.
 export const pubFns = (n, tag = 'f') => Array.from({ length: n }, (_, i) => `pub fn ${tag}_${String(i + 1).padStart(5, '0')}() {} //${'.'.repeat(39 - tag.length - 21)}`).join('\n') + '\n'
+// `n` numbered lines of 40 bytes each: 1,000 of them pass the 32 KB a file is given whole.
 export const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
-// The planted epic with its story's line citing brain's behaviour and a Read line naming `read`, and the epic reader's
-// answer to match.
+// The planted epic with its story's line citing brain and a Read line naming `read`.
 export const portingEpic = (read, ports = "Brain's behaviour (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.") =>
   EPIC.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
     /- \*\*Contexts\*\*: Kernel\n$/,
