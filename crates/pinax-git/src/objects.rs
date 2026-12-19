@@ -79,14 +79,23 @@ fn added_blobs(out: &[u8]) -> BTreeMap<ObjectId, ObjectId> {
     first
 }
 
-/// The commits of `log --format=%x01%H%x00%B`, each with its message.
-fn commit_messages(out: &[u8]) -> Vec<(ObjectId, String)> {
-    String::from_utf8_lossy(out)
-        .split('\u{1}')
-        .skip(1)
-        .filter_map(|record| {
-            let (id, body) = record.split_once('\0')?;
-            Some((ObjectId::parse(id.trim())?, body.to_owned()))
+/// The commits of `log -z --format=%H%x00%B`, each with its message: an id and a message, then the next, all
+/// NUL-separated (git keeps no NUL in a message). Anything else is an error, never a commit passed over: a message is
+/// judged whole, whatever bytes it holds.
+fn commit_messages(out: &[u8]) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
+    let text = String::from_utf8_lossy(out);
+    let mut fields: Vec<&str> = text.split('\0').collect();
+    if fields.last() == Some(&"") {
+        fields.pop();
+    }
+    if !fields.len().is_multiple_of(2) {
+        return Err(PushRangeError("git log: a commit without its message".to_owned()));
+    }
+    fields
+        .chunks(2)
+        .map(|pair| match ObjectId::parse(pair[0].trim()) {
+            Some(id) => Ok((id, pair[1].to_owned())),
+            None => Err(PushRangeError(format!("git log: {:?} is no commit id", pair[0]))),
         })
         .collect()
 }
@@ -225,10 +234,10 @@ impl PushRange for Repo {
     }
 
     fn messages(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
-        let mut args = vec!["log".to_owned(), "--format=%x01%H%x00%B".to_owned()];
+        let mut args = vec!["log".to_owned(), "-z".to_owned(), "--format=%H%x00%B".to_owned()];
         args.extend(range_args(range));
         match self.git.run(&args) {
-            RunOutcome::Ok(out) => Ok(commit_messages(&out.stdout)),
+            RunOutcome::Ok(out) => commit_messages(&out.stdout),
             out => Err(PushRangeError(failure("log", &out))),
         }
     }
@@ -251,8 +260,8 @@ mod tests {
     #[test]
     fn each_commit_keeps_its_message() {
         let (a, b) = ("a".repeat(40), "b".repeat(40));
-        let out = format!("\u{1}{a}\0projects: 1 file\n\n\u{1}{b}\0notes\nmore\n\n");
-        let found = commit_messages(out.as_bytes());
+        let out = format!("{a}\0projects: 1 file\n\n\0{b}\0notes\nmore\n\n\0");
+        let found = commit_messages(out.as_bytes()).expect("the messages");
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].1, "projects: 1 file\n\n");
         assert_eq!(found[1], (ObjectId::parse(&b).expect("an id"), "notes\nmore\n\n".to_owned()));
@@ -304,5 +313,21 @@ mod tests {
                 PushLine::Unreadable { remote_ref: to("refs/tags/t"), local: "nothex".into() },
             ]
         );
+    }
+
+    #[test]
+    fn a_message_is_read_whole_whatever_it_holds() {
+        let (dir, repo) = crate::repo::tests::repo(&[("a.md", "a\n")]);
+        let base = String::from_utf8(repo.git.run(["rev-parse", "HEAD"]).ok().expect("HEAD")).expect("text");
+        std::fs::write(dir.path().join("a.md"), "a2\n").expect("written");
+        crate::repo::tests::git(dir.path(), &["commit", "-q", "-am", "projects: 1 file\n\u{1}narrative"]);
+        let head = String::from_utf8(repo.git.run(["rev-parse", "HEAD"]).ok().expect("HEAD")).expect("text");
+        let id = |t: &str| ObjectId::parse(t.trim()).expect("an id");
+        let range = Range { tip: id(&head), known: Some(id(&base)), remote: "origin".into() };
+        let messages = repo.messages(&range).expect("the messages");
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0].1.trim_end(), "projects: 1 file\n\u{1}narrative");
+        assert!(commit_messages(b"nothex\0body\0").is_err());
+        assert!(commit_messages(&[b'1'; 40]).is_err());
     }
 }
