@@ -120,7 +120,8 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    flags a story, whose size is what it risks and holds), the story must be marked done in its epic, no decision
    record it adds may take a number `origin/main` (fetched) already holds in another file, and every test
    path changed since the red commit is listed, a fixture and the harness named as such. A refactor may not edit or
-   delete a black-box test (`tests/tests/*.rs`) or a golden it did not add: the gate names each. A change that touches
+   delete a black-box test (`tests/tests/*.rs`) or a golden it did not add, judged on the net change from the base: the
+   gate names each; a test file it only adds lines to (a test of the fix the swap makes) is named for the reviewer. A change that touches
    the loop's paths (the loop config's `loopPaths`) must have its loop tests run by the full check, which runs them
    only then: a check that wrote no `loop.xml` stands only when no loop path changed.
    Failed: it names what failed; fix, commit, gate again. Never run the full check another way to stand in for it.

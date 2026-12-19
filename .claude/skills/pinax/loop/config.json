@@ -84,7 +84,7 @@
     "docs/design/epics/ep16-build-loop.md",
     "docs/design/decisions/**"
   ],
-  "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/" },
+  "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/", "grows": "^tests/tests/[^/]+\\.rs$" },
   "domains": {
     "derived": [
       { "each": "crates/*", "name": "the {name} crate", "aliases": ["{name}"], "paths": ["crates/{name}/**"], "refs": ["{ident}::", "{name} = "] }

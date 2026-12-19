@@ -126,7 +126,8 @@ export const gate = async () => {
   const refactor = !spec && said.story.refactor ? said.story.refactor : null
   const noRed = refactor && (!testsCommit?.tests || red?.refactor)
   if (!spec && !only && !noRed && (!red || !red.ok)) why.push('the tests commit is not proven red')
-  if (refactor) why.push(...keptChanged(cfg, mine))
+  const kept = refactor ? keptChanged(root, cfg, from) : { refused: [], grown: [] }
+  why.push(...kept.refused)
   // Every test path changed since red, a fixture and the harness among them and named as such (P13): each can weaken
   // a test red proved. A test deleted since red is listed too, marked: the proof red made no longer stands behind it.
   const testPaths = new RegExp(cfg.testPaths)
@@ -179,7 +180,7 @@ export const gate = async () => {
     tests_changed,
     glossary_gap,
     tests_only: only,
-    refactor: refactor ? { field: refactor, red: noRed ? false : Boolean(red?.ok) } : null,
+    refactor: refactor ? { field: refactor, red: noRed ? false : Boolean(red?.ok), grown: kept.grown } : null,
     red: red ? red.commit : null,
     loop: loopInfo(),
     at: now(),
@@ -189,6 +190,7 @@ export const gate = async () => {
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
     ...why.map((w) => `  - ${w}`),
     ...(only ? ['  the story changes the tests alone: no red, its test lines measured as its code'] : []),
+    ...(kept.grown.length ? [`  black-box test files a refactor added lines to, removing none: ${kept.grown.join(', ')}: for the reviewer, each a test of the fix the swap makes`] : []),
     ...(noRed ? [`  a refactor with no red: ${testsCommit?.tests ? 'its tests passed on the code as it was' : 'it has no tests commit'}; it keeps every black-box test and golden it did not add`] : []),
     `  size: ${size.lines} lines, code and tests together (${size.deleted} deleted)`,
     `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
@@ -202,17 +204,25 @@ export const gate = async () => {
   return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, ok, full_check: !skip, suite } }
 }
 
-// What a refactor may not change (the config's refactor.kept: the black-box tests and the goldens): each such file the
-// base holds that its commits edit or delete, a file it added itself free to change. Its guard is the tests already
-// there, kept as they were (index.md, Refactor).
-const keptChanged = (cfg, mine) => {
+// What a refactor may not change (the config's refactor.kept: the black-box tests and the goldens), judged on the net
+// change from the base, so a file deleted and added back is judged as it ends: each such file the base holds that the
+// change deletes, or edits by removing or changing any of its lines; a file it added itself is free. A test file
+// (refactor.grows) may gain lines and lose none, a test of the fix the swap makes (index.md, Refactor), and is named for
+// the reviewer; a golden stays byte for byte. Its guard is the tests already there, kept as they were.
+const keptChanged = (root, cfg, from) => {
   const kept = new RegExp(cfg.refactor?.kept || '^tests/tests/[^/]+\\.rs$')
-  const added = new Set(mine.flatMap((c) => c.files.filter((f) => f.status === 'A').map((f) => f.path)))
-  const changed = new Map()
-  for (const f of mine.flatMap((c) => c.files)) {
-    if (kept.test(f.path) && !added.has(f.path) && f.status !== 'A') changed.set(f.path, f.status === 'D' ? 'deleted' : 'edited')
-  }
-  return [...changed].sort(([a], [b]) => a.localeCompare(b)).map(([p, how]) => `a refactor keeps the black-box tests and goldens it did not add, and ${p} is ${how}: restore it, or build the change as a story of its own`)
+  const grows = new RegExp(cfg.refactor?.grows || '^tests/tests/[^/]+\\.rs$')
+  const diff = (args) => (git(['diff', '--no-renames', '-z', ...args, from, 'HEAD'], { cwd: root }) || '').split('\0').filter(Boolean)
+  const deleted = diff(['--diff-filter=D', '--name-only']).filter((p) => kept.test(p))
+  const stats = diff(['--diff-filter=M', '--numstat'])
+    .map((l) => l.split('\t'))
+    .filter(([, , p]) => kept.test(p))
+  const edited = stats.filter(([added, removed, p]) => !grows.test(p) || removed !== '0' || added === '-').map(([, , p]) => p)
+  const grown = stats.filter(([added, removed, p]) => grows.test(p) && removed === '0' && added !== '-').map(([, , p]) => p)
+  const refused = [...deleted.map((p) => [p, 'deleted']), ...edited.map((p) => [p, 'edited'])]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([p, how]) => `a refactor keeps the black-box tests and goldens it did not add, and ${p} is ${how}: restore it (a test of the fix the swap makes may only add lines to a test file), or build the change as a story of its own`)
+  return { refused, grown: grown.sort() }
 }
 
 // Each decision record the change adds or changes whose number the base already holds in another file (AC97): two

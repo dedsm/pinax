@@ -72,12 +72,19 @@ test('the gate refuses a refactor that edits or deletes a black-box test or a go
     'tests/tests/kept.rs': '#[test]\nfn kept() {}\n',
     'tests/tests/gone.rs': '#[test]\nfn gone() {}\n',
     'tests/tests/same.rs': '#[test]\nfn same() {}\n',
+    'tests/tests/grown.rs': '#[test]\nfn grown() {}\n',
+    'tests/tests/back.rs': '#[test]\nfn back() { assert_eq!(1, 1) }\n',
     'tests/fixtures/golden/day.snap': 'day\n',
   })
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/added.rs': '#[test]\nfn added() {}\n' }, 'test(kernel): what the swap keeps')
-  w.answers({ 'junit.xml': junit([['added']]), 'test.exit': '0' })
+  // Its tests commit adds a file and lines to one the base holds, removing none: a test of what the swap keeps.
+  w.commit({ 'tests/tests/added.rs': '#[test]\nfn added() {}\n', 'tests/tests/grown.rs': '#[test]\nfn grown() {}\n#[test]\nfn more() {}\n' }, 'test(kernel): what the swap keeps')
+  w.answers({ 'junit.xml': junit([['added'], ['more']]), 'test.exit': '0' })
   assert.equal(w.loop('red').status, 0)
+  // A kept file deleted, then added back weaker: judged as it ends.
+  w.sh(['git', 'rm', '-q', 'tests/tests/back.rs'])
+  w.sh(['git', 'commit', '-q', '-m', 'refactor(kernel): back goes', '-m', 'Why.', '-m', 'Story: ST01'])
+  w.commit({ 'tests/tests/back.rs': '#[test]\nfn back() {}\n' }, 'refactor(kernel): back returns')
   w.sh(['git', 'rm', '-q', 'tests/tests/gone.rs'])
   w.commit(
     {
@@ -92,8 +99,9 @@ test('the gate refuses a refactor that edits or deletes a black-box test or a go
   const gate = w.loop('gate')
   assert.equal(gate.status, 1, gate.out + gate.err)
   const refused = gate.out.split('\n').filter((l) => /^ {2}- /.test(l) && /refactor/.test(l)).join('\n')
-  for (const p of ['tests/tests/kept.rs', 'tests/tests/gone.rs', 'tests/fixtures/golden/day.snap']) assert.ok(refused.includes(p), `${p} named: ${gate.out}`)
-  for (const p of ['tests/tests/added.rs', 'tests/tests/same.rs']) assert.ok(!refused.includes(p), `${p} not named: ${gate.out}`)
+  for (const p of ['tests/tests/kept.rs', 'tests/tests/gone.rs', 'tests/tests/back.rs', 'tests/fixtures/golden/day.snap']) assert.ok(refused.includes(p), `${p} named: ${gate.out}`)
+  for (const p of ['tests/tests/added.rs', 'tests/tests/same.rs', 'tests/tests/grown.rs']) assert.ok(!refused.includes(p), `${p} not named: ${gate.out}`)
+  assert.match(gate.out, /added lines to, removing none: tests\/tests\/grown\.rs/, 'a test file grown by lines alone named for the reviewer')
 
   // A story that is no refactor may change a black-box test it did not add; the gate lists it for the reviewer.
   const plain = world('refactor-guard-plain')

@@ -24,7 +24,13 @@ brief → tests commit → red → code commit → gate → review → fixes (�
 
 `node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
 change to the epics and docs alone takes a shorter path: the gate and one spec reviewer (and the architecture
-reviewer when it touches the declaration), with no red.
+reviewer when it touches the declaration), with no red. So does a refactor (a story whose Refactor field says what it
+keeps and what it deletes, changing no behaviour): its tests commit, when it has one, holds tests that pass on the code
+as it is, and red says it has no red rather than failing it (one whose tests commit holds a failing test, a fix the
+swap makes, is red as any); with no tests commit it goes from its code to its gate. The gate holds it to the tests
+already there, judged on the net change from the base: it refuses one that deletes a black-box test file or a golden
+it did not add, edits a golden, or removes or changes a line of such a test file, and names a test file it only adds
+lines to for the reviewer, who checks the deletion the field names against the diff.
 
 Records survive a rebase that leaves the change as it was: a red proof and a review are found by their commit, and
 else by the patch-id (`git patch-id --stable`) of the change from its base, and a change to the specs alone is named
@@ -160,8 +166,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   and check scripts its tests drive, CI's workflow and actions, and the docs its tests hold to their words), which the
   risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read (through `loop/touches.mjs`): the loop's
   tests run, in the check and in CI, only when a change touches the loop's paths; `refactor`: what a refactor keeps
-  (`kept`, a pattern of the black-box tests and the goldens), which the gate refuses its change to edit or delete when
-  it did not add them; `domains`: each crate derived from
+  (`kept`, a pattern of the black-box tests and the goldens), which the gate refuses its change to delete or edit when
+  it did not add them, judged on the net change from the base, save lines added to a test file (`grows`, a pattern of
+  those that may gain lines and lose none: a test of the fix the swap makes), which it names for the reviewer; `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
   builds, which the tally judges by review findings, a build counted only when every builder request ran at the

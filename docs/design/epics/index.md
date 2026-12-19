@@ -80,8 +80,9 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     "Slicing"), what it keeps and what it deletes, in a sentence. Its done check is the black-box tests that already
     show what it keeps, then `scripts/dev check`. A test it adds pins what must not change and passes on the code as
     it is, so a refactor whose tests commit holds no failing test has no red; the gate refuses its change when it edits
-    or deletes a black-box test or a golden it did not add, and the general reviewer checks the deletion it names
-    against the diff. The loop reads the field from ST78 on.
+    or deletes a black-box test or a golden it did not add (on the net change from the base: a test file it only adds
+    lines to, a test of the fix the swap makes, is named for the reviewer, never refused; a golden stays byte for
+    byte), and the general reviewer checks the deletion it names against the diff. The loop reads the field from ST78 on.
 
 Story ids are unique across all epics.
 

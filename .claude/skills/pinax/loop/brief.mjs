@@ -950,7 +950,7 @@ export const brief = async (args) => {
     `${story.id}: ${story.title} (${story.size}, risk ${level}${spec ? `, the spec says ${spec}` : ''}; contexts: ${contexts.join(', ') || 'none the declaration names'})`,
     `size ${declared.size}, ${declared.size_reason ? `as declared: ${declared.size_reason}` : 'declared with no reason'}`,
     `risk ${declared.risk}, as declared: ${declared.risk_reason}`,
-    ...(story.refactor ? [`refactor: ${story.refactor}: it changes no behaviour, so its tests, when it has any, pass on the code as it is and it has no red; the gate refuses an edit to a black-box test or a golden it did not add`] : []),
+    ...(story.refactor ? [`refactor: ${story.refactor}: it changes no behaviour, so its tests, when it has any, pass on the code as it is and it has no red; the gate refuses an edit to a black-box test or a golden it did not add, a test file it only adds lines to named for the reviewer`] : []),
     `criteria: ${record.criteria.map((c) => c.label).join(', ') || 'none'}`,
     `done check: ${record.done_commands.join('; ') || 'no commands'}`,
     ...sheet.map(
@@ -1370,7 +1370,7 @@ const RESHAPE =
 // What the general reviewer of a refactor judges besides its focus (index.md, Refactor): what its field says it keeps
 // and deletes, checked against the diff.
 const refactorLine = (field) =>
-  `This story is a refactor: it changes no behaviour a person or an agent can see through \`pinax\`, and its Refactor field says what it keeps and what it deletes: "${field}". Check the deletion it names against the diff: the code it names is gone, a tool, the standard library or a maintained crate in its place, and nothing else changed; it had no red unless a test of its tests commit failed (a fix the swap makes), and the gate refused any edit to a black-box test or a golden it did not add.`
+  `This story is a refactor: it changes no behaviour a person or an agent can see through \`pinax\`, and its Refactor field says what it keeps and what it deletes: "${field}". Check the deletion it names against the diff: the code it names is gone, a tool, the standard library or a maintained crate in its place, and nothing else changed; it had no red unless a test of its tests commit failed (a fix the swap makes), and the gate refused any edit to a black-box test or a golden it did not add, naming a test file it only added lines to: judge that each such line tests the fix the swap makes and weakens nothing.`
 
 // The files the change leaves in a context with published parts that no part of it names (P31): a file behind the
 // published language that no part names is a drift the glossary gap cannot see, and naming it is rule 7's bookkeeping,
