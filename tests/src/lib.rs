@@ -29,15 +29,17 @@
 //! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
 //! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked, locked and opted in to
 //! fixed-clock commits, their keys exported, a key of no store, a linked worktree and a checkout's unlock lock held by
-//! the test (`crypt`), the hooks installed and a bare remote with another machine's clone (`hooks`). A run may be
-//! left running (`Sandbox::start`) while the test holds what it waits on, its stderr read as it comes (`Running`). The
-//! briefing's workload pages and its document are `workload`'s.
+//! the test (`crypt`), GnuPG keys of the sandbox's own and a store's key encrypted to one (`gpg`), the hooks installed
+//! and a bare remote with another machine's clone (`hooks`). A run may be left running (`Sandbox::start`) while the
+//! test holds what it waits on, its stderr read as it comes (`Running`). The briefing's workload pages and its
+//! document are `workload`'s.
 
 mod contract;
 mod crypt;
 mod dstask;
 mod env;
 mod git;
+mod gpg;
 mod hooks;
 mod machine;
 mod pages;
@@ -45,8 +47,11 @@ mod store;
 pub mod workload;
 
 pub use contract::{golden, schema};
-pub use crypt::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt};
+pub use crypt::{
+    BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt, on_path,
+};
 pub use dstask::task;
+pub use gpg::RECIPIENTS;
 pub use hooks::HOOKS;
 pub use pages::{PERSONAL, STAMP, bucket, fm};
 
@@ -93,6 +98,14 @@ pub struct Sandbox {
     /// Changes to the environment every run sees, in the order the test made them: a value set, or `None` for a
     /// variable removed.
     extra: Vec<(String, Option<String>)>,
+    /// Whether a GnuPG key was made or used here, so an agent may be running in the sandbox's GnuPG home (`gpg`).
+    gpg_used: std::cell::Cell<bool>,
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        self.stop_gpg_agent();
+    }
 }
 
 /// What one command did.
@@ -275,7 +288,14 @@ impl Sandbox {
              [commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[advice]\n\tdetachedHead = false\n",
         )
         .expect("a git configuration");
-        Sandbox { _dir: dir, link, real, now: DEFAULT_NOW.into(), extra: Vec::new() }
+        Sandbox {
+            _dir: dir,
+            link,
+            real,
+            now: DEFAULT_NOW.into(),
+            extra: Vec::new(),
+            gpg_used: std::cell::Cell::new(false),
+        }
     }
 
     /// The same sandbox, with the clock at `now` (RFC 3339) for every later run.

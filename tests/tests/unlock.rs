@@ -374,3 +374,38 @@ fn a_command_never_waits_on_an_unlock_still_asking_for_the_key() {
         Some("state: locked (no key on this checkout)")
     );
 }
+
+// ------------------------------------------------------------------ a GPG recipient's key
+
+#[test]
+fn a_locked_clone_of_a_store_encrypted_to_a_gpg_key_unlocks_with_gpg() {
+    let s = Sandbox::new();
+    s.gpg_locked_clone();
+    s.install_hooks();
+    assert!(is_ciphertext(&s.store().join(PAGE)));
+    let run = s.pinax(&["encrypt", "--unlock"]).ok();
+    assert_eq!(run.stdout, "decrypted .pinax-version\ndecrypted projects/p.md\nunlocked\n");
+    assert_eq!(s.read(PAGE), "# p\n");
+    assert!(s.installed_key(&s.store()).is_file());
+    assert_eq!(porcelain(&s, &s.store()), "");
+    assert_eq!(state(&s, &s.store()), "unlocked");
+}
+
+#[test]
+fn a_store_key_gpg_cannot_decrypt_is_never_installed() {
+    let s = Sandbox::new();
+    let fpr = s.gpg_locked_clone();
+    s.install_hooks();
+    s.write_bytes(&format!("{}/{fpr}.gpg", pinax_spec::RECIPIENTS), b"not an OpenPGP message\n");
+    let before = s.tree();
+    let run = s.pinax(&["encrypt", "--unlock"]).code(1);
+    assert_eq!(run.stdout, "");
+    let said = run.said();
+    let (head, tail) = (
+        format!("pinax: gpg could not decrypt the store key with any key here ({fpr}.gpg: "),
+        ") — is your GPG key available?",
+    );
+    assert!(said.len() == 1 && said[0].starts_with(&head) && said[0].ends_with(tail), "{said:?}");
+    assert!(!s.installed_key(&s.store()).exists());
+    assert_eq!(s.tree(), before);
+}
