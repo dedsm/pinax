@@ -486,7 +486,7 @@ fn a_slug_may_carry_directories() {
 #[test]
 fn a_slug_outside_the_whitelist_is_refused() {
     let s = store();
-    for slug in ["", ".", "..", "../x", "a/../b", ".hidden", "a/.b", "-x", "_x", "a b", "a\\b", "/abs", "a//b/é", "x?"]
+    for slug in ["", ".", "..", "../x", "a/../b", ".hidden", "a/.b", "a/-x", "_x", "a b", "a\\b", "/abs", "a//b/é", "x?"]
     {
         let said = refused(&s, &["project", slug], 1);
         assert_eq!(said, format!("pinax: invalid slug '{slug}'"), "{slug:?}");
