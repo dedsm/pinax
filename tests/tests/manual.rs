@@ -14,11 +14,25 @@ use pinax_spec::Sandbox;
 const AGENTS_MAX: u64 = 22_000;
 const RULES_MAX: u64 = 9_000;
 
-/// A store `pinax init` made, and the sandbox it is in.
-fn store() -> Sandbox {
+/// Every check of the manual, on one store `pinax init` made: each reads the same shipped files, so one init serves
+/// them all; a check that fails panics at its own line.
+#[test]
+fn the_manual_a_new_store_holds() {
     let s = Sandbox::new();
     s.initialised_store().ok();
-    s
+    the_manual_is_the_clis_version(&s);
+    the_manual_names_every_verb(&s);
+    the_verbs_table_has_a_row_per_verb(&s);
+    the_config_table_has_a_row_per_key(&s);
+    the_statuses_table_lists_every_value_of_each_choice_field(&s);
+    the_fields_table_has_a_row_per_field_beyond_the_block(&s);
+    the_size_budget(&s);
+    the_topic_table_lists_every_rules_file_and_each_has_a_trigger(&s);
+    what_each_file_says(&s);
+    claude_md_imports_the_manual_then_personal_md(&s);
+    no_shipped_file_runs_a_command_in_the_default_store(&s);
+    the_config_rules_cover_every_config_table(&s);
+    nothing_shipped_names_a_placeholder_leak(&s);
 }
 
 fn read(s: &Sandbox, rel: &str) -> String {
@@ -84,19 +98,15 @@ fn row<'a>(text: &'a str, cell: &str) -> Option<&'a str> {
 
 // ------------------------------------------------------------------ version and verbs
 
-#[test]
-fn the_manual_is_the_clis_version() {
-    let s = store();
-    assert!(read(&s, "AGENTS.md").contains("<!-- pinax-template v23 "), "AGENTS.md has no `pinax-template v23`");
+fn the_manual_is_the_clis_version(s: &Sandbox) {
+    assert!(read(s, "AGENTS.md").contains("<!-- pinax-template v23 "), "AGENTS.md has no `pinax-template v23`");
 }
 
-#[test]
-fn the_manual_names_every_verb() {
-    let s = store();
-    let verbs = verbs(&s);
+fn the_manual_names_every_verb(s: &Sandbox) {
+    let verbs = verbs(s);
     assert!(verbs.len() > 20, "{verbs:?}");
     assert!(verbs.contains(&"init".to_owned()));
-    let manual = whole_manual(&s);
+    let manual = whole_manual(s);
     let missing: Vec<&String> = verbs
         .iter()
         .filter(|v| {
@@ -111,19 +121,15 @@ fn the_manual_names_every_verb() {
 
 // ------------------------------------------------------------------ the generated tables
 
-#[test]
-fn the_verbs_table_has_a_row_per_verb() {
-    let s = store();
-    let tooling = read(&s, ".agents/rules/tooling.md");
-    for verb in verbs(&s) {
+fn the_verbs_table_has_a_row_per_verb(s: &Sandbox) {
+    let tooling = read(s, ".agents/rules/tooling.md");
+    for verb in verbs(s) {
         assert!(row(&tooling, &format!("`pinax {verb}`")).is_some(), "tooling.md has no row for `pinax {verb}`");
     }
 }
 
-#[test]
-fn the_config_table_has_a_row_per_key() {
-    let s = store();
-    let config = read(&s, ".agents/rules/config.md");
+fn the_config_table_has_a_row_per_key(s: &Sandbox) {
+    let config = read(s, ".agents/rules/config.md");
     let defaults = s.pinax(&["config", "--defaults"]).ok().stdout;
     let mut table = "";
     let mut keys = Vec::new();
@@ -144,17 +150,15 @@ fn the_config_table_has_a_row_per_key() {
     }
 }
 
-#[test]
-fn the_statuses_table_lists_every_value_of_each_choice_field() {
-    let s = store();
-    let agents = read(&s, "AGENTS.md");
+fn the_statuses_table_lists_every_value_of_each_choice_field(s: &Sandbox) {
+    let agents = read(s, "AGENTS.md");
     for (field, verb, flag) in [
         ("kind", "q", "kind"),
         ("status", "q", "status"),
         ("attention", "q", "attention"),
         ("horizon", "new", "horizon"),
     ] {
-        let values = possible_values(&s, verb, flag).iter().map(|v| format!("`{v}`")).collect::<Vec<_>>().join(", ");
+        let values = possible_values(s, verb, flag).iter().map(|v| format!("`{v}`")).collect::<Vec<_>>().join(", ");
         assert_eq!(
             row(&agents, &format!("`{field}`")),
             Some(format!("| `{field}` | {values} |").as_str()),
@@ -163,10 +167,8 @@ fn the_statuses_table_lists_every_value_of_each_choice_field() {
     }
 }
 
-#[test]
-fn the_fields_table_has_a_row_per_field_beyond_the_block() {
-    let s = store();
-    let schema = read(&s, ".agents/rules/schema.md");
+fn the_fields_table_has_a_row_per_field_beyond_the_block(s: &Sandbox) {
+    let schema = read(s, ".agents/rules/schema.md");
     for field in [
         "lead_days",
         "horizon",
@@ -190,12 +192,10 @@ fn the_fields_table_has_a_row_per_field_beyond_the_block() {
 
 // ------------------------------------------------------------------ the files and what they say
 
-#[test]
-fn the_size_budget() {
-    let s = store();
+fn the_size_budget(s: &Sandbox) {
     let size = fs::metadata(s.store().join("AGENTS.md")).expect("AGENTS.md").len();
     assert!(size <= AGENTS_MAX, "AGENTS.md is {size} bytes");
-    let rules = rules_files(&s);
+    let rules = rules_files(s);
     assert!(!rules.is_empty(), "no rules files found");
     for p in rules {
         let size = fs::metadata(&p).expect("a rules file").len();
@@ -203,15 +203,13 @@ fn the_size_budget() {
     }
 }
 
-#[test]
-fn the_topic_table_lists_every_rules_file_and_each_has_a_trigger() {
-    let s = store();
-    let names: Vec<String> = rules_files(&s).iter().map(|p| name(p)).collect();
+fn the_topic_table_lists_every_rules_file_and_each_has_a_trigger(s: &Sandbox) {
+    let names: Vec<String> = rules_files(s).iter().map(|p| name(p)).collect();
     for n in ["config.md", "daily.md", "meetings-and-reviews.md", "encryption.md", "schema.md", "tooling.md"] {
         assert!(names.contains(&n.to_owned()), "{n}");
     }
     assert!(!names.contains(&"moving-a-store.md".to_owned()));
-    let agents = read(&s, "AGENTS.md");
+    let agents = read(s, "AGENTS.md");
     let table = agents.split("## Topic rules").nth(1).and_then(|t| t.split("## Guardrails").next()).expect("a table");
     let mut named: Vec<String> = table
         .lines()
@@ -224,7 +222,7 @@ fn the_topic_table_lists_every_rules_file_and_each_has_a_trigger() {
         .collect();
     named.sort();
     assert_eq!(named, names, "the topic table lists every rules file and only those");
-    for p in rules_files(&s) {
+    for p in rules_files(s) {
         let text = fs::read_to_string(&p).expect("a rules file");
         let head = text.split("---").nth(1).unwrap_or_default();
         assert!(head.lines().any(|l| l == "trigger: model_decision"), "{}: trigger", name(&p));
@@ -239,9 +237,7 @@ fn the_topic_table_lists_every_rules_file_and_each_has_a_trigger() {
     }
 }
 
-#[test]
-fn what_each_file_says() {
-    let s = store();
+fn what_each_file_says(s: &Sandbox) {
     let says: &[(&str, &[&str])] = &[
         (
             "AGENTS.md",
@@ -287,15 +283,15 @@ fn what_each_file_says() {
         ),
     ];
     for (rel, needles) in says {
-        let text = joined(&read(&s, rel));
+        let text = joined(&read(s, rel));
         for needle in *needles {
             assert!(text.contains(needle), "{rel} must say {needle:?}");
         }
     }
-    let agents = read(&s, "AGENTS.md");
+    let agents = read(s, "AGENTS.md");
     assert!(agents.split("## Systems of record").next().is_some_and(|first| first.contains("`PERSONAL.md`")));
     // The verbs Pinax removed from brain, and brain's own names, are nowhere.
-    let manual = whole_manual(&s);
+    let manual = whole_manual(s);
     for never in [
         "pinax ui",
         "pinax do ",
@@ -318,18 +314,13 @@ fn what_each_file_says() {
     assert!(manual.contains("configured limits"));
 }
 
-#[test]
-fn claude_md_imports_the_manual_then_personal_md() {
-    let s = store();
-    let imports: Vec<String> =
-        read(&s, "CLAUDE.md").lines().filter(|l| l.starts_with('@')).map(str::to_owned).collect();
+fn claude_md_imports_the_manual_then_personal_md(s: &Sandbox) {
+    let imports: Vec<String> = read(s, "CLAUDE.md").lines().filter(|l| l.starts_with('@')).map(str::to_owned).collect();
     assert_eq!(imports, ["@AGENTS.md", "@PERSONAL.md"]);
 }
 
-#[test]
-fn no_shipped_file_runs_a_command_in_the_default_store() {
-    let s = store();
-    for p in [vec![s.store().join("AGENTS.md")], rules_files(&s)].concat() {
+fn no_shipped_file_runs_a_command_in_the_default_store(s: &Sandbox) {
+    for p in [vec![s.store().join("AGENTS.md")], rules_files(s)].concat() {
         let text = fs::read_to_string(&p).expect("a manual file");
         for never in ["git -C ~/pinax", "cd ~/pinax"] {
             assert!(!text.contains(never), "{} says {never:?}", name(&p));
@@ -337,10 +328,8 @@ fn no_shipped_file_runs_a_command_in_the_default_store() {
     }
 }
 
-#[test]
-fn the_config_rules_cover_every_config_table() {
-    let s = store();
-    let config = read(&s, ".agents/rules/config.md");
+fn the_config_rules_cover_every_config_table(s: &Sandbox) {
+    let config = read(s, ".agents/rules/config.md");
     let defaults = s.pinax(&["config", "--defaults"]).ok().stdout;
     let tables: Vec<&str> = defaults
         .lines()
@@ -352,9 +341,7 @@ fn the_config_rules_cover_every_config_table() {
     assert_eq!(missing, Vec::<&&str>::new());
 }
 
-#[test]
-fn nothing_shipped_names_a_placeholder_leak() {
-    let s = store();
+fn nothing_shipped_names_a_placeholder_leak(s: &Sandbox) {
     // Spelled in pieces so this file does not trip its own scan.
     let fixed = ["Yubi".to_owned() + "Key", "day".to_owned() + "-30", "day".to_owned() + " 30"];
     let mut hits = Vec::new();
