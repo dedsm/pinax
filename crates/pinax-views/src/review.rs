@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use pinax_attention::briefing::Source;
+use pinax_attention::briefing::{Source, SourceState};
 use pinax_attention::item::ItemType;
 use pinax_attention::review::{
     DIGEST_MIN_KIB, GoalLine, HorizonLine, Line, OVERSIZE_LINES, Overdue, ReviewView, Window,
@@ -416,7 +416,7 @@ pub fn text(view: &ReviewView) -> String {
         out.extend([String::new(), warning.clone()]);
     }
     section(&mut out, format!("Log (last {})", view.log.len()), view.log.clone(), false);
-    if !matches!(view.dstask.state.name(), "ok" | "off") {
+    if !matches!(view.dstask.state, SourceState::Ok | SourceState::Off) {
         let detail = view.dstask.detail.as_deref().filter(|d| !d.is_empty());
         let detail = detail.map(|d| format!(": {d}")).unwrap_or_default();
         out.extend([String::new(), format!("dstask {}{detail}", view.dstask.state.name())]);
