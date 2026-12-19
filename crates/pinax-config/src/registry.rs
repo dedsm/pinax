@@ -200,6 +200,8 @@ impl ManualTable for KeysTable {
 
 /// The kinds of page that hold work: what a work-kind key may name, and the pages whose milestones a check reads.
 pub const WORK_KINDS: &[&str] = &["goal", "initiative", "project", "area"];
+/// What `notify.repeat` may be: every slot with something to say, or only when it changed.
+pub const REPEATS: &[&str] = &["always", "change"];
 /// The weekdays a day-list key (`notify.days`) may name, Monday first.
 pub const DAYS: &[&str] = &["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const TAG: &str = r"[A-Za-z0-9_.-]+";
@@ -407,7 +409,7 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
         choice(
             "notify.repeat",
             "always",
-            &["always", "change"],
+            REPEATS,
             Scope::Machine,
             LOCAL,
             "`always` sends every slot with something to say; `change` only when it changed",

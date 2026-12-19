@@ -16,15 +16,17 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use pinax_config::resolved::{DAYS as WEEKDAYS, Resolved};
+use pinax_config::resolved::{DAYS as WEEKDAYS, REPEATS, Resolved};
 use pinax_kernel::date::LocalDateTime;
 use sha2::{Digest, Sha256};
+use strum::VariantArray;
 
 use crate::ports::{LedgerError, NotifyLedger, slot_text};
 use crate::token::{Class, Token};
 
-/// When a notification goes out again: every slot with something to say, or only when it changed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// When a notification goes out again: every slot with something to say, or only when it changed. Its variants are
+/// in the order of the registry's `notify.repeat` values, which name them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, VariantArray)]
 pub enum Repeat {
     Always,
     Change,
@@ -33,10 +35,12 @@ pub enum Repeat {
 impl Repeat {
     /// As `notify.repeat` names it.
     pub fn name(self) -> &'static str {
-        match self {
-            Repeat::Always => "always",
-            Repeat::Change => "change",
-        }
+        REPEATS[self as usize]
+    }
+
+    /// The policy `notify.repeat`'s value `name` names.
+    fn named(name: &str) -> Option<Repeat> {
+        REPEATS.iter().position(|r| *r == name).and_then(|i| Repeat::VARIANTS.get(i).copied())
     }
 }
 
@@ -68,11 +72,7 @@ impl Schedule {
             Some((h.parse().ok()?, m.parse().ok()?))
         };
         let enabled = |c: &Resolved| c.value("notify.enabled").as_bool();
-        let repeat = |c: &Resolved| match c.value("notify.repeat").as_str()? {
-            "change" => Some(Repeat::Change),
-            "always" => Some(Repeat::Always),
-            _ => None,
-        };
+        let repeat = |c: &Resolved| Repeat::named(c.value("notify.repeat").as_str()?);
         Schedule {
             enabled: enabled(config).or_else(|| enabled(&defaults)).unwrap_or_default(),
             days: days(config).or_else(|| days(&defaults)).unwrap_or_default(),
@@ -275,6 +275,13 @@ mod tests {
         ] {
             assert_eq!(schedule(days, when).latest(at(now)), Some(at(want)), "{days:?} {when} {now}");
         }
+    }
+
+    #[test]
+    fn each_repeat_value_the_registry_takes_is_a_policy() {
+        assert_eq!(REPEATS.len(), Repeat::VARIANTS.len());
+        assert_eq!((Repeat::named("always"), Repeat::named("change")), (Some(Repeat::Always), Some(Repeat::Change)));
+        assert_eq!(Repeat::Change.name(), "change");
     }
 
     #[test]
