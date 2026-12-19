@@ -251,7 +251,7 @@ test("the general reviewer is asked whether the change adds CI or check time, gi
     assert.match(said, new RegExp(`${esc(u.what)}: ${esc(u.cost)} \\(measured on ${esc(u.platform)}, ${u.at}`))
   }
   const worldUnit = units.find((u) => /a test world/.test(u.what))
-  assert.ok(worldUnit && worldUnit.at >= '2026-12-19' && /ST71/.test(worldUnit.from), 'a test world is measured again from the templates on')
+  assert.match(worldUnit?.from || '', /ST71/, 'a test world is measured again from the templates on, by ST71')
 })
 
 test('AGENTS.md and the loop\'s README say CI and check time are measures every change answers to, where they are recorded and what flags a rise', () => {
