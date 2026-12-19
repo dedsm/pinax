@@ -121,8 +121,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   run's wall must pass it by to be flagged, and the `ceiling` no job may pass.
 - `checkTime`: how far a phase of the full check must grow against the same phase in the base's last gated build for
   the gate to name it: past `threshold` times its time, and by `least` seconds at least.
-- `costs`: the unit costs of CI and check time the general reviewer is given, a decision taken at a date (`at`), each
-  with the platform it was measured on (ST68's: a loop step, a test world, a black-box test that starts the binary).
+- `costs`: the unit costs of CI and check time the general reviewer is given (a loop step, a test world, a black-box
+  test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
+  (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
 - `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop"),
   and those of them generated from elsewhere (`generated`: the declaration's table, which archcheck regenerates for a
   product story, so such a story is no loop change);

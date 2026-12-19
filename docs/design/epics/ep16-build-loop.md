@@ -314,8 +314,9 @@ environment only `main` may use once David moves it there.
   phase in the base's last gated build, so a slow test shows in the build that added it.
 - **AC75** `check`: (ST69) The general reviewer's brief asks whether the change adds CI or check time, giving the
   gate's phase deltas (AC74) and the unit costs the config records as ST68 measured them, each with the platform it was
-  measured on (a loop step about 130 ms and a test world about 175 ms of CPU, on Linux; a black-box test that starts
-  the binary about twice as costly on macOS as on Linux); added time is a finding like any other, answered before
+  measured on (a loop step about 130 ms and a test world about 175 ms of CPU, on Linux, the test world measured again
+  by ST71 at about 25 ms, each unit dated; a black-box test that starts the binary about twice as costly on macOS as on
+  Linux); added time is a finding like any other, answered before
   `ready`.
 - **AC76** `doc`: (ST69) AGENTS.md and the loop's README say that CI and check time are measures every change answers
   to, where the loop records them and what flags a rise.
@@ -1077,7 +1078,8 @@ scripts, their black box.
 - The reviewers (AC75): the unit costs ST68 measured, a loop step about 130 ms of CPU, a test world about 175 ms, a
   black-box test that starts the binary about twice as much on macOS as on Linux, are recorded in the loop's config
   with their date, as a decision taken at a date, and given to the general reviewer with the gate's deltas; a new
-  dependency, job or test world is CI time too.
+  dependency, job or test world is CI time too. (ST71 measured a test world again, about 25 ms once copied from its
+  file's template, and dates each unit on its own.)
 
 - **Size**: M: what the `ci` step records, the report, the tally and health, the gate's phases, the general
   reviewer's brief and the loop's config, with their tests; one concern across the loop's records, so it stays whole.
