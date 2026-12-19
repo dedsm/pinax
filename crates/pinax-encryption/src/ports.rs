@@ -90,35 +90,14 @@ pub trait RepoProbe {
     fn check_out_head(&self) -> Result<(), String>;
 }
 
+pub use pinax_kernel::store::ObjectId;
+
 /// A blob of a tree or of the index: its path, mode and id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub path: RelPath,
     pub mode: FileMode,
     pub id: ObjectId,
-}
-
-/// A git object's id: 40 (SHA-1) or 64 (SHA-256) lowercase hexadecimal digits, as git prints them.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ObjectId(String);
-
-impl ObjectId {
-    /// The id `text` is, or none when it is not one.
-    pub fn parse(text: &str) -> Option<ObjectId> {
-        let hex = text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-        (hex && matches!(text.len(), 40 | 64)).then(|| ObjectId(text.to_owned()))
-    }
-
-    /// Its text.
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl std::fmt::Display for ObjectId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
 }
 
 /// A blob's mode in a tree or the index, as git prints it: six octal digits (`100644`, `100755`, `120000`).

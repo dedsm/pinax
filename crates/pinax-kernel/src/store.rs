@@ -70,6 +70,34 @@ impl fmt::Display for WriteError {
 
 impl std::error::Error for WriteError {}
 
+/// A git object's id: 40 (SHA-1) or 64 (SHA-256) lowercase hexadecimal digits, as git prints them.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ObjectId(String);
+
+impl ObjectId {
+    /// The id `text` is, or none when it is not one.
+    pub fn parse(text: &str) -> Option<ObjectId> {
+        let hex = text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        (hex && matches!(text.len(), 40 | 64)).then(|| ObjectId(text.to_owned()))
+    }
+
+    /// Whether it is the id of no object (all zeros): a branch's on the side that has none.
+    pub fn is_zero(&self) -> bool {
+        self.0.bytes().all(|b| b == b'0')
+    }
+
+    /// Its text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for ObjectId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 /// Writing the files of a store's working tree, by their paths from its root: how a write set a context computed is
 /// applied. The fs adapter implements it on disk.
 pub trait StoreWriter {
