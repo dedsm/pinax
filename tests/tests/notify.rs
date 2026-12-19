@@ -185,18 +185,19 @@ fn the_ledger_keeps_what_it_does_not_know() {
         &s,
         &format!(
             "{{\"stores\": {{\"{}\": {{\"sent\": [\"ab\"], \"note\": 5, \"claimed_slot\": \"2026-11-30T10:00\"}}, \
-             \"/other\": {{}}}}, \"extra\": \"x\", \"schema\": 1}}",
+             \"~other\": {{}}}}, \"extra\": \"x\", \"schema\": 1}}",
             key(&s)
         ),
     );
     claim(&s, "2026-12-07T10:05").code(0);
     let text = fs::read_to_string(ledger(&s)).expect("the ledger");
     let want = format!(
-        "{{\n  \"extra\": \"x\",\n  \"schema\": 1,\n  \"stores\": {{\n    \"/other\": {{}},\n    \"{}\": {{\n      \
+        "{{\n  \"extra\": \"x\",\n  \"schema\": 1,\n  \"stores\": {{\n    \"{}\": {{\n      \
          \"claimed_at\": \"2026-12-07T10:05:00\",\n      \"claimed_slot\": \"2026-12-07T10:00\",\n      \"note\": 5,\n      \
-         \"sent\": [\n        \"ab\"\n      ]\n    }}\n  }}\n}}\n",
+         \"sent\": [\n        \"ab\"\n      ]\n    }},\n    \"~other\": {{}}\n  }}\n}}\n",
         key(&s)
     );
+    // `~other` sorts after every absolute path, wherever the sandbox is
     assert_eq!(text, want);
 }
 
