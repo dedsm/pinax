@@ -2014,3 +2014,15 @@ test("a reviewer's diff is bounded as the facts are: a file's cut at 32 KB and p
   assert.match(said, new RegExp(`crates/pinax-new/src/e\\.rs[^\\n]*left out[^\\n]*\`git diff ${range} -- crates/pinax-new/src/e\\.rs\``), 'and named with the git diff that shows it')
   assert.match(said, new RegExp(`tests/tests/a\\.rs[^\\n]*\`git diff ${range} -- tests/tests/a\\.rs\``), 'every file after it too')
 })
+
+test('a file whose first line alone passes 32 KB is named for that, and the files after it are still given', () => {
+  const files = ['crates/pinax-kernel/src/long.rs', 'crates/pinax-kernel/src/lib.rs']
+  const w = porting('facts-long-line', files)
+  w.write(files[0], `${'x'.repeat(40000)}\n`)
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = builderFacts(w, brief)
+  assert.match(facts, /crates\/pinax-kernel\/src\/long\.rs[^\n]*left out[^\n]*first line alone passes 32768 bytes/, 'named for its long line')
+  assert.doesNotMatch(facts, /reached 98304 bytes/, 'not for a total it never reached')
+  assert.match(facts, /^ +1\tpub fn kernel\(\) \{\}$/m, 'the file after it still given')
+})

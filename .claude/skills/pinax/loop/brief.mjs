@@ -324,7 +324,13 @@ const take = (bounds, text) => {
     size += more
     n += 1
   }
-  if (!n) return { bytes, lines: all.length, shown: null, cut: false }
+  if (!n) {
+    // Nothing of it fits: its first line alone passes a file's bound, or the whole has reached its own, and then every
+    // text after it is left out too, however small.
+    const long = all.length > 0 && Buffer.byteLength(all[0]) + 1 > bounds.file
+    if (!long) bounds.used = bounds.total
+    return { bytes, lines: all.length, shown: null, cut: false, long }
+  }
   bounds.used += size
   return { bytes, lines: all.length, shown: all.slice(0, n), cut: true }
 }
@@ -389,6 +395,7 @@ const fileFacts = (root, bounds, rel) => {
 // stopped, or named alone with its size and line count.
 const given = (bounds, title, text, from, rest, left) => {
   const got = take(bounds, text)
+  if (got.long) return [`### ${title}: left out, ${got.bytes} bytes, ${linesOf(got.lines)}: its first line alone passes ${bounds.file} bytes; ${left}`, '']
   if (!got.shown) return [`### ${title}: left out, ${got.bytes} bytes, ${linesOf(got.lines)}: the facts reached ${bounds.total} bytes in all; ${left}`, '']
   const end = from + got.shown.length - 1
   const head = got.cut
@@ -470,7 +477,8 @@ const diffOf = (root, cfg, range) => {
       continue
     }
     const got = take(bounds, `${text}\n`)
-    if (!got.shown) named.push(`- \`${name}\`: left out, ${got.bytes} bytes, ${linesOf(got.lines)} of diff, past ${bounds.total} bytes in all: ${command} shows it`)
+    if (got.long) named.push(`- \`${name}\`: left out, ${got.bytes} bytes, ${linesOf(got.lines)} of diff, its first line alone past ${bounds.file} bytes: ${command} shows it`)
+    else if (!got.shown) named.push(`- \`${name}\`: left out, ${got.bytes} bytes, ${linesOf(got.lines)} of diff, past ${bounds.total} bytes in all: ${command} shows it`)
     else {
       shown.push(...got.shown)
       if (got.cut) named.push(`- \`${name}\`: cut at line ${got.shown.length} of its ${got.lines} lines of diff (${got.bytes} bytes), its first ${bounds.file} bytes at most: ${command} shows the rest`)
