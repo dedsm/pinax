@@ -2,7 +2,9 @@
 //! configuration (`gitconfig` under its root).
 
 use std::fs;
+use std::io::Write;
 use std::path::Path;
+use std::process::Stdio;
 
 use crate::{Run, Sandbox};
 
@@ -79,5 +81,106 @@ impl Sandbox {
         for (rel, text) in files {
             self.stage(rel, text);
         }
+    }
+}
+
+impl Sandbox {
+    /// `git <args>` in the store with `input` on its stdin, the sandbox's environment.
+    pub fn git_with_input(&self, args: &[&str], input: &[u8]) -> Run {
+        let mut child = self
+            .command(Path::new("git"), &self.store())
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("git runs");
+        let mut stdin = child.stdin.take().expect("its stdin");
+        let _ = stdin.write_all(input);
+        drop(stdin);
+        Run::from(child.wait_with_output().expect("git finishes"))
+    }
+
+    /// The bytes `git <args>` writes to stdout in the store, which must exit 0: a blob as git stores it,
+    /// ciphertext included (`Run`'s text would not keep its bytes).
+    #[track_caller]
+    pub fn git_bytes(&self, args: &[&str]) -> Vec<u8> {
+        let out = self.command(Path::new("git"), &self.store()).args(args).output().expect("git runs");
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        out.stdout
+    }
+
+    /// The raw bytes git stores for `spec` (`HEAD:<path>`, `:<path>`), past every filter: ciphertext stays
+    /// ciphertext.
+    #[track_caller]
+    pub fn blob(&self, spec: &str) -> Vec<u8> {
+        self.git_bytes(&["cat-file", "blob", spec])
+    }
+
+    /// The id of a blob of `data`, written to the store's repository as it is, past every filter
+    /// (`hash-object -w --no-filters`).
+    #[track_caller]
+    pub fn raw_blob(&self, data: &[u8]) -> String {
+        let run = self.git_with_input(&["hash-object", "-w", "--no-filters", "--stdin"], data).ok();
+        run.stdout.trim().to_owned()
+    }
+
+    /// The id of a blob of `data` cleaned as git cleans a file at `path` (its filters, git-crypt's encryption
+    /// included), written to the store's repository.
+    #[track_caller]
+    pub fn filtered_blob(&self, path: &str, data: &[u8]) -> String {
+        let run = self.git_with_input(&["hash-object", "-w", &format!("--path={path}"), "--stdin"], data).ok();
+        run.stdout.trim().to_owned()
+    }
+
+    /// Stages `data` at `path` with `mode` as it is, past every filter: plaintext where git would encrypt, a link,
+    /// a key file.
+    #[track_caller]
+    pub fn stage_raw(&self, path: &str, data: &[u8], mode: &str) {
+        let id = self.raw_blob(data);
+        self.git(&["update-index", "--add", "--cacheinfo", &format!("{mode},{id},{path}")]).ok();
+    }
+
+    /// `git add <paths>` with git-crypt's clean filter overridden: the files' plaintext in the index.
+    #[track_caller]
+    pub fn add_past_the_filter(&self, paths: &[&str]) {
+        let mut args = vec!["-c", "filter.git-crypt.clean=cat", "-c", "filter.git-crypt.required=false", "add", "--"];
+        args.extend(paths);
+        self.git(&args).ok();
+    }
+
+    /// A commit of what is staged, with `message`, past every hook.
+    #[track_caller]
+    pub fn commit_past_hooks(&self, message: &str) {
+        self.git(&["-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "--allow-empty", "-m", message])
+            .ok();
+    }
+
+    /// A commit of `files` (each a path and the id of the blob it holds) on top of `parent`, with `message`, made
+    /// with git's plumbing (no filter, no hook, the working tree and the index untouched), at `reference`; its id.
+    #[track_caller]
+    pub fn plumb(&self, files: &[(&str, &str)], parent: &str, message: &str, reference: &str) -> String {
+        let index = self.root().join("plumb.index");
+        let _ = fs::remove_file(&index);
+        let index = index.display().to_string();
+        let with_index = |args: &[&str]| {
+            let out = self
+                .command(Path::new("git"), &self.store())
+                .env("GIT_INDEX_FILE", &index)
+                .args(args)
+                .output()
+                .expect("git runs");
+            let run = Run::from(out);
+            assert_eq!(run.code, 0, "git {args:?}: {}", run.stderr);
+            run.stdout.trim().to_owned()
+        };
+        with_index(&["read-tree", parent]);
+        for (path, id) in files {
+            with_index(&["update-index", "--add", "--cacheinfo", &format!("100644,{id},{path}")]);
+        }
+        let tree = with_index(&["write-tree"]);
+        let commit = self.git(&["commit-tree", &tree, "-p", parent, "-m", message]).ok().stdout.trim().to_owned();
+        self.git(&["update-ref", reference, &commit]).ok();
+        commit
     }
 }

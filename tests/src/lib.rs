@@ -27,7 +27,7 @@ mod pages;
 mod store;
 
 pub use contract::golden;
-pub use crypt::{CRYPT_HEADER, GITATTRIBUTES, PAGE};
+pub use crypt::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE};
 pub use pages::{PERSONAL, STAMP, bucket, fm};
 
 use std::fs;

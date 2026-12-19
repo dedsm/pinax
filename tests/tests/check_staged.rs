@@ -65,11 +65,6 @@ fn store_arg(s: &Sandbox) -> String {
     s.store().display().to_string()
 }
 
-/// A commit of what is staged, past every hook.
-fn hookless_commit(s: &Sandbox) {
-    s.git(&["-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "-m", "store: 1 file"]).ok();
-}
-
 // ------------------------------------------------------------------ the fixed clock
 
 #[test]
@@ -248,7 +243,7 @@ fn a_near_miss_milestone_the_commit_adds_is_an_error_and_one_committed_a_warning
     );
     let run = gate(&s).code(1);
     assert_eq!(run.errors(), [finding.as_str()]);
-    hookless_commit(&s);
+    s.commit_past_hooks("store: 1 file");
     s.stage("projects/p3.md", &format!("{p3}\nA line about it.\n"));
     let run = gate(&s).ok();
     assert_eq!(run.warnings(), [finding.as_str()]);
@@ -372,7 +367,7 @@ fn a_raw_file_is_added_or_removed_never_modified() {
     let s = store();
     s.stage("raw/2026-12-09-a.md", "doc\n");
     gate(&s).ok();
-    hookless_commit(&s);
+    s.commit_past_hooks("store: 1 file");
     s.stage("raw/2026-12-09-a.md", "doc, edited\n");
     let run = gate(&s).code(1);
     let store = store_arg(&s);
@@ -434,7 +429,7 @@ fn a_newer_stamp_in_the_index_or_the_working_tree_alone_is_refused() {
 fn a_committed_newer_stamp_cannot_be_hidden() {
     let s = store();
     s.stage(STAMP.0, "99\n");
-    hookless_commit(&s);
+    s.commit_past_hooks("store: 1 file");
     s.git(&["rm", "-q", STAMP.0]).ok();
     s.stage("projects/p2.md", &project("P2", ""));
     let run = gate(&s).code(1);
