@@ -461,7 +461,7 @@ that wraps (the epics wrap them by two spaces, the reader takes four), so every 
 that wraps its criteria, has carried them cut short; and it keeps only the first line of a Files list whose entry wraps by six spaces (it takes eight).
 The reviewers read the epic itself, which limited the harm. Built by name before ST58 (`/pinax:feat EP16 ST61`), whose
 criteria all wrap. Its black box is `scripts/dev epic`'s own command, `cargo run -p xtask -- epic`, run by
-`tests/tests/epic.rs` on a planted epics tree, as the archcheck tests run cargo on theirs. It needs no binary built
+`tests/tests/story.rs` on a planted epics tree, as the archcheck tests run cargo on theirs. It needs no binary built
 beforehand (and builds in a target directory of its own, never waiting on the cargo that runs the tests), so red sees the reader's answers, never a missing binary, and neither `scripts/dev` nor the loop changes.
 A first build stopped at red because the loop takes no test under `xtask/tests/`.
 
@@ -475,10 +475,10 @@ A first build stopped at red because the loop takes no test under `xtask/tests/`
 - **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/epic.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/story.rs && scripts/dev check`
 - **Files**:
     - `xtask/src/main.rs` — continuation lines for criteria, fields and Files entries
-    - `tests/tests/epic.rs` — the reader run on planted epics: wrapped criteria, fields and Files entries, nested items
+    - `tests/tests/story.rs` — the reader run on planted epics: wrapped criteria, fields and Files entries, nested items
 
 ### ST58: Loop VI: loop changes judged on cost, time and quality, and each build's forecast
 
@@ -714,7 +714,7 @@ misses, is dropped, superseded. Built by name (`/pinax:feat EP16 ST65`), after S
 with which it shares the review guarantee: ST64 lists the unnamed published files of the diff in the general reviewer's
 brief and changes what the risk table's architecture row calls, and ST65 moves the glossary gap onto the same diff and
 takes the Files out of what calls a reviewer. Each behaviour is proven through its black box: the epic reader by
-`tests/tests/epic.rs`, the derived table by `tests/tests/archcheck.rs`, the loop by its own scripts.
+`tests/tests/story.rs`, the derived table by `tests/tests/archcheck.rs`, the loop by its own scripts.
 
 It lands second. A change to the specs before it, reviewed against the epic format as any is, gives every open story
 its Contexts line, and a Read line where useful, and moves into its prose the words its Files entries said beyond their
@@ -724,7 +724,7 @@ longer read Files it removes the open stories' Files lines and the Files rule of
 
 It replaces criteria of this epic built on Files: AC2 and AC5 (the glossary gap from the Files) with AC45 and AC46,
 AC6, AC9 and AC22 (risk, contexts and triggers predicted from the Files) with AC44, AC29's Files entry with AC41, and
-AC30's text of the listed files with AC42. The tests that pin them, the loop's and `tests/tests/epic.rs`, change in a
+AC30's text of the listed files with AC42. The tests that pin them, the loop's and `tests/tests/story.rs`, change in a
 commit of their own, which the gate lists for the reviewer (AGENTS.md, "Never").
 
 - The epic format: an open story carries `- **Contexts**: <name>; <name>…`, the declaration's names of the runtime
@@ -774,7 +774,7 @@ Its own section carries the form it brings, its Contexts and Read lines, beside 
 - **Status**: done
 - **Depends on**: ST62, ST64
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/epic.rs && scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/story.rs && scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
 - **Read**: `.claude/skills/pinax/loop/brief.mjs` — where the Files are read today: the touches, the contexts beside
   the size, the glossary gap, the triggers and the reviewers they call; `.claude/skills/pinax/loop/gate.mjs` — what the

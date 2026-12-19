@@ -229,6 +229,9 @@ const PLANTED = {
   'docs/design/stories/s01-a.md': '# S1: A story\n\n## Acceptance criteria\n\n- **AC1** `test`: (E01) The epic works, as S1 asks.\n\n## Epics\n\n### E01: A thing\n\n- **Depends on**: none\n',
   'docs/design/stories/s16-build-loop.md':
     '# S16: The build loop\n\n## Acceptance criteria\n\n- **AC59** `check`: (E67) The specs are read from `docs/design/epics/`, one file per epic (today\'s\n  story), as S16 says.\n- **AC2** `check`: (E66) An epic of S16 depends on E65.\n\n## Epics\n\n### E66: The one before\n\n- **Depends on**: E65\n\n### E67: Loop XV: stories become epics and epics stories\n\nThe large unit becomes an **epic**, EP1 to EP16, and an old `E12` is `ST12`, an old `S6` is `EP6`.\n\n- **Size**: M: a loop epic split only by what it risks\n- **Depends on**: E66\n\n## Reference\n\nE58 and E59 port it.\n',
+  // A file that keeps its name through the rename, and a spec that names it.
+  'tests/tests/story.rs': '// The reader\'s test.\n',
+  'docs/design/stories/s02-b.md': '# S2: B\n\nThe epics are read by the story reader, tested by `tests/tests/story.rs`.\n',
   'AGENTS.md': '# Rules\n\nCommit with `Epic: <id>`, and a fix names `Fixes-epic: <that epic>`; `scripts/dev story <story | next> [--epic <id>]` reads `docs/design/stories/`.\n',
   'docs/design/decisions/d-012-epics-hold-stories.md': '# D-012\n\nAn old `E12` is `ST12`; the story S6 is the epic EP6.\n',
   'docs/design/proposals.json': '{"proposals": [{"id": "P1", "title": "The story S1", "state": "accepted", "epic": "E07"}]}\n',
@@ -257,6 +260,8 @@ test('the rename script renames the living documents, leaves history and the ren
   assert.ok(!Object.keys(t).some((f) => f.startsWith('docs/design/stories/')), `the specs moved: ${Object.keys(t)}`)
   assert.equal(t['docs/design/epics/ep01-a.md'], '# EP1: An epic\n\n## Acceptance criteria\n\n- **AC1** `test`: (ST01) The story works, as EP1 asks.\n\n## Stories\n\n### ST01: A thing\n\n- **Depends on**: none\n')
   assert.equal(t['docs/design/epics/index.md'], '# Epics\n\nEach epic is one file here.\n\n## Format\n\n- `## Stories`: one `### <story id>: <title>` per story, built in order; a story is a vertical slice. An epic holds a story or more, and ST01 is the first.\n')
+  assert.equal(t['docs/design/epics/ep02-b.md'], '# EP2: B\n\nThe stories are read by the epic reader, tested by `tests/tests/story.rs`.\n', 'a path to a file that keeps its name stays as written')
+  assert.equal(t['tests/tests/story.rs'], "// The reader's test.\n")
   assert.equal(t['docs/design/epics/_template.md'], '# EP<n>: <title>\n\n## Stories\n\n### ST<nn>: <title>\n')
   const loop = t['docs/design/epics/ep16-build-loop.md']
   assert.ok(loop.startsWith('# EP16: The build loop\n'), loop)

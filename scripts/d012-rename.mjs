@@ -42,7 +42,20 @@ function listed(dir, ext) {
   }
 }
 
-const whole = (text) => pathsIn(idsIn(renameWords(text)))
+// A path to a file that keeps its name through the rename (tests/tests/story.rs, the reader's test) is left as written:
+// the swap would turn its words into a path that does not exist. Every path-like token naming a file the tree holds
+// outside the old specs folder is set aside before the swap and put back after it.
+const PATH = /[\w.-]+(?:\/[\w.-]+)+\.\w+/g
+const kept = (text) => [...new Set(text.match(PATH) || [])].filter((p) => !p.startsWith(`${SPECS.before}/`) && fs.existsSync(at(p)) && fs.statSync(at(p)).isFile())
+const keeping = (swap) => (text) => {
+  const paths = kept(text)
+  let out = text
+  paths.forEach((p, i) => { out = out.replaceAll(p, `\u0000${i}\u0000`) })
+  out = swap(out)
+  paths.forEach((p, i) => { out = out.replaceAll(`\u0000${i}\u0000`, p) })
+  return out
+}
+const whole = keeping((text) => pathsIn(idsIn(renameWords(text))))
 
 // The template's slice placeholders from before the slices had E ids (`S<n>.1`, `S<m>.<k>`) are a story's.
 const placeholders = (text) => text.replace(/\bS<n>\.\d+\b/g, 'E<nn>').replace(/\bS<m>\.<k>/g, 'E<nn>')
