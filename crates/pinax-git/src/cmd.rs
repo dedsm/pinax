@@ -1,5 +1,7 @@
 //! Running git on the store: the one place git runs (brain.py's `_git_store`). Every invocation is
-//! `git --literal-pathspecs -C <store> …`, through the process toolkit, without the variables that would point git at
+//! `git --literal-pathspecs --no-replace-objects -C <store> …` (the objects as the repository holds them, which is what
+//! a push sends: a replace ref would otherwise hide a plaintext commit or blob from every read, the gate's included;
+//! brain followed them), through the process toolkit, without the variables that would point git at
 //! another repository: a hook, or a caller inside another repository's git, passes GIT_DIR, GIT_WORK_TREE,
 //! GIT_INDEX_FILE and the like down, and they would win over `-C`. Which variables those are is git's own answer
 //! (`git rev-parse --local-env-vars`, the list git itself clears when it runs a command in another repository), asked
@@ -107,8 +109,8 @@ impl Git {
         }
     }
 
-    /// `git --literal-pathspecs -C <store> <args>`, ready to run: without the caller's repository variables; a commit
-    /// verb the fixed clock refuses is no command.
+    /// `git --literal-pathspecs --no-replace-objects -C <store> <args>`, ready to run: without the caller's repository
+    /// variables; a commit verb the fixed clock refuses is no command.
     pub(crate) fn command<I, S>(&self, args: I) -> Result<Command, Refused>
     where
         I: IntoIterator<Item = S>,
@@ -119,7 +121,12 @@ impl Git {
             return Err(refused);
         }
         Ok(Command::new(self.tool.program())
-            .args([OsStr::new("--literal-pathspecs"), OsStr::new("-C"), self.store.as_os_str()])
+            .args([
+                OsStr::new("--literal-pathspecs"),
+                OsStr::new("--no-replace-objects"),
+                OsStr::new("-C"),
+                self.store.as_os_str(),
+            ])
             .args(args)
             .env_remove(self.local_vars()))
     }
