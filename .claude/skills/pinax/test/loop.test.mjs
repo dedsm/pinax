@@ -1862,7 +1862,7 @@ test("the stories index says how an epic declares its risk and its size's reason
 // A file of `n` numbered lines of 40 bytes each, so 1,000 of them pass the 32 KB a file is given whole.
 const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
 // The planted story with its epic's Ports line and its Files replaced, and the story reader's answer to match.
-const portingStory = (files, ports = 'Ports (brain.py lines): 2–4, 7 (one line).') =>
+const portingStory = (files, ports = 'Ports (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.') =>
   STORY.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
     /- \*\*Files\*\*:\n[\s\S]*$/,
     `- **Files**:\n${files.map((f) => `    - \`${f}\``).join('\n')}\n`,
@@ -1901,7 +1901,7 @@ test("the brief writes the builder's facts to one file: the epic's section, its 
   assert.match(facts, /assets\/logo\.png[^\n]*a binary file/, 'a binary file is named')
   assert.doesNotMatch(facts, /PNG/, 'never printed')
   for (const n of [2, 3, 4, 7]) assert.match(facts, new RegExp(`^ +${n}\\tbrain line ${n}$`, 'm'), `brain.py line ${n}, numbered`)
-  for (const n of [1, 5, 6, 8]) assert.doesNotMatch(facts, new RegExp(`\\tbrain line ${n}$`, 'm'), `brain.py line ${n} is not cited`)
+  for (const n of [1, 5, 6, 8]) assert.doesNotMatch(facts, new RegExp(`\\tbrain line ${n}$`, 'm'), `brain.py line ${n} is not cited: an id, a code span and a decimal cite none`)
   assert.ok(facts.indexOf('### E01: A thing') < facts.indexOf('pub fn kernel'), 'the section first')
 })
 
@@ -2014,6 +2014,9 @@ test("a reviewer's diff is bounded as the facts are: a file's cut at 32 KB and p
   assert.doesNotMatch(said, /^\+e 00001 /m, 'a file past 96 KB is left out')
   assert.match(said, new RegExp(`crates/pinax-new/src/e\\.rs[^\\n]*left out[^\\n]*\`git diff ${range} -- crates/pinax-new/src/e\\.rs\``), 'and named with the git diff that shows it')
   assert.match(said, new RegExp(`tests/tests/a\\.rs[^\\n]*\`git diff ${range} -- tests/tests/a\\.rs\``), 'every file after it too')
+  for (const f of ['b', 'c', 'd']) {
+    assert.match(said, new RegExp(`crates/pinax-new/src/${f}\\.rs[^\\n]*(?:cut|left out)[^\\n]*\`git diff ${range} -- crates/pinax-new/src/${f}\\.rs\``), `${f}.rs, cut or left out, named with its git diff`)
+  }
   // The whole is the brief: what it says before the diff counts, and so does every line of the diff.
   const named = said.split('\n').filter((l) => /^- `[^`]+`: (?:cut|left out)/.test(l))
   const bytes = Buffer.byteLength(said.split('\n## Your answer')[0]) - named.reduce((n, l) => n + Buffer.byteLength(l) + 1, 0)
@@ -2030,4 +2033,20 @@ test('a file whose first line alone passes 32 KB is named for that, and the file
   assert.match(facts, /crates\/pinax-kernel\/src\/long\.rs[^\n]*left out[^\n]*first line alone passes 32768 bytes/, 'named for its long line')
   assert.doesNotMatch(facts, /reached 98304 bytes/, 'not for a total it never reached')
   assert.match(facts, /^ +1\tpub fn kernel\(\) \{\}$/m, 'the file after it still given')
+})
+
+test('a cited range of brain.py past 32 KB is cut at a line with where it stopped, and one past 96 KB is named alone', () => {
+  const w = porting('facts-ranges', ['crates/pinax-kernel/src/lib.rs'], { ports: 'Ports (brain.py lines): 1–1000, 2001–3000, 4001–5000, 6001–7000.' })
+  fs.mkdirSync(path.join(BASE, 'facts-ranges', 'brain'), { recursive: true })
+  const brain = path.join(BASE, 'facts-ranges', 'brain', 'brain.py')
+  fs.writeFileSync(brain, bulk(8000, 'p'))
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = builderFacts(w, brief)
+  assert.match(facts, /^ +819\tp 00819 /m, 'a range given to its first 32 KB')
+  assert.doesNotMatch(facts, /^ +820\tp 00820 /m, 'and no further')
+  assert.match(facts, /brain\.py lines 1–1000 \(1000 lines, 40000 bytes\): cut[^\n]*stopped at line 819[^\n]*read on from line 820 of [^\n]*brain\.py/, 'its line count, where it stopped and where the rest is')
+  assert.match(facts, /^ +2001\tp 02001 /m, 'the next range from its first line')
+  assert.match(facts, /brain\.py lines 6001–7000: left out, 40000 bytes, 1000 lines/, 'a range past 96 KB named with its size and line count')
+  assert.doesNotMatch(facts, /\tp 06001 /, 'and never printed')
 })

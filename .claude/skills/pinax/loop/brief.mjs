@@ -351,12 +351,13 @@ const fenced = (lines, info = '') => {
 }
 
 // The line ranges a section's Ports lines cite (`Ports (brain.py lines): 4752–4894, 4946–5192 (minus …)`), sorted and
-// merged; a number inside a word (N2) is none.
+// merged; a number inside a word (N2), an id (D-001), a decimal or a code span is none, and one that ends a sentence
+// counts.
 export const portsOf = (cfg, section) => {
   const re = new RegExp(cfg.facts?.ports || '^Ports \\(brain\\.py lines\\):(.*)$', 'gm')
   const ranges = []
   for (const line of section.matchAll(re)) {
-    for (const m of line[1].matchAll(/(?<![\w.])(\d+)(?:\s*[–—-]\s*(\d+))?(?![\w.])/g)) {
+    for (const m of line[1].replace(/`[^`]*`/g, ' ').matchAll(/(?<![\w.–—-])(\d+)(?:\s*[–—-]\s*(\d+))?(?!\w|\.\d)/g)) {
       const from = Number(m[1])
       const to = m[2] ? Number(m[2]) : from
       if (from > 0 && to >= from) ranges.push([from, to])
