@@ -133,7 +133,7 @@ impl Document<'_> {
 }
 
 /// A value as the JSON holds it (brain's `_config_json_value`): a date as its ISO text, an unset one as null.
-fn json_value(value: &Value) -> serde_json::Value {
+pub(super) fn json_value(value: &Value) -> serde_json::Value {
     match value {
         Value::Int(n) => (*n).into(),
         Value::Bool(b) => (*b).into(),

@@ -131,7 +131,7 @@ reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
   { context = "pages", surface = ["schema", "fields", "page", "frontmatter", "discover", "resolve", "plan", "event",
                                    "texts"] },
-  { context = "config", surface = ["resolved"] },
+  { context = "config", surface = ["resolved", "value"] },
 ]
 uses = []
 

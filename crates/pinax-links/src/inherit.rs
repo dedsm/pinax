@@ -10,6 +10,7 @@
 use std::fmt;
 
 use pinax_config::resolved::{Layer, Resolved};
+use pinax_config::value::Value;
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::fields::{Field, FieldType, field};
 use pinax_pages::page::{Page, Value as Written};
@@ -89,29 +90,6 @@ impl fmt::Display for Source {
     }
 }
 
-/// A setting's value, from the configuration or a page: a count, a text, a date, or none (an unset date key).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Value {
-    Int(i64),
-    Text(String),
-    /// A date, as ISO writes it.
-    Date(String),
-    Unset,
-}
-
-impl Value {
-    /// The value as `config` shows it (brain's `_fmt_value`): a text bare unless it is empty, which is quoted.
-    pub fn shown(&self) -> String {
-        match self {
-            Value::Int(n) => n.to_string(),
-            Value::Text(s) if s.is_empty() => "\"\"".to_owned(),
-            Value::Text(s) => s.clone(),
-            Value::Date(d) => d.clone(),
-            Value::Unset => "(unset)".to_owned(),
-        }
-    }
-}
-
 /// A setting in force: every layer that sets it, lowest first; the last applies.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Setting {
@@ -170,7 +148,7 @@ fn own(page: &Page, f: &Field) -> Option<Value> {
     Some(match f.ty {
         // An int field takes digits alone, within its bounds.
         FieldType::Int => Value::Int(text.parse().ok()?),
-        _ => Value::Text(text.clone()),
+        _ => Value::Str(text.clone()),
     })
 }
 
@@ -190,15 +168,7 @@ pub fn resolve(page: &Node, setting: PerPage, config: &Resolved, index: &RefInde
         PerPage::ReviewCycle => ("reviews.cycle", true, f.inherits),
         PerPage::ReviewAnchor => ("reviews.anchor", true, f.inherits),
     };
-    // The keys a setting answers to hold a count, a cadence or a date.
-    let configured = config.value(key);
-    let value = match (configured.as_int(), configured.as_date(), configured.as_str()) {
-        (Some(n), _, _) => Value::Int(n),
-        (_, Some(d), _) => Value::Date(d.to_string()),
-        (_, _, Some(s)) => Value::Text(s.to_owned()),
-        _ => Value::Unset,
-    };
-    let mut chain = vec![(Source::Config { layer: config.source(key), key }, value)];
+    let mut chain = vec![(Source::Config { layer: config.source(key), key }, config.value(key).clone())];
     if inherit {
         for up in ancestors(page, index).into_iter().rev() {
             if let Some(value) = own(&up.1, f) {
@@ -297,7 +267,7 @@ mod tests {
             assert_eq!(own(&node("r.md", "resource", bad).1, lead), None, "{bad}");
         }
         let cycle = PerPage::ReviewCycle.field();
-        assert_eq!(own(&node("r.md", "resource", "review_cycle: 6m\n").1, cycle), Some(Value::Text("6m".into())));
+        assert_eq!(own(&node("r.md", "resource", "review_cycle: 6m\n").1, cycle), Some(Value::Str("6m".into())));
         assert_eq!(own(&node("r.md", "resource", "review_cycle: 0m\n").1, cycle), None);
     }
 }
