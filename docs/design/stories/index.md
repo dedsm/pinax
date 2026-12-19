@@ -49,6 +49,23 @@ Each story is one file here, `s<n>-<slug>.md`, written from `_template.md`. `scr
     `Cargo.toml` (a new crate, a dependency) lists `Cargo.lock` too. An epic that changes the published language (a
     command, flag, exit or refusal code, store file, contract or hook protocol) lists
     `docs/design/architecture/glossary.md` too; the brief reports a gap when it does not.
+  - **Contexts**: the runtime contexts of the architecture declaration the epic works in (each with a crate), by their
+    declared names, separated by semicolons (a name may hold a comma), in the declaration's order:
+    `- **Contexts**: Pages; Command line (composition root)`. Acceptance tests and Documentation are every epic's and
+    are not named; Build and verification is named when the epic changes the loop, the story reader, archcheck, the
+    dev commands, Nix or CI, never for a dependency alone. The commands the epic adds or extends are named in its text,
+    each a code span whose first word is `pinax` followed by a verb the glossary's Command-line surface lists. Whatever
+    the build needs that a path alone would hint at (a harness helper, a fixture, a new crate, a library, a crate's own
+    tests, a Nix input) the epic's prose says. From E65 on, the brief computes what the builder reads first from the
+    Contexts, the commands and the cited brain.py lines, at `origin/main`, and the Files field goes (D-010); until
+    then every open epic carries both, and the brief reads the Files.
+  - **Read** (optional): existing files worth reading as context, each with its reason,
+    `` `path` — why; `path` — why ``, where the computed list gives too little (the loop's and the tools' epics, whose
+    context has no crate, ports or published parts) or a file outside the epic's contexts explains it (a module a
+    command shares). It says what to read, never what to change: nothing holds the build to change a file it names or
+    to leave one alone, and it never names a file that does not exist yet. From E65 on, the brief prints each with the
+    computed list and refuses the epic as not ready when a Read path does not exist at `origin/main`; the spec
+    reviewer judges that each entry is worth reading, not a prediction of what changes (D-010).
 
 Epic ids are unique across all stories.
 

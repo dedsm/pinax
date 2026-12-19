@@ -18,7 +18,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ### E35: Lifecycle III: sync [--dry-run]
 
-plan (fixed/exclude/mkdir/create/replace/remove), dry run, refusals (plain, dirty, skew ahead), apply, normalize, gitkeeps, untrack ignored, staged reindex, log entry, mechanical commit, put-back on failure, stamp last, warm. Judgment migrations reported, not applied.
+`pinax sync [--dry-run]`: plan (fixed/exclude/mkdir/create/replace/remove), dry run, refusals (plain, dirty, skew ahead), apply, normalize, gitkeeps, untrack ignored, staged reindex, log entry, mechanical commit, put-back on failure, stamp last, warm. Judgment migrations reported, not applied.
 
 Ports (brain.py lines): 13763–14156 (minus adoption).
 
@@ -30,6 +30,7 @@ Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_
 - **Depends on**: E24, E34, E30
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/sync.rs && scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); git adapter; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-lifecycle/Cargo.toml` — pinax-capture, pinax-links
@@ -60,6 +61,8 @@ Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_
 
 The harness builds the brain-v22 repository (git, git-crypt, brain-form commits) from the fixture files; a fixture cannot hold a .git directory.
 
+The kernel's message language gains the adopt subject, which the glossary names among the mechanical subjects (AGENTS.md rule 7). A store whose working stamp is still `.brain-version` is read as one, and the workspaces' hook takes such a store as the store enclosing a folder (notes §1.11).
+
 Ports (brain.py lines): 13763–14156 (structure of a sync), every renamed constant in the glossary table.
 
 Brain tests to cover: test_slow_sync (migration pattern), test_slow_activity (history with brain messages), test_slow_crypt_gate (released blobs).
@@ -72,6 +75,7 @@ Also: fixtures: tests/fixtures/stores/brain-v22/**
 - **Depends on**: E35, E30
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/adopt.rs && scripts/dev check`
+- **Contexts**: Kernel; Store lifecycle (manual and versions); Workspaces; Command line (composition root)
 - **Files**:
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/adopt.rs`
@@ -100,7 +104,7 @@ what brain.nix plus agent-harness/default.nix do:
 - No herdr mod.
 - `scripts/dev check --nix` runs `nix flake check` (module eval test + hook-script tests + package checks).
 
-package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths E40, E22, E23 and E25 read. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks.
+package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths E40, E22, E23 and E25 read. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks. The flake gains a home-manager input for the module's eval test. The Claude Code skill lives under `skills/pinax/`, not under docs/.
 
 It stays whole though its notifier and its agents' hooks could be used apart: nixos-config switches from brain's module to this one in a single step (the story's outcome), so no part ships to anyone before the whole, and every part is proven by the one `nix flake check`.
 
@@ -114,6 +118,9 @@ Brain tests to cover: brain.nix hookTests and notifyTests.
 - **Depends on**: E35, E29, E30
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`
+- **Contexts**: Build and verification
+- **Read**: `flake.nix` — the flake's outputs and checks the module joins; `nix/package.nix` — the package the module
+  installs and where the tool paths are baked; `nix/git-crypt.nix` — the patched git-crypt it puts in `home.packages`
 - **Files**:
     - `flake.nix`
     - `flake.lock` — home-manager input for the module eval test

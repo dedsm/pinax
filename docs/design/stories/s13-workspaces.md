@@ -23,7 +23,7 @@ One capability, a family of commands over one store file: a session learns which
 - `pinax track P [--dir --subdir]` adds the workspace to P's `repos:` claims; `pinax ignore` and `pinax snooze [--days]` record the other two answers in workspaces.md.
 - In `check`: a claim's field rule and the finding for a workspace two pages claim. Every command is refused with ContextOff when workspaces are switched off, `auto` resolved by workspaces.md.
 
-Remote normalisation is our own (identities persist in workspaces.md), with a comment saying why (D-003).
+The Workspaces context's crate begins here. Remote normalisation is our own (identities persist in workspaces.md), with a comment saying why (D-003).
 
 Ports (brain.py lines): 13359–13762 (identity, claims, workspaces.md, where, suggestions, track, ignore, snooze, the hook text), 9613–9639 (the store lines).
 
@@ -35,6 +35,7 @@ Brain tests to cover: track cases of test_slow_encryption (on a locked store), t
 - **Depends on**: E27, E09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/workspaces.rs && scripts/dev test tests/tests/where.rs && scripts/dev check`
+- **Contexts**: Workspaces; git adapter; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-workspaces/Cargo.toml`

@@ -20,11 +20,11 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ### E31: Meetings I: neutral ids, series shape, new --series, mv --neutral, N1/N2
 
-derived neutral ids. Sensitive set. `new resource --series --with P [--cadence --grace-days --dstask-tag]`. `mv --neutral` with the N2 split. v20/N1/N2 findings in check. ContextOff when switched off.
+derived neutral ids. Sensitive set. `pinax new resource --series --with P [--cadence --grace-days --dstask-tag]`. `pinax mv --neutral` with the N2 split. v20/N1/N2 findings in check. ContextOff when switched off.
 
 meetings.md lists each series' last and next meeting, which the series state gives; it arrives with that state (E32).
 
-Neutral ids use the `sha2` crate and `data-encoding` for base32 (D-003).
+The Meetings context's crate begins here. Neutral ids use the `sha2` crate and `data-encoding` for base32 (D-003).
 
 The sensitive set reaches the contracts here: pinax.links/1 (E08) writes `sensitive: false` for every PageRef until it does, and from this epic each PageRef of a sensitive page (a series page, a meeting under a series, a review or evidence page about a person: brain.py's `_sensitive_paths`) says `true`, as brain's `_link_ref` does.
 
@@ -38,6 +38,7 @@ Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series
 - **Depends on**: E25, E14, E11, E17
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/series_shape.rs && scripts/dev test tests/tests/neutral.rs && scripts/dev check`
+- **Contexts**: Meetings and reviews; Views; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `Cargo.toml` — data-encoding (base32); sha2, unless E29 has added it
@@ -69,7 +70,7 @@ Three outcomes, bundled for the series state they all show (who a series is with
 
 It stays whole though a person could use meet and the day's meetings apart: the day's part is a contributor through ports the day already has, about 35 lines of brain (8298–8332) that alone would pay a build's fixed cost for little, and every part shows the one series state.
 
-A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end), on the kernel's date arithmetic (E43).
+A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end), on the kernel's date arithmetic (E43), which gains adding months; the kernel's own tests cover the cadence cases.
 
 Ports (brain.py lines): 5332–5814, 3732–3770, 624–645 (cadence arithmetic), 8298–8332 (meeting items), 10690–10733 (a series' entry and the series list; its `actions` are always `[]`, D-001), 10734–10794 (the series, prep and meetings documents).
 
@@ -83,6 +84,7 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
 - **Depends on**: E31, E27
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev test tests/tests/meetings_md.rs && scripts/dev test tests/tests/meet_contracts.rs && scripts/dev test tests/tests/meet_day.rs && scripts/dev check`
+- **Contexts**: Kernel; Meetings and reviews; Views; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-kernel/src/date.rs` — adding months, clamped to the month's end (brain.py 624–645)
@@ -109,7 +111,7 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
 
 ### E33: Meetings III: evidence
 
-`new resource --evidence [--subject P]`. `pinax evidence WORDS [--page --from --date]`. `evidence --list --json` (pinax.evidence/1). Evidence line format and prepend-only successors in check.
+`pinax new resource --evidence [--subject P]`. `pinax evidence WORDS [--page --from --date]`. `evidence --list --json` (pinax.evidence/1). Evidence line format and prepend-only successors in check.
 
 Ports (brain.py lines): 5830–6042, 6213–6306, 10795–10867.
 
@@ -123,6 +125,7 @@ Also: fixtures: tests/fixtures/golden/evidence
 - **Depends on**: E32
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/evidence.rs && scripts/dev check`
+- **Contexts**: Meetings and reviews; Views; Command line (composition root)
 - **Files**:
     - `crates/pinax-meetings/src/lib.rs`
     - `crates/pinax-meetings/src/evidence.rs`
@@ -140,7 +143,7 @@ Also: fixtures: tests/fixtures/golden/evidence
 
 ### E34: Meetings IV: perf reviews and cycles
 
-`new resource --perf-review --due D [--subject P]`. `pinax perf [REF] [--write --json --list --new]` (pinax.perf/1, pinax.reviews/1). Review cycles (reviews.cycle/anchor, review_cycle/review_anchor). The review_missing token. The Prepare section in day.
+`pinax new resource --perf-review --due D [--subject P]`. `pinax perf [REF] [--write --json --list --new]` (pinax.perf/1, pinax.reviews/1). Review cycles (reviews.cycle/anchor, review_cycle/review_anchor). The review_missing token. The Prepare section in day.
 
 Ports (brain.py lines): 6134–6212, 6307–6552, 8333–8359, 10868–10960.
 
@@ -154,6 +157,7 @@ Also: fixtures: tests/fixtures/golden/{perf,reviews}
 - **Depends on**: E33
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/perf.rs && scripts/dev test tests/tests/reviews.rs && scripts/dev check`
+- **Contexts**: Meetings and reviews; Views; Command line (composition root)
 - **Files**:
     - `crates/pinax-meetings/src/lib.rs`
     - `crates/pinax-meetings/src/cycles.rs`

@@ -18,9 +18,11 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ### E19: Activity I: the activity clock, activity [--json], q --stale
 
-last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: E20.)
+last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `pinax q --stale N`. (Renames: E20.)
 
 History comes from git's `-z` output (`log --raw -z`) instead of a port of `_git_unquote` (D-003).
+
+The Activity context's crate begins here; the git adapter implements its History port. The harness gains a commit at a given date (GIT_AUTHOR_DATE and GIT_COMMITTER_DATE).
 
 Ports (brain.py lines): 6993–7168, 7605–7926 (minus cache/budget), 11990–12016.
 
@@ -32,6 +34,7 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
 - **Depends on**: E17, E43
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity.rs && scripts/dev check`
+- **Contexts**: Activity; git adapter; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-activity/Cargo.toml`
@@ -58,6 +61,8 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
 
 rename pairing (similarity ratio ≥ 0.5 by kernel::difflib's ratio (D-003)). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
 
+The kernel's Clock port gains the elapsed time, which the system and the fixed clock both give.
+
 Ports (brain.py lines): 7169–7347, cache/budget parts of 7605–7860, 11985–11989.
 
 Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_activity (rename pairing).
@@ -68,6 +73,7 @@ Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_act
 - **Depends on**: E19
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity_renames.rs && scripts/dev test tests/tests/activity_cache.rs && scripts/dev check`
+- **Contexts**: Kernel; Activity; git adapter; clock adapter; Command line (composition root)
 - **Files**:
     - `crates/pinax-activity/src/lib.rs`
     - `crates/pinax-activity/src/renames.rs`
@@ -100,6 +106,7 @@ Brain tests to cover: config --page cases of test_fast_config.
 - **Depends on**: E20, E10
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/config_page.rs && scripts/dev check`
+- **Contexts**: Links; Command line (composition root)
 - **Files**:
     - `crates/pinax-links/src/lib.rs`
     - `crates/pinax-links/src/inherit.rs`

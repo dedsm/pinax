@@ -542,6 +542,9 @@ and a revert of one part would leave the others counting builds the first one ke
 - The judge's thresholds for critical and high findings, red CI runs and later defects go from 0.2 to 0; findings keep
   theirs of 1.
 - `report --status landed` refuses a run whose CI on its pushed head has not passed, naming the step it is at.
+- The feat skill says a report is landed only once CI passed, the retro skill that builds run off their model are kept
+  apart and the trial counted by the effort run, and the loop's README the models by request, the builds kept apart and
+  the thresholds.
 
 - **Size**: M: it changes what health, the baselines, the trial and the judge count, and when a run may be called landed; four behaviours of the loop's numbers, bundled since each corrects what the tally reads from the same reports.
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger), the judge's guarantee and the
@@ -551,6 +554,10 @@ and a revert of one part would leave the others counting builds the first one ke
 - **Depends on**: E58
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/report.mjs` — how a report reads a transcript and records the brief's model and
+  effort; `.claude/skills/pinax/loop/tally.mjs` — health, the size baselines, the effort trial and the judge's
+  verdicts; `.claude/skills/pinax/loop/brief.mjs` — how the brief puts an epic in the effort trial
 - **Files**:
     - `.claude/skills/pinax/loop/report.mjs` — each role's models and efforts by request, beside the brief's; landed
       refused before CI passed
@@ -591,6 +598,8 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
 - The general reviewer's brief lists each changed file of a context with published parts that no part of it names.
 - The risk table's architecture row takes decision records (`docs/design/decisions/**`), so a change that writes or
   amends one is read by the architecture reviewer at its first review too, not only after a fix.
+- The feat and review skills say when the architecture reviewer and the reviewer of the fixes are called after a fix,
+  and the loop's README the reviews after the fixes and the flat re-rating.
 
 - **Size**: M: three holes in the review guarantee (when a review is due, what records, what the reviewer is shown) and the line between the map and the published language in AGENTS.md rule 1 and D-005; bundled because they share the review's state and the general reviewer's brief.
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger) where the review guarantee is
@@ -602,6 +611,10 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
 - **Depends on**: E57, E59
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/brief.mjs` — when the architecture reviewer and the reviewer of the fixes are
+  due, and the general reviewer's brief; `.claude/skills/pinax/loop/review.mjs` — how `review record` reads a findings
+  block and the re-rating; `.claude/skills/pinax/loop/config.json` — the risk table and the rows that call a reviewer
 - **Files**:
     - `.claude/skills/pinax/loop/brief.mjs` — the architecture reviewer again on the fixes; the reviewer of the fixes
       never stood in for, called by a severe fix in any record; the flat re-rating asked for; the unnamed published

@@ -26,7 +26,7 @@ Two outcomes, bundled for the dstask read they share; the reviewers judge each, 
 - `pinax mv` of a person or series page with no `dstask_tag` prints, for each open task tagged with its old stem, the `dstask <id> modify -<old> +<new>` line that retags it, and says so when dstask cannot be read (through the RelocationHook E14 left for it).
 - `pinax capture --item dstask:<uuid>` records the item, and a capture given no --about is about the page its task's project names, when one page carries that name.
 
-The task read arrives with them: `dstask show-open --`, dstask found by PINAX_DSTASK > baked path > PATH, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled. Support: dstask stub.
+The task read arrives with them: `dstask show-open --`, dstask found by PINAX_DSTASK > baked path > PATH, tasks.timeout_seconds, states Ok/Unavailable/Off/Skipped/Absent, DSTASK_GIT_REPO, tasks.enabled. Support: dstask stub. The Promises context's crate and the dstask adapter's begin here, and the root gives Capture the item's key and its project page.
 
 What the day makes of the tasks (task dates in their own offset, person tags, owed/waiting classification, task context) is E52: nothing shows it before the day does, so it arrives after the day, as an outcome of its own.
 
@@ -40,6 +40,7 @@ Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of te
 - **Depends on**: E14, E15
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/dstask.rs && scripts/dev check`
+- **Contexts**: Capture; Promises; dstask adapter; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-promises/Cargo.toml`
@@ -66,7 +67,7 @@ Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of te
 
 `pinax day [--json] [--full] [--no-dstask]`: the workload briefing from pages, milestones and the task read's state: dated items with their due states, quiet pages with their resolved thresholds, limits and balance, the pick and its reasons, flags, the token table and the workload tokens, in brain's order (notes §1.8). `--json` is the pinax.day/1 document with `actions: []`; the text renders the same view. Store tokens come in E27; what the tasks owe and are owed comes in E52.
 
-Attention's quiet, limits, pick and token rules are pure functions over values (AGENTS.md rule 2); the attention crate's own tests cover pick and limits with in-memory inputs, written with the code, and the black-box tests show them through `pinax day`.
+The Attention context's crate begins here. Attention's quiet, limits, pick and token rules are pure functions over values (AGENTS.md rule 2); the attention crate's own tests cover pick and limits with in-memory inputs, written with the code, and the black-box tests show them through `pinax day`.
 
 Ports (brain.py lines): 7927–8003, 8155–8297, 8360–8383, 8419–8484, 8514–8526, 8617–8921 (workload parts), 9583–9612, 9965–10113 (the day document and its text).
 
@@ -78,6 +79,7 @@ Brain tests to cover: test_fast_day (sections, pick, limits, the text), test_fas
 - **Depends on**: E25, E21, E20, E10, E51
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_state.rs && scripts/dev test tests/tests/day.rs && scripts/dev check`
+- **Contexts**: Attention (day, health, review); Views; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-attention/Cargo.toml`
@@ -108,7 +110,7 @@ Brain tests to cover: test_fast_day (sections, pick, limits, the text), test_fas
 
 In `pinax day [--json]`: the tasks I owe (`tasks.owed_tag`) and those owed to me (`tasks.waiting_tag`), only open ones, keyed by uuid and showing dstask's id, each with its people (a person page's `dstask_tag`, else its filename stem; a series' tag stands for the people it is `with`), its dates in their own offset, and its context (the page its dstask `project:` names when one page carries that name, the pages that mention it with their dates and the mentioning line, its creation date). An owed task alerts past the smallest non-zero `owed_alert_days` among its people (a person without one takes the store's), else the store's. Tasks with due dates join the dated items.
 
-Nothing shows these before the day does, so they arrive after it, as a thinner outcome of their own: Promises' logic and Attention's.
+Nothing shows these before the day does, so they arrive after it, as a thinner outcome of their own: Promises' logic and Attention's. The harness's dstask stub gains tasks with people, projects and mentions.
 
 Ports (brain.py lines): 6650–6672 (task dates), 8384–8418 (person tags, the owed threshold, task age), 14774–14828 (task mentions and context), the task parts of 8256–8297 (dated items).
 
@@ -120,6 +122,7 @@ Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and 
 - **Depends on**: E45, E25
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_tasks.rs && scripts/dev check`
+- **Contexts**: Attention (day, health, review); Promises; Command line (composition root)
 - **Files**:
     - `crates/pinax-promises/src/lib.rs`
     - `crates/pinax-promises/src/task.rs` — task dates in their own offset
@@ -150,6 +153,7 @@ Also: fixtures: tests/fixtures/golden/{day,day-minimal,day-plain,health}.json
 - **Depends on**: E45, E52
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day.rs && scripts/dev test tests/tests/health.rs && scripts/dev check`
+- **Contexts**: Commits; Attention (day, health, review); Views; git adapter; Command line (composition root)
 - **Files**:
     - `crates/pinax-attention/src/lib.rs`
     - `crates/pinax-attention/src/hygiene.rs`
@@ -183,6 +187,7 @@ Brain tests to cover: review cases of test_fast_day, test_fast_activity, test_fa
 - **Depends on**: E27
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/review.rs && scripts/dev check`
+- **Contexts**: Attention (day, health, review); Views; Command line (composition root)
 - **Files**:
     - `crates/pinax-attention/src/lib.rs`
     - `crates/pinax-attention/src/review.rs`
@@ -210,6 +215,7 @@ Brain tests to cover: test_fast_notify.
 - **Depends on**: E27
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/notify.rs && scripts/dev check`
+- **Contexts**: Attention (day, health, review); File system adapter; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `Cargo.toml` — sha2

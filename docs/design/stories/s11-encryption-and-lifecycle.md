@@ -19,7 +19,9 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 ### E22: Encryption II: git-crypt adapter, unlock, --key-file, auto-unlock
 
-unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s with std File::lock/try_lock; every command waits for an unlock in progress), re-smudge through the git adapter, --key-file, auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY). --lock, --repoint and --deep move to E23; procedures to E44.
+`pinax encrypt --unlock [--key-file F]`: unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s with std File::lock/try_lock; every command waits for an unlock in progress), re-smudge through the git adapter, --key-file, auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY). --lock, --repoint and --deep move to E23; procedures to E44.
+
+The git-crypt adapter's crate begins here; the re-smudge is the git adapter's `update-index --refresh`. The harness gains a passphrase-less GnuPG key and a locked clone.
 
 Ports (brain.py lines): 12918–13019 (re-smudge), 13071–13170 (the unlock lock), 13171–13248 (unlock), 14262–14296 (auto-unlock).
 
@@ -31,6 +33,7 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
 - **Depends on**: E21
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/unlock.rs && scripts/dev test tests/tests/auto_unlock.rs && scripts/dev check`
+- **Contexts**: Encryption; git adapter; git-crypt adapter; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-gitcrypt/Cargo.toml`
@@ -52,7 +55,7 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
 
 ### E23: Encryption III: --lock, --repoint, gpg adapter, --verify-key
 
-Three outcomes, bundled as modes of the `encrypt` command over the encryption state: `--lock`, `--repoint` and `--verify-key` (with the gpg adapter). The reviewers judge each, and a revert takes them whole. `--deep` is E55: it changes the gate's logic and ships alone.
+Three outcomes, bundled as modes of the `pinax encrypt` command over the encryption state: `--lock`, `--repoint` and `--verify-key` (with the gpg adapter). The reviewers judge each, and a revert takes them whole. `--deep` is E55: it changes the gate's logic and ships alone.
 
 --lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), gpg colon listings parsed in one place, recipient resolution, --verify-key. gpg is found here, by PINAX_GPG > baked path > PATH; PINAX_GPG is new in pinax (brain runs the gpg on PATH) and joins the glossary's tool row.
 
@@ -68,6 +71,7 @@ Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryptio
 - **Depends on**: E22
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt.rs && scripts/dev test tests/tests/verify_key.rs && scripts/dev check`
+- **Contexts**: Encryption; git-crypt adapter; gpg adapter; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `crates/pinax-gpg/Cargo.toml`
@@ -100,6 +104,7 @@ Brain tests to cover: test_slow_encryption (deep).
 - **Depends on**: E22, E18
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt_deep.rs && scripts/dev check`
+- **Contexts**: Gate; git adapter; Command line (composition root)
 - **Files**:
     - `crates/pinax-gate/src/lib.rs`
     - `crates/pinax-gate/src/ports.rs` — reading history
@@ -115,7 +120,7 @@ Brain tests to cover: test_slow_encryption (deep).
 
 embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. (`pinax clone` is E44.)
 
-Config's registry implements ManualTable for the config keys; lifecycle builds the field and status tables itself from pages' schema (it reads kernel::manual_table and pages::schema), and the root only registers the contributors. The templates are embedded with `include_dir` (or `include_str!`) (D-003). The new store's pinax.toml is `config::scaffold::text()` (E05), the text `config --defaults` prints, never a template kept beside it.
+Config's registry implements ManualTable for the config keys; lifecycle builds the field and status tables itself from pages' schema (it reads kernel::manual_table and pages::schema), and the root only registers the contributors. The templates are embedded with `include_dir` (or `include_str!`) (D-003). The new store's pinax.toml is `config::scaffold::text()` (E05), the text `config --defaults` prints, never a template kept beside it. The Encryption context's GitCrypt port gains init and add-gpg-user, and the harness gains an initialised store.
 
 Ports (brain.py lines): 12732–12898, 13785–13830 (manual constants), templates/.
 
@@ -129,6 +134,7 @@ Also: docs: crates/pinax-lifecycle/templates/**
 - **Depends on**: E23, E21
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/init.rs && scripts/dev test tests/tests/manual.rs && scripts/dev check`
+- **Contexts**: Kernel; Encryption; Configuration; Store lifecycle (manual and versions); git adapter; git-crypt adapter; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `Cargo.toml` — include_dir
@@ -168,6 +174,7 @@ Brain tests to cover: clone cases of test_slow_encryption and test_slow_hooks, t
 - **Depends on**: E24
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/clone.rs && scripts/dev test tests/tests/procedures.rs && scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); git adapter; Command line (composition root)
 - **Files**:
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/clone.rs`

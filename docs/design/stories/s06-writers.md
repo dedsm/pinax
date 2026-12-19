@@ -19,7 +19,8 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax new KIND SLUG` with --title --status --attention --summary --next --due --horizon --parent --tags --person --org --event --digest-of. Slug whitelist, event date prefix from the clock, store-unique stems, body skeletons, typed WriteSet with plan output, ShapeCreator hook (shape flags arrive in E31/E33/E34).
 
-The Slug newtype arrives here, with the first command that takes a new slug.
+The Slug newtype arrives here, with the first command that takes a new slug. The parser takes `new KIND [SLUG]`, the
+slug optional, with the flags above.
 
 Ports (brain.py lines): 3905–4467 (minus shape branches).
 
@@ -31,6 +32,7 @@ Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), t
 - **Depends on**: E11
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/new.rs && scripts/dev check`
+- **Contexts**: Pages; Command line (composition root)
 - **Files**:
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/slug.rs`
@@ -47,7 +49,7 @@ Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), t
 
 ### E13: Pages III: set, unset, done, tag
 
-coercion by the registry (settable, bounds, enums, `today`), started/finished stamping, refusal of invalid writes with the "pre-date" message, refusal when removing a tag would break with/subject refs elsewhere, `tag +a -b`.
+`pinax set`, `pinax unset`, `pinax done` and `pinax tag`: coercion by the registry (settable, bounds, enums, `today`), started/finished stamping, refusal of invalid writes with the "pre-date" message, refusal when removing a tag would break with/subject refs elsewhere, `tag +a -b`.
 
 Ports (brain.py lines): 4468–4737.
 
@@ -59,6 +61,7 @@ Brain tests to cover: test_fast_fields (set/unset/tag), test_fast_plan (set/unse
 - **Depends on**: E12
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/set.rs && scripts/dev test tests/tests/tag.rs && scripts/dev check`
+- **Contexts**: Pages; Command line (composition root)
 - **Files**:
     - `crates/pinax-pages/src/lib.rs`
     - `crates/pinax-pages/src/set.rs`

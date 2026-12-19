@@ -31,6 +31,7 @@ Brain tests to cover: test_fast_capture_line, test_slow_capture (plain capture a
 - **Depends on**: E09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/capture.rs && scripts/dev check`
+- **Contexts**: Capture; Command line (composition root)
 - **Files**:
     - `Cargo.lock`
     - `Cargo.toml` — workspace dep sha1
@@ -66,6 +67,7 @@ Brain tests to cover: test_fast_commit_msg (rotate line), rotate cases of test_s
 - **Depends on**: E15, E08
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/log.rs && scripts/dev check`
+- **Contexts**: Kernel; Capture; Command line (composition root)
 - **Files**:
     - `crates/pinax-kernel/src/lib.rs`
     - `crates/pinax-kernel/src/message.rs` — the message enum begins: the rotate-log subject
