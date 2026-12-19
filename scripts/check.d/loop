@@ -32,5 +32,8 @@ if (($#)); then
 else
   node --test "${shard[@]}" "${report[@]}" .claude/skills/pinax/test/*.test.mjs || status=$?
 fi
-if [[ -n ${CHECK_JUNIT-} ]]; then mv "$CHECK_JUNIT/loop.xml.part" "$CHECK_JUNIT/loop.xml"; fi
+# Node ended by a signal (128 and over) wrote part of its report at most: it is dropped, never published.
+if [[ -n ${CHECK_JUNIT-} ]]; then
+  if ((status < 128)); then mv "$CHECK_JUNIT/loop.xml.part" "$CHECK_JUNIT/loop.xml"; else rm -f "$CHECK_JUNIT/loop.xml.part"; fi
+fi
 exit "$status"
