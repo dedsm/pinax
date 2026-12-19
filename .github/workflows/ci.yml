@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# CI's Nix binary cache, on Cachix (CI only, never a developer's machine): every Nix job reads it, trusting only this
+# key; pushes to main write what they build to it (the token is a secret only those steps see), pull requests only
+# read. Cachix signs what is pushed with the cache's own key, which it keeps.
+env:
+  CACHIX: dedsm-pinax
+  CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=
+
 # Jobs side by side, so a run takes as long as the slowest. On each platform the check's Rust phases and its other
 # conformance checks run in one job (`scripts/dev check --without loop`) and the build loop's own tests in jobs of their
 # own, which need only node and git: on macOS, whose runners start processes slowly, in two shares
@@ -19,16 +26,34 @@ permissions:
 # job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 # Compiled dependencies are cached by Swatinem/rust-cache: keyed by the toolchain, Cargo.lock and the manifests, saved
 # whenever that key is new, holding no workspace crate (they are rebuilt from the checkout every run anyway).
+# The Nix jobs fetch from CI's binary cache what main built before: the patched git-crypt, the crates' dependencies
+# (their own derivation, nix/package.nix) and the package itself when no crate changed.
 jobs:
   linux:
     name: check (linux, nix)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - &nix
+        uses: cachix/install-nix-action@v31
         with:
+          # CI's binary cache, trusted by its pinned key alone. A cache that fails or is slow costs a build, never the
+          # job: Nix gives up on it after connect-timeout and builds what it cannot fetch (fallback).
           extra_nix_config: |
             accept-flake-config = false
+            extra-substituters = https://${{ env.CACHIX }}.cachix.org
+            extra-trusted-public-keys = ${{ env.CACHIX_KEY }}
+            connect-timeout = 5
+            fallback = true
+      - &cachix
+        name: what this job builds goes to the cache (pushes to main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: cachix/cachix-action@v17
+        continue-on-error: true
+        with:
+          name: ${{ env.CACHIX }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipAddingSubstituter: true
       - name: the dev shell's cargo and rustc on PATH, for the cache's key
         run: nix develop -c which cargo rustc | xargs -n 1 dirname >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@v2
@@ -40,10 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = false
+      - *nix
+      - *cachix
       - name: the flake's checks (the package builds and runs)
         run: nix flake check --print-build-logs
 
@@ -104,10 +127,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = false
+      - *nix
+      - *cachix
       - name: the flake's checks (the package builds and runs)
         run: nix flake check --print-build-logs
 
