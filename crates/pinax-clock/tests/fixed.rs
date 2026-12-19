@@ -179,6 +179,22 @@ fn the_fixed_clock_does_not_move() {
 }
 
 #[test]
+fn the_time_elapsed_runs_under_the_fixed_clock_as_under_the_system_s() {
+    // A time budget is measured against it: a fixed date and time is no stopped watch.
+    let fixed = clock("2030-01-02T08:05:07", &LocalZone::utc());
+    let system = pinax_clock::system::SystemClock::new(LocalZone::utc());
+    for c in [&fixed as &dyn Clock, &system] {
+        let first = c.elapsed();
+        let mut spin = 0u64;
+        while c.elapsed() == first {
+            spin += 1;
+            assert!(spin < 1_000_000_000, "the time elapsed never moved");
+        }
+        assert!(c.elapsed() > first);
+    }
+}
+
+#[test]
 fn an_instant_converts_to_local_time_across_daylight_saving_changes() {
     let (_tzdir, ams) = amsterdam();
     for (value, now) in [

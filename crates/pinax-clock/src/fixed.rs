@@ -6,6 +6,7 @@
 //! `astimezone().replace(tzinfo=None)`).
 
 use std::fmt;
+use std::time::{Duration, Instant};
 
 use jiff::civil::DateTime;
 use jiff::tz::Offset;
@@ -26,6 +27,8 @@ pub struct FixedClock {
     now: LocalDateTime,
     /// The zone its offsets are read in.
     zone: LocalZone,
+    /// When it was made: the time elapsed is real, a fixed date and time being no stopped watch.
+    started: Instant,
 }
 
 /// A PINAX_NOW value outside `YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]`.
@@ -94,7 +97,7 @@ impl FixedClock {
     /// time as given; one with an offset or `Z` is converted to local time in `zone`.
     pub fn parse(value: &str, zone: &LocalZone) -> Result<FixedClock, NowError> {
         Self::read(value, zone)
-            .map(|now| FixedClock { now, zone: zone.clone() })
+            .map(|now| FixedClock { now, zone: zone.clone(), started: Instant::now() })
             .ok_or_else(|| NowError { value: value.to_owned() })
     }
 
@@ -116,6 +119,10 @@ impl FixedClock {
 impl Clock for FixedClock {
     fn now(&self) -> LocalDateTime {
         self.now
+    }
+
+    fn elapsed(&self) -> Duration {
+        self.started.elapsed()
     }
 
     fn utc_offset(&self, at: LocalDateTime) -> UtcOffset {

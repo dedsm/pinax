@@ -4,11 +4,14 @@
 //! working tree, `cat-file --batch` for the blobs, decrypted through git's own smudge route when they are ciphertext.
 //! No read takes index.lock (a concurrent `git add` never meets it): `rev-parse`, `log` and `diff-index` pass
 //! `--no-optional-locks`, the blobs are `cat-file` reads, which touch no index, and the working tree is read with the
-//! plumbing `diff-index`, never the `diff` porcelain, which refreshes a stat-dirty index under index.lock.
+//! plumbing `diff-index`, never the `diff` porcelain, which refreshes a stat-dirty index under index.lock. A read given
+//! the time the clock's budget has left is killed once it has passed (brain's `_clock_git` timeout): `Overrun`.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
+use std::time::Duration;
 
-use pinax_activity::ports::{BlobId, Change, ChangeKind, Commit, History, HistoryError, Repository};
+use pinax_activity::ports::{BlobId, Change, ChangeKind, Commit, History, HistoryError, Overrun, Repository};
 use pinax_exec::run::RunOutcome;
 use pinax_kernel::date::Date;
 use pinax_kernel::message::mechanical_trailer_keys;
@@ -59,7 +62,7 @@ fn raw_changes(bytes: &[u8]) -> Vec<Change> {
 
 /// The commits of `log --raw -z` output in `FORMAT`.
 fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
-    let unreadable = || HistoryError("git log: unreadable record".to_owned());
+    let unreadable = || HistoryError::Failed("git log: unreadable record".to_owned());
     let mut found = Vec::new();
     for record in bytes.split(|b| *b == 1).skip(1) {
         let mut parts = record.splitn(5, |b| *b == 0);
@@ -79,44 +82,65 @@ fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
 }
 
 impl Repo {
-    /// The output of a read that must exit 0, or why it did not.
-    fn read<I, S>(&self, verb: &str, args: I) -> Result<Vec<u8>, HistoryError>
+    /// git with `args`, killed once `within` (none: no limit) has passed.
+    fn run_within<I, S>(&self, args: I, within: Option<Duration>) -> Result<RunOutcome, Overrun>
     where
         I: IntoIterator<Item = S>,
-        S: AsRef<std::ffi::OsStr>,
+        S: AsRef<OsStr>,
     {
-        match self.git.run(args) {
+        match self.git.run_for(args, within) {
+            RunOutcome::TimedOut { .. } => Err(Overrun),
+            out => Ok(out),
+        }
+    }
+
+    /// The output of a read that must exit 0, or why it did not.
+    fn read<I, S>(&self, verb: &str, args: I, within: Option<Duration>) -> Result<Vec<u8>, HistoryError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        match self.run_within(args, within)? {
             RunOutcome::Ok(out) => Ok(out.stdout),
-            out => Err(HistoryError(failure(verb, &out))),
+            out => Err(HistoryError::Failed(failure(verb, &out))),
         }
     }
 }
 
 impl History for Repo {
-    fn repository(&self) -> Repository {
+    fn repository(&self, within: Option<Duration>) -> Result<Repository, Overrun> {
         if !self.git.store().join(".git").exists() {
-            return Repository::NotARepository;
+            return Ok(Repository::NotARepository);
         }
-        let out = self.git.run(["--no-optional-locks", "rev-parse", "--absolute-git-dir", "--is-shallow-repository"]);
+        let out = self.run_within(
+            ["--no-optional-locks", "rev-parse", "--absolute-git-dir", "--is-shallow-repository"],
+            within,
+        )?;
         let lines: Vec<String> = match &out {
             // Lines, not words: the git directory's path may hold a space.
             RunOutcome::Ok(o) => String::from_utf8_lossy(&o.stdout).lines().map(str::to_owned).collect(),
             _ => Vec::new(),
         };
         let [_, shallow] = lines.as_slice() else {
-            return Repository::Failed(out.detail().unwrap_or("rev-parse").to_owned());
+            return Ok(Repository::Failed(out.detail().unwrap_or("rev-parse").to_owned()));
         };
         if shallow == "true" {
-            return Repository::Shallow;
+            return Ok(Repository::Shallow);
         }
-        match self.git.run(["--no-optional-locks", "rev-parse", "--verify", "-q", "HEAD"]) {
-            RunOutcome::Ok(_) => Repository::Ready,
+        Ok(match self.run_within(["--no-optional-locks", "rev-parse", "--verify", "-q", "HEAD"], within)? {
+            RunOutcome::Ok(out) => Repository::Ready { head: String::from_utf8_lossy(&out.stdout).trim().to_owned() },
             _ => Repository::Empty,
-        }
+        })
     }
 
-    fn commits(&self, paths: &[&str]) -> Result<Vec<Commit>, HistoryError> {
+    fn commits(
+        &self,
+        since: Option<&str>,
+        paths: &[&str],
+        within: Option<Duration>,
+    ) -> Result<Vec<Commit>, HistoryError> {
         let format = format();
+        let range = since.map_or_else(|| "HEAD".to_owned(), |since| format!("{since}..HEAD"));
         let mut args = vec![
             "--no-optional-locks",
             "log",
@@ -129,11 +153,16 @@ impl History for Repo {
             "--reverse",
             "--topo-order",
             &format,
-            "HEAD",
+            &range,
             "--",
         ];
         args.extend(paths);
-        commits(&self.read("log", args)?)
+        commits(&self.read("log", args, within)?)
+    }
+
+    fn is_ancestor(&self, ancestor: &str, head: &str, within: Option<Duration>) -> Result<bool, Overrun> {
+        let out = self.run_within(["merge-base", "--is-ancestor", ancestor, head], within)?;
+        Ok(matches!(out, RunOutcome::Ok(_)))
     }
 
     fn blobs(&self, wanted: &[(BlobId, RelPath)]) -> Result<BTreeMap<BlobId, Vec<u8>>, HistoryError> {
@@ -143,17 +172,17 @@ impl History for Repo {
             first.entry(id.0.as_str()).or_insert(path.as_str());
         }
         let ids: BTreeSet<&str> = first.keys().copied().collect();
-        let raw = self.raw_blobs(&ids).map_err(|e| HistoryError(e.0))?;
+        let raw = self.raw_blobs(&ids).map_err(|e| HistoryError::Failed(e.0))?;
         let pairs: Vec<(&str, &str)> = first.iter().map(|(id, path)| (*path, *id)).collect();
-        let plain = self.decrypt_all(&pairs, &raw).map_err(|e| HistoryError(e.0))?;
+        let plain = self.decrypt_all(&pairs, &raw).map_err(|e| HistoryError::Failed(e.0))?;
         Ok(pairs.iter().zip(plain).map(|((_, id), (_, bytes))| (BlobId((*id).to_owned()), bytes)).collect())
     }
 
-    fn uncommitted(&self, paths: &[&str]) -> Result<Vec<Change>, HistoryError> {
+    fn uncommitted(&self, paths: &[&str], within: Option<Duration>) -> Result<Vec<Change>, HistoryError> {
         let mut args =
             vec!["--no-optional-locks", "diff-index", "HEAD", "--raw", "-z", "--no-renames", "--abbrev=40", "--"];
         args.extend(paths);
-        Ok(raw_changes(&self.read("diff-index", args)?))
+        Ok(raw_changes(&self.read("diff-index", args, within)?))
     }
 
     fn working(&self, path: &RelPath) -> Option<Vec<u8>> {

@@ -6,7 +6,7 @@
 
 use std::io::{self, Write};
 
-use pinax_activity::clock::{Dating, read, warning};
+use pinax_activity::clock::{Dating, Sources, read, warning};
 use pinax_activity::effective::stale;
 use pinax_kernel::refusal::Refusal;
 use pinax_links::blanking::texts;
@@ -28,7 +28,8 @@ pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
                 let nodes: Vec<Node> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
                 let dating: Vec<Dating<'_>> = nodes.iter().map(|(path, page)| (path, Some(page))).collect();
                 let today = cx.clock.today();
-                let activity = read(cx.git, &dating, today);
+                let activity =
+                    read(&Sources { history: cx.git, cache: cx.git, clock: cx.clock, budget: None }, &dating);
                 if let Some(warning) = warning(&activity) {
                     writeln!(err, "{warning}")?;
                 }

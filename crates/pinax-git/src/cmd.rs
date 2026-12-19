@@ -13,6 +13,7 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use pinax_exec::run::{Command, Failure, RunOutcome};
 use pinax_exec::tool::Tool;
@@ -76,8 +77,20 @@ impl Git {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        self.run_for(args, None)
+    }
+
+    /// As `run`, git killed once `limit` (none: no limit) has passed: `RunOutcome::TimedOut`.
+    pub(crate) fn run_for<I, S>(&self, args: I, limit: Option<Duration>) -> RunOutcome
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
         match self.command(args) {
-            Ok(command) => command.run(),
+            Ok(command) => match limit {
+                Some(limit) => command.timeout(limit).run(),
+                None => command.run(),
+            },
             Err(Refused(detail)) => {
                 RunOutcome::Unavailable(Failure { detail, exit: None, stdout: Vec::new(), stderr: String::new() })
             }

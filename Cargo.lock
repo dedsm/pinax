@@ -789,6 +789,7 @@ dependencies = [
  "pinax-pages",
  "regex",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

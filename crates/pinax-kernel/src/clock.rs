@@ -3,6 +3,8 @@
 //! The clock adapter implements it from the system clock in the local time zone, or from the fixed value PINAX_NOW
 //! names; a context's domain tests hold a `StoppedClock`.
 
+use std::time::Duration;
+
 use crate::date::{Date, LocalDateTime, UtcOffset};
 
 /// The local date and time, from the system or from a fixed value.
@@ -20,6 +22,13 @@ pub trait Clock {
     /// Today's date: the date of `now`.
     fn today(&self) -> Date {
         self.now().date()
+    }
+
+    /// How long the run has taken so far: the steady time since the clock was made, which a time budget is measured
+    /// against (brain's `time.monotonic()`). The system clock and the fixed clock both give the real time elapsed, a
+    /// fixed date and time being no stopped watch; a clock that does not run, as a domain test's, gives none.
+    fn elapsed(&self) -> Duration {
+        Duration::ZERO
     }
 }
 

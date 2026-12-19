@@ -49,7 +49,7 @@ Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_act
 
 - **Size**: M
 - **Risk**: medium: it extends the Clock port and the fixed clock that every command and test reads (the PINAX_NOW seam), and writes a cache under .git/pinax/; its git adapter file (`activity_cache.rs`, under a high trigger) holds that cache outside the store's commits, not their write set.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST19
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity_renames.rs && scripts/dev test tests/tests/activity_cache.rs && scripts/dev check`

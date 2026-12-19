@@ -5,7 +5,7 @@
 
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -32,6 +32,8 @@ pub enum ZoneError {}
 #[derive(Clone, Debug)]
 pub struct SystemClock {
     zone: LocalZone,
+    /// When it was made, which the time elapsed is measured from.
+    started: Instant,
 }
 
 impl LocalZone {
@@ -115,7 +117,7 @@ impl LocalZone {
 
 impl SystemClock {
     pub fn new(zone: LocalZone) -> SystemClock {
-        SystemClock { zone }
+        SystemClock { zone, started: Instant::now() }
     }
 }
 
@@ -133,6 +135,10 @@ impl Clock for SystemClock {
 
     fn utc_offset(&self, at: LocalDateTime) -> UtcOffset {
         self.zone.offset_of(at)
+    }
+
+    fn elapsed(&self) -> Duration {
+        self.started.elapsed()
     }
 }
 

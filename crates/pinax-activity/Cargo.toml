@@ -13,6 +13,7 @@ pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
 regex.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

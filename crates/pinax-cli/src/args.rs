@@ -365,6 +365,9 @@ pub struct QueryArgs {
 /// `activity`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct ActivityArgs {
+    /// Build the activity cache in full (no time budget).
+    #[arg(long)]
+    pub warm: bool,
     /// The clock's state and each page's date and evidence as JSON.
     #[arg(long)]
     pub json: bool,
