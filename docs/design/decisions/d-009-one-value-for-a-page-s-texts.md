@@ -51,7 +51,8 @@ decides for the state lint's readings.
 
 ## Costs
 
-Links now reads one more Pages module, and the Gate one more of each context. A rule that needs another form of the
+Links now reads one more Pages module (`texts`); the Gate reads as many modules of each as before, `blanking` in place
+of `region`. A rule that needs another form of the
 text changes the value, and with it every caller's build.
 
 ## Reversal
