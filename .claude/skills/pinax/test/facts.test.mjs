@@ -223,3 +223,15 @@ test('every other file the brief computes is outlined: its path, size and why, a
   assert.doesNotMatch(facts, /disallowed-methods/, 'never its text')
   assert.ok(Buffer.byteLength(facts) <= 32768)
 })
+
+test("a Read line naming a glossary past 32 KB still gives the text of the story's commands", () => {
+  const w = reading('read-glossary-long', { read: [{ path: GLOSSARY, why: 'the whole language' }] })
+  atBase(w, { [GLOSSARY]: `${READ_BASE[GLOSSARY]}\n## Filler\n\n${bulk(1000, 'g')}` }, 'chore: a long glossary')
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.out + brief.err)
+  const facts = builderFacts(w, brief)
+  assert.ok(Buffer.byteLength(facts) <= 32768, `within 32 KB: ${Buffer.byteLength(facts)}`)
+  assert.match(facts, /^ +7\t`pinax q \[--status S\] \[--json\]` lists the pages/m, "the paragraph naming its command, with its line number")
+  assert.match(facts, /(?<!pinax )q \[--status S\] \[--json\]/, "the verb's entry in the Command-line surface")
+  assert.doesNotMatch(facts, /lints the links/, 'not the whole glossary, which does not fit')
+})

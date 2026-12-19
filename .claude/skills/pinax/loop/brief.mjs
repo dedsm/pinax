@@ -504,6 +504,8 @@ const readListOf = (root, cfg, at, held, table, story, declaredContexts, section
     // A file the Read line names is printed whole (`named`), though a command's module named it first.
     const excerpt = out.find((e) => e.path === p && e.glossary)
     if (excerpt) {
+      // Its commands' excerpt kept (`commands`), printed in its place when the whole does not fit.
+      excerpt.commands = excerpt.glossary
       delete excerpt.glossary
       excerpt.why = r.why || 'its Read line names it'
       excerpt.named = true
@@ -606,13 +608,14 @@ const outlineOf = (root, cfg, at, entry, note = '', bare = false) => {
   return [head, '', ...(items.length ? [...shown, ...more] : ['No public items outlined.']), '']
 }
 
-// A file the Read line names, as the base holds it: printed whole when it fits the bounds, else outlined and named so.
+// A file the Read line names, as the base holds it: printed whole when it fits the bounds, else its fallback (outlined
+// and named so; null, given none, so the caller prints its own).
 const fileAt = (root, cfg, at, bounds, entry, fallback) => {
   const buf = blobAt(root, at, entry.path)
-  if (entry.directory || !buf || buf.subarray(0, 8000).includes(0)) return { lines: fallback, whole: false }
+  if (entry.directory || !buf || buf.subarray(0, 8000).includes(0)) return fallback && { lines: fallback, whole: false }
   const text = buf.toString('utf8')
-  const got = take(bounds, text, NUMBER)
-  if (!got.shown || got.cut) return { lines: fallback, whole: false }
+  const got = take({ ...bounds }, text, NUMBER)
+  if (!got.shown || got.cut) return fallback && { lines: fallback, whole: false }
   return { lines: [`### \`${entry.path}\` (${linesOf(got.lines)}, ${got.bytes} bytes)`, '', ...fenced(numbered(got.shown)), ''], whole: true }
 }
 
@@ -723,6 +726,13 @@ const builderFacts = (root, cfg, record, at) => {
     if (e.glossary) {
       const fallback = glossaryAt(root, at, { file: limit, total: 0, used: 0 }, e)
       return [{ fallback, print: (bounds) => ({ lines: glossaryAt(root, at, bounds, e) }) }]
+    }
+    if (e.named && e.commands) {
+      // The glossary the Read line names: whole when it fits, else the text of the story's commands, as when it is
+      // not named.
+      const excerpt = { ...e, glossary: e.commands }
+      const fallback = glossaryAt(root, at, { file: limit, total: 0, used: 0 }, excerpt)
+      return [{ path: e.path, fallback, print: (bounds) => fileAt(root, cfg, at, bounds, e, null) || { lines: glossaryAt(root, at, bounds, excerpt), whole: false } }]
     }
     if (e.named) {
       const fallback = outlineOf(root, cfg, at, e, NOT_FIT)
