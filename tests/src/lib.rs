@@ -30,8 +30,9 @@ pub use crypt::{CRYPT_HEADER, GITATTRIBUTES, PAGE};
 pub use pages::{PERSONAL, STAMP, bucket, fm};
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 /// The instant every run sees unless the test chooses another.
 pub const DEFAULT_NOW: &str = "2026-01-15T09:00:00Z";
@@ -213,6 +214,23 @@ impl Sandbox {
     pub fn pinax_in(&self, cwd: &Path, args: &[&str]) -> Run {
         let out = self.command(&bin(), cwd).args(args).output().expect("pinax runs (is PINAX_BIN built?)");
         Run::from(out)
+    }
+
+    /// `pinax <args>`, from the sandbox's root, with `input` on its stdin.
+    pub fn pinax_with_input(&self, args: &[&str], input: &str) -> Run {
+        let mut child = self
+            .command(&bin(), self.root())
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("pinax runs (is PINAX_BIN built?)");
+        let mut stdin = child.stdin.take().expect("its stdin");
+        // A run that exits without reading its input closes the pipe: that is its answer, never the test's failure.
+        let _ = stdin.write_all(input.as_bytes());
+        drop(stdin);
+        Run::from(child.wait_with_output().expect("pinax finishes"))
     }
 
     /// Copies the fixture tree at `rel` (under `tests/fixtures`) to the store's path, which must not exist yet.
