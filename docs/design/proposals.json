@@ -8,7 +8,9 @@
       "title": "The brief prints the epic's section, its Touches' current text and the brain.py lines it cites; the review brief inlines the section and the diff",
       "why": "The builder ignored brief.json (1,484 chars on stdout) and spent 10 requests reading the whole story and index (15,372 chars for a 1,590-char section), architecture.toml, the crates and brain.py. The general reviewer re-read the same brain.py lines (3340-3440, 7425-7470), and its 53,361-char diff spilled past Bash's limit, costing an extra Read.",
       "arithmetic": "Builder: the 10 reading requests (22:10:44-22:11:16) re-read 663,257 cached tokens = $0.33 at $0.5/M plus 2,473 output tokens = $0.06; one fact sheet removes about 9 of them (617k tokens) = $0.37. The section in place of the story file and index is about 3,400 fewer tokens, which would have been re-read on about 45 later requests ($0.08) and written once at the 1h rate of $10/M ($0.03) = $0.11. Reviewer: requests 2-4 and the brain.py reads are about 40-60k cache-read tokens plus about 500 output tokens = $0.05-0.10. Total about $0.55 a build (8% of $6.93) and about 80 s of 15.2 min.",
-      "state": "open"
+      "state": "dropped",
+      "reason": "Superseded by P16, which re-prices it on more builds and is accepted into E62.",
+      "decided": "2026-12-19T02:56:00.492Z"
     },
     {
       "id": "P2",
@@ -160,7 +162,9 @@
       "title": "P4's verdict is keep the 1-hour builder cache (2 of 5 builds waited over 300 s), so ci runs in the background to completion (bounded about 3,300 s, inside the hour) instead of returning every 240 s",
       "why": "P5's 240 s bound only served the 5-minute cache P4 might switch to. The tally's cache measure over E57, E54, E41, E60 and E61 has 2 waits over 300 s: E57 375 s (a long edit at a 220k context) and E54 481 s (the commit plus the gate under load), so by P4's rule the cache stays at 1 hour. CI now takes 20-55 minutes, so the bound makes the builder poll: E57 called ci 18 times over 55 of its 86.7 minutes, and E41's builder made up its own sleep 240 polls. Bash's foreground limit is 600 s, so the long wait has to use run_in_background, which wakes the session once when ci exits. Building it changes S16's AC7 (E49: the ci step returns within 240 s), which the epic that builds it rewrites.",
       "arithmetic": "Switching to 5 minutes: $9.05 - $5.65 = $3.39 of cache writes saved over 5 builds, less two expiries rewriting 220,054 + 175,999 tokens x $6.25/M = $2.48, net $0.91 ($0.18 a build). Keeping 1 hour and dropping the polls: 44 extra ci requests since E49 (E57 17, E41 11, E54 6, E60 6, E49 3, E61 1) re-read 10,764,379 cached tokens ($5.38) and wrote 6,429 output tokens ($0.16) = $5.54 over 6 builds ($0.92 a build), less one wake-up request of about 200k x $0.5/M = $0.10: about $0.82 a build saved.",
-      "state": "open"
+      "state": "dropped",
+      "reason": "David keeps ci's 240 s bound: the loop stays ready for a 5-minute cache (subagents always, and the main session past the plan's usage limit), and S5's builds polled only 2 to 3 times.",
+      "decided": "2026-12-19T02:58:11.678Z"
     },
     {
       "id": "P16",
@@ -169,7 +173,9 @@
       "title": "P1 (still open), re-priced on 10 builds: the brief prints the epic's Files at their current text and the brain.py lines they cite; the review brief inlines the diff",
       "why": "Reading files is still the biggest cost the loop could remove. E41's context grew from 28k to 205k tokens before red, and its 131 requests averaged a 244k context. A fact sheet can replace whole-file reads of named paths, not grep or ls exploration. It adds no agent: the cache write of the facts is already counted in the tally's move.",
       "arithmetic": "Tally moves: builder 280 of 685 requests read only facts: 33,026,337 cache reads ($16.51) + 209,881 output ($5.25) - 432,261 tokens of facts written ($4.32) = $17.44 over 10 builds, $1.74 a build; general reviewer 220 of 236 requests, $6.14, $0.61 a build. Reads of whole files at named paths (sed $4.43, cat $3.38, rtk read $1.29 at 4,449 tokens a call, head and tail $0.05) are $9.15 of the $11.22 that reads carry, summed over every role (82%); exploration (grep $0.97, ls $0.88, find $0.06) is not replaceable. Expected saving about 0.82 x $1.74 = $1.43 a build for the builder, plus up to $0.61 for the general reviewer.",
-      "state": "open"
+      "state": "accepted",
+      "epic": "E62",
+      "decided": "2026-12-19T02:56:00.250Z"
     },
     {
       "id": "P17",
@@ -240,7 +246,9 @@
         "route": "design",
         "why": "The Claude Code setting that sets the main session's cache lifetime has still to be found (P4 said so) and David launches that session; config.json touches the done check, risk floor and judge, and feat/SKILL.md the ci guarantee whose 240 s bound must stay."
       },
-      "state": "open"
+      "state": "dropped",
+      "reason": "David keeps the 1-hour cache: a 5-minute cache would also reach his own conversations in this checkout and expire too often.",
+      "decided": "2026-12-19T02:56:00.739Z"
     },
     {
       "id": "P19",
@@ -377,7 +385,9 @@
         "route": "design",
         "why": "Counting by the transcript's effort is a plain change to the judge (report.mjs, tally.mjs), but making the session run at the briefed effort needs a mechanism the loop lacks, and brief.mjs and config.json carry the review, done check and risk floor guarantees."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E63",
+      "decided": "2026-12-19T02:56:01.228Z"
     },
     {
       "id": "P21",
@@ -530,7 +540,9 @@
         "route": "obvious",
         "why": "One key of the judge's config, whose meaning (strictly over the threshold) stays; a crossing only prompts a look, since David decides every revert."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E63",
+      "decided": "2026-12-19T02:56:01.455Z"
     },
     {
       "id": "P24",
@@ -856,7 +868,9 @@
         "route": "design",
         "why": "It changes when the review guarantee is met (brief.mjs state) and adds decision records to the architecture row, and it needs a choice of what the second review reads: the fixes' range or the whole change."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E64",
+      "decided": "2026-12-19T02:56:01.667Z"
     },
     {
       "id": "P28",
@@ -913,7 +927,9 @@
         "route": "design",
         "why": "It changes what the judge counts. It needs a threshold (every request on the configured model puts E11 out; 90% keeps it in) and a choice of whether effort also excludes, which would empty S and XS since E60, E61 and E43 all ran at high; best decided together with P20."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E63",
+      "decided": "2026-12-19T02:56:00.972Z"
     },
     {
       "id": "P29",
@@ -976,7 +992,9 @@
         "route": "obvious",
         "why": "A narrow change to the block's shape and to record's message. The refusal without a re-rating stays, so the review guarantee is unchanged."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E64",
+      "decided": "2026-12-19T02:56:01.915Z"
     },
     {
       "id": "P30",
@@ -1117,7 +1135,9 @@
         "route": "design",
         "why": "It draws the line between the map and the published language in AGENTS.md rule 1, which only David moves. The brief's fact is obvious once the line is drawn."
       },
-      "state": "open"
+      "state": "accepted",
+      "epic": "E64",
+      "decided": "2026-12-19T02:56:02.141Z"
     }
   ]
 }

@@ -11,6 +11,9 @@ paths from the architecture declaration instead of a copy, holding every publish
 The tally sees every landed build at its true cost, a rebase that leaves the change as it was keeps its red proof and its
 reviews, a runner shortage never reads as a failure, the gate shows every test change made after red, and a change to the declaration is reviewed with the
 architecture lens. Every landed loop change is judged against what it promised, on cost, time and quality, and no loop proposal, and no revert of a loop change, lands without David; each build's report sets what was predicted beside what happened; and an epic's risk, and its size's reason, are declared when it is written, read from `origin/main`, and re-rated from its code.
+The builder is given the files it would read and each reviewer the diff it reads; the numbers count each build as it
+ran, name a single severe event, and call no run landed before its CI passed; and a fix that changes the map is read by
+the architecture reviewer again, while naming a published file is bookkeeping, not a map change.
 
 ## Acceptance criteria
 
@@ -106,13 +109,56 @@ architecture lens. Every landed loop change is judged against what it promised, 
 - **AC29** `check`: (E61) The story reader reads a criterion, a field and a Files entry whole when they wrap onto
   lines indented under them, as the stories wrap them (a criterion by two spaces, a Files entry by more than its own
   dash), so every brief carries each criterion as written; a list item is never taken for a continuation.
+- **AC30** `check`: (E62) The brief gives the builder, in one file its output names and the feat skill has it read
+  before any other, the epic's own section of its story, the current text of each file its Files list, and the lines
+  of brain.py its `Ports (brain.py lines):` cite, each with its line numbers. A file or a cited range up to 32 KB is
+  given whole; a larger one to its first 32 KB, cut at a line's end, with its line count and the line it stopped at;
+  once the whole reaches 96 KB, the files left are named with their size and line count alone. A path the Files list
+  that does not exist yet, a directory and a binary file are named as such, never printed; brain.py not where the
+  loop's config says is named, and the brief goes on (proposal P16).
+- **AC31** `check`: (E62) Each reviewer's brief, an epic's and a change to the specs' alike, inlines the diff of the
+  range it reviews (the whole change, the tests commit, or the fixes since the last review), bounded per file and in
+  all as AC30 bounds the brief's files, each file cut or left out named with the `git diff` that shows the rest
+  (proposal P16).
+- **AC32** `check`: (E63) Each report takes every role's model and effort from its transcript, request by request: how
+  many requests ran at each model and effort, beside the model and effort the brief set the builder. A build any of
+  whose builder requests ran a model other than the configured one is kept out of health, the size baselines, the
+  effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart
+  with its split. A report written before is read from its transcripts while they remain, so E53 (all on Sonnet) and
+  E11 (begun on Sonnet), whose reports say Opus, are kept out (proposal P28).
+- **AC33** `check`: (E63) The effort trial counts a build only when every builder request of its transcript ran at the
+  trial's effort, and the brief keeps putting XS and S epics in the trial until that many builds have; E60, E61 and
+  E43, briefed in the trial and run at high, are not trial builds (proposal P20).
+- **AC34** `check`: (E63) The judge names a regression at the first critical or high finding, red CI run on the pushed
+  head or defect later found in a window of builds: those three signals' thresholds go from 0.2 to 0, still crossed
+  only by a rise past them; findings keep their threshold of 1 (proposal P23).
+- **AC35** `check`: (E63) `report --status landed` refuses (exit 2), naming the step the change is at, a run, an
+  epic's or a change to the specs', whose CI on its pushed head has not passed: still running, rerun for want of a
+  runner, failed, or not yet seen.
+- **AC36** `check`: (E64) Once the architecture reviewer has read a change, an epic's or the specs', a fix after its
+  review that changes the declaration, its check or a decision record calls it again, on the fixes since its review
+  with the findings so far, before the change is ready. A review first due after the fixes (the security reviewer a
+  re-rating called) never stands in for the reviewer of the fixes, and a critical or high finding fixed in any record,
+  the tests reviewer's included, calls the reviewer of the fixes (proposal P27).
+- **AC37** `check`: (E64) The general reviewer's brief asks for its re-rating flat in its findings block (`size`,
+  `size_reason`, `risk` and `risk_reason` beside `findings`), and `review record` still reads a nested `rerating`. A
+  block that does not parse is reported as one, with the parser's message, apart from a review that ended with no
+  block (proposal P29).
+- **AC38** `doc`: (E64) AGENTS.md rule 1 and D-005 say that naming a file in a context's published part is rule 7's
+  bookkeeping, done in the epic whose finding asks for it, not a change to the map: a context, its paths, what it owns,
+  what it reads and the outside systems it uses stay the map, and changing any of them still takes a decision record
+  and a second reviewer (proposal P31).
+- **AC39** `check`: (E64) The general reviewer's brief lists each file the change touches in a context that owns
+  published parts which none of that context's parts names (proposal P31).
 
 ## Reference
 
 The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the S1 retro; P5 to P9, from the S2
 retro; P10 to P14, from the S3 retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line
 count refuses or flags an epic (AC9). The loop: `.claude/skills/pinax/README.md`. Proofhouse's loop is the design it
-follows; this story changes only what Pinax needs now. E58 and E59 are not a retro's proposals: they port Proofhouse's M0.01u (6c2ab82), M0.01zt (b3daaed), M0.01zu (4b12869) and M0.01zs (bbb9b0f, its ADR 0011), as David decided on 2026-12-15, with three faults Proofhouse met in them fixed before they could reach Pinax (E60).
+follows; this story changes only what Pinax needs now. E58 and E59 are not a retro's proposals: they port Proofhouse's M0.01u (6c2ab82), M0.01zt (b3daaed), M0.01zu (4b12869) and M0.01zs (bbb9b0f, its ADR 0011), as David decided on 2026-12-15, with three faults Proofhouse met in them fixed before they could reach Pinax (E60). E62 to E64 carry the proposals
+David accepted on 2026-12-19: P16, P20 and P23 (the retros of 2026-12-16), and P27, P28, P29 and P31 (the retro of
+2026-12-18); P1 is dropped, superseded by P16.
 
 ## Epics
 
@@ -390,3 +436,134 @@ neither half could be seen alone. Every open epic declares its risk before it la
     - `xtask/src/main.rs` — a Size with its reason, the size before the colon
     - `docs/design/stories/index.md` — Format: the size's reason on its line
     - `docs/design/stories/_template.md` — the same
+
+### E62: Loop X: the builder's facts in its brief, the diff in each reviewer's
+
+Proposal P16, which re-prices P1 on ten builds and supersedes it. Reading files is still the largest cost the loop
+could remove: over ten builds, 280 of the builder's 685 requests only read facts ($1.74 a build), whole-file reads of
+named paths carry 82% of what reads cost every role, and the general reviewer spends $0.61 a build the same way, a
+diff too long for the shell costing it another read. The brief already holds the epic's criteria and a fact sheet per
+domain; it now holds what the builder opens first. Exploring (grep, ls, find) is no fact a script can give, and stays
+the builder's. Built by name (`/pinax:feat S16 E62`). Each behaviour is proven through the loop's scripts, its black
+box. A declared bundle: what the builder is given and what each reviewer is given are two outcomes of one proposal,
+printed by the same script under the same bound, and a revert takes both.
+
+- The brief writes the epic's facts to one file, which its output names and the builder reads before any other: the
+  epic's own section of its story, the current text of each file its Files list, and the lines of brain.py its
+  `Ports (brain.py lines):` cite, each with its line numbers, brain.py found where the loop's config says.
+- A file or a cited range up to 32 KB is given whole, a larger one to its first 32 KB cut at a line's end with its line
+  count and where it stopped, and past 96 KB in all the rest are named with their size alone, so the file stays one
+  read. A path not there yet, a directory and a binary file are named, never printed.
+- Each reviewer's brief inlines the diff of the range it reviews, bounded the same way, each file cut or left out named
+  with the `git diff` that shows the rest.
+
+- **Size**: S: one proposal, what the brief and the reviewers' briefs print, in one script with its config and the feat skill; nothing it changes judges a build.
+- **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger), the brief among them, which
+  carries the review, done check and risk floor guarantees, though only what the builder and the reviewers read
+  changes; no product code, and nothing raises it.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `.claude/skills/pinax/loop/brief.mjs` — the epic's facts file: its section, its Files' text, the brain.py lines
+      its Ports cite, bounded; each reviewer's brief with its range's diff inlined, bounded
+    - `.claude/skills/pinax/loop/config.json` — where brain.py is; the bounds
+    - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
+    - `.claude/skills/pinax/skills/feat/SKILL.md` — the brief: read its facts file first, a file only for what it lacks
+    - `.claude/skills/pinax/README.md` — the facts file, the inlined diff, the new keys
+
+### E63: Loop XI: honest numbers: each build counted as it ran, a severe event named, landed only once CI passed
+
+Proposals P28, P20 and P23, and a fault in the report. The report takes the builder's model and effort from its brief,
+not from what ran: E53 ran wholly on Sonnet and E11 began on it while their reports say Opus, so a Sonnet build is one
+of the five that set Pinax's S baseline (S health $4.66 with it, $7.84 without), and the tally reads an accident of a
+global default as a deliberate move of the builder's model (P28). The effort trial judges a treatment that never ran:
+E60, E61 and E43 were briefed at medium in the trial and ran every request at high (P20). The judge needs a rise
+strictly past 0.2, so a single critical or high finding, red CI run or later defect in a window of five never crosses
+(P23). And `report --status landed` takes the word given: a change to the specs was once reported landed while its
+macOS check was still rerunning, and health counted it. The fault's code came with the loop's port (3a389c7), before
+any epic, so its fix names no earlier epic. Built by name (`/pinax:feat S16 E63`). Each behaviour is proven through the
+loop's scripts, its black box. It shows a sign (the report, the tally and the brief change) and stays whole: every part
+corrects what the tally counts from the same reports, as E48 carried its own run's fault beside its retro's proposals,
+and a revert of one part would leave the others counting builds the first one keeps out.
+
+- Each report records, for every role, the requests at each model and effort its transcript shows, beside what the
+  brief set the builder.
+- A build any of whose builder requests ran off the configured model is kept out of health, the size baselines, the
+  effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and listed apart with its
+  split; an earlier report is read from its transcripts while they remain.
+- The effort trial counts a build only when every builder request ran at the trial's effort, and the brief keeps
+  briefing XS and S epics into it until that many have.
+- The judge's thresholds for critical and high findings, red CI runs and later defects go from 0.2 to 0; findings keep
+  theirs of 1.
+- `report --status landed` refuses a run whose CI on its pushed head has not passed, naming the step it is at.
+
+- **Size**: M: it changes what health, the baselines, the trial and the judge count, and when a run may be called landed; four behaviours of the loop's numbers, bundled since each corrects what the tally reads from the same reports.
+- **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger), the judge's guarantee and the
+  report's landed status among them, and no product code; nothing raises it, since it changes what is counted and
+  refuses one more report, never what a build runs.
+- **Status**: open
+- **Depends on**: E58
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `.claude/skills/pinax/loop/report.mjs` — each role's models and efforts by request, beside the brief's; landed
+      refused before CI passed
+    - `.claude/skills/pinax/loop/tally.mjs` — builds off the configured model kept out of health, the baselines, the
+      trial, the judge and the models' verdict, and listed apart; the trial counted by the transcript's effort
+    - `.claude/skills/pinax/loop/brief.mjs` — the trial's builds counted by the effort they ran at
+    - `.claude/skills/pinax/loop/lib.mjs` — whether a run ran as configured, for the brief and the tally
+    - `.claude/skills/pinax/loop/config.json` — the judge's quality thresholds
+    - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
+    - `.claude/skills/pinax/skills/feat/SKILL.md` — the report: landed only once CI passed
+    - `.claude/skills/pinax/skills/retro/SKILL.md` — the builds kept apart; the trial by the effort run
+    - `.claude/skills/pinax/README.md` — the models by request, the builds kept apart, the thresholds
+
+### E64: Loop XII: review holes closed: the architecture reviewer on the fixes, a re-rating that records, published files named
+
+Proposals P27, P29 and P31. `next` counts the architecture review as done once any exists, and asks for the reviewer of
+the fixes only when the latest record is not at HEAD and holds a severe finding fixed: in E10 the security review, due
+only after the fixes, ran at HEAD and stood in for it, the tests reviewer's fixed high finding sat in an earlier record,
+and D-008's change to the declaration, made in a fix, was read by no architecture reviewer (in four of the five builds
+that had one, the declaration changed after its review) (P27). Three of S5's seventeen reviews failed to record at
+first, two of them the general reviewer's nested re-rating closed in the wrong place, which E11's record reported as "no
+findings block" though a block was there (P29). Builders reject findings that ask to name a published output file
+because rule 1 reads as if every edit of the declaration were a map change, so the declaration drifts and the
+glossary gap cannot see an unnamed file: `crates/pinax-pages/src/py.rs`, behind published messages, is in no part
+(P31). Built by name (`/pinax:feat S16 E64`). Each behaviour is proven through the loop's scripts, its black box, and
+the rule by AGENTS.md and D-005. It stays whole: the three close holes in the one review guarantee, mostly in the same
+script and the general reviewer's brief, and P31's fact for the reviewer rests on the line its rule draws.
+
+- Once the architecture reviewer has read a change, a fix after its review that changes the declaration, its check or
+  a decision record calls it again, on the fixes since its review, before the change is ready.
+- A review first due after the fixes never stands in for the reviewer of the fixes, and a critical or high finding
+  fixed in any record, the tests reviewer's included, calls it.
+- The general reviewer gives its re-rating flat beside its findings, the nested form still read; `review record`
+  reports a block that does not parse, with the parser's message, apart from a missing one.
+- AGENTS.md rule 1 and D-005 say that naming a file in a context's published part is rule 7's bookkeeping, fixed in the
+  epic whose finding asks for it: contexts, their paths, `owns`, `reads` and `uses` stay the map, and changing them
+  still takes a decision record and a second reviewer.
+- The general reviewer's brief lists each changed file of a context with published parts that no part of it names.
+
+- **Size**: M: three holes in the review guarantee (when a review is due, what records, what the reviewer is shown) and one line of AGENTS.md rule 1; bundled because they share the review's state and the general reviewer's brief.
+- **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger) where the review guarantee is
+  met, asking for more reviews and never fewer, and rule 1's line between the map and the published language, which
+  David drew in accepting P31; no product code and no declaration, so nothing raises it.
+- **Status**: open
+- **Depends on**: E57, E59
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Files**:
+    - `.claude/skills/pinax/loop/brief.mjs` — the architecture reviewer again on the fixes; the reviewer of the fixes
+      never stood in for, called by a severe fix in any record; the flat re-rating asked for; the unnamed published
+      files in the general reviewer's brief
+    - `.claude/skills/pinax/loop/review.mjs` — the flat re-rating read, the nested still; a block that does not parse
+    - `.claude/skills/pinax/loop/lib.mjs` — the final block's parser message
+    - `.claude/skills/pinax/loop/config.json` — the paths whose fix calls the architecture reviewer again
+    - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
+    - `.claude/skills/pinax/skills/feat/SKILL.md` — the architecture reviewer and the reviewer of the fixes after a fix
+    - `.claude/skills/pinax/skills/review/SKILL.md` — the same
+    - `.claude/skills/pinax/README.md` — the reviews after the fixes; the flat re-rating
+    - `AGENTS.md` — rule 1: naming a published file is no map change
+    - `docs/design/decisions/d-005-published-parts-in-the-declaration.md` — the same, amended
