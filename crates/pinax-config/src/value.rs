@@ -32,6 +32,14 @@ impl Value {
         }
     }
 
+    /// The truth of a boolean value.
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Value::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
     /// The date of a date value, `None` when it is unset or not a date.
     pub fn as_date(&self) -> Option<Date> {
         match self {

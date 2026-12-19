@@ -162,6 +162,15 @@ mod tests {
 
     struct NoMachine;
 
+    /// No dstask: `config` reads no tasks.
+    struct NoTasks;
+
+    impl pinax_promises::ports::Tasks for NoTasks {
+        fn show_open(&self, _: u64) -> pinax_promises::ports::Answer {
+            pinax_promises::ports::Answer::Absent("none".into())
+        }
+    }
+
     impl MachineConfig for NoMachine {
         fn read_local(&self) -> Result<Vec<u8>, ReadError> {
             Err(ReadError::Missing)
@@ -190,6 +199,7 @@ mod tests {
             repo: &repo,
             revisions: &revisions,
             git: &git,
+            tasks: &NoTasks,
             fixed_clock: true,
             attr_source_set: false,
             exe: Err("unknown"),

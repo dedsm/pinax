@@ -1,0 +1,15 @@
+[package]
+name = "pinax-promises"
+description = "Pinax's promises: the dstask tasks it reads, and what the store makes of them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-config = { path = "../pinax-config" }
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-pages = { path = "../pinax-pages" }
+
+[lints]
+workspace = true

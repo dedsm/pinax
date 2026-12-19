@@ -1,15 +1,17 @@
-//! `pinax capture TEXT [--text --title --about --from]` (brain.py's `cmd_capture` without `--commit`, `--drop` and
-//! `--module`). The files and their bytes are the Capture context's (`pinax_capture::capture`); here the arguments
-//! are checked in brain's order, the text is read (from stdin for `-`), the page `--about` names is resolved, and the
-//! file is written when nothing is at its path yet: `<path> ← entry <id> (<n> pending)` for an inbox capture,
+//! `pinax capture TEXT [--text --title --about --item --from]` (brain.py's `cmd_capture` without `--commit`, `--drop`
+//! and `--module`). The files and their bytes are the Capture context's (`pinax_capture::capture`); here the arguments
+//! are checked in brain's order, the text is read (from stdin for `-`), the page `--about` names is resolved (or,
+//! with none, the page of the project of the dstask task `--item` names, Promises' to find), and the file is written when nothing is at its path yet: `<path> ← entry <id> (<n> pending)` for an inbox capture,
 //! `wrote <path> (<n> bytes)` for a named raw file.
 
 use std::io::{self, Read, Write};
 
-use pinax_capture::capture::{self, Capture, FromView, Text, Title};
+use pinax_capture::capture::{self, Capture, FromView, Item, Text, Title};
 use pinax_capture::inbox::pending;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_pages::page::PageRef;
+use pinax_pages::resolve::store_pages;
+use pinax_promises::read::project_page;
 
 use super::Context;
 use crate::args::CaptureArgs;
@@ -59,8 +61,9 @@ fn plan(args: &CaptureArgs, cx: &Context<'_>) -> Result<Capture, Refusal> {
     let link = || -> Result<Option<PageRef>, Refusal> {
         about.map(|named| Ok(capture::about(&cx.page(named)?, &cx.universe.files()))).transpose()
     };
+    let given = |value: &Option<String>| value.as_deref().is_some_and(|v| !v.is_empty());
     if let Some(title) = &args.title {
-        if !title.is_empty() && args.from.as_deref().is_some_and(|f| !f.is_empty()) {
+        if !title.is_empty() && (given(&args.item) || given(&args.from)) {
             return Err(Refusal::new(
                 RefusalCode::BadValue,
                 "--item and --from go with an inbox capture, not a named raw file",
@@ -69,8 +72,17 @@ fn plan(args: &CaptureArgs, cx: &Context<'_>) -> Result<Capture, Refusal> {
         let title = Title::new(title)?;
         return Ok(capture::named(cx.clock.today(), &text, link()?.as_ref(), &title));
     }
+    let item = args.item.as_deref().map(Item::new).transpose()?;
     let from = args.from.as_deref().map(FromView::new).transpose()?;
-    Ok(capture::inbox(cx.clock.now(), &text, link()?.as_ref(), from.as_ref()))
+    let link = match (link()?, &item) {
+        (None, Some(item)) => {
+            let files = cx.universe.files();
+            project_page(item.as_str(), || cx.task_read(), || store_pages(&files, cx.files))
+                .map(|page| capture::about(&page, &files))
+        }
+        (link, _) => link,
+    };
+    Ok(capture::inbox(cx.clock.now(), &text, link.as_ref(), item.as_ref(), from.as_ref()))
 }
 
 /// The text on stdin.

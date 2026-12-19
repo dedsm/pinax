@@ -264,6 +264,10 @@ pub struct CaptureArgs {
     /// The page the capture is about: written as `about: [[<page>]]`.
     #[arg(long, value_name = "REF")]
     pub about: Option<String>,
+    /// The item it is about (a path, dstask:<uuid>, …); a dstask task's project page is what it is about when --about
+    /// is not given.
+    #[arg(long, value_name = "ITEM")]
+    pub item: Option<String>,
     /// The view it was captured from (a view id or module:<name>).
     #[arg(long, value_name = "VIEW")]
     pub from: Option<String>,

@@ -34,9 +34,9 @@ Ports (brain.py lines): 6600–6649, 5193–5212, 14829–14842 (a capture item'
 
 Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of test_fast_series, capture --item cases of test_slow_capture, the dstask-context case of test_slow_day (`show-open --`).
 
-- **Size**: M
+- **Size**: M: two outcomes over one new read, kept whole because a revert takes both with the read they share.
 - **Risk**: low: it reads dstask without writing to it, prints retag lines for a person to run, and gives capture one more key.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST14, ST15
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/dstask.rs && scripts/dev check`

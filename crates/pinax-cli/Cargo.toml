@@ -18,6 +18,7 @@ pinax-capture = { path = "../pinax-capture" }
 pinax-clock = { path = "../pinax-clock" }
 pinax-commits = { path = "../pinax-commits" }
 pinax-config = { path = "../pinax-config" }
+pinax-dstask = { path = "../pinax-dstask" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-exec = { path = "../pinax-exec" }
 pinax-fs = { path = "../pinax-fs" }
@@ -27,6 +28,7 @@ pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
+pinax-promises = { path = "../pinax-promises" }
 pinax-views = { path = "../pinax-views" }
 serde.workspace = true
 serde_json.workspace = true

@@ -814,6 +814,7 @@ dependencies = [
  "pinax-clock",
  "pinax-commits",
  "pinax-config",
+ "pinax-dstask",
  "pinax-encryption",
  "pinax-exec",
  "pinax-fs",
@@ -823,6 +824,7 @@ dependencies = [
  "pinax-lifecycle",
  "pinax-links",
  "pinax-pages",
+ "pinax-promises",
  "pinax-views",
  "serde",
  "serde_json",
@@ -857,6 +859,16 @@ dependencies = [
  "pinax-kernel",
  "regex",
  "toml",
+]
+
+[[package]]
+name = "pinax-dstask"
+version = "0.1.0"
+dependencies = [
+ "pinax-exec",
+ "pinax-promises",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -949,6 +961,15 @@ dependencies = [
  "serde",
  "sha2",
  "strum 0.27.2",
+]
+
+[[package]]
+name = "pinax-promises"
+version = "0.1.0"
+dependencies = [
+ "pinax-config",
+ "pinax-kernel",
+ "pinax-pages",
 ]
 
 [[package]]

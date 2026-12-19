@@ -17,6 +17,7 @@ use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
 use pinax_commits::post_commit::{AUTOPUSH_VAR, BATCH_SSH, HOOK_PUSH_VAR};
+use pinax_dstask::parse::Dstask;
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::Tool;
 use pinax_fs::machine::DiskMachine;
@@ -42,6 +43,13 @@ const DEFAULT_STORE: &str = "pinax";
 
 /// The variable that names the git to run.
 const GIT_VAR: &str = "PINAX_GIT";
+/// The variable that names the dstask to run.
+const DSTASK_VAR: &str = "PINAX_DSTASK";
+/// The variable that names dstask's repository (`~/.dstask` without it): without PINAX_DSTASK, no repository there
+/// means no dstask.
+const DSTASK_REPO_VAR: &str = "DSTASK_GIT_REPO";
+/// dstask's repository under the home directory, without DSTASK_GIT_REPO.
+const DSTASK_REPO: &str = ".dstask";
 
 /// The variable a commit hook is given the index the commit records in.
 const INDEX_VAR: &str = "GIT_INDEX_FILE";
@@ -55,6 +63,9 @@ const ATTR_SOURCE_VAR: &str = "GIT_ATTR_SOURCE";
 /// The git the build baked in, `PINAX_BAKED_GIT` at compile time: none in a dev build, which finds git on PATH. The
 /// Nix package sets PINAX_GIT in its wrapper until E36 compiles the path in here instead.
 const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
+/// The dstask the build baked in, `PINAX_BAKED_DSTASK` at compile time: none in a dev build, which finds dstask on
+/// PATH.
+const BAKED_DSTASK: Option<&str> = option_env!("PINAX_BAKED_DSTASK");
 
 /// What the process was started with, read once: everything below is computed from these values.
 #[derive(Debug)]
@@ -71,6 +82,10 @@ struct Environment {
     cwd: PathBuf,
     /// PINAX_GIT, unset or empty meaning none: the git to run.
     git_var: Option<OsString>,
+    /// PINAX_DSTASK, unset or empty meaning none: the dstask to run.
+    dstask_var: Option<OsString>,
+    /// DSTASK_GIT_REPO, unset or empty meaning none: dstask's repository.
+    dstask_repo: Option<PathBuf>,
     /// GIT_INDEX_FILE, unset or empty meaning none: the index a commit hook was given, which the staged reads keep
     /// when it is the store's own.
     index_var: Option<OsString>,
@@ -225,6 +240,10 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         .with_hook_index(hook_index)
         .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()))
         .with_remote_env(remote_env(env));
+    let dstask = Dstask::new(
+        Tool::find("dstask", DSTASK_VAR, env.dstask_var.as_deref(), BAKED_DSTASK),
+        env.dstask_repo.clone().unwrap_or_else(|| env.home.clone().unwrap_or_default().join(DSTASK_REPO)),
+    );
     let cx = Context {
         clock,
         store: &store.path,
@@ -236,6 +255,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         repo: &repo,
         revisions: &repo,
         git: &repo,
+        tasks: &dstask,
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
         exe: env.exe.as_deref().map_err(String::as_str),
@@ -276,6 +296,8 @@ impl Environment {
             // With no working directory, a relative path is read from the root: it reaches no store by accident.
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
             git_var: nonempty(GIT_VAR),
+            dstask_var: nonempty(DSTASK_VAR),
+            dstask_repo: nonempty(DSTASK_REPO_VAR).map(PathBuf::from),
             index_var: nonempty(INDEX_VAR),
             attr_source_set: nonempty(ATTR_SOURCE_VAR).is_some(),
             ssh_command: nonempty(SSH_VAR),
@@ -365,6 +387,8 @@ mod tests {
             config_home: None,
             cwd: PathBuf::from("/work/dir"),
             git_var: None,
+            dstask_var: None,
+            dstask_repo: None,
             index_var: None,
             attr_source_set: false,
             ssh_command: None,

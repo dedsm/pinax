@@ -1,0 +1,18 @@
+[package]
+name = "pinax-dstask"
+description = "Pinax's dstask adapter: the one place dstask runs and its output is parsed, behind the Promises port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-exec = { path = "../pinax-exec" }
+pinax-promises = { path = "../pinax-promises" }
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -48,6 +48,9 @@ use pinax_links::generated::GeneratedFile;
 use pinax_pages::fields;
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::resolve;
+use pinax_promises::ports::Tasks;
+use pinax_promises::read::{Settings, read};
+use pinax_promises::task::TaskRead;
 
 use crate::args::Command;
 
@@ -73,6 +76,8 @@ pub struct Context<'a> {
     pub revisions: &'a dyn Revisions,
     /// The store's repository through the git adapter: its staged tree, and whether it opts in to fixed-clock commits.
     pub git: &'a Repo,
+    /// dstask's tasks, through the dstask adapter.
+    pub tasks: &'a dyn Tasks,
     /// Whether the clock is fixed (PINAX_NOW): a commit verb is then refused unless the store opts in.
     pub fixed_clock: bool,
     /// Whether GIT_ATTR_SOURCE is set: an attribute source the encryption gate refuses (G5).
@@ -116,6 +121,15 @@ impl Context<'_> {
         resolved::load(self.files, self.machine, self.store, BuiltinFields(&builtin))
             .map(|config| Resolved::extra_fields(&config))
             .unwrap_or_default()
+    }
+
+    /// The open dstask tasks, as the store's configuration lets them be read (defaults when it cannot be read: `check`
+    /// says why).
+    pub fn task_read(&self) -> TaskRead {
+        let builtin: Vec<&str> = fields::names().collect();
+        let config = resolved::load(self.files, self.machine, self.store, BuiltinFields(&builtin))
+            .unwrap_or_else(|_| Resolved::defaults());
+        read(Settings::of(&config), false, self.tasks)
     }
 
     /// The store's crypt state, a locked one's hooks check judged (brain's `_crypt_state()`): a locked store whose
