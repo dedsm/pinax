@@ -368,18 +368,19 @@ like, and the tests reach their sandboxes through a link, as macOS does.
   starts outside the loop), reading a file over about 32 KB whole, by the Read tool without a range or a shell command
   that prints it whole, is refused with its remedy (search it, then read the range); a ranged read passes, and so does
   the read an Edit needs before it, made by range.
-- **AC90** `doc`: (ST73) The feat skill and the reader agent ask the builder and the reviewers to issue together the
-  reads they already know they need, as several tool calls in one message or one shell command that prints several
-  ranges, because each request re-reads the whole context; the tally's read requests that follow a read request show
-  whether it held.
+- **AC90** `check`: (ST73) The tally counts, for each role of each build, the read requests that directly follow
+  another read request (P43's measure: a request whose every tool call only reads, after one that did too), and sets
+  them by loop change beside dollars, so the next retro sees whether reads went together.
 - **AC91** `check`: (ST73) The loop gives the command that starts a build session: `loop.mjs start <epic> <story>`
   prints the session's command line, `claude` with the model and the effort the brief sets the story (its declared
   risk's, or the effort trial's for an XS or S story while the trial runs), and `/pinax:feat <epic> <story>` as its
   first message; the loop's tests show each case.
 - **AC92** `doc`: (ST73) AGENTS.md and the loop's README say that a build session is started by that command, and why:
   nothing inside a session can change its effort, so the trial and the risk's effort hold only when the session starts
-  at them; the retro skill's steps give the proposer the brief `retro brief` writes, as the loop records it, never a
-  prompt of their own.
+  at them; the feat skill and the reader agent ask the builder and the reviewers to issue together the reads they
+  already know they need, as several tool calls in one message or one shell command that prints several ranges,
+  because each request re-reads the whole context (AC90 counts it); the retro skill's steps give the proposer the
+  brief `retro brief` writes, as the loop records it, never a prompt of their own.
 - **AC93** `check`: (ST74) After a red CI run on a story's pushed head, `next` names the fix's steps (gate, the fix
   reviewer on the commits since that head, ready, push), the fix commits carrying `Fixes-story` and the story's trailer;
   the loop's landing follows the newest head it gated and the base holds, patch-equal ones included, and `ci` follows
@@ -397,9 +398,9 @@ like, and the tests reach their sandboxes through a link, as macOS does.
 - **AC97** `check`: (ST75) The gate refuses a decision record (`docs/design/decisions/d-NNN-*.md`) whose number
   `origin/main` already holds in another file, naming both files, so two lanes that took the same number find it at
   their gate, not after a rebase.
-- **AC98** `check`: (ST76) CI's macOS check runs its tests in two jobs, each a share of nextest's tests (as the loop's
-  tests already run in shares), every test still run on macOS once; the run's wall and each job's are recorded as
-  before (AC72).
+- **AC98** `check`: (ST76) `scripts/dev check --tests-share <i>/<n>` runs the i-th of n shares of the workspace's
+  tests (nextest's partition), every test in exactly one share of n, as `scripts/check.d/loop --shard <i>/<n>` runs the
+  loop's (AC67); the loop's tests show that the shares together list every test once.
 - **AC99** `check`: (ST76) A CI job is named cold by its own cache alone: a check job only when its toolchain changes
   or `Cargo.lock` changes a package it already held (an added package or crate keeps its previous cache warm), a
   package job only when its Nix inputs change; health flags a warm job past the ceiling even in a run where another
@@ -411,6 +412,8 @@ like, and the tests reach their sandboxes through a link, as macOS does.
   GNUPGHOME given under the link, the real directory elsewhere), so code that resolves links names another path on
   Linux as macOS's `/var` → `/private/var` does; a test shows a path resolved through the link refused or named as the
   store's, and every black-box test passes under it.
+- **AC102** `person`: (ST76) In the pushed head's CI run, the macOS check runs in two jobs, each a share (AC98), and the
+  `ci` step's record lists both with their walls (AC72). David reads it in the run's record.
 
 ## Reference
 
@@ -1293,8 +1296,9 @@ effort (P36). Built by name (`/pinax:feat EP16 ST73`).
 - The retro skill's steps still gave the proposer an inline prompt that `retro record` refuses (EP9's retro);
   the loop's `retro brief` is the one source.
 
-- **Size**: S: a guard on whole reads in the loop's sessions, a loop command that prints a session's command line,
-  and the practice and steps the skill, the reader agent and the docs state, with their tests.
+- **Size**: M: three capabilities usable apart (a read guard in the loop's sessions, the start command, the measure
+  of reads together) and their wording, each a few lines in the same files (the feat skill, the loop's commands, the
+  tally); kept in one story because three builds would each pay an opening context for one build's work.
 - **Risk**: medium: `.claude/**` is a medium trigger; the guard refuses a kind of read and must leave every step's
   own reads (the facts file, the brief, Edit's read before it) working, so the general reviewer reads that it does.
 - **Status**: open
@@ -1315,8 +1319,10 @@ so the judge's red-CI signal (P23) can never fire. A spec run stacked on ST18's 
 fix it. And answers recorded before a rebase name commits the branch no longer holds: ST13, ST20, ST21 and ST70's
 reviewers were given pre-rebase hashes. Built by name (`/pinax:feat EP16 ST74`).
 
-- **Size**: M: the loop's landing after a red run (next, push, ci, report) and an answer's commit after a rebase,
-  with their tests; one concern, a story's record holding through what happens after its first push.
+- **Size**: M: two outcomes that could ship apart, the landing after a red run (next, push, ci, report) and an
+  answer's commit after a rebase; kept together because both make the loop follow a head that changed under it (a
+  pushed head replaced by its fix, a fix's commit replaced by a rebase), in the same code (the landing in lib.mjs and
+  the answers in review.mjs), and both were hit by the same builds (ST18, ST20, ST21, ST70).
 - **Risk**: medium: `.claude/**` is a medium trigger; it changes when a story counts landed and which commits a
   finding's answer names, both read by the judge, so the general reviewer reads both against ST18's and ST70's cases.
 - **Status**: open
@@ -1337,8 +1343,8 @@ noticed until a rebase. Built by name (`/pinax:feat EP16 ST75`).
 
 - **Size**: S: the harness's setup failures marked and red's config reading them, and a gate check on decision
   numbers, with their tests.
-- **Risk**: medium: `.claude/**` and `tests/**` (the harness) are medium triggers; it changes what red counts, so the
-  tests reviewer reads that no assertion past setup is lost.
+- **Risk**: medium: `.claude/**` (red and the gate) is a medium trigger; it also changes the harness's setup helpers,
+  which no trigger names, and what red counts, so the tests reviewer reads that no assertion past setup is lost.
 - **Status**: open
 - **Depends on**: ST73
 - **Open decisions**: none
@@ -1382,12 +1388,14 @@ which the Linux sandbox has no link to show; git-adapter and store-path stories 
   harness's guard that a test never reaches a real store must hold under the link.
 
 - **Size**: S: one change to the harness's sandbox and the tests that compare paths, with a test of the link itself.
-- **Risk**: high: `tests/**` (the harness every black-box test and every red step runs) is a medium trigger, raised
-  because the encryption tests and the real-store guard run through it: a sandbox that leaks out of its link would
-  reach a real home, so the security reviewer reads the guard.
+- **Risk**: high, judged: no trigger names the harness, but every black-box test and every red step runs through it,
+  the encryption tests among them, and the real-store guard (`crates/pinax-cli/src/root.rs`,
+  `crates/pinax-fs/src/store.rs`, a high trigger if a fix must touch it) resolves links: a sandbox whose link
+  resolved outside it would reach a real home, so the security reviewer reads the guard under the link.
 - **Status**: open
 - **Depends on**: ST75
 - **Open decisions**: none
-- **Done when**: `scripts/dev check`
-- **Contexts**: Build and verification
-- **Read**: `tests/src/lib.rs` — the harness's sandbox and its guard
+- **Done when**: `scripts/dev test tests/tests/sandbox_link.rs && scripts/dev check`
+- **Contexts**: File system adapter; Command line (composition root)
+- **Read**: `tests/src/lib.rs` — the harness's sandbox; `crates/pinax-cli/src/root.rs` — the real-store guard;
+  `crates/pinax-fs/src/store.rs` — how a store's path is resolved through its links
