@@ -111,8 +111,9 @@ const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
 // A shell command that writes a file: an in-place edit (sed -i, perl -i), a script run by python, tee, or output
 // redirected to a file (never /dev/null, never another stream); its quoted text and heredoc bodies aside.
 const shellWrites = (command) => {
-  const bare = String(command || '').replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\2(?:\n|$)/g, '<<heredoc\n').replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''")
-  if (/(?:^|[\s;&|(])(?:sed|perl)\s+(?:-[A-Za-z]*\s+)*-[A-Za-z]*i/.test(bare)) return true
+  // A heredoc's body goes, the rest of its opening line (a redirection after the delimiter) stays.
+  const bare = String(command || '').replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\2(?:\n|$)/g, '<<heredoc$3\n').replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''")
+  if (/(?:^|[\s;&|(])(?:sed|perl)(?=\s)[^;&|\n]*?\s(?:-[A-Za-z]*i|--in-place)\b/.test(bare)) return true
   if (/(?:^|[\s;&|(])(?:python3?|tee)(?:\s|$)/.test(bare)) return true
   return /(?:^|[^\d&<>])>>?\s*(?!&|\/dev\/null\b)[^\s;&|]/.test(bare)
 }

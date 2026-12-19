@@ -321,13 +321,17 @@ test("the report records the builder's reading before its first write, through a
     edit: { type: 'tool_use', id: 'w1', name: 'Edit', input: { file_path: 'tests/tests/a.rs', old_string: 'a', new_string: 'b' } },
     sed: { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "sed -i 's/a/b/' tests/tests/a.rs" } },
     python: { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "python3 - <<'EOF'\nopen('tests/tests/a.rs', 'w').write('x')\nEOF" } },
+    'sed -e … -i': { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "sed -e 's/a/b/' -i tests/tests/a.rs" } },
+    'a heredoc redirected after its delimiter': { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "cat <<'EOF' > tests/tests/a.rs\nfn a() {}\nEOF" } },
   }
+  // One world and one brief: each writer's transcript is reported in turn, the report written again.
+  const w = porting('report-reading', ['crates/pinax-kernel/src/lib.rs'])
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  const facts = JSON.parse(brief.out).facts
+  let n = 0
   for (const [name, writer] of Object.entries(writers)) {
-    const w = porting(`report-reading-${name}`, ['crates/pinax-kernel/src/lib.rs'])
-    const brief = w.loop('brief', 'EP1', 'ST01', '--json')
-    assert.equal(brief.status, 0, brief.err)
-    const facts = JSON.parse(brief.out).facts
-    const t0 = Date.now() + 60000
+    const t0 = Date.now() + 60000 + 1000000 * n++
     const at = (s) => new Date(t0 + s * 1000).toISOString()
     const read = (id, file) => ({ type: 'tool_use', id, name: 'Read', input: { file_path: path.join(w.work, file) } })
     const shell = (id, command) => ({ type: 'tool_use', id, name: 'Bash', input: { command } })
