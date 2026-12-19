@@ -8,6 +8,20 @@ on:
 permissions:
   contents: read
 
+# CI's Nix binary cache, the Cachix cache dedsm-pinax, used by CI alone: nothing configures it on a developer's machine,
+# and the flake names no cache (every Nix job sets accept-flake-config = false). It holds what the package jobs built on
+# main: the patched git-crypt, the crates' dependencies (a derivation of their own, nix/package.nix) and the package.
+# Every Nix job reads it, trusting only this public key (CACHIX_KEY, pinned here, never fetched): Nix takes no path
+# from it that the key did not sign. Only the package jobs write it, and only on a push to main: there they name the
+# environment `cachix`, which only main may deploy to, and their push step alone is given the token
+# (CACHIX_AUTH_TOKEN; Cachix signs what it receives with the cache's key, which it keeps). A pull request's jobs only
+# read. A cache that is down or slow fails no job: Nix gives up on it after connect-timeout and builds what it cannot
+# fetch (fallback), and the push step's failure is not the job's. A cold cache (empty, or after a change to flake.lock
+# or nix/package.nix, which the loop's ci record names cold) costs one run its dependencies' build, about 220 s.
+env:
+  CACHIX: dedsm-pinax
+  CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=
+
 # Jobs side by side, so a run takes as long as the slowest. On each platform the check's Rust phases and its other
 # conformance checks run in one job (`scripts/dev check --without loop`) and the build loop's own tests in jobs of their
 # own, which need only node and git: on macOS, whose runners start processes slowly, in two shares
@@ -19,31 +33,54 @@ permissions:
 # job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 # Compiled dependencies are cached by Swatinem/rust-cache: keyed by the toolchain, Cargo.lock and the manifests, saved
 # whenever that key is new, holding no workspace crate (they are rebuilt from the checkout every run anyway).
+# The Nix jobs fetch from CI's binary cache (above) what main built before, the package built again only when a crate
+# changed.
 jobs:
   linux:
     name: check (linux, nix)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - &nix
+        uses: cachix/install-nix-action@v31
         with:
+          # CI's binary cache, read and trusted by its pinned key alone; one down or slow costs a build, never the job.
           extra_nix_config: |
             accept-flake-config = false
+            extra-substituters = https://${{ env.CACHIX }}.cachix.org
+            extra-trusted-public-keys = ${{ env.CACHIX_KEY }}
+            connect-timeout = 5
+            fallback = true
       - name: the dev shell's cargo and rustc on PATH, for the cache's key
         run: nix develop -c which cargo rustc | xargs -n 1 dirname >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@v2
       - name: scripts/dev check, its loop tests in the loop job
         run: nix develop -c scripts/dev check --without loop
 
-  linux-package:
-    name: package (linux, nix)
-    runs-on: ubuntu-latest
+  # The flake's checks on each platform (the package builds and runs), and the cache's only writers: on a push to main
+  # each names the environment `cachix` and pushes what it built; elsewhere it names none and only reads.
+  package:
+    name: package (${{ matrix.platform }}, nix)
+    runs-on: ${{ matrix.os }}
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'cachix' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux, os: ubuntu-latest }
+          - { platform: macos, os: macos-latest }
     steps:
       - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
+      - *nix
+      - name: what this job builds goes to the cache (pushes to main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # v17, pinned by its commit: the step that holds the token runs no code a moved tag could change.
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+        continue-on-error: true
         with:
-          extra_nix_config: |
-            accept-flake-config = false
+          name: ${{ env.CACHIX }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipAddingSubstituter: true
       - name: the flake's checks (the package builds and runs)
         run: nix flake check --print-build-logs
 
@@ -98,18 +135,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: scripts/dev check, its loop tests in the loop jobs
         run: scripts/dev check --without loop
-
-  macos-package:
-    name: package (macos, nix)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = false
-      - name: the flake's checks (the package builds and runs)
-        run: nix flake check --print-build-logs
 
   # The build loop's own tests (scripts/check.d/loop), every share of them on each platform: node at the version the
   # flake pins, the runner's git, and on macOS a bash newer than its 3.2, as the check job has them.

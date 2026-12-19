@@ -1134,7 +1134,7 @@ and the repository's settings, the `ci` step's record giving the jobs' times alo
   from pushes to `main` alone, the writer job naming the environment, nothing outside CI) is the security reviewer's
   to read, and the token's move into that environment, which no diff shows, is David's (AC79), the gap until then
   named in the prose above.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST69
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`

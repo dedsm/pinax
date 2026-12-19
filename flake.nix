@@ -2,9 +2,15 @@
   description = "pinax: a local-first second brain that coding agents keep";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # crane builds the package in two derivations, the crates' dependencies apart (nix/package.nix).
+  inputs.crane.url = "github:ipetkov/crane";
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      crane,
+    }:
     let
       systems = [
         "x86_64-linux"
@@ -13,14 +19,20 @@
       ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       gitCryptFor = pkgs: pkgs.callPackage ./nix/git-crypt.nix { };
+      pinaxFor =
+        pkgs:
+        pkgs.callPackage ./nix/package.nix {
+          craneLib = crane.mkLib pkgs;
+          git-crypt = gitCryptFor pkgs;
+        };
     in
     {
       overlays.default = final: _prev: {
-        pinax = final.callPackage ./nix/package.nix { git-crypt = gitCryptFor final; };
+        pinax = pinaxFor final;
       };
 
       packages = forAll (pkgs: rec {
-        pinax = pkgs.callPackage ./nix/package.nix { git-crypt = gitCryptFor pkgs; };
+        pinax = pinaxFor pkgs;
         default = pinax;
       });
 
@@ -56,6 +68,13 @@
         in
         {
           package = pinax;
+          # The crates' dependencies, built apart from Pinax's own source (nix/package.nix): the package fails to
+          # evaluate here unless it takes its compiled artifacts from that derivation, the one CI's binary cache keeps.
+          deps =
+            assert pkgs.lib.assertMsg (
+              (pinax.cargoArtifacts.drvPath or null) == pinax.deps.drvPath
+            ) "the package does not reuse its dependencies' derivation (cargoArtifacts)";
+            pinax.deps;
           # The packaged binary runs: `pinax today` on the fixed clock, with --store in the build directory (the
           # real-store guard refuses the default store under PINAX_NOW).
           runs = pkgs.runCommand "pinax-runs" { nativeBuildInputs = [ pinax ]; } ''

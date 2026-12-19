@@ -137,7 +137,10 @@ loop's tally counts it as a defect against the build that landed the code. No at
 paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `main`). Every push to `main` runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop` in one job and the
 loop's tests in jobs of their own, one on Linux and two shares on macOS, and the flake's checks in a package job per
-platform); a red run is fixed before the next story starts.
+platform); a red run is fixed before the next story starts. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
+which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
+which nothing outside CI uses: Nix trusts only the public key the workflow pins, only a push to `main` writes it (the
+package jobs, naming the environment `cachix`), and a cache that is down or cold costs a build, never a failed job.
 
 ## Never
 
