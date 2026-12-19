@@ -421,6 +421,14 @@
             "crates/pinax-capture/src/log.rs",
             "crates/pinax-capture/src/rotate.rs"
           ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-capture/src/capture.rs",
+            "crates/pinax-capture/src/findings.rs"
+          ]
         }
       ]
     },
@@ -716,7 +724,8 @@
             "crates/pinax-cli/src/cmd/encrypt.rs",
             "crates/pinax-cli/src/cmd/version.rs",
             "crates/pinax-cli/src/cmd/json.rs",
-            "crates/pinax-cli/src/cmd/check.rs"
+            "crates/pinax-cli/src/cmd/check.rs",
+            "crates/pinax-cli/src/cmd/capture.rs"
           ]
         }
       ]

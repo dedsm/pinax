@@ -310,6 +310,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-capture/src/capture.rs", "crates/pinax-capture/src/log.rs",
                              "crates/pinax-capture/src/rotate.rs"] },
+  { part = "output", paths = ["crates/pinax-capture/src/capture.rs", "crates/pinax-capture/src/findings.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "store", "finding", "refusal", "message"] },
@@ -574,10 +575,10 @@ published = [
   { part = "environment", paths = ["crates/pinax-cli/src/root.rs"] },
   { part = "output", paths = ["crates/pinax-cli/src/cmd/config.rs", "crates/pinax-cli/src/cmd/encrypt.rs",
                               "crates/pinax-cli/src/cmd/version.rs", "crates/pinax-cli/src/cmd/json.rs",
-                              "crates/pinax-cli/src/cmd/check.rs"] },
+                              "crates/pinax-cli/src/cmd/check.rs", "crates/pinax-cli/src/cmd/capture.rs"] },
 ]
 reads = "all contexts and adapters"
-uses = ["argv", "environment", "stdout/stderr", "exit status", "current_exe"]
+uses = ["argv", "environment", "stdin (a verb's text given as `-`, D-011)", "stdout/stderr", "exit status", "current_exe"]
 
 # ---------------------------------------------------------------- non-runtime areas
 [[context]]
