@@ -18,6 +18,8 @@ use pinax_kernel::date::Date;
 use pinax_kernel::finding::Finding;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
+
+use crate::slug::date_prefix;
 use regex::Regex;
 use sha2::{Digest, Sha256};
 
@@ -151,6 +153,13 @@ pub fn digests<'a>(pages: impl IntoIterator<Item = (&'a RelPath, &'a Page)>, sto
     undigested.sort();
     undigested.dedup();
     Digests { undigested, drifted }
+}
+
+/// The date a raw file's name at `path` opens with (`YYYY-MM-DD-`, the slug's date prefix), when it opens with one
+/// that is a date: when it was captured, which a raw file undigested is aged by.
+pub fn named_date(path: &RelPath) -> Option<Date> {
+    let name = path.as_str().rsplit('/').next()?;
+    date_prefix(name).and_then(|_| name[..10].parse().ok())
 }
 
 /// The raw files no digest compiles, and the digests whose raw file changed.
@@ -376,6 +385,15 @@ mod tests {
 
     fn said(found: &[Finding]) -> Vec<String> {
         found.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn a_raw_file_is_dated_by_its_name() {
+        let on = |p: &str| named_date(&path(p)).map(|d| d.to_string());
+        assert_eq!(on("raw/2026-11-30-notes.md").as_deref(), Some("2026-11-30"));
+        assert_eq!(on("raw/2026-13-30-notes.md"), None);
+        assert_eq!(on("raw/notes.md"), None);
+        assert_eq!(on("raw/2026-11-30.md"), None);
     }
 
     #[test]

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use pinax_activity::clock::{Dating, Sources, read};
 use pinax_attention::briefing::{Briefing, Git, Reading, briefing, empty, locked};
-use pinax_attention::hygiene::{ConfigRead, NowPage, Upkeep};
+use pinax_attention::hygiene::{ConfigRead, NOW_PAGE, NowPage, Upkeep};
 use pinax_capture::log;
 use pinax_capture::rotate::due;
 use pinax_commits::hooks::problems;
@@ -36,15 +36,12 @@ use pinax_pages::milestones::scan;
 use pinax_pages::page::Page;
 use pinax_pages::query::Listed;
 use pinax_pages::schema::PERSONAL_FILE;
-use pinax_pages::validate::{Store, digests};
+use pinax_pages::validate::{Store, digests, named_date};
 use pinax_promises::context;
 use pinax_promises::read::{Settings, read as read_tasks};
 use pinax_views::day::{DayConfig, DayStore};
 
 use super::Context;
-
-/// The `now` page.
-const NOW_PAGE: RelPath = RelPath::from_static("mocs/now.md");
 
 /// What a reader asks of the read.
 #[derive(Clone, Copy, Debug, Default)]
@@ -217,7 +214,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     let undigested = found
         .undigested
         .into_iter()
-        .filter_map(|p| files.read_bytes(&p).ok().map(|b| (p, u64::try_from(b.len()).unwrap_or(u64::MAX))))
+        .filter_map(|p| files.read_bytes(&p).ok().map(|b| (u64::try_from(b.len()).unwrap_or(u64::MAX), named_date(&p))))
         .collect();
     let broken_links = lint(&of.listed, files).map(|report| report.errors.len()).unwrap_or(0);
     let now = files.read_text(&NOW_PAGE).ok().map(|text| {

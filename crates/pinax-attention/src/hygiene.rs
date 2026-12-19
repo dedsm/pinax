@@ -46,6 +46,9 @@ pub enum ConfigRead {
     Unavailable(String),
 }
 
+/// The `now` page, which now_rot judges.
+pub const NOW_PAGE: RelPath = RelPath::from_static("mocs/now.md");
+
 /// mocs/now.md, as the caller read it: its body after the frontmatter, and its `updated` date when it has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NowPage {
@@ -73,8 +76,8 @@ pub struct Upkeep {
     pub log: Option<String>,
     /// log.md's lines, when rotate-log has work to do on it (Capture's `rotate::due`).
     pub log_to_rotate: Option<usize>,
-    /// Each raw file no digest compiles, with its size in bytes.
-    pub undigested: Vec<(RelPath, u64)>,
+    /// Each raw file no digest compiles: its size in bytes, and the date its name opens with (Pages' `named_date`).
+    pub undigested: Vec<(u64, Option<Date>)>,
     /// How many digests' sources changed since they were digested.
     pub drifted: usize,
     /// The pages that cannot be read, by path.
@@ -87,11 +90,6 @@ pub struct Upkeep {
     pub remote: Option<RemoteState>,
     /// The store as a remedy names it: its path, links resolved, quoted for a shell.
     pub store_arg: String,
-}
-
-/// The days from `date` to `today`.
-fn days_since(date: &str, today: Date) -> Option<i64> {
-    date.parse::<Date>().ok().map(|d| today.days_since(d))
 }
 
 /// The lines a `now` page's body says: its HTML comments and blank lines left out (an unterminated comment hides the
@@ -210,12 +208,9 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
     let old_raw = upkeep
         .undigested
         .iter()
-        .filter(|(_, size)| *size >= DIGEST_MIN_BYTES)
-        .filter(|(path, _)| {
-            let name = path.as_str().rsplit('/').next().unwrap_or_default();
-            let date = name.get(..10).filter(|_| name.as_bytes().get(10) == Some(&b'-'));
-            date.and_then(|d| days_since(d, today)).is_none_or(|age| age > DIGEST_AGE_DAYS)
-        })
+        .filter(|(size, _)| *size >= DIGEST_MIN_BYTES)
+        // an undated raw file cannot age: it is flagged rather than left to hide
+        .filter(|(_, dated)| dated.is_none_or(|d| today.days_since(d) > DIGEST_AGE_DAYS))
         .count();
     if old_raw > 0 {
         let detail = format!("{old_raw} heavy raw file(s) undigested (see pinax review)");

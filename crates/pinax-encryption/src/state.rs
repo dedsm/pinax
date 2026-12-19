@@ -256,7 +256,6 @@ impl CryptState {
 }
 
 impl Remedy {
-    /// The pinax command it runs, when it is one, and whether the hooks go in first.
     /// What to run, as a locked store's message names it after `run `: the hooks' install first when it must come
     /// first, then the command, each quoted, then its note. None for a remedy that runs no command of Pinax's.
     pub fn run(&self) -> Option<String> {
@@ -265,6 +264,7 @@ impl Remedy {
         Some(format!("{first}`{command}`{note}"))
     }
 
+    /// The pinax command it runs, when it is one, its note, and whether the hooks go in first.
     pub(crate) fn command(&self) -> Option<(&'static str, &'static str, bool)> {
         match self {
             Remedy::Unlock { hooks_first } => Some((UNLOCK_COMMAND, " (needs your GPG key)", *hooks_first)),
