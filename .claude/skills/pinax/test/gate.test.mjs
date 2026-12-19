@@ -1,0 +1,182 @@
+// The build loop's offline tests of gate: `scripts/dev test .claude/skills/pinax/test/gate.test.mjs`, and every
+// file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { STORY, storyJson, junit, world, RED, nodeJunit, GLOSSARY, TABLE, briefOf, builtToGate } from './harness.mjs'
+
+test('a gate on a failing check fails and names it', () => {
+  const w = world('gate-red')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0', 'check.exit': '1' })
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'feat(new): the thing')
+  const gate = w.loop('gate')
+  assert.equal(gate.status, 1)
+  assert.match(gate.out, /the full check failed \(exit 1\)/)
+  assert.match(gate.out, /E01 is not marked done in its story/)
+  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'build')
+})
+
+test("the gate reports one size, code and tests together, measures the loop's own scripts and tests, and no line count refuses or flags", () => {
+  const w = world('size')
+  // An estimate past the size's old cap flags nothing: the size is what an epic risks and holds, not its lines.
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, estimate: 'about 900 lines of code and 400 of tests' } } })
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.err)
+  assert.deepEqual(JSON.parse(brief.out).flags, [], 'no line count flags an epic')
+  w.commit({ '.claude/skills/pinax/test/x.test.mjs': "import test from 'node:test'\ntest('x', () => {})\n" }, 'test(build): the loop does the thing')
+  w.answers({ 'junit.xml': nodeJunit('does the thing', 'AssertionError [ERR_ASSERTION]'), 'test.exit': '1' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  const code = Array.from({ length: 500 }, (_, i) => `export const x${i} = ${i}\n`).join('')
+  w.commit({ '.claude/skills/pinax/loop/x.mjs': code, 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(build): the thing')
+  const gate = w.loop('gate', '--json')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  assert.equal(JSON.parse(gate.out).size.lines, 502, "the loop's 500 lines of code and 2 of tests, together")
+  assert.match(gate.err, /^ {2}size: 502 lines, code and tests together/m)
+  assert.doesNotMatch(gate.err, /\blimit\b|\bover\b/, 'no cap is set against the size')
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
+  const said = fs.readFileSync(path.join(w.records, file), 'utf8')
+  assert.match(said, /size 502 lines, code and tests together/)
+  assert.doesNotMatch(said, /\blimit\b/)
+})
+
+test('the gate lists every test path changed since red, fixtures and the harness named as such', () => {
+  const w = world('tests-changed')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  w.commit(
+    {
+      'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n',
+      'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done'),
+      'tests/src/lib.rs': '//! harness, changed\n',
+      'tests/fixtures/archcheck/x.toml': 'x = 1\n',
+    },
+    'feat(new): the thing',
+  )
+  const gate = w.loop('gate', '--json')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  assert.deepEqual(JSON.parse(gate.out).tests_changed, ['tests/fixtures/archcheck/x.toml (fixture)', 'tests/src/lib.rs (harness)'])
+  assert.match(gate.err, /changed since the red commit: tests\/fixtures\/archcheck\/x\.toml \(fixture\), tests\/src\/lib\.rs \(harness\)/)
+})
+
+// The gate's record at HEAD.
+const gateAt = (w) => JSON.parse(fs.readFileSync(path.join(w.records, `gate-${w.sh(['git', 'rev-parse', 'HEAD'])}.json`), 'utf8'))
+
+test('the gate and the general reviewer\'s brief name a published file the change touches with the glossary unchanged, as a fact', () => {
+  const w = world('glossary-gap', { declaration: TABLE })
+  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n' })
+  const gate = gateAt(w)
+  assert.equal(gate.ok, true, `a fact, never a refusal: ${gate.why}`)
+  assert.deepEqual(gate.glossary_gap, [{ path: 'crates/pinax-new/src/wire.rs', what: 'contracts', context: 'New things' }])
+  const again = w.loop('gate')
+  assert.equal(again.status, 0, again.out + again.err)
+  assert.match(again.out + again.err, /^ {2}[^\n]*glossary[^\n]*crates\/pinax-new\/src\/wire\.rs \(contracts, New things\)/m)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const said = fs.readFileSync(briefOf(w.records, 'general'), 'utf8')
+  assert.match(said, /^- [^\n]*glossary[^\n]*`crates\/pinax-new\/src\/wire\.rs` \(contracts, New things\)/m, 'the general reviewer is told')
+
+  // The same change with the glossary changed beside it: no gap.
+  const v = world('glossary-said', { declaration: TABLE })
+  builtToGate(v, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n', [GLOSSARY]: '# Glossary\n\nThe wire.\n' })
+  assert.deepEqual(gateAt(v).glossary_gap, [], 'no gap once the glossary changes')
+  assert.equal(v.loop('review', 'brief', 'general').status, 0)
+  assert.match(fs.readFileSync(briefOf(v.records, 'general'), 'utf8'), /^- [^\n]*glossary[^\n]*: none/m)
+})
+
+test("the glossary gap follows the declaration's table alone, on the diff, and the brief no longer looks for it in a list of paths", () => {
+  // The cli's arguments are published language in the checkout, but this table's contexts publish no such path.
+  const w = world('glossary-table-only', { declaration: TABLE })
+  // A Read line naming a published file is something to read, never a gap.
+  w.land({ 'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n' }, 'feat(new): the wire')
+  w.sh(['git', 'pull', '-q', '--rebase', 'origin', 'main'])
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, read: [{ path: 'crates/pinax-new/src/wire.rs', why: 'the wire' }] } } })
+  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  assert.equal(brief.status, 0, brief.out + brief.err)
+  assert.deepEqual(JSON.parse(brief.out).gaps, [], 'no gap at brief time: the brief reads no list of paths for it')
+  builtToGate(w, { 'crates/pinax-cli/src/args.rs': 'pub struct Args;\n' })
+  assert.deepEqual(gateAt(w).glossary_gap, [], 'no gap: the table publishes nothing this diff changes')
+})
+
+// The epic built to its gate, its tests crate a package of its own, the check's JUnit reports as given: the gate's record.
+const gatedWith = (w, reports) => {
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n', 'tests/Cargo.toml': '[package]\nname = "pinax-spec"\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
+  for (const [name, text] of Object.entries(reports)) fs.writeFileSync(path.join(w.fake, 'check-junit', name), text)
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  fs.rmSync(path.join(w.fake, 'calls'), { force: true })
+  const gate = w.loop('gate', '--json')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  return { record: JSON.parse(gate.out), calls: fs.readFileSync(path.join(w.fake, 'calls'), 'utf8').trim().split('\n') }
+}
+
+test("the gate counts the full check's pass for a done command whose every test file the check's own JUnit reports name", () => {
+  let w = world('done-reused')
+  let { record, calls } = gatedWith(w, { 'cargo.xml': junit([['works', null]]) })
+  assert.ok(calls.some((c) => /^check --junit \S+$/.test(c)), `the check writes its JUnit reports where the gate reads them: ${calls}`)
+  assert.ok(!calls.includes('test tests/tests/a.rs'), `its tests ran once, in the check: ${calls}`)
+  assert.deepEqual(record.done, [
+    { command: 'scripts/dev test tests/tests/a.rs', exit: 0, reused: true, files: ['tests/tests/a.rs'] },
+    { command: 'scripts/dev check', exit: 0, reused: true },
+  ])
+
+  // The check's reports name no test of that file: the done command runs as before.
+  w = world('done-not-reused')
+  ;({ record, calls } = gatedWith(w, { 'cargo.xml': junit([['other', null]]).replaceAll('pinax-spec::a', 'pinax-spec::b') }))
+  assert.ok(calls.includes('test tests/tests/a.rs'), `the done command ran: ${calls}`)
+  assert.deepEqual(record.done[0], { command: 'scripts/dev test tests/tests/a.rs', exit: 0 })
+})
+
+test("the gate counts the check's run of the loop's own test files, by the files node's reports name", () => {
+  const story = STORY.replace('scripts/dev test tests/tests/a.rs', 'scripts/dev test .claude/skills/pinax/test')
+  const w = world('done-loop-reused', { story })
+  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, done_when: '`scripts/dev test .claude/skills/pinax/test && scripts/dev check`' } } })
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  const files = ['.claude/skills/pinax/test/a.test.mjs', '.claude/skills/pinax/test/b.test.mjs']
+  w.commit(Object.fromEntries(files.map((f) => [f, "import { test } from 'node:test'\ntest('x', () => {})\n"])), 'test(build): the loop does the thing')
+  w.answers({ 'junit.xml': nodeJunit('does the thing', 'AssertionError [ERR_ASSERTION]'), 'test.exit': '1' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  const node = (names) =>
+    `<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n${names.map((f) => `<testcase name="x" classname="test" file="${path.join(w.work, f)}"/>`).join('\n')}\n</testsuites>\n`
+  fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
+  fs.writeFileSync(path.join(w.fake, 'check-junit', 'loop.xml'), node(files))
+  w.commit({ '.claude/skills/pinax/loop/x.mjs': 'export const x = 1\n', 'docs/design/stories/s01-a.md': story.replace('**Status**: open', '**Status**: done') }, 'feat(build): the thing')
+  fs.rmSync(path.join(w.fake, 'calls'), { force: true })
+  const gate = w.loop('gate', '--json')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  assert.deepEqual(JSON.parse(gate.out).done[0], { command: 'scripts/dev test .claude/skills/pinax/test', exit: 0, reused: true, files })
+  assert.ok(!fs.readFileSync(path.join(w.fake, 'calls'), 'utf8').includes('test .claude/skills/pinax/test'))
+})
+
+test("the gate names a change to the loop tests' harness module since red as the harness", () => {
+  const w = world('loop-harness-changed')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  w.commit(
+    {
+      'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n',
+      'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done'),
+      '.claude/skills/pinax/test/harness.mjs': 'export const world = () => {}\n',
+    },
+    'feat(new): the thing',
+  )
+  const gate = w.loop('gate', '--json')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  assert.deepEqual(JSON.parse(gate.out).tests_changed, ['.claude/skills/pinax/test/harness.mjs (harness)'])
+})
