@@ -3,7 +3,7 @@
 //! `_encrypt_verify_key`; brain's test_slow_encryption InitWithGpg case, whose store `pinax init --gpg-key` makes in
 //! ST24: here git-crypt's `add-gpg-user` makes it).
 
-use pinax_spec::{RECIPIENTS, Sandbox, on_path};
+use pinax_spec::{RECIPIENTS, Sandbox};
 
 /// Makes the store an unlocked one whose key is encrypted to a new GnuPG key: that key's fingerprint.
 fn gpg_store(s: &Sandbox) -> String {
@@ -61,12 +61,8 @@ fn the_gpg_pinax_gpg_names_is_the_one_that_runs() {
         said.len() == 1 && said[0].starts_with(&prefix) && said[0].contains(&nowhere.display().to_string()),
         "{said:?}"
     );
-    let gpg = on_path("gpg");
-    let bin = s.root().join("bin");
-    std::fs::create_dir_all(&bin).expect("setting up the test: a directory");
-    std::os::unix::fs::symlink(&gpg, bin.join("gpg")).expect("setting up the test: a link to gpg");
-    let named = bin.join("gpg");
-    let run = s.pinax_env(&[("PINAX_GPG", named.to_str().expect("UTF-8"))], &["encrypt", "--verify-key"]).ok();
+    // Empty means unset: the gpg on PATH.
+    let run = s.pinax_env(&[("PINAX_GPG", "")], &["encrypt", "--verify-key"]).ok();
     assert_eq!(run.stdout, opens(&fpr));
 }
 

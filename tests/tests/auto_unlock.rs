@@ -6,7 +6,7 @@
 //! whose key is here but whose filter cannot run. Two commands at once unlock once: the second waits for the first and
 //! carries on from what it left (brain.py's `_auto_unlock`, `_auto_unlock_wanted`, `_pinentry_can_ask` and
 //! `_state_refusal`; brain's test_slow_encryption AutoUnlock cases, with a linked worktree's main checkout as the key
-//! where brain used a fake gpg: GPG's recipient key is ST23's).
+//! where brain used a fake gpg, and once with a GPG recipient's key that a GnuPG key of the sandbox's opens).
 //!
 //! Every run of the harness is over SSH with no terminal and no display (nobody can answer); a test of a run that may
 //! ask removes SSH_CONNECTION and sets a display.
@@ -192,4 +192,15 @@ fn a_second_command_does_not_ask_again_when_the_first_did_not_unlock() {
     assert!(run.stderr.contains("pinax: the other command's unlock did not finish"), "{}", run.stderr);
     assert!(!run.stderr.contains("unlocking it first"), "asked once: {}", run.stderr);
     assert!(!s.installed_key(&wt).exists());
+}
+
+#[test]
+fn a_store_encrypted_to_a_gpg_key_unlocks_with_gpg_first() {
+    let s = at_the_desk();
+    s.gpg_locked_clone();
+    s.install_hooks();
+    let run = s.pinax(&["q"]).ok();
+    assert_eq!(run.said(), [UNLOCKING, "pinax: unlocked (2 files decrypted); carrying on"]);
+    assert_eq!(state(&s, &s.store()), "unlocked");
+    assert_eq!(s.read(PAGE), "# p\n");
 }
