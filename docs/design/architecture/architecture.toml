@@ -307,8 +307,8 @@ owns = [
 ]
 published = [
   { part = "files", paths = ["crates/pinax-config/src/registry.rs", "crates/pinax-config/src/scaffold.rs",
-                             "crates/pinax-config/src/local.rs"] },
-  { part = "output", paths = ["crates/pinax-config/src/validate.rs"] },
+                             "crates/pinax-config/src/local.rs", "crates/pinax-config/src/switches.rs"] },
+  { part = "output", paths = ["crates/pinax-config/src/validate.rs", "crates/pinax-config/src/value.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["relpath", "store", "finding", "difflib", "manual_table", "date"] }]
 uses = []

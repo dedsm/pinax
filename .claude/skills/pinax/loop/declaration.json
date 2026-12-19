@@ -439,14 +439,16 @@
           "paths": [
             "crates/pinax-config/src/registry.rs",
             "crates/pinax-config/src/scaffold.rs",
-            "crates/pinax-config/src/local.rs"
+            "crates/pinax-config/src/local.rs",
+            "crates/pinax-config/src/switches.rs"
           ]
         },
         {
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-config/src/validate.rs"
+            "crates/pinax-config/src/validate.rs",
+            "crates/pinax-config/src/value.rs"
           ]
         }
       ]
