@@ -78,13 +78,13 @@ test("a reviewer's diff is bounded as the facts are: a file's cut at 32 KB and p
   assert.ok(bytes <= 98304 + 256, `the brief up to its diff's end stays within 96 KB: ${bytes}`)
 })
 
-test('a file whose first line alone passes 32 KB is named for that, and the files after it are still given', () => {
+test('a Read file whose first line alone passes 32 KB is outlined and named so, and the files after it are still given', () => {
   const files = ['crates/pinax-kernel/src/long.rs', 'crates/pinax-kernel/src/lib.rs']
   const w = porting('facts-long-line', files, { texts: { [files[0]]: `${'x'.repeat(40000)}\n` } })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const facts = builderFacts(w, brief)
-  assert.match(facts, /crates\/pinax-kernel\/src\/long\.rs[^\n]*left out[^\n]*first line alone passes 32768 bytes/, 'named for its long line')
-  assert.doesNotMatch(facts, /reached 98304 bytes/, 'not for a total it never reached')
+  assert.match(facts, /^### `crates\/pinax-kernel\/src\/long\.rs` \(1 line, 40001 bytes\)[^\n]*outlined/m, 'outlined and named so (ST72)')
+  assert.doesNotMatch(facts, /xxxxxxxx/, 'never its text')
   assert.match(facts, /^ +1\tpub fn kernel\(\) \{\}$/m, 'the file after it still given')
 })
