@@ -29,7 +29,7 @@ use pinax_links::lint::{EXTRA_SOURCES, StillCiphertext, lint};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 use pinax_pages::statelint::readings;
-use pinax_pages::validate::{self, Added, Store, judged, personal, refers_to, validate_page};
+use pinax_pages::validate::{self, Added, RAW_DIR, Store, judged, personal, refers_to, validate_page};
 use pinax_pages::{horizon, milestones};
 
 use crate::ports::{Change, StagedTree, StagedTreeError};
@@ -42,9 +42,6 @@ pub const UNREADABLE_TREE: Rule = Rule::new("gate.staged-tree");
 
 /// A raw/ file the commit modifies in place.
 pub const RAW_IMMUTABLE: Rule = Rule::new("gate.raw-immutable");
-
-/// The directory of captured inputs.
-const RAW_DIR: &str = "raw";
 
 /// A store version that refuses the commit (the Store lifecycle context's verdict, which the caller gives worded).
 pub const VERSION_SKEW: Rule = Rule::new("gate.version-skew");

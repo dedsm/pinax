@@ -79,7 +79,7 @@ pub fn adopt(
         page.set("parent", Value::Text(PageRef::written(parent)));
     }
     let checked = validate::Store { files: store.files, listed: store.listed };
-    let errors: Vec<String> = validate_page(path, Some(&page), true, store.extra, checked)
+    let errors: Vec<String> = validate_page(path, Some(&page), true, store.extra, checked, None)
         .into_iter()
         .filter(|f| f.is_error())
         .map(|f| f.to_string())

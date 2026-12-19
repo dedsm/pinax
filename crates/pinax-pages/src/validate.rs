@@ -45,7 +45,7 @@ const LIVE_STATUSES: [Status; 2] = [Status::Active, Status::Blocked];
 const SUMMARY_MAX: usize = 200;
 
 /// The directory of captured inputs a digest compiles.
-pub(crate) const RAW_DIR: &str = "raw";
+pub const RAW_DIR: &str = "raw";
 
 /// Hosts where anything is an issue view (brain's `TRACKER_HOSTS`).
 const TRACKER_HOSTS: [&str; 6] =
