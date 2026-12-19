@@ -133,6 +133,20 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
             (Resolved::defaults(), ConfigRead::Unavailable(why.clone()), vec![why])
         }
     };
+    if ask.review.is_some() && matches!(read_as, ConfigRead::Unavailable(_)) {
+        // the review stops on a configuration it cannot read, before it reads anything else (brain's
+        // `_config_or_defaults`)
+        return Briefed {
+            briefing: empty(),
+            store: None,
+            config: DayConfig { ok: Some(false), errors },
+            window: 14,
+            locked: false,
+            personal: None,
+            review: None,
+            config_read: read_as,
+        };
+    }
     let listed = cx.universe.files();
     let Paged { pages, bodies, lines, unreadable } = paged(cx, &listed);
     let dating: Vec<Dating<'_>> = pages.iter().map(|l| (&l.path, Some(&l.page))).collect();
