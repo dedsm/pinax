@@ -83,6 +83,8 @@ pub enum Command {
     /// The activity clock: each page's last substantive activity (a body or status change, a log entry naming it, an
     /// uncommitted change, else its created date) and its evidence.
     Activity(ActivityArgs),
+    /// The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches).
+    Day(DayArgs),
     /// The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or
     /// with --check) say whether git runs them, repairing nothing.
     Hooks(HooksArgs),
@@ -118,6 +120,8 @@ impl Command {
             Command::Today | Command::Encrypt(_) | Command::Check(_) => CommandClass::Other,
             // The hooks work on the repository, whatever its state; each hook judges the state as its check does.
             Command::Hooks(_) | Command::Hook(_) => CommandClass::Other,
+            // day reads whatever the state, and says what it could not read (ST27: the locked and empty documents).
+            Command::Day(_) => CommandClass::Other,
             Command::Version(args) if args.stamp => CommandClass::Writer,
             Command::Version(_) => CommandClass::Other,
             Command::Config(args) if args.defaults => CommandClass::Other,
@@ -424,6 +428,20 @@ pub struct ActivityArgs {
     /// The clock's state and each page's date and evidence as JSON.
     #[arg(long)]
     pub json: bool,
+}
+
+/// `day`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct DayArgs {
+    /// The pinax.day/1 document.
+    #[arg(long)]
+    pub json: bool,
+    /// Every section, not just the pick list.
+    #[arg(long)]
+    pub full: bool,
+    /// Do not read dstask.
+    #[arg(long)]
+    pub no_dstask: bool,
 }
 
 /// `new`'s arguments: the kind, the slug, the fields, and one shape at most.

@@ -36,8 +36,8 @@ pub fn effective(node: &Node, activity: &Activity, pages: &[Node]) -> Option<Dat
     best
 }
 
-/// The live work among `pages` whose `parent` names `goal`.
-fn live_children<'a>(goal: &'a Node, pages: &'a [Node]) -> Vec<&'a Node> {
+/// The live work among `pages` whose `parent` names `goal` (brain's `_live_children`).
+pub fn live_children<'a>(goal: &'a Node, pages: &'a [Node]) -> Vec<&'a Node> {
     pages
         .iter()
         .filter(|c| c.0 != goal.0 && is_live_work(&c.1))

@@ -1,0 +1,24 @@
+[package]
+name = "pinax-attention"
+description = "Pinax's attention: the briefing day, health and review read (quiet, limits, dated items, the pick, the tokens)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-activity = { path = "../pinax-activity" }
+pinax-config = { path = "../pinax-config" }
+pinax-encryption = { path = "../pinax-encryption" }
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-links = { path = "../pinax-links" }
+pinax-pages = { path = "../pinax-pages" }
+pinax-promises = { path = "../pinax-promises" }
+sha1_smol.workspace = true
+strum.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true

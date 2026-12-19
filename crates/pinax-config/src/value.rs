@@ -32,6 +32,14 @@ impl Value {
         }
     }
 
+    /// The items of a list value.
+    pub fn as_list(&self) -> Option<&[String]> {
+        match self {
+            Value::List(items) => Some(items),
+            _ => None,
+        }
+    }
+
     /// The truth of a boolean value.
     pub fn as_bool(&self) -> Option<bool> {
         match self {

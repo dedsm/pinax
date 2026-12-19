@@ -190,6 +190,24 @@ pub fn resolve(page: &Node, setting: PerPage, config: &Resolved, index: &RefInde
     Setting { chain }
 }
 
+/// The settings of the pages among a store's, their reference graph built once: for a reader that resolves a
+/// setting on many pages.
+pub struct Inheritance<'a> {
+    index: RefIndex<'a>,
+}
+
+impl<'a> Inheritance<'a> {
+    /// The inheritance among `pages` (the store's pages with frontmatter).
+    pub fn of(pages: &'a [Node]) -> Inheritance<'a> {
+        Inheritance { index: RefIndex::of(pages) }
+    }
+
+    /// The value in force for `setting` on `page`, one of the pages, by `config` (`resolve`).
+    pub fn resolve(&self, page: &Node, setting: PerPage, config: &Resolved) -> Setting {
+        resolve(page, setting, config, &self.index)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use pinax_pages::frontmatter::parse;

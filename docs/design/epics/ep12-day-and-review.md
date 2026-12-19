@@ -55,9 +55,9 @@ Ports (brain.py lines): 7927–8003, 8155–8297, 8360–8383, 8419–8484, 8514
 
 Brain tests to cover: test_fast_day (sections, pick, limits, the text), test_fast_contracts (day schema), test_slow_day (workload parts), the source-state cases of test_fast_dstask that read the day.
 
-- **Size**: M
+- **Size**: M: one read-only command, kept whole because its document and its text render one view, over the clock, inheritance and limit keys earlier stories built.
 - **Risk**: low: a new read-only command and its contract, writing no store file.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST25, ST21, ST20, ST10, ST51
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_state.rs && scripts/dev test tests/tests/day.rs && scripts/dev check`

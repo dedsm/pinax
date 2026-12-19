@@ -793,6 +793,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinax-attention"
+version = "0.1.0"
+dependencies = [
+ "pinax-activity",
+ "pinax-config",
+ "pinax-encryption",
+ "pinax-kernel",
+ "pinax-links",
+ "pinax-pages",
+ "pinax-promises",
+ "sha1_smol",
+ "strum 0.27.2",
+]
+
+[[package]]
 name = "pinax-capture"
 version = "0.1.0"
 dependencies = [
@@ -810,6 +825,7 @@ dependencies = [
  "clap",
  "path-clean",
  "pinax-activity",
+ "pinax-attention",
  "pinax-capture",
  "pinax-clock",
  "pinax-commits",
@@ -996,6 +1012,7 @@ dependencies = [
 name = "pinax-views"
 version = "0.1.0"
 dependencies = [
+ "pinax-attention",
  "pinax-encryption",
  "pinax-kernel",
  "pinax-lifecycle",
@@ -1004,6 +1021,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "strum 0.27.2",
 ]
 
 [[package]]

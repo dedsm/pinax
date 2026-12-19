@@ -3,5 +3,7 @@
 //! rule 6).
 
 pub mod contract;
+pub mod day;
+pub mod day_text;
 pub mod head;
 pub mod links;

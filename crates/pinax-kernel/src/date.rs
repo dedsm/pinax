@@ -81,6 +81,12 @@ impl Date {
         self.0.checked_add(span).ok().filter(|d| d.year() >= 1).map(Date)
     }
 
+    /// Its day of the week, Monday 0 to Sunday 6: Python's `date.weekday()`.
+    pub fn weekday(self) -> u8 {
+        // jiff's offset from Monday is 0 to 6.
+        self.0.weekday().to_monday_zero_offset().unsigned_abs()
+    }
+
     /// The days from `earlier` to this date, negative when `earlier` is the later one: brain's `(self - earlier).days`.
     pub fn days_since(self, earlier: Date) -> i64 {
         // A civil date's difference is in days by default, and every two dates' fits a span.

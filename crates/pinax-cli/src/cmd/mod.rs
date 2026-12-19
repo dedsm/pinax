@@ -8,6 +8,7 @@ mod check;
 mod commit;
 mod config;
 mod config_page;
+mod day;
 mod edit;
 mod encrypt;
 mod hook;
@@ -211,6 +212,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Mv(args) => mv::run(args, cx, out, err),
         Command::Commit(args) => commit::run(args, cx, out, err),
         Command::Activity(args) => activity::run(args, cx, out, err),
+        Command::Day(args) => day::run(args, cx, out),
         Command::Hooks(args) => hooks::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),
     }
