@@ -1889,6 +1889,273 @@
         "why": "Two sentences of practice that change no step, record or verdict. feat/SKILL.md and pinax-reader.md enforce red through ci and review, so the wording must leave those steps' text untouched. The tally's read requests per build will show whether it held."
       },
       "state": "open"
+    },
+    {
+      "id": "P44",
+      "retro": "2026-12-19T13:03:35.430Z",
+      "kind": "script",
+      "title": "A story whose CI went red lands through its fix: after a red run, next names gate, ready and push for the fix commits; landing() takes the newest of push.json and the newest gated head the base holds (patch-equal included); ci follows that head; the report lands with ci.red keeping each red head",
+      "why": "lib.mjs:286 landing() returns push.json whenever its head is in the base, so after a red CI brief.mjs:918/934 answers 'stop: CI failed at <first head>' forever, and nothing gives the fix a way through gate, ready, push and ci. ST18's builder fixed the macOS failure (23417d6), gated it, rebased it and pushed it by hand. Its CI passed at 11:57:24, but next still said stop at 86f9f6b, report --status landed was refused, and the build was reported stopped. A build with a red CI can therefore never be reported landed, so the judge's ci_red signal (P23: one red run is a regression) can never fire, and such a build drops out of health, the baselines and the judge.",
+      "arithmetic": "ST18 landed (its commits are on origin/main) but is recorded stopped: $37.93, 59.0 min, M high, 9 full checks (the landed M builds run 2-4), 5 tests-reviewer and 2 general findings, ci.red 1. The tally counts 20 runs without it. ci_red is 0 on both sides of every window of all 19 judged changes, and tally.defects lists 23417d6 against a build the tally does not hold. Adding it puts a $37.93 build with ci_red 1 into the M high window (ST16 $40.99, ST17 $32.25, ST21 $31.39). The fix itself took 22 builder requests ($2.19) that the loop gave no path to.",
+      "files": [
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/push.test.mjs",
+        ".claude/skills/pinax/test/ci.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/push.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/ci.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches ready and push, ci, and red (lib.mjs). The fix path must say which gate and reviewers a fix after a red run needs and how push.json keeps the red head, and once red-CI builds count the M median rises, not falls."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P45",
+      "retro": "2026-12-19T13:03:35.430Z",
+      "kind": "check",
+      "title": "A run is cold per job and by that job's own cache: a check job is cold only when the toolchain changes or Cargo.lock changes an existing package's version or source (added packages and new workspace crates are warm, since rust-cache restores its previous key); a package job only when its Nix inputs change; health flags a warm job past the ceiling even in a run where another job was cold",
+      "why": "ci.cacheKey names Cargo.lock and every manifest, and nearly every product story adds a crate or a dependency. Four of the last five recorded runs were therefore named cold and left out of the baseline and the flags. Meanwhile check (macos), the longest job, grew from story to story and crossed the ceiling with no flag. Swatinem/rust-cache@v2 falls back to the job's previous cache when the full key misses, so these runs were not cold, and the package jobs show no penalty at all.",
+      "arithmetic": "check (macos): 150 s at ST69 (warm), then 183 (ST19), 202 (ST20), 204 (ST70), 233 (ST21), all named cold: past the 180 s ceiling 4 times in a row, flagged 0 times. Run walls 189, 205, 207, 237 s against the 160 s baseline at threshold 1.25 (200 s): 3 would have been flagged (1.28x, 1.29x, 1.48x). The penalty taken as about 110 s 'once' measured +33, +52, +54, +83 s over ST69 on check (macos) and grows each story, so it is test growth, not cache. package (macos) on the 'cold' runs took 187, 131, 165, 164 s against 169 and 155 s warm. The CI baseline is still provisional on 1 build (ST68) with settle 5, and 1 warm run in the last 5 means it will not settle while stories add crates (ST25 and ST45 create crates).",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/ci.test.mjs",
+        ".claude/skills/pinax/test/time.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/ci.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/time.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches ci (gate.mjs coldOf) and the judge (config.json, tally.mjs). Telling an added package from a changed one in Cargo.lock, and giving each job its own cache key in the config, need a rule before code, and the CI baseline is re-taken once warm runs count."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P46",
+      "retro": "2026-12-19T13:03:35.430Z",
+      "kind": "measure",
+      "title": "The tally lists spec-only runs apart, never in health or the judge: per run and in all, dollars and minutes by role with the median; a report written before P32's span is re-read from its transcripts by the same span, and one that cannot be is named",
+      "why": "The README has health count landed stories alone. That is right for health, but it leaves the cost of writing and reviewing stories with no line in any retro. One spec report has no span and claims a whole session.",
+      "arithmetic": "18 spanned spec reports in pinax-loop/reports: $56.00 in all (builder $37.80, reviewer:spec $17.12 = 31% on Opus, reviewer:architecture $1.08), median about $2.8 a run. That is 14% on top of the 20 tallied builds' $391.82 (builder $311.76 plus reviewers $80.06), and none of it appears in the tally. spec-1d3c9a3bf691 (span null) claims $365.04 and 9,424.4 min: 1,500 builder requests ($203.15) and $140.67 of other agents, counted from 2026-12-12T15:15 to 2026-12-19T04:20. It overlaps 5 other spec runs of the same session (spec-a766, d3e9, b83a, 9e5b, 81e1), so its figure is unknown, not $365.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/span.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/tally.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/span.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It touches the judge's files (tally.mjs, span.mjs) only to add a line beside health. It reuses P32's span as feats already have it and leaves health, the baselines and the verdicts as they are."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P47",
+      "retro": "2026-12-19T13:03:35.430Z",
+      "kind": "check",
+      "title": "The harness reaches each sandbox through a symlink (a real directory and a link to it, with the store, HOME and GNUPGHOME given under the link), so code that resolves links names another path on Linux, as macOS's /var -> /private/var does, and the local check and red catch it before CI",
+      "why": "ST18's only red CI came from git rev-parse --path-format=absolute resolving the store's links on macOS (fix 23417d6). The harness's tempfile tempdir has no link in the Linux sandbox, so no local run could see it. Git-adapter and store-path stories keep coming. gpg's socket-path length under the link needs checking before this is built.",
+      "arithmetic": "1 of the 2 defects in tally.defects and the one red CI in the window. The fix window (CI red 11:49:57 to report 11:57:33) cost 22 builder requests: 3,760,988 cache-read tokens ($1.88), 5,773 output ($0.14), 17,310 cache-write ($0.17), so $2.19 and 7.6 min, plus 2 more gates. Through proposal 1's gap it also hid the $37.93 build from the tally. Cost per test: one symlink per sandbox, no added check time. At 1 such failure in 20 builds: about -$0.11 and -0.4 min per build.",
+      "files": [
+        "tests/src/lib.rs"
+      ],
+      "facts": [
+        {
+          "path": "tests/src/lib.rs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.1
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -0.4
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It is outside the loop and changes the black-box harness every story's red step and done check run. gpg's socket-path length, the real-store guard and each test that compares paths must hold under the link, and the evidence is one event."
+      },
+      "state": "open"
     }
   ]
 }
