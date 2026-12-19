@@ -490,3 +490,16 @@ fn the_text_shows_the_tasks() {
     assert!(full.contains("Waiting on others (1)\n  the budget figures · pat-doe · 6d old\n"), "{full}");
     assert!(full.contains("  owed [workload] 1 owed, oldest 8d — answer or renegotiate it: pinax day\n"), "{full}");
 }
+
+#[test]
+fn a_project_two_pages_carry_names_no_page() {
+    // The story's "when one page carries that name": two pages with the stem a task's project names give it none.
+    let s = tagged();
+    s.write("projects/shared.md", &project("Shared", &[]));
+    s.write("areas/shared.md", &page("Shared area", "area", "active", "2026-12-01", &[]));
+    s.write("projects/single.md", &project("Single", &[]));
+    s.tasks(&json!([task("u1", 1, &["owed"], "shared"), task("u2", 2, &["owed"], "single")]));
+    let doc = s.day(&[]);
+    assert_eq!(item(&doc, "owed", "dstask:u1")["context"]["project"], Value::Null);
+    assert_eq!(item(&doc, "owed", "dstask:u2")["context"]["project"]["path"], "projects/single.md");
+}
