@@ -50,8 +50,8 @@ David's decision of 2026-12-19: both words are renamed at once, each to the othe
   counting the whole history as one.
 - **One mapping, held once.** One module of the loop holds the mapping: `Sn` → `EPn`, `Enn` → `STnn`, `Epic:` →
   `Story:` and `Fixes-epic:` → `Fixes-story:`. Every reader of an id or a trailer (the tally, the judge, the defect
-  count, the proposals, the records, the reports, the brief, red) derives from it and keeps no copy of its own
-  (AGENTS.md rule 4).
+  count, the proposals, the records, the reports, the brief, red) and the rename script `scripts/d012-rename.mjs`
+  derive from it and keep no copy of their own (AGENTS.md rule 4).
 - **The loop's records.** A new run's records are under its ST id (`tmp/loop/ST67/`), and its records' fields name
   the story it builds and the epic that holds it in the new words. A record written before the rename (a run directory
   named by an E id, a report whose ids carry the old letters) is read through the mapping, never rewritten. A change

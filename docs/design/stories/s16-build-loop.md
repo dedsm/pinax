@@ -253,8 +253,8 @@ used before, and every past record stays readable through one mapping (D-012).
   an E id as accepted into its ST id. The tally over the same history counts the same builds, costs, defects and
   verdicts before the rename and after it, each keyed by its ST id. One module of the loop holds the mapping (`Sn` →
   `EPn`, `Enn` → `STnn`, `Epic:` → `Story:`, `Fixes-epic:` → `Fixes-story:`), and every reader of an id or a trailer
-  (the tally, the judge, the defect count, the proposals, the records, the reports, the brief, red) derives from it,
-  keeping no copy of its own (AGENTS.md rule 4, D-012).
+  (the tally, the judge, the defect count, the proposals, the records, the reports, the brief, red) and the rename
+  script derive from it, keeping no copy of their own (AGENTS.md rule 4, D-012).
 - **AC62** `check`: (E67) A build that crosses the rename completes: a run whose brief, records and tests commit the
   loop wrote in the old words (`tmp/loop/E67/`, `Epic: E67`, its section in `docs/design/stories/` at `origin/main`)
   is found, gated, reviewed, pushed and reported as ST67's by the renamed loop for as long as `origin/main` still
