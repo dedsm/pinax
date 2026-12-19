@@ -47,6 +47,8 @@ Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of te
 
 `pinax day [--json] [--full] [--no-dstask]`: the workload briefing from pages, milestones and the task read's state: dated items with their due states, quiet pages with their resolved thresholds, limits and balance, the pick and its reasons, flags, the token table and the workload tokens, in brain's order (notes §1.8). `--json` is the pinax.day/1 document with `actions: []`; the text renders the same view. Store tokens come in ST27; what the tasks owe and are owed comes in ST52.
 
+The day reads the activity clock within the machine key activity.budget_seconds (0: no limit), ST20's time budget, which this story is the first to read: a store whose local.toml table names a small budget, over a git that hangs (PINAX_GIT), shows the degraded clock, `time budget exceeded (<seconds> s)`, through `pinax day` (brain's BRAIN_TEST_CLOCK_BUDGET case of test_slow_activity).
+
 The Attention context's crate begins here. Attention's quiet, limits, pick and token rules are pure functions over values (AGENTS.md rule 2); the attention crate's own tests cover pick and limits with in-memory inputs, written with the code, and the black-box tests show them through `pinax day`.
 
 Ports (brain.py lines): 7927–8003, 8155–8297, 8360–8383, 8419–8484, 8514–8526, 8617–8921 (workload parts), 9583–9612, 9965–10113 (the day document and its text).
@@ -84,6 +86,8 @@ Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and 
 ### ST27: health and the store tokens
 
 store tokens (encryption, version_drift, hooks, config, inbox, log_quiet, log_size, undigested, digest_drift, unreadable, links, now_rot, behind/ahead, dstask, clock, locked), in the day and in health. Locked/empty documents. `pinax health [--stale --no-fetch --json --class --hook --notify]` (pinax.health/1; exit 0/1/2). Day and health goldens.
+
+Health reads the activity clock within the same budget, the machine key activity.budget_seconds, except under `--notify`, which reads it with none (brain.py 9670).
 
 The remote's state arrives here, with the first command that shows it: fetch with PINAX_FETCH_TIMEOUT (BatchMode ssh), ahead/behind, fetched_at, as methods of the Remote port ST21 opens for the hooks' push. The day's text arrived with its JSON (ST45).
 

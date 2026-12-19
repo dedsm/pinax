@@ -7,7 +7,7 @@ Pinax knows when each page last had substantive activity, from git history, with
 ## Acceptance criteria
 
 - **AC1** `test`: (ST19) last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: ST20.)
-- **AC2** `test`: (ST20) rename pairing (similarity ratio ≥ 0.5). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
+- **AC2** `test`: (ST20) rename pairing (similarity ratio ≥ 0.5). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds (read by the first bounded readers, ST45 and ST27). `pinax activity --warm`.
 - **AC3** `test`: (ST51) `pinax config --page P [--json]`: each per-page setting the page takes, the layer that sets it and the chain of layers that could (inheritance through its ancestors), its dates, and its activity date with the clock's state.
 
 ## Reference
@@ -42,6 +42,8 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
 rename pairing (similarity ratio ≥ 0.5 by kernel::difflib's ratio (D-003)). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
 
 The kernel's Clock port gains the elapsed time, which the system and the fixed clock both give.
+
+No command this story touches is bounded: brain reads `activity`, `--warm` and `q --stale` with no budget, so the budget is built in the clock and the git adapter and shown by their own tests, and the machine key activity.budget_seconds is read by the first readers brain bounds, the day (ST45) and health (ST27), each showing it through the binary. A read past its budget is brain's degraded state, `time budget exceeded (<seconds> s)` (the partial state); a cache whose head HEAD has moved past is extended, one it no longer descends from recomputed (the stale state).
 
 Ports (brain.py lines): 7169–7347, cache/budget parts of 7605–7860, 11985–11989.
 
