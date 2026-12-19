@@ -12,7 +12,7 @@ use pinax_kernel::finding::Finding;
 use pinax_kernel::refusal::Refusal;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::cycles_through;
-use pinax_links::lint::{UNRESOLVED_LINK, problem};
+use pinax_links::lint::unresolved;
 use pinax_pages::done::done as plan_done;
 use pinax_pages::fields;
 use pinax_pages::new::Store;
@@ -29,7 +29,7 @@ struct Links<'a>(&'a [RelPath]);
 
 impl StoreLinks for Links<'_> {
     fn unresolved(&self, path: &RelPath, target: &str) -> Option<Finding> {
-        problem(self.0, target).map(|p| Finding::error(UNRESOLVED_LINK, path, p.to_string()))
+        unresolved(self.0, path, target)
     }
 
     fn cycles_through(&self, pages: &[(RelPath, Page)], path: &RelPath) -> Vec<Finding> {

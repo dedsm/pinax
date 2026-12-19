@@ -137,10 +137,10 @@ fn readable_pages(listed: &[RelPath], files: &dyn StoreFiles) -> Vec<Source> {
     discover::pages(listed).iter().filter_map(|p| Source::read(files, p).ok()).collect()
 }
 
-/// Why the wikilink target `target` names no single markdown file among `listed` (what git sees), or `None` when it
-/// names one: what a writer asks of a reference it is about to save.
-pub fn problem(listed: &[RelPath], target: &str) -> Option<Problem> {
-    Universe::of(listed).problem(target)
+/// The error on the file at `path` when the wikilink target `target` it holds names no single markdown file among
+/// `listed` (what git sees), as `check` reports it: what a writer asks of a reference it is about to save.
+pub fn unresolved(listed: &[RelPath], path: &RelPath, target: &str) -> Option<Finding> {
+    Universe::of(listed).problem(target).map(|problem| unresolved_finding(path, &problem))
 }
 
 /// The link lint of the store whose files are `files`, those git sees (its PageUniverse) being `listed`.
@@ -222,13 +222,18 @@ impl fmt::Display for LinkProblem {
 /// A wikilink no file answers, or several do.
 pub const UNRESOLVED_LINK: Rule = Rule::new("links.unresolved");
 
+/// The error of a link in the file at `path` that names no single file.
+fn unresolved_finding(path: &RelPath, problem: &Problem) -> Finding {
+    Finding::error(UNRESOLVED_LINK, path, problem.to_string())
+}
+
 /// A markdown link to a relative path.
 pub const RELATIVE_LINK: Rule = Rule::new("links.relative");
 
 impl FindingSource for Report {
     /// The errors, then the warnings, as `check` reports them.
     fn findings(&self) -> Vec<Finding> {
-        let errors = self.errors.iter().map(|p| Finding::error(UNRESOLVED_LINK, &p.path, p.problem.to_string()));
+        let errors = self.errors.iter().map(|p| unresolved_finding(&p.path, &p.problem));
         let warnings = self.warnings.iter().map(|p| Finding::warning(RELATIVE_LINK, &p.path, p.problem.to_string()));
         errors.chain(warnings).collect()
     }
