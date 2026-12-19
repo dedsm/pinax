@@ -401,7 +401,8 @@
             "crates/pinax-attention/src/item.rs",
             "crates/pinax-attention/src/pick.rs",
             "crates/pinax-attention/src/limits.rs",
-            "crates/pinax-attention/src/hygiene.rs"
+            "crates/pinax-attention/src/hygiene.rs",
+            "crates/pinax-attention/src/review.rs"
           ]
         },
         {
