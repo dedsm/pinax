@@ -153,15 +153,17 @@ impl Repo {
                     .map(|p| String::from_utf8_lossy(p).into_owned())
                     .collect()
             });
-        let info = match self.git.run(["rev-parse", "--path-format=absolute", "--git-path", "info/attributes"]) {
+        // git's path, relative to the store as pinax names it (brain.py 2835–2836): an absolute one from git would
+        // resolve the store's links (macOS's /var is /private/var) and name another path than the store's.
+        let info = match self.git.run(["rev-parse", "--git-path", "info/attributes"]) {
             RunOutcome::Ok(out) => {
-                let path = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+                let path = self.git.store().join(String::from_utf8_lossy(&out.stdout).trim());
                 let text = match std::fs::read(&path) {
                     Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
                     Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
                     Err(e) => Err(e.to_string()),
                 };
-                Ok(InfoAttributes { path, text })
+                Ok(InfoAttributes { path: path.display().to_string(), text })
             }
             out => Err(StagedTreeError(failure("rev-parse", &out))),
         };
