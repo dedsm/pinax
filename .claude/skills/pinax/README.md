@@ -39,7 +39,11 @@ A red CI run on a story's pushed head does not end the story there: `next` asks 
 story's `Story:` and `Fixes-story:` trailers, and takes it through the gate, the fix reviewer on the commits since the
 red head, `ready`, `push` and `ci`; while HEAD builds on a red head the story's push record names, the change is told
 from the base that push left, so its red proof, gate and reviews stand. The story lands once its newest head's CI
-passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed build (AC93). A red run
+passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed build (AC93). The fix's
+range and its size are its own commits from the base HEAD left, so a rebase onto a base another lane moved adds none
+of that lane's, and a fix review stands through it by the fix's own patch-id. A fix pushed by hand with no gate is
+named by `next`, with the way through: build it again on the red head, gate and review it, and the landing finds it in
+the base by its patches. A red run
 whose failing jobs failed the same way at the head it was stacked on, another story's commit, is that run's: `ci`
 records it (`inherited`) with no verdict against this one, and passes once the base's CI passes at a commit that holds
 this head (`passed_at`), the record still following this head (AC94).

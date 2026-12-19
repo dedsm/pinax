@@ -9,7 +9,7 @@
 // its gate record and a settled review, and `ci` watches what CI makes of it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { declarationTable, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
+import { declarationTable, fixBase, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
 import {
   allRecords,
   base,
@@ -36,6 +36,7 @@ import {
   precheck,
   readBrief,
   readJson,
+  redHeadIn,
   testsCommitOf,
   testsOnly,
   recordsOf,
@@ -114,7 +115,10 @@ export const gate = async () => {
 
   // A story that reshapes the tests alone has no red: the full suite passing here is its proof.
   const only = !spec && testsOnly(cfg, mine, said.epic_path)
-  const size = measure(root, cfg, from, said.story.size, { testsOnly: only })
+  // After a red CI run, the story up to its red head and the fix since the base HEAD left: another lane's commits a
+  // rebase put between them are not the story's (AC93).
+  const redAt = spec ? null : redHeadIn(dir, mine, tip)
+  const size = redAt ? sizeOf(measure(root, cfg, from, said.story.size, { testsOnly: only, to: redAt }), measure(root, cfg, fixBase(root, cfg) || redAt, said.story.size, { testsOnly: only })) : measure(root, cfg, from, said.story.size, { testsOnly: only })
   const testsCommit = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
   const red = testsCommit && !only ? testsCommit.red : null
   if (!spec && !only && (!red || !red.ok)) why.push('the tests commit is not proven red')
@@ -198,6 +202,13 @@ const decisionClashes = (root, cfg, from) => {
       .filter((q) => q !== p && numberOf(q) === numberOf(p))
       .map((q) => `the decision record ${p} takes D-${String(numberOf(p)).padStart(3, '0')}, which ${cfg.base} already holds in ${q}: take the next free number`),
   )
+}
+
+// Two measures of one story as one: its lines, code, tests, deleted and skipped added together.
+const sizeOf = (a, b) => {
+  const out = { ...a }
+  for (const k of ['lines', 'code', 'tests', 'deleted', 'skipped']) out[k] = (a[k] || 0) + (b[k] || 0)
+  return out
 }
 
 // What a phase must grow by to be named: past `threshold` times its time in the base's last gated build, and by `least`

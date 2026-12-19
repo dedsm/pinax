@@ -10,6 +10,7 @@ import {
   base,
   blobAt,
   byTime,
+  commitPatch,
   commits,
   config,
   currentStory,
@@ -1000,9 +1001,15 @@ export const SEVERE = new Set(['critical', 'high'])
 // The commits of a change made after a review record's: those after the commit it was made at, found by its head or,
 // through a rebase that left the change as it was, by its patch-id; the whole change when neither finds it, so a
 // rebase that altered it asks again rather than less.
+// A review made at the change's last commit is found, past a rebase onto a base another lane moved, by that commit's
+// own patch-id too: the range from the base then holds the other lane's commits, which no review read (AC93).
 const sinceReview = (root, from, list, record) => {
   let at = list.findIndex((c) => c.sha === record.head)
   if (at < 0) at = list.findIndex((c) => sameChange(root, from, record, c.sha))
+  if (at < 0 && record.head) {
+    const own = commitPatch(root, record.head)
+    if (own) at = list.findIndex((c) => commitPatch(root, c.sha) === own)
+  }
   return at < 0 ? list : list.slice(at + 1)
 }
 const lastWith = (records, kind) => [...records].reverse().find((r) => (r.reviews || []).some((v) => v.kind === kind))
@@ -1066,8 +1073,14 @@ const redCi = (story, where, ci) => {
 const fixRead = (root, from, mine, records, redAt) => {
   const since = sinceReview(root, from, mine, { head: redAt })
   const last = lastWith(records, 'fix')
-  return Boolean(last) && since.some((c) => sameChange(root, from, last, c.sha)) && !sinceReview(root, from, mine, last).length
+  if (!last || !since.length) return false
+  const after = sinceReview(root, from, mine, last)
+  return after.length === 0 && after !== mine
 }
+// Where the fix of a red head begins: the base HEAD left (its merge-base with the base), which holds the red head and,
+// after a rebase onto a base another lane moved, that lane's commits too, so the fix's range and its size are its own
+// commits alone (AC93).
+export const fixBase = (root, cfg) => git(['merge-base', 'HEAD', cfg.base], { cwd: root, allow: true })
 
 // The last steps, a story's and a spec change's alike: the ready record, the push to the base's branch (Pinax has no
 // pull requests: HEAD goes to main, and only with its ready record), CI on the pushed HEAD, the report. Whether HEAD
@@ -1107,7 +1120,21 @@ const landedState = (root, cfg, dir, story) => {
     return go('ci', `${story} landed at ${at}, its CI not yet seen to its end: run ci (it follows the pushed head)`, `${ENTRY} ci`)
   }
   if (cfg.ci && ciOpen(ci)) return go('ci', `${story} landed at ${at}; CI: ${ciOpen(ci)}`, `${ENTRY} ci`)
-  if (cfg.ci && !ci.ok) return redCi(story, at, ci)
+  if (cfg.ci && !ci.ok) {
+    // A fix pushed by hand with no gate: the base holds commits of the story past the red head that no gate saw, and
+    // the loop follows only what it gated; it is built again on the red head, gated and reviewed, and found in the base
+    // by its patches.
+    const later = (git(['log', '--format=%H', '-E', `--grep=${mapping.trailerGrep(story)}`, `${pushed.head}..${cfg.base}`], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+    if (later.length) {
+      const oldest = later[later.length - 1].slice(0, 12)
+      return go(
+        'fix',
+        `CI failed at ${at}, and ${cfg.base} holds ${later.length > 1 ? `${later.length} commits` : 'a commit'} of ${story} past it no gate saw (${later.map((c) => c.slice(0, 12)).join(', ')}), pushed by hand: build ${later.length > 1 ? 'them' : 'it'} again on the red head (git reset --hard ${at} && git cherry-pick ${later.length > 1 ? `${oldest}^..${later[0].slice(0, 12)}` : oldest}), then gate, the fix reviewer, and next; the landing finds ${later.length > 1 ? 'them' : 'it'} in the base by ${later.length > 1 ? 'their' : 'its'} patches`,
+        `git reset --hard ${at}`,
+      )
+    }
+    return redCi(story, at, ci)
+  }
   const report = readJson(path.join(dir, 'report.json'))
   if (!report || report.status !== 'landed') return go('report', `${story} landed at ${at}: write the run's report`, `${ENTRY} report --status landed`)
   return go('done', `${story} landed at ${at}: build the next ready story`, `${cfg.launcher} epic next`)
@@ -1475,7 +1502,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
   const fixes = kind === 'fix' ? fixesFrom(records, after, risk.level)?.record || after[after.length - 1] : null
   // After a red CI run, the fix reviewer reads the commits since the red head, until it has read them (AC93).
   const redAt = kind === 'fix' ? redHeadIn(dir, mine, tip) : null
-  const redFix = redAt && !fixRead(root, from, mine, records, redAt) ? sinceHead(redAt) : null
+  const redFix = redAt && !fixRead(root, from, mine, records, redAt) ? sinceHead(fixBase(root, cfg)) || sinceHead(redAt) : null
   const range =
     kind === 'tests'
       ? `${from}..${testsCommit}`
