@@ -16,7 +16,9 @@ permissions:
 # without Nix (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this
 # job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 # Compiled dependencies are cached by Swatinem/rust-cache: keyed by the toolchain, Cargo.lock and the manifests, saved
-# whenever that key is new, holding no workspace crate (they are rebuilt from the checkout every run anyway).
+# whenever that key is new, holding no workspace crate (they are rebuilt from the checkout every run anyway). The
+# package jobs cache the Nix store (nix-community/cache-nix-action) by flake.lock, Cargo.lock and nix/: the crates the
+# package fetches one by one, the vendor directory and the patched git-crypt, none of which cache.nixos.org holds.
 jobs:
   linux:
     name: check (linux, nix)
@@ -42,6 +44,10 @@ jobs:
         with:
           extra_nix_config: |
             accept-flake-config = false
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-package-${{ runner.os }}-${{ hashFiles('flake.lock', 'Cargo.lock', 'nix/**') }}
+          restore-prefixes-first-match: nix-package-${{ runner.os }}-
       - name: the flake's checks (the package builds and runs)
         run: nix flake check --print-build-logs
 
@@ -106,6 +112,10 @@ jobs:
         with:
           extra_nix_config: |
             accept-flake-config = false
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-package-${{ runner.os }}-${{ hashFiles('flake.lock', 'Cargo.lock', 'nix/**') }}
+          restore-prefixes-first-match: nix-package-${{ runner.os }}-
       - name: the flake's checks (the package builds and runs)
         run: nix flake check --print-build-logs
 
