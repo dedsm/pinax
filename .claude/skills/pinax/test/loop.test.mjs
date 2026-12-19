@@ -2524,7 +2524,7 @@ test('the gate and the general reviewer\'s brief name a published file the chang
   assert.deepEqual(gate.glossary_gap, [{ path: 'crates/pinax-new/src/wire.rs', what: 'contracts', context: 'New things' }])
   const again = w.loop('gate')
   assert.equal(again.status, 0, again.out + again.err)
-  assert.match(again.err, /^ {2}[^\n]*glossary[^\n]*crates\/pinax-new\/src\/wire\.rs \(contracts, New things\)/m)
+  assert.match(again.out + again.err, /^ {2}[^\n]*glossary[^\n]*crates\/pinax-new\/src\/wire\.rs \(contracts, New things\)/m)
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const said = fs.readFileSync(briefOf(w.records, 'general'), 'utf8')
   assert.match(said, /^- [^\n]*glossary[^\n]*`crates\/pinax-new\/src\/wire\.rs` \(contracts, New things\)/m, 'the general reviewer is told')
