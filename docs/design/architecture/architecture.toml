@@ -267,6 +267,8 @@ published = [
   { part = "output", paths = ["crates/pinax-attention/src/token.rs", "crates/pinax-attention/src/briefing.rs",
                               "crates/pinax-attention/src/item.rs", "crates/pinax-attention/src/pick.rs",
                               "crates/pinax-attention/src/limits.rs"] },
+  { part = "contracts", paths = ["crates/pinax-attention/src/token.rs", "crates/pinax-attention/src/briefing.rs",
+                                 "crates/pinax-attention/src/item.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "finding", "manual_table"] },

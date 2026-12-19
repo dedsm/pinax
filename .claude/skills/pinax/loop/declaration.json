@@ -396,6 +396,15 @@
             "crates/pinax-attention/src/pick.rs",
             "crates/pinax-attention/src/limits.rs"
           ]
+        },
+        {
+          "part": "contracts",
+          "what": "contracts",
+          "paths": [
+            "crates/pinax-attention/src/token.rs",
+            "crates/pinax-attention/src/briefing.rs",
+            "crates/pinax-attention/src/item.rs"
+          ]
         }
       ]
     },
