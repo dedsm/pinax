@@ -79,7 +79,7 @@ impl From<Overrun> for HistoryError {
 }
 
 /// The store's history. Every read leaves the index as it is (a concurrent `git add` must never meet index.lock), and
-/// one given `within` (none: no limit) is stopped once that has passed.
+/// each is stopped once `within` (none: no limit) has passed.
 pub trait History {
     /// What the repository holds.
     fn repository(&self, within: Option<Duration>) -> Result<Repository, Overrun>;
@@ -98,9 +98,12 @@ pub trait History {
     /// say (a commit it does not have).
     fn is_ancestor(&self, ancestor: &str, head: &str, within: Option<Duration>) -> Result<bool, Overrun>;
 
-    /// The plaintext of each blob of `wanted` (its id, and a path it was found at, which says how it decrypts). The
-    /// one read not stopped on time: the blobs are the gate's reads too, and the clock checks its budget around it.
-    fn blobs(&self, wanted: &[(BlobId, RelPath)]) -> Result<BTreeMap<BlobId, Vec<u8>>, HistoryError>;
+    /// The plaintext of each blob of `wanted` (its id, and a path it was found at, which says how it decrypts).
+    fn blobs(
+        &self,
+        wanted: &[(BlobId, RelPath)],
+        within: Option<Duration>,
+    ) -> Result<BTreeMap<BlobId, Vec<u8>>, HistoryError>;
 
     /// The working tree's changes against HEAD under `paths`.
     fn uncommitted(&self, paths: &[&str], within: Option<Duration>) -> Result<Vec<Change>, HistoryError>;

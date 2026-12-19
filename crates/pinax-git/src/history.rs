@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pinax_activity::ports::{BlobId, Change, ChangeKind, Commit, History, HistoryError, Overrun, Repository};
 use pinax_exec::run::RunOutcome;
@@ -18,7 +18,7 @@ use pinax_kernel::message::mechanical_trailer_keys;
 use pinax_kernel::relpath::RelPath;
 
 use crate::repo::Repo;
-use crate::staged::failure;
+use crate::staged::{BlobsStopped, failure};
 
 /// Each commit's header: its id, its author date, the values of its mechanical trailers (the kernel's keys, Pinax's
 /// and brain's), its subject; each record opens with \x01, and its `--raw` changes follow.
@@ -79,6 +79,14 @@ fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
         });
     }
     Ok(found)
+}
+
+/// A blob read's stop as the clock's: a failure, or its budget run out.
+fn stopped(e: BlobsStopped) -> HistoryError {
+    match e {
+        BlobsStopped::Failed(e) => HistoryError::Failed(e.0),
+        BlobsStopped::Overrun => HistoryError::Overrun,
+    }
 }
 
 impl Repo {
@@ -165,16 +173,21 @@ impl History for Repo {
         Ok(matches!(out, RunOutcome::Ok(_)))
     }
 
-    fn blobs(&self, wanted: &[(BlobId, RelPath)]) -> Result<BTreeMap<BlobId, Vec<u8>>, HistoryError> {
+    fn blobs(
+        &self,
+        wanted: &[(BlobId, RelPath)],
+        within: Option<Duration>,
+    ) -> Result<BTreeMap<BlobId, Vec<u8>>, HistoryError> {
+        let deadline = within.map(|w| Instant::now() + w);
         // One path per blob: the first that came with it says how it decrypts.
         let mut first: BTreeMap<&str, &str> = BTreeMap::new();
         for (id, path) in wanted {
             first.entry(id.0.as_str()).or_insert(path.as_str());
         }
         let ids: BTreeSet<&str> = first.keys().copied().collect();
-        let raw = self.raw_blobs(&ids).map_err(|e| HistoryError::Failed(e.0))?;
+        let raw = self.raw_blobs_by(&ids, deadline).map_err(stopped)?;
         let pairs: Vec<(&str, &str)> = first.iter().map(|(id, path)| (*path, *id)).collect();
-        let plain = self.decrypt_all(&pairs, &raw).map_err(|e| HistoryError::Failed(e.0))?;
+        let plain = self.decrypt_all_by(&pairs, &raw, deadline).map_err(stopped)?;
         Ok(pairs.iter().zip(plain).map(|((_, id), (_, bytes))| (BlobId((*id).to_owned()), bytes)).collect())
     }
 

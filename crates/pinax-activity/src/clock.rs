@@ -247,8 +247,7 @@ fn apply(
                 }
             }
         }
-        timer.left()?;
-        let blobs = history.blobs(&need)?;
+        let blobs = history.blobs(&need, timer.left()?)?;
         let mut cache: BTreeMap<BlobId, (Substance, Option<String>)> = BTreeMap::new();
         let mut read = |id: Option<&BlobId>| -> Result<(Substance, Option<String>), HistoryError> {
             let Some(id) = id else { return Ok((substance(None), None)) };
@@ -369,8 +368,7 @@ fn uncommitted(history: &dyn History, timer: &Timer<'_>) -> Result<BTreeSet<RelP
         .filter(|c| c.kind != ChangeKind::Added)
         .filter_map(|c| c.old.clone().map(|id| (id, c.path.clone())))
         .collect();
-    timer.left()?;
-    let blobs = history.blobs(&wanted)?;
+    let blobs = history.blobs(&wanted, timer.left()?)?;
     let mut fresh = BTreeSet::new();
     for change in changed {
         let Some(working) = history.working(&change.path) else { continue };
@@ -646,7 +644,12 @@ mod tests {
             Ok(self.commits.iter().any(|c| c.id == ancestor))
         }
 
-        fn blobs(&self, wanted: &[(BlobId, RelPath)]) -> Result<BTreeMap<BlobId, Vec<u8>>, HistoryError> {
+        fn blobs(
+            &self,
+            wanted: &[(BlobId, RelPath)],
+            within: Option<Duration>,
+        ) -> Result<BTreeMap<BlobId, Vec<u8>>, HistoryError> {
+            self.limits.borrow_mut().push(within);
             Ok(wanted.iter().filter_map(|(id, _)| self.blobs.get(id).map(|b| (id.clone(), b.clone()))).collect())
         }
 

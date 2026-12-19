@@ -16,7 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_gate::ports::{AttributeSources, Change, Entry, ObjectId, StagedTree, StagedTreeError, Undecryptable};
@@ -29,7 +29,41 @@ use crate::repo::Repo;
 type Added = BTreeSet<usize>;
 
 /// What one decrypting worker read: each path's plaintext, or the first failure.
-type Decrypted<'p> = Result<Vec<(&'p str, Vec<u8>)>, StagedTreeError>;
+type Decrypted<'p> = Result<Vec<(&'p str, Vec<u8>)>, BlobsStopped>;
+
+/// Why a read of blobs given a deadline stopped: it failed, or it ran past the deadline and git was killed (the
+/// activity clock's budget; the gate's reads have none).
+#[derive(Debug)]
+pub(crate) enum BlobsStopped {
+    Failed(StagedTreeError),
+    Overrun,
+}
+
+impl From<StagedTreeError> for BlobsStopped {
+    fn from(e: StagedTreeError) -> BlobsStopped {
+        BlobsStopped::Failed(e)
+    }
+}
+
+impl BlobsStopped {
+    /// The failure of a read given no deadline, which cannot run past one.
+    fn failed(self) -> StagedTreeError {
+        match self {
+            BlobsStopped::Failed(e) => e,
+            BlobsStopped::Overrun => StagedTreeError("git: killed past a deadline no read was given".to_owned()),
+        }
+    }
+}
+
+/// The time left until `deadline` (none: no limit), or `Overrun` when it has passed.
+fn left(deadline: Option<Instant>) -> Result<Option<Duration>, BlobsStopped> {
+    match deadline {
+        None => Ok(None),
+        Some(at) => {
+            at.checked_duration_since(Instant::now()).filter(|d| !d.is_zero()).map(Some).ok_or(BlobsStopped::Overrun)
+        }
+    }
+}
 
 /// How many pages one staged diff reads.
 const CHUNK: usize = 200;
@@ -222,14 +256,28 @@ impl Repo {
 
     /// The raw bytes of each blob of `ids`, from one `cat-file --batch`.
     pub(crate) fn raw_blobs(&self, ids: &BTreeSet<&str>) -> Result<BTreeMap<String, Vec<u8>>, StagedTreeError> {
+        self.raw_blobs_by(ids, None).map_err(BlobsStopped::failed)
+    }
+
+    /// As `raw_blobs`, git killed at `deadline` (none: no limit).
+    pub(crate) fn raw_blobs_by(
+        &self,
+        ids: &BTreeSet<&str>,
+        deadline: Option<Instant>,
+    ) -> Result<BTreeMap<String, Vec<u8>>, BlobsStopped> {
         if ids.is_empty() {
             return Ok(BTreeMap::new());
         }
         let input: String = ids.iter().map(|id| format!("{id}\n")).collect();
-        let command = self.git.command(["cat-file", "--batch"]).map_err(|r| StagedTreeError(r.0))?;
-        let out = match command.stdin(input).run() {
+        let command = self.git.command(["cat-file", "--batch"]).map_err(|r| StagedTreeError(r.0))?.stdin(input);
+        let out = match left(deadline)? {
+            Some(limit) => command.timeout(limit).run(),
+            None => command.run(),
+        };
+        let out = match out {
             RunOutcome::Ok(out) => out.stdout,
-            out => return Err(StagedTreeError(failure("cat-file", &out))),
+            RunOutcome::TimedOut { .. } => return Err(BlobsStopped::Overrun),
+            out => return Err(StagedTreeError(failure("cat-file", &out)).into()),
         };
         let mut found = BTreeMap::new();
         let mut rest = out.as_slice();
@@ -245,7 +293,8 @@ impl Repo {
                 return Err(StagedTreeError(format!(
                     "git cat-file: {id}: {}",
                     if header.is_empty() { "no answer" } else { &header }
-                )));
+                ))
+                .into());
             };
             let body = rest
                 .get(nl + 1..nl + 1 + size)
@@ -258,19 +307,33 @@ impl Repo {
 
     /// The blob `id` at `path`, decrypted when it is ciphertext (`cat-file --filters`, git's own smudge route).
     pub(crate) fn plaintext(&self, id: &str, path: &str, raw: Vec<u8>) -> Result<Vec<u8>, StagedTreeError> {
+        self.plaintext_by(id, path, raw, None).map_err(BlobsStopped::failed)
+    }
+
+    /// As `plaintext`, git killed at `deadline` (none: no limit).
+    fn plaintext_by(
+        &self,
+        id: &str,
+        path: &str,
+        raw: Vec<u8>,
+        deadline: Option<Instant>,
+    ) -> Result<Vec<u8>, BlobsStopped> {
         if !is_ciphertext(&raw) {
             return Ok(raw);
         }
-        let out = self.git.run(["cat-file", "--filters", &format!("--path={path}"), id]);
+        let out = self.git.run_for(["cat-file", "--filters", &format!("--path={path}"), id], left(deadline)?);
         match out {
             RunOutcome::Ok(out) if is_ciphertext(&out.stdout) => Err(StagedTreeError(format!(
                 "{path}: still ciphertext after decryption (no key here, or encrypted twice)"
-            ))),
+            ))
+            .into()),
             RunOutcome::Ok(out) => Ok(out.stdout),
+            RunOutcome::TimedOut { .. } => Err(BlobsStopped::Overrun),
             out => Err(StagedTreeError(format!(
                 "{path}: does not decrypt ({})",
                 out.detail().unwrap_or("git cat-file --filters failed")
-            ))),
+            ))
+            .into()),
         }
     }
 
@@ -281,6 +344,16 @@ impl Repo {
         blobs: &[(&'p str, &str)],
         raw: &BTreeMap<String, Vec<u8>>,
     ) -> Result<Vec<(&'p str, Vec<u8>)>, StagedTreeError> {
+        self.decrypt_all_by(blobs, raw, None).map_err(BlobsStopped::failed)
+    }
+
+    /// As `decrypt_all`, each git killed at `deadline` (none: no limit).
+    pub(crate) fn decrypt_all_by<'p>(
+        &self,
+        blobs: &[(&'p str, &str)],
+        raw: &BTreeMap<String, Vec<u8>>,
+        deadline: Option<Instant>,
+    ) -> Result<Vec<(&'p str, Vec<u8>)>, BlobsStopped> {
         let size = blobs.len().div_ceil(DECRYPT_WORKERS).max(1);
         let done: Vec<Decrypted<'p>> = std::thread::scope(|scope| {
             let workers: Vec<_> = blobs
@@ -290,7 +363,7 @@ impl Repo {
                         part.iter()
                             .map(|(path, id)| {
                                 let blob = raw.get(*id).cloned().unwrap_or_default();
-                                self.plaintext(id, path, blob).map(|plain| (*path, plain))
+                                self.plaintext_by(id, path, blob, deadline).map(|plain| (*path, plain))
                             })
                             .collect()
                     })
@@ -298,7 +371,9 @@ impl Repo {
                 .collect();
             workers
                 .into_iter()
-                .map(|w| w.join().unwrap_or_else(|_| Err(StagedTreeError("a decrypting read failed".to_owned()))))
+                .map(|w| {
+                    w.join().unwrap_or_else(|_| Err(StagedTreeError("a decrypting read failed".to_owned()).into()))
+                })
                 .collect()
         });
         let mut out = Vec::new();
@@ -535,6 +610,21 @@ impl StagedTree for Repo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_deadline_passed_stops_a_blob_read_before_git_starts() {
+        assert!(matches!(left(None), Ok(None)));
+        let soon = Instant::now() + Duration::from_secs(60);
+        assert!(matches!(left(Some(soon)), Ok(Some(d)) if d <= Duration::from_secs(60) && !d.is_zero()));
+        let past = Instant::now().checked_sub(Duration::from_secs(1)).expect("a second ago");
+        assert!(matches!(left(Some(past)), Err(BlobsStopped::Overrun)));
+        let repo = Repo::new(pinax_exec::tool::Tool::find("git", "PINAX_GIT", None, None), PathBuf::from("/"));
+        assert!(matches!(repo.raw_blobs_by(&BTreeSet::from(["a"]), Some(past)), Err(BlobsStopped::Overrun)));
+        assert!(matches!(
+            repo.plaintext_by("a", "p.md", b"\0GITCRYPT\0x".to_vec(), Some(past)),
+            Err(BlobsStopped::Overrun)
+        ));
+    }
 
     #[test]
     fn a_rename_git_pairs_with_an_edit_is_listed_and_a_whole_move_is_not() {
