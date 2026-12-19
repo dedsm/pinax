@@ -47,7 +47,7 @@ Ports (brain.py lines): 13020–13070 (key sample, recipient key), 13289–13338
 Brain tests to cover: test_fast_encryption (the modes' refusals), test_slow_encryption (lock, repoint, verify-key, the unlock with gpg).
 
 - **Size**: M: three modes and the unlock's gpg key over one encryption state, each small; the epic bundles them so a revert takes them whole.
-- **Risk**: high: it locks and re-points a store's encryption and parses gpg's keys, where a wrong step leaves a store unreadable or encrypting to the wrong key.
+- **Risk**: high: it locks and re-points a store's encryption and installs the key gpg decrypts, where a wrong step leaves a store unreadable or a checkout holding a key that decrypts nothing.
 - **Status**: open
 - **Depends on**: ST22
 - **Open decisions**: none
