@@ -564,6 +564,19 @@ fn another_repository_s_index_is_not_the_store_s() {
 }
 
 #[test]
+fn the_store_s_hook_keeps_its_index_wherever_it_is() {
+    let s = store();
+    s.stage("projects/q.md", &project("Q", "\nsee [[nope]]\n"));
+    let elsewhere = s.root().join("elsewhere-index");
+    fs::copy(s.store().join(".git/index"), &elsewhere).expect("an index of its own");
+    s.git(&["reset", "-q"]).ok();
+    gate(&s).ok();
+    let s = s.with_env("GIT_INDEX_FILE", &elsewhere.display().to_string());
+    let run = s.pinax_in(&s.store(), &["check", "--staged"]).code(1);
+    assert_eq!(run.errors(), ["projects/q.md: broken link [[nope]] — no such page"]);
+}
+
+#[test]
 fn the_index_and_head_are_listed_once_a_run() {
     let s = store();
     s.stage("projects/q.md", &project("Q", ""));
