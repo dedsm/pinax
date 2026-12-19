@@ -127,7 +127,9 @@ test('--without leaves a check out and says so; a name that is no check is a usa
 })
 
 test('the runner records when each conformance check started and ended where CHECK_TIMES names, one beside the build too', () => {
-  const dir = tree('times', { a: { body: 'sleep 0.2' }, b: { beside: true, body: 'sleep 0.3' }, c: { body: 'echo "c says"' } }, { phase: '#!/usr/bin/env bash\nsleep 0.1\n' })
+  // a runs in its turn, before b's, for longer than b, which started beside the build: b's end is when it ended, not
+  // when the runner reached its turn after a.
+  const dir = tree('times', { a: { body: 'sleep 1.5' }, b: { beside: true, body: 'sleep 0.3' }, c: { body: 'echo "c says"' } }, { phase: '#!/usr/bin/env bash\nsleep 0.1\n' })
   const times = path.join(dir, 'phases.tsv')
   const done = run(dir, [RUNNER, '--without', 'c', '--', './phase'], { CHECK_TIMES: times })
   assert.equal(done.status, 0, done.all)
@@ -139,8 +141,8 @@ test('the runner records when each conformance check started and ended where CHE
     .map((l) => l.split('\t'))
   assert.deepEqual(rows.map((r) => r[0]).sort(), ['scripts/check.d/a', 'scripts/check.d/b'], 'each check that ran, none left out')
   const wall = Object.fromEntries(rows.map(([name, start, end]) => [name, Number(end.replace(',', '.')) - Number(start.replace(',', '.'))]))
-  assert.ok(wall['scripts/check.d/a'] >= 0.2 && wall['scripts/check.d/a'] < 30, `a's wall: ${wall['scripts/check.d/a']}`)
-  assert.ok(wall['scripts/check.d/b'] >= 0.3 && wall['scripts/check.d/b'] < 30, `b's wall, beside the build: ${wall['scripts/check.d/b']}`)
+  assert.ok(wall['scripts/check.d/a'] >= 1.5 && wall['scripts/check.d/a'] < 30, `a's wall: ${wall['scripts/check.d/a']}`)
+  assert.ok(wall['scripts/check.d/b'] >= 0.3 && wall['scripts/check.d/b'] < 1.4, `b's wall, beside the build, its own: ${wall['scripts/check.d/b']}`)
   // With no CHECK_TIMES, nothing is written.
   fs.rmSync(times)
   assert.equal(run(dir, [RUNNER, '--', './phase']).status, 0)

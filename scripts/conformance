@@ -87,7 +87,8 @@ start() {
         "$@" </dev/null &
     else
         log_of[$name]=$logs/${#log_of[@]}
-        "$@" </dev/null >"${log_of[$name]}" 2>&1 &
+        # Its end noted as it ends, not when the runner reaps it at its turn, after a check run in turn before it.
+        { s=0; "$@" || s=$?; clock >"${log_of[$name]}.end"; exit "$s"; } </dev/null >"${log_of[$name]}" 2>&1 &
     fi
     set +m
     pid_of[$name]=$!
@@ -135,7 +136,7 @@ for c in scripts/check.d/*; do
     elif [[ -n ${pid_of[$c]-} ]]; then
         until_done "$c"
         show "$c"
-        timed "$c" "${start_of[$c]}" "${end_of[$c]}"
+        timed "$c" "${start_of[$c]}" "$(cat "${log_of[$c]}.end" 2>/dev/null || echo "${end_of[$c]}")"
     else
         echo "== $c"
         status=0
