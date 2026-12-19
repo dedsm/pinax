@@ -53,7 +53,8 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    current text of each file its Files list and the lines of brain.py its `Ports (brain.py lines):` cite, each with
    its line numbers, bounded so it stays one read (a file past 32 KB cut at a line's end, the rest past 96 KB named
    with their size). Read the facts file before any other, then the fact sheet; open a file only for what they lack
-   (a part cut or left out, a file the Files do not list), and explore (grep, ls, find) as you need. Brain is the reference for what the epic does (AGENTS.md, "The reference behaviour"): read it read-only.
+   (a part cut or left out, a file the Files do not list), and explore (grep, ls, find) as you need. Brain is the
+   reference for what the epic does (AGENTS.md, "The reference behaviour"): read it read-only.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
    harness, `pinax_spec::Sandbox`); a helper several tests need goes into the harness (`tests/src/lib.rs`). The tests
    commit holds test paths alone (`tests/`, `crates/<crate>/tests/`), and they must build against the code as it is:
