@@ -539,7 +539,8 @@
           "paths": [
             "crates/pinax-lifecycle/src/version.rs",
             "crates/pinax-lifecycle/src/skew.rs",
-            "crates/pinax-lifecycle/src/init.rs"
+            "crates/pinax-lifecycle/src/init.rs",
+            "crates/pinax-lifecycle/src/clone.rs"
           ]
         },
         {

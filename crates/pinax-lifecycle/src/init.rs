@@ -206,13 +206,19 @@ fn encrypting_to(key: &str) -> String {
 /// (`PINAX_DIR=<dest>`) unless it is `bare`, the store a bare `pinax` reaches.
 pub fn initialised(dest: &Path, bare: Option<&Path>) -> String {
     let quoted = quote(dest);
-    let pinax = if bare == Some(dest) { "pinax".to_owned() } else { format!("PINAX_DIR={quoted} pinax") };
+    let pinax = pinax_for(dest, bare);
     format!(
         "initialised {} (branch main, v{CLI_VERSION}, encrypted, hooks installed); nothing is committed yet. First \
          commit:\n  git -C {quoted} ls-files -z --cached --others --exclude-standard | {pinax} commit \
          --paths-from-stdin",
         dest.display()
     )
+}
+
+/// `pinax` as a printed next step runs it on the store at `dest`: bare when `dest` is `bare`, the store a bare `pinax`
+/// reaches, else `PINAX_DIR=<dest> pinax`, the path quoted as a shell reads it (brain.py's `_brain_for`).
+pub(crate) fn pinax_for(dest: &Path, bare: Option<&Path>) -> String {
+    if bare == Some(dest) { "pinax".to_owned() } else { format!("PINAX_DIR={} pinax", quote(dest)) }
 }
 
 /// `path` as a shell reads it (Python's `shlex.quote`).
@@ -258,6 +264,9 @@ mod tests {
         fn create(&self, _place: Place) -> Result<(), String> {
             self.did("create");
             self.create.clone()
+        }
+        fn clone(&self, _url: &str, _place: Place) -> Result<(), String> {
+            unreachable!("init never clones")
         }
         fn signing_key(&self) -> Option<String> {
             self.signing_key.map(str::to_owned)

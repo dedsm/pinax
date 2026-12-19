@@ -5,9 +5,9 @@
 pub enum Place {
     /// Nothing: init makes the directory.
     Free,
-    /// An empty directory, no link: init fills it, and leaves it empty if it fails.
+    /// An empty directory, no link: init or clone fills it, and leaves it empty if it fails.
     Empty,
-    /// A directory with something in it, something that is no directory, or a link: init refuses it.
+    /// A directory with something in it, something that is no directory, or a link: init and clone refuse it.
     Taken,
 }
 
@@ -21,6 +21,11 @@ pub trait RepoSetup {
     /// still empty and no link. What failed, in a line, with whatever it made removed: when the place is no longer as
     /// `place` found it, nothing there is touched.
     fn create(&self, place: Place) -> Result<(), String>;
+
+    /// Clones the repository at `url` there (`git clone -q`), into the directory it makes when the place was `Free`
+    /// (those above it too), or into the empty directory that was there, still empty and no link. What git said when
+    /// it failed, in a line, with whatever it made removed, as `create` removes it.
+    fn clone(&self, url: &str, place: Place) -> Result<(), String>;
 
     /// git's `user.signingkey` as the new repository reads it (its own configuration, then the person's and the
     /// system's); none when it is unset.

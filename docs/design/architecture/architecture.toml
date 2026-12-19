@@ -383,7 +383,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**"] },
   { part = "output", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/skew.rs",
-                              "crates/pinax-lifecycle/src/init.rs"] },
+                              "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs"] },
 ]
 reads = [

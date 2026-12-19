@@ -95,12 +95,17 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
 }
 
 /// The key file `--key-file` names: `~` expanded, read from the working directory.
-fn key_file(named: &Path, cx: &Context<'_>) -> PathBuf {
+pub(super) fn key_file(named: &Path, cx: &Context<'_>) -> PathBuf {
     cx.cwd.join(expand_user(named, cx.home))
 }
 
 /// The unlock, each step it says printed as it goes (a key replaced on stderr, the rest on stdout).
-fn unlock(key_file: Option<&Path>, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Result<(), Refusal> {
+pub(super) fn unlock(
+    key_file: Option<&Path>,
+    cx: &Context<'_>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<(), Refusal> {
     let mut failed = None;
     let ran = cx.unlock().run(key_file, &mut || install_hooks(cx), &mut |said| {
         let to: &mut dyn Write = if said.on_stderr() { &mut *err } else { &mut *out };

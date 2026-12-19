@@ -101,9 +101,9 @@ Ports (brain.py lines): 12899–12917.
 
 Brain tests to cover: clone cases of test_slow_encryption and test_slow_hooks, test_slow_procedures.
 
-- **Size**: S
+- **Size**: S: one verb composed of steps ST22 and ST24 built (the clone itself the only new step), and a rehearsal of the manual's own blocks
 - **Risk**: medium: clone brings a store to a new machine through ST22's unlock and ST24's setup, changing neither, but a wrong step leaves the clone locked or without hooks; the table rates its git adapter change (`setup.rs`) high, and medium is the call because clone runs ST24's setup rather than defining it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST24
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/clone.rs && scripts/dev test tests/tests/procedures.rs && scripts/dev check`

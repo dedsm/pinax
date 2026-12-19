@@ -5,6 +5,7 @@
 mod activity;
 mod capture;
 mod check;
+mod clone;
 mod commit;
 mod config;
 mod config_page;
@@ -231,6 +232,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Review(args) => review::run(args, cx, out, err),
         Command::Hooks(args) => hooks::run(args, cx, out, err),
         Command::Init(args) => init::run(args, cx, out, err),
+        Command::Clone(args) => clone::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),
     }
 }

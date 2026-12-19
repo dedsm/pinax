@@ -30,7 +30,7 @@ use pinax_gpg::cli::GpgCli;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
-use crate::args::{Cli, Command, Invocation};
+use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
 use crate::cmd::{self, Context};
 
 /// The variable that names the store when `--store` does not.
@@ -204,11 +204,11 @@ struct Store {
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
     // A hook works on the repository git runs it in, whatever --store or PINAX_DIR say (brain's `cmd_hook`); init
-    // makes its store at the directory it names, when it names one.
+    // and clone make their store at the directory they name, when they name one.
     let hook_store = match &cli.command {
         Command::Hook(_) => toplevel(&git_tool(&env), &env.cwd),
-        Command::Init(args) => {
-            args.dir.as_deref().map(|dir| absolute(&expand_user(dir, env.home.as_deref()), &env.cwd))
+        Command::Init(InitArgs { dir, .. }) | Command::Clone(CloneArgs { dir, .. }) => {
+            dir.as_deref().map(|dir| absolute(&expand_user(dir, env.home.as_deref()), &env.cwd))
         }
         _ => None,
     };
@@ -317,7 +317,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     // Every command first waits for an unlock another command is finishing, unless git runs it (brain's
     // `_await_unlock_in_progress`), or it makes the store, where none can be under way.
     if !env.under_git
-        && !matches!(command, Command::Init(_))
+        && !matches!(command, Command::Init(_) | Command::Clone(_))
         && let Err(refused) = cx.unlock().await_in_progress(&mut io::stderr())
     {
         eprintln!("pinax: {refused}");

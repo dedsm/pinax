@@ -100,6 +100,8 @@ pub enum Command {
     /// Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG
     /// key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed.
     Init(InitArgs),
+    /// Clone a store, install its hooks, then unlock it (--key-file) or say how.
+    Clone(CloneArgs),
 }
 
 impl Command {
@@ -133,6 +135,8 @@ impl Command {
             Command::Hooks(_) | Command::Hook(_) => CommandClass::Other,
             // init makes the store: there is no state yet for the table to refuse.
             Command::Init(_) => CommandClass::Other,
+            // clone makes the store as init does: nothing is there for the table to refuse yet.
+            Command::Clone(_) => CommandClass::Other,
             // day reads whatever the state, and says what it could not read (ST27: the locked and empty documents).
             Command::Day(_) => CommandClass::Other,
             // health reads whatever the state, as day does: a locked store is its `locked` token.
@@ -394,6 +398,19 @@ pub struct InitArgs {
     /// No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key).
     #[arg(long)]
     pub no_gpg: bool,
+}
+
+/// `clone`'s arguments: the store to clone, where, and the key that unlocks it.
+#[derive(Debug, clap::Args)]
+pub struct CloneArgs {
+    /// The store's repository, as git clone takes it (a path is read from the working directory).
+    pub url: String,
+    /// Where to clone it (absent: the store this run names); nothing may be there but an empty directory.
+    pub dir: Option<PathBuf>,
+    /// Unlock the clone with this exported git-crypt key; without it, the clone stays locked and the next step is
+    /// printed.
+    #[arg(long, value_name = "F")]
+    pub key_file: Option<PathBuf>,
 }
 
 /// The manual's table of the verbs (`verbs`): each, with the first clause of what its help says it does.
