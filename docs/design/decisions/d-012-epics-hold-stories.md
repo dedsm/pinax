@@ -56,15 +56,17 @@ David's decision of 2026-12-19: both words are renamed at once, each to the othe
   names its story by ST id (`retro decide <id> --accept ST67`), and an accepted one naming an E id is read as its ST id.
 - **What stays as written.** Commit messages, run records and shared reports, accepted decision records (this one
   among them: it states the mapping in both words) and the proposals' past text. Every living document is renamed:
-  the specs, their index and template, the glossary's ids, AGENTS.md, the loop's README and skills.
+  the specs, their index and template, the glossary's ids, AGENTS.md, the loop's README and skills. Every id in them
+  is renamed, every criterion's tag among them, the rename's own story included (its criteria are tagged `(ST67)`, so
+  the loop finds them); only that story's prose, which describes the mapping in both words, stays as written.
 
 The rename is S16's E67 (EP16's ST67 once it lands), built through the loop like any epic. Its prose is renamed by a
-deterministic script and its code by the builder, held by tests, so a rerun of the script on a new base replaces
-resolving conflicts by hand.
+deterministic script committed with the change, beside this record, so its reviewers read it and a rebuild on a new
+base reruns it in place of resolving conflicts by hand; its code is the builder's, held by tests.
 
 ## Rejected
 
-- **"Milestone" for the large unit**, and "story" kept for the slice (the script first prepared renamed
+- **"Milestone" for the large unit**, and "story" kept for the slice (a draft script first prepared renamed
   stories to milestones). It fixes half the inversion only if "epic" goes too, and "milestone" is the name most worth
   keeping free: a grouping above epics (a release, a phase across Pinax and Proofhouse) has no other good name, and
   the product already gives page milestones a meaning of its own.
@@ -83,7 +85,8 @@ resolving conflicts by hand.
 One large change: the specs' files and every id and word in the living documents, the story reader and its test, the
 loop's scripts, config, skills, README and tests, and AGENTS.md's commit rules, all in one story, since a reader that
 cannot find the files the specs moved to stops every build. It conflicts with every open change to the specs and with
-any build in flight when it lands; the prose is renamed by the script rerun on the new base, the code by hand. The
+any build in flight when it lands; the prose is renamed by the committed script rerun on the new base, the code by
+hand. The script stays in the tree after the rename, a record of how it was carried out, refusing to run again. The
 build that renames runs across its own rename: it starts from a brief, records and a tests commit in the old words and
 ends in the new ones, so the loop must find a run's records, trailer and section in either form while that build runs.
 
