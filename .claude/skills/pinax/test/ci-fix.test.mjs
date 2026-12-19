@@ -136,8 +136,9 @@ test("a red run whose failing jobs failed at the head it was stacked on, another
   assert.equal(nextOf(w).step, 'ci')
 
   // ST09's fix lands on the base and its CI passes: this run's head passes with it.
-  const fixed = landChange(w, 'ST09', 'crates/pinax-kernel/src/again.rs', { fixes: 'ST09' })
-  w.answers({ [`runs-${fixed.head}.json`]: runOf(7, 'success') })
+  w.land({ 'crates/pinax-kernel/src/again.rs': 'fixed by ST09\n' }, 'fix(kernel): ST09 is green again')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  w.answers({ [`runs-${w.sh(['git', 'rev-parse', 'origin/main'])}.json`]: runOf(7, 'success') })
   const again = w.loop('ci')
   assert.equal(again.status, 0, again.out + again.err)
   assert.match(again.out, /passed/)
