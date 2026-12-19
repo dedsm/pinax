@@ -1,0 +1,22 @@
+[package]
+name = "pinax-commits"
+description = "Pinax's commits: the write set of a commit, its staging, its message and the staged reindex"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-capture = { path = "../pinax-capture" }
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-links = { path = "../pinax-links" }
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true
+
+[features]
+# The in-memory Index domain tests hold, for other crates' tests.
+testing = []

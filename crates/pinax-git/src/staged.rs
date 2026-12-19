@@ -113,17 +113,18 @@ impl Repo {
         self
     }
 
-    /// A git command of a staged read: on the hook's index, when it is the store's.
-    fn staged_command<I, S>(&self, index: Option<&Path>, args: I) -> Command
+    /// A git command of a staged read: on the hook's index, when it is the store's. A commit verb the fixed clock
+    /// refuses is no command: its refusal.
+    pub(crate) fn staged_command<I, S>(&self, index: Option<&Path>, args: I) -> Result<Command, String>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
     {
-        let c = self.git.command(args);
-        match index {
+        let c = self.git.command(args).map_err(|r| r.0)?;
+        Ok(match index {
             Some(index) => c.env("GIT_INDEX_FILE", index),
             None => c,
-        }
+        })
     }
 
     /// The output of a staged read that must exit 0, or why it did not.
@@ -132,7 +133,7 @@ impl Repo {
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
     {
-        match self.staged_command(index, args).run() {
+        match self.staged_command(index, args).map_err(StagedTreeError)?.run() {
             RunOutcome::Ok(out) => Ok(out.stdout),
             out => Err(StagedTreeError(failure(verb, &out))),
         }
@@ -140,7 +141,7 @@ impl Repo {
 
     /// The hook's index, when the directory pinax runs in is in the repository whose git directory is `gitdir` (the
     /// store's): the hook is the store's, and git commits that index.
-    fn own_index(&self, gitdir: &Path) -> Option<PathBuf> {
+    pub(crate) fn own_index(&self, gitdir: &Path) -> Option<PathBuf> {
         let (index, cwd) = self.hook_index.as_ref()?;
         let theirs = match self.git.run([
             OsStr::new("-C"),
@@ -205,12 +206,13 @@ impl Repo {
     }
 
     /// The raw bytes of each blob of `ids`, from one `cat-file --batch`.
-    fn raw_blobs(&self, ids: &BTreeSet<&str>) -> Result<BTreeMap<String, Vec<u8>>, StagedTreeError> {
+    pub(crate) fn raw_blobs(&self, ids: &BTreeSet<&str>) -> Result<BTreeMap<String, Vec<u8>>, StagedTreeError> {
         if ids.is_empty() {
             return Ok(BTreeMap::new());
         }
         let input: String = ids.iter().map(|id| format!("{id}\n")).collect();
-        let out = match self.git.command(["cat-file", "--batch"]).stdin(input).run() {
+        let command = self.git.command(["cat-file", "--batch"]).map_err(|r| StagedTreeError(r.0))?;
+        let out = match command.stdin(input).run() {
             RunOutcome::Ok(out) => out.stdout,
             out => return Err(StagedTreeError(failure("cat-file", &out))),
         };
@@ -240,7 +242,7 @@ impl Repo {
     }
 
     /// The blob `id` at `path`, decrypted when it is ciphertext (`cat-file --filters`, git's own smudge route).
-    fn plaintext(&self, id: &str, path: &str, raw: Vec<u8>) -> Result<Vec<u8>, StagedTreeError> {
+    pub(crate) fn plaintext(&self, id: &str, path: &str, raw: Vec<u8>) -> Result<Vec<u8>, StagedTreeError> {
         if !is_ciphertext(&raw) {
             return Ok(raw);
         }
@@ -309,7 +311,8 @@ impl Repo {
             "--",
         ];
         args.extend(chunk.iter().map(|p| p.as_str()));
-        let diff = match self.staged_command(snap.index_file.as_deref(), args).timeout(DIFF_LIMIT).run() {
+        let command = self.staged_command(snap.index_file.as_deref(), args).map_err(StagedTreeError)?;
+        let diff = match command.timeout(DIFF_LIMIT).run() {
             RunOutcome::Ok(out) => String::from_utf8_lossy(&out.stdout).into_owned(),
             out => {
                 let why = failure("diff --cached --textconv", &out);

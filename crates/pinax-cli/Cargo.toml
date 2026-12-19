@@ -15,6 +15,7 @@ clap.workspace = true
 path-clean.workspace = true
 pinax-capture = { path = "../pinax-capture" }
 pinax-clock = { path = "../pinax-clock" }
+pinax-commits = { path = "../pinax-commits" }
 pinax-config = { path = "../pinax-config" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-exec = { path = "../pinax-exec" }

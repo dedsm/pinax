@@ -4,6 +4,7 @@
 
 mod capture;
 mod check;
+mod commit;
 mod config;
 mod edit;
 mod encrypt;
@@ -27,6 +28,7 @@ use path_clean::PathClean;
 use pinax_config::ports::MachineConfig;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::validate::BuiltinFields;
+use pinax_encryption::fixed::is_plaintext_path;
 use pinax_encryption::ports::RepoProbe;
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
@@ -108,6 +110,13 @@ impl Context<'_> {
     }
 }
 
+/// Whether a path of the store must be stored encrypted: any but the fixed plaintext files, in a store git-crypt
+/// can be set up in (a repository; brain's `_crypt_state(...) != "off"`).
+fn encrypted(state: &CryptState) -> impl Fn(&RelPath) -> bool + use<> {
+    let repository = *state != CryptState::Off;
+    move |path: &RelPath| repository && !is_plaintext_path(path)
+}
+
 /// A file a verb had to read and could not: still ciphertext, or why it could not be read.
 fn unreadable(path: &RelPath, error: ReadError) -> Refusal {
     match error {
@@ -137,5 +146,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Done(args) => edit::done(args, cx, out, err),
         Command::Tag(args) => edit::tag(args, cx, out, err),
         Command::Mv(args) => mv::run(args, cx, out, err),
+        Command::Commit(args) => commit::run(args, cx, out, err),
     }
 }

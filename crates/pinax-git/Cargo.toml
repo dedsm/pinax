@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+pinax-commits = { path = "../pinax-commits" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-exec = { path = "../pinax-exec" }
 pinax-gate = { path = "../pinax-gate" }
