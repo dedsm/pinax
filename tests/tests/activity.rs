@@ -511,9 +511,14 @@ fn q_stale_s_flag_beats_quiet_days_and_activity_beats_the_stamps() {
 #[test]
 fn q_stale_takes_a_whole_number_of_days() {
     let s = git_store();
-    for bad in ["-1", "x", "1.5"] {
+    // the parser's own words: a refused value, never an unknown flag
+    for (bad, said) in [
+        ("-1", "must be 0 or more, got -1"),
+        ("x", "expected a whole number of days, got 'x'"),
+        ("1.5", "expected a whole number of days, got '1.5'"),
+    ] {
         let run: Run = s.pinax(&["q", "--stale", bad]).code(2);
-        assert!(run.stderr.contains("--stale"), "{bad}: {}", run.stderr);
+        assert!(run.stderr.contains("--stale") && run.stderr.contains(said), "{bad}: {}", run.stderr);
     }
 }
 
