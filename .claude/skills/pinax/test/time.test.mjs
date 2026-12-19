@@ -52,7 +52,8 @@ test("ci records each run's wall and each job's name, start, end and wall, and t
 
 test("ci names a run whose compile cache was cold: the lockfile, a manifest or the toolchain changed since the base", () => {
   const w = world('ci-cold')
-  pushStory(w, { extra: { 'Cargo.lock': '# a new dependency\n', 'crates/pinax-new/Cargo.toml': '[package]\nname = "pinax-new"\n' } })
+  // A fixture's manifest is no workspace member's: the cache's key never reads it.
+  pushStory(w, { extra: { 'Cargo.lock': '# a new dependency\n', 'crates/pinax-new/Cargo.toml': '[package]\nname = "pinax-new"\n', 'tests/fixtures/archcheck/x/Cargo.toml': '[package]\nname = "x"\n' } })
   w.answers({
     'runs.json': [{ databaseId: 22, name: 'ci', status: 'completed', conclusion: 'success', url: 'https://ci/22', startedAt: t(0), updatedAt: t(300) }],
     'jobs-22.json': { jobs: [job('check (linux, nix)', 1, 290)] },

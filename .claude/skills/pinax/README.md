@@ -140,7 +140,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
   never "CI failed". Once a story's pushed head is in the base and the base has moved past
   it, `next` says the story landed and points at `scripts/dev epic next`. The files the compile cache's key reads
-  (`cacheKey`: the lockfile, the manifests, the toolchain), which tell a cold run; and the jobs that run the loop's
+  (`cacheKey`: the lockfile, the workspace members' manifests, the toolchain), which tell a cold run; and the jobs that run the loop's
   tests (`loopJob`, a pattern of their names).
 
 ## CI and check time
