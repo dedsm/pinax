@@ -34,8 +34,8 @@ struct Status {
     findings: Option<Vec<String>>,
 }
 
-/// The line an unlock ends with (`encrypt --unlock`, and `clone --key-file`).
-pub(super) const UNLOCKED: &str = "unlocked";
+/// The line an unlock ends with.
+const UNLOCKED: &str = "unlocked";
 
 /// The line a deep check with no finding prints.
 const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed file, every message is generated";
@@ -43,13 +43,8 @@ const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed fil
 /// Runs `encrypt` in its mode: `--unlock`, `--lock`, `--verify-key`, `--repoint`, `--deep`, or `--status`.
 pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     if args.unlock {
-        // After another command's unlock, never during it.
-        let ran = cx.unlock().take_turn(err).and_then(|_held| {
-            let key_file = args.key_file.as_deref().map(|f| key_file(f, cx));
-            unlock(key_file.as_deref(), cx, out, err)
-        });
-        return match ran {
-            Ok(()) => writeln!(out, "{UNLOCKED}").map(|()| 0),
+        return match unlocked(args.key_file.as_deref(), cx, out, err) {
+            Ok(written) => written.map(|()| 0),
             Err(refused) => {
                 writeln!(err, "pinax: {refused}")?;
                 Ok(refused.exit_status())
@@ -97,8 +92,22 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
     }
 }
 
+/// The unlock `--unlock` runs, from the key file `named` when one is given: under the unlock lock (after another
+/// command's unlock, never during it), each step it says printed, then its last line, `unlocked` (`clone --key-file`
+/// runs it too).
+pub(super) fn unlocked(
+    named: Option<&Path>,
+    cx: &Context<'_>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<io::Result<()>, Refusal> {
+    let _held = cx.unlock().take_turn(err)?;
+    unlock(named.map(|f| key_file(f, cx)).as_deref(), cx, out, err)?;
+    Ok(writeln!(out, "{UNLOCKED}"))
+}
+
 /// The key file `--key-file` names: `~` expanded, read from the working directory.
-pub(super) fn key_file(named: &Path, cx: &Context<'_>) -> PathBuf {
+fn key_file(named: &Path, cx: &Context<'_>) -> PathBuf {
     cx.cwd.join(expand_user(named, cx.home))
 }
 

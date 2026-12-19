@@ -8,7 +8,7 @@ use std::io::{self, Write};
 use pinax_kernel::refusal::Refusal;
 use pinax_lifecycle::clone::{clone, cloned};
 
-use super::encrypt::{UNLOCKED, key_file, unlock};
+use super::encrypt::unlocked;
 use super::{Context, install_hooks};
 use crate::args::CloneArgs;
 
@@ -36,8 +36,5 @@ fn steps(
     let Some(file) = &args.key_file else {
         return Ok(writeln!(out, "{}", cloned(cx.store, cx.bare_store)));
     };
-    // After another command's unlock, never during it.
-    let _held = cx.unlock().take_turn(err)?;
-    unlock(Some(&key_file(file, cx)), cx, out, err)?;
-    Ok(writeln!(out, "{UNLOCKED}"))
+    unlocked(Some(file), cx, out, err)
 }
