@@ -186,30 +186,9 @@ pub fn resolve(page: &Node, setting: PerPage, config: &Resolved, index: &RefInde
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
-
-    use pinax_config::ports::MachineConfig;
-    use pinax_config::validate::BuiltinFields;
-    use pinax_kernel::store::ReadError;
     use pinax_pages::frontmatter::parse;
 
     use super::*;
-
-    struct NoMachine;
-
-    impl MachineConfig for NoMachine {
-        fn read_local(&self) -> Result<Vec<u8>, ReadError> {
-            Err(ReadError::Missing)
-        }
-
-        fn store_key(&self, path: &Path) -> PathBuf {
-            path.to_path_buf()
-        }
-    }
-
-    fn config(text: &str) -> Resolved {
-        Resolved::resolve(Some(text), None, Path::new("/s"), &NoMachine, BuiltinFields(&[]))
-    }
 
     fn node(path: &str, kind: &str, extra: &str) -> Node {
         let text = format!("---\ntitle: T\nkind: {kind}\nstatus: active\n{extra}---\n");
@@ -242,7 +221,7 @@ mod tests {
     /// brain's test_fast_config, `PageChain.test_worked_table`'s rows on an ancestor and an attention.
     #[test]
     fn an_ancestors_quiet_days_reaches_only_a_page_with_no_attention() {
-        let config = config("[quiet]\nfocus = 5\nordinary = 10\n");
+        let config = Resolved::defaults();
         let area = node("areas/a.md", "area", "quiet_days: 30\n");
         let plain = node("projects/plain.md", "project", "parent: \"[[a]]\"\n");
         let focus = node("projects/focus.md", "project", "parent: \"[[a]]\"\nattention: focus\nquiet_days: 2\n");
@@ -251,11 +230,11 @@ mod tests {
         let got = resolve(&plain, PerPage::QuietDays, &config, &index);
         assert_eq!(
             (got.value(), labels(&got)),
-            (&Value::Int(30), vec!["pinax.toml quiet.ordinary".to_owned(), "ancestor areas/a.md".to_owned()])
+            (&Value::Int(30), vec!["default quiet.ordinary".to_owned(), "ancestor areas/a.md".to_owned()])
         );
         let got = resolve(&focus, PerPage::QuietDays, &config, &index);
         assert_eq!((got.value(), got.source(), got.never()), (&Value::Int(2), &Source::Page, false));
-        assert_eq!(labels(&got), ["pinax.toml quiet.focus", "page"]);
+        assert_eq!(labels(&got), ["default quiet.focus", "page"]);
     }
 
     #[test]
