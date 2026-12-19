@@ -14,7 +14,8 @@ impl RepoSetup for Repo {
     fn place(&self) -> Place {
         let dest = self.git.store();
         if !dest.exists() {
-            return Place::Free;
+            // A link to nothing is something init did not make, and would remove on its way out.
+            return if fs::symlink_metadata(dest).is_ok() { Place::Taken } else { Place::Free };
         }
         // Something that is no directory, or a directory that cannot be listed, is taken: init never fills it.
         match fs::read_dir(dest).map(|mut entries| entries.next().is_none()) {

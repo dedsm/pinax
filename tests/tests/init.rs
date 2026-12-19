@@ -234,6 +234,12 @@ fn init_refuses_a_place_that_is_taken() {
     let run = s.pinax(&["init", path(&file), "--no-gpg"]).code(1);
     assert_eq!(run.stderr.lines().last(), Some(format!("pinax: {} {NOT_EMPTY}", file.display()).as_str()));
     assert_eq!(fs::read_to_string(&file).expect("read"), "a file\n");
+    // Nor a link to nothing, which stays.
+    let link = s.root().join("link");
+    std::os::unix::fs::symlink(s.root().join("missing"), &link).expect("a link");
+    let run = s.pinax(&["init", path(&link), "--no-gpg"]).code(1);
+    assert_eq!(run.stderr.lines().last(), Some(format!("pinax: {} {NOT_EMPTY}", link.display()).as_str()));
+    assert!(fs::symlink_metadata(&link).is_ok(), "the link was removed");
 }
 
 #[test]
