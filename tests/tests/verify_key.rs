@@ -64,6 +64,21 @@ fn a_recipient_gpg_cannot_decrypt_is_named_with_gpgs_reason() {
 }
 
 #[test]
+fn a_recipient_that_is_no_regular_file_never_reaches_gpg() {
+    let s = Sandbox::new();
+    let fpr = gpg_store(&s);
+    let rel = format!("{RECIPIENTS}/{fpr}.gpg");
+    std::fs::remove_file(s.store().join(&rel)).expect("setting up the test: the recipient file removed");
+    // A device that never ends: read whole, it would never reach gpg at all.
+    std::os::unix::fs::symlink("/dev/zero", s.store().join(&rel)).expect("setting up the test: a link to a device");
+    let run = s.pinax(&["encrypt", "--verify-key"]).code(1);
+    assert_eq!(
+        run.said(),
+        [format!("pinax: {fpr}.gpg: gpg could not decrypt it: cannot be read (unreadable: not a regular file)")]
+    );
+}
+
+#[test]
 fn the_gpg_pinax_gpg_names_is_the_one_that_runs() {
     let s = Sandbox::new();
     let fpr = gpg_store(&s);

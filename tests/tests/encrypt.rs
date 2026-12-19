@@ -1,8 +1,8 @@
-//! `pinax encrypt --lock` and `pinax encrypt --repoint`, and the modes `encrypt` takes one of: a lock leaves the working
-//! tree ciphertext and the key gone, never in a store that keeps decrypted diffs git-crypt's lock would leave behind;
-//! a re-point names git-crypt in the filter by its absolute path again, and requires it (brain.py's `_encrypt_lock`,
-//! `_encrypt_repoint` and `cmd_encrypt`; brain's test_slow_encryption Lock and UnlockedClone cases and
-//! test_fast_encryption's EncryptModes).
+//! `pinax encrypt --lock` and `pinax encrypt --repoint`, and the modes `encrypt` takes one of: a lock leaves the
+//! working tree ciphertext and the key gone, never in a store that keeps decrypted diffs git-crypt's lock would leave
+//! behind; a re-point names git-crypt in the filter by its absolute path again, and requires it (brain.py's
+//! `_encrypt_lock`, `_encrypt_repoint` and `cmd_encrypt`; brain's test_slow_encryption Lock and UnlockedClone cases
+//! and test_fast_encryption's EncryptModes).
 
 use std::path::{Path, PathBuf};
 
