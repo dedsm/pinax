@@ -237,7 +237,8 @@ published = [
 reads = [
   { context = "kernel", surface = ["relpath", "date", "clock", "difflib", "message"] },
   { context = "pages", surface = ["page", "schema", "frontmatter"] },
-  { context = "links", surface = ["graph"] },
+  { context = "links", surface = ["graph", "region", "wikilink"] },
+  { context = "config", surface = ["registry"] },
 ]
 uses = []
 ports = ["History", "ActivityCache"]

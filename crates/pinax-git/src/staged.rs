@@ -261,7 +261,7 @@ impl Repo {
 
     /// The plaintext of each (path, blob id) of `blobs`, whose raw bytes are in `raw`, up to `DECRYPT_WORKERS` at a
     /// time; the first failure, in the order of `blobs`, is the answer.
-    fn decrypt_all<'p>(
+    pub(crate) fn decrypt_all<'p>(
         &self,
         blobs: &[(&'p str, &str)],
         raw: &BTreeMap<String, Vec<u8>>,
@@ -330,7 +330,7 @@ impl Repo {
 
     /// The working file at `path`, when it is a regular file (a link is never followed out of the store) that can
     /// be read and is not ciphertext.
-    fn working(&self, path: &str) -> Option<Vec<u8>> {
+    pub(crate) fn working_file(&self, path: &str) -> Option<Vec<u8>> {
         let file = self.git.store().join(path);
         std::fs::symlink_metadata(&file).ok().filter(std::fs::Metadata::is_file)?;
         std::fs::read(file).ok().filter(|bytes| !is_ciphertext(bytes))
@@ -405,7 +405,7 @@ impl StagedTree for Repo {
         let differs = self.worktree_differs(snap, &same)?;
         let mut bytes: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
         for path in same.iter().filter(|p| !differs.contains(**p)) {
-            if let Some(read) = self.working(path) {
+            if let Some(read) = self.working_file(path) {
                 bytes.insert(path, read);
             }
         }

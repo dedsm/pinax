@@ -1,0 +1,23 @@
+[package]
+name = "pinax-activity"
+description = "Pinax's activity clock: each page's last substantive change, from git history, and the pages quiet past a threshold"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-config = { path = "../pinax-config" }
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-links = { path = "../pinax-links" }
+pinax-pages = { path = "../pinax-pages" }
+regex.workspace = true
+serde.workspace = true
+# The diff of a log file's folded lines (D-003): brain's `difflib.SequenceMatcher` opcodes, from `similar`.
+similar.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true

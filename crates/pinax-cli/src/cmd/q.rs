@@ -1,10 +1,13 @@
 //! `pinax q` (brain.py's `cmd_query`, 3818–3904): the pages passing every filter given, as text rows or as page JSON.
 //! The filters, the order and both renderings are the Pages context's (`query`), the page `--under` names and its
 //! descendants the Links context's reference graph; here the pages are read, each one's milestones scanned from its
-//! body as the lints read it, and the rows printed.
+//! body as the lints read it, and the rows printed. `--stale DAYS` keeps the pages the Activity context finds quiet
+//! for more than DAYS (`effective::stale`, over the activity clock), the degraded clock's warning on stderr.
 
 use std::io::{self, Write};
 
+use pinax_activity::clock::{Dating, read, warning};
+use pinax_activity::effective::stale;
 use pinax_kernel::refusal::Refusal;
 use pinax_links::blanking::texts;
 use pinax_links::generated::{Catalog, Unreadable};
@@ -16,11 +19,22 @@ use pinax_pages::query::{Filter, Listed, json as page_json, query, text};
 use super::{Context, json, unreadable};
 use crate::args::QueryArgs;
 
-/// Runs `q` with `args`: the rows on stdout, exit 0; a refusal (`--under` names no page, a page cannot be read) on
+/// Runs `q` with `args`: the rows on stdout (with `--stale`, the degraded clock's warning on stderr), exit 0; a refusal (`--under` names no page, a page cannot be read) on
 /// stderr, exit 1.
 pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     match listed(args, cx) {
-        Ok((filter, pages)) => {
+        Ok((filter, mut pages)) => {
+            if let Some(days) = args.stale {
+                let nodes: Vec<Node> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
+                let dating: Vec<Dating<'_>> = nodes.iter().map(|(path, page)| (path, Some(page))).collect();
+                let today = cx.clock.today();
+                let activity = read(cx.git, &dating, today);
+                if let Some(warning) = warning(&activity) {
+                    writeln!(err, "{warning}")?;
+                }
+                let quiet = stale(&nodes, &activity, today, days, args.all);
+                pages.retain(|l| quiet.contains(&l.path));
+            }
             let rows = query(&filter, cx.clock.today(), &pages);
             if args.json {
                 writeln!(out, "{}", json::dumps(&page_json(&rows)))?;

@@ -30,7 +30,7 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
 
 - **Size**: M
 - **Risk**: low: a read of git history into a new command and a new q filter, writing nothing; its git adapter files (`crates/pinax-git/**`, a high trigger) add a read of the log, not the write set or the gate.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST17, ST43
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity.rs && scripts/dev check`

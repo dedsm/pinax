@@ -80,6 +80,9 @@ pub enum Command {
     Mv(MvArgs),
     /// Commit only the given paths (and the --log entry), with a message that names no page.
     Commit(CommitArgs),
+    /// The activity clock: each page's last substantive activity (a body or status change, a log entry naming it, an
+    /// uncommitted change, else its created date) and its evidence.
+    Activity(ActivityArgs),
 }
 
 impl Command {
@@ -104,7 +107,7 @@ impl Command {
             Command::Links(_) => CommandClass::PageReader,
             Command::Reindex(args) if args.check && !args.staged => CommandClass::PageReader,
             Command::Reindex(_) => CommandClass::Writer,
-            Command::Q(_) => CommandClass::PageReader,
+            Command::Q(_) | Command::Activity(_) => CommandClass::PageReader,
             Command::Capture(_) => CommandClass::Writer,
             Command::Log(args) if args.page().is_some() => CommandClass::PageReader,
             Command::Log(_) => CommandClass::Writer,
@@ -313,7 +316,7 @@ pub struct CommitArgs {
     pub paths_from_stdin: bool,
 }
 
-/// `q`'s filters, each given one narrowing what it lists (`--stale` arrives with the activity clock).
+/// `q`'s filters, each given one narrowing what it lists.
 #[derive(Debug, clap::Args)]
 pub struct QueryArgs {
     #[arg(long, value_parser = one_of::<Status>(Status::NAMES))]
@@ -338,10 +341,25 @@ pub struct QueryArgs {
     /// Live work not verified within DAYS (default: ever).
     #[arg(long, value_name = "DAYS", num_args = 0..=1, default_missing_value = "0", allow_negative_numbers = true)]
     pub unverified: Option<i64>,
+    /// Live work with no activity for more than DAYS (the activity clock: body, status and log, not stamps; add
+    /// --all for every kind).
+    #[arg(long, value_name = "DAYS", value_parser = days, allow_negative_numbers = true)]
+    pub stale: Option<u64>,
+    /// With --stale, don't restrict to live work.
+    #[arg(long)]
+    pub all: bool,
     /// Only pages whose parent chain reaches PAGE (an area's goals, their projects, and those projects' children).
     #[arg(long, value_name = "PAGE")]
     pub under: Option<String>,
     /// The rows as JSON, brain's page JSON each.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// `activity`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct ActivityArgs {
+    /// The clock's state and each page's date and evidence as JSON.
     #[arg(long)]
     pub json: bool,
 }
@@ -521,6 +539,9 @@ mod tests {
         assert_eq!(class(&["pinax", "reindex", "--check"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "q"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "q", "--under", "p", "--json"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "q", "--stale", "5", "--all"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "activity"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "activity", "--json"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "capture", "x"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "capture", "--title", "t", "-"]), Some(CommandClass::Writer));
         assert_eq!(class(&["pinax", "new", "project", "p"]), Some(CommandClass::Writer));

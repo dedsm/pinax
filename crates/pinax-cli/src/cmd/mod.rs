@@ -2,6 +2,7 @@
 //! machine's configuration, later the contexts' adapters), writing to the output it is given and returning the run's
 //! exit status.
 
+mod activity;
 mod capture;
 mod check;
 mod commit;
@@ -155,5 +156,6 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Tag(args) => edit::tag(args, cx, out, err),
         Command::Mv(args) => mv::run(args, cx, out, err),
         Command::Commit(args) => commit::run(args, cx, out, err),
+        Command::Activity(args) => activity::run(args, cx, out, err),
     }
 }
