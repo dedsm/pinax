@@ -2,7 +2,8 @@
 // changes nothing, the fast checks the config names pass (precheck.gate: the commit messages, the lint, the types; when
 // one fails, what it found is named and nothing slower runs), the full check passes, each failed check named with what
 // it found, read from its own report, and what it spent recorded (its CPU seconds and wall time, with the machine's
-// load), each command of the done check exits 0 (the full check run once), the size is measured, the epic is marked done in its story, and every test path changed since the red commit is listed, fixtures and the harness named as such. A
+// load), each command of the done check exits 0 (the full check run once, and a test command whose every file the
+// check's own JUnit reports name counted from it, P35), the size is measured, the epic is marked done in its story, and every test path changed since the red commit is listed, fixtures and the harness named as such. A
 // record per commit, which `ready` reads with the review records: `push` sends only a HEAD whose ready record names
 // its gate record and a settled review, and `ci` watches what CI makes of it.
 import fs from 'node:fs'
@@ -26,6 +27,7 @@ import {
   machine,
   measure,
   junitFailures,
+  junitNames,
   now,
   patchOf,
   precheck,
@@ -70,18 +72,31 @@ export const gate = async () => {
   const since = Date.now()
   // What the full check spent, measured as it runs, so no one times the suite by hand: null when it did not run.
   const start = machine()
-  const check = skip ? { status: null, stdout: '', stderr: '' } : launch(root, cfg, cfg.commands.check)
+  // The full check writes the JUnit reports of the tests it runs into the config's folder (checkReports), where the
+  // failures are named from and the done check reads what it ran.
+  const reports = path.join(root, cfg.checkReports.dir)
+  const checkArgs = [...cfg.commands.check, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))]
+  const check = skip ? { status: null, stdout: '', stderr: '' } : launch(root, cfg, checkArgs)
   const suite = skip ? null : spentSince(start)
   if (!skip && check.status !== 0) {
-    const failed = junitFailures(path.join(root, '.run', 'junit'), since)
+    const failed = junitFailures(reports, since)
     why.push(...(failed.length ? saidOf(failed) : [`the full check failed (exit ${check.status})`]))
   }
 
   const full = `${cfg.launcher} ${cfg.commands.check.join(' ')}`
+  const tests = `${cfg.launcher} ${cfg.commands.test.join(' ')} `
+  // What the check's own reports of this run name, read once: a done command whose every test file they name was run
+  // and passed by the check at this commit, and is counted from it (P35).
+  const checked = !skip && check.status === 0 ? junitNames(reports, since) : null
   const done = []
   for (const command of skip ? [] : said.done_commands || []) {
     if (command === full) {
       done.push({ command, exit: check.status, reused: true })
+      continue
+    }
+    const files = checked && command.startsWith(tests) ? testFilesOf(root, command.slice(tests.length).split(' ')) : null
+    if (files && files.length && files.every((f) => namedIn(root, checked, f))) {
+      done.push({ command, exit: check.status, reused: true, files })
       continue
     }
     const args = command.split(' ').slice(1)
@@ -152,6 +167,41 @@ export const gate = async () => {
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
   return { status: ok ? 0 : 1, data: record, text, epic, fields: { commit: tip, ok, full_check: !skip, suite } }
+}
+
+// The test files a `scripts/dev test` command's paths hold, as scripts/dev reads them: a loop test file, every loop
+// test file of a folder, a black-box or a crate's integration test file (one test in it, past its `::`, is its file);
+// null when a path holds anything else (a crate, whose tests no file names), so the command runs as before.
+const testFilesOf = (root, paths) => {
+  const out = []
+  for (const p of paths) {
+    const file = p.split('::')[0].replace(/\/$/, '')
+    if (/^\.claude\/skills\/pinax\/test(\/|$)/.test(file) && !file.endsWith('.test.mjs')) {
+      let names = []
+      try {
+        names = fs.readdirSync(path.join(root, file)).filter((n) => n.endsWith('.test.mjs'))
+      } catch {
+        return null
+      }
+      out.push(...names.sort().map((n) => `${file}/${n}`))
+    } else if (/^\.claude\/skills\/pinax\/test\/[^/]+\.test\.mjs$|^tests\/tests\/[^/]+\.rs$|^crates\/[^/]+\/tests\/[^/]+\.rs$/.test(file)) out.push(file)
+    else return null
+  }
+  return [...new Set(out)]
+}
+
+// Whether the check's reports name a test file: a node test file by its path, a Rust test file by the binary nextest
+// names it (its package, from the Cargo.toml above its tests/ folder, and its file's name).
+const namedIn = (root, ran, file) => {
+  if (file.endsWith('.mjs')) return ran.files.has(path.resolve(root, file))
+  const manifest = path.join(root, path.dirname(path.dirname(file)), 'Cargo.toml')
+  let pkg = null
+  try {
+    pkg = (fs.readFileSync(manifest, 'utf8').match(/^name\s*=\s*"([^"]+)"/m) || [])[1] || null
+  } catch {
+    return false
+  }
+  return Boolean(pkg) && ran.suites.has(`${pkg}::${path.basename(file, '.rs')}`)
 }
 
 // Whether the story at HEAD marks the epic done: true, false, or null when the story cannot be read.

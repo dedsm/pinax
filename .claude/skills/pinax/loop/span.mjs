@@ -1,0 +1,275 @@
+// span.mjs: a run's span, and what the session and its agents spent in it (P32): the one reading the report writes and
+// the tally reads again for a report written before it, so the two never count a run two ways (S16's AC48 to AC50).
+//
+// A feat build starts at its first brief in the session (else its first step there, else its first `loop.mjs brief`
+// in the transcript); a change to the specs alone at its own first event, its first edit of a path it changes or its
+// first commit, whichever came first, never an edit made inside another run's span and never a shell command that only
+// names a path (P10). It ends when its report is written. Another run of the session that overlaps it (a change to the
+// specs made and reported in the middle of a build, in this worktree or another) is nested in it, and its span is left
+// out: its requests, its agents and its minutes are its own. The session's other runs are read from every report of the
+// session, the clone's shared copies among them (P10), never from this worktree's events alone. A later report of a run
+// never starts later than an earlier report of it. An agent counts when its first request falls in the span: its
+// transcript's first line carries the parent session's start, not the agent's. A request counts once, though a
+// transcript writes one line per content block, by its message's id; a request Claude Code made up itself (model
+// <synthetic>) counts not. Dollars are each request's tokens at its model's prices (the config's, dated).
+import fs from 'node:fs'
+import path from 'node:path'
+import { priceOf, readJson, readLines, requestOfLine, splitOf } from './lib.mjs'
+
+export const KINDS = ['input', 'output', 'cache_read', 'cache_write']
+export const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]))
+export const add = (into, t) => KINDS.forEach((k) => (into[k] += t[k]))
+export const sum = (t) => KINDS.reduce((n, k) => n + t[k], 0)
+export const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places
+const ms = (s) => (s ? Date.parse(s) : NaN)
+const iso = (t) => (Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z') : null)
+// A span's bounds keep their milliseconds: a run nested in another is told from it to the millisecond.
+const stamp = (t) => (Number.isFinite(t) ? new Date(t).toISOString() : null)
+
+export const tokensOf = (u) => ({
+  input: u.input_tokens || 0,
+  output: u.output_tokens || 0,
+  cache_read: u.cache_read_input_tokens || 0,
+  cache_write: u.cache_creation_input_tokens || 0,
+})
+export const dollarsOf = (u, p) => {
+  const t = tokensOf(u)
+  const hour = Math.min(t.cache_write, (u.cache_creation && u.cache_creation.ephemeral_1h_input_tokens) || 0)
+  return (t.input * p.input + t.output * p.output + t.cache_read * p.cache_read + (t.cache_write - hour) * p.cache_write_5m + hour * p.cache_write_1h) / 1e6
+}
+
+// One transcript's lines the span holds (`inside`, a time's test; all of them when none is given): each request once,
+// its tool calls, its times.
+export const measure = (transcript, inside, prices, unpriced) => {
+  const requests = new Map()
+  const tools = {}
+  const times = []
+  for (const line of readLines(transcript)) {
+    const t = ms(line.timestamp)
+    if (inside && !inside(t)) continue
+    if (line.type !== 'assistant' && line.type !== 'user') continue
+    if (Number.isFinite(t)) times.push(t)
+    const r = requestOfLine(line)
+    if (!r) continue
+    const m = r.message
+    for (const b of Array.isArray(m.content) ? m.content : []) {
+      if (b && b.type === 'tool_use') tools[b.name || '?'] = (tools[b.name || '?'] || 0) + 1
+    }
+    // The effort the request ran at, as Claude Code records it on the line, beside its model.
+    if (!requests.has(r.key)) requests.set(r.key, { ...m, at: t, effort: r.effort })
+  }
+  const tokens = zero()
+  let dollars = 0
+  let priced = true
+  for (const m of requests.values()) {
+    add(tokens, tokensOf(m.usage))
+    const p = priceOf(prices, m.model)
+    if (p) dollars += dollarsOf(m.usage, p)
+    else {
+      priced = false
+      unpriced.add(String(m.model))
+    }
+  }
+  const list = [...requests.values()]
+  const first = list.length ? tokensOf(list[0].usage) : null
+  return {
+    model: list.length ? list[0].model : null,
+    effort: list.find((m) => m.effort)?.effort || null,
+    requests: list.length,
+    tokens,
+    first_request: first ? first.input + first.cache_write + first.cache_read : null,
+    dollars: priced ? round(dollars, 4) : null,
+    tools,
+    start: times.length ? iso(Math.min(...times)) : null,
+    end: times.length ? iso(Math.max(...times)) : null,
+    list,
+  }
+}
+
+// The time of a transcript's first request; NaN with none.
+const firstRequest = (transcript) => {
+  for (const line of readLines(transcript)) {
+    const r = requestOfLine(line)
+    if (r && Number.isFinite(r.at)) return r.at
+  }
+  return NaN
+}
+
+// Whether a time falls in one of the spans given.
+const within = (spans, t) => spans.some((s) => t >= s.from && t <= s.to)
+const bounds = (s) => ({ ...s, from: ms(s.start), to: ms(s.end) })
+
+// The first tool call of the transcript that edits or writes one of `paths` (its file_path), outside the spans given:
+// its time, NaN when none did. A shell command that names the path is no write (P10).
+const WRITERS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+const firstWrite = (transcript, paths, others) => {
+  for (const line of readLines(transcript)) {
+    const t = ms(line.timestamp)
+    if (line.type !== 'assistant' || !Array.isArray(line.message?.content) || within(others, t)) continue
+    for (const b of line.message.content) {
+      if (!b || b.type !== 'tool_use') continue
+      const file = WRITERS.has(b.name) ? String(b.input?.file_path || b.input?.notebook_path || '') : ''
+      if (file && paths.some((p) => file === p || file.endsWith(`/${p}`))) return t
+    }
+  }
+  return NaN
+}
+
+// The first `loop.mjs brief` of the epic the transcript ran, outside the spans given: NaN when none.
+const firstBrief = (transcript, epic, others) => {
+  const word = new RegExp(`(^|\\s)${String(epic).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`)
+  for (const line of readLines(transcript)) {
+    const t = ms(line.timestamp)
+    if (line.type !== 'assistant' || !Array.isArray(line.message?.content) || within(others, t)) continue
+    for (const b of line.message.content) {
+      const command = b && b.type === 'tool_use' && b.name === 'Bash' ? String(b.input?.command || '') : ''
+      if (/loop\.mjs\s+brief\b/.test(command) && word.test(command)) return t
+    }
+  }
+  return NaN
+}
+
+// A report's span: the one it recorded, or, for a report written before spans, its builder's start and end as it charged
+// them; null with neither.
+export const spanOfReport = (r) => {
+  if (r?.span?.start && r?.span?.end) return { start: r.span.start, end: r.span.end }
+  const b = (r?.usage?.agents || []).find((a) => a.role === 'builder')
+  return b?.start && b?.end ? { start: b.start, end: b.end } : null
+}
+
+// The session's other runs, each with its span: every report given of the session, but this run's, the latest report of
+// each run.
+export const othersOf = (reports, epic, session) => {
+  const latest = new Map()
+  for (const r of reports) {
+    if (!r || r.session !== session || r.epic === epic) continue
+    const was = latest.get(r.epic)
+    if (!was || String(r.at || '') >= String(was.at || '')) latest.set(r.epic, r)
+  }
+  return [...latest.values()].map((r) => ({ epic: r.epic, ...spanOfReport(r) })).filter((o) => o.start && o.end)
+}
+
+// Every report of the session a report can see: those this worktree's records hold, and the copies kept in the clone's
+// shared git directory, where a report written in another worktree of the session is found.
+export const sessionReports = (records, shared, session) => {
+  const out = []
+  const dirs = (() => {
+    try {
+      return fs.readdirSync(records, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)
+    } catch {
+      return []
+    }
+  })()
+  for (const d of dirs) out.push(readJson(path.join(records, d, 'report.json')))
+  let kept = []
+  try {
+    kept = fs.readdirSync(shared).filter((n) => n.endsWith(`--${session}.json`))
+  } catch {
+    kept = []
+  }
+  for (const n of kept) out.push(readJson(path.join(shared, n)))
+  return out.filter((r) => r && r.session === session)
+}
+
+// Where a run starts, in milliseconds: -Infinity (the session's start) when nothing says, null when `strict` asks for a
+// known start and none is found. `events` are the epic's own (each with its session); a change to the specs gives its
+// `paths` and its first commit's time (`committed`); `earlier` is an earlier report of the run.
+export const startOf = ({ kind, epic, session, events = [], transcript, paths = [], committed = NaN, others = [], earlier = null, strict = false }) => {
+  const outside = others.map(bounds)
+  let start = NaN
+  if (kind === 'specs') {
+    const wrote = transcript ? firstWrite(transcript, paths, outside) : NaN
+    start = Math.min(...[committed, wrote].filter(Number.isFinite))
+  } else {
+    const mine = events.filter((e) => e.session === session && Number.isFinite(ms(e.at)))
+    const briefs = mine.filter((e) => e.step === 'brief')
+    const from = (briefs.length ? briefs : mine).map((e) => ms(e.at))
+    start = from.length ? Math.min(...from) : transcript ? firstBrief(transcript, epic, outside) : NaN
+  }
+  const before = ms(earlier?.span?.start)
+  if (Number.isFinite(before)) start = Number.isFinite(start) ? Math.min(start, before) : before
+  if (Number.isFinite(start)) return start
+  return strict ? null : -Infinity
+}
+
+// The span from its start to its end, with the session's other runs it overlaps, nested in it and left out.
+export const spanOf = (start, end, others) => {
+  const nested = others
+    .map(bounds)
+    .filter((o) => Number.isFinite(o.from) && Number.isFinite(o.to) && o.to >= start && o.from <= end)
+    .sort((a, b) => a.from - b.from)
+  return { start, end, nested }
+}
+export const spanRecord = (span) => ({
+  start: stamp(span.start),
+  end: stamp(span.end),
+  nested: span.nested.map((n) => ({ epic: n.epic, start: n.start, end: n.end })),
+})
+const insideOf = (span) => (t) => Number.isFinite(t) && t >= span.start && t <= span.end && !within(span.nested, t)
+
+// What the session and its agents spent in the span: the builder's lines it holds, and every agent whose first request
+// it holds, each with its role (a reviewer by the review records' agents or its description, the retro's proposer, or an
+// agent). `missing` names a session with no transcript.
+export const entriesOf = ({ project, session, span, prices, unpriced, reviewers = new Map() }) => {
+  const transcript = path.join(project, `${session}.jsonl`)
+  if (!fs.existsSync(transcript)) return { entries: [], missing: `no transcript of session ${session} at ${transcript}` }
+  const inside = insideOf(span)
+  const entries = [{ id: session, label: 'session', role: 'builder', ...measure(transcript, inside, prices, unpriced) }]
+  const folder = path.join(project, session, 'subagents')
+  let names = []
+  try {
+    names = fs.readdirSync(folder).filter((n) => /^agent-.+\.jsonl$/.test(n))
+  } catch {
+    names = []
+  }
+  for (const n of names.sort()) {
+    const id = n.slice('agent-'.length, -'.jsonl'.length)
+    const first = firstRequest(path.join(folder, n))
+    if (!inside(first)) continue
+    const meta = readJson(path.join(folder, `agent-${id}.meta.json`), {})
+    const label = meta.description || id
+    const kind = String(label).match(/^review:\s*(\S+)/)
+    const role = reviewers.get(id) || (kind ? `reviewer:${kind[1]}` : /^retro\b/.test(label) ? 'retro' : 'agent')
+    // From its first request on: the prompt before it carries the parent session's start.
+    entries.push({ id, label, role, ...measure(path.join(folder, n), (t) => t >= first, prices, unpriced) })
+  }
+  return { entries, missing: null }
+}
+
+// The minutes the entries ran, from the first to the last, less the time of the runs nested in the span.
+const minutesOf = (entries, span) => {
+  const starts = entries.map((e) => ms(e.start)).filter(Number.isFinite)
+  const ends = entries.map((e) => ms(e.end)).filter(Number.isFinite)
+  if (!starts.length || !ends.length) return 0
+  const from = Math.min(...starts)
+  const to = Math.max(...ends)
+  let left = 0
+  let reach = from
+  for (const n of span.nested) {
+    const a = Math.max(n.from, reach)
+    const b = Math.min(n.to, to)
+    if (b > a) left += b - a
+    reach = Math.max(reach, n.to)
+  }
+  return (to - from - left) / 60000
+}
+
+// The entries' spending, whole and by role: each role's model, effort, tokens, dollars, requests, tools and its
+// requests by model and effort (S16's AC32).
+export const usageOf = (entries, span) => {
+  const tokens = zero()
+  let dollars = 0
+  const roles = {}
+  for (const e of entries) {
+    add(tokens, e.tokens)
+    dollars += e.dollars || 0
+    const r = (roles[e.role] = roles[e.role] || { model: e.model, effort: e.effort, tokens: zero(), dollars: null, requests: 0, tools: {}, failures: 0 })
+    r.effort = r.effort || e.effort
+    add(r.tokens, e.tokens)
+    r.requests += e.requests
+    for (const [k, n] of Object.entries(e.tools)) r.tools[k] = (r.tools[k] || 0) + n
+    if (e.dollars !== null) r.dollars = round((r.dollars || 0) + e.dollars, 4)
+  }
+  for (const [k, r] of Object.entries(roles)) r.ran = splitOf(entries.filter((e) => e.role === k).flatMap((e) => e.list))
+  return { tokens, dollars, roles, minutes: minutesOf(entries, span) }
+}

@@ -13,9 +13,12 @@
 #       Doctests run in check, not here.
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
-#   scripts/dev check [--nix]
-#       The full check, in the sandbox: formatting, clippy with warnings denied, every test, and each executable
-#       under scripts/check.d/ (the conformance checks).
+#   scripts/dev check [--junit <dir>] [--nix]
+#       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
+#       the workspace, then its doctests), and each executable under scripts/check.d/ (the conformance checks).
+#       --junit writes the JUnit reports of the tests it runs into <dir> (inside the checkout), as test --junit
+#       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
+#       loop's tests as loop.xml); the loop's gate reads them.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks.
 #
@@ -40,7 +43,7 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
 fi
 
 usage() {
-    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -139,11 +142,29 @@ inside_test() {
 }
 
 inside_check() {
+    local junit=
+    if [[ ${1-} == --junit ]]; then
+        (($# >= 2)) || usage
+        junit=$2
+        mkdir -p "$junit"
+        rm -f "$junit"/*.xml
+    fi
     cargo fmt --all --check
     cargo clippy --offline --workspace --all-targets -q -- -D warnings
     cargo build --offline -q -p pinax-cli -p archcheck
     export_binaries
-    cargo test --offline --workspace
+    # Every test through nextest, whose junit profile writes the report (the doctests, which nextest does not run,
+    # after it); the report is kept even when a test failed, so the gate names the failure from it.
+    rm -f target/nextest/junit/junit.xml
+    local ran=0
+    cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit || ran=$?
+    if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
+        cp target/nextest/junit/junit.xml "$junit/cargo.xml"
+    fi
+    ((ran)) && return "$ran"
+    cargo test --offline --workspace --doc
+    # Each conformance check writes its own JUnit report into CHECK_JUNIT when it runs tests (scripts/check.d/loop).
+    if [[ -n $junit ]]; then export CHECK_JUNIT=$here/$junit; else unset CHECK_JUNIT; fi
     local c
     for c in scripts/check.d/*; do
         [[ -x $c ]] || continue
@@ -206,11 +227,16 @@ case $1 in
         ;;
     check)
         shift
-        nix=0
-        case ${1-} in --nix) nix=1; shift ;; esac
-        (($# == 0)) || usage
+        nix=0 junit=()
+        while (($#)); do
+            case $1 in
+                --nix) nix=1; shift ;;
+                --junit) (($# >= 2)) || usage; junit=(--junit "$2"); shift 2 ;;
+                *) usage ;;
+            esac
+        done
         cargo fetch -q
-        sandboxed check
+        sandboxed check "${junit[@]}"
         if ((nix)); then
             # The flake reads only what git tracks: new files are added with --intent-to-add (no content staged).
             # -L streams the build logs, so a long build shows progress and is never mistaken for a hung one.
@@ -230,7 +256,7 @@ case $1 in
         shift
         case $1 in
             test) shift; inside_test "$@" ;;
-            check) inside_check ;;
+            check) shift; inside_check "$@" ;;
             cargo) shift; cargo --offline "$@" ;;
             *) usage ;;
         esac

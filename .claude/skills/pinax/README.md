@@ -59,7 +59,10 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `docsPaths`, `docsSkip`, `specPaths`: what calls for the docs reviewer, and what a change to the specs alone may
   touch.
 - `testPaths`: what a tests commit may hold, and every path the gate lists when it changed after red;
-  `testsChanged`: how the gate names a fixture and the harness among them; `red`: the test files red runs, how it asks for the JUnit report
+  `testsChanged`: how the gate names a fixture and the harness among them (the black-box tests' `tests/src/` and the
+  loop tests' `harness.mjs`); `checkReports`: the arguments that ask `scripts/dev check` for the JUnit reports of the
+  tests it runs, and the folder they go to, where the gate names a failure from and reads which test files the check
+  ran; `red`: the test files red runs, how it asks for the JUnit report
   (`junit`, `report`), the exit statuses that say the tests did not build (`buildFailed`: a verdict, not red), and
   what counts as a failure on an assertion (`assertion`), and what a failure raised while a test was being set up
   looks like (`setup`: what was being set up, its sandbox, git identity, GnuPG home or the binary, and the harness's
@@ -105,14 +108,17 @@ Everything that is Pinax's own is in `loop/config.json`:
   builds, which the tally judges by review findings, a build counted only when every builder request ran at the
   trial's effort on the configured model), each reviewer's model; `prices`: dollars per million tokens,
   dated;
-  `health`: the baseline per size (Proofhouse's, provisional until Pinax's own five runs of a size set it), the
-  threshold and the retro's rhythm (`retro`).
+  `health`: the baseline per size, a decision recorded with its date (`at`), the loop commit whose tally computed it
+  (`commit`) and the builds it was taken from (`builds`): the median dollars and minutes of the size's landed builds
+  on the builder's configured model, as the tally counts them; provisional while a size has fewer than `settle`
+  builds, it then settles at the median of its first five. Health names each. The threshold and the retro's rhythm
+  (`retro`).
 - `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop"),
   and those of them generated from elsewhere (`generated`: the declaration's table, which archcheck regenerates for a
   product epic, so such an epic is no loop change);
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
-  many builds before a change it compares, the `least` that must have run on it, the fix trailer it reads, `fixes`,
+  many builds before a change it compares, the `least` each side of a window must hold, the fix trailer it reads, `fixes`,
   and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high
   findings, red runs and later defects, so a single one in a window of builds is a regression, and 1 for findings);
   and how often a miss
@@ -153,6 +159,16 @@ remove (those whose every tool call reads facts, a file read through `rtk read` 
 output at the role's prices, less the cache write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
 cache lifetime from.
 
+A report counts its own run (P32, `span.mjs`): a feat build from its first brief in the session, a change to the specs
+alone from its own first event (its first edit of a path it changes or its first commit), less any other run of the
+session nested in it, which the report reads from every report of the session the clone keeps, the shared copies
+among them; an agent counts when its first request falls in the span, never by its transcript's first line, which
+carries the parent session's start. The report records its span (`span`, with the runs nested in it), and a later
+report of a run never starts later. A report written before the span is read again by the tally from its
+transcripts while they remain, by the same span, and never rewritten; one whose transcripts are gone, or whose start
+nothing records, is counted as written, and the tally names it. Each report records its findings by reviewer kind
+and severity (`review.by_kind`).
+
 A report counts each build as it ran. For every role it records the requests its transcripts show at each model and
 effort, request by request (`usage.roles.<role>.ran`), beside the model and effort the brief set the builder
 (`models.builder`) and the builder's requests off either (`models.off`). Nothing in the loop sets a session's effort:
@@ -189,9 +205,12 @@ declared their calls, a risk trigger predicted over or under its diff.
 ## Loop changes are judged, and wait for David
 
 Loop changes are judged: each landed loop change (an epic whose commits change a file of the loop's domain) is set by
-the tally, once five builds of a size have run on the loop it brought, against that size's builds before it: dollars
-and minutes, and quality (critical and high findings, all findings, CI runs red on the pushed head, and defects later
-found in their landed code, which a fix names with its `Fixes-epic:` trailer, AGENTS.md's Commits). A cost or time past
+the tally against the builds before it, like with like (P33): each size and declared risk is a window of its own (a
+build from before risks were declared by the risk its brief ran at), judged once each side holds five builds, and a
+thinner one reads too early, naming the builds each side holds. It compares dollars and minutes, and quality
+(critical and high findings and all findings, the general reviewer's alone, every other kind's shown apart and never a
+regression; CI runs red on the pushed head; and defects later found in their landed code, which a fix names with its
+`Fixes-epic:` trailer, AGENTS.md's Commits). A cost or time past
 the health threshold, or a quality signal past its own, is a regression named with both sides; each accepted
 proposal's expectations are set against what was measured; changes that share a window of builds are named as a set.
 Before the retro's proposer proposes, `retro brief` gives it each file of the loop with the guarantees it enforces;
@@ -202,6 +221,9 @@ David: the loop reverts nothing and builds no proposal by itself.
 ## Tests
 
 `scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI) runs the loop offline
-with `node --test`: throwaway clones under `tmp/loop-test/`, each with a bare remote as its origin and the loop
+with `node --test`, every test file at once (P34): one file per step (red, the gate, review, ready and push, ci, the
+report, the tally, its judge and the retro, the brief and its facts), each within the brief's per-file bound, over
+one harness module, `harness.mjs`, which is no test file; red runs only the files its tests commit changes. Each test
+builds throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop
 committed as `origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's
 records under a folder of their own. Run it after any change to the loop.

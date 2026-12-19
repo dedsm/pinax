@@ -6,15 +6,15 @@
 // git directory (pinax-loop/reports/<epic>--<session>.json, one per run, a session's later report replacing its
 // earlier one), where the tally finds it once the worktree is gone (P10), and prints one line, last.
 //
-// The session counts from the end of the last report it wrote for another epic (or its start) to now, and a change to
-// the specs alone from its first edit of a path it changes or its first commit, whichever came first, never from a
-// shell command that only names one of its paths; an agent counts when it started in that span. The report says
-// which a run is: a feat build or a specs-only change (`kind`, and the line's first word). A request counts once, though a transcript writes one line per content block: by its
-// message's id. Dollars are each request's tokens at its model's prices (the config's, dated); a model with no price
-// has tokens and no dollars, and is named. A request Claude Code made up itself (model <synthetic>) counts not.
+// The run counts over its span (span.mjs, P32): a feat build from its first brief in the session, a change to the specs
+// alone from its own first event, to now, less the session's other runs nested in it, read from every report of the
+// session the clone keeps; the span is recorded, so a later report never starts later and the tally reads the run as
+// it was counted. The report says which a run is: a feat build or a specs-only change (`kind`, and the line's first
+// word). Its findings are recorded by reviewer kind and severity, so the judge reads the general reviewer's apart (P33).
 import fs from 'node:fs'
 import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
+import { dollarsOf, entriesOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf } from './span.mjs'
 import { baselineOf, builds } from './tally.mjs'
 import {
   allRecords,
@@ -25,11 +25,11 @@ import {
   currentEpic,
   diffRisk,
   estimateOf,
+  findingsByKind,
   git,
   head,
   isSpec,
   LEVELS,
-  listDirs,
   loopInfo,
   now,
   offOf,
@@ -41,100 +41,16 @@ import {
   readLines,
   recordsOf,
   refuse,
-  requestOfLine,
   riskNow,
   sessionId,
   sharedDir,
   specChange,
-  splitOf,
   top,
   writeJson,
 } from './lib.mjs'
 
-const KINDS = ['input', 'output', 'cache_read', 'cache_write']
-const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]))
-const add = (into, t) => KINDS.forEach((k) => (into[k] += t[k]))
-const sum = (t) => KINDS.reduce((n, k) => n + t[k], 0)
-const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places
 const ms = (s) => (s ? Date.parse(s) : NaN)
-const iso = (t) => (Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z') : null)
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-
-const tokensOf = (u) => ({
-  input: u.input_tokens || 0,
-  output: u.output_tokens || 0,
-  cache_read: u.cache_read_input_tokens || 0,
-  cache_write: u.cache_creation_input_tokens || 0,
-})
-const dollarsOf = (u, p) => {
-  const t = tokensOf(u)
-  const hour = Math.min(t.cache_write, (u.cache_creation && u.cache_creation.ephemeral_1h_input_tokens) || 0)
-  return (t.input * p.input + t.output * p.output + t.cache_read * p.cache_read + (t.cache_write - hour) * p.cache_write_5m + hour * p.cache_write_1h) / 1e6
-}
-
-// One transcript's entry, its lines from `since` on: each request once, its tool calls, its times.
-const measure = (transcript, since, prices, unpriced) => {
-  const requests = new Map()
-  const tools = {}
-  const times = []
-  for (const line of readLines(transcript)) {
-    const t = ms(line.timestamp)
-    if (Number.isFinite(since) && !(t >= since)) continue
-    if (line.type !== 'assistant' && line.type !== 'user') continue
-    if (Number.isFinite(t)) times.push(t)
-    const r = requestOfLine(line)
-    if (!r) continue
-    const m = r.message
-    for (const b of Array.isArray(m.content) ? m.content : []) {
-      if (b && b.type === 'tool_use') tools[b.name || '?'] = (tools[b.name || '?'] || 0) + 1
-    }
-    // The effort the request ran at, as Claude Code records it on the line, beside its model.
-    if (!requests.has(r.key)) requests.set(r.key, { ...m, at: t, effort: r.effort })
-  }
-  const tokens = zero()
-  let dollars = 0
-  let priced = true
-  for (const m of requests.values()) {
-    add(tokens, tokensOf(m.usage))
-    const p = priceOf(prices, m.model)
-    if (p) dollars += dollarsOf(m.usage, p)
-    else {
-      priced = false
-      unpriced.add(String(m.model))
-    }
-  }
-  const list = [...requests.values()]
-  const first = list.length ? tokensOf(list[0].usage) : null
-  return {
-    model: list.length ? list[0].model : null,
-    effort: list.find((m) => m.effort)?.effort || null,
-    requests: list.length,
-    tokens,
-    first_request: first ? first.input + first.cache_write + first.cache_read : null,
-    dollars: priced ? round(dollars, 4) : null,
-    tools,
-    start: times.length ? iso(Math.min(...times)) : null,
-    end: times.length ? iso(Math.max(...times)) : null,
-    list,
-  }
-}
-
-// When the session first wrote one of a change's paths, at or after `after`: the first tool call that edits or writes
-// it (its file_path); NaN when none did. A shell command that names the path is no write: reading a story early is not
-// the change's work (P10).
-const WRITERS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-const firstWrite = (transcript, paths, after) => {
-  for (const line of readLines(transcript)) {
-    const t = ms(line.timestamp)
-    if (line.type !== 'assistant' || !Array.isArray(line.message?.content) || (Number.isFinite(after) && !(t >= after))) continue
-    for (const b of line.message.content) {
-      if (!b || b.type !== 'tool_use') continue
-      const file = WRITERS.has(b.name) ? String(b.input?.file_path || b.input?.notebook_path || '') : ''
-      if (file && paths.some((p) => file === p || file.endsWith(`/${p}`))) return t
-    }
-  }
-  return NaN
-}
 
 // What was predicted beside what happened (S16's AC22, Proofhouse's M0.01zt), and the calls declared beside their
 // re-ratings (AC27, D-007). The risk: the level the brief took, with the level and reason the epic declared, against the
@@ -178,12 +94,6 @@ const ranOnOf = (events) => {
   return (briefs.length ? briefs[briefs.length - 1] : known[0])?.loop?.commit || null
 }
 
-// Each event of every epic in this worktree, with its epic.
-const everyEvent = (root, cfg) =>
-  listDirs(allRecords(root, cfg)).flatMap((epic) =>
-    readLines(path.join(allRecords(root, cfg), epic, 'events.jsonl')).map((e) => ({ ...e, epic })),
-  )
-
 export const report = async (args) => {
   const { opts } = options(args)
   const root = top()
@@ -199,66 +109,37 @@ export const report = async (args) => {
     refuse(`${epic} has not landed: next is ${s.step}: ${s.why}; report it landed once its CI on its pushed head passed, or report it as it stands (--status stopped)`)
   }
   const events = readLines(path.join(dir, 'events.jsonl'))
-  const others = everyEvent(root, cfg).filter((e) => e.epic !== epic && e.step === 'report' && e.session === session)
-  // A change to the specs alone is what it is, never a feat build, and its work began when the session first wrote one
-  // of its paths, or with its first commit when that came first: the session's work before it (a retro, an earlier
-  // task) is not the change's.
+  // A change to the specs alone is what it is, never a feat build; its work began with its own first event (span.mjs).
   const kind = isSpec(epic) ? 'specs' : 'feat'
-  const after = others.length ? Math.max(...others.map((e) => ms(e.end))) : -Infinity
   const change = kind === 'specs' ? specChange(root, cfg) : null
-  let began = NaN
-  if (change && change.id === epic) {
-    const committed = ms(git(['log', '-1', '--format=%aI', change.commits[0].sha], { cwd: root }))
-    const wrote = firstWrite(path.join(projectDir(root), `${session}.jsonl`), change.paths, after)
-    began = Math.min(...[committed, wrote].filter(Number.isFinite))
-  }
-  const since = Math.max(after, Number.isFinite(began) ? began : -Infinity)
-
+  const own = change && change.id === epic
   const project = projectDir(root)
-  const unpriced = new Set()
-  const entries = []
   const transcript = path.join(project, `${session}.jsonl`)
-  const missing = fs.existsSync(transcript) ? null : `no transcript of session ${session} at ${transcript}`
+  const shared = path.join(sharedDir(root), 'reports')
+  const others = othersOf(sessionReports(allRecords(root, cfg), shared, session), epic, session)
+  const earlier = [readJson(path.join(shared, `${epic}--${session}.json`)), readJson(path.join(dir, 'report.json'))].filter((r) => r && r.session === session && r.span)
+  const start = startOf({
+    kind,
+    epic,
+    session,
+    events,
+    transcript: fs.existsSync(transcript) ? transcript : null,
+    paths: own ? change.paths : [],
+    committed: own ? ms(git(['log', '-1', '--format=%aI', change.commits[0].sha], { cwd: root })) : NaN,
+    others,
+    earlier: earlier.sort((a, b) => Date.parse(a.span.start) - Date.parse(b.span.start))[0] || null,
+  })
+  // Open at its end: nothing the session wrote after its report is written is in any transcript yet.
+  const span = spanOf(start, Infinity, others)
+
+  const unpriced = new Set()
   const reviewers = new Map()
   for (const r of reviewRecords(root, cfg, epic)) for (const v of r.reviews || []) reviewers.set(v.agent, `reviewer:${v.kind}`)
-  if (!missing) {
-    entries.push({ id: session, label: 'session', role: 'builder', ...measure(transcript, since, cfg.prices, unpriced) })
-    const folder = path.join(project, session, 'subagents')
-    let names = []
-    try {
-      names = fs.readdirSync(folder).filter((n) => /^agent-.+\.jsonl$/.test(n))
-    } catch {
-      names = []
-    }
-    for (const n of names.sort()) {
-      const id = n.slice('agent-'.length, -'.jsonl'.length)
-      const meta = readJson(path.join(folder, `agent-${id}.meta.json`), {})
-      const first = readLines(path.join(folder, n)).find((l) => l.timestamp)
-      if (Number.isFinite(since) && !(ms(first && first.timestamp) >= since)) continue
-      const label = meta.description || id
-      const kind = String(label).match(/^review:\s*(\S+)/)
-      const role = reviewers.get(id) || (kind ? `reviewer:${kind[1]}` : /^retro\b/.test(label) ? 'retro' : 'agent')
-      entries.push({ id, label, role, ...measure(path.join(folder, n), NaN, cfg.prices, unpriced) })
-    }
-  }
+  const { entries, missing } = entriesOf({ project, session, span, prices: cfg.prices, unpriced, reviewers })
   const builder = entries.find((e) => e.role === 'builder')
   const failures = events.filter((e) => (e.step === 'gate' || e.step === 'red') && e.exit === 1).length
 
-  const tokens = zero()
-  let dollars = 0
-  const roles = {}
-  for (const e of entries) {
-    add(tokens, e.tokens)
-    dollars += e.dollars || 0
-    const r = (roles[e.role] = roles[e.role] || { model: e.model, effort: e.effort, tokens: zero(), dollars: null, requests: 0, tools: {}, failures: 0 })
-    r.effort = r.effort || e.effort
-    add(r.tokens, e.tokens)
-    r.requests += e.requests
-    for (const [k, n] of Object.entries(e.tools)) r.tools[k] = (r.tools[k] || 0) + n
-    if (e.dollars !== null) r.dollars = round((r.dollars || 0) + e.dollars, 4)
-  }
-  // Each role's requests by model and effort, as its transcripts show them request by request (S16's AC32).
-  for (const [k, r] of Object.entries(roles)) r.ran = splitOf(entries.filter((e) => e.role === k).flatMap((e) => e.list))
+  const { tokens, dollars, roles, minutes } = usageOf(entries, span)
   if (roles.builder) {
     roles.builder.failures = failures
     // How long the builder waited between two requests at most, and its cache writes as billed against the 5-minute
@@ -267,10 +148,6 @@ export const report = async (args) => {
     // A transcript that names no effort: the one the brief set the builder.
     roles.builder.effort = roles.builder.effort || said.models?.builder?.effort || null
   }
-  const starts = entries.map((e) => ms(e.start)).filter(Number.isFinite)
-  const ends = entries.map((e) => ms(e.end)).filter(Number.isFinite)
-  const minutes = starts.length && ends.length ? (Math.max(...ends) - Math.min(...starts)) / 60000 : 0
-
   // The loop's own faults: each step that could not do its work (exit 3), until that step next ran to a verdict,
   // with the session's dollars in that span.
   const faults = events
@@ -340,6 +217,8 @@ export const report = async (args) => {
     head: tip,
     at: now(),
     session,
+    // The span the run counted over: its start, its end and the session's runs nested in it, left out (P32).
+    span: spanRecord({ ...span, end: Math.max(Date.now(), ...entries.map((e) => ms(e.end)).filter(Number.isFinite)) }),
     size: lastGate ? lastGate.size : null,
     estimate: said.epic ? said.epic.estimate || null : null,
     spec,
@@ -363,6 +242,8 @@ export const report = async (args) => {
       fixed: findings.filter((f) => f.answer && f.answer.fixed).length,
       rejected: findings.filter((f) => f.answer && f.answer.rejected).length,
       severities: findings.reduce((o, f) => ({ ...o, [f.severity]: (o[f.severity] || 0) + 1 }), {}),
+      // By reviewer kind, each with its severities: the judge counts the general reviewer's (P33).
+      by_kind: findingsByKind(reviews),
     },
     usage,
     loop,

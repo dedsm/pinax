@@ -850,7 +850,7 @@ reports of the files P34 splits.
   and no product code; nothing raises it: the judge and health change what they count, never a rule a build is held
   to, `scripts/dev check` only adds the reports of the tests it already runs, and the done check counts a command only
   on the check's own evidence that its tests ran and passed at the same commit, so no test goes unrun.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E65
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

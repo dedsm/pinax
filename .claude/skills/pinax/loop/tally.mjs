@@ -26,6 +26,7 @@ import {
   config,
   files,
   finalJson,
+  findingsByKind,
   git,
   landedEpic,
   loopGlobs,
@@ -34,11 +35,13 @@ import {
   now,
   offOf,
   options,
+  patchOf,
   priceOf,
   readJson,
   readLines,
   refuse,
   requestOfLine,
+  runKind,
   sessionId,
   sharedDir,
   splitOf,
@@ -46,6 +49,7 @@ import {
   top,
   writeJson,
 } from './lib.mjs'
+import { entriesOf, othersOf, spanOf, spanRecord, startOf, usageOf } from './span.mjs'
 
 const round = (n, places = 2) => Math.round(n * 10 ** places) / 10 ** places
 const median = (xs) => {
@@ -116,6 +120,8 @@ export const reports = (root, cfg) => {
     const dated = name.match(/(\d{8})-(\d{6})$/)
     out.push({
       ...r,
+      // The records the run left in a worktree, while one still holds them: its events and its review records.
+      dir: [...new Set([root, ...trees])].map((t) => path.join(t, cfg.records, typeof r.epic === 'object' && r.epic ? r.epic.id : r.epic || name)).find((d) => fs.existsSync(d)) || null,
       epic: typeof r.epic === 'object' && r.epic ? r.epic.id : r.epic || name,
       at: r.at || (dated ? `${dated[1].slice(0, 4)}-${dated[1].slice(4, 6)}-${dated[1].slice(6)}T${dated[2].slice(0, 2)}:${dated[2].slice(2, 4)}:${dated[2].slice(4)}Z` : null),
       status: old && r.status === 'done' ? 'landed' : r.status,
@@ -125,10 +131,108 @@ export const reports = (root, cfg) => {
       ran_on: r.ran_on || (copy ? null : ranOn(path.join(tree, cfg.records, name), r)) || r.loop?.commit || null,
     })
   }
-  return out.sort(byTime)
+  return recount(root, cfg, out.sort(byTime))
+}
+
+// A report written before the span (span.mjs, P32) read again from its run's transcripts while they remain, by the same
+// span the report now computes, oldest first, so a run nested in a later one is counted before it (S16's AC50). Its
+// usage is replaced here, in what the tally counts, and never on disk: the report stays as it was written. One whose
+// session's transcript is gone is counted as written (`as_written`: its transcripts gone), and so is one whose start
+// nothing records (its brief's event and its transcript's brief both gone, or a change to the specs whose commits this
+// clone does not hold).
+const recount = (root, cfg, list) => {
+  const spans = new Map()
+  const keyOf = (r) => `${r.epic}\0${r.session}`
+  for (const r of list) {
+    if (r.span || r.old || !r.session) continue
+    const file = sessionFile(r.session)
+    if (!file) {
+      r.as_written = 'its transcripts gone'
+      continue
+    }
+    const others = othersOf(
+      list.filter((x) => x.session === r.session && x !== r && byTime(x, r) < 0).map((x) => (spans.has(keyOf(x)) ? { ...x, span: spans.get(keyOf(x)) } : x)),
+      r.epic,
+      r.session,
+    )
+    const kind = runKind(r)
+    const spec = kind === 'specs' ? specOf(root, cfg, r) : null
+    const start = startOf({
+      kind,
+      epic: r.epic,
+      session: r.session,
+      events: r.dir ? readLines(path.join(r.dir, 'events.jsonl')) : [],
+      transcript: file,
+      paths: spec?.paths || [],
+      committed: spec ? spec.committed : NaN,
+      others,
+      strict: true,
+    })
+    const end = Date.parse(r.at)
+    if (start === null || !Number.isFinite(end)) {
+      r.as_written = 'its start not found'
+      continue
+    }
+    const span = spanOf(start, end, others)
+    const unpriced = new Set()
+    const reviewers = new Map()
+    for (const v of reviewsOf(r).flatMap((x) => x.reviews || [])) reviewers.set(v.agent, `reviewer:${v.kind}`)
+    const { entries } = entriesOf({ project: path.dirname(file), session: r.session, span, prices: cfg.prices, unpriced, reviewers })
+    const { tokens, dollars, roles, minutes } = usageOf(entries, span)
+    const builder = entries.find((e) => e.role === 'builder')
+    if (roles.builder) {
+      roles.builder.failures = r.usage?.roles?.builder?.failures || 0
+      Object.assign(roles.builder, cacheLifetime(builder.list, cfg.prices))
+      roles.builder.effort = roles.builder.effort || r.models?.builder?.effort || null
+    }
+    r.written = { dollars: r.usage?.dollars ?? null, minutes: r.usage?.minutes ?? null }
+    r.usage = {
+      ...r.usage,
+      agents: entries.map(({ list: _, ...e }) => e),
+      roles: Object.fromEntries(Object.keys(roles).sort().map((k) => [k, roles[k]])),
+      tokens,
+      dollars: Math.round(dollars * 100) / 100,
+      unpriced: [...unpriced].sort(),
+      minutes: Math.round(minutes * 10) / 10,
+    }
+    r.recounted = spanRecord(span)
+    spans.set(keyOf(r), r.recounted)
+  }
+  return list
+}
+
+// A change to the specs alone, for a report written before its span: its commits up to the head it reported, from the
+// one whose patch-id names it (its id, lib.mjs specChange), the paths they change and its first commit's time; null when
+// this clone does not hold them.
+const specOf = (root, cfg, r) => {
+  const id = String(r.epic).replace(/^spec-/, '')
+  const tip = r.head && git(['rev-parse', '--verify', '-q', `${r.head}^{commit}`], { cwd: root, allow: true })
+  if (!tip || !id) return null
+  const chain = (git(['rev-list', '--first-parent', '--max-count=50', tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+  const at = chain.findIndex((sha) => String(patchOf(root, `${sha}^`, sha) || sha).startsWith(id))
+  if (at < 0) return null
+  const mine = chain.slice(0, at + 1)
+  const paths = [...new Set(mine.flatMap((sha) => (git(['diff-tree', '--no-commit-id', '--name-only', '-r', sha], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)))].sort()
+  return { paths, committed: Date.parse(git(['log', '-1', '--format=%aI', mine[mine.length - 1]], { cwd: root, allow: true })) }
+}
+
+// A run's review records, from the records a worktree still holds: none once they are gone.
+const reviewsOf = (r) => {
+  if (!r.dir) return []
+  let names = []
+  try {
+    names = fs.readdirSync(r.dir).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n))
+  } catch {
+    return []
+  }
+  return names.map((n) => readJson(path.join(r.dir, n), {})).sort(byTime)
 }
 
 const sizeOf = (r) => r.size?.declared || r.size?.size || null
+// The risk a build declared, or, from before risks were declared, the one its brief ran at; null when its report knows
+// neither. A judge's window is a size and that risk.
+const riskOf = (r) => r.forecast?.risk?.predicted?.declared || r.forecast?.risk?.predicted?.level || null
+const windowOf = (r) => [sizeOf(r), riskOf(r)].filter(Boolean).join(' ')
 
 // The loop a build ran on, for a report written before the report named it: the one its brief ran (the last brief that
 // passed before its report), since every step runs as origin/main has it then; else its first step's.
@@ -452,15 +556,32 @@ const signed = (measure, n) => (n === null ? 'not yet' : MEASURES[measure](n))
 
 // The quality signals the judge sets beside cost and time, each a mean per build over the builds that know it (a report
 // written before a signal was recorded knows nothing of it), worse when it rises: the critical and high findings, all
-// findings, the pushed heads whose CI went red, and the defects later found in the build's landed code.
+// findings, the pushed heads whose CI went red, and the defects later found in the build's landed code. The findings are
+// the general reviewer's alone, the one every build has (P33): a build that calls more reviewers finds more without
+// being worse. A report's findings by kind are its own, else read from its review records while they remain, else its
+// findings as written, every kind together.
 const SEVERITIES = ['critical', 'high', 'medium', 'low']
 const finite = (n) => (Number.isFinite(n) ? n : null)
+const kindsOf = (r) => {
+  if (!('kinds' in r)) {
+    const records = reviewsOf(r)
+    r.kinds = r.review?.by_kind || (records.length ? findingsByKind(records) : null)
+  }
+  return r.kinds
+}
+const generalOf = (r) => {
+  const kinds = kindsOf(r)
+  if (kinds) return kinds.general || { findings: 0, severities: {} }
+  return r.review ? { findings: finite(r.review.findings), severities: r.review.severities || null } : null
+}
 const QUALITY = {
-  severe: { name: 'critical and high findings', of: (r) => (r.review?.severities ? (r.review.severities.critical || 0) + (r.review.severities.high || 0) : null) },
-  findings: { name: 'findings', of: (r) => finite(r.review?.findings) },
+  severe: { name: 'critical and high findings', of: (r) => (generalOf(r)?.severities ? (generalOf(r).severities.critical || 0) + (generalOf(r).severities.high || 0) : null) },
+  findings: { name: 'findings', of: (r) => finite(generalOf(r)?.findings) },
   ci_red: { name: 'CI runs red on the pushed head', of: (r) => finite(r.ci?.red) },
   defects: { name: 'defects found later', of: (r, defects) => defects.filter((d) => d.fixes === r.epic).length },
 }
+// Each other reviewer kind's findings a build, shown apart and never a regression: none for a build that knows no kinds.
+const otherKinds = (rs) => [...new Set(rs.flatMap((r) => Object.keys(kindsOf(r) || {})))].filter((k) => k !== 'general').sort()
 
 // Each defect a later epic or its review found in code that had already landed: a commit on the base carrying, beside
 // its own Epic:, the fix trailer naming the epic whose landed code it fixes. A fix's commits (its tests, then its code)
@@ -486,9 +607,9 @@ export const defectsOf = (root, cfg) => {
 
 // Each landed loop change on the base: an epic whose commits change a file of the loop (or a commit with no epic that
 // does), landed at its last commit on the base's first-parent chain. A build ran on it when the loop its brief ran has
-// that commit (by the chain), or, when its loop is not on the chain, when it ran after the change landed. Each size with
-// builds on it is judged once `least` of them ran: the change, whole, against the last `before` builds of the size that
-// did not run on it, by the median of dollars and minutes (a ratio past the health threshold a regression) and the mean
+// that commit (by the chain), or, when its loop is not on the chain, when it ran after the change landed. Each window, a
+// size and a declared risk, with builds on it is judged once each side holds `least` of them (P33): the change, whole,
+// against the last `before` builds of the window that did not run on it, by the median of dollars and minutes (a ratio past the health threshold a regression) and the mean
 // of each quality signal (a rise past its own threshold a regression); and each accepted proposal naming one of its
 // epics has its expectations checked on the measure each names, those of one size and measure added. Changes whose
 // windows of builds share one are a set. A file of the loop generated from elsewhere (the declaration's table, which
@@ -538,10 +659,12 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
     const epics = x.epic ? [x.epic] : []
     const theirs = proposals.filter((p) => p.state === 'accepted' && epics.includes(p.epic))
     const sizes = {}
-    for (const size of [...new Set(builds.map(sizeOf))].sort()) {
-      const after = builds.filter((r) => sizeOf(r) === size && on(r)).slice(0, judge.least)
+    // A window per size and declared risk: like judged with like (P33), never a window that mixes risks.
+    for (const key of [...new Set(builds.map(windowOf))].sort()) {
+      const size = key.split(' ')[0]
+      const after = builds.filter((r) => windowOf(r) === key && on(r)).slice(0, judge.least)
       if (!after.length) continue
-      const before = builds.filter((r) => sizeOf(r) === size && !on(r)).slice(-judge.before)
+      const before = builds.filter((r) => windowOf(r) === key && !on(r)).slice(-judge.before)
       const side = (rs) => ({
         builds: rs.length,
         epics: rs.map((r) => r.epic),
@@ -552,13 +675,16 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
         const xs = rs.map(of).filter(Number.isFinite)
         return xs.length ? round(mean(xs)) : null
       }
-      const severities = (rs) => Object.fromEntries(SEVERITIES.map((v) => [v, per(rs, (r) => (r.review?.severities ? r.review.severities[v] || 0 : null))]))
+      const severities = (rs) => Object.fromEntries(SEVERITIES.map((v) => [v, per(rs, (r) => (generalOf(r)?.severities ? generalOf(r).severities[v] || 0 : null))]))
       const a = side(after)
       const b = side(before)
-      const judged = after.length >= judge.least && before.length > 0
+      // Each side holds the judge's `least` builds, or the window reads too early: a median of fewer is an accident.
+      const judged = after.length >= judge.least && before.length >= judge.least
       const quality = {}
       for (const [q, { of }] of Object.entries(QUALITY)) quality[q] = { before: per(before, (r) => of(r, defects)), after: per(after, (r) => of(r, defects)) }
       quality.findings.by_severity = { before: severities(before), after: severities(after) }
+      const kindOf = (k) => (r) => (kindsOf(r) ? kindsOf(r)[k]?.findings || 0 : null)
+      quality.others = Object.fromEntries(otherKinds([...before, ...after]).map((k) => [k, { before: per(before, kindOf(k)), after: per(after, kindOf(k)) }]))
       const limits = judge.quality || {}
       const worse = (q) => quality[q].before !== null && quality[q].after !== null && round(quality[q].after - quality[q].before) > (limits[q] ?? 0)
       const regressions = judged ? [...Object.keys(MEASURES).filter((m) => b[m] > 0 && a[m] / b[m] > cfg.health.threshold), ...Object.keys(QUALITY).filter(worse)] : []
@@ -572,11 +698,13 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
           expected.set(e.measure, y)
         }
       }
-      sizes[size] = {
+      sizes[key] = {
+        size,
+        risk: key.split(' ')[1] || null,
         after: a,
         before: b,
         quality,
-        verdict: after.length < judge.least ? 'too early' : !before.length ? 'no builds before it' : regressions.length ? 'regressed' : 'held',
+        verdict: !judged ? 'too early' : regressions.length ? 'regressed' : 'held',
         regressions,
         expectations: [...expected.values()].map((y) => ({ ...y, measured: judged && a[y.measure] !== null && b[y.measure] !== null ? round(a[y.measure] - b[y.measure], 2) : null })),
       }
@@ -602,7 +730,11 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
 
 // Each recent loop change as text: per size, its builds against those before it, each regression with both sides, the
 // set it shares its window with, and each expectation against what was measured.
-const changesText = (changes, shown) => {
+const othersText = (x) => {
+  const kinds = Object.entries(x.quality.others || {})
+  return kinds.length ? `; other reviewers' findings, apart: ${kinds.map(([k, v]) => `${k} ${v.before ?? 'unknown'} a build before, ${v.after ?? 'unknown'} after`).join('; ')}` : ''
+}
+const changesText = (changes, shown, least) => {
   const lines = []
   const nameOf = (c) => `loop change ${c.commit.slice(0, 12)} (${c.epics.join(', ') || 'no epic'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
   for (const c of changes.filter((x) => shown.includes(x.commit))) {
@@ -611,8 +743,8 @@ const changesText = (changes, shown) => {
     if (c.shared.length) lines.push(`${name} shares its window of builds with ${set.filter((d) => d !== c).map(nameOf).join(', ')}: its verdict is read as shared by the set`)
     for (const [size, x] of Object.entries(c.sizes)) {
       const head = `${name}: ${size} ${x.after.builds} build${x.after.builds === 1 ? '' : 's'} on it, ${x.before.builds} before`
-      if (x.verdict === 'too early' || x.verdict === 'no builds before it') {
-        lines.push(`${head}: ${x.verdict}`)
+      if (x.verdict === 'too early') {
+        lines.push(`${head}: too early, each side needs ${least} (on it: ${x.after.epics.join(', ')}; before: ${x.before.epics.join(', ') || 'none'})`)
         continue
       }
       const both = (m) =>
@@ -623,7 +755,7 @@ const changesText = (changes, shown) => {
       lines.push(
         x.regressions.length
           ? `${head}: regression in ${x.regressions.map(both).join('; ')}${at}; David decides any revert, the loop reverts nothing`
-          : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})`,
+          : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})${othersText(x)}`,
       )
       for (const e of x.expectations) lines.push(`  ${size} ${e.measure}: expected ${signed(e.measure, e.expected)} (${e.proposals.join(', ')}), measured ${signed(e.measure, e.measured)}`)
     }
@@ -729,6 +861,16 @@ export const tallyOf = (root, cfg) => {
       return `${size} ${h.runs} run${h.runs === 1 ? '' : 's'} ${d}, ${m}`
     })
   const line = `loop health over the last ${last.length} runs: ${parts.join('; ') || 'no runs'}; crossed: ${crossed.map((c) => `${c.size} ${c.measure}`).join(', ') || 'none'}`
+  // Each baseline as the config records it: a decision taken at a date, from the builds the tally then counted (AC56).
+  const baselines = Object.keys(cfg.health.baseline)
+    .sort()
+    .map((size) => ({ size, ...baselineOf(cfg, size, all) }))
+    .map((b) => {
+      const where = b.at ? `, recorded ${b.at} by the tally at ${String(b.commit || 'an unnamed commit').slice(0, 12)}, from ${(b.builds || []).join(', ') || 'no builds'}` : b.from ? `, from ${b.from}` : ''
+      return { ...b, text: `baseline ${b.size}: ${money(b.dollars)} and ${b.minutes} min${b.provisional ? ', provisional' : ''}${where}` }
+    })
+  // The landed builds counted as their reports were written: their transcripts gone, or their start not found (AC50).
+  const asWritten = every.filter((r) => r.as_written)
 
   // Where each role's work went, by dollars and by kind of token, and how much of it read facts a script could give:
   // every read, the shell's included where the run's transcripts are still there.
@@ -930,6 +1072,9 @@ export const tallyOf = (root, cfg) => {
     health,
     crossed,
     line,
+    baselines,
+    as_written: asWritten.filter((r) => r.as_written === 'its transcripts gone').map((r) => r.epic),
+    start_not_found: asWritten.filter((r) => r.as_written === 'its start not found').map((r) => r.epic),
     apart: apart.map((r) => ({ epic: r.epic, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from })),
     roles: ranked,
     shell: shellKinds,
@@ -953,6 +1098,8 @@ export const tally = async () => {
   const t = tallyOf(root, config())
   const text = [
     t.line,
+    ...t.baselines.map((b) => b.text),
+    ...asWrittenText(t),
     ...t.roles.map(
       (r) =>
         `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
@@ -967,7 +1114,7 @@ export const tally = async () => {
     ...(t.trial ? [`trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`, ...(t.trial.briefed ? [offEffortText(t.trial)] : [])] : []),
     ...missesText(t.misses),
     ...t.moves.map((m) => `move: ${m.what}: ${m.arithmetic}`),
-    ...changesText(t.changes, t.shown),
+    ...changesText(t.changes, t.shown, config().retro.judge.least),
     ...(t.defects.length ? [`defects found in landed code: ${t.defects.slice(-10).map((d) => `${d.fixes} (fixed by ${d.commit.slice(0, 12)}${d.epic ? ` in ${d.epic}` : ''})`).join(', ')}`] : []),
     t.cache.last
       ? `cache lifetime over the last ${t.cache.last} build${t.cache.last === 1 ? '' : 's'}: ${t.cache.over} waited over ${t.cache.wait} s (longest ${t.cache.longest} s); builder cache writes ${money(t.cache.dollars)}, ${money(t.cache.at_5m)} at the 5-minute rate`
@@ -984,11 +1131,22 @@ const apartText = (apart, cfg) =>
 const offEffortText = (trial) =>
   `effort trial: ${trial.off_effort.length} of ${trial.briefed} builds briefed into it ran off its effort${trial.off_effort.length ? ` (${trial.off_effort.map((x) => `${x.epic}: ${splitText(x.split)}`).join('; ')})` : ''}`
 
+// The builds counted as their reports were written, named (AC50).
+const asWrittenText = (t) => [
+  ...(t.as_written.length ? [`counted as written, their transcripts gone: ${t.as_written.join(', ')}`] : []),
+  ...(t.start_not_found.length ? [`counted as written, their start not found: ${t.start_not_found.join(', ')}`] : []),
+]
+
 export const health = async () => {
   const root = top()
   const t = tallyOf(root, config())
-  const text = `${t.line}${t.trial?.briefed ? `\n${offEffortText(t.trial)}` : ''}${t.retro.due ? `\nretro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}` : ''}`
-  return { data: { line: t.line, crossed: t.crossed, apart: t.apart, trial: t.trial, retro: t.retro }, text }
+  const text = [
+    t.line,
+    ...t.baselines.map((b) => b.text),
+    ...(t.trial?.briefed ? [offEffortText(t.trial)] : []),
+    ...(t.retro.due ? [`retro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}`] : []),
+  ].join('\n')
+  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, apart: t.apart, trial: t.trial, retro: t.retro }, text }
 }
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a

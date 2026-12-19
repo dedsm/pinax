@@ -412,7 +412,7 @@ export const launch = (root, cfg, args) => {
   return done
 }
 
-// The failures in the JUnit reports a run of the checks left in a folder (the runner's .run/junit/<id>.xml), written
+// The failures in the JUnit reports a run of the checks left in a folder (the config's checkReports.dir), written
 // since `since` (milliseconds): each failed check, named by its report's file as the runner names it, never by the
 // tool's own suite (ruff's names each file, pytest's is `pytest`), with the first lines of what it found, read with a
 // real XML parser. A failure the tool reported says where (its testcase's file or class) and what (its name: a test,
@@ -764,6 +764,55 @@ export const offText = (briefed, split) => {
   const off = offOf(split, briefed)
   return off.model || off.effort ? `the builder ran off its brief (${briefed.model} at ${briefed.effort}): ${splitText(split)}` : null
 }
+// The findings of an epic's review records by reviewer kind, each kind's count and severities, the kinds in order: what
+// a report records, and what the tally reads from the records for a report written before it did (P33).
+export const findingsByKind = (records) => {
+  const out = {}
+  for (const r of records || []) {
+    for (const v of r.reviews || []) {
+      const k = (out[v.kind] = out[v.kind] || { findings: 0, severities: {} })
+      for (const f of v.findings || []) {
+        k.findings += 1
+        k.severities[f.severity] = (k.severities[f.severity] || 0) + 1
+      }
+    }
+  }
+  return Object.fromEntries(
+    Object.keys(out)
+      .sort()
+      .map((k) => [k, { findings: out[k].findings, severities: Object.fromEntries(Object.keys(out[k].severities).sort().map((s) => [s, out[k].severities[s]])) }]),
+  )
+}
+// What the JUnit reports a run wrote in a folder since `since` (milliseconds) name: each test case's file, as node's
+// reporter gives it (absolute), and each suite and class, as nextest names a test binary (<package>::<binary>). The
+// evidence the gate reads of what the full check ran, from the check's own run (P35, AGENTS.md rule 4).
+export const junitNames = (dir, since = 0) => {
+  const out = { files: new Set(), suites: new Set() }
+  let names = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml'))
+  } catch {
+    return out
+  }
+  for (const name of names.sort()) {
+    const file = path.join(dir, name)
+    if (fs.statSync(file).mtimeMs + 1000 < since) continue
+    const parser = sax.parser(true)
+    parser.onopentag = ({ name: tag, attributes }) => {
+      if (tag === 'testsuite' && attributes.name) out.suites.add(attributes.name)
+      if (tag !== 'testcase') return
+      if (attributes.file) out.files.add(path.resolve(attributes.file))
+      if (attributes.classname) out.suites.add(attributes.classname)
+    }
+    try {
+      parser.write(fs.readFileSync(file, 'utf8')).close()
+    } catch {
+      // A report that cannot be read names nothing: the done command it would have covered runs as before.
+    }
+  }
+  return out
+}
+
 // A transcript line's request, the one reading of it the report, the tally and `next` share: null unless the line is
 // a request of a real model (a request Claude Code made up itself, model <synthetic>, is none); its key, one request
 // per key though a transcript writes one line per content block; its time, its model, the effort Claude Code records

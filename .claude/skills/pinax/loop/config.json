@@ -10,6 +10,7 @@
     "check": ["check"],
     "test": ["test"]
   },
+  "checkReports": { "args": ["--junit", "{dir}"], "dir": "tmp/check/junit" },
   "precheck": {},
   "doneCommand": "^scripts/dev (?:test|check)(?: [A-Za-z0-9_./:=-]+)*$",
   "home": ".claude/skills/pinax/loop",
@@ -17,7 +18,7 @@
   "docsSkip": ["docs/design/stories/**"],
   "specPaths": ["docs/**", "AGENTS.md"],
   "testPaths": "^tests/|^crates/[^/]+/tests/|^\\.claude/skills/pinax/test/",
-  "testsChanged": { "fixture": "(^|/)fixtures/", "harness": "^tests/src/" },
+  "testsChanged": { "fixture": "(^|/)fixtures/", "harness": "^tests/src/|^\\.claude/skills/pinax/test/harness\\.mjs$" },
   "story": {
     "contexts": "contexts",
     "criteria": "^\\(([^)]*)\\)",
@@ -133,9 +134,9 @@
       "review": [".claude/skills/pinax/loop/review.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/agents/pinax-reader.md", ".claude/skills/pinax/skills/review/SKILL.md", ".claude/skills/pinax/skills/feat/SKILL.md"],
       "ready and push": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
       "ci": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
-      "the done check": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
+      "the done check": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
       "the risk floor": [".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
-      "the judge": [".claude/skills/pinax/loop/tally.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/loop/config.json"]
+      "the judge": [".claude/skills/pinax/loop/tally.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/loop/span.mjs", ".claude/skills/pinax/loop/config.json"]
     }
   },
   "cache": { "builds": 5, "wait": 300, "from": "the first retro's P4: after 5 builds, the builder's cache goes to the 5-minute rate if fewer than 2 waited over 300 s" },
