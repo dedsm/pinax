@@ -58,7 +58,7 @@ The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured
 `docs/platform/development/index.md`), taken whole and adapted: Pinax has no pull requests, so `push` sends a HEAD with
 its ready record to `origin/main` and `ci` follows GitHub's runs for it, returning within its bound with a run still
 going reported as still running; red reads nextest's JUnit report
-(`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; a story declares the contexts it works in (`epic.contexts`, D-010) where Proofhouse's names its Touches; the criteria naming a story are those whose text
+(`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; a story declares the contexts it works in (`epic.contexts`, D-010); the criteria naming a story are those whose text
 opens with its id. It replaced a Workflow-tool loop of 13 to 41 agents a story (relays, a triage, a test author, an
 implementer, review lenses and an arbiter), whose harness and relays cost more than the builds.
 
@@ -191,7 +191,7 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `costs`: the unit costs of CI and check time the general reviewer is given (a loop step, a test world, a black-box
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
-- `retro`: its rhythm (`every`); of the loop's files (`loopPaths`), those generated from elsewhere (the config's top-level `generated`, which also names every
+- `retro`: its rhythm (`every`); the loop's files that are generated from elsewhere (the config's top-level `generated`, which also names every
   `clippy.toml` for the facts file: the declaration's table, which archcheck regenerates for a product story, so such
   a story is no loop change);
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
