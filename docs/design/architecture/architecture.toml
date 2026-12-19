@@ -86,7 +86,7 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-pages/src/frontmatter.rs", "crates/pinax-pages/src/schema.rs",
                              "crates/pinax-pages/src/new.rs", "crates/pinax-pages/src/slug.rs",
-                             "crates/pinax-pages/src/shapes.rs"] },
+                             "crates/pinax-pages/src/shapes.rs", "crates/pinax-pages/src/fields.rs"] },
   { part = "output", paths = ["crates/pinax-pages/src/query.rs", "crates/pinax-pages/src/validate.rs",
                               "crates/pinax-pages/src/new.rs", "crates/pinax-pages/src/slug.rs",
                               "crates/pinax-pages/src/shapes.rs",
@@ -608,6 +608,7 @@ owns = [
 ]
 published = [
   { part = "commands", paths = ["crates/pinax-cli/src/args.rs", "crates/pinax-cli/src/cmd/**"] },
+  { part = "files", paths = ["crates/pinax-cli/src/args.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-cli/src/main.rs"] },
   { part = "test-seam", paths = ["crates/pinax-cli/src/root.rs"] },
   { part = "environment", paths = ["crates/pinax-cli/src/root.rs"] },

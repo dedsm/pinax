@@ -41,15 +41,17 @@ the store. Any other key is an error; a bad value is a warning in `pinax check` 
 
 ## Page fields that override a setting
 
-| Field | On | Overrides |
-|---|---|---|
-| `quiet_days` | project, initiative, area | `quiet.<attention>`; inherited by descendants **without** an `attention` only, so an area's long threshold cannot loosen focus work. 0 = never quiet |
-| `lead_days` | a page with `due` or dated milestones, or an ancestor | `due.lead_days` |
-| `owed_alert_days` | person | `tasks.owed_alert_days` |
-| `dstask_tag` | person, series | the page's stem as its tag |
-| `grace_days` | series | `meetings.grace_days` |
-| `review_cycle`, `review_anchor` | person | `reviews.cycle`, `reviews.anchor` |
-| `horizon` | goal | (quarter, half or year; not a threshold) |
+Which pages each field goes on, and its values: the fields table in `schema.md`.
+
+| Field | Overrides |
+|---|---|
+| `quiet_days` | `quiet.<attention>`; inherited by descendants **without** an `attention` only, so an area's long threshold cannot loosen focus work. 0 = never quiet |
+| `lead_days` | `due.lead_days`; on a page with `due` or dated milestones, or an ancestor |
+| `owed_alert_days` | `tasks.owed_alert_days` |
+| `dstask_tag` | the page's stem as its tag |
+| `grace_days` | `meetings.grace_days` |
+| `review_cycle`, `review_anchor` | `reviews.cycle`, `reviews.anchor` |
+| `horizon` | (quarter, half or year; not a threshold) |
 
 Set them with `pinax set <page> <field> <value>`; `pinax unset` removes one.
 

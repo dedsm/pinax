@@ -124,7 +124,8 @@
             "crates/pinax-pages/src/schema.rs",
             "crates/pinax-pages/src/new.rs",
             "crates/pinax-pages/src/slug.rs",
-            "crates/pinax-pages/src/shapes.rs"
+            "crates/pinax-pages/src/shapes.rs",
+            "crates/pinax-pages/src/fields.rs"
           ]
         },
         {
@@ -792,6 +793,13 @@
           "paths": [
             "crates/pinax-cli/src/args.rs",
             "crates/pinax-cli/src/cmd/**"
+          ]
+        },
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-cli/src/args.rs"
           ]
         },
         {

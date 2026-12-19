@@ -226,8 +226,8 @@ mod tests {
     use std::cell::RefCell;
 
     use pinax_encryption::state::{Cause, Locked};
-    use pinax_kernel::store::StoreFiles;
     use pinax_kernel::store::MemoryStore;
+    use pinax_kernel::store::StoreFiles;
 
     use super::*;
 
