@@ -2239,7 +2239,7 @@
       "kind": "config",
       "title": "The builder runs medium-risk stories at medium effort: models.builder.effort.medium goes from high to medium",
       "why": "The builder's own output stays in its context for the whole build, so effort raises every later request's cache read as well as output. Since P36, start passes the brief's effort to the session, so a change to the map now reaches the builds. Medium-risk calls hold: misses lists no medium declaration re-rated in two builds. Nine of the last 15 M builds are medium risk, and the judge's M-medium window has 10 earlier builds at high to compare against, the comparison open P17 says the XS/S trial cannot reach. The quality thresholds (one critical or high finding, red CI run or defect is a regression) guard the change.",
-      "arithmetic": "ST71, the one build run wholly on Opus at medium (S medium, 319 lines): $6.41, 61 requests, 577 output tokens per request. High-effort builds of 408 to 475 lines (E62 $9.75, E63 $11.62, ST72 $12.09, ST73 $7.92) have a median of $10.70, so -40%, with 763 to 1,102 output tokens per request (ST72, ST73, ST69, ST74, ST76). E11 (1,250 lines, 55 of 78 requests at medium): $12.42 against a median of about $19.90 for high builds of 1,037 to 1,526 lines, so -38%. General-reviewer findings at medium: ST71 5 low, E11 2 low, none medium or higher. M-medium builds at high: ST13, ST14, ST72 and ST74 one medium each, ST20 two. The M-medium median at high is $16.28 (ST73 7.92 ... ST67 27.51). Taking -25% rather than the measured -38 to -40% because the sample is thin: -$4.07 per M-medium build, about -$3 on the M median since 60% of M builds are medium risk. S medium (ST68 $9.58 at high) about -$1.",
+      "arithmetic": "ST71, the one build run wholly on Opus at medium (S medium, 319 lines): $6.41, 61 requests, 577 output tokens per request. High-effort builds of 408 to 475 lines (E62 $9.75, E63 $11.62, ST72 $12.09, ST73 $7.92) have a median of $10.70, so -40%, with 763 to 1,102 output tokens per request (ST72, ST73, ST69, ST74, ST76). E11 (1,250 lines, 55 of 78 requests at medium): $12.42 against a median of about $19.90 for high builds of 1,037 to 1,526 lines, so -38%. General-reviewer findings at medium: ST71 5 low, E11 2 low, none medium or higher. M-medium builds at high: ST13, ST14, ST72 and ST74 one medium each, ST20 two. The M-medium median at high is $16.28 (ST73 7.92 ... ST67 27.51). Taking -25% rather than the measured -38 to -40% because the sample is thin: -$4.07 per M-medium build, about -$2.4 on the M median (0.6 x $4.07) since 60% of M builds are medium risk. S medium (ST68 $9.58 at high) about -$1.",
       "files": [
         ".claude/skills/pinax/loop/config.json",
         ".claude/skills/pinax/README.md"
@@ -2264,7 +2264,7 @@
         {
           "size": "M",
           "measure": "dollars",
-          "change": -3
+          "change": -2.4
         },
         {
           "size": "M",
@@ -2288,7 +2288,7 @@
       "retro": "2026-12-19T17:09:28.307Z",
       "kind": "agent",
       "title": "Review findings are fixed by one fresh fixer agent per build, which the builder briefs and resumes, instead of by the builder at 236k to 307k tokens of context",
-      "why": "In the M builds the phase from the first review call to ready runs at the builder's largest context. Every edit, gate and record call there re-reads about 244k tokens, and that is half of the builder's dollars. Read-only requests in the phase are only $14.57 of $111.11, so sending fewer reads would not help; a smaller context would. The builder stays the driver: it runs review brief and record, the gate and ready. It hands the findings to one fixer (Opus, high), whose brief from review.mjs holds the findings, the diff and the ranges each finding cites, and it resumes the same fixer with SendMessage on later rounds. This goes against the README's 'fixes its own review findings while it still has the context'. Open P42 attacks the same context with a compaction threshold; this proposal draws a cut at a known step instead. The name 'fixer' must not be confused with the fix reviewer.",
+      "why": "In the M builds the phase from the first review call to ready runs at the builder's largest context. Every edit, gate and record call there re-reads about 244k tokens, and that is half of the builder's dollars. Read-only requests in the phase are only $14.57 of $111.11, so sending fewer reads would not help; a smaller context would. The builder stays the driver: it runs review brief and record, the gate and ready. It hands the findings to one fixer (Opus, high), whose brief from review.mjs holds the findings, the diff and the ranges each finding cites, and it resumes the same fixer with SendMessage on later rounds. This goes against the README's 'fixes its own review findings while it still has the context'. Open P42 attacks the same context with a compaction threshold; this proposal draws a cut at a known step instead. The name 'fixer' must not be confused with the fix reviewer. span.mjs sets each agent's role from its description, so the fixer needs a role there to be counted.",
       "arithmetic": "Builder by kind over 20 builds: cache_read $208.39, cache_write $49.10, output $43.62. Review-to-ready phase over 14 builds: $111.11 of $224.12, 710 requests, average context about 244k. In the 11 M builds, phase cache reads were $76.92, writes $10.59 and output $11.52. ST16: $23.34 of $31.28, 148 requests at 236k. ST17: $18.12 of $23.92 at 273k. ST21: $15.90 of $24.19 at 282k. At an assumed fixer average of 100k (agent prompt about 9k, as reviewers open; brief about 25k within the 96 KB bound; re-reads about 35k; its own output), M cache reads fall by 3.65, 2.10, 10.00, 8.47, 3.71, 2.59, 7.75, 1.37, 0.47, 2.74 and 4.56 dollars: a median of $3.65 a build, $47.41 over 11. Costs it adds per build: the first cache write of about 110k at the subagent's 5-minute rate ($6.25/M) = $0.69; re-reads to regain the code, about 15 requests x 100k x $0.5/M = $0.75; about one cache expiry between rounds, since reviewers take minutes (rewrite of about 80k = $0.50); the builder's spawn and resume requests, 2 per round at about 250k = $0.25. New tokens are written at $6.25/M instead of the builder's 1-hour $10/M, about -$0.36 a build. Net median about -$2 per M build. S builds net about zero (ST51, ST68 and ST70 run the phase at 136k to 211k: $1.34 gross saving against about $1.4 of overhead). Minutes about +1 for the re-reads.",
       "files": [
         ".claude/agents/pinax-fixer.md",
@@ -2296,6 +2296,7 @@
         ".claude/skills/pinax/loop/review.mjs",
         ".claude/skills/pinax/loop/report.mjs",
         ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/span.mjs",
         ".claude/skills/pinax/loop/config.json",
         ".claude/skills/pinax/README.md",
         ".claude/skills/pinax/test/review-fixes.test.mjs"
@@ -2357,6 +2358,13 @@
           "path": ".claude/skills/pinax/test/review-fixes.test.mjs",
           "loop": true,
           "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/span.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
         }
       ],
       "expectations": [
