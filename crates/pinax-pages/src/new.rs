@@ -464,11 +464,7 @@ fn strip(s: &str) -> &str {
 /// StemClash when a markdown file of the store (what git sees, or a walk finds; hidden directories and `tmp/` out)
 /// already has the stem `wanted`: the stems are store-unique, as `mv` keeps them, so a bare link names one page.
 fn stem_unique(listed: &[RelPath], wanted: &str) -> Result<(), Refusal> {
-    let mut clash: Vec<&str> = listed
-        .iter()
-        .filter(|p| p.as_str().ends_with(".md") && !discover::is_out(p) && stem(p.as_str()) == wanted)
-        .map(RelPath::as_str)
-        .collect();
+    let mut clash: Vec<&str> = discover::markdown(listed).map(RelPath::as_str).filter(|p| stem(p) == wanted).collect();
     clash.sort_unstable();
     clash.dedup();
     if clash.is_empty() {

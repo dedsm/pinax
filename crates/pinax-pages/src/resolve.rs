@@ -71,8 +71,7 @@ pub fn ref_target(value: &str) -> &str {
 /// directory or `tmp/` is none of them (brain's `_dup_stems` over `_store_md_files`). A link to a page with one of these
 /// stems names it by its path.
 pub fn shared_stems(files: &[RelPath]) -> BTreeSet<&str> {
-    let markdown: BTreeSet<&RelPath> =
-        files.iter().filter(|f| f.as_str().ends_with(".md") && !discover::is_out(f)).collect();
+    let markdown: BTreeSet<&RelPath> = discover::markdown(files).collect();
     let mut seen = BTreeSet::new();
     let mut shared = BTreeSet::new();
     for file in markdown {

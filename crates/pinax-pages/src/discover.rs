@@ -23,6 +23,12 @@ pub fn is_out(path: &RelPath) -> bool {
     dirs.first() == Some(&"tmp") || dirs.iter().any(|d| d.starts_with('.'))
 }
 
+/// The store's markdown files among `files`: each `.md` file that is not out, the files whose stems a bare `[[link]]`
+/// names (brain's `_store_md_files`).
+pub fn markdown(files: &[RelPath]) -> impl Iterator<Item = &RelPath> {
+    files.iter().filter(|p| p.as_str().ends_with(".md") && !is_out(p))
+}
+
 /// The bucket `path` is under, when it is under one.
 pub fn bucket_of(path: &RelPath) -> Option<Bucket> {
     dirs(path).first().and_then(|d| Bucket::of_dir(d))
