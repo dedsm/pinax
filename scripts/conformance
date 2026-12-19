@@ -9,10 +9,12 @@
 #     running, their children with them, before the runner exits with that failure's status.
 #     --without <check> leaves scripts/check.d/<check> out, and says so in its turn (CI runs the loop's tests in jobs of
 #     their own); a name that is no check is a usage error (exit 2).
+#     CHECK_TIMES, when set, names a file each check that ran is appended to as it ends, one line of tab-separated
+#     fields: its path, its start and its end in seconds since the epoch (the gate's record of the check's phases).
 set -euo pipefail
 
 usage() {
-    sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 # wait -n -p, which says which process ended, came with bash 5.1 (macOS ships 3.2: CI installs a newer one).
@@ -45,12 +47,16 @@ left_out() {
     return 1
 }
 beside() { grep -qx '# check\.d: beside the build' "$1"; }
+# The time now in seconds, its decimal point a point whatever the locale.
+clock() { echo "${EPOCHREALTIME/,/.}"; }
+# timed <name> <start> <end>: one line of CHECK_TIMES, when it is set.
+timed() { [[ -z ${CHECK_TIMES:-} ]] || printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$CHECK_TIMES"; }
 
 # What runs in a group of its own, by its leader's pid: the phase, and each check started beside the build (its
 # output in a file of its own until its turn). Whatever ends the runner (a failure, a signal, the end) ends every
 # group still there, a leader's children left behind too, and waits until it is gone: no process outlives the check.
 logs=$(mktemp -d)
-declare -A pid_of=() log_of=() status_of=() name_of=()
+declare -A pid_of=() log_of=() status_of=() name_of=() start_of=() end_of=()
 running=()
 groups=()
 end_all() {
@@ -75,6 +81,7 @@ trap 'exit 143' TERM
 start() {
     local name=$1
     shift
+    start_of[$name]=$(clock)
     set -m
     if [[ $name == phase ]]; then
         "$@" </dev/null &
@@ -102,6 +109,7 @@ until_done() {
         wait -n -p who "${running[@]}" || status=$?
         [[ -n $who ]] || { echo "scripts/conformance: lost track of ${running[*]}" >&2; exit 3; }
         status_of[${name_of[$who]}]=$status
+        end_of[${name_of[$who]}]=$(clock)
         still=()
         for p in "${running[@]}"; do [[ $p == "$who" ]] || still+=("$p"); done
         running=("${still[@]}")
@@ -127,10 +135,13 @@ for c in scripts/check.d/*; do
     elif [[ -n ${pid_of[$c]-} ]]; then
         until_done "$c"
         show "$c"
+        timed "$c" "${start_of[$c]}" "${end_of[$c]}"
     else
         echo "== $c"
         status=0
+        began=$(clock)
         "$c" || status=$?
         ((status == 0)) || exit "$status"
+        timed "$c" "$began" "$(clock)"
     fi
 done

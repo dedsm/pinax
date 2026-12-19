@@ -52,6 +52,23 @@ import {
 import { reportRecord, storyIds } from './mapping.mjs'
 
 const ms = (s) => (s ? Date.parse(s) : NaN)
+
+// What CI spent, from the ci step's record: its head, whether the cache was cold (and what changed its key), each run's
+// wall and each job's; nothing when the record is from before CI's time was recorded.
+const ciTimeOf = (record) => {
+  if (!record || !Array.isArray(record.runs) || !record.runs.some((r) => 'wall_seconds' in r)) return {}
+  return {
+    head: record.head,
+    cold: record.cache?.cold ?? null,
+    cache_changed: record.cache?.changed || [],
+    runs: record.runs.map((r) => ({
+      name: r.name,
+      conclusion: r.conclusion || null,
+      wall_seconds: r.wall_seconds ?? null,
+      jobs: (r.jobs || []).map((j) => ({ name: j.name, started: j.started ?? null, ended: j.ended ?? null, wall_seconds: j.wall_seconds ?? null })),
+    })),
+  }
+}
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 // What was predicted beside what happened (EP16's AC22, Proofhouse's M0.01zt), and the calls declared beside their
@@ -238,8 +255,10 @@ export const report = async (args) => {
     forecast: said.story && said.risk ? forecastOf(root, cfg, said, mine, lastGate?.size, round(dollars, 2), rerating) : null,
     ran_on: ranOnOf(events),
     gates: { runs: gates.length, failed: gates.filter((e) => e.exit === 1).length },
-    // The pushed heads whose CI went red, each once however often ci looked: a quality signal the tally weighs.
-    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size },
+    // The pushed heads whose CI went red, each once however often ci looked: a quality signal the tally weighs. And
+    // what CI spent on the head it last followed, as the ci step recorded it (AC72): each run's wall and each job's,
+    // and whether the compile cache was cold. A report written before records none, and the tally reads it so.
+    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
     // What each full check of the run spent, as its gate measured it: its CPU seconds and wall time, with the load.
     suite: gates.filter((e) => e.suite).map((e) => ({ commit: e.commit, ...e.suite })),
     review: {

@@ -113,6 +113,14 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   checkout can pin direnv's PATH in its ignored `.claude/settings.local.json`) or none; `scripts/dev` enters the dev
   shell and the sandbox either way.
 
+CI and check time are measures every change answers to, as its dollars and minutes are. The gate records the full
+check's wall per phase (from `phases.tsv`, which the check writes beside its JUnit reports) and names a phase grown
+past the loop config's `checkTime` threshold against the base's last gated build; the `ci` step records each run's
+and each job's wall and whether the compile cache was cold (`tmp/loop/<story>/ci.json`, kept in the report); health
+flags a run past its CI baseline by the threshold, a job past the ceiling, and a loop share longer than every other
+job (`health.ci`), a cold-cache run named and never flagged; and the general reviewer asks whether a change adds time,
+added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
+
 `test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
 network, no agents, no display. Crates are fetched before the sandbox starts. A test that needs the network is wrong.
 

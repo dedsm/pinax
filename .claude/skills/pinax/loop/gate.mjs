@@ -2,7 +2,7 @@
 // changes nothing, the fast checks the config names pass (precheck.gate: the commit messages, the lint, the types; when
 // one fails, what it found is named and nothing slower runs), the full check passes, each failed check named with what
 // it found, read from its own report, and what it spent recorded (its CPU seconds and wall time, with the machine's
-// load), each command of the done check exits 0 (the full check run once, and a test command whose every file the
+// load, and each phase's wall, set against the same phase in the base's last gated build), each command of the done check exits 0 (the full check run once, and a test command whose every file the
 // check's own JUnit reports name counted from it, P35), the size is measured, the story is marked done in its epic, and every test path changed since the red commit is listed, fixtures and the harness named as such. A
 // record per commit, which `ready` reads with the review records: `push` sends only a HEAD whose ready record names
 // its gate record and a settled review, and `ci` watches what CI makes of it.
@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { declarationTable, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
 import {
+  allRecords,
   base,
   commits,
   config,
@@ -25,6 +26,7 @@ import {
   launch,
   loopInfo,
   machine,
+  matches,
   measure,
   junitFailures,
   junitNames,
@@ -39,12 +41,13 @@ import {
   refuse,
   run,
   saidOf,
+  sharedDir,
   specChange,
   spentSince,
   top,
   writeJson,
 } from './lib.mjs'
-import { SPECS, storyIds } from './mapping.mjs'
+import { SPECS, reportRecord, storyId, storyIds, trailerGrep } from './mapping.mjs'
 
 export const gate = async () => {
   const root = top()
@@ -79,7 +82,7 @@ export const gate = async () => {
   const reports = path.join(root, cfg.checkReports.dir)
   const checkArgs = [...cfg.commands.check, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))]
   const check = skip ? { status: null, stdout: '', stderr: '' } : launch(root, cfg, checkArgs)
-  const suite = skip ? null : spentSince(start)
+  const suite = skip ? null : { ...spentSince(start), ...phasesAgainst(root, cfg, story, reports, since) }
   if (!skip && check.status !== 0) {
     const failed = junitFailures(reports, since)
     why.push(...(failed.length ? saidOf(failed) : [`the full check failed (exit ${check.status})`]))
@@ -166,9 +169,75 @@ export const gate = async () => {
     `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     ...(suite ? [`  the full check: ${suite.wall_seconds} s wall, ${suite.cpu_seconds} CPU s on ${suite.cpus} CPUs, load ${suite.load.start} at its start and ${suite.load.end} at its end`] : []),
+    ...(suite?.phases ? [`  its phases: ${suite.phases.map((p) => `${p.name} ${p.seconds} s`).join(', ')}`] : []),
+    ...(suite?.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s: ${suite.grew.map((g) => `${g.name} ${g.seconds} s (was ${g.before} s)`).join(', ')}`] : []),
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
   return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, ok, full_check: !skip, suite } }
+}
+
+// What a phase must grow by to be named: past `threshold` times its time in the base's last gated build, and by `least`
+// seconds at least, so a phase of a second that takes two is no signal (the config's checkTime).
+const timeCfg = (cfg) => ({ threshold: 1.25, least: 5, ...(cfg.checkTime || {}) })
+const round1 = (n) => Math.round(n * 10) / 10
+
+// The full check's phases as it wrote their times beside its reports in this run (phases.tsv: a phase or a conformance
+// check, its start and its end in seconds, one a line; scripts/dev and scripts/conformance), each with its wall, in the
+// order written; null when it wrote none.
+const phasesOf = (dir, since) => {
+  const file = path.join(dir, 'phases.tsv')
+  let text = ''
+  try {
+    if (fs.statSync(file).mtimeMs < since) return null
+    text = fs.readFileSync(file, 'utf8')
+  } catch {
+    return null
+  }
+  const rows = text
+    .split('\n')
+    .map((l) => l.split('\t'))
+    .filter((r) => r.length === 3 && r[0])
+    .map(([name, a, b]) => ({ name, seconds: round1(Number(b) - Number(a)) }))
+    .filter((r) => Number.isFinite(r.seconds))
+  return rows.length ? rows : null
+}
+
+// The base's last gated build: the latest landed story but this one whose report keeps its full check's phases, from
+// the reports the clone keeps (P10) and this worktree's records. Null when none does.
+export const lastGated = (root, cfg, story) => {
+  const files = []
+  const kept = path.join(sharedDir(root), 'reports')
+  const own = allRecords(root, cfg)
+  try {
+    files.push(...fs.readdirSync(kept).filter((n) => n.endsWith('.json')).map((n) => path.join(kept, n)))
+  } catch {}
+  try {
+    files.push(...fs.readdirSync(own).map((n) => path.join(own, n, 'report.json')))
+  } catch {}
+  const phasesIn = (r) => [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => Array.isArray(x?.phases))?.phases || null
+  return (
+    files
+      .map((f) => reportRecord(readJson(f)))
+      .filter((r) => r && r.status === 'landed' && r.story && storyId(r.story) !== storyId(story) && phasesIn(r) && Number.isFinite(Date.parse(r.at)))
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+      .map((r) => ({ story: r.story, at: r.at, phases: phasesIn(r) }))
+      .pop() || null
+  )
+}
+
+// The phases of this run set against the same phases in the base's last gated build (AC74): the phases, the build they
+// are set against with its phases, and those grown past the config's threshold.
+const phasesAgainst = (root, cfg, story, reports, since) => {
+  const phases = phasesOf(reports, since)
+  if (!phases) return { phases: null }
+  const last = lastGated(root, cfg, story)
+  if (!last) return { phases, against: null, before: null, grew: [] }
+  const { threshold, least } = timeCfg(cfg)
+  const grew = phases.flatMap((p) => {
+    const was = last.phases.find((x) => x.name === p.name)
+    return was && p.seconds > was.seconds * threshold && p.seconds - was.seconds >= least ? [{ name: p.name, seconds: p.seconds, before: was.seconds }] : []
+  })
+  return { phases, against: last.story, before: last.phases, grew }
 }
 
 // The test files a `scripts/dev test` command's paths hold, as scripts/dev reads them: a loop test file, every loop
@@ -299,7 +368,9 @@ export const push = async () => {
 // (GitHub's "not acquired by Runner": capacity, never the change), so its run is rerun once (`gh run rerun --failed`)
 // and the verdict stays open, never "CI failed". A red run stops the next story until a commit of its own fixes it.
 // The head followed is HEAD as `push` sent it, or the change's commit in the base once it landed, pushed by the loop
-// or by hand (lib.mjs landing).
+// or by hand (lib.mjs landing). What CI spent is recorded too (AC72): each run's wall, from its start to its last job's
+// end, each job's start, end and wall, and whether the compile cache was cold: a file its key reads (the config's
+// ci.cacheKey: the lockfile, the manifests, the toolchain) changed since the base the change left.
 export const ci = async () => {
   const root = top()
   const cfg = config()
@@ -337,7 +408,7 @@ export const ci = async () => {
     return done
   }
   const list = () => {
-    const done = gh(['run', 'list', '--commit', tip, '--json', 'databaseId,name,status,conclusion,url,attempt', '--limit', '50'], call * 1000)
+    const done = gh(['run', 'list', '--commit', tip, '--json', 'databaseId,name,status,conclusion,url,attempt,createdAt,startedAt,updatedAt', '--limit', '50'], call * 1000)
     if (done.status !== 0) fault(`gh run list failed: ${done.stderr.trim()}`)
     return JSON.parse(done.stdout || '[]')
   }
@@ -366,7 +437,12 @@ export const ci = async () => {
   while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = list()
   for (const r of runs) {
     const jobs = jobsOf(r.databaseId)
-    r.jobs = (jobs || []).map((j) => ({ name: j.name, status: j.status, conclusion: j.conclusion || null, state: jobState(j) }))
+    r.jobs = (jobs || []).map((j) => {
+      const [started, ended] = [stamp(j.startedAt), j.status === 'completed' ? stamp(j.completedAt) : null]
+      return { name: j.name, status: j.status, conclusion: j.conclusion || null, state: jobState(j), started, ended, wall_seconds: secondsBetween(started, ended) }
+    })
+    const ends = r.jobs.map((j) => j.ended).filter(Boolean).sort()
+    r.wall_seconds = r.status === 'completed' ? secondsBetween(stamp(r.startedAt) || stamp(r.createdAt), ends.pop() || stamp(r.updatedAt)) : null
     // A run that ended badly only because a job never got a runner: no verdict on the change.
     const bad = (jobs || []).filter((j) => j.status === 'completed' && !['success', 'skipped', 'neutral'].includes(j.conclusion))
     r.starved = r.status === 'completed' && r.conclusion !== 'success' && bad.length > 0 && bad.every(noRunner)
@@ -403,14 +479,41 @@ export const ci = async () => {
           ? `${noRunners.join(', ')} had no runner; its run was rerun once, its new attempt not shown yet: run ci again`
           : `${noRunners.join(', ')} had no runner, so its run was rerun once: run ci again`
       : `still running after ${Math.round((Date.now() - started) / 1000)} s: run ci again`
-  const record = { head: tip, ok, running: running.length > 0 || starved.length > 0, open, starved: noRunners, reran, why, runs, at: now() }
+  const cache = coldOf(root, cfg, story, tip, pushed?.head === tip ? pushed.base : null)
+  const record = { head: tip, ok, running: running.length > 0 || starved.length > 0, open, starved: noRunners, reran, why, cache, runs, at: now() }
   writeJson(path.join(dir, 'ci.json'), record)
   const verdict = ok === true ? 'passed' : ok === false ? 'failed' : open
   const text = [
     `CI at ${tip.slice(0, 12)}: ${verdict}`,
-    ...runs.flatMap((r) => [`  ${r.name}: ${r.conclusion || r.status} ${r.url}`, ...r.jobs.map((j) => `    ${j.name}: ${j.state}`)]),
+    ...runs.flatMap((r) => [
+      `  ${r.name}: ${r.conclusion || r.status} ${r.url}${r.wall_seconds !== null ? `, ${r.wall_seconds} s` : ''}${cache.cold === null ? '' : cache.cold ? `, cache cold (${cache.changed.join(', ')} changed)` : ', cache warm'}`,
+      ...r.jobs.map((j) => `    ${j.name}: ${j.state}${j.wall_seconds !== null ? `, ${j.wall_seconds} s` : ''}`),
+    ]),
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
+}
+
+// A time GitHub gives, or null: an unset one (a job not ended reads 0001-01-01) is none.
+const stamp = (s) => {
+  const t = Date.parse(s || '')
+  return Number.isFinite(t) && t > Date.parse('2000-01-01T00:00:00Z') ? new Date(t).toISOString() : null
+}
+const secondsBetween = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 100) / 10) : null)
+
+// Whether the compile cache was cold for `tip`: the files the cache's key reads (the config's ci.cacheKey) changed since
+// the base the change left: the push's, else the parent of the story's first commit `tip` holds. Null when neither is
+// known.
+const coldOf = (root, cfg, story, tip, from) => {
+  const left =
+    from ||
+    (() => {
+      const shas = (git(['log', '--format=%H', '-E', `--grep=${trailerGrep(story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+      return shas.length ? git(['rev-parse', '--verify', '-q', `${shas[shas.length - 1]}^`], { cwd: root, allow: true }) : null
+    })()
+  if (!left) return { cold: null, changed: [] }
+  const paths = (git(['diff', '--no-renames', '--name-only', '-z', left, tip], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
+  const changed = paths.filter((p) => matches(cfg.ci.cacheKey || [], p)).sort()
+  return { cold: changed.length > 0, changed }
 }
 
 // A job's state as the ci step shows it: queued (waiting for a runner), running, done with its conclusion, or not run

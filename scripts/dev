@@ -20,7 +20,9 @@
 #       the Rust phases and prints its output in its turn, and a failure anywhere ends every part still running.
 #       --junit writes the JUnit reports of the tests it runs into <dir> (inside the checkout), as test --junit
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
-#       loop's tests as loop.xml, whole or not at all); the loop's gate reads them.
+#       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
+#       each phase (formatting, clippy, build, tests, doctests) and each conformance check started and ended, the
+#       gate's record of what each phase spent.
 #       --without <check> leaves out scripts/check.d/<check> and says so, for a CI job whose others run it (the
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
@@ -47,7 +49,7 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
 fi
 
 usage() {
-    sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -160,35 +162,56 @@ inside_check() {
     local phases=("$here/scripts/dev" __inside phases)
     if [[ -n $junit ]]; then
         mkdir -p "$junit"
-        rm -f "$junit"/*.xml "$junit"/*.xml.part
+        rm -f "$junit"/*.xml "$junit"/*.xml.part "$junit"/phases.tsv
         phases+=(--junit "$junit")
-        # Each conformance check writes its own JUnit report into CHECK_JUNIT when it runs tests (scripts/check.d/loop).
-        export CHECK_JUNIT=$here/$junit
+        # Each conformance check writes its own JUnit report into CHECK_JUNIT when it runs tests (scripts/check.d/loop),
+        # and each phase and check its start and end into CHECK_TIMES.
+        export CHECK_JUNIT=$here/$junit CHECK_TIMES=$here/$junit/phases.tsv
     else
-        unset CHECK_JUNIT
+        unset CHECK_JUNIT CHECK_TIMES
     fi
     binaries
     "$here/scripts/conformance" "${without[@]}" -- "${phases[@]}"
 }
 
-# The check's Rust phases, which scripts/conformance runs beside the checks that need no build.
-inside_phases() {
-    local junit=
-    [[ ${1-} == --junit ]] && junit=$2
-    cargo fmt --all --check
-    cargo clippy --offline --workspace --all-targets -q -- -D warnings
-    cargo build --offline -q -p pinax-cli -p archcheck
+# timed <phase> <command>…: the command, its start and end appended to CHECK_TIMES when it is set (as
+# scripts/conformance writes each check's), its status kept.
+timed() {
+    local name=$1 began status=0
+    shift
+    began=${EPOCHREALTIME/,/.}
+    "$@" || status=$?
+    [[ -z ${CHECK_TIMES:-} ]] || printf '%s\t%s\t%s\n' "$name" "$began" "${EPOCHREALTIME/,/.}" >>"$CHECK_TIMES"
+    return "$status"
+}
+# A phase runs where set -e does not reach (timed's `||`): each step's failure is returned by hand.
+build_phase() {
+    cargo build --offline -q -p pinax-cli -p archcheck || return
     export_binaries
-    # Every test through nextest, whose junit profile writes the report (the doctests, which nextest does not run,
-    # after it); the report is kept even when a test failed, so the gate names the failure from it.
+}
+tests_phase() {
+    local junit=$1
+    # Every test through nextest, whose junit profile writes the report; the report is kept even when a test failed, so
+    # the gate names the failure from it.
     rm -f target/nextest/junit/junit.xml
     local ran=0
     cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit/cargo.xml"
     fi
-    ((ran)) && return "$ran"
-    cargo test --offline --workspace --doc
+    return "$ran"
+}
+
+# The check's Rust phases, which scripts/conformance runs beside the checks that need no build, each timed.
+inside_phases() {
+    local junit=
+    [[ ${1-} == --junit ]] && junit=$2
+    timed formatting cargo fmt --all --check
+    timed clippy cargo clippy --offline --workspace --all-targets -q -- -D warnings
+    timed build build_phase
+    timed tests tests_phase "$junit"
+    # The doctests, which nextest does not run, after it.
+    timed doctests cargo test --offline --workspace --doc
 }
 
 sandboxed() {

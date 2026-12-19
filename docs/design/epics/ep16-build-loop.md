@@ -1055,7 +1055,7 @@ scripts, their black box.
 - **Risk**: medium: `.claude/**` and `scripts/**` (the check's phase timings) are medium triggers; it adds measures
   and a kind of finding the general reviewer may raise, added time, which a build answers before `ready` as any
   other; no gate, check or floor changes, so nothing raises it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST68
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
