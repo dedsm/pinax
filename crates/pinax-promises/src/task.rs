@@ -1,21 +1,9 @@
 //! A dstask task as Pinax reads it, and what reading the tasks came to (brain.py 6604–6612: `DstaskRead`,
-//! `DSTASK_OPEN`; 6650–6656 `_task_date`).
+//! `DSTASK_OPEN`).
 
 use std::fmt;
 
 use pinax_kernel::date::Date;
-
-/// What dstask writes for a date it has not set (`0001-01-01T00:00:00Z`), brain's `_NO_DATE_PREFIX`.
-const NO_DATE_PREFIX: &str = "0001-";
-
-/// The calendar date of a dstask timestamp as written: its own offset, so the date the person saw. None for dstask's
-/// unset date and for what is no date.
-pub fn date_of(timestamp: &str) -> Option<Date> {
-    if timestamp.starts_with(NO_DATE_PREFIX) {
-        return None;
-    }
-    timestamp.get(..10)?.parse().ok()
-}
 
 /// A task's id as dstask printed it: a number, other text, or none.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,7 +59,7 @@ pub struct Task {
     pub summary: String,
     /// Its priority as dstask writes it (`P2`…); empty when it has none.
     pub priority: String,
-    /// The date it was created, as written (`date_of`).
+    /// The date it was created, as written: its own offset's, the date the person saw.
     pub created: Option<Date>,
     /// The date it is due, as written; none when dstask has it unset.
     pub due: Option<Date>,
@@ -133,14 +121,6 @@ impl TaskRead {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_timestamp_s_date_is_its_own_offset_s_and_the_unset_date_is_none() {
-        assert_eq!(date_of("2026-12-04T23:59:00-05:00"), "2026-12-04".parse().ok());
-        assert_eq!(date_of("0001-01-01T00:00:00Z"), None);
-        assert_eq!(date_of(""), None);
-        assert_eq!(date_of("2026-13-04T10:00:00Z"), None);
-    }
 
     #[test]
     fn an_id_reads_as_dstask_wrote_it() {

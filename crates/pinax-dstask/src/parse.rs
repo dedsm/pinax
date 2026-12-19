@@ -10,7 +10,7 @@ use std::time::Duration;
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::{Source, Tool};
 use pinax_promises::ports::{Answer, Tasks};
-use pinax_promises::task::{Task, TaskId, date_of};
+use pinax_promises::task::{Task, TaskId};
 use serde_json::Value;
 
 /// dstask, as the composition root found it.
@@ -51,6 +51,19 @@ impl Tasks for Dstask {
             other => Answer::Unavailable(other.detail().unwrap_or("dstask failed").to_owned()),
         }
     }
+}
+
+/// What dstask writes for a date it has not set (`0001-01-01T00:00:00Z`), brain's `_NO_DATE_PREFIX`.
+const NO_DATE_PREFIX: &str = "0001-";
+
+/// The calendar date of a dstask timestamp as written (brain.py 6650–6656 `_task_date`): its own offset's, so the
+/// date the person saw. None for dstask's unset date and for what is no date. Generic over the date type, which `Task`
+/// names, so the adapter reads no more of the kernel than Promises hands it.
+fn date_of<D: std::str::FromStr>(timestamp: &str) -> Option<D> {
+    if timestamp.starts_with(NO_DATE_PREFIX) {
+        return None;
+    }
+    timestamp.get(..10)?.parse().ok()
 }
 
 /// The tasks in `stdout`, dstask's JSON list; unavailable when it is not one.
@@ -120,6 +133,21 @@ mod tests {
             }
         );
         assert_eq!((tasks.len(), &tasks[1].id, tasks[1].project.as_str()), (2, &TaskId::Missing, ""));
+    }
+
+    #[test]
+    fn a_timestamp_s_date_is_its_own_offset_s_and_the_unset_date_is_none() {
+        let dates = |t: &str| {
+            let Answer::Tasks(read) = tasks(format!(r#"[{{"created":"{t}","due":"{t}"}}]"#).as_bytes()) else {
+                panic!("tasks")
+            };
+            (read[0].created, read[0].due)
+        };
+        let day = "2026-12-04".parse().ok();
+        assert_eq!(dates("2026-12-04T23:59:00-05:00"), (day, day));
+        assert_eq!(dates("0001-01-01T00:00:00Z"), (None, None));
+        assert_eq!(dates(""), (None, None));
+        assert_eq!(dates("2026-13-04T10:00:00Z"), (None, None));
     }
 
     #[test]
