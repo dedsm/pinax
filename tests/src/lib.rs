@@ -32,6 +32,7 @@
 
 mod contract;
 mod crypt;
+mod dstask;
 mod env;
 mod git;
 mod hooks;
@@ -41,6 +42,7 @@ mod store;
 
 pub use contract::golden;
 pub use crypt::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE};
+pub use dstask::task;
 pub use hooks::HOOKS;
 pub use pages::{PERSONAL, STAMP, bucket, fm};
 

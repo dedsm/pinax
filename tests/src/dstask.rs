@@ -1,0 +1,82 @@
+//! A stand-in for dstask (brain's `tests/fake_dstask.py`), for tests that must not depend on dstask: a shell script
+//! the sandbox installs (`Sandbox::with_dstask`) and names in PINAX_DSTASK. It appends each call's arguments, one line
+//! each, to a log (`Sandbox::dstask_calls`), and answers as its mode says (`Sandbox::dstask_mode`): `json` (the
+//! default) prints the tasks `Sandbox::tasks` wrote, `exit1` fails with `dstask: simulated failure` on stderr,
+//! `badjson` prints something that is not JSON, `timeout` sleeps far past any timeout pinax allows, and
+//! `context-empty` behaves as a dstask with a context active: `[]` unless its arguments carry `--`, which bypasses it.
+
+use std::fs;
+use std::path::PathBuf;
+
+use crate::{Sandbox, SetUp};
+
+/// The stub: its mode, its tasks and its log sit beside it, so one script serves every mode.
+const STUB: &str = r#"#!/bin/sh
+d=$(dirname "$0")
+echo "$*" >> "$d/argv"
+mode=$(cat "$d/mode" 2>/dev/null || echo json)
+case "$mode" in
+  exit1) echo "dstask: simulated failure" >&2; exit 1 ;;
+  badjson) echo "this is not JSON" ;;
+  timeout) exec sleep 30 ;;
+  context-empty)
+    case " $* " in
+      *" -- "*) cat "$d/tasks.json" ;;
+      *) echo "[]" ;;
+    esac ;;
+  *) cat "$d/tasks.json" ;;
+esac
+"#;
+
+/// One open dstask task as `dstask show-open --` prints it (brain's `task` in tests/workload.py): its uuid, its id,
+/// its tags and its project, pending, created on 2026-12-04, with no due date.
+pub fn task(uuid: &str, id: u32, tags: &[&str], project: &str) -> serde_json::Value {
+    serde_json::json!({
+        "uuid": uuid, "id": id, "status": "pending", "summary": "a task", "notes": "",
+        "tags": tags, "project": project, "priority": "P2",
+        "created": "2026-12-04T10:00:00+01:00", "resolved": "0001-01-01T00:00:00Z",
+        "due": "0001-01-01T00:00:00Z",
+    })
+}
+
+impl Sandbox {
+    /// The directory the stub sits in, with its mode, tasks and log.
+    fn dstask_dir(&self) -> PathBuf {
+        self.real().join("dstask-stub")
+    }
+
+    /// The same sandbox, with the stub installed (in `json` mode, holding no task) and named in PINAX_DSTASK.
+    #[track_caller]
+    pub fn with_dstask(self) -> Sandbox {
+        let dir = self.dstask_dir();
+        fs::create_dir_all(&dir).set_up("the dstask stub's directory");
+        let stub = dir.join("dstask");
+        fs::write(&stub, STUB).set_up("the dstask stub");
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).set_up("the dstask stub's mode");
+        }
+        fs::write(dir.join("tasks.json"), "[]").set_up("the dstask stub's tasks");
+        let program = stub.to_str().set_up("the stub's path is UTF-8").to_owned();
+        self.with_env("PINAX_DSTASK", &program)
+    }
+
+    /// The stub's tasks, as it prints them: `json`, any JSON (a list of tasks, or not).
+    #[track_caller]
+    pub fn tasks(&self, json: &serde_json::Value) {
+        fs::write(self.dstask_dir().join("tasks.json"), json.to_string()).set_up("the dstask stub's tasks");
+    }
+
+    /// How the stub answers from now on: `json`, `exit1`, `badjson`, `timeout` or `context-empty`.
+    #[track_caller]
+    pub fn dstask_mode(&self, mode: &str) {
+        fs::write(self.dstask_dir().join("mode"), mode).set_up("the dstask stub's mode");
+    }
+
+    /// The stub's calls so far, each its arguments joined by spaces; none when it never ran.
+    pub fn dstask_calls(&self) -> Vec<String> {
+        fs::read_to_string(self.dstask_dir().join("argv"))
+            .map(|log| log.lines().map(str::to_owned).collect())
+            .unwrap_or_default()
+    }
+}
