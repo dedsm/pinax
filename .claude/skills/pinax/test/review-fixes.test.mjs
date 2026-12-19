@@ -3,19 +3,19 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { STORY, world, RED, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, briefText } from './harness.mjs'
+import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, briefText } from './harness.mjs'
 
-test("an epic's change to the declaration or its check needs the architecture reviewer before it is ready", () => {
+test("a story's change to the declaration or its check needs the architecture reviewer before it is ready", () => {
   const w = world('architecture')
   const toml = 'docs/design/architecture/architecture.toml'
   // Before the code no path calls a reviewer: the diff's paths call the architecture reviewer once they change.
-  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
   assert.ok(!brief.models.reviewers.some((r) => r.kind === 'architecture'), JSON.stringify(brief.models.reviewers))
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [toml]: '[contexts]\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [toml]: '[contexts]\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
   reviewBy(w, w.records, 'docs', 'd1')
@@ -53,7 +53,7 @@ test('a change to the specs alone that touches the declaration needs the archite
 
 const TOML = 'docs/design/architecture/architecture.toml'
 
-const doneStory = (story = STORY) => story.replace('**Status**: open', '**Status**: done')
+const doneEpic = (epic = EPIC) => epic.replace('**Status**: open', '**Status**: done')
 
 test('once the architecture reviewer has read a change, a fix that changes the declaration, its check or a decision record calls it again on the fixes since', () => {
   const w = world('architecture-again')
@@ -179,8 +179,8 @@ test('a review first due after the fixes never stands in for the reviewer of the
 
 test("a critical or high finding fixed in any record, the tests reviewer's included, calls the reviewer of the fixes", () => {
   const high = '**Risk**: high: it might touch the commit path'
-  const w = world('fix-tests-finding', { story: declaring(high) })
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  const w = world('fix-tests-finding', { epic: declaring(high) })
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
@@ -189,7 +189,7 @@ test("a critical or high finding fixed in any record, the tests reviewer's inclu
   reviewBy(w, w.records, 'tests', 't1', [{ severity: 'high', title: 'a case unproven', where: 'tests/tests/a.rs:2', why: 'y' }])
   const fix = w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n#[test]\nfn more() { assert_eq!(1, 3) }\n' }, 'test(kernel): the case')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': doneStory(declaring(high)) }, 'feat(new): the thing')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': doneEpic(declaring(high)) }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   // Re-rated low, above no floor: the general reviewer alone, and the tests reviewer's fixed finding still calls the
   // reviewer of the fixes.

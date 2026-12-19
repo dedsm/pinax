@@ -4,13 +4,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, STORY, RERATING, world, RED, TABLE, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, briefText } from './harness.mjs'
+import { CHECKOUT, EPIC, RERATING, world, RED, TABLE, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, briefText } from './harness.mjs'
 
-test("the spec reviewer judges slicing by the story format's Slicing", () => {
+test("the spec reviewer judges slicing by the epic format's Slicing", () => {
   const w = world('spec-slicing')
-  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
-  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  w.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
   const made = w.loop('review', 'brief', 'spec')
   assert.equal(made.status, 0, made.err)
@@ -24,12 +24,12 @@ test("the spec reviewer judges slicing by the story format's Slicing", () => {
 
 test('review record refuses a finding with no title or an unknown severity, records nothing and asks again', () => {
   const w = world('review-malformed')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
@@ -115,8 +115,8 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
 
   // Re-rated low, a spec's own Risk: high. under it: the spec holds it there.
   const done = '- **Done when**: `scripts/dev test tests/tests/a.rs && scripts/dev check`'
-  const specced = STORY.replace(done, `${done}. Risk: high.`)
-  const spec = world('rerate-spec', { story: specced })
+  const specced = EPIC.replace(done, `${done}. Risk: high.`)
+  const spec = world('rerate-spec', { epic: specced })
   builtToGate(spec, undefined, specced)
   reviewBy(spec, spec.records, 'general', 'g1')
   next = nextOf(spec)
@@ -125,7 +125,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
 
   // Declared high and re-rated low, above no floor: no security reviewer.
   const high = '**Risk**: high: it might touch the commit path'
-  const down = world('rerate-down', { story: declaring(high) })
+  const down = world('rerate-down', { epic: declaring(high) })
   builtToGate(down, undefined, declaring(high))
   reviewBy(down, down.records, 'general', 'g1')
   next = nextOf(down)
@@ -140,17 +140,17 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.match(next.why, /security/)
 })
 
-test("the spec reviewer judges each epic's size and risk and their reasons against the stories index", () => {
+test("the spec reviewer judges each story's size and risk and their reasons against the epics index", () => {
   const w = world('spec-calls')
-  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
-  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  w.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'spec').status, 0)
   const said = fs.readFileSync(briefOf(specDir(w), 'spec'), 'utf8')
   assert.match(said, /size and (?:its|their) risk/)
   assert.match(said, /reason/)
-  assert.match(said, /docs\/design\/stories\/index\.md/)
+  assert.match(said, /docs\/design\/epics\/index\.md/)
 })
 
 test('the general reviewer is asked for its re-rating flat beside its findings, and the flat and the nested forms both record', () => {
@@ -177,7 +177,7 @@ test('review record tells a block that does not parse, with the parser\'s messag
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const file = briefOf(w.records, 'general')
   const before = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n))
-  // The nested re-rating closed in the wrong place, as E11's general reviewer wrote it.
+  // The nested re-rating closed in the wrong place, as ST11's general reviewer wrote it.
   const broken = '{"findings": [], "rerating": {"size": "S", "size_reason": "x"}, "risk": "low", "risk_reason": "y"}}'
   let message = ''
   try {
@@ -222,11 +222,12 @@ test('AGENTS.md rule 1 and D-005 say naming a file in a published part is rule 7
   const rule = read('AGENTS.md').split(/^1\. \*\*Contexts own facts\.\*\*/m)[1].split(/^2\. /m)[0].replace(/\s+/g, ' ')
   assert.match(rule, /published part/)
   assert.match(rule, /rule 7's bookkeeping/)
-  assert.match(rule, /the epic whose finding asks for it/)
+  assert.match(rule, /the story whose finding asks for it/)
   assert.match(rule, /`owns`, `reads` and `uses`/)
   assert.match(rule, /decision record/)
   assert.match(rule, /second reviewer/)
   const d005 = read('docs/design/decisions/d-005-published-parts-in-the-declaration.md').replace(/\s+/g, ' ')
+  // A decision record keeps the words it was written in (D-012).
   assert.match(d005, /## Amended \(E64\)/)
   assert.match(d005, /rule 7's bookkeeping/)
   const skill = read('.claude/skills/pinax/skills/feat/SKILL.md').replace(/\s+/g, ' ')

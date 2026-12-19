@@ -2,12 +2,12 @@
 // file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { STORY, world, RED, briefOf, reviewBy, nextOf, specDir, LOW, builtToGate, bulk, porting, builderFacts, briefText } from './harness.mjs'
+import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, LOW, builtToGate, bulk, porting, builderFacts, briefText } from './harness.mjs'
 
 test("each reviewer's brief inlines the diff of the range it reviews: the whole change, the tests commit, the fixes", () => {
   // At high risk, a reviewer of the tests commit reads its diff alone.
-  const w = world('diff-ranges', { story: STORY.replace(LOW, '**Risk**: high: it changes the gate') })
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  const w = world('diff-ranges', { epic: EPIC.replace(LOW, '**Risk**: high: it changes the gate') })
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
@@ -20,7 +20,7 @@ test("each reviewer's brief inlines the diff of the range it reviews: the whole 
   reviewBy(w, w.records, 'tests', 't1')
 
   // The general reviewer reads the whole change.
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace(LOW, '**Risk**: high: it changes the gate').replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace(LOW, '**Risk**: high: it changes the gate').replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   said = briefText(w.records, 'general')
@@ -44,13 +44,13 @@ test("each reviewer's brief inlines the diff of the range it reviews: the whole 
 
 test("a spec reviewer's brief inlines the change's diff", () => {
   const w = world('diff-spec')
-  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
-  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  w.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'spec').status, 0)
   const said = briefText(specDir(w), 'spec')
-  assert.match(said, /^diff --git a\/docs\/design\/stories\/s01-a\.md b\/docs\/design\/stories\/s01-a\.md$/m)
+  assert.match(said, /^diff --git a\/docs\/design\/epics\/s01-a\.md b\/docs\/design\/epics\/s01-a\.md$/m)
   assert.match(said, /^\+A clearer line\.$/m)
 })
 
@@ -81,7 +81,7 @@ test("a reviewer's diff is bounded as the facts are: a file's cut at 32 KB and p
 test('a file whose first line alone passes 32 KB is named for that, and the files after it are still given', () => {
   const files = ['crates/pinax-kernel/src/long.rs', 'crates/pinax-kernel/src/lib.rs']
   const w = porting('facts-long-line', files, { texts: { [files[0]]: `${'x'.repeat(40000)}\n` } })
-  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const facts = builderFacts(w, brief)
   assert.match(facts, /crates\/pinax-kernel\/src\/long\.rs[^\n]*left out[^\n]*first line alone passes 32768 bytes/, 'named for its long line')

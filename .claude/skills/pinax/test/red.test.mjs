@@ -8,7 +8,7 @@ import { junit, world, nodeJunit } from './harness.mjs'
 
 test('tests that do not build are not red, a verdict and never the loop fault', () => {
   const w = world('no-build')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { pinax_new::new() }\n' }, 'test(new): the thing works')
   w.answers({ 'test.exit': '101' })
   const red = w.loop('red')
@@ -18,7 +18,7 @@ test('tests that do not build are not red, a verdict and never the loop fault', 
 
 test('a harness that cannot find its binary is not red', () => {
   const w = world('harness')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() {}\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': junit([['works', "expected tools/archcheck's binary at /x"]]), 'test.exit': '100' })
   const red = w.loop('red')
@@ -29,7 +29,7 @@ test('a harness that cannot find its binary is not red', () => {
 
 test("the loop's own node tests are red on a failed assertion", () => {
   const w = world('node-red')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ '.claude/skills/pinax/test/x.test.mjs': "import test from 'node:test'\n" }, 'test(build): the loop does the thing')
   w.answers({ 'junit.xml': nodeJunit('does the thing', 'AssertionError [ERR_ASSERTION]'), 'test.exit': '1' })
   const red = w.loop('red')
@@ -39,7 +39,7 @@ test("the loop's own node tests are red on a failed assertion", () => {
 
 test("a loop test that throws a plain error is not red", () => {
   const w = world('node-error')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ '.claude/skills/pinax/test/x.test.mjs': "import test from 'node:test'\n" }, 'test(build): the loop does the thing')
   w.answers({ 'junit.xml': nodeJunit('does the thing', 'Error'), 'test.exit': '1' })
   const red = w.loop('red')
@@ -49,7 +49,7 @@ test("a loop test that throws a plain error is not red", () => {
 
 test('a tests commit holding code is refused', () => {
   const w = world('strays')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() {}\n', 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'test(new): the thing')
   const red = w.loop('red')
   assert.equal(red.status, 2)
@@ -64,7 +64,7 @@ test('a failure raised while a test was set up is not red, and is named', () => 
     ['binary', 'pinax runs (is PINAX_BIN built?): Os { code: 2, kind: NotFound }', 'the binary'],
   ]) {
     const w = world(`setup-${name}`)
-    assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+    assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
     w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() {}\n#[test]\nfn other() {}\n' }, 'test(kernel): the thing works')
     w.answers({ 'junit.xml': junit([['works', message], ['other', 'assertion `left == right` failed']]), 'test.exit': '100' })
     const red = w.loop('red')
@@ -81,7 +81,7 @@ test("red runs only the loop's test files its tests commit changes", () => {
   w.sh(['git', 'add', ...Object.keys(kept)])
   w.sh(['git', 'commit', '-q', '-m', 'test(build): a test the base holds'])
   w.sh(['git', 'push', '-q', 'origin', 'main'])
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ '.claude/skills/pinax/test/x.test.mjs': "import { test } from 'node:test'\ntest('x', () => {})\n" }, 'test(build): the loop does the thing')
   w.answers({ 'junit.xml': nodeJunit('does the thing', 'AssertionError [ERR_ASSERTION]'), 'test.exit': '1' })
   fs.rmSync(path.join(w.fake, 'calls'), { force: true })

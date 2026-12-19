@@ -1,6 +1,6 @@
 // The loop's tests' harness, shared by every test file beside it (not a test file itself: red and the check run the
 // *.test.mjs files). Each test builds a throwaway clone under the checkout's tmp/loop-test/<its file>/, with a bare
-// remote as its origin, the loop committed as origin/main has it (so every step runs as it would here), a story in
+// remote as its origin, the loop committed as origin/main has it (so every step runs as it would here), an epic in
 // Pinax's shape, a stand-in for scripts/dev and for gh whose answers are files in the test's own folder, and Claude
 // Code's records in a folder of its own (CLAUDE_CONFIG_DIR). Nothing reaches the network, a real store, a real GnuPG
 // agent or the user's git config.
@@ -22,7 +22,7 @@ set -u
 code() { cat "$FAKE_DIR/$1.exit" 2>/dev/null || echo 0; }
 echo "$*" >> "$FAKE_DIR/calls"
 case $1 in
-  story) cat "$FAKE_DIR/story.json"; exit "$(code story)" ;;
+  epic) cat "$FAKE_DIR/epic.json"; exit "$(code epic)" ;;
   test)
     shift
     if [[ \${1-} == --junit ]]; then
@@ -50,9 +50,9 @@ case "$1 $2" in
   *) exit 2 ;;
 esac
 `
-export const STORY = `# S1: A story
+export const EPIC = `# EP1: An epic
 
-### E01: A thing
+### ST01: A thing
 
 What the thing does.
 
@@ -66,14 +66,14 @@ What the thing does.
 `
 // A general reviewer's re-rating of the size and the risk from the code, each with its reason.
 export const RERATING = { size: 'S', size_reason: 'one function in one crate, as predicted', risk: 'low', risk_reason: 'nothing it changes is relied on yet' }
-export const storyJson = (status = 'open') => ({
-  path: 'docs/design/stories/s01-a.md',
-  story: 'S1',
-  title: 'A story',
-  epic:
+export const epicJson = (status = 'open') => ({
+  path: 'docs/design/epics/ep01-a.md',
+  epic: 'EP1',
+  title: 'An epic',
+  story:
     status === 'open'
       ? {
-          id: 'E01',
+          id: 'ST01',
           title: 'A thing',
           size: 'S',
           status,
@@ -86,10 +86,10 @@ export const storyJson = (status = 'open') => ({
         }
       : undefined,
   criteria: [
-    { label: 'AC1', tag: 'test', text: '(E01) the thing works' },
-    { label: 'AC2', tag: 'test', text: '(E02, E03) another thing' },
+    { label: 'AC1', tag: 'test', text: '(ST01) the thing works' },
+    { label: 'AC2', tag: 'test', text: '(ST02, ST03) another thing' },
   ],
-  ...(status === 'open' ? {} : { not_ready: [`E01: status is ${status}, not open`] }),
+  ...(status === 'open' ? {} : { not_ready: [`ST01: status is ${status}, not open`] }),
 })
 export const junit = (cases) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="nextest-run">\n<testsuite name="pinax-spec::a">\n${cases
@@ -103,8 +103,8 @@ export const junit = (cases) =>
 // A config tweak, given, edits the loop's config.json before it is committed as origin/main has it; a declaration,
 // given, is the loop's table of the architecture declaration (declaration.json, which archcheck derives), committed
 // with it in place of the checkout's.
-// A story, given, is the planted story's text in place of STORY, as the base has it.
-export const world = (name, { config: tweak, declaration, story = STORY } = {}) => {
+// An epic, given, is the planted epic's text in place of EPIC, as the base has it.
+export const world = (name, { config: tweak, declaration, epic = EPIC } = {}) => {
   const dir = path.join(BASE, name)
   fs.rmSync(dir, { recursive: true, force: true })
   const remote = path.join(dir, 'remote.git')
@@ -147,7 +147,7 @@ export const world = (name, { config: tweak, declaration, story = STORY } = {}) 
   }
   if (declaration) fs.writeFileSync(path.join(work, '.claude/skills/pinax/loop/declaration.json'), JSON.stringify(declaration, null, 2))
   write('scripts/dev', FAKE_DEV, 0o755)
-  write('docs/design/stories/s01-a.md', story)
+  write('docs/design/epics/ep01-a.md', epic)
   write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
   write('crates/pinax-cli/src/main.rs', 'fn main() { pinax_kernel::kernel() }\n')
   write('tests/src/lib.rs', '//! harness\n')
@@ -159,7 +159,7 @@ export const world = (name, { config: tweak, declaration, story = STORY } = {}) 
   const answers = (files) => {
     for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(fake, file), typeof text === 'string' ? text : JSON.stringify(text))
   }
-  answers({ 'story.json': storyJson(), 'runs.json': [{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }] })
+  answers({ 'epic.json': epicJson(), 'runs.json': [{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }] })
   const loop = (...args) => {
     const done = spawnSync(process.execPath, [path.join(work, '.claude/skills/pinax/loop/loop.mjs'), ...args], { cwd: work, env, encoding: 'utf8' })
     return { status: done.status, out: done.stdout, err: done.stderr }
@@ -167,7 +167,7 @@ export const world = (name, { config: tweak, declaration, story = STORY } = {}) 
   const commit = (files, subject) => {
     for (const [rel, text] of Object.entries(files)) write(rel, text)
     sh(['git', 'add', ...Object.keys(files)])
-    sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.', '-m', 'Epic: E01'])
+    sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.', '-m', 'Story: ST01'])
     return sh(['git', 'rev-parse', 'HEAD'])
   }
   // A reviewer, as Claude Code records one: told only to read its brief, ending with its findings, and a general
@@ -196,11 +196,11 @@ export const world = (name, { config: tweak, declaration, story = STORY } = {}) 
     fs.mkdirSync(folder, { recursive: true })
     fs.writeFileSync(path.join(folder, 'session-1.jsonl'), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
   }
-  const report = (epic, data) => {
-    fs.mkdirSync(path.join(work, 'tmp', 'loop', epic), { recursive: true })
-    fs.writeFileSync(path.join(work, 'tmp', 'loop', epic, 'report.json'), JSON.stringify(data))
+  const report = (story, data) => {
+    fs.mkdirSync(path.join(work, 'tmp', 'loop', story), { recursive: true })
+    fs.writeFileSync(path.join(work, 'tmp', 'loop', story, 'report.json'), JSON.stringify(data))
   }
-  const records = path.join(work, 'tmp', 'loop', 'E01')
+  const records = path.join(work, 'tmp', 'loop', 'ST01')
   // Another change lands on the remote's main, from a clone of its own: the base moves under the build.
   const land = (files, subject) => {
     const other = path.join(dir, `other-${Date.now()}`)
@@ -240,8 +240,8 @@ export const buildLines = (at) => [
   request('m3', at(460), usage(310000, 50, 100)),
 ]
 // A run's report as `report` writes it: its builder's usage and its one agent, the session.
-export const reportOf = (epic, { status = 'landed', size = 'S', dollars = 10, start, end, at }) => ({
-  epic,
+export const reportOf = (story, { status = 'landed', size = 'S', dollars = 10, start, end, at }) => ({
+  story,
   status,
   head: null,
   at,
@@ -289,15 +289,15 @@ export const TABLE = {
     { id: 'acceptance', name: 'Acceptance', crate: null, paths: ['tests/**'], ports: [], published: [] },
   ],
 }
-// An epic taken through its build to the base: brief, tests, red, code, gate, an empty review, ready, push (unless
+// A story taken through its build to the base: brief, tests, red, code, gate, an empty review, ready, push (unless
 // told to stop at ready).
-export const pushEpic = (w, { push = true, extra = {} } = {}) => {
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+export const pushStory = (w, { push = true, extra = {} } = {}) => {
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done'), ...extra }, 'feat(new): the thing')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done'), ...extra }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
@@ -360,23 +360,24 @@ export const proposalsOf = (w) => {
   const file = path.join(w.work, 'docs/design/proposals.json')
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).proposals : null
 }
-// The judge's world: builds placed as reports, loop changes landed on the base as epics push them, each commit with
-// its Epic: trailer (and a fix's Fixes-epic:), from a clone of its own.
-export const landChange = (w, epic, file = '.claude/skills/pinax/skills/retro/SKILL.md', { fixes = null, commits = 1, also = {} } = {}) => {
+// The judge's world: builds placed as reports, loop changes landed on the base as stories push them, each commit with
+// its Story: trailer (and a fix's Fixes-story:), from a clone of its own; `old`, the trailers written before D-012
+// (Epic:, Fixes-epic:), as history keeps them.
+export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/SKILL.md', { fixes = null, commits = 1, also = {}, old = false } = {}) => {
   const dir = path.dirname(w.work)
-  const other = path.join(dir, `land-${epic}`)
+  const other = path.join(dir, `land-${story}`)
   w.sh(['git', 'clone', '-q', w.remote, other], dir)
   const made = []
   for (let i = 0; i < commits; i++) {
     const rel = commits > 1 ? file.replace(/(\.[A-Za-z]+)$/, `-${i}$1`) : file
     fs.mkdirSync(path.dirname(path.join(other, rel)), { recursive: true })
-    fs.writeFileSync(path.join(other, rel), `changed by ${epic}, part ${i}\n`)
+    fs.writeFileSync(path.join(other, rel), `changed by ${story}, part ${i}\n`)
     for (const [extra, text] of Object.entries(i ? {} : also)) {
       fs.mkdirSync(path.dirname(path.join(other, extra)), { recursive: true })
       fs.writeFileSync(path.join(other, extra), text)
     }
     w.sh(['git', 'add', rel, ...(i ? [] : Object.keys(also))], other)
-    w.sh(['git', 'commit', '-q', '-m', `fix(x): a change by ${epic}`, '-m', 'Why.', '-m', `Epic: ${epic}${fixes ? `\nFixes-epic: ${fixes}` : ''}`], other)
+    w.sh(['git', 'commit', '-q', '-m', `fix(x): a change by ${story}`, '-m', 'Why.', '-m', old ? `Epic: ${story}${fixes ? `\nFixes-epic: ${fixes}` : ''}` : `Story: ${story}${fixes ? `\nFixes-story: ${fixes}` : ''}`], other)
     made.push(w.sh(['git', 'rev-parse', 'HEAD'], other))
   }
   w.sh(['git', 'push', '-q', 'origin', 'main'], other)
@@ -384,25 +385,29 @@ export const landChange = (w, epic, file = '.claude/skills/pinax/skills/retro/SK
   return { first: made[0], head: made[made.length - 1] }
 }
 // A landed build as its report has it: the loop its brief ran on, its cost and time, its findings by severity and the
-// CI runs red on its pushed head (none known when null); given, the risk it declared and its findings by reviewer kind.
-export const build = (w, epic, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null } = {}) => {
-  const r = reportOf(epic, { size, dollars, at, start: at, end: at })
+// CI runs red on its pushed head (none known when null); given, the risk it declared and its findings by reviewer kind;
+// `old`, its report as the loop wrote it before D-012 (its story an E id under `epic`, its epic an S id under `story`).
+export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, old = false } = {}) => {
+  const r = reportOf(story, { size, dollars, at, start: at, end: at })
   r.usage.minutes = minutes
   r.ran_on = ranOn
   const n = Object.values(severities).reduce((a, b) => a + b, 0)
   r.review = { findings: n, fixed: n, rejected: 0, severities, ...(byKind ? { by_kind: byKind } : {}) }
   if (risk) r.forecast = { risk: { predicted: { level: risk, declared: risk, reason: 'as declared' } } }
   if (ciRed !== null) r.ci = { red: ciRed }
-  w.report(epic, r)
+  if (old) {
+    const { story: id, ...rest } = r
+    w.report(story, { epic: id, story: 'S1', ...rest })
+  } else w.report(story, r)
 }
 export const series = (w, day, n, ranOn, opts = {}, first = 0) => {
-  const epics = []
+  const stories = []
   for (let i = first; i < first + n; i++) {
-    const epic = `E${day}${String(i).padStart(2, '0')}`
-    build(w, epic, `2026-12-${day}T${String(i).padStart(2, '0')}:00:00Z`, ranOn, opts)
-    epics.push(epic)
+    const story = `${opts.old ? 'E' : 'ST'}${day}${String(i).padStart(2, '0')}`
+    build(w, story, `2026-12-${day}T${String(i).padStart(2, '0')}:00:00Z`, ranOn, opts)
+    stories.push(story)
   }
-  return epics
+  return stories
 }
 export const tallied = (w) => {
   const json = w.loop('tally', '--json')
@@ -411,9 +416,9 @@ export const tallied = (w) => {
   assert.equal(text.status, 0, text.err)
   return { out: JSON.parse(json.out), text: text.out }
 }
-export const changeOf = (out, epic) => {
-  const found = (out.changes || []).filter((c) => c.epics.includes(epic))
-  assert.equal(found.length, 1, `one loop change of ${epic}: ${JSON.stringify(out.changes)}`)
+export const changeOf = (out, story) => {
+  const found = (out.changes || []).filter((c) => c.stories.includes(story))
+  assert.equal(found.length, 1, `one loop change of ${story}: ${JSON.stringify(out.changes)}`)
   return found[0]
 }
 export const lineOf = (text, ...words) => {
@@ -423,23 +428,23 @@ export const lineOf = (text, ...words) => {
 }
 export const LOW = '**Risk**: low: it adds one function and publishes nothing'
 export const declaring = (risk, size = '**Size**: S: one small behaviour in one crate') =>
-  STORY.replace(LOW, risk).replace('**Size**: S: one small behaviour in one crate', size)
-// An epic of the planted story built to its gate, its code in `code` (with its story marked done).
-export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, story = STORY) => {
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  EPIC.replace(LOW, risk).replace('**Size**: S: one small behaviour in one crate', size)
+// A story of the planted epic built to its gate, its code in `code` (with its epic marked done).
+export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, epic = EPIC) => {
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
   if (nextOf(w).step === 'review-tests') reviewBy(w, w.records, 'tests', 't1')
-  w.commit({ ...code, 'docs/design/stories/s01-a.md': story.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  w.commit({ ...code, 'docs/design/epics/ep01-a.md': epic.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
 }
 // A file of `n` numbered lines of 40 bytes each, so 1,000 of them pass the 32 KB a file is given whole.
 export const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
-// The planted story with its epic's Ports line and a Read line naming `read`, and the story reader's answer to match.
-export const portingStory = (read, ports = 'Ports (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.') =>
-  STORY.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
+// The planted epic with its story's Ports line and a Read line naming `read`, and the epic reader's answer to match.
+export const portingEpic = (read, ports = 'Ports (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.') =>
+  EPIC.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
     /- \*\*Contexts\*\*: Kernel\n$/,
     `- **Contexts**: Kernel\n- **Read**: ${read.map((f) => `\`${f}\` — worth reading`).join('; ')}\n`,
   )
@@ -450,14 +455,14 @@ export const atBase = (w, files, subject = 'chore: files the base holds') => {
   w.sh(['git', 'commit', '-q', '-m', subject])
   w.sh(['git', 'push', '-q', 'origin', 'main'])
 }
-// A world whose epic ports brain.py lines and names `read` on its Read line, in the context Kernel; `texts`, given,
+// A world whose story ports brain.py lines and names `read` on its Read line, in the context Kernel; `texts`, given,
 // are files origin/main holds.
 export const porting = (name, read, { brain = 'brain/brain.py', ports, texts = {} } = {}) => {
-  const w = world(name, { story: portingStory(read, ports), config: (c) => { c.facts = { ...(c.facts || {}), reference: path.join(BASE, name, brain) } } })
+  const w = world(name, { epic: portingEpic(read, ports), config: (c) => { c.facts = { ...(c.facts || {}), reference: path.join(BASE, name, brain) } } })
   if (Object.keys(texts).length) atBase(w, texts)
-  const said = storyJson()
-  said.epic.read = read.map((p) => ({ path: p, why: 'worth reading' }))
-  w.answers({ 'story.json': said })
+  const said = epicJson()
+  said.story.read = read.map((p) => ({ path: p, why: 'worth reading' }))
+  w.answers({ 'epic.json': said })
   return w
 }
 export const builderFacts = (w, brief) => {
@@ -468,7 +473,7 @@ export const builderFacts = (w, brief) => {
 }
 // The reviewer's brief of a kind, its text.
 export const briefText = (dir, kind) => fs.readFileSync(briefOf(dir, kind), 'utf8')
-// E63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
+// ST63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
 // at on its line.
 export const ranLine = (id, at, model, effort) => ({
   type: 'assistant',
@@ -538,9 +543,13 @@ export const READ_BASE = {
   'crates/pinax-pages/src/query.rs': 'pub fn query() {}\n',
   'crates/pinax-kernel/src/store.rs': '/// A store\'s files.\npub trait StoreFiles {\n    fn read(&self);\n}\n',
 }
-export const reading = (name, epic = {}) => {
+export const reading = (name, story = {}) => {
   const w = world(name, { declaration: READ_TABLE })
   atBase(w, READ_BASE)
-  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, contexts: ['Pages'], commands: ['q'], read: [{ path: 'Cargo.toml', why: 'the workspace' }], ...epic } } })
+  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['Pages'], commands: ['q'], read: [{ path: 'Cargo.toml', why: 'the workspace' }], ...story } } })
   return w
 }
+// The planted epic as the specs were written before D-012: a story (S1) holding its epic (E01), under
+// docs/design/stories/.
+export const OLD_STORY = EPIC.replace('# EP1: An epic', '# S1: A story').replace('### ST01: A thing', '### E01: A thing')
+export const OLD_STORY_PATH = 'docs/design/stories/s01-a.md'

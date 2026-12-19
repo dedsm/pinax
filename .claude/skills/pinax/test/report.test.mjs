@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { STORY, RERATING, world, request, toolResult, usage, buildLines, pushEpic, specDir, ranLine } from './harness.mjs'
+import { EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine } from './harness.mjs'
 
 test("a build's report records the builder's longest wait and its cache writes at the 5-minute rate", () => {
   const w = world('report-cache')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   w.transcript(buildLines(at))
@@ -21,9 +21,9 @@ test("a build's report records the builder's longest wait and its cache writes a
 
 test('a change to the specs alone is reported as specs, counting its own work since it began', () => {
   const w = world('spec-report')
-  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
-  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  w.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   // Work from before the change began (a retro, an earlier task) is not the change's.
@@ -41,11 +41,11 @@ test('a change to the specs alone is reported as specs, counting its own work si
 
 test("a change to the specs alone counts its own editing from before its first commit", () => {
   const w = world('spec-editing')
-  const story = 'docs/design/stories/s01-a.md'
-  w.write(story, `${STORY}\nA clearer line.\n`)
-  w.sh(['git', 'add', story])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
-  const edit = { type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: path.join(w.work, story), old_string: 'a', new_string: 'b' } }
+  const epic = 'docs/design/epics/ep01-a.md'
+  w.write(epic, `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', epic])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
+  const edit = { type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: path.join(w.work, epic), old_string: 'a', new_string: 'b' } }
   w.transcript([
     request('retro', '2020-01-01T00:00:00Z', usage(900000, 9000, 9000)),
     request('edit', '2020-01-01T00:10:00Z', usage(1000, 10, 10), [edit]),
@@ -55,26 +55,26 @@ test("a change to the specs alone counts its own editing from before its first c
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const dir = fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-'))
   const said = JSON.parse(fs.readFileSync(path.join(w.work, 'tmp', 'loop', dir, 'report.json'), 'utf8'))
-  assert.equal(said.usage.roles.builder.requests, 2, 'the edit of its story and what followed, not the retro before it')
+  assert.equal(said.usage.roles.builder.requests, 2, 'the edit of its epic and what followed, not the retro before it')
 })
 
 test("a run's report is also kept in the clone's shared git directory, where the tally reads it once its worktree is gone", () => {
   const w = world('shared-report')
-  pushEpic(w)
+  pushStory(w)
   assert.equal(w.loop('ci').status, 0)
   const t0 = Date.now() + 60000
   w.transcript(buildLines((s) => new Date(t0 + s * 1000).toISOString()))
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   const common = w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'])
-  // One copy per run: the epic and the session that reported it.
-  const kept = path.join(common, 'pinax-loop', 'reports', 'E01--session-1.json')
+  // One copy per run: the story and the session that reported it.
+  const kept = path.join(common, 'pinax-loop', 'reports', 'ST01--session-1.json')
   assert.ok(fs.existsSync(kept), `the report kept at ${kept}`)
   assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).status, 'landed')
   assert.equal(JSON.parse(w.loop('tally', '--json').out).runs, 1, 'the report and its copy are one run')
-  // Another session's run of the same epic keeps its own copy beside the first.
+  // Another session's run of the same story keeps its own copy beside the first.
   assert.equal(w.loop('report', '--status', 'stopped', '--session', 'session-2').status, 0)
-  assert.equal(fs.readdirSync(path.dirname(kept)).length, 2, 'each run of the epic is kept')
+  assert.equal(fs.readdirSync(path.dirname(kept)).length, 2, 'each run of the story is kept')
   // The worktree that built it goes, and its records with it.
   fs.rmSync(path.join(w.work, 'tmp', 'loop'), { recursive: true, force: true })
   const tally = w.loop('tally', '--json')
@@ -84,15 +84,15 @@ test("a run's report is also kept in the clone's shared git directory, where the
 
 test('a change to the specs alone is charged from its first edit, never from a shell command that only names its path', () => {
   const w = world('spec-shell')
-  const story = 'docs/design/stories/s01-a.md'
-  w.write(story, `${STORY}\nA clearer line.\n`)
-  w.sh(['git', 'add', story])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
-  const read = { type: 'tool_use', id: 'r1', name: 'Bash', input: { command: `cat ${story}` } }
-  const edit = { type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: path.join(w.work, story), old_string: 'a', new_string: 'b' } }
+  const epic = 'docs/design/epics/ep01-a.md'
+  w.write(epic, `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', epic])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
+  const read = { type: 'tool_use', id: 'r1', name: 'Bash', input: { command: `cat ${epic}` } }
+  const edit = { type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: path.join(w.work, epic), old_string: 'a', new_string: 'b' } }
   w.transcript([
     request('read', '2020-01-01T00:05:00Z', usage(900000, 9000, 9000), [read]),
-    toolResult('r1', '2020-01-01T00:05:01Z', STORY),
+    toolResult('r1', '2020-01-01T00:05:01Z', EPIC),
     request('edit', '2020-01-01T00:10:00Z', usage(1000, 10, 10), [edit]),
     toolResult('e1', '2020-01-01T00:10:01Z', 'ok'),
     request('after', '2020-01-01T00:11:00Z', usage(1000, 10, 10)),
@@ -106,7 +106,7 @@ test("each build's report sets the predicted risk, size and cost beside what hap
   const w = world('forecast', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   const start = w.sh(['git', 'rev-parse', 'origin/main'])
   // The Files predict no trigger; the code also changes a dev command, which raises one.
-  pushEpic(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
+  pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/8' }] })
   assert.equal(w.loop('ci').status, 1)
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/8' }] })
@@ -137,8 +137,8 @@ test("each build's report sets the predicted risk, size and cost beside what hap
 
 test("a report records each role's requests by model and effort beside the brief's, and the report and next name a builder off its brief", () => {
   const w = world('ran-report')
-  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
-  assert.deepEqual(brief.models.builder, { model: 'opus', effort: 'medium', trial: true }, 'an S epic is briefed into the effort trial')
+  const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
+  assert.deepEqual(brief.models.builder, { model: 'opus', effort: 'medium', trial: true }, 'an S story is briefed into the effort trial')
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   // Two requests at high, then one on Sonnet at the briefed effort, written as two lines (one per content block).
@@ -170,7 +170,7 @@ test("a report records each role's requests by model and effort beside the brief
 
 test('the report and next name a builder off its briefed effort alone, on the configured model', () => {
   const w = world('ran-effort')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   w.transcript([ranLine('m1', at(0), 'claude-opus-5-5', 'high'), ranLine('m2', at(10), 'claude-opus-5-5', 'high')])
@@ -192,19 +192,19 @@ const agentLog = (w, id, lines, description = 'an agent') => {
 // The prompt an agent's transcript opens with, stamped as Claude Code stamps it: with the parent session's start.
 const prompt = (at) => ({ type: 'user', timestamp: at, message: { role: 'user', content: 'Read the brief and do what it says.' } })
 // Another run's report kept in the clone's shared git directory, as a report in another worktree of the session keeps it.
-const keptReport = (w, epic, span, extra = {}) => {
+const keptReport = (w, story, span, extra = {}) => {
   const dir = path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'pinax-loop', 'reports')
   fs.mkdirSync(dir, { recursive: true })
-  const data = { epic, kind: epic.startsWith('spec-') ? 'specs' : 'feat', status: 'landed', session: 'session-1', at: span.end, span, ...extra }
-  fs.writeFileSync(path.join(dir, `${epic}--session-1.json`), JSON.stringify(data))
+  const data = { story, kind: story.startsWith('spec-') ? 'specs' : 'feat', status: 'landed', session: 'session-1', at: span.end, span, ...extra }
+  fs.writeFileSync(path.join(dir, `${story}--session-1.json`), JSON.stringify(data))
 }
 const reportJson = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'report.json'), 'utf8'))
 const specCommit = (w, date) => {
-  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
-  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.', ...(date ? ['--date', date] : [])])
+  w.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.', ...(date ? ['--date', date] : [])])
 }
-const editOf = (w, id) => ({ type: 'tool_use', id, name: 'Edit', input: { file_path: path.join(w.work, 'docs/design/stories/s01-a.md'), old_string: 'a', new_string: 'b' } })
+const editOf = (w, id) => ({ type: 'tool_use', id, name: 'Edit', input: { file_path: path.join(w.work, 'docs/design/epics/ep01-a.md'), old_string: 'a', new_string: 'b' } })
 
 test("a report counts an agent from its first request, never its transcript's first line", () => {
   const w = world('span-agent')
@@ -222,7 +222,7 @@ test("a report counts an agent from its first request, never its transcript's fi
 
 test('a feat build counts from its first brief in the session, less the span of a run nested in it, kept in the shared directory', () => {
   const w = world('span-feat')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   w.transcript([
@@ -242,7 +242,7 @@ test('a feat build counts from its first brief in the session, less the span of 
   const r = reportJson(w.records)
   assert.equal(r.usage.roles.builder.requests, 2, 'from the brief on, the nested run left out')
   assert.deepEqual(r.usage.agents.filter((a) => a.role !== 'builder').map((a) => a.id), ['g2'], "the nested run's reviewer is its own")
-  assert.deepEqual((r.span?.nested || []).map((n) => n.epic), ['spec-0123456789ab'], `the span names the run nested in it: ${JSON.stringify(r.span)}`)
+  assert.deepEqual((r.span?.nested || []).map((n) => n.story), ['spec-0123456789ab'], `the span names the run nested in it: ${JSON.stringify(r.span)}`)
   assert.equal(r.usage.minutes, 2.3, 'from its first request to its last, less the nested run\'s 100 s')
 })
 
@@ -258,9 +258,9 @@ test("a change to the specs alone counts from its own first event, never from th
     request('after', at(60), usage(1000, 10, 10)),
   ])
   // A build of the session ran inside it, from 20 s to 40 s, and reported there.
-  keptReport(w, 'E02', { start: at(20), end: at(40) })
-  fs.mkdirSync(path.join(w.work, 'tmp', 'loop', 'E02'), { recursive: true })
-  fs.writeFileSync(path.join(w.work, 'tmp', 'loop', 'E02', 'events.jsonl'), `${JSON.stringify({ step: 'report', at: at(39), end: at(40), exit: 0, session: 'session-1' })}\n`)
+  keptReport(w, 'ST02', { start: at(20), end: at(40) })
+  fs.mkdirSync(path.join(w.work, 'tmp', 'loop', 'ST02'), { recursive: true })
+  fs.writeFileSync(path.join(w.work, 'tmp', 'loop', 'ST02', 'events.jsonl'), `${JSON.stringify({ step: 'report', at: at(39), end: at(40), exit: 0, session: 'session-1' })}\n`)
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const r = reportJson(specDir(w))
   assert.equal(r.usage.roles.builder.requests, 2, 'its edit and what followed, less the build nested in it')
@@ -273,7 +273,7 @@ test('the session\'s other runs come from the shared reports: an edit inside ano
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   specCommit(w, at(150))
   w.transcript([
-    // Another worktree's change to the specs edited the same story, and reported, in its own span.
+    // Another worktree's change to the specs edited the same epic, and reported, in its own span.
     request('theirs', at(0), usage(1000, 10, 10), [editOf(w, 'e0')]),
     toolResult('e0', at(1), 'ok'),
     request('mine', at(100), usage(1000, 10, 10), [editOf(w, 'e1')]),
@@ -288,11 +288,11 @@ test('the session\'s other runs come from the shared reports: an edit inside ano
 
 test('a later report of a run never starts later than an earlier report of it', () => {
   const w = world('span-earlier')
-  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   const earlier = new Date(t0 - 3600000).toISOString()
-  keptReport(w, 'E01', { start: earlier, end: at(10) }, { status: 'stopped' })
+  keptReport(w, 'ST01', { start: earlier, end: at(10) }, { status: 'stopped' })
   w.transcript([request('early', new Date(t0 - 1800000).toISOString(), usage(1000, 10, 10)), request('m1', at(60), usage(1000, 10, 10))])
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const r = reportJson(w.records)
@@ -302,7 +302,7 @@ test('a later report of a run never starts later than an earlier report of it', 
 
 test('a report records its findings by reviewer kind and severity', () => {
   const w = world('findings-by-kind')
-  pushEpic(w, { push: false })
+  pushStory(w, { push: false })
   const file = path.join(w.records, fs.readdirSync(w.records).find((n) => /^review-[0-9a-f]{40}\.json$/.test(n)))
   const record = JSON.parse(fs.readFileSync(file, 'utf8'))
   record.reviews.push({ kind: 'docs', agent: 'd1', findings: [{ id: 'R1', severity: 'low', title: 'a word' }, { id: 'R2', severity: 'high', title: 'a claim' }] })

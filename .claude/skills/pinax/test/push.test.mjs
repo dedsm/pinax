@@ -4,14 +4,14 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { STORY, storyJson, world, RED, reviewBy, nextOf, specDir } from './harness.mjs'
+import { EPIC, epicJson, world, RED, reviewBy, nextOf, specDir } from './harness.mjs'
 
-test('an epic goes from its brief to main: tests, red, code, gate, review, ready, push, CI', () => {
+test('a story goes from its brief to main: tests, red, code, gate, review, ready, push, CI', () => {
   const w = world('whole')
-  const brief = w.loop('brief', 'S1', 'E01', '--json')
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const said = JSON.parse(brief.out)
-  assert.deepEqual(said.criteria.map((c) => c.label), ['AC1'], 'the criteria are those whose text names the epic')
+  assert.deepEqual(said.criteria.map((c) => c.label), ['AC1'], 'the criteria are those whose text names the story')
   assert.deepEqual(said.done_commands, ['scripts/dev test tests/tests/a.rs', 'scripts/dev check'], 'a code span joined by && gives each command')
   assert.ok(said.domains.some((d) => d.name === 'the pinax-kernel crate' && d.dependents.includes('the pinax-cli crate')), 'a crate is depended on by the crates naming it')
   assert.equal(said.gaps.length, 0, `no gaps: ${said.gaps}`)
@@ -25,7 +25,7 @@ test('an epic goes from its brief to main: tests, red, code, gate, review, ready
 
   w.answers({ 'test.exit': '0' })
   assert.match(w.loop('next').out, /build/)
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   const gate = w.loop('gate')
   assert.equal(gate.status, 0, gate.out + gate.err)
   const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
@@ -63,22 +63,22 @@ test('an epic goes from its brief to main: tests, red, code, gate, review, ready
   assert.equal(after.step, 'report', after.why)
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
-  assert.match(report.out, /feat E01 landed/)
-  assert.equal(JSON.parse(w.loop('next', '--epic', 'E01', '--json').out).step, 'done')
+  assert.match(report.out, /feat ST01 landed/)
+  assert.equal(JSON.parse(w.loop('next', '--story', 'ST01', '--json').out).step, 'done')
 })
 
 test('the steps run as origin/main has the loop, never as the branch edits it', () => {
   const w = world('main-copy')
   w.write('.claude/skills/pinax/loop/brief.mjs', 'throw new Error("the branch copy ran")\n')
-  const brief = w.loop('brief', 'S1', 'E01')
+  const brief = w.loop('brief', 'EP1', 'ST01')
   assert.equal(brief.status, 0, brief.err)
 })
 
 test('a rebase that leaves the change as it was keeps its red proof and its reviews, and the gate runs again', () => {
   // Declared high, so a reviewer reads the tests commit and another the fixes after any review's head.
-  const w = world('rebase', { story: STORY.replace('**Risk**: low: it adds one function and publishes nothing', '**Risk**: high: it changes the gate') })
-  w.answers({ 'story.json': { ...storyJson(), epic: { ...storyJson().epic, contexts: ['Gate'] } } })
-  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  const w = world('rebase', { epic: EPIC.replace('**Risk**: low: it adds one function and publishes nothing', '**Risk**: high: it changes the gate') })
+  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['Gate'] } } })
+  const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
   assert.equal(brief.risk.level, 'high')
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
@@ -86,7 +86,7 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
   w.answers({ 'test.exit': '0' })
   assert.equal(nextOf(w).step, 'review-tests')
   reviewBy(w, w.records, 'tests', 't1')
-  w.commit({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', 'docs/design/stories/s01-a.md': STORY.replace('**Risk**: low: it adds one function and publishes nothing', '**Risk**: high: it changes the gate').replace('**Status**: open', '**Status**: done') }, 'feat(gate): the thing')
+  w.commit({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Risk**: low: it adds one function and publishes nothing', '**Risk**: high: it changes the gate').replace('**Status**: open', '**Status**: done') }, 'feat(gate): the thing')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
   reviewBy(w, w.records, 'security', 's1')
@@ -107,9 +107,9 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
 
 test('a change to the specs alone keeps its records through a rebase that leaves it as it was', () => {
   const w = world('spec-rebase')
-  w.write('docs/design/stories/s01-a.md', `${STORY}\nA clearer line.\n`)
-  w.sh(['git', 'add', 'docs/design/stories/s01-a.md'])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(stories): a clearer line', '-m', 'Why.'])
+  w.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, specDir(w), 'spec', 'sp1')
   const before = nextOf(w)
@@ -119,7 +119,7 @@ test('a change to the specs alone keeps its records through a rebase that leaves
   w.sh(['git', 'fetch', '-q', 'origin'])
   w.sh(['git', 'rebase', '-q', 'origin/main'])
   let next = nextOf(w)
-  assert.equal(next.epic, before.epic, 'the same change, under the same records')
+  assert.equal(next.story, before.story, 'the same change, under the same records')
   assert.equal(next.step, 'gate', next.why)
   assert.equal(w.loop('gate').status, 0)
   next = nextOf(w)
