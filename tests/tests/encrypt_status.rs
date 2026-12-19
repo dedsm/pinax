@@ -1,7 +1,9 @@
 //! `pinax encrypt --status [--json]`: the store's encryption state (off, plain, locked or unlocked), what it rests on
 //! and its remedy, through the git that PINAX_GIT names (else the one on PATH); and the refusal each state gives the
 //! commands that read pages, applied by the root before the command reads anything (brain.py's `_crypt_state`,
-//! `_filter_problem`, `_encrypt_status` and `_state_refusal`; brain's test_slow_encryption status cases).
+//! `_filter_problem`, `_encrypt_status` and `_state_refusal`; brain's test_slow_encryption status cases). A locked
+//! store whose hooks check fails (ST21: a clone before `pinax hooks --install`) says to install them first, in its
+//! remedy and in every refusal (brain's "a hookless clone says hooks first").
 
 use std::os::unix::fs::PermissionsExt;
 
@@ -13,7 +15,13 @@ const UNLOCK: &str = "pinax encrypt --unlock (needs your GPG key)";
 const REPOINT: &str = "pinax encrypt --repoint";
 const PLAIN_REMEDY: &str = "create an encrypted store with `pinax init` and copy its content in";
 const LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
-const REPOINT_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --repoint`";
+/// The remedies of a locked store whose hooks check fails: the hooks go in first.
+const HOOKS_UNLOCK: &str = "pinax hooks --install first, then pinax encrypt --unlock (needs your GPG key)";
+const HOOKS_REPOINT: &str = "pinax hooks --install first, then pinax encrypt --repoint";
+const HOOKS_LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax hooks --install` first, then `pinax \
+                                    encrypt --unlock` (needs your GPG key)";
+const HOOKS_REPOINT_REFUSAL: &str =
+    "pinax: store is locked (git-crypt): run `pinax hooks --install` first, then `pinax encrypt --repoint`";
 
 /// `encrypt --status --json`, which exits 0 whatever the state.
 fn status(s: &Sandbox) -> Value {
@@ -25,6 +33,11 @@ fn doc(state: &str, detail: &str, remedy: Option<&str>) -> Value {
     json!({"state": state, "detail": detail, "remedy": remedy, "hooks": true})
 }
 
+/// The document of a locked store whose hooks check fails.
+fn hookless(detail: &str, remedy: &str) -> Value {
+    json!({"state": "locked", "detail": detail, "remedy": remedy, "hooks": false})
+}
+
 /// The state's name, what it rests on and its remedy, from the JSON document.
 fn state(s: &Sandbox) -> (String, String, Option<String>) {
     let d = status(s);
@@ -32,7 +45,8 @@ fn state(s: &Sandbox) -> (String, String, Option<String>) {
     (text("state").unwrap_or_default(), text("detail").unwrap_or_default(), text("remedy"))
 }
 
-/// A plain store: a git repository with one commit and no sign of encryption.
+/// A plain store: a git repository with one commit and no sign of encryption, and no hooks (a sign of encryption
+/// makes it a locked store whose remedy installs the hooks first).
 fn plain() -> Sandbox {
     let s = Sandbox::new();
     s.git_init();
@@ -151,13 +165,39 @@ fn a_clone_without_the_key_is_locked() {
     assert_eq!(status(&s), doc("locked", NO_KEY, Some(UNLOCK)), "its .gitattributes deleted");
 }
 
+#[test]
+fn a_clone_without_its_hooks_says_hooks_first() {
+    let s = Sandbox::new();
+    s.locked_clone();
+    let run = s.pinax(&["encrypt", "--status"]).ok();
+    assert_eq!(run.stdout, format!("state: locked ({NO_KEY})\nremedy: {HOOKS_UNLOCK}\n"));
+    assert_eq!(status(&s), hookless(NO_KEY, HOOKS_UNLOCK));
+    let run = s.pinax(&["config"]).code(1);
+    assert_eq!(run.said(), [HOOKS_LOCKED_REFUSAL], "every refusal says hooks first");
+    s.install_hooks();
+    assert_eq!(status(&s), doc("locked", NO_KEY, Some(UNLOCK)), "installed, the hooks go in no more");
+    assert_eq!(s.pinax(&["config"]).code(1).said(), [LOCKED_REFUSAL]);
+    std::fs::remove_file(s.hooks_dir().join("post-commit")).expect("removed");
+    assert_eq!(status(&s), hookless(NO_KEY, HOOKS_UNLOCK), "one hook gone fails the check");
+}
+
+#[test]
+fn only_a_locked_store_judges_its_hooks() {
+    let s = plain();
+    assert_eq!(status(&s)["hooks"], json!(true), "plain");
+    let s = Sandbox::new();
+    s.crypt_store();
+    assert_eq!(status(&s), doc("unlocked", "unlocked", None), "unlocked, without its hooks");
+    assert_eq!(Sandbox::new().pinax(&["encrypt", "--status", "--json"]).ok().json()["hooks"], json!(true), "off");
+}
+
 // ------------------------------------------------------------------ each sign of encryption, alone
 
 #[test]
 fn a_working_gitattributes_that_names_the_filter_is_a_sign() {
     let s = plain();
     s.write(".gitattributes", "*.md filter=git-crypt diff=git-crypt\n");
-    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(UNLOCK.into())));
+    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(HOOKS_UNLOCK.into())));
     s.write(".gitattributes", "*.md filter=git-cryptx\n");
     assert_eq!(state(&s).0, "plain", "another filter's name is no sign");
 }
@@ -168,7 +208,7 @@ fn heads_gitattributes_that_names_the_filter_is_a_sign() {
     s.write(".gitattributes", GITATTRIBUTES);
     s.commit_all("store: 1 file");
     std::fs::remove_file(s.store().join(".gitattributes")).expect("removed");
-    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(UNLOCK.into())));
+    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(HOOKS_UNLOCK.into())));
 }
 
 #[test]
@@ -177,7 +217,7 @@ fn a_git_crypt_directory_in_head_is_a_sign() {
     s.write(".git-crypt/.gitattributes", "* !filter !diff\n");
     s.commit_all("store: 1 file");
     std::fs::remove_dir_all(s.store().join(".git-crypt")).expect("removed");
-    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(UNLOCK.into())));
+    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(HOOKS_UNLOCK.into())));
 }
 
 #[test]
@@ -192,7 +232,7 @@ fn a_tracked_file_that_is_still_ciphertext_is_a_sign() {
     s.write_bytes("raw/x.md", &cipher);
     assert_eq!(state(&s).0, "plain", "an untracked file is no sign");
     s.commit_all("raw: 1 file");
-    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(UNLOCK.into())));
+    assert_eq!(state(&s), ("locked".into(), NO_KEY.into(), Some(HOOKS_UNLOCK.into())));
 }
 
 // ------------------------------------------------------------------ the filter, when the key is here
@@ -206,7 +246,7 @@ fn a_filter_that_cannot_run_locks_a_store_whose_key_is_here() {
     let check = |s: &Sandbox, want: (String, String)| {
         let (state, detail, remedy) = state(s);
         assert_eq!((state, detail), want);
-        assert_eq!(remedy.as_deref(), Some(REPOINT));
+        assert_eq!(remedy.as_deref(), Some(HOOKS_REPOINT), "a crypt store without its hooks");
     };
     let clean = s.git(&["config", "--get", "filter.git-crypt.clean"]).ok().stdout.trim().to_owned();
 
@@ -216,7 +256,8 @@ fn a_filter_that_cannot_run_locks_a_store_whose_key_is_here() {
     assert_eq!(
         run.stdout,
         format!(
-            "state: locked (the git-crypt filter cannot run (filter.git-crypt.clean is not set))\nremedy: {REPOINT}\n"
+            "state: locked (the git-crypt filter cannot run (filter.git-crypt.clean is not set))\nremedy: \
+             {HOOKS_REPOINT}\n"
         )
     );
 
@@ -351,7 +392,12 @@ fn a_store_whose_filter_cannot_run_refuses_with_the_repoint_remedy() {
     s.crypt_store();
     s.git(&["config", "--unset", "filter.git-crypt.clean"]).ok();
     let run = s.pinax(&["config"]).code(1);
-    assert_eq!(run.said(), [REPOINT_REFUSAL]);
+    assert_eq!(run.said(), [HOOKS_REPOINT_REFUSAL], "a crypt store without its hooks");
+    s.install_hooks();
+    let run = s.pinax(&["config"]).code(1);
+    assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --repoint`"]);
+    let (_, _, remedy) = state(&s);
+    assert_eq!(remedy.as_deref(), Some(REPOINT));
 }
 
 #[test]

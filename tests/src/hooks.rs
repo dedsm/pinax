@@ -1,0 +1,93 @@
+//! The store's git hooks and its remote: the hooks `pinax hooks --install` writes (the store's own, then installed
+//! with the activity warm off, so no run leaves a process behind it), a bare repository as `origin`, and another
+//! machine's clone of it, unlocked with the store's key.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::{Run, Sandbox};
+
+/// The hooks Pinax installs, in the order it names them.
+pub const HOOKS: [&str; 4] = ["pre-commit", "commit-msg", "pre-push", "post-commit"];
+
+impl Sandbox {
+    /// The store's hooks directory: `.git/hooks`.
+    pub fn hooks_dir(&self) -> PathBuf {
+        self.store().join(".git").join("hooks")
+    }
+
+    /// `pinax hooks --install`, which must exit 0.
+    #[track_caller]
+    pub fn install_hooks(&self) -> Run {
+        self.pinax(&["hooks", "--install"]).ok()
+    }
+
+    /// Sets how the post-commit hook warms the activity cache (`hooks.warm`: detach, inline or off) for the store,
+    /// in this machine's local.toml.
+    pub fn warm(&self, mode: &str) {
+        self.write_local(&format!("[stores.\"{}\".hooks]\nwarm = \"{mode}\"\n", self.store().display()));
+    }
+
+    /// Makes the store's path an opted-in store (`opted_in_store`) whose hooks are installed, the activity warm off.
+    #[track_caller]
+    pub fn hooked_store(&self) {
+        self.opted_in_store();
+        self.warm("off");
+        self.install_hooks();
+    }
+
+    /// Makes a bare repository beside the store (`remote.git` under the sandbox's root) the store's `origin`, and
+    /// pushes `main` to it past the hooks; its path.
+    #[track_caller]
+    pub fn bare_remote(&self) -> PathBuf {
+        let remote = self.root().join("remote.git");
+        let path = remote.to_str().expect("UTF-8");
+        self.git_in(self.root(), &["init", "-q", "--bare", path]).ok();
+        self.git(&["remote", "add", "origin", path]).ok();
+        self.git(&["push", "-q", "--no-verify", "-u", "origin", "main"]).ok();
+        remote
+    }
+
+    /// The commit `main` names in the bare remote.
+    #[track_caller]
+    pub fn remote_head(&self) -> String {
+        let remote = self.root().join("remote.git");
+        let run = self.git_in(&remote, &["rev-parse", "main"]).ok();
+        run.stdout.trim().to_owned()
+    }
+
+    /// Another machine: a clone of the bare remote (`clone` under the sandbox's root), unlocked with the store's
+    /// key, whose own commits run no hook; its path.
+    #[track_caller]
+    pub fn other_machine(&self) -> PathBuf {
+        let clone = self.root().join("clone");
+        let key = self.root().join("store.key");
+        let (remote, at) = (self.root().join("remote.git"), clone.to_str().expect("UTF-8"));
+        self.git_in(self.root(), &["clone", "-q", remote.to_str().expect("UTF-8"), at]).ok();
+        self.crypt(&self.store(), &["export-key", key.to_str().expect("UTF-8")]);
+        self.crypt(&clone, &["unlock", key.to_str().expect("UTF-8")]);
+        self.filter_at(&clone);
+        self.git_in(&clone, &["config", "core.hooksPath", "/dev/null"]).ok();
+        clone
+    }
+
+    /// Writes `text` at `rel` in the repository at `dir`, commits every change there with `message` and pushes it to
+    /// its `origin`.
+    #[track_caller]
+    pub fn push_from(&self, dir: &Path, rel: &str, text: &str, message: &str) {
+        let p = dir.join(rel);
+        fs::create_dir_all(p.parent().expect("a parent")).expect("directories");
+        fs::write(&p, text).expect("a file written");
+        self.commit_all_at(dir, message);
+        self.git_in(dir, &["push", "-q", "origin", "main"]).ok();
+    }
+
+    /// `pinax hook <args>` from the store, as git runs a hook, with `env` set beside the sandbox's environment.
+    pub fn hook(&self, args: &[&str], env: &[(&str, &str)]) -> Run {
+        let mut c = self.command(&crate::bin(), &self.store());
+        for (k, v) in env {
+            c.env(k, v);
+        }
+        Run::from(c.arg("hook").args(args).output().expect("pinax runs (is PINAX_BIN built?)"))
+    }
+}

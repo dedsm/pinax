@@ -16,18 +16,20 @@
 //!
 //! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
 //! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked, locked and opted in to
-//! fixed-clock commits (`crypt`).
+//! fixed-clock commits (`crypt`), the hooks installed and a bare remote with another machine's clone (`hooks`).
 
 mod contract;
 mod crypt;
 mod env;
 mod git;
+mod hooks;
 mod machine;
 mod pages;
 mod store;
 
 pub use contract::golden;
 pub use crypt::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE};
+pub use hooks::HOOKS;
 pub use pages::{PERSONAL, STAMP, bucket, fm};
 
 use std::fs;

@@ -1,6 +1,6 @@
 //! Stores encrypted with git-crypt: an unlocked one (the key in its git directory, the filter configured and
-//! required) and a clone of one without the key (locked). The key is git-crypt's own symmetric key: nothing here
-//! needs GnuPG.
+//! required) and a clone of one without the key (locked), with its hooks or without. The key is git-crypt's own
+//! symmetric key: nothing here needs GnuPG.
 
 use std::path::{Path, PathBuf};
 
@@ -52,20 +52,8 @@ impl Sandbox {
     #[track_caller]
     pub fn crypt_store_at(&self, dir: &Path) {
         self.git_init_at(dir);
-        let run = self.command(Path::new("git-crypt"), dir).arg("init").output().expect("git-crypt runs");
-        assert!(run.status.success(), "git-crypt init: {}", String::from_utf8_lossy(&run.stderr));
-        // git-crypt writes the filter with the path it was started by, which is bare when PATH found it: the store
-        // gets the absolute one, as `pinax init` sets it.
-        let gc = git_crypt();
-        let gc = gc.to_str().expect("UTF-8");
-        for (key, verb) in [
-            ("filter.git-crypt.clean", "clean"),
-            ("filter.git-crypt.smudge", "smudge"),
-            ("diff.git-crypt.textconv", "diff"),
-        ] {
-            self.git_in(dir, &["config", key, &format!("\"{gc}\" {verb}")]).ok();
-        }
-        self.git_in(dir, &["config", "filter.git-crypt.required", "true"]).ok();
+        self.crypt(dir, &["init"]);
+        self.filter_at(dir);
         for (rel, text) in [(".gitattributes", GITATTRIBUTES), (".gitignore", GITIGNORE), crate::STAMP, (PAGE, "# p\n")]
         {
             let p = dir.join(rel);
@@ -93,14 +81,47 @@ impl Sandbox {
         self.commit_all("store: 2 files");
     }
 
-    /// Makes the store's path a locked store: a clone of an unlocked one (made beside it, at `origin` under the
-    /// sandbox's root), which has neither the key nor the filter, so its working files are ciphertext.
+    /// Makes the store's path a locked store whose hooks are installed: a locked clone (`locked_clone`), then
+    /// `pinax hooks --install`, as a store is once it is set up on a machine.
     #[track_caller]
     pub fn locked_store(&self) {
+        self.locked_clone();
+        self.install_hooks();
+    }
+
+    /// Makes the store's path a locked clone: a clone of an unlocked store (made beside it, at `origin` under the
+    /// sandbox's root), which has neither the key, nor the filter, nor the hooks, so its working files are
+    /// ciphertext.
+    #[track_caller]
+    pub fn locked_clone(&self) {
         let origin = self.root().join("origin");
         self.crypt_store_at(&origin);
         let store = self.store();
         let (origin, store) = (origin.to_str().expect("UTF-8"), store.to_str().expect("UTF-8"));
         self.git_in(self.root(), &["clone", "-q", origin, store]).ok();
+    }
+
+    /// `git-crypt <args>` in `dir`, which must exit 0.
+    #[track_caller]
+    pub(crate) fn crypt(&self, dir: &Path, args: &[&str]) {
+        let run = self.command(Path::new("git-crypt"), dir).args(args).output().expect("git-crypt runs");
+        assert!(run.status.success(), "git-crypt {args:?}: {}", String::from_utf8_lossy(&run.stderr));
+    }
+
+    /// Points the git-crypt filter of the repository at `dir` at the absolute path of the git-crypt on PATH, and
+    /// requires it. git-crypt writes the filter with the path it was started by, which is bare when PATH found it:
+    /// the store gets the absolute one, as `pinax init` sets it.
+    #[track_caller]
+    pub(crate) fn filter_at(&self, dir: &Path) {
+        let gc = git_crypt();
+        let gc = gc.to_str().expect("UTF-8");
+        for (key, verb) in [
+            ("filter.git-crypt.clean", "clean"),
+            ("filter.git-crypt.smudge", "smudge"),
+            ("diff.git-crypt.textconv", "diff"),
+        ] {
+            self.git_in(dir, &["config", key, &format!("\"{gc}\" {verb}")]).ok();
+        }
+        self.git_in(dir, &["config", "filter.git-crypt.required", "true"]).ok();
     }
 }

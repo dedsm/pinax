@@ -22,10 +22,7 @@ const KEY: &str = ".git-crypt/keys/default/0/0123456789abcdef0123456789abcdef012
 fn pushed() -> Sandbox {
     let s = Sandbox::new();
     s.opted_in_store();
-    let remote = remote(&s);
-    s.git_in(s.root(), &["init", "-q", "--bare", &remote]).ok();
-    s.git(&["remote", "add", "origin", &remote]).ok();
-    s.git(&["push", "-q", "--no-verify", "-u", "origin", "main"]).ok();
+    s.bare_remote();
     s
 }
 
