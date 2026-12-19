@@ -265,7 +265,7 @@ mod tests {
             self.did("create");
             self.create.clone()
         }
-        fn clone(&self, _url: &str, _place: Place) -> Result<(), String> {
+        fn clone(&self, _url: &str, _from: &Path, _place: Place) -> Result<(), String> {
             unreachable!("init never clones")
         }
         fn signing_key(&self) -> Option<String> {

@@ -9,15 +9,15 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use crate::init::pinax_for;
 use crate::ports::{Place, RepoSetup};
 
-/// Clones `url` into the place `setup` reaches at `dest`: refused, nothing touched, when something other than an
+/// Clones `url` (a path read from the working directory `from`) into the place `setup` reaches at `dest`: refused, nothing touched, when something other than an
 /// empty directory is there; refused with git's words, whatever was made removed, when git fails.
-pub fn clone(dest: &Path, url: &str, setup: &dyn RepoSetup) -> Result<(), Refusal> {
+pub fn clone(dest: &Path, url: &str, from: &Path, setup: &dyn RepoSetup) -> Result<(), Refusal> {
     let place = setup.place();
     if place == Place::Taken {
         return Err(Refusal::new(RefusalCode::BadValue, format!("{} exists and is not empty", dest.display())));
     }
     setup
-        .clone(url, place)
+        .clone(url, from, place)
         .map_err(|why| Refusal::new(RefusalCode::NotARepository, format!("git clone failed: {}", why.trim())))
 }
 
@@ -51,7 +51,7 @@ mod tests {
         fn create(&self, _place: Place) -> Result<(), String> {
             unreachable!("clone never inits")
         }
-        fn clone(&self, url: &str, place: Place) -> Result<(), String> {
+        fn clone(&self, url: &str, _from: &Path, place: Place) -> Result<(), String> {
             self.asked.borrow_mut().push((url.to_owned(), place));
             self.cloned.clone()
         }
@@ -69,7 +69,7 @@ mod tests {
     fn a_free_or_empty_place_is_cloned_into() {
         for place in [Place::Free, Place::Empty] {
             let g = ground(place, Ok(()));
-            assert_eq!(clone(Path::new("/s"), "/r.git", &g), Ok(()));
+            assert_eq!(clone(Path::new("/s"), "/r.git", Path::new("/w"), &g), Ok(()));
             assert_eq!(*g.asked.borrow(), [("/r.git".to_owned(), place)]);
         }
     }
@@ -77,7 +77,7 @@ mod tests {
     #[test]
     fn a_taken_place_is_refused_before_git_runs() {
         let g = ground(Place::Taken, Ok(()));
-        let refusal = clone(Path::new("/s"), "/r.git", &g).expect_err("refused");
+        let refusal = clone(Path::new("/s"), "/r.git", Path::new("/w"), &g).expect_err("refused");
         assert_eq!((refusal.code(), refusal.to_string()), (RefusalCode::BadValue, "/s exists and is not empty".into()));
         assert!(g.asked.borrow().is_empty());
     }
@@ -85,7 +85,7 @@ mod tests {
     #[test]
     fn a_clone_git_refuses_says_what_git_said() {
         let g = ground(Place::Free, Err("fatal: repository '/r.git' does not exist\n".into()));
-        let refusal = clone(Path::new("/s"), "/r.git", &g).expect_err("refused");
+        let refusal = clone(Path::new("/s"), "/r.git", Path::new("/w"), &g).expect_err("refused");
         assert_eq!(refusal.code(), RefusalCode::NotARepository);
         assert_eq!(refusal.to_string(), "git clone failed: fatal: repository '/r.git' does not exist");
     }

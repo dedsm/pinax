@@ -29,9 +29,10 @@ impl RepoSetup for Repo {
         self.made_in(place, &["init", "-q", "-b", "main"])
     }
 
-    fn clone(&self, url: &str, place: Place) -> Result<(), String> {
+    fn clone(&self, url: &str, from: &Path, place: Place) -> Result<(), String> {
         // `.`: git runs in the place itself; `--` so a URL can never be read as an option.
-        self.made_in(place, &["clone", "-q", "--", url, "."])
+        let source = source(url, from);
+        self.made_in(place, &["clone", "-q", "--", &source, "."])
     }
 
     fn signing_key(&self) -> Option<String> {
@@ -100,7 +101,35 @@ impl Repo {
     }
 }
 
+/// The repository git clones: a URL or an scp-like address as given, a path read from `from`, since git runs in the
+/// new store. git's own rule (`url_is_local_not_ssh`): a path has no `:`, or a `/` before its first one.
+fn source(url: &str, from: &Path) -> String {
+    let local = match (url.find(':'), url.find('/')) {
+        (None, _) => true,
+        (Some(colon), Some(slash)) => slash < colon,
+        (Some(_), None) => false,
+    };
+    if local { from.join(url).to_string_lossy().into_owned() } else { url.to_owned() }
+}
+
 /// Whether the directory at `dest` holds nothing (one that cannot be listed does not).
 fn empty(dest: &Path) -> bool {
     fs::read_dir(dest).is_ok_and(|mut entries| entries.next().is_none())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_is_read_from_the_working_directory_and_a_url_kept() {
+        let from = Path::new("/w");
+        assert_eq!(source("origin", from), "/w/origin");
+        assert_eq!(source("../r.git", from), "/w/../r.git");
+        assert_eq!(source("/abs/r.git", from), "/abs/r.git");
+        assert_eq!(source("./a:b", from), "/w/./a:b", "a slash before the colon: a path");
+        assert_eq!(source("host:store.git", from), "host:store.git", "scp-like");
+        assert_eq!(source("ssh://host/store.git", from), "ssh://host/store.git");
+        assert_eq!(source("file:///abs/r.git", from), "file:///abs/r.git");
+    }
 }

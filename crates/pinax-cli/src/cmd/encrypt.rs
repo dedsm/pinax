@@ -34,6 +34,9 @@ struct Status {
     findings: Option<Vec<String>>,
 }
 
+/// The line an unlock ends with (`encrypt --unlock`, and `clone --key-file`).
+pub(super) const UNLOCKED: &str = "unlocked";
+
 /// The line a deep check with no finding prints.
 const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed file, every message is generated";
 
@@ -46,7 +49,7 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
             unlock(key_file.as_deref(), cx, out, err)
         });
         return match ran {
-            Ok(()) => writeln!(out, "unlocked").map(|()| 0),
+            Ok(()) => writeln!(out, "{UNLOCKED}").map(|()| 0),
             Err(refused) => {
                 writeln!(err, "pinax: {refused}")?;
                 Ok(refused.exit_status())
