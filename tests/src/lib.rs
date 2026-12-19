@@ -30,9 +30,9 @@
 //! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked, locked and opted in to
 //! fixed-clock commits, their keys exported, a key of no store, a linked worktree and a checkout's unlock lock held by
 //! the test (`crypt`), GnuPG keys of the sandbox's own and a store's key encrypted to one (`gpg`), the hooks installed
-//! and a bare remote with another machine's clone (`hooks`). A run may be left running (`Sandbox::start`) while the
-//! test holds what it waits on, its stderr read as it comes (`Running`). The briefing's workload pages and its
-//! document are `workload`'s.
+//! and a bare remote with another machine's clone (`hooks`), and a store `pinax init` made (`store`). A run may be
+//! left running (`Sandbox::start`) while the test holds what it waits on, its stderr read as it comes (`Running`). The
+//! briefing's workload pages and its document are `workload`'s.
 
 mod contract;
 mod crypt;
