@@ -8,21 +8,23 @@
 //! key file under `.git-crypt/keys/default/0/`, each refusal naming the commit that brought the blob; every commit's
 //! message is a generated one (G6). Each refusal is one line starting with the gate's mark.
 
-use pinax_encryption::fixed::is_released;
+use std::collections::BTreeMap;
+
+use pinax_encryption::fixed::{is_key_file, is_released, released};
 use pinax_encryption::state::CryptState;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::is_ciphertext;
 
-use crate::crypt_rules::{g3_short, is_key_file, is_openpgp};
+use crate::crypt_rules::{g3_short, is_openpgp};
 use crate::message_rules::generated;
-use crate::ports::{ObjectId, PushRange, PushRangeError, Range};
+use crate::ports::{ObjectId, PushLine, PushRange, PushRangeError, Range};
 
 /// The mark every refusal of the pre-push check starts with.
 pub const MARK: &str = "pinax-gate:";
 
 /// The refusals of a push from a store in `state` to `remote` of what git's pre-push `lines` name, each a line
 /// starting with the mark, read through `history`; none when the push may go.
-pub fn pre_push(state: &CryptState, remote: &str, lines: &str, history: &dyn PushRange) -> Vec<String> {
+pub fn pre_push(state: &CryptState, remote: &str, lines: &[PushLine], history: &dyn PushRange) -> Vec<String> {
     match state {
         CryptState::Unlocked => {}
         CryptState::Locked(_) => {
@@ -33,20 +35,24 @@ pub fn pre_push(state: &CryptState, remote: &str, lines: &str, history: &dyn Pus
         }
     }
     let mut out = Vec::new();
-    for line in lines.lines() {
-        let [_, local, remote_ref, remote_id] = line.split_whitespace().collect::<Vec<_>>()[..] else { continue };
-        if local.bytes().all(|b| b == b'0') {
-            continue; // a deletion sends nothing
-        }
-        if !remote_ref.starts_with("refs/heads/") {
+    for line in lines {
+        let (remote_ref, sent) = match line {
+            PushLine::Delete => continue, // a deletion sends nothing
+            PushLine::Send { remote_ref, local, remote: known } => (remote_ref, Ok((local, known))),
+            PushLine::Unreadable { remote_ref, local } => (remote_ref, Err(local)),
+        };
+        if !remote_ref.is_branch() {
             out.push(format!("{MARK} {remote_ref}: only branches are pushed"));
             continue;
         }
-        let found = range(local, remote_id, remote, history).and_then(|range| {
-            let mut found = blob_findings(&range, history)?;
-            found.extend(message_findings(&range, history)?);
-            Ok(found)
-        });
+        let found =
+            sent.map_err(|local| PushRangeError(format!("{local} is no object id"))).and_then(|(local, known)| {
+                let known = known.clone().filter(|id| history.has_object(id));
+                let range = Range { tip: local.clone(), known, remote: remote.to_owned() };
+                let mut found = blob_findings(&range, history)?;
+                found.extend(message_findings(&range, history)?);
+                Ok(found)
+            });
         match found {
             Ok(found) => out.extend(found.into_iter().map(|f| format!("{MARK} {f}"))),
             Err(e) => out.push(format!("{MARK} {remote_ref}: cannot check what would be pushed: {e}")),
@@ -55,25 +61,17 @@ pub fn pre_push(state: &CryptState, remote: &str, lines: &str, history: &dyn Pus
     out
 }
 
-/// The range a push of `local` sends to `remote`, whose branch is at `remote_id`.
-fn range(local: &str, remote_id: &str, remote: &str, history: &dyn PushRange) -> Result<Range, PushRangeError> {
-    let tip = ObjectId::parse(local).ok_or_else(|| PushRangeError(format!("{local} is no object id")))?;
-    let known = ObjectId::parse(remote_id).filter(|id| !id.is_zero() && history.has_object(id));
-    Ok(Range { tip, known, remote: remote.to_owned() })
-}
-
 /// The blobs of `range` that may not leave, each `<commit> <path>: <why>`, the commit the one that brought it.
 fn blob_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, PushRangeError> {
     let blobs = history.blobs(range)?;
     let ids: Vec<ObjectId> = blobs.iter().map(|(id, _)| id.clone()).collect();
     let raw = history.blob_bytes(&ids)?;
-    let mut bad: Vec<(ObjectId, String, &str)> = Vec::new();
-    let mut encrypted: Vec<(ObjectId, String)> = Vec::new();
+    let mut bad: Vec<(ObjectId, RelPath, &str)> = Vec::new();
+    let mut encrypted: Vec<(ObjectId, RelPath)> = Vec::new();
     for (id, path) in blobs {
         let data = raw.get(&id).map(Vec::as_slice).unwrap_or_default();
-        let fixed = RelPath::new(&path).ok().filter(|p| !pinax_encryption::fixed::released(p).is_empty());
-        if let Some(fixed) = fixed {
-            if !is_released(&fixed, id.as_str()) {
+        if !released(&path).is_empty() {
+            if !is_released(&path, id.as_str()) {
                 bad.push((id, path, "not a released form of this fixed file"));
             }
         } else if is_key_file(&path) && is_openpgp(data) {
@@ -89,10 +87,11 @@ fn blob_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, 
             bad.push((id.clone(), path.clone(), g3_short(why)));
         }
     }
+    let introduced = if bad.is_empty() { BTreeMap::new() } else { history.introduced_by(range) };
     Ok(bad
         .into_iter()
         .map(|(id, path, why)| {
-            let commit = history.introduced_by(range, &id).unwrap_or_else(|| range.tip.clone());
+            let commit = introduced.get(&id).unwrap_or(&range.tip);
             format!("{commit} {path}: {why}")
         })
         .collect())
@@ -110,12 +109,11 @@ fn message_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
 
     use pinax_encryption::state::{Cause, Locked};
 
     use super::*;
-    use crate::ports::Undecryptable;
+    use crate::ports::{RemoteRef, Undecryptable};
 
     /// A history in memory that no line may read.
     struct Unread;
@@ -124,16 +122,16 @@ mod tests {
         fn has_object(&self, _id: &ObjectId) -> bool {
             panic!("P1 read the history for a line it decides alone")
         }
-        fn blobs(&self, _range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
+        fn blobs(&self, _range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError> {
             panic!("P1 read the history for a line it decides alone")
         }
         fn blob_bytes(&self, _ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, PushRangeError> {
             panic!("P1 read the history for a line it decides alone")
         }
-        fn undecryptable(&self, _blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>> {
+        fn undecryptable(&self, _blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
             panic!("P1 read the history for a line it decides alone")
         }
-        fn introduced_by(&self, _range: &Range, _id: &ObjectId) -> Option<ObjectId> {
+        fn introduced_by(&self, _range: &Range) -> BTreeMap<ObjectId, ObjectId> {
             panic!("P1 read the history for a line it decides alone")
         }
         fn messages(&self, _range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
@@ -143,22 +141,20 @@ mod tests {
 
     #[test]
     fn each_line_is_decided_before_the_history_is_read() {
-        let (zero, sha) = ("0".repeat(40), "1".repeat(40));
-        let deletion = format!("(delete) {zero} refs/heads/side {sha}\n");
-        assert_eq!(pre_push(&CryptState::Unlocked, "origin", &deletion, &Unread), Vec::<String>::new());
-        let tag = format!("refs/tags/t1 {sha} refs/tags/t1 {zero}\nrefs/heads/main\n");
-        assert_eq!(
-            pre_push(&CryptState::Unlocked, "origin", &tag, &Unread),
-            ["pinax-gate: refs/tags/t1: only branches are pushed"]
-        );
+        let sha = ObjectId::parse(&"1".repeat(40)).expect("an id");
+        let send = |to: &str| PushLine::Send { remote_ref: RemoteRef(to.into()), local: sha.clone(), remote: None };
+        let unlocked = |lines: &[PushLine]| pre_push(&CryptState::Unlocked, "origin", lines, &Unread);
+        assert_eq!(unlocked(&[PushLine::Delete]), Vec::<String>::new());
+        assert_eq!(unlocked(&[send("refs/tags/t1")]), ["pinax-gate: refs/tags/t1: only branches are pushed"]);
+        let tag = PushLine::Unreadable { remote_ref: RemoteRef("refs/tags/t2".into()), local: "x".into() };
+        assert_eq!(unlocked(&[tag]), ["pinax-gate: refs/tags/t2: only branches are pushed"]);
         let locked = CryptState::Locked(Locked { cause: Cause::NoKey, hooks: true });
-        let main = format!("refs/heads/main {sha} refs/heads/main {zero}\n");
         assert_eq!(
-            pre_push(&locked, "origin", &main, &Unread),
+            pre_push(&locked, "origin", &[send("refs/heads/main")], &Unread),
             ["pinax-gate: store is locked (git-crypt): nothing is pushed from a locked checkout"]
         );
         assert_eq!(
-            pre_push(&CryptState::Plain, "origin", "", &Unread),
+            pre_push(&CryptState::Plain, "origin", &[], &Unread),
             ["pinax-gate: this store is not encrypted: nothing is pushed from it"]
         );
     }

@@ -523,7 +523,7 @@ impl StagedTree for Repo {
         self.blob_map(ids)
     }
 
-    fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>> {
+    fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
         self.judge_all(blobs)
     }
 

@@ -132,7 +132,7 @@ pub trait StagedTree {
 
     /// For each encrypted blob of `blobs` (its id and the path it is read at), why it is not a plaintext a commit may
     /// record, or none when it decrypts to text.
-    fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>>;
+    fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>>;
 
     /// The repository's attribute sources (G5).
     fn attribute_sources(&self) -> AttributeSources;
@@ -146,6 +146,35 @@ impl fmt::Display for PushRangeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
+}
+
+/// The ref a push names on the remote side.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteRef(pub String);
+
+impl RemoteRef {
+    /// Whether it is a branch (`refs/heads/…`), the only refs a store pushes.
+    pub fn is_branch(&self) -> bool {
+        self.0.starts_with("refs/heads/")
+    }
+}
+
+impl fmt::Display for RemoteRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// What one of git's pre-push lines (`<local ref> <local id> <remote ref> <remote id>`) asks, parsed by the git
+/// adapter; a line that is not four words asks nothing and is no line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PushLine {
+    /// A ref deleted on the remote (the local id all zeros): nothing is sent.
+    Delete,
+    /// The commit `local` sent to `remote_ref`, which the remote holds at `remote` (none: it holds no such ref).
+    Send { remote_ref: RemoteRef, local: ObjectId, remote: Option<ObjectId> },
+    /// A line whose local id is no object id: what it sends cannot be told.
+    Unreadable { remote_ref: RemoteRef, local: String },
 }
 
 /// What a push of one branch sends: the commits from `tip` back, less `known` (the remote's id, when it is here) and
@@ -163,16 +192,17 @@ pub trait PushRange {
     fn has_object(&self, id: &ObjectId) -> bool;
 
     /// Every blob `range` brings, with the path it is brought at, in git's order (`rev-list --objects`).
-    fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError>;
+    fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError>;
 
     /// The bytes git stores for each blob of `ids` (ciphertext as it is).
     fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, PushRangeError>;
 
     /// For each encrypted blob of `blobs` (its id and its path), why it is not plaintext a commit may hold, or none.
-    fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>>;
+    fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>>;
 
-    /// The first commit of `range`, oldest first, that adds the blob `id`; none when git cannot say.
-    fn introduced_by(&self, range: &Range, id: &ObjectId) -> Option<ObjectId>;
+    /// Each blob a commit of `range` adds, with the first such commit, oldest first: read once for the range; empty
+    /// when git cannot say.
+    fn introduced_by(&self, range: &Range) -> BTreeMap<ObjectId, ObjectId>;
 
     /// Each commit of `range` with its message, as git stores it.
     fn messages(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError>;

@@ -27,6 +27,19 @@ pub const FIXED_FILES: [RelPath; 2] = [RelPath::from_static(".gitattributes"), R
 /// git-crypt's directory: everything under it is plaintext.
 pub const CRYPT_DIR: &str = ".git-crypt";
 
+/// git-crypt's own attributes file, under its directory.
+pub const CRYPT_ATTRIBUTES: RelPath = RelPath::from_static(".git-crypt/.gitattributes");
+
+/// The bytes Pinax writes today at each fixed path: what the gate's G4 lets a commit record there.
+pub const CURRENT: [(RelPath, &str); 3] = [
+    (RelPath::from_static(".gitattributes"), GITATTRIBUTES),
+    (RelPath::from_static(".gitignore"), GITIGNORE),
+    (CRYPT_ATTRIBUTES, GITCRYPT_ATTRIBUTES),
+];
+
+/// Where git-crypt keeps the default key, encrypted to each GPG user, under its directory.
+const KEY_DIR: &str = "keys/default/0/";
+
 /// The blob ids of every form a released CLI (brain's included) wrote at each fixed path. Append-only: history keeps
 /// older forms, and the pre-push check and `encrypt --status --deep` accept any of them; the gate's G4 accepts only
 /// today's bytes.
@@ -61,6 +74,22 @@ pub fn is_released(path: &RelPath, blob_id: &str) -> bool {
     released(path).contains(&blob_id)
 }
 
+/// Today's bytes at the fixed path `path`; none for a path that is not fixed.
+pub fn current(path: &RelPath) -> Option<&'static str> {
+    CURRENT.iter().find(|(p, _)| p == path).map(|(_, bytes)| *bytes)
+}
+
+/// Whether `path` is a key file git-crypt writes: `.git-crypt/keys/default/0/<40 hex>.gpg`. A literal prefix, 40
+/// hexadecimal digits and a suffix: no pattern crate is worth it for that (D-003).
+pub fn is_key_file(path: &RelPath) -> bool {
+    path.as_str()
+        .strip_prefix(CRYPT_DIR)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .and_then(|rest| rest.strip_prefix(KEY_DIR))
+        .and_then(|rest| rest.strip_suffix(".gpg"))
+        .is_some_and(|hex| hex.len() == 40 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 /// Whether `path` is stored in plaintext: one of the two fixed files at the root, or anything under `.git-crypt/`.
 pub fn is_plaintext_path(path: &RelPath) -> bool {
     FIXED_FILES.contains(path) || path.as_str().strip_prefix(CRYPT_DIR).is_some_and(|rest| rest.starts_with('/'))
@@ -69,6 +98,11 @@ pub fn is_plaintext_path(path: &RelPath) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn today_s_bytes_are_kept_at_each_fixed_file() {
+        assert!(FIXED_FILES.iter().all(|p| CURRENT.iter().any(|(c, _)| c == p)));
+    }
 
     /// The id git gives a blob of `data`: SHA-1 over `blob <length>\0<data>`.
     fn blob_id(data: &[u8]) -> String {
@@ -83,15 +117,20 @@ mod tests {
     }
 
     #[test]
+    fn a_key_file_is_named_as_git_crypt_names_it() {
+        assert!(is_key_file(&path(".git-crypt/keys/default/0/0123456789ABCDEF0123456789abcdef01234567.gpg")));
+        assert!(!is_key_file(&path(".git-crypt/keys/default/0/0123.gpg")));
+        assert!(!is_key_file(&path(".git-crypt/keys/default/1/0123456789abcdef0123456789abcdef01234567.gpg")));
+        assert_eq!(current(&path(".git-crypt/.gitattributes")), Some(GITCRYPT_ATTRIBUTES));
+        assert_eq!(current(&path("projects/p.md")), None);
+    }
+
+    #[test]
     fn todays_fixed_files_are_released_forms() {
         // A change to a fixed file must add its blob id to RELEASED (append-only), or the pre-push check refuses
         // every store's history.
-        for (rel, bytes) in [
-            (".gitattributes", GITATTRIBUTES),
-            (".gitignore", GITIGNORE),
-            (".git-crypt/.gitattributes", GITCRYPT_ATTRIBUTES),
-        ] {
-            assert!(is_released(&path(rel), &blob_id(bytes.as_bytes())), "{rel}: {}", blob_id(bytes.as_bytes()));
+        for (rel, bytes) in CURRENT {
+            assert!(is_released(&rel, &blob_id(bytes.as_bytes())), "{rel}: {}", blob_id(bytes.as_bytes()));
         }
         let lines: Vec<&str> = GITATTRIBUTES.lines().collect();
         assert_eq!(lines.len(), 5);

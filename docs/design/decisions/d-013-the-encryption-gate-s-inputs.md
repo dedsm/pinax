@@ -23,7 +23,9 @@ git adapter read for them, and the `uses` of each names only what earlier storie
 
 ## Decision
 
-- **The root reads the pre-push lines from stdin**, whole, once, and hands them to the Gate as text (D-011, amended).
+- **The root reads the pre-push lines from stdin**, whole, once (D-011, amended); **the git adapter parses them**
+  (`pinax_git::objects::push_lines`) into what each asks, a deletion, a branch's ids sent or a local id that is no
+  object id, and the Gate judges those values (`PushLine`): nothing but the git adapter reads git's text (rule 3).
 - **The root reads the commit message file** through the fs adapter's `read_named` (`pinax_fs::store`), from the
   working directory, once, and hands the Gate its text: input a verb is given by name, read as stdin is read. No
   port: the Gate judges text it receives, and a port with one caller and one adapter would test nothing more (D-011's
@@ -38,8 +40,8 @@ git adapter read for them, and the `uses` of each names only what earlier storie
 - **StagedTree grows the encryption rules' reads** (the index's entries with their modes, HEAD's ids, raw blob bytes,
   the decrypting read judged, the attribute sources) and **PushRange is defined** (whether an object is here, the
   blobs a range brings, their bytes and decrypting reads, the commit that brought a blob, the messages). An object id
-  is a type of the Gate's (`ObjectId`), parsed at the port. The commit that brought a blob is git's
-  `log --find-object`, oldest first, in place of brain's parse of `log --raw` (rule 10).
+  is a type of the Gate's (`ObjectId`), parsed at the port, and so is a blob's path (`RelPath`). The commit that
+  brought each blob is read once per range, from `log --reverse --raw`, as brain reads it.
 
 ## Rejected
 

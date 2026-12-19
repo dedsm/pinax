@@ -13,7 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pinax_encryption::fixed::{CRYPT_DIR, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, is_plaintext_path};
+use pinax_encryption::fixed::{CRYPT_ATTRIBUTES, FIXED_FILES, current, is_key_file, is_plaintext_path};
 use pinax_kernel::finding::{Finding, Rule, Severity};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{StoreFiles, is_ciphertext};
@@ -71,14 +71,6 @@ pub(crate) fn g3_short(why: Undecryptable) -> &'static str {
     }
 }
 
-/// Whether `path` is a key file git-crypt writes: `.git-crypt/keys/default/0/<40 hex>.gpg`. A literal prefix, 40
-/// hexadecimal digits and a suffix: no pattern crate is worth it for that (D-003).
-pub(crate) fn is_key_file(path: &str) -> bool {
-    path.strip_prefix(".git-crypt/keys/default/0/")
-        .and_then(|rest| rest.strip_suffix(".gpg"))
-        .is_some_and(|hex| hex.len() == 40 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
 /// Whether `data` starts with an OpenPGP packet, as a key file git-crypt writes does.
 pub(crate) fn is_openpgp(data: &[u8]) -> bool {
     data.first().is_some_and(|b| *b >= 0x80)
@@ -123,7 +115,7 @@ pub fn encryption(tree: &dyn StagedTree, sources: &AttributeSources, attr_source
                 && is_ciphertext(bytes(entry))
         })
         .collect();
-    let blobs: Vec<(ObjectId, String)> = changed.iter().map(|(p, e)| (e.id.clone(), p.to_string())).collect();
+    let blobs: Vec<(ObjectId, RelPath)> = changed.iter().map(|(p, e)| (e.id.clone(), (*p).clone())).collect();
     for ((path, _), why) in changed.iter().zip(tree.undecryptable(&blobs)) {
         if let Some(why) = why {
             found.push(Finding::error(DECRYPT, path, g3(why)));
@@ -138,21 +130,21 @@ pub fn encryption(tree: &dyn StagedTree, sources: &AttributeSources, attr_source
 fn fixed(entries: &BTreeMap<RelPath, Entry>, raw: &BTreeMap<ObjectId, Vec<u8>>) -> Vec<Finding> {
     let bytes = |entry: &Entry| raw.get(&entry.id).map(Vec::as_slice).unwrap_or_default();
     let mut found = Vec::new();
-    for (path, want) in [(".gitattributes", GITATTRIBUTES), (".gitignore", GITIGNORE)] {
-        let path = RelPath::from_static(path);
-        let held = entries.get(&path).filter(|e| e.regular).map(bytes);
-        if held != Some(want.as_bytes()) {
-            found.push(Finding::error(FIXED_BYTES, &path, G4_FIXED));
+    // The two at the root must be there; git-crypt's directory holds its attributes only once a user is added.
+    for path in &FIXED_FILES {
+        let held = entries.get(path).filter(|e| e.regular).map(bytes);
+        if held != current(path).map(str::as_bytes) {
+            found.push(Finding::error(FIXED_BYTES, path, G4_FIXED));
         }
     }
-    let attributes = format!("{CRYPT_DIR}/{ATTRIBUTES_FILE}");
-    for (path, entry) in entries.iter().filter(|(p, _)| p.as_str().starts_with(&format!("{CRYPT_DIR}/"))) {
+    let under_crypt_dir = |p: &RelPath| is_plaintext_path(p) && !FIXED_FILES.contains(p);
+    for (path, entry) in entries.iter().filter(|(p, _)| under_crypt_dir(p)) {
         let data = bytes(entry);
-        if path.as_str() == attributes {
-            if data != GITCRYPT_ATTRIBUTES.as_bytes() {
+        if *path == CRYPT_ATTRIBUTES {
+            if Some(data) != current(path).map(str::as_bytes) {
                 found.push(Finding::error(FIXED_BYTES, path, G4_FIXED));
             }
-        } else if !is_key_file(path.as_str()) || !entry.regular {
+        } else if !is_key_file(path) || !entry.regular {
             let why = ".git-crypt/ holds only git-crypt's .gitattributes and keys/default/0/<fingerprint>.gpg — \
                        remove it (git rm --cached)";
             found.push(Finding::error(FIXED_BYTES, path, why));
@@ -170,9 +162,7 @@ fn fixed(entries: &BTreeMap<RelPath, Entry>, raw: &BTreeMap<ObjectId, Vec<u8>>) 
 fn other_attributes(path: &str) -> bool {
     let (head, base) = path.rsplit_once('/').unwrap_or(("", path));
     let normal = if head.is_empty() { ATTRIBUTES_FILE.to_owned() } else { format!("{head}/{ATTRIBUTES_FILE}") };
-    base.to_lowercase() == ATTRIBUTES_FILE
-        && normal != ATTRIBUTES_FILE
-        && normal != format!("{CRYPT_DIR}/.gitattributes")
+    base.to_lowercase() == ATTRIBUTES_FILE && normal != FIXED_FILES[0].as_str() && normal != CRYPT_ATTRIBUTES.as_str()
 }
 
 /// G5 on the repository's `sources`, and GIT_ATTR_SOURCE when `attr_source_set`: each finding naming its source.
@@ -292,10 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn a_key_file_is_named_as_git_crypt_names_it() {
-        assert!(is_key_file(".git-crypt/keys/default/0/0123456789ABCDEF0123456789abcdef01234567.gpg"));
-        assert!(!is_key_file(".git-crypt/keys/default/0/0123.gpg"));
-        assert!(!is_key_file(".git-crypt/keys/default/1/0123456789abcdef0123456789abcdef01234567.gpg"));
+    fn a_key_file_starts_with_an_openpgp_packet() {
         assert!(is_openpgp(b"\x85x") && !is_openpgp(b"plain") && !is_openpgp(b""));
     }
 }

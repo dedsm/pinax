@@ -293,7 +293,7 @@ mod tests {
             Ok(ids.iter().filter_map(|id| self.blobs.get(id).map(|b| (id.clone(), b.clone()))).collect())
         }
 
-        fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>> {
+        fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
             blobs.iter().map(|(id, _)| self.undecryptable.get(id).copied()).collect()
         }
 

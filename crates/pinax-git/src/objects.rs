@@ -5,9 +5,9 @@
 //!
 //! A blob is decrypted through git's own smudge route (`cat-file --filters --path`), up to `DECRYPT_WORKERS` at a
 //! time. The pushed range is `<tip> --not [<remote id>] --remotes=<remote>`: its blobs from `rev-list --objects`, typed
-//! by one `cat-file --batch-check`; the commit that brought a blob from `log --find-object`, git's own search for the
-//! commits that add or remove an object, the oldest first; the messages from `log --format`. The working tree's
-//! attribute files are the ones `ls-files --others` lists (every file git does not track, ignored ones included):
+//! by one `cat-file --batch-check`; the commit that brought each blob from one `log --reverse --raw` over the range,
+//! as brain reads it; the messages from `log --format`. git's pre-push lines are parsed here too (`push_lines`). The
+//! working tree's attribute files are the ones `ls-files --others` lists (every file git does not track, ignored ones included):
 //! git's listing stands in for brain's walk of the store, and the tracked ones are the index's (D-013).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,12 +15,33 @@ use std::io::ErrorKind;
 
 use pinax_exec::run::RunOutcome;
 use pinax_gate::ports::{
-    AttributeSources, InfoAttributes, ObjectId, PushRange, PushRangeError, Range, StagedTreeError, Undecryptable,
+    AttributeSources, InfoAttributes, ObjectId, PushLine, PushRange, PushRangeError, Range, RemoteRef, StagedTreeError,
+    Undecryptable,
 };
+use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::is_ciphertext;
 
 use crate::repo::Repo;
 use crate::staged::{DECRYPT_WORKERS, failure};
+
+/// What each of git's pre-push lines (`<local ref> <local id> <remote ref> <remote id>`, brain.py 2989–3000) asks; a
+/// line of other than four words asks nothing and is left out.
+pub fn push_lines(text: &str) -> Vec<PushLine> {
+    text.lines()
+        .filter_map(|line| {
+            let [_, local, remote_ref, remote] = line.split_whitespace().collect::<Vec<_>>()[..] else { return None };
+            let remote_ref = RemoteRef(remote_ref.to_owned());
+            Some(match ObjectId::parse(local) {
+                Some(id) if id.is_zero() => PushLine::Delete,
+                Some(local) => {
+                    PushLine::Send { remote_ref, local, remote: ObjectId::parse(remote).filter(|id| !id.is_zero()) }
+                }
+                None if local.bytes().all(|b| b == b'0') => PushLine::Delete,
+                None => PushLine::Unreadable { remote_ref, local: local.to_owned() },
+            })
+        })
+        .collect()
+}
 
 /// The arguments naming `range` to rev-list and log.
 fn range_args(range: &Range) -> Vec<String> {
@@ -41,6 +62,23 @@ fn listed_objects(out: &[u8]) -> Vec<(ObjectId, String)> {
         .collect()
 }
 
+/// Each blob the commits of `log --reverse --raw -z --no-abbrev --format=%x01%H%x00` add or change to, with the first
+/// commit to do it (brain.py 2991–3001): a record per commit, its raw lines `:<mode> <mode> <old> <new> <status>`, each
+/// followed by its path, NUL-separated.
+fn added_blobs(out: &[u8]) -> BTreeMap<ObjectId, ObjectId> {
+    let mut first = BTreeMap::new();
+    for record in String::from_utf8_lossy(out).split('\u{1}').skip(1) {
+        let Some((commit, raw)) = record.split_once('\0') else { continue };
+        let Some(commit) = ObjectId::parse(commit.trim()) else { continue };
+        for field in raw.split('\0').map(str::trim_start).filter(|f| f.starts_with(':')) {
+            if let Some(new) = field.split(' ').nth(3).and_then(ObjectId::parse) {
+                first.entry(new).or_insert_with(|| commit.clone());
+            }
+        }
+    }
+    first
+}
+
 /// The commits of `log --format=%x01%H%x00%B`, each with its message.
 fn commit_messages(out: &[u8]) -> Vec<(ObjectId, String)> {
     String::from_utf8_lossy(out)
@@ -55,7 +93,7 @@ fn commit_messages(out: &[u8]) -> Vec<(ObjectId, String)> {
 
 impl Repo {
     /// Why the encrypted blob `id`, read at `path`, is no plaintext a commit may hold, or none.
-    fn judge(&self, id: &ObjectId, path: &str) -> Option<Undecryptable> {
+    fn judge(&self, id: &ObjectId, path: &RelPath) -> Option<Undecryptable> {
         match self.git.run(["cat-file", "--filters", &format!("--path={path}"), id.as_str()]) {
             RunOutcome::Ok(out) if is_ciphertext(&out.stdout) => Some(Undecryptable::Twice),
             RunOutcome::Ok(out) if out.stdout.is_empty() => Some(Undecryptable::Empty),
@@ -65,7 +103,7 @@ impl Repo {
     }
 
     /// `judge` over each of `blobs`, up to `DECRYPT_WORKERS` at a time, in their order.
-    pub(crate) fn judge_all(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>> {
+    pub(crate) fn judge_all(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
         let size = blobs.len().div_ceil(DECRYPT_WORKERS).max(1);
         std::thread::scope(|scope| {
             let workers: Vec<_> = blobs
@@ -74,8 +112,9 @@ impl Repo {
                 .collect();
             workers
                 .into_iter()
-                // A worker that panicked read nothing it can vouch for: each of its blobs fails.
-                .flat_map(|w| w.join().unwrap_or_default())
+                .zip(blobs.chunks(size))
+                // A worker that panicked read nothing it can vouch for: each of its blobs fails, in its place.
+                .flat_map(|(w, part)| w.join().unwrap_or_else(|_| vec![Some(Undecryptable::Fails); part.len()]))
                 .collect::<Vec<_>>()
         })
         .into_iter()
@@ -131,7 +170,7 @@ impl PushRange for Repo {
         self.git.run(["cat-file", "-e", id.as_str()]).ok().is_some()
     }
 
-    fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
+    fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError> {
         let mut args = vec!["rev-list".to_owned(), "--objects".to_owned()];
         args.extend(range_args(range));
         let objects = match self.git.run(&args) {
@@ -157,29 +196,32 @@ impl PushRange for Repo {
         if let Some(missing) = ids.iter().find(|id| !types.contains_key(**id)) {
             return Err(PushRangeError(format!("git cat-file --batch-check: no answer for {missing}")));
         }
-        Ok(objects.into_iter().filter(|(id, _)| types.get(id.as_str()).is_some_and(|t| t == "blob")).collect())
+        objects
+            .into_iter()
+            .filter(|(id, _)| types.get(id.as_str()).is_some_and(|t| t == "blob"))
+            // A path that is no store path is read as an error, never passed over: the blob is still sent.
+            .map(|(id, path)| match RelPath::new(&path) {
+                Ok(path) => Ok((id, path)),
+                Err(_) => Err(PushRangeError(format!("git rev-list --objects: {path:?} is no store path"))),
+            })
+            .collect()
     }
 
     fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, PushRangeError> {
         self.blob_map(ids).map_err(|e| PushRangeError(e.0))
     }
 
-    fn undecryptable(&self, blobs: &[(ObjectId, String)]) -> Vec<Option<Undecryptable>> {
+    fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
         self.judge_all(blobs)
     }
 
-    fn introduced_by(&self, range: &Range, id: &ObjectId) -> Option<ObjectId> {
-        let mut args = vec![
-            "log".to_owned(),
-            "--reverse".to_owned(),
-            "--root".to_owned(),
-            "--no-renames".to_owned(),
-            "--format=%H".to_owned(),
-            format!("--find-object={id}"),
-        ];
+    fn introduced_by(&self, range: &Range) -> BTreeMap<ObjectId, ObjectId> {
+        let mut args: Vec<String> =
+            ["log", "--reverse", "--raw", "-z", "--root", "--no-renames", "--no-abbrev", "--format=%x01%H%x00"]
+                .map(str::to_owned)
+                .to_vec();
         args.extend(range_args(range));
-        let out = self.git.run(&args).ok()?;
-        String::from_utf8_lossy(&out).lines().find_map(|l| ObjectId::parse(l.trim()))
+        self.git.run(&args).ok().map(|out| added_blobs(&out)).unwrap_or_default()
     }
 
     fn messages(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
@@ -233,8 +275,8 @@ mod tests {
         let blobs = repo.blobs(&range).expect("the blobs");
         let paths: Vec<&str> = blobs.iter().map(|(_, p)| p.as_str()).collect();
         assert_eq!(paths, ["a.md", "d/b.md"], "no tree among them, nothing the base holds");
-        let b = blobs.iter().find(|(_, p)| p == "d/b.md").map(|(i, _)| i.clone()).expect("d/b.md");
-        let added = repo.introduced_by(&range, &b).expect("its commit");
+        let b = blobs.iter().find(|(_, p)| p.as_str() == "d/b.md").map(|(i, _)| i.clone()).expect("d/b.md");
+        let added = repo.introduced_by(&range).get(&b).cloned().expect("its commit");
         assert_ne!(added, id(&head), "the commit that brought it, not the tip");
         let messages = repo.messages(&range).expect("the messages");
         assert_eq!(messages.iter().map(|(_, m)| m.trim()).collect::<Vec<_>>(), ["projects: 1 file", "notes"]);
@@ -242,5 +284,25 @@ mod tests {
         assert!(!repo.has_object(&id(&"2".repeat(40))));
         let gone = Range { tip: id(&"1".repeat(40)), known: None, remote: "origin".into() };
         assert!(repo.blobs(&gone).is_err());
+    }
+
+    #[test]
+    fn each_pre_push_line_is_read_once_into_what_it_asks() {
+        let (zero, one, two) = ("0".repeat(40), "1".repeat(40), "2".repeat(40));
+        let text = format!(
+            "(delete) {zero} refs/heads/gone {one}\nrefs/heads/main {one} refs/heads/main {zero}\n\
+             refs/heads/x {one} refs/heads/x {two}\nthree words only\nrefs/tags/t nothex refs/tags/t {zero}\n"
+        );
+        let id = |t: &str| ObjectId::parse(t).expect("an id");
+        let to = |r: &str| RemoteRef(r.into());
+        assert_eq!(
+            push_lines(&text),
+            [
+                PushLine::Delete,
+                PushLine::Send { remote_ref: to("refs/heads/main"), local: id(&one), remote: None },
+                PushLine::Send { remote_ref: to("refs/heads/x"), local: id(&one), remote: Some(id(&two)) },
+                PushLine::Unreadable { remote_ref: to("refs/tags/t"), local: "nothex".into() },
+            ]
+        );
     }
 }
