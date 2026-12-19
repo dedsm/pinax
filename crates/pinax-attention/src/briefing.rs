@@ -24,13 +24,89 @@ use pinax_promises::task::TaskRead;
 use strum::{IntoStaticStr, VariantArray};
 
 use crate::item::{Flag, Item, NextMilestone, ThresholdSource};
-// The briefing is the face of what it holds: its limit groups and its pick are read through it.
-pub use crate::limits::{Group, GroupKey};
-pub use crate::pick::{Picked, Reason};
-
 use crate::limits::{Selected, groups};
 use crate::pick::{Candidate, More, Rank, badge, pick};
 use crate::token::{Key, Token, sorted};
+
+/// A limit group, in the order the day lists them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
+#[strum(serialize_all = "lowercase")]
+pub enum GroupKey {
+    Focus,
+    Active,
+    Tracking,
+}
+
+impl GroupKey {
+    pub fn name(self) -> &'static str {
+        self.into()
+    }
+}
+
+/// A group: its key, its maximum (0: none) and the paths of the pages it counts, sorted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Group {
+    pub key: GroupKey,
+    pub max: usize,
+    pub items: Vec<RelPath>,
+}
+
+impl Group {
+    /// Whether it has a maximum and counts more than it.
+    pub fn over(&self) -> bool {
+        self.max > 0 && self.items.len() > self.max
+    }
+}
+
+/// Why an item is picked, in rank order (brain's `REASONS`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, IntoStaticStr, VariantArray)]
+#[strum(serialize_all = "snake_case")]
+pub enum Reason {
+    Overdue,
+    OwedAlert,
+    DueLead,
+    MeetingToday,
+    Focus,
+    Owed,
+    DueSoon,
+    Quiet,
+}
+
+impl Reason {
+    pub fn name(self) -> &'static str {
+        self.into()
+    }
+
+    /// Whether a pick for it needs the person today: what the app icon's badge counts.
+    pub fn needs_today(self) -> bool {
+        matches!(self, Reason::Overdue | Reason::OwedAlert | Reason::MeetingToday)
+    }
+}
+
+/// A place in the pick: its rank from 1, its reason and its item.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Picked {
+    pub rank: usize,
+    pub reason: Reason,
+    pub item: Item,
+}
+
+/// A source of the day, in the order the document lists them: the one list of their names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
+#[strum(serialize_all = "lowercase")]
+pub enum SourceName {
+    Dstask,
+    Git,
+    Clock,
+    Encryption,
+    Remote,
+}
+
+impl SourceName {
+    pub fn name(self) -> &'static str {
+        self.into()
+    }
+}
 
 /// The store's repository, as far as the briefing reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]

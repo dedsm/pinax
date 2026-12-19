@@ -91,15 +91,14 @@ fn item_line(item: &ItemJson, label: Option<&str>) -> String {
 fn sources_line(doc: &DayDoc) -> Option<String> {
     let parts: Vec<String> = doc
         .sources()
-        .into_iter()
         .filter(|(_, state, detail)| match state {
             SourceState::Ok => false,
             SourceState::Off => detail.is_some_and(|d| !d.is_empty()),
             _ => true,
         })
         .map(|(name, state, detail)| match detail.filter(|d| !d.is_empty()) {
-            Some(d) => format!("{name} {} ({d})", state.name()),
-            None => format!("{name} {}", state.name()),
+            Some(d) => format!("{} {} ({d})", name.name(), state.name()),
+            None => format!("{} {}", name.name(), state.name()),
         })
         .collect();
     (!parts.is_empty()).then(|| parts.join(" · "))

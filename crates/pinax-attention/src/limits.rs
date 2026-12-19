@@ -4,37 +4,9 @@
 use pinax_config::resolved::Resolved;
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::Page;
-use strum::{IntoStaticStr, VariantArray};
+use strum::VariantArray;
 
-/// A limit group, in the order the day lists them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
-#[strum(serialize_all = "lowercase")]
-pub enum GroupKey {
-    Focus,
-    Active,
-    Tracking,
-}
-
-impl GroupKey {
-    pub fn name(self) -> &'static str {
-        self.into()
-    }
-}
-
-/// A group: its key, its maximum (0: none) and the paths of the pages it counts, sorted.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Group {
-    pub key: GroupKey,
-    pub max: usize,
-    pub items: Vec<RelPath>,
-}
-
-impl Group {
-    /// Whether it has a maximum and counts more than it.
-    pub fn over(&self) -> bool {
-        self.max > 0 && self.items.len() > self.max
-    }
-}
+use crate::briefing::{Group, GroupKey};
 
 /// What the selectors read of a page: its kind, status, attention and owner, as written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

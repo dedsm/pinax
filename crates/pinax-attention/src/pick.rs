@@ -5,34 +5,10 @@
 use std::collections::BTreeSet;
 
 use pinax_kernel::date::Date;
-use strum::{IntoStaticStr, VariantArray};
+use strum::VariantArray;
 
+use crate::briefing::{Picked, Reason};
 use crate::item::Item;
-
-/// Why an item is picked, in rank order (brain's `REASONS`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, IntoStaticStr, VariantArray)]
-#[strum(serialize_all = "snake_case")]
-pub enum Reason {
-    Overdue,
-    OwedAlert,
-    DueLead,
-    MeetingToday,
-    Focus,
-    Owed,
-    DueSoon,
-    Quiet,
-}
-
-impl Reason {
-    pub fn name(self) -> &'static str {
-        self.into()
-    }
-
-    /// Whether a pick for it needs the person today: what the app icon's badge counts.
-    pub fn needs_today(self) -> bool {
-        matches!(self, Reason::Overdue | Reason::OwedAlert | Reason::MeetingToday)
-    }
-}
 
 /// What ranks candidates of one reason: a date (an undated one after every date, as brain's "9999-99-99"), or a
 /// number (the most quiet first, as its negation).
@@ -47,14 +23,6 @@ pub enum Rank {
 pub struct Candidate {
     pub reason: Reason,
     pub rank: Rank,
-    pub item: Item,
-}
-
-/// A place in the pick: its rank from 1, its reason and its item.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Picked {
-    pub rank: usize,
-    pub reason: Reason,
     pub item: Item,
 }
 

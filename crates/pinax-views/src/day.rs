@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 
 use pinax_attention::briefing::{
-    Balance, Briefing, ClockKind, Group, GroupKey, Picked, Reason, Section, Source, SourceState, Summary,
+    Balance, Briefing, ClockKind, Group, GroupKey, Picked, Reason, Section, Source, SourceName, SourceState, Summary,
 };
 use pinax_attention::item::{Flag, Item, ItemType, ThresholdSource};
 use pinax_attention::token::{Class, Token};
@@ -112,13 +112,68 @@ pub struct RemoteJson {
     pub ahead: Option<u64>,
 }
 
-#[derive(Clone, Debug, Serialize, JsonSchema)]
+/// The sources, keyed by the Attention context's `SourceName`, in its order.
+#[derive(Clone, Debug)]
 pub struct SourcesJson {
     pub dstask: SourceJson,
     pub git: SourceJson,
     pub clock: ClockJson,
     pub encryption: SourceJson,
     pub remote: RemoteJson,
+}
+
+impl SourcesJson {
+    /// The state and the detail of the source `name`.
+    pub fn get(&self, name: SourceName) -> (SourceState, Option<&str>) {
+        let SourceJson { state, detail } = match name {
+            SourceName::Dstask => &self.dstask,
+            SourceName::Git => &self.git,
+            SourceName::Clock => return (self.clock.state.0, self.clock.detail.as_deref()),
+            SourceName::Encryption => &self.encryption,
+            SourceName::Remote => return (self.remote.state.0, self.remote.detail.as_deref()),
+        };
+        (state.0, detail.as_deref())
+    }
+}
+
+impl Serialize for SourcesJson {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(SourceName::VARIANTS.len()))?;
+        for &name in SourceName::VARIANTS {
+            match name {
+                SourceName::Dstask => map.serialize_entry(name.name(), &self.dstask)?,
+                SourceName::Git => map.serialize_entry(name.name(), &self.git)?,
+                SourceName::Clock => map.serialize_entry(name.name(), &self.clock)?,
+                SourceName::Encryption => map.serialize_entry(name.name(), &self.encryption)?,
+                SourceName::Remote => map.serialize_entry(name.name(), &self.remote)?,
+            }
+        }
+        map.end()
+    }
+}
+
+impl JsonSchema for SourcesJson {
+    fn schema_name() -> Cow<'static, str> {
+        Cow::Borrowed("Sources")
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let properties: serde_json::Map<String, serde_json::Value> = SourceName::VARIANTS
+            .iter()
+            .map(|&name| {
+                let schema = match name {
+                    SourceName::Dstask | SourceName::Git | SourceName::Encryption => {
+                        generator.subschema_for::<SourceJson>()
+                    }
+                    SourceName::Clock => generator.subschema_for::<ClockJson>(),
+                    SourceName::Remote => generator.subschema_for::<RemoteJson>(),
+                };
+                (name.name().to_owned(), schema.to_value())
+            })
+            .collect();
+        let names: Vec<&'static str> = SourceName::VARIANTS.iter().map(|n| n.name()).collect();
+        json_schema!({"type": "object", "properties": properties, "required": names})
+    }
 }
 
 #[derive(Clone, Debug, Serialize, JsonSchema)]
@@ -429,15 +484,11 @@ impl DayDoc {
         }
     }
 
-    /// The sources by their name, in order: state and detail.
-    pub fn sources(&self) -> [(&'static str, SourceState, Option<&str>); 5] {
-        let s = &self.sources;
-        [
-            ("dstask", s.dstask.state.0, s.dstask.detail.as_deref()),
-            ("git", s.git.state.0, s.git.detail.as_deref()),
-            ("clock", s.clock.state.0, s.clock.detail.as_deref()),
-            ("encryption", s.encryption.state.0, s.encryption.detail.as_deref()),
-            ("remote", s.remote.state.0, s.remote.detail.as_deref()),
-        ]
+    /// The sources in order: name, state and detail.
+    pub fn sources(&self) -> impl Iterator<Item = (SourceName, SourceState, Option<&str>)> {
+        SourceName::VARIANTS.iter().map(|&name| {
+            let (state, detail) = self.sources.get(name);
+            (name, state, detail)
+        })
     }
 }
