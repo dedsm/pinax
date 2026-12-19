@@ -21,7 +21,8 @@ each size against Pinax's own builds. The specs name their units as the usual ag
 used before, and every past record stays readable through one mapping (D-012). The check and CI run their independent
 parts side by side, every test still on Linux and macOS, and CI's time is a measure the loop records for every build,
 flags when it rises, and asks every change about; CI's Nix jobs fetch
-what a binary cache holds, trusted by its key alone and written from `main` alone.
+what a binary cache holds, trusted by its key alone and written only by pushes to `main`, its token held by an
+environment only `main` may use once David moves it there.
 
 ## Acceptance criteria
 
@@ -327,7 +328,7 @@ what a binary cache holds, trusted by its key alone and written from `main` alon
 - **AC79** `person`: (ST70) `CACHIX_AUTH_TOKEN` is held only by a GitHub environment that only `main` may deploy to,
   and the repository holds no secret of that name, so no pull request's job, from this repository or a fork, can read
   it. The writer job names that environment; until David moves the token into it, the job reads the repository
-  secret as every job does today, so the build neither waits for the move nor checks it, and the move needs no change
+  secret, which any job in this repository could read, so the build neither waits for the move nor checks it, and the move needs no change
   to the code. David reads the repository's environment settings once he has moved it.
 - **AC80** `doc`: (ST70) AGENTS.md, the loop's README and CI's workflow header say what the cache holds, who writes
   it, the key CI trusts, that nothing outside CI uses it, and what a run does when it is down or cold.
@@ -359,7 +360,7 @@ decision of 2026-12-19 (D-012), which renames the units the specs and the loop n
 direction of 2026-12-19, "ci performance must be taken into account in the loop and future development", with the
 loop's tests kept on macOS, where he will build Pinax too: ST68 lands what the experiments on the branch
 `perf/ci-speed` (draft pull request #2, never merged) measured to pay, and ST69 makes CI time a measure of the loop. ST70 and ST71 land the second round, on the branch `perf/nix-cache` (draft pull request
-#3, never merged): a binary cache for CI's Nix jobs, trusted by its pinned key and written from `main` alone, and
+#3, never merged): a binary cache for CI's Nix jobs, trusted by its pinned key and written only by pushes to `main`, and
 CI's downloads held to sums the repository pins.
 
 ## Stories
@@ -1119,15 +1120,20 @@ and the repository's settings, the `ci` step's record giving the jobs' times alo
   held by an environment only `main` may use. GitHub creates an environment a workflow names, unrestricted, if it does
   not exist, and gives a repository secret to a pull request from this repository, so the environment's rule and the
   secret's removal close the gap (AC79): David makes them when he chooses, the writer job already naming the
-  environment, and until then the token is as exposed as it is today, no more. A poisoned path
+  environment. Until then the token stays a repository secret, which a pull request from this repository could
+  read, as today, but its reach grows: today no job uses the cache, and after ST70 main's CI runs what the cache
+  holds, so whoever reads the token can change what main's CI tests until the move. Only David and the sessions he
+  starts push branches here, and the move is his to make soon after ST70 lands. A poisoned path
   would reach CI's builds alone (the patched git-crypt, the dependencies, Pinax), never a developer's machine.
 
 - **Size**: S: one capability, CI's Nix jobs taking the dependencies' build from a cache, with the split of the
   package that the cache needs to pay; the code already measured on a branch, and nothing removed.
 - **Risk**: high: `flake.nix`, `flake.lock`, `nix/**`, `.github/**` and `scripts/**` are medium triggers, and it is
   raised because CI then runs binaries it did not build, the patched git-crypt the encryption tests rely on among
-  them: whoever can write the cache can change what CI tests, so the trust rule (the pinned key, the token held only
-  by an environment only `main` may use, nothing outside CI) is the security reviewer's to read.
+  them: whoever can write the cache can change what CI tests, so the trust rule the diff holds (the pinned key, writes
+  from pushes to `main` alone, the writer job naming the environment, nothing outside CI) is the security reviewer's
+  to read, and the token's move into that environment, which no diff shows, is David's (AC79), the gap until then
+  named in the prose above.
 - **Status**: open
 - **Depends on**: ST69
 - **Open decisions**: none
