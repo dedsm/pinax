@@ -22,7 +22,11 @@ used before, and every past record stays readable through one mapping (D-012). T
 parts side by side, every test still on Linux and macOS, and CI's time is a measure the loop records for every build,
 flags when it rises, and asks every change about; CI's Nix jobs fetch
 what a binary cache holds, trusted by its key alone and written only by pushes to `main`, its token held by an
-environment only `main` may use once David moves it there.
+environment only `main` may use once David moves it there. The builder is given what it must read word for word
+and an outline of the rest, reads large files by range and known reads together, and is started at the model and
+effort its brief sets; a story whose CI went red lands through its fix, an answer survives a rebase, red never counts
+a test's setup, two lanes never share a decision's number, CI's and the check's time are read per job and like for
+like, and the tests reach their sandboxes through a link, as macOS does.
 
 ## Acceptance criteria
 
@@ -345,6 +349,68 @@ environment only `main` may use once David moves it there.
   a test world, which the general reviewer is given (AC75), is measured again and recorded with its date.
 - **AC84** `doc`: (ST71) AGENTS.md and CI's workflow header say what CI downloads, where from, and the pinned sums it
   checks.
+- **AC85** `check`: (ST72) The builder's facts file prints whole only what it must work from word for word: the
+  story's section, the glossary's text of its commands, the lines of brain.py its Ports cite and the files its Read
+  line names. Every other file it computes (each declared context's crate root, ports and published files) it gives as
+  an outline: its path, size and why, and its public items (a Rust file's `pub` items, a script's exports) each with
+  its line number, never its text; a generated file (a `clippy.toml`, the loop's `declaration.json`) by its path and
+  size alone. The file stays within 32 KB; a Read file past that is outlined and named so. The loop's tests show it on
+  a planted checkout.
+- **AC86** `check`: (ST72) Each outline is computed from the file as `origin/main` holds it when the brief runs
+  (D-010), never written ahead or by hand, so a story that changes a file is outlined from what the base holds.
+- **AC87** `check`: (ST72) The report records the builder's reading before its first write, through any tool (an Edit
+  or Write, or a shell command that writes, as `sed -i` or `python3` do): its context there less its opening context,
+  the requests it took, the bytes of the facts file it read, and the bytes it read again of files the facts file
+  printed whole; the tally sets them by loop change beside dollars.
+- **AC88** `doc`: (ST72) The feat skill and the loop's README say what the facts file prints whole, what it outlines,
+  and that the builder opens an outlined file at the ranges it needs.
+- **AC89** `check`: (ST73) In the loop's sessions alone (a builder and the reviewers it starts, never a session David
+  starts outside the loop), reading a file over about 32 KB whole, by the Read tool without a range or a shell command
+  that prints it whole, is refused with its remedy (search it, then read the range); a ranged read passes, and so does
+  the read an Edit needs before it, made by range.
+- **AC90** `doc`: (ST73) The feat skill and the reader agent ask the builder and the reviewers to issue together the
+  reads they already know they need, as several tool calls in one message or one shell command that prints several
+  ranges, because each request re-reads the whole context; the tally's read requests that follow a read request show
+  whether it held.
+- **AC91** `check`: (ST73) The loop gives the command that starts a build session: `loop.mjs start <epic> <story>`
+  prints the session's command line, `claude` with the model and the effort the brief sets the story (its declared
+  risk's, or the effort trial's for an XS or S story while the trial runs), and `/pinax:feat <epic> <story>` as its
+  first message; the loop's tests show each case.
+- **AC92** `doc`: (ST73) AGENTS.md and the loop's README say that a build session is started by that command, and why:
+  nothing inside a session can change its effort, so the trial and the risk's effort hold only when the session starts
+  at them; the retro skill's steps give the proposer the brief `retro brief` writes, as the loop records it, never a
+  prompt of their own.
+- **AC93** `check`: (ST74) After a red CI run on a story's pushed head, `next` names the fix's steps (gate, the fix
+  reviewer on the commits since that head, ready, push), the fix commits carrying `Fixes-story` and the story's trailer;
+  the loop's landing follows the newest head it gated and the base holds, patch-equal ones included, and `ci` follows
+  that head; the story reports landed once its newest head's CI passed, its `ci.red` keeping each red head, and counts
+  in health, the baselines and the judge as any landed build.
+- **AC94** `check`: (ST74) A red run whose failing jobs fail at a head another run pushed (a run stacked on it) is
+  named as that run's, not this one's: `next` waits for the base's CI to pass again and then follows its own head,
+  never asking this run to fix another's change.
+- **AC95** `check`: (ST74) An answer to a finding names its fix by commit; after a rebase, `next` and the reviewers'
+  briefs name each fix by the commit that holds it now (by patch identity), and an answer whose commit the branch no
+  longer holds, by hash or by patch, is refused as stale before `ready`, naming the finding.
+- **AC96** `check`: (ST75) A test that fails while it is set up is never counted red: the harness's helpers that build
+  a test's world fail with a message the config's `red.setup` names, and red counts such a failure as setup, with the
+  test named, as it counts a collection error; a failure on an assertion past setup is still red.
+- **AC97** `check`: (ST75) The gate refuses a decision record (`docs/design/decisions/d-NNN-*.md`) whose number
+  `origin/main` already holds in another file, naming both files, so two lanes that took the same number find it at
+  their gate, not after a rebase.
+- **AC98** `check`: (ST76) CI's macOS check runs its tests in two jobs, each a share of nextest's tests (as the loop's
+  tests already run in shares), every test still run on macOS once; the run's wall and each job's are recorded as
+  before (AC72).
+- **AC99** `check`: (ST76) A CI job is named cold by its own cache alone: a check job only when its toolchain changes
+  or `Cargo.lock` changes a package it already held (an added package or crate keeps its previous cache warm), a
+  package job only when its Nix inputs change; health flags a warm job past the ceiling even in a run where another
+  job was cold.
+- **AC100** `check`: (ST76) The gate sets a phase's time against the base's only when both were measured in the same
+  checkout with a warm build, and records the machine's load beside each; a phase measured cold, or under a load
+  above the config's bound, is named so, never flagged as grown.
+- **AC101** `check`: (ST77) The harness reaches each test's sandbox through a symbolic link (the store, HOME and
+  GNUPGHOME given under the link, the real directory elsewhere), so code that resolves links names another path on
+  Linux as macOS's `/var` → `/private/var` does; a test shows a path resolved through the link refused or named as the
+  store's, and every black-box test passes under it.
 
 ## Reference
 
@@ -1173,3 +1239,155 @@ are proven by `scripts/dev check` and the loop's tests; AC82 David reads in the 
 - **Read**: `.github/workflows/ci.yml` — the macOS jobs' tools; `.github/tools.env` and `scripts/check.d/tools` — the
   pinned versions and their check; `.claude/skills/pinax/test/harness.mjs` — how a test world is built;
   `.claude/skills/pinax/loop/config.json` — the unit costs
+
+### ST72: Loop XX: the builder's facts as an outline, and its reading measured
+
+David's direction of 2026-12-19, after the tally showed where a build's dollars go: the builder is 80% of a build's
+cost (its 20 last builds $311.76 of $391.82), and 70% of that is reading its own context again, which every request
+sends whole ($217.18 of cache reads, about 207k tokens a request). A file read early rides every later request. The
+facts file P16 added prints whole the files of the story's contexts, up to about 96 KB (ST21's 99 KB, about 25k
+tokens, its generated `clippy.toml` among them), and builders then read the files it left out, or read again the ones
+it held. This lands P37 (the outline) and P38 (the reading it changes, measured). Built by name (`/pinax:feat EP16
+ST72`). The other levers David chose land in ST73 (reading by range, reads together, the session's model and effort); he left out starting fresh agents for each phase of a build, because an agent's opening context is written
+to the cache at 12.5 times what reading it again costs, and it reads the files again.
+
+- The facts file's text is what the builder cannot read more cheaply elsewhere: the story's section, the glossary's
+  text, brain.py's lines (outside the checkout), and the files the Read line names because the story needs them; the
+  rest it shows where things are, and the builder opens the range it needs.
+- P37's arithmetic: a M build makes about 128 requests, so a token read before its 20th rides about 108 more; each
+  10k tokens costs about $0.64; cutting the file from about 24.5k tokens to 8k saves about $1.06 a M build, less the
+  ranged reads it then makes: about $0.7 a M build and $0.3 a S build expected.
+- P38 records the reading before the first write, so the next retro judges the outline apart from which stories
+  happened to be built.
+
+- **Size**: M: the facts file's outline and its bounds (the brief, the config, the skill's wording), and the report's
+  and tally's new measure, with their tests; one concern, what the builder reads first and what that costs.
+- **Risk**: medium: `.claude/**` is a medium trigger; it changes what the builder is given and what the report
+  records, no gate, check or floor, so nothing raises it.
+- **Status**: open
+- **Depends on**: ST71
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/brief.mjs` — the builder's facts file and its bounds; `.claude/skills/pinax/loop/report.mjs`
+  — what a report keeps; `.claude/skills/pinax/loop/tally.mjs` — the measures set by loop change;
+  `.claude/skills/pinax/loop/config.json` — the facts bounds; `docs/design/proposals.json` — P37 and P38 as proposed
+
+### ST73: Loop XXI: how a build session reads and starts
+
+The rest of David's levers on reading (ST72), and the session's start: a read guard (P19), the reads a builder or
+reviewer already knows it needs issued together (P43), and the command that starts a build at its brief's model and
+effort (P36). Built by name (`/pinax:feat EP16 ST73`).
+
+- P19: 17 whole reads of 10 to 24k tokens over 12 builds (the loop's own scripts, a saved diff) rode every later
+  request, $0.66 a build; the skill already asks for ranges, and builders still read whole. A guard enforces it in the
+  loop's sessions alone, since a project hook would also bind David's own sessions.
+- P43: the builder makes 1.08 tool calls per read request and the general reviewer 1.13, so reads go one a request,
+  each paying the whole context again (about 240k tokens for a builder answering findings); a median 23.5 read
+  requests directly after another in a M build, $1.93 of cache reads; about $0.8 a M build and $0.4 a S build
+  expected if 30% merge. P19, P37 and P43 share their saving; they do not add up.
+- P36: the brief sets the builder's model and effort, but nothing in the loop starts the session, and nothing inside
+  one changes its effort: 7 of 9 builds briefed into the effort trial ran at high, so after a week it had counted none
+  (EP9's retro). A command line does it, `claude --effort <level>`, for the whole session, which is the build's; the
+  session that drove ST71 passed it by hand, and ST71 was the trial's first build.
+- The retro skill's steps still gave the proposer an inline prompt that `retro record` refuses (EP9's retro);
+  the loop's `retro brief` is the one source.
+
+- **Size**: S: a guard on whole reads in the loop's sessions, a loop command that prints a session's command line,
+  and the practice and steps the skill, the reader agent and the docs state, with their tests.
+- **Risk**: medium: `.claude/**` is a medium trigger; the guard refuses a kind of read and must leave every step's
+  own reads (the facts file, the brief, Edit's read before it) working, so the general reviewer reads that it does.
+- **Status**: open
+- **Depends on**: ST71
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/skills/feat/SKILL.md` — what the builder is asked to do; `.claude/agents/pinax-reader.md`
+  — the reviewers' agent; `.claude/skills/pinax/loop/loop.mjs` — the
+  loop's commands; `.claude/skills/pinax/skills/retro/SKILL.md` — the retro's steps
+
+### ST74: Loop XXII: a red CI's fix lands its story, and answers survive a rebase
+
+David's direction of 2026-12-19, bundling the loop's faults before EP11. P44: after a red CI the loop answers "stop"
+at the first pushed head forever, and gives the fix no way through gate, ready, push and ci; ST18's fix 23417d6 was
+pushed by hand, its CI passed, and the build was still recorded stopped ($37.93, 59 minutes, M high, out of the tally),
+so the judge's red-CI signal (P23) can never fire. A spec run stacked on ST18's red push inherited it and was told to
+fix it. And answers recorded before a rebase name commits the branch no longer holds: ST13, ST20, ST21 and ST70's
+reviewers were given pre-rebase hashes. Built by name (`/pinax:feat EP16 ST74`).
+
+- **Size**: M: the loop's landing after a red run (next, push, ci, report) and an answer's commit after a rebase,
+  with their tests; one concern, a story's record holding through what happens after its first push.
+- **Risk**: medium: `.claude/**` is a medium trigger; it changes when a story counts landed and which commits a
+  finding's answer names, both read by the judge, so the general reviewer reads both against ST18's and ST70's cases.
+- **Status**: open
+- **Depends on**: ST72
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/lib.mjs` — the landing a run follows; `.claude/skills/pinax/loop/brief.mjs` —
+  what `next` names; `.claude/skills/pinax/loop/gate.mjs` — ready, push and ci; `.claude/skills/pinax/loop/review.mjs`
+  — answers and their commits; `.claude/skills/pinax/loop/report.mjs` — when a report lands
+
+### ST75: Loop XXIII: red tells setup from an assertion, and decision numbers never collide
+
+Two faults of parallel builds and the red step, each a few lines. ST20's red counted a test failing in its setup (a
+`git mv` into a folder it had not made) as proven red; red.mjs already refuses a setup failure when it can tell one,
+and for Rust any panic reads as an assertion. ST18 and ST19 both wrote D-013 in two lanes the same hour, and nothing
+noticed until a rebase. Built by name (`/pinax:feat EP16 ST75`).
+
+- **Size**: S: the harness's setup failures marked and red's config reading them, and a gate check on decision
+  numbers, with their tests.
+- **Risk**: medium: `.claude/**` and `tests/**` (the harness) are medium triggers; it changes what red counts, so the
+  tests reviewer reads that no assertion past setup is lost.
+- **Status**: open
+- **Depends on**: ST73
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/red.mjs` — what counts as red; `tests/src/lib.rs` — the harness's helpers;
+  `.claude/skills/pinax/loop/gate.mjs` — the gate's checks
+
+### ST76: Loop XXIV: CI and check time measured truly, and the macOS check split
+
+CI's run is now set by the macOS check: 150 s at ST69, then 183, 202, 204, 233, 187 and 218 s as EP9's tests landed,
+past the 180 s ceiling, and never flagged, because the `ci` step named each of those runs cold (P45: its cache key
+names `Cargo.lock` and every manifest, which most stories change, while rust-cache restores the job's previous cache).
+Locally, every build this session had its phases flagged as grown against a base measured warm in another checkout
+under another load (build 0.6 s against 15.5 s), and reviewers spent turns explaining them away. Built by name
+(`/pinax:feat EP16 ST76`).
+
+- Splitting the macOS check in two, as the loop's tests are, should bring a run back to about 130 to 150 s; each
+  share pays its own setup (about 30 to 45 s of compiling), which the cache keeps warm.
+
+- **Size**: M: CI's macOS check in shares, the `ci` step's cold rule per job, and the gate's phase comparison, with
+  their tests; one concern, CI and check time read truly.
+- **Risk**: medium: `.github/**`, `scripts/**` and `.claude/**` are medium triggers; every test still runs on both
+  platforms, and the flags change what health and the general reviewer see, so the general reviewer reads both.
+- **Status**: open
+- **Depends on**: ST74
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.github/workflows/ci.yml` — the jobs and their shares; `.claude/skills/pinax/loop/gate.mjs` — the `ci`
+  step's cold rule and the gate's phases; `.claude/skills/pinax/loop/tally.mjs` — health's CI flags;
+  `.claude/skills/pinax/loop/config.json` — the CI thresholds and cache key
+
+### ST77: Loop XXV: the test sandboxes reached through a link, as macOS reaches them
+
+ST18's red CI came from git resolving the store's path through macOS's `/var` → `/private/var` link (fix 23417d6),
+which the Linux sandbox has no link to show; git-adapter and store-path stories keep coming (P47). Built by name
+(`/pinax:feat EP16 ST77`).
+
+- gpg's socket path has a length limit (about 107 bytes on Linux), so the link's path must stay within it, and the
+  harness's guard that a test never reaches a real store must hold under the link.
+
+- **Size**: S: one change to the harness's sandbox and the tests that compare paths, with a test of the link itself.
+- **Risk**: high: `tests/**` (the harness every black-box test and every red step runs) is a medium trigger, raised
+  because the encryption tests and the real-store guard run through it: a sandbox that leaks out of its link would
+  reach a real home, so the security reviewer reads the guard.
+- **Status**: open
+- **Depends on**: ST75
+- **Open decisions**: none
+- **Done when**: `scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `tests/src/lib.rs` — the harness's sandbox and its guard
