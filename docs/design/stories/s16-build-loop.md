@@ -620,17 +620,17 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
 ### E65: Loop XIII: an epic declares its contexts, and the brief computes what the builder reads
 
 David's decision of 2026-12-19, recorded in D-010. An epic's Files are a prediction written weeks before its build:
-thirteen of the fourteen product builds changed files their lists left out (E09 20, E10 16, E41 14, E08 12), a path
-the lists named was never changed in any S5 build, and files move between drafting and building (E10 created a file
-E11's list gave to E11; E43 moved page resolution). A list of files to change also says where the code lands, which is
-the declaration's and the builder's to say. An epic now declares only what stays true until it is built: the contexts
-it works in, the commands its text names, and, if it likes, existing files worth reading first (most useful where its
-contexts give nothing to read: the loop, the tools). What the builder reads is computed when its build starts, from
-`origin/main`, so it is never stale and steers nothing. P24, which would have measured the lists' misses, is dropped,
-superseded. Built by name (`/pinax:feat S16 E65`), after E62, whose facts file it changes, and E64, with which it
-shares the review guarantee: E64 lists the unnamed published files of the diff in the general reviewer's brief and
-changes what the risk table's architecture row calls, and E65 moves the glossary gap onto the same diff and takes the
-Files out of what calls a reviewer. Each behaviour is proven through its black box: the story reader by
+thirteen of the fourteen product builds changed files their lists left out (E09 20, E10 16, E41 14, E08 12), a path the
+lists named was never changed in any S5 build, and files move between drafting and building (E10 created a file E11's
+list gave to E11; E43 moved page resolution). A list of files to change also says where the code lands, which is the
+declaration's and the builder's to say. An epic now declares only what stays true until it is built: the contexts it
+works in, the commands it adds or extends (its Commands line), and, if it likes, existing files worth reading first
+(most useful where its contexts give nothing to read: the loop, the tools). What the builder reads is computed when its
+build starts, from `origin/main`, so it is never stale and steers nothing. P24, which would have measured the lists'
+misses, is dropped, superseded. Built by name (`/pinax:feat S16 E65`), after E62, whose facts file it changes, and E64,
+with which it shares the review guarantee: E64 lists the unnamed published files of the diff in the general reviewer's
+brief and changes what the risk table's architecture row calls, and E65 moves the glossary gap onto the same diff and
+takes the Files out of what calls a reviewer. Each behaviour is proven through its black box: the story reader by
 `tests/tests/story.rs`, the derived table by `tests/tests/archcheck.rs`, the loop by its own scripts.
 
 It lands second. A change to the specs before it, reviewed against the story format as any is, gives every open epic
@@ -646,8 +646,8 @@ commit of their own, which the gate lists for the reviewer (AGENTS.md, "Never").
 
 - The story format: an open epic carries `- **Contexts**: <name>; <name>…`, the declaration's names of the runtime
   contexts it works in (Build and verification when it changes the loop, the story reader, archcheck, the dev commands,
-  Nix or CI), separated by semicolons since a name may hold a comma, and no Files. It may carry `- **Commands**: `pinax
-  <verb>`, …`, the commands it adds or extends, and `- **Read**: `path` — why; …`, existing files worth reading as
+  Nix or CI), separated by semicolons since a name may hold a comma, and no Files. It may carry ``- **Commands**: `pinax
+  <verb>`, …``, the commands it adds or extends, and `- **Read**: `path` — why; …`, existing files worth reading as
   context, each with its reason, never a list of files to change. A done epic's Files stay as history.
 - The story reader returns `contexts` in place of `files`, `commands`, and `read`, each path with its reason, taking the
   context names from the loop's table of the declaration; an open epic with no Contexts, a name the declaration does not

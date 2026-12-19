@@ -124,7 +124,7 @@ Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and 
 - **Depends on**: E45, E25
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_tasks.rs && scripts/dev check`
-- **Contexts**: Attention (day, health, review); Promises; Command line (composition root)
+- **Contexts**: Attention (day, health, review); Promises; Views; Command line (composition root)
 - **Commands**: `pinax day`
 - **Files**:
     - `crates/pinax-promises/src/lib.rs`

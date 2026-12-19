@@ -45,8 +45,8 @@ files they will change.
   <name>…`: the runtime contexts of the declaration it works in (each with a crate), by their declared names, separated
   by semicolons (a name may hold a comma). Acceptance tests and Documentation are every epic's and are not named; Build
   and verification is named when the epic changes the loop, the story reader, archcheck, the dev commands, Nix or CI,
-  never for a dependency alone. The commands the epic adds or extends come from its optional `- **Commands**: `pinax
-  <verb>`, …` line, never from its prose. Anything a Files entry said beyond its path that the spec needs (a harness
+  never for a dependency alone. The commands the epic adds or extends come from its optional ``- **Commands**: `pinax
+  <verb>`, …`` line, never from its prose. Anything a Files entry said beyond its path that the spec needs (a harness
   helper, a fixture, a library, a crate's own tests, a Nix input) is said in the epic's prose. Done epics keep their
   Files as history.
 - **The brief computes a Read list when the build starts.** From `origin/main`, deterministically: for each declared
@@ -69,8 +69,9 @@ files they will change.
 - **The glossary gap is checked on the diff.** A changed file in a published part, in a change that leaves
   `docs/design/architecture/glossary.md` unchanged, is a gap the gate and the general reviewer's brief name. It is a
   fact for the reviewer, never a refusal: a refactor inside a published file changes no published word.
-- **The story reader holds the field to the declaration.** It returns `contexts` in place of `files`, and an open
-  epic with no Contexts, with a name the declaration does not hold, or still listing Files, is a problem of its story.
+-  **The story reader holds the field to the declaration.** It returns `contexts`, `commands` and `read` in place of
+  `files`, and an open epic with no Contexts, with a name the declaration does not hold, or still listing Files, is a
+  problem of its story.
 - **The size guideline that counts contexts reads the Contexts line.** The brief reports the declared contexts beside
   the size; the general reviewer is still given the contexts the diff reaches (D-007).
 - **P24 is dropped**, superseded: there are no lists left to measure against the diff (`retro decide P24 --drop`,

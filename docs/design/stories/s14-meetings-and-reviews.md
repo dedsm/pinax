@@ -39,7 +39,7 @@ Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/series_shape.rs && scripts/dev test tests/tests/neutral.rs && scripts/dev check`
 - **Contexts**: Meetings and reviews; Views; Command line (composition root)
-- **Commands**: `pinax new`, `pinax mv`, `pinax check`
+- **Commands**: `pinax new`, `pinax mv`, `pinax check`, `pinax links`
 - **Files**:
     - `Cargo.lock`
     - `Cargo.toml` — data-encoding (base32); sha2, unless E29 has added it

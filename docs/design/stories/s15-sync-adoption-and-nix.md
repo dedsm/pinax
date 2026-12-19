@@ -77,7 +77,7 @@ Also: fixtures: tests/fixtures/stores/brain-v22/**
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/adopt.rs && scripts/dev check`
 - **Contexts**: Kernel; Store lifecycle (manual and versions); Workspaces; Command line (composition root)
-- **Commands**: `pinax sync`
+- **Commands**: `pinax sync`, `pinax where`
 - **Files**:
     - `crates/pinax-lifecycle/src/lib.rs`
     - `crates/pinax-lifecycle/src/adopt.rs`
