@@ -124,6 +124,42 @@ pub(crate) fn raw_file(source: &str, listed: &[RelPath]) -> Option<RelPath> {
     }
 }
 
+/// What the digests leave out and what changed under them (brain's `_undigested_raw`, the one rule for what counts
+/// as digested): the raw/ markdown files among `store.listed` outside the inbox that no digest's `source` names, by
+/// path; and each digest of `pages` with a `sha256` its raw file's bytes no longer have.
+pub fn digests<'a>(pages: impl IntoIterator<Item = (&'a RelPath, &'a Page)>, store: Store<'_>) -> Digests {
+    let mut digested = BTreeSet::new();
+    let mut drifted = Vec::new();
+    for (path, page) in pages {
+        if !tagged(page, ShapeTag::Digest) {
+            continue;
+        }
+        let Some(raw) = raw_file(&text_of(page, "source"), store.listed) else { continue };
+        let pinned = text_of(page, "sha256");
+        if !pinned.is_empty() && store.files.read_bytes(&raw).is_ok_and(|bytes| sha256_hex(&bytes) != pinned) {
+            drifted.push(path.clone());
+        }
+        digested.insert(raw);
+    }
+    let mut undigested: Vec<RelPath> = store
+        .listed
+        .iter()
+        .filter(|p| crate::event::is_raw(p) && p.as_str().ends_with(".md"))
+        .filter(|p| !p.as_str().starts_with(crate::shapes::INBOX_DIR) && !digested.contains(*p))
+        .cloned()
+        .collect();
+    undigested.sort();
+    undigested.dedup();
+    Digests { undigested, drifted }
+}
+
+/// The raw files no digest compiles, and the digests whose raw file changed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Digests {
+    pub undigested: Vec<RelPath>,
+    pub drifted: Vec<RelPath>,
+}
+
 /// The lowercase hex sha256 of `bytes`.
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()

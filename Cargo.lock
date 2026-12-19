@@ -797,9 +797,12 @@ name = "pinax-attention"
 version = "0.1.0"
 dependencies = [
  "pinax-activity",
+ "pinax-capture",
+ "pinax-commits",
  "pinax-config",
  "pinax-encryption",
  "pinax-kernel",
+ "pinax-lifecycle",
  "pinax-links",
  "pinax-pages",
  "pinax-promises",

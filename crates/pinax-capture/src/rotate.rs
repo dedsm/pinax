@@ -122,6 +122,13 @@ impl<'a> Groups<'a> {
     }
 }
 
+/// The lines of log.md, its `text`, when rotate-log has work to do on it: past `MAX_LINES`, with more entries than
+/// the floor a rotation keeps (brain's `log_size` token, 8810–8818: a nag whose remedy would do nothing never comes).
+pub fn due(text: &str) -> Option<usize> {
+    let lines: Vec<&str> = text.lines().collect();
+    (lines.len() > MAX_LINES && Groups::of(&lines).entries.len() > FLOOR).then_some(lines.len())
+}
+
 /// `lines` as a file holds them: joined, trailing line breaks dropped, one put back.
 fn file(lines: &[&str]) -> String {
     format!("{}\n", lines.join("\n").trim_end_matches('\n'))

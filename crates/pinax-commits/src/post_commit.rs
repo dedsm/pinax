@@ -183,6 +183,15 @@ mod tests {
         fn abort(&self) {
             self.calls.borrow_mut().push("abort");
         }
+        fn fetch(&self, _: &str, _: std::time::Duration) {
+            self.calls.borrow_mut().push("fetch");
+        }
+        fn counts(&self, _: &str) -> Option<(u64, u64)> {
+            None
+        }
+        fn fetched(&self) -> Option<i64> {
+            None
+        }
     }
 
     fn rejected(stderr: &str) -> Result<(), RemoteError> {

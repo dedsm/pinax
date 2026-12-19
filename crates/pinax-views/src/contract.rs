@@ -24,6 +24,7 @@ use serde_json::Value;
 use serde_json::ser::{Formatter, PrettyFormatter};
 
 use crate::day::DayDoc;
+use crate::health::HealthDoc;
 use crate::links::LinksDoc;
 
 /// A contract: a document type, its published name and its major version.
@@ -98,7 +99,11 @@ fn schema_of<C: Contract>() -> Value {
 
 /// Every contract's schema, by its id (`pinax.links/1`): the one list of the contracts.
 pub fn schemas() -> BTreeMap<String, Value> {
-    BTreeMap::from([(DayDoc::id(), schema_of::<DayDoc>()), (LinksDoc::id(), schema_of::<LinksDoc>())])
+    BTreeMap::from([
+        (DayDoc::id(), schema_of::<DayDoc>()),
+        (HealthDoc::id(), schema_of::<HealthDoc>()),
+        (LinksDoc::id(), schema_of::<LinksDoc>()),
+    ])
 }
 
 /// What becomes of the characters past ASCII in strings: Python's `ensure_ascii`.
@@ -211,7 +216,7 @@ mod tests {
     #[test]
     fn every_contract_is_listed_with_a_schema_titled_by_its_id() {
         let all = schemas();
-        assert_eq!(all.keys().collect::<Vec<_>>(), ["pinax.day/1", "pinax.links/1"]);
+        assert_eq!(all.keys().collect::<Vec<_>>(), ["pinax.day/1", "pinax.health/1", "pinax.links/1"]);
         for (id, schema) in &all {
             assert_eq!(schema["title"], *id);
             assert_eq!(schema["properties"]["schema"], json!({"type": "string", "enum": [id]}));

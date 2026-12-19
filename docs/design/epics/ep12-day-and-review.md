@@ -99,7 +99,7 @@ Also: fixtures: tests/fixtures/golden/{day,day-minimal,day-plain,health}.json
 
 - **Size**: M
 - **Risk**: medium: health's tokens and exit status are what the session hooks and the notifier act on, and it fetches from the remote; it changes the Commits context's Remote port and the git adapter (high triggers) only for a fetch and its ahead and behind counts, which write no commit, so not the write set rule 8 protects.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST45, ST52
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day.rs && scripts/dev test tests/tests/health.rs && scripts/dev check`

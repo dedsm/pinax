@@ -19,6 +19,16 @@ pub trait Clock {
         UtcOffset::UTC
     }
 
+    /// The local date-time of the instant `seconds` after the Unix epoch, in the clock's time zone (Python's
+    /// `datetime.fromtimestamp`): when a file was modified, read as local time. A clock with no zone, as a domain
+    /// test's, is in UTC. None for an instant whose date falls outside 0001–9999.
+    fn local_of(&self, seconds: i64) -> Option<LocalDateTime> {
+        let day = Date::new(1970, 1, 1).ok()?.add_days(seconds.div_euclid(86_400))?;
+        let second = seconds.rem_euclid(86_400);
+        let part = |n: i64| u8::try_from(n).ok();
+        LocalDateTime::new(day, part(second / 3600)?, part(second / 60 % 60)?, part(second % 60)?).ok()
+    }
+
     /// Today's date: the date of `now`.
     fn today(&self) -> Date {
         self.now().date()
@@ -37,6 +47,15 @@ pub trait Clock {
 /// fixed clock, read from PINAX_NOW, is the clock adapter's `FixedClock`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StoppedClock(pub LocalDateTime);
+
+#[cfg(any(test, feature = "testing"))]
+impl StoppedClock {
+    /// A clock stopped at `hour`:00 of `date` (`YYYY-MM-DD`), in UTC.
+    pub fn on(date: &str, hour: u8) -> StoppedClock {
+        let date = date.parse().expect("a test's date");
+        StoppedClock(LocalDateTime::new(date, hour, 0, 0).expect("a test's hour"))
+    }
+}
 
 #[cfg(any(test, feature = "testing"))]
 impl Clock for StoppedClock {

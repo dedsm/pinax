@@ -11,6 +11,7 @@ mod config_page;
 mod day;
 mod edit;
 mod encrypt;
+mod health;
 mod hook;
 mod hooks;
 mod json;
@@ -22,6 +23,7 @@ mod normalize;
 mod q;
 mod reindex;
 mod rotate_log;
+mod state;
 mod today;
 mod version;
 
@@ -92,6 +94,10 @@ pub struct Context<'a> {
     pub attr_source_set: bool,
     /// This binary's path, which a hook's shim runs; why it cannot be told, when it cannot.
     pub exe: Result<&'a Path, &'a str>,
+    /// Whether the run's store is the default one (`~/pinax`), which the session hook does not name.
+    pub default_store: bool,
+    /// How long a fetch from the remote may take (PINAX_FETCH_TIMEOUT).
+    pub fetch_timeout: std::time::Duration,
     /// PINAX_AUTOPUSH and PINAX_HOOK_PUSH, as set: whether the post-commit hook pushes.
     pub autopush: Option<&'a str>,
     pub hook_push: Option<&'a str>,
@@ -216,6 +222,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Commit(args) => commit::run(args, cx, out, err),
         Command::Activity(args) => activity::run(args, cx, out, err),
         Command::Day(args) => day::run(args, cx, out),
+        Command::Health(args) => health::run(args, cx, out),
         Command::Hooks(args) => hooks::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),
     }

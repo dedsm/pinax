@@ -208,6 +208,8 @@ mod tests {
             exe: Err("unknown"),
             autopush: None,
             hook_push: None,
+            default_store: false,
+            fetch_timeout: std::time::Duration::ZERO,
         };
         let args = ConfigArgs { page: None, check, json, defaults: false };
         let (mut out, mut err) = (Vec::new(), Vec::new());

@@ -8,9 +8,12 @@ repository.workspace = true
 
 [dependencies]
 pinax-activity = { path = "../pinax-activity" }
+pinax-capture = { path = "../pinax-capture" }
+pinax-commits = { path = "../pinax-commits" }
 pinax-config = { path = "../pinax-config" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-kernel = { path = "../pinax-kernel" }
+pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-promises = { path = "../pinax-promises" }

@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use pinax_kernel::relpath::RelPath;
 
@@ -147,6 +148,19 @@ pub trait Remote {
 
     /// `rebase --abort`: the store as it was committed.
     fn abort(&self);
+
+    /// `fetch --quiet origin <branch>`, killed once `limit` has passed: a fetch that fails or times out leaves the
+    /// state the last one left, which is all a reader asks of it.
+    fn fetch(&self, branch: &str, limit: Duration);
+
+    /// How far HEAD is ahead of `origin/<branch>` and behind it, in one `rev-list --left-right --count`; none when
+    /// there is no such branch or git fails.
+    fn counts(&self, branch: &str) -> Option<(u64, u64)>;
+
+    /// When the store last fetched: its fetch head's modification time, in seconds after the Unix epoch, the fetch
+    /// head found through git (`rev-parse --git-path FETCH_HEAD`, so a linked worktree's is its common directory's);
+    /// none when it never fetched.
+    fn fetched(&self) -> Option<i64>;
 }
 
 #[cfg(any(test, feature = "testing"))]

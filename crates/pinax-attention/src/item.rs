@@ -90,6 +90,7 @@ impl ThresholdSource {
             Source::Config { layer: Layer::Local, .. } => ThresholdSource::LocalToml,
             Source::Ancestor(_) => ThresholdSource::Ancestor,
             Source::Page => ThresholdSource::Page,
+            Source::Flag => ThresholdSource::Flag,
         }
     }
 }

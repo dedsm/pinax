@@ -8,6 +8,7 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
+use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::Offset;
 use pinax_kernel::clock::Clock;
@@ -123,6 +124,10 @@ impl Clock for FixedClock {
 
     fn elapsed(&self) -> Duration {
         self.started.elapsed()
+    }
+
+    fn local_of(&self, seconds: i64) -> Option<LocalDateTime> {
+        Timestamp::from_second(seconds).ok().and_then(|instant| self.zone.local(instant))
     }
 
     fn utc_offset(&self, at: LocalDateTime) -> UtcOffset {

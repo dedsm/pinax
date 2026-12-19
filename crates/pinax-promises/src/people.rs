@@ -47,6 +47,11 @@ impl Tags {
         !tag.is_empty() && task.tags.iter().any(|t| t == tag)
     }
 
+    /// Whether either tag is set: whether the tasks are read for what they owe and are owed.
+    pub fn any(&self) -> bool {
+        !self.owed.is_empty() || !self.waiting.is_empty()
+    }
+
     /// Whether `task` is one I owe.
     pub fn owed(&self, task: &Task) -> bool {
         Tags::carries(&self.owed, task)

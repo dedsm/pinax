@@ -85,6 +85,8 @@ pub enum Command {
     Activity(ActivityArgs),
     /// The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches).
     Day(DayArgs),
+    /// Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error).
+    Health(HealthArgs),
     /// The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or
     /// with --check) say whether git runs them, repairing nothing.
     Hooks(HooksArgs),
@@ -122,6 +124,8 @@ impl Command {
             Command::Hooks(_) | Command::Hook(_) => CommandClass::Other,
             // day reads whatever the state, and says what it could not read (ST27: the locked and empty documents).
             Command::Day(_) => CommandClass::Other,
+            // health reads whatever the state, as day does: a locked store is its `locked` token.
+            Command::Health(_) => CommandClass::Other,
             Command::Version(args) if args.stamp => CommandClass::Writer,
             Command::Version(_) => CommandClass::Other,
             Command::Config(args) if args.defaults => CommandClass::Other,
@@ -457,6 +461,38 @@ pub struct DayArgs {
     /// Do not read dstask.
     #[arg(long)]
     pub no_dstask: bool,
+}
+
+/// `health`'s flags: `--hook` and `--notify` go alone.
+#[derive(Debug, clap::Args)]
+#[command(group = ArgGroup::new("out_mode").multiple(false))]
+pub struct HealthArgs {
+    /// Gone-quiet threshold for every page, overriding pinax.toml and the pages' own `quiet_days` (default: each
+    /// page's own).
+    #[arg(long, value_name = "DAYS")]
+    pub stale: Option<i64>,
+    /// Skip the remote ahead/behind check's fetch.
+    #[arg(long)]
+    pub no_fetch: bool,
+    /// The pinax.health/1 document.
+    #[arg(long)]
+    pub json: bool,
+    /// Only tokens of this class.
+    #[arg(long, value_enum)]
+    pub class: Option<HealthClass>,
+    /// The SessionStart text: store lines, one Workload line, the PERSONAL.md pointer.
+    #[arg(long, group = "out_mode")]
+    pub hook: bool,
+    /// Every token, workload first, for a notification.
+    #[arg(long, group = "out_mode")]
+    pub notify: bool,
+}
+
+/// A class of tokens `health --class` keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum HealthClass {
+    Store,
+    Workload,
 }
 
 /// `new`'s arguments: the kind, the slug, the fields, and one shape at most.

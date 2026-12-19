@@ -7,8 +7,12 @@
 //! Each page is dated by its effective activity (an area by its descendants' too); with the clock degraded, by its
 //! `created`. dstask's open tasks (8663–8706) give the owed and waiting sections, each task with its people and its
 //! context (Promises' `people` and `context`), the owed alert and its token; a task with a due date joins the dated
-//! items. The meetings, the reviews and the sensitive set arrive with the Meetings context; the store tokens (the
-//! `dstask` and `dstask_unmatched` ones among them) and the remote with ST27.
+//! items. The meetings, the reviews and the sensitive set arrive with the Meetings context.
+//!
+//! The store tokens (ST27) come from the store's upkeep the caller read (`hygiene`), beside those of the pages, the
+//! tasks and the clock raised here: pages never verified, a dstask that cannot be read while tasks are tagged, open
+//! tasks of no person, a degraded clock. `health --stale N` lays N over every page's quiet threshold. A store that is
+//! locked or absent has a briefing of its own, read from nothing (`locked`, `empty`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,6 +31,7 @@ use pinax_promises::people::{People, Tags};
 use pinax_promises::task::{Task, TaskRead};
 use strum::{IntoStaticStr, VariantArray};
 
+use crate::hygiene::{self, Upkeep};
 use crate::item::{Flag, Item, NextMilestone, ThresholdSource};
 use crate::limits::{Selected, groups};
 use crate::pick::{Candidate, More, Rank, badge, pick};
@@ -133,6 +138,10 @@ pub struct Reading<'a> {
     pub mentions: &'a [Mention],
     pub git: Git,
     pub crypt: &'a CryptState,
+    /// The store's own state beside its pages, which the store tokens come from.
+    pub upkeep: &'a Upkeep,
+    /// `health --stale N`: N over every page's quiet threshold.
+    pub stale: Option<i64>,
 }
 
 /// How a source the briefing read stands.
@@ -414,6 +423,10 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             continue; // a goal is stalled or orphaned, never quiet
         }
         let threshold = inheritance.resolve(node, PerPage::QuietDays, config);
+        let threshold = match reading.stale {
+            Some(days) => threshold.with_flag(days),
+            None => threshold,
+        };
         let limit = threshold.value().as_int().unwrap_or(0);
         if let Some(d) = days.filter(|&d| !threshold.never() && d > limit) {
             quiet.push((node, d));
@@ -449,12 +462,17 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let (mut owed, mut waiting): (Vec<Item>, Vec<Item>) = (Vec::new(), Vec::new());
     // Each owed task past its alert: its threshold and its age.
     let mut alerts: Vec<(i64, i64)> = Vec::new();
+    // The tagged tasks that carry no person's tag, by summary.
+    let mut unmatched: Vec<String> = Vec::new();
     for t in tasks {
         let (is_owed, is_waiting) = (tags.owed(t), tags.waiting(t));
         if !(is_owed || is_waiting) {
             continue;
         }
         let mut item = task_item(t);
+        if item.people.is_empty() {
+            unmatched.push(item.title.clone());
+        }
         if is_owed && let (Some(threshold), Some(age)) = (people.owed_alert(&item.people, item.age_days), item.age_days)
         {
             // one item in both sections, as brain's: a waiting task I also owe shows the alert there too
@@ -593,7 +611,8 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     }
     if !quiet.is_empty() {
         let n = quiet.len();
-        tokens.push(Token::new(Key::Quiet, n, format!("{n} gone quiet")).with_line(format!("{n} quiet")));
+        let note = reading.stale.map(|d| format!(" >{d}d")).unwrap_or_default();
+        tokens.push(Token::new(Key::Quiet, n, format!("{n} gone quiet{note}")).with_line(format!("{n} quiet")));
     }
     let stalled = goals.iter().filter(|g| g.stalled).count();
     let orphaned = goals.iter().filter(|g| g.orphaned).count();
@@ -632,6 +651,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             .with_line(said(" · ", &|g| format!("{} {}/{}", g.key.name(), g.items.len(), g.max))),
         );
     }
+    tokens.extend(store_tokens(reading, &nodes, &unmatched));
     let tokens = sorted(tokens);
 
     // -- the pick ----------------------------------------------------------------------------------------------------
@@ -817,11 +837,7 @@ fn sources(reading: &Reading<'_>) -> Sources {
         TaskRead::Skipped => Source::new(S::Skipped, Some("--no-dstask".to_owned())),
         TaskRead::Absent(why) => Source::new(S::Absent, Some(why.clone())),
     };
-    let git = match &reading.git {
-        Git::Repository => Source::new(S::Ok, None),
-        Git::NotARepository => Source::new(S::Off, Some("not a git repository".to_owned())),
-        Git::Failed(why) => Source::new(S::Unavailable, Some(why.clone())),
-    };
+    let git = git_source(&reading.git);
     let clock = match &reading.activity.state {
         State::Ok => Source::new(S::Ok, None),
         State::Degraded(why) => Source::new(S::Degraded, Some(why.to_string())),
@@ -836,8 +852,141 @@ fn sources(reading: &Reading<'_>) -> Sources {
         CryptState::Plain => Source::new(S::Plain, Some("not encrypted".to_owned())),
         CryptState::Off => Source::new(S::Off, Some(crypt.detail())),
     };
-    let remote = Remote { source: Source::new(S::Off, None), fetched_at: None, behind: None, ahead: None };
+    let remote = match (&git.state, &reading.upkeep.remote) {
+        (S::Ok, Some(state)) => Remote {
+            source: Source::new(if state.fetched_at.is_some() { S::Ok } else { S::Stale }, None),
+            fetched_at: state.fetched_at.clone(),
+            behind: Some(state.behind),
+            ahead: Some(state.ahead),
+        },
+        _ => Remote { source: Source::new(S::Off, None), fetched_at: None, behind: None, ahead: None },
+    };
     Sources { dstask, git, clock, clock_kind: Some(ClockKind::Activity), encryption, remote }
+}
+
+/// The store tokens: the upkeep's (`hygiene`), then the pages never verified (live work with no `verified`, at least
+/// `verify.grace_days` old, or of no date), a dstask that cannot be read while tasks are tagged, the tagged tasks of
+/// no person (`unmatched`, their summaries), and a degraded clock.
+fn store_tokens(reading: &Reading<'_>, nodes: &[Node], unmatched: &[String]) -> Vec<Token> {
+    let mut tokens = hygiene::tokens(reading.upkeep, reading.crypt, reading.today);
+    let grace = int(reading.config, "verify.grace_days");
+    let unverified = nodes
+        .iter()
+        .filter(|n| is_live_work(&n.1) && n.1.get("verified").is_none_or(|v| v.is_falsy()))
+        .filter(|n| date_of(n, "created").is_none_or(|c| reading.today.days_since(c) >= grace))
+        .count();
+    if unverified > 0 {
+        tokens.push(Token::new(Key::Unverified, unverified, format!("{unverified} never verified")));
+    }
+    if Tags::of(reading.config).any() {
+        let failed = match reading.tasks {
+            TaskRead::Unavailable(why) => Some(("unavailable", why)),
+            TaskRead::Absent(why) => Some(("absent", why)),
+            _ => None,
+        };
+        if let Some((state, why)) = failed {
+            tokens.push(Token::new(Key::Dstask, 1, format!("dstask {state}: {why}")));
+        }
+    }
+    if !unmatched.is_empty() {
+        let named: Vec<&str> = unmatched.iter().take(3).map(String::as_str).collect();
+        let detail = format!("{} open task(s) carry no person tag: {}", unmatched.len(), named.join(", "));
+        tokens.push(Token::new(Key::DstaskUnmatched, unmatched.len(), detail));
+    }
+    if let State::Degraded(why) = &reading.activity.state {
+        tokens.push(Token::new(Key::Clock, 1, format!("activity clock degraded ({why})")));
+    }
+    tokens
+}
+
+/// A summary with nothing counted, saying `line`.
+fn summary_of_nothing(line: String) -> Summary {
+    Summary {
+        overdue: 0,
+        owed: 0,
+        owed_alert: 0,
+        due_lead: 0,
+        due_soon: 0,
+        meetings_today: 0,
+        quiet: 0,
+        waiting: 0,
+        blocked: 0,
+        unscheduled: 0,
+        sensitive: 0,
+        over_limits: Vec::new(),
+        first_pick: None,
+        more: Reason::VARIANTS.iter().map(|&r| (r, 0)).collect(),
+        balance: Balance::default(),
+        badge: None,
+        line,
+    }
+}
+
+/// The briefing of a store in which nothing but its state was read (brain's `_empty_state`'s shape).
+fn of_nothing(sources: Sources, tokens: Vec<Token>, line: String) -> Briefing {
+    Briefing {
+        tokens,
+        limits: Vec::new(),
+        sources,
+        summary: summary_of_nothing(line),
+        pick: Vec::new(),
+        sections: Sections::default(),
+    }
+}
+
+/// The briefing of no store at all (an empty or a missing directory): every source off, nothing to say (brain's
+/// `_empty_state`).
+pub fn empty() -> Briefing {
+    use SourceState as S;
+    let off = || Source::new(S::Off, Some("no store".to_owned()));
+    let sources = Sources {
+        dstask: off(),
+        git: off(),
+        clock: off(),
+        clock_kind: None,
+        encryption: off(),
+        remote: Remote { source: off(), fetched_at: None, behind: None, ahead: None },
+    };
+    of_nothing(sources, Vec::new(), "no pinax store".to_owned())
+}
+
+/// The briefing of a locked store, `crypt`, whose repository is `git` (brain's `_locked_state`): nothing read from the
+/// store (every file there is ciphertext, pinax.toml and the stamp included), the `locked` token, and `hooks` first when
+/// git would not run the commit gate.
+pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
+    use SourceState as S;
+    let remedy = crypt.remedy().map(|r| r.to_string()).unwrap_or_default();
+    let message = crypt.message().unwrap_or_default();
+    let detail = match message.split_once(": run ") {
+        Some((_, run)) => format!("store is locked (git-crypt): pages are ciphertext here — run {run}"),
+        None => message,
+    };
+    let mut tokens = Vec::new();
+    if !crypt.hooks() {
+        tokens.push(Token::new(Key::Hooks, 1, "commit gate not installed — run pinax hooks --install".to_owned()));
+    }
+    let mut token = Token::new(Key::Locked, 1, detail);
+    token.remedy.clone_from(&remedy);
+    tokens.push(token);
+    let command = if remedy.contains("--repoint") { "pinax encrypt --repoint" } else { "pinax encrypt --unlock" };
+    let sources = Sources {
+        dstask: Source::new(S::Skipped, Some("store locked".to_owned())),
+        git: git_source(git),
+        clock: Source::new(S::Off, Some("store locked".to_owned())),
+        clock_kind: None,
+        encryption: Source::new(S::Locked, Some(format!("{} — {remedy}", crypt.detail()))),
+        remote: Remote { source: Source::new(S::Off, None), fetched_at: None, behind: None, ahead: None },
+    };
+    of_nothing(sources, tokens, format!("store locked — {command}"))
+}
+
+/// The git source of the store's repository.
+fn git_source(git: &Git) -> Source {
+    match git {
+        Git::Repository => Source::new(SourceState::Ok, None),
+        Git::NotARepository => Source::new(SourceState::Off, Some("not a git repository".to_owned())),
+        Git::Failed(why) => Source::new(SourceState::Unavailable, Some(why.clone())),
+    }
 }
 
 #[cfg(test)]

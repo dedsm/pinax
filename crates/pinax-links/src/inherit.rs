@@ -77,6 +77,8 @@ pub enum Source {
     Ancestor(RelPath),
     /// The page itself.
     Page,
+    /// A command's flag, which overrides every other layer (`health --stale N`).
+    Flag,
 }
 
 /// As brain names a layer: `<layer> <key>`, `ancestor <path>`, `page`.
@@ -86,6 +88,7 @@ impl fmt::Display for Source {
             Source::Config { layer, key } => write!(f, "{} {key}", layer.name()),
             Source::Ancestor(path) => write!(f, "ancestor {path}"),
             Source::Page => f.write_str("page"),
+            Source::Flag => f.write_str("flag"),
         }
     }
 }
@@ -117,6 +120,13 @@ impl Setting {
     /// Where the value in force comes from.
     pub fn source(&self) -> &Source {
         &self.applied().0
+    }
+
+    /// The same setting with a flag's whole number `value` over every layer (brain's `_resolve_field` given its
+    /// `flag`): the flags that override a setting (`health --stale`) give a number of days.
+    pub fn with_flag(mut self, value: i64) -> Setting {
+        self.chain.push((Source::Flag, Value::Int(value)));
+        self
     }
 
     /// Whether the value is 0, which a page or the configuration means as never (brain's `Resolved.never`).
@@ -158,7 +168,7 @@ fn own(page: &Page, f: &Field) -> Option<Value> {
 }
 
 /// The value in force for `setting` on `page`, by `config` and the reference graph `index` (brain's
-/// `_resolve_field`, less the flag no command here takes).
+/// `_resolve_field`; a command's flag is laid over it with `Setting::with_flag`).
 pub fn resolve(page: &Node, setting: PerPage, config: &Resolved, index: &RefIndex<'_>) -> Setting {
     let f = setting.field();
     let (key, overridable, inherit) = match setting {

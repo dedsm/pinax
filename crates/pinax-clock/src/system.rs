@@ -133,6 +133,10 @@ impl Clock for SystemClock {
             .expect("the system clock reads a date between 0001 and 9999")
     }
 
+    fn local_of(&self, seconds: i64) -> Option<LocalDateTime> {
+        Timestamp::from_second(seconds).ok().and_then(|instant| self.zone.local(instant))
+    }
+
     fn utc_offset(&self, at: LocalDateTime) -> UtcOffset {
         self.zone.offset_of(at)
     }

@@ -17,6 +17,7 @@ use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
 use pinax_commits::post_commit::{AUTOPUSH_VAR, BATCH_SSH, HOOK_PUSH_VAR};
+use pinax_commits::remote::{FETCH_TIMEOUT_VAR, fetch_timeout};
 use pinax_dstask::parse::Dstask;
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
 use pinax_encryption::refusal::{CommandClass, refusal};
@@ -124,6 +125,8 @@ struct Environment {
     /// PINAX_AUTOPUSH and PINAX_HOOK_PUSH, as set: whether the post-commit hook pushes.
     autopush: Option<String>,
     hook_push: Option<String>,
+    /// PINAX_FETCH_TIMEOUT, as set: how long a fetch from the remote may take.
+    fetch_timeout: Option<String>,
     /// This binary's path, which a hook's shim runs; why it cannot be told, when it cannot.
     exe: Result<PathBuf, String>,
 }
@@ -300,6 +303,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
         exe: env.exe.as_deref().map_err(String::as_str),
+        default_store: store.is_default,
+        fetch_timeout: fetch_timeout(env.fetch_timeout.as_deref()),
         autopush: env.autopush.as_deref(),
         hook_push: env.hook_push.as_deref(),
     };
@@ -380,6 +385,7 @@ impl Environment {
             ssh_command: nonempty(SSH_VAR),
             autopush: std::env::var_os(AUTOPUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
             hook_push: std::env::var_os(HOOK_PUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
+            fetch_timeout: std::env::var_os(FETCH_TIMEOUT_VAR).map(|v| v.to_string_lossy().into_owned()),
             exe: std::env::current_exe().map_err(|e| e.to_string()),
         }
     }
@@ -481,6 +487,7 @@ mod tests {
             ssh_command: None,
             autopush: None,
             hook_push: None,
+            fetch_timeout: None,
             exe: Err("unknown".into()),
         }
     }

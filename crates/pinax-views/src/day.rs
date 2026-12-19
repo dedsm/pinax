@@ -6,7 +6,8 @@
 use std::borrow::Cow;
 
 use pinax_attention::briefing::{
-    Balance, Briefing, ClockKind, Group, GroupKey, Picked, Reason, Section, Source, SourceName, SourceState, Summary,
+    Balance, Briefing, ClockKind, Group, GroupKey, Picked, Reason, Section, Source, SourceName, SourceState, Sources,
+    Summary,
 };
 use pinax_attention::item::{Flag, Item, ItemType, ThresholdSource};
 use pinax_attention::token::{Class, Token};
@@ -124,6 +125,27 @@ pub struct SourcesJson {
 }
 
 impl SourcesJson {
+    /// The sources the briefing read.
+    pub fn of(src: &Sources) -> SourcesJson {
+        SourcesJson {
+            dstask: SourceJson::of(&src.dstask),
+            git: SourceJson::of(&src.git),
+            clock: ClockJson {
+                state: Named(src.clock.state),
+                kind: src.clock_kind.map(Named),
+                detail: src.clock.detail.clone(),
+            },
+            encryption: SourceJson::of(&src.encryption),
+            remote: RemoteJson {
+                state: Named(src.remote.source.state),
+                detail: src.remote.source.detail.clone(),
+                fetched_at: src.remote.fetched_at.clone(),
+                behind: src.remote.behind,
+                ahead: src.remote.ahead,
+            },
+        }
+    }
+
     /// The state and the detail of the source `name`.
     pub fn get(&self, name: SourceName) -> (SourceState, Option<&str>) {
         let SourceJson { state, detail } = match name {
@@ -460,7 +482,7 @@ pub struct TokenJson {
 }
 
 impl TokenJson {
-    fn of(t: &Token) -> TokenJson {
+    pub fn of(t: &Token) -> TokenJson {
         TokenJson {
             key: t.key.name().to_owned(),
             class: Named(t.class()),
@@ -497,30 +519,13 @@ impl DayDoc {
     /// The document of `briefing`, made at `made`, of the store `store` whose configuration is `config`.
     pub fn new(made: Made, store: Option<DayStore>, config: DayConfig, briefing: &Briefing) -> DayDoc {
         let items = |items: &[Item]| items.iter().map(ItemJson::of).collect::<Vec<_>>();
-        let src = &briefing.sources;
         DayDoc {
             schema: SchemaName::default(),
             date: made.date,
             generated_at: made.generated_at,
             store,
             config,
-            sources: SourcesJson {
-                dstask: SourceJson::of(&src.dstask),
-                git: SourceJson::of(&src.git),
-                clock: ClockJson {
-                    state: Named(src.clock.state),
-                    kind: src.clock_kind.map(Named),
-                    detail: src.clock.detail.clone(),
-                },
-                encryption: SourceJson::of(&src.encryption),
-                remote: RemoteJson {
-                    state: Named(src.remote.source.state),
-                    detail: src.remote.source.detail.clone(),
-                    fetched_at: src.remote.fetched_at.clone(),
-                    behind: src.remote.behind,
-                    ahead: src.remote.ahead,
-                },
-            },
+            sources: SourcesJson::of(&briefing.sources),
             limits: briefing.limits.iter().map(LimitJson::of).collect(),
             summary: SummaryJson::of(&briefing.summary),
             pick: briefing
