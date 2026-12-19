@@ -106,6 +106,10 @@ fn lines(prefix: &str, n: usize, extra: &[&str]) -> String {
     text
 }
 
+/// A pairing case: its name, the pages deleted and added (each a path and its text), and the pairs (new path, old
+/// path) it must make.
+type Case<'a> = (&'a str, &'a [(&'a str, String)], &'a [(&'a str, String)], &'a [(&'a str, &'a str)]);
+
 #[test]
 fn the_clock_pairs_deletions_and_additions_by_content() {
     // Each case deletes pages and adds others in a mechanical commit, which dates nothing: a page the clock pairs
@@ -114,7 +118,7 @@ fn the_clock_pairs_deletions_and_additions_by_content() {
     let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.git_init();
-    let cases: [(&str, &[(&str, String)], &[(&str, String)], &[(&str, &str)]); 5] = [
+    let cases: [Case<'_>; 5] = [
         (
             "equal blob ids pair first",
             &[("projects/eq-a.md", lines("alpha ", 6, &[])), ("projects/eq-b.md", lines("beta ", 6, &[]))],
