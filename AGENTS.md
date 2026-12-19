@@ -124,7 +124,7 @@ CI and check time are measures every change answers to, as its dollars and minut
 check's wall per phase (from `phases.tsv`, which the check writes beside its JUnit reports, with the load at each
 phase's start and the dependencies clippy and the build compiled) and names a phase grown past the loop config's
 `checkTime` threshold against the base's last gated build measured alike (in the same checkout, warm), a phase
-measured cold or under a load past `checkTime.load` named and never flagged; the `ci` step records each run's and each
+measured cold or under a load past the base's by more than `checkTime.load` named and never flagged; the `ci` step records each run's and each
 job's wall and whether each job's own compile cache was cold (`tmp/loop/<story>/ci.json`, kept in the report); health
 flags a run past its CI baseline by the threshold, a warm job past the ceiling, and a loop share longer than every
 other job (`health.ci`), a run with a cold job named and left out of the baseline; and the general reviewer asks

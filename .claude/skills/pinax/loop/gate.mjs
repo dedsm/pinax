@@ -181,8 +181,9 @@ export const gate = async () => {
 
 // What a phase must grow by to be named: past `threshold` times its time in the base's last gated build, and by `least`
 // seconds at least, so a phase of a second that takes two is no signal; and the load (the one-minute average at a
-// phase's start, a CPU's share) past which a phase's time is named measured under load and set against nothing (the
-// config's checkTime).
+// phase's start, a CPU's share) by which a phase's may pass the same phase's in the build it is set against before it
+// is named measured under load and set against nothing: the average carries the check's own earlier phases, which
+// raise both alike, so only a load past the base's is another program's (the config's checkTime).
 const timeCfg = (cfg) => ({ threshold: 1.25, least: 5, load: 0.5, ...(cfg.checkTime || {}) })
 const round1 = (n) => Math.round(n * 10) / 10
 const round2 = (n) => Math.round(n * 100) / 100
@@ -243,8 +244,9 @@ export const lastGated = (root, cfg, story, from) => {
 
 // The phases of this run, where and how they were measured (this checkout; warm when clippy and the build compiled no
 // dependency), set against the same phases in the base's last gated build measured alike (AC74, AC100): the build they
-// are set against with its phases, those grown past the config's threshold, and those either run began under a load
-// past the config's bound, named and never flagged. A run measured cold is set against nothing.
+// are set against with its phases, those grown past the config's threshold, and those this run began under a load past
+// the base's by more than the config's bound, named and never flagged (a base measured under more load only makes
+// this run look faster, never grown). A run measured cold is set against nothing.
 const phasesAgainst = (root, cfg, story, from, reports, since, cpus) => {
   const read = phasesOf(reports, since)
   if (!read) return { phases: null }
@@ -256,13 +258,14 @@ const phasesAgainst = (root, cfg, story, from, reports, since, cpus) => {
   const last = lastGated(root, cfg, story, from)
   if (!last) return none
   const { threshold, least, load } = timeCfg(cfg)
-  const over = (l, n) => Number.isFinite(l) && Number.isFinite(n) && n > 0 && l / n > load
+  const share = (l, n) => (Number.isFinite(l) && Number.isFinite(n) && n > 0 ? l / n : null)
   const grew = []
   const loaded = []
   for (const p of phases) {
     const was = last.phases.find((x) => x.name === p.name)
     if (!was) continue
-    if (over(p.load, cpus) || over(was.load, last.cpus)) loaded.push({ name: p.name, load: p.load, before_load: was.load ?? null })
+    const [now, then] = [share(p.load, cpus), share(was.load, last.cpus ?? cpus)]
+    if (now !== null && then !== null && now - then > load) loaded.push({ name: p.name, load: p.load, before_load: was.load })
     else if (p.seconds > was.seconds * threshold && p.seconds - was.seconds >= least) grew.push({ name: p.name, seconds: p.seconds, before: was.seconds })
   }
   return { ...own, against: last.story, before: last.phases, grew, loaded }
@@ -278,8 +281,7 @@ const measuredText = (cfg, suite) => {
   if (suite.warm !== true) return ['  measured with no count of the dependencies compiled: set against none, never flagged as grown']
   if (!suite.against) return ['  set against: none: no landed build in the base measured its phases warm in this checkout']
   if (!suite.loaded?.length) return []
-  const load = timeCfg(cfg).load
-  return [`  measured under a load past ${load} a CPU, not set against ${suite.against}'s: ${suite.loaded.map((l) => `${l.name} (load ${l.load ?? 'unknown'}${l.before_load !== null && l.load !== null && l.load / (suite.cpus || 1) <= load ? `, ${suite.against}'s ${l.before_load}` : ''})`).join(', ')}`]
+  return [`  measured under a load past ${suite.against}'s by more than ${timeCfg(cfg).load} a CPU, not set against it: ${suite.loaded.map((l) => `${l.name} (load ${l.load}, was ${l.before_load})`).join(', ')}`]
 }
 
 // The test files a `scripts/dev test` command's paths hold, as scripts/dev reads them: a loop test file, every loop

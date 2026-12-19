@@ -1275,7 +1275,7 @@ const timeLines = (cfg, gate) => {
   const delta = (p) => {
     if (!suite?.against) return `${p.name} ${p.seconds} s`
     if (!before.has(p.name)) return `${p.name} ${p.seconds} s, new`
-    if (loaded.has(p.name)) return `${p.name} ${p.seconds} s, begun under a load past the bound (${loaded.get(p.name).load ?? 'unknown'}), not set against ${suite.against}'s`
+    if (loaded.has(p.name)) return `${p.name} ${p.seconds} s, begun under a load past ${suite.against}'s (${loaded.get(p.name).load}, was ${loaded.get(p.name).before_load}), not set against it`
     const d = Math.round((p.seconds - before.get(p.name)) * 10) / 10
     return `${p.name} ${p.seconds} s, was ${before.get(p.name)} s in ${suite.against} (${d >= 0 ? '+' : ''}${d} s)${grew.has(p.name) ? `, grown past ${threshold}%` : ''}`
   }

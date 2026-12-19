@@ -211,12 +211,12 @@ timed() {
 dependencies_compiled() {
     grep '"reason":"compiler-artifact"' | grep '"fresh":false' | grep -cE '"package_id":"[^"]*(registry|git|sparse)\+' || true
 }
-# cargo <args>…, its JSON messages read for the dependencies it compiled (into `compiled`), its diagnostics rendered
-# on stderr as cargo renders them.
+# cargo <command> <args>…, its JSON messages read for the dependencies it compiled (into `compiled`), its diagnostics
+# rendered on stderr as cargo renders them. The format follows the command, before any `--` that hands the rest to rustc.
 counted() {
     local out status=0
     out=$(mktemp)
-    cargo "$@" --message-format=json-render-diagnostics >"$out" || status=$?
+    cargo "$1" --message-format=json-render-diagnostics "${@:2}" >"$out" || status=$?
     compiled=$(dependencies_compiled <"$out")
     rm -f "$out"
     return "$status"

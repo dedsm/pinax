@@ -189,8 +189,9 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   checkout and whether the build was warm (`suite.warm`: no dependency compiled), sets it against the same phase in the
   base's last gated build measured alike (the latest landed report that keeps them measured warm in this checkout),
   and names a phase grown past `checkTime`'s threshold, so a slow test or a new dependency shows in the build that
-  added it. A check measured cold is set against nothing, and a phase either measurement began under a load past
-  `checkTime.load` (a CPU's share) is named (`suite.loaded`) and never flagged: neither is a measure of the change.
+  added it. A check measured cold is set against nothing, and a phase begun under a load past the base's same phase
+  by more than `checkTime.load` (a CPU's share: the one-minute average carries the check's own earlier phases, which
+  raise both alike) is named (`suite.loaded`) and never flagged: neither is a measure of the change.
 - The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
   job's start, end and wall, and whether each job's own compile cache was cold (`ci.cache`: a check job's when its
   toolchain changed or the lockfile changed a package it held, a package job's when its Nix inputs changed, since the
