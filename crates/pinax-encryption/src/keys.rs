@@ -1,7 +1,8 @@
 //! git-crypt's keys (brain.py's `_key_file`, `_key_sample`, `_KEY_MAGIC`, `_recipient_key` and
-//! `_encrypt_verify_key`): where a checkout keeps its own key, what a key file starts with, which of the store's blobs a
-//! key is tried on before it is installed, and the store's GPG recipients: each a file of the store's key encrypted to
-//! one GPG key, which gpg decrypts for an unlock and `pinax encrypt --verify-key` compares with the checkout's key.
+//! `_encrypt_verify_key`): where a checkout keeps its own key, what a key file starts with, which of the store's
+//! blobs a key is tried on before it is installed, and the store's GPG recipients: each a file of the store's key
+//! encrypted to one GPG key, which gpg decrypts for an unlock and `pinax encrypt --verify-key` compares with the
+//! checkout's key.
 
 use std::fmt;
 use std::path::{Path, PathBuf};

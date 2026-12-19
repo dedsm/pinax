@@ -132,8 +132,8 @@ impl Unlock<'_> {
     }
 
     /// Unlocks the store (the caller holds the lock): `key_file`'s key, else the one here, else the main
-    /// checkout's, else the store's key from its GPG recipients through gpg; `install_hooks` installs the commit gate's hooks once git-crypt is found; each step `said`. The
-    /// refusal that stops it, with what it left as it was.
+    /// checkout's, else the store's key from its GPG recipients through gpg; `install_hooks` installs the commit
+    /// gate's hooks once git-crypt is found; each step `said`. The refusal that stops it, with what it left as it was.
     pub fn run(
         &self,
         key_file: Option<&Path>,
