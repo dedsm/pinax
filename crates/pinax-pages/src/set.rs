@@ -212,7 +212,7 @@ pub fn set(
     page.set("updated", Value::Text(today.to_string()));
 
     let mut errors = errors(path, &page, store);
-    if ["with", "subject", "parent"].contains(&f.name) {
+    if f.refers_to.is_some() || f.name == "parent" {
         errors.extend(store_findings(path, &page, store, links)?);
     }
     if ["horizon", "parent"].contains(&f.name) && is_goal(&page) {
@@ -228,8 +228,8 @@ pub fn set(
 }
 
 /// What only the whole store can say about `page`, about to be saved at `path` (brain's `_store_findings`): each
-/// `with` or `subject` reference that names no single file, each that names a page that is not a person, and each
-/// parent loop through it. The page takes the place of its copy on disk.
+/// reference of a field that must name a person (`with`, `subject`: the registry's `refers_to`) that names no single
+/// file, each that names a page that is not a person, and each parent loop through it. The page takes the place of its copy on disk.
 fn store_findings(
     path: &RelPath,
     page: &Page,
@@ -237,8 +237,8 @@ fn store_findings(
     links: &dyn StoreLinks,
 ) -> Result<Vec<Finding>, Unreadable> {
     let mut found = Vec::new();
-    for name in ["with", "subject"] {
-        for reference in ref_values(page.get(name)).into_iter().filter(|r| strip(r) != "me") {
+    for referring in FIELDS.iter().filter(|f| f.refers_to.is_some()) {
+        for reference in ref_values(page.get(referring.name)).into_iter().filter(|r| strip(r) != "me") {
             found.extend(links.unresolved(path, ref_target(reference)));
         }
     }
