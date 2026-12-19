@@ -31,7 +31,7 @@ test('an epic goes from its brief to main: tests, red, code, gate, review, ready
   const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
   assert.match(calls, /^check(?: --junit \S+)?$/m, 'the full check ran')
   assert.match(calls, /^test tests\/tests\/a\.rs$/m, "the done check's own command ran")
-  assert.equal(calls.match(/^check$/gm).length, 1, 'the full check ran once, the done check reusing it')
+  assert.equal(calls.match(/^check(?: --junit \S+)?$/gm).length, 1, 'the full check ran once, the done check reusing it')
 
   const next = w.loop('next', '--json')
   assert.equal(JSON.parse(next.out).step, 'review')

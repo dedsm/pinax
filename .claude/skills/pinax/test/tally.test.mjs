@@ -306,12 +306,12 @@ test('the tally reads a report written before the span from its transcripts by t
 })
 
 test("health names each baseline's date, the loop commit whose tally computed it and the builds it was taken from", () => {
-  const recorded = { dollars: 8, minutes: 30, provisional: false, at: '2026-12-19', commit: '0123456789abcdef0123456789abcdef01234567', builds: ['E10', 'E11', 'E12', 'E13', 'E14'] }
+  const recorded = { dollars: 8, minutes: 30, provisional: false, at: '2026-11-30', commit: '0123456789abcdef0123456789abcdef01234567', builds: ['E10', 'E11', 'E12', 'E13', 'E14'] }
   const w = world('baselines', { config: (c) => Object.assign(c.health.baseline, { S: recorded }) })
   w.report('E01', reportOf('E01', { dollars: 10, at: '2026-12-01T10:00:40Z', start: '2026-12-01T10:00:00Z', end: '2026-12-01T10:00:30Z' }))
   const health = w.loop('health')
   assert.equal(health.status, 0, health.err)
-  const line = lineOf(health.out, 'baseline', '2026-12-19')
+  const line = lineOf(health.out, 'baseline', '2026-11-30')
   for (const x of ['S', '$8.00', '30 min', '0123456789ab', 'E10, E11, E12, E13, E14']) assert.ok(line.includes(x), `${x} in ${line}`)
   // The checkout's own baselines are recorded so, each a decision taken at a date.
   const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))

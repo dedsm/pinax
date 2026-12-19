@@ -130,7 +130,9 @@ test("each build's report sets the predicted risk, size and cost beside what hap
     rerated: { size: RERATING.size, reason: RERATING.size_reason },
     lines: r.size.lines,
   })
-  assert.deepEqual(f.cost, { declared: { size: 'S', dollars: 9.2 }, actual: r.usage.dollars })
+  // The declared size's baseline as the loop's config records it, whatever the reset set it to.
+  const baseline = JSON.parse(fs.readFileSync(path.join(w.work, '.claude/skills/pinax/loop/config.json'), 'utf8')).health.baseline.S.dollars
+  assert.deepEqual(f.cost, { declared: { size: 'S', dollars: baseline }, actual: r.usage.dollars })
 })
 
 test("a report records each role's requests by model and effort beside the brief's, and the report and next name a builder off its brief", () => {
