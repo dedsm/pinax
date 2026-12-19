@@ -62,6 +62,7 @@ fn a_moved_page_keeps_its_date_unless_the_move_changed_its_substance() {
     replace(&s, &format!("{P}linker.md"), "[[other]]", "[[other2]]");
     s.commit_on("2026-11-26", "projects: 3 files");
     // an exact move, to another bucket
+    std::fs::create_dir_all(s.store().join("archive")).expect("the archive bucket");
     s.git(&["mv", &format!("{P}ren-exact.md"), "archive/ren-exact.md"]).ok();
     s.commit_on("2026-11-27", "projects: 1 file, archive: 1 file");
     // a move with an edit that changes no substance (whitespace)
