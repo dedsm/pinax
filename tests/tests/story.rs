@@ -55,11 +55,15 @@ fn epics(files: &[(&str, &str)], args: &[&str]) -> Run {
         s.write(&format!("{EPICS}/{name}"), text);
     }
     s.write(TABLE, PLANTED_TABLE);
-    let manifest = checkout().join("Cargo.toml");
-    let target = checkout().join("target").join("epic-reader");
-    let (manifest, target) = (text(&manifest), text(&target));
-    let mut all = vec!["run", "-q", "--offline", "--manifest-path", &manifest, "--target-dir", &target];
-    all.extend_from_slice(&["-p", "xtask", "--", "epic"]);
+    xtask(&s, &[&["epic"][..], args].concat())
+}
+
+/// `cargo run -p xtask -- <args>` in a prepared sandbox, built once into its own target directory.
+fn xtask(s: &Sandbox, args: &[&str]) -> Run {
+    let manifest = text(&checkout().join("Cargo.toml"));
+    let target = text(&checkout().join("target").join("epic-reader"));
+    let mut all =
+        vec!["run", "-q", "--offline", "--manifest-path", &manifest, "--target-dir", &target, "-p", "xtask", "--"];
     all.extend_from_slice(args);
     s.tool_in(&PathBuf::from("cargo"), &s.store(), &all)
 }
@@ -359,12 +363,7 @@ fn the_old_story_command_is_gone_and_the_usage_names_the_epic_command() {
         let s = Sandbox::new();
         s.write(&format!("{EPICS}/ep9-planted.md"), &epic_text);
         s.write(TABLE, PLANTED_TABLE);
-        let manifest = text(&checkout().join("Cargo.toml"));
-        let target = text(&checkout().join("target").join("epic-reader"));
-        let mut all = vec!["run", "-q", "--offline", "--manifest-path", &manifest, "--target-dir", &target];
-        all.extend_from_slice(&["-p", "xtask", "--"]);
-        all.extend_from_slice(args);
-        let run = s.tool_in(&PathBuf::from("cargo"), &s.store(), &all).code(2);
+        let run = xtask(&s, args).code(2);
         assert!(
             run.stderr.contains("usage: xtask epic <epic id | path | next> [--story <id>]"),
             "the usage, for {args:?}: {}",
@@ -438,14 +437,7 @@ fn at_a_revision_the_reader_reads_the_epics_as_that_commit_holds_them() {
     // The tree moves on: the risk rises, which the commit does not hold.
     let now = then.replace("low: it adds one function", "high: it changes the commit gate");
     s.write(&file, &planted("- **AC1** `check`: (ST1) One line.\n", &now));
-    let manifest = text(&checkout().join("Cargo.toml"));
-    let target = text(&checkout().join("target").join("epic-reader"));
-    let reader = |extra: &[&str]| {
-        let mut all = vec!["run", "-q", "--offline", "--manifest-path", &manifest, "--target-dir", &target];
-        all.extend_from_slice(&["-p", "xtask", "--", "epic", "EP9", "--story", "ST1"]);
-        all.extend_from_slice(extra);
-        s.tool_in(&PathBuf::from("cargo"), &s.store(), &all)
-    };
+    let reader = |extra: &[&str]| xtask(&s, &[&["epic", "EP9", "--story", "ST1"][..], extra].concat());
     let at = reader(&["--at", "HEAD"]).ok().json();
     assert_eq!(at["story"]["risk"], "low", "the risk as the commit holds it: {at:#}");
     assert_eq!(at["story"]["risk_reason"], "it adds one function");
