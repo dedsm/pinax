@@ -1017,7 +1017,7 @@ The builder may take that branch's commits as its starting point, its tests firs
 - **Risk**: medium: `scripts/**`, `.claude/**` and `.github/**` are medium triggers; it changes how the check that
   every gate reads runs and stops (process groups, a report written whole), and the loop's dispatch to the base's copy;
   nothing raises it: every test still runs once per platform, and the gate reads the same reports.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST67
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

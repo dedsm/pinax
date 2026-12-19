@@ -31,13 +31,17 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { HERE, Stop, config, currentStory, event, git, now, refuse, run, top } from './lib.mjs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { HERE, Stop, config, currentStory, event, fault, git, now, refuse, top } from './lib.mjs'
 
 const NO_REEXEC = new Set(['domains'])
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
 const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'report'])
 
-const reexec = (args) => {
+// origin/main's copy, run in this process: the step reads the same argv, and the environment names the copy. One node
+// per step instead of two, and one git process for every file of the copy instead of one each: a step through the copy
+// cost 259 ms against 122 ms for the branch's own, most of a loop test's time (ST68).
+const reexec = async () => {
   const root = top()
   const cfg = config()
   const rel = path.relative(root, HERE)
@@ -53,25 +57,46 @@ const reexec = (args) => {
   }
   // Taken from git on every run, never reused: a copy edited in the records judges nothing.
   const dest = path.join(root, cfg.records, 'loop', commit)
+  const files = listed.split('\n').filter(Boolean)
   {
     const staging = `${dest}.tmp-${process.pid}`
     fs.rmSync(staging, { recursive: true, force: true })
-    for (const file of listed.split('\n').filter(Boolean)) {
+    // Every file's bytes from one `git cat-file --batch`, which answers each name in turn with
+    // "<oid> blob <size>\n<bytes>\n", or "<name> missing\n".
+    const batch = spawnSync('git', ['cat-file', '--batch'], {
+      cwd: root,
+      input: files.map((f) => `${commit}:${f}\n`).join(''),
+      maxBuffer: 256 * 1024 * 1024,
+    })
+    if (batch.error || batch.status !== 0) fault(`cannot read the loop at ${commit}: ${batch.error || batch.stderr}`)
+    let at = 0
+    for (const file of files) {
+      const eol = batch.stdout.indexOf(10, at)
+      const header = eol < 0 ? '' : batch.stdout.toString('utf8', at, eol)
+      const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1] ?? NaN)
+      if (Number.isNaN(size) || eol + 1 + size > batch.stdout.length) fault(`cannot read ${file} at ${commit}: ${header || 'no answer'}`)
       const target = path.join(staging, path.relative(rel, file))
       fs.mkdirSync(path.dirname(target), { recursive: true })
-      const blob = run(['git', 'cat-file', 'blob', `${commit}:${file}`], { cwd: root })
-      if (blob.status !== 0) refuse(`cannot read ${file} at ${commit}: ${blob.stderr}`)
-      fs.writeFileSync(target, blob.stdout)
+      fs.writeFileSync(target, batch.stdout.subarray(eol + 1, eol + 1 + size))
+      at = eol + 1 + size + 1
     }
     fs.mkdirSync(path.dirname(dest), { recursive: true })
     fs.rmSync(dest, { recursive: true, force: true })
     fs.renameSync(staging, dest)
   }
-  const done = spawnSync(process.execPath, [path.join(dest, 'loop.mjs'), ...args], {
-    stdio: 'inherit',
-    env: { ...process.env, LOOP_RUNNING: '1', LOOP_SOURCE: cfg.base, LOOP_COMMIT: commit },
-  })
-  process.exit(done.status === null ? 3 : done.status)
+  Object.assign(process.env, { LOOP_RUNNING: '1', LOOP_SOURCE: cfg.base, LOOP_COMMIT: commit })
+  try {
+    await import(pathToFileURL(path.join(dest, 'loop.mjs')).href)
+  } catch (e) {
+    // An import's error does not say which module failed to parse: node --check says it of each, run only now.
+    const modules = files.filter((f) => f.endsWith('.mjs')).map((f) => path.join(dest, path.relative(rel, f)))
+    let failed = modules.filter((f) => spawnSync(process.execPath, ['--check', f], { stdio: 'ignore' }).status !== 0)
+    if (!failed.length) {
+      const frame = String(e && e.stack).match(/file:\/\/[^\s:)]+/)
+      failed = [frame ? fileURLToPath(frame[0]) : path.join(dest, 'loop.mjs')]
+    }
+    fault(`${cfg.base}'s copy of the loop failed to load: ${failed.map((f) => path.relative(root, f)).join(', ')}: ${e && e.stack ? e.stack : e}`)
+  }
 }
 
 const STEPS = {
@@ -109,7 +134,16 @@ const main = async () => {
       process.env.LOOP_RUNNING = '1'
       process.env.LOOP_SOURCE = 'branch'
       process.env.LOOP_COMMIT = git(['rev-parse', 'HEAD'], { cwd: top() })
-    } else return reexec(argv)
+    } else {
+      // A copy that cannot be taken or loaded is the step's refusal or the loop's fault, said as any step says one.
+      try {
+        return await reexec()
+      } catch (e) {
+        if (e instanceof Stop) process.stderr.write(`loop ${step}: ${e.message}\n`)
+        else process.stderr.write(`loop ${step}: the loop failed: ${e && e.stack ? e.stack : e}\n`)
+        process.exit(e instanceof Stop ? e.status : 3)
+      }
+    }
   }
   const at = now()
   const record = (status, story, fields = {}) => {

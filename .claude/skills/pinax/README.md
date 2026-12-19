@@ -245,3 +245,15 @@ one harness module, `harness.mjs`, which is no test file; red runs only the file
 builds throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop
 committed as `origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's
 records under a folder of their own. Run it after any change to the loop.
+
+In the full check, `scripts/check.d/loop` says in its header `# check.d: beside the build`: it needs nothing the
+check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust
+phases, keeps its output and prints it in its turn; a failure anywhere, formatting's or a loop test's, ends every part
+still running, no process left behind, and its JUnit report (`loop.xml`, which the gate reads) is written whole or not
+at all. `scripts/check.d/loop --shard <i>/<n> [files…]` runs the i-th of n shares of the test files (of those given, or
+all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs `scripts/dev check --without loop` on
+Linux and on macOS, which leaves the loop's tests out and says so, and the loop's tests in jobs of their own beside it:
+one on Linux, two shares on macOS (two keep a run within the macOS runners a free account holds at once); the flake's
+checks run in a package job per platform. Compiled dependencies are cached by `Swatinem/rust-cache`, keyed by the
+lockfile, the manifests and the toolchain. A loop step runs `origin/main`'s copy in its own process (one node, one
+`git cat-file --batch`); a copy that fails to load ends the step with exit status 3, naming the file that failed.

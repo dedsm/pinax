@@ -13,12 +13,16 @@
 #       Doctests run in check, not here.
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
-#   scripts/dev check [--junit <dir>] [--nix]
+#   scripts/dev check [--junit <dir>] [--without <check>]… [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
-#       the workspace, then its doctests), and each executable under scripts/check.d/ (the conformance checks).
+#       the workspace, then its doctests), and each executable under scripts/check.d/ (the conformance checks), run by
+#       scripts/conformance: a check whose header says `# check.d: beside the build` (the loop's tests) starts with
+#       the Rust phases and prints its output in its turn, and a failure anywhere ends every part still running.
 #       --junit writes the JUnit reports of the tests it runs into <dir> (inside the checkout), as test --junit
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
-#       loop's tests as loop.xml); the loop's gate reads them.
+#       loop's tests as loop.xml, whole or not at all); the loop's gate reads them.
+#       --without <check> leaves out scripts/check.d/<check> and says so, for a CI job whose others run it (the
+#       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks.
 #
@@ -43,7 +47,7 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
 fi
 
 usage() {
-    sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -58,9 +62,12 @@ package_of() {
 
 # The binaries the black-box tests drive (PINAX_BIN, PINAX_ARCHCHECK), and every contract's JSON schema, which the
 # pinax-schemas binary prints from the types (never committed, D-001 §11), at PINAX_SCHEMAS.
-export_binaries() {
+binaries() {
     export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
     export PINAX_SCHEMAS=$here/target/pinax-schemas.json
+}
+export_binaries() {
+    binaries
     "$here/target/debug/pinax-schemas" >"$PINAX_SCHEMAS"
 }
 
@@ -142,13 +149,32 @@ inside_test() {
 }
 
 inside_check() {
-    local junit=
-    if [[ ${1-} == --junit ]]; then
-        (($# >= 2)) || usage
-        junit=$2
+    local junit='' without=()
+    while (($#)); do
+        case $1 in
+            --junit) (($# >= 2)) || usage; junit=$2; shift 2 ;;
+            --without) (($# >= 2)) || usage; without+=(--without "$2"); shift 2 ;;
+            *) usage ;;
+        esac
+    done
+    local phases=("$here/scripts/dev" __inside phases)
+    if [[ -n $junit ]]; then
         mkdir -p "$junit"
-        rm -f "$junit"/*.xml
+        rm -f "$junit"/*.xml "$junit"/*.xml.part
+        phases+=(--junit "$junit")
+        # Each conformance check writes its own JUnit report into CHECK_JUNIT when it runs tests (scripts/check.d/loop).
+        export CHECK_JUNIT=$here/$junit
+    else
+        unset CHECK_JUNIT
     fi
+    binaries
+    "$here/scripts/conformance" "${without[@]}" -- "${phases[@]}"
+}
+
+# The check's Rust phases, which scripts/conformance runs beside the checks that need no build.
+inside_phases() {
+    local junit=
+    [[ ${1-} == --junit ]] && junit=$2
     cargo fmt --all --check
     cargo clippy --offline --workspace --all-targets -q -- -D warnings
     cargo build --offline -q -p pinax-cli -p archcheck
@@ -163,14 +189,6 @@ inside_check() {
     fi
     ((ran)) && return "$ran"
     cargo test --offline --workspace --doc
-    # Each conformance check writes its own JUnit report into CHECK_JUNIT when it runs tests (scripts/check.d/loop).
-    if [[ -n $junit ]]; then export CHECK_JUNIT=$here/$junit; else unset CHECK_JUNIT; fi
-    local c
-    for c in scripts/check.d/*; do
-        [[ -x $c ]] || continue
-        echo "== $c"
-        "$c"
-    done
 }
 
 sandboxed() {
@@ -227,16 +245,16 @@ case $1 in
         ;;
     check)
         shift
-        nix=0 junit=()
+        nix=0 opts=()
         while (($#)); do
             case $1 in
                 --nix) nix=1; shift ;;
-                --junit) (($# >= 2)) || usage; junit=(--junit "$2"); shift 2 ;;
+                --junit | --without) (($# >= 2)) || usage; opts+=("$1" "$2"); shift 2 ;;
                 *) usage ;;
             esac
         done
         cargo fetch -q
-        sandboxed check "${junit[@]}"
+        sandboxed check "${opts[@]}"
         if ((nix)); then
             # The flake reads only what git tracks: new files are added with --intent-to-add (no content staged).
             # -L streams the build logs, so a long build shows progress and is never mistaken for a hung one.
@@ -257,6 +275,7 @@ case $1 in
         case $1 in
             test) shift; inside_test "$@" ;;
             check) shift; inside_check "$@" ;;
+            phases) shift; inside_phases "$@" ;;
             cargo) shift; cargo --offline "$@" ;;
             *) usage ;;
         esac

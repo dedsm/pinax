@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# scripts/conformance [--without <check>]… [-- <phase> [<arg>…]]
+#     The conformance checks' runner, which `scripts/dev check` calls with its Rust phases (formatting, clippy, the
+#     build, the tests, the doctests) as <phase>. Run from the checkout's root (the loop's tests run it in planted trees).
+#     Each executable under scripts/check.d/ runs in its turn, after the phase. A check that needs nothing the check
+#     builds says so in its header, a line `# check.d: beside the build`, and starts first, beside the phase; its
+#     output is kept and printed in its turn. The phase and each check started beside it run in process groups of their
+#     own: a failure anywhere (the phase, a check, one started beside the build) ends the run and every one still
+#     running, their children with them, before the runner exits with that failure's status.
+#     --without <check> leaves scripts/check.d/<check> out, and says so in its turn (CI runs the loop's tests in jobs of
+#     their own); a name that is no check is a usage error (exit 2).
+set -euo pipefail
+
+usage() {
+    sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+}
+# wait -n -p, which says which process ended, came with bash 5.1 (macOS ships 3.2: CI installs a newer one).
+if ((BASH_VERSINFO[0] < 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 1))); then
+    echo "scripts/conformance: needs bash 5.1 or newer, not $BASH_VERSION" >&2
+    exit 2
+fi
+
+without=()
+while (($#)); do
+    case $1 in
+        --without)
+            (($# >= 2)) || usage
+            if [[ $2 == */* || ! -f scripts/check.d/$2 || ! -x scripts/check.d/$2 ]]; then
+                echo "scripts/conformance: --without $2: no check scripts/check.d/$2" >&2
+                usage
+            fi
+            without+=("scripts/check.d/$2")
+            shift 2
+            ;;
+        --) shift; break ;;
+        *) usage ;;
+    esac
+done
+phase=("$@")
+
+left_out() {
+    local w
+    for w in "${without[@]}"; do [[ $w == "$1" ]] && return 0; done
+    return 1
+}
+beside() { grep -qx '# check\.d: beside the build' "$1"; }
+
+# What runs in a group of its own, by its leader's pid: the phase, and each check started beside the build (its
+# output in a file of its own until its turn). Whatever ends the runner (a failure, a signal, the end) ends every
+# group still there, a leader's children left behind too, and waits until it is gone: no process outlives the check.
+logs=$(mktemp -d)
+declare -A pid_of=() log_of=() status_of=() name_of=()
+running=()
+groups=()
+end_all() {
+    local g n
+    for g in "${groups[@]}"; do kill -TERM -- "-$g" 2>/dev/null || true; done
+    for g in "${groups[@]}"; do
+        wait "$g" 2>/dev/null || true
+        n=0
+        while kill -0 -- "-$g" 2>/dev/null; do
+            ((++n == 100)) && kill -KILL -- "-$g" 2>/dev/null
+            ((n < 200)) || break
+            sleep 0.05
+        done
+    done
+    rm -rf "$logs"
+}
+trap end_all EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# start <name> <command>…: in a process group of its own (job control on while it starts), its stdin closed.
+start() {
+    local name=$1
+    shift
+    set -m
+    if [[ $name == phase ]]; then
+        "$@" </dev/null &
+    else
+        log_of[$name]=$logs/${#log_of[@]}
+        "$@" </dev/null >"${log_of[$name]}" 2>&1 &
+    fi
+    set +m
+    pid_of[$name]=$!
+    name_of[$!]=$name
+    running+=("$!")
+    groups+=("$!")
+}
+# A check's turn: its header, then the output it kept.
+show() {
+    echo "== $1"
+    cat "${log_of[$1]}"
+}
+# Until <name> has ended: each process that ends is noted, and one that failed ends the run, a check's kept output
+# printed first.
+until_done() {
+    local who status p still
+    while [[ -z ${status_of[$1]-} ]]; do
+        status=0 who=
+        wait -n -p who "${running[@]}" || status=$?
+        [[ -n $who ]] || { echo "scripts/conformance: lost track of ${running[*]}" >&2; exit 3; }
+        status_of[${name_of[$who]}]=$status
+        still=()
+        for p in "${running[@]}"; do [[ $p == "$who" ]] || still+=("$p"); done
+        running=("${still[@]}")
+        if ((status != 0)); then
+            [[ ${name_of[$who]} == phase ]] || show "${name_of[$who]}"
+            exit "$status"
+        fi
+    done
+}
+
+for c in scripts/check.d/*; do
+    [[ -f $c && -x $c ]] || continue
+    if ! left_out "$c" && beside "$c"; then start "$c" "$c"; fi
+done
+if ((${#phase[@]})); then
+    start phase "${phase[@]}"
+    until_done phase
+fi
+for c in scripts/check.d/*; do
+    [[ -f $c && -x $c ]] || continue
+    if left_out "$c"; then
+        echo "== $c: left out (--without)"
+    elif [[ -n ${pid_of[$c]-} ]]; then
+        until_done "$c"
+        show "$c"
+    else
+        echo "== $c"
+        status=0
+        "$c" || status=$?
+        ((status == 0)) || exit "$status"
+    fi
+done
