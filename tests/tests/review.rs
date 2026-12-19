@@ -40,6 +40,16 @@ fn doc(s: &Sandbox, args: &[&str]) -> Value {
     s.pinax(&argv).ok().json()
 }
 
+/// The top-level keys of the JSON `printed`, in the order printed (the document is indented by two, so they are the
+/// lines indented by two exactly); serde_json's `Value` keeps them sorted.
+fn top_keys(printed: &str) -> Vec<String> {
+    printed
+        .lines()
+        .filter_map(|l| l.strip_prefix("  \""))
+        .filter_map(|l| l.split_once("\":").map(|(key, _)| key.to_owned()))
+        .collect()
+}
+
 /// The values of `key` across the entries of `list`.
 fn values<'a>(list: &'a Value, key: &str) -> Vec<&'a Value> {
     list.as_array().expect("a list").iter().map(|e| &e[key]).collect()
@@ -76,9 +86,8 @@ fn the_document_s_keys_and_the_focus_pointer() {
     s.write("projects/b1.md", &page("B1", "project", "blocked", "2026-12-08", &[]));
     s.write("index.md", "**▶ Current focus:** [[f1]]\n");
     let d = doc(&s, &[]);
-    let keys: Vec<&str> = d.as_object().expect("an object").keys().map(String::as_str).collect();
     assert_eq!(
-        keys,
+        top_keys(&s.pinax(&["review", "--json"]).ok().stdout),
         [
             "date",
             "focus_pointer",
@@ -113,7 +122,8 @@ fn the_document_s_keys_and_the_focus_pointer() {
     );
     assert_eq!(values(&d["tracking"], "ref"), [&json!("t1")]);
     assert_eq!(values(&d["blocked"], "ref"), [&json!("b1")]);
-    assert_eq!(d["working"], json!([]));
+    // blocked work is live: with no attention, it is working too, as brain lists it
+    assert_eq!(values(&d["working"], "ref"), [&json!("b1")]);
     assert_eq!(d["clock"], json!({"state": "degraded", "detail": "not a git repository"}));
     assert_eq!(d["dstask"], json!({"state": "ok", "detail": null}));
     assert_eq!((&d["dstask_open"], &d["inbox_pending"]), (&json!(0), &json!(0)));
@@ -346,8 +356,10 @@ fn the_weekly_cut() {
          1\n\nLive but untouched in window (1)\n  o1\n"
     );
     let d = doc(&s, &["--since", "7"]);
-    let keys: Vec<&str> = d.as_object().expect("an object").keys().map(String::as_str).collect();
-    assert_eq!(keys, ["window_start", "window_end", "started", "finished", "touched", "untouched_live", "log_entries"]);
+    assert_eq!(
+        top_keys(&s.pinax(&["review", "--json", "--since", "7"]).ok().stdout),
+        ["window_start", "window_end", "started", "finished", "touched", "untouched_live", "log_entries"]
+    );
     assert_eq!((&d["window_start"], &d["window_end"]), (&json!("2026-12-02"), &json!("2026-12-09")));
     assert_eq!(values(&d["touched"], "ref"), [&json!("d1"), &json!("s1")]);
     assert_eq!(values(&d["untouched_live"], "ref"), [&json!("o1")]);
