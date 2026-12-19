@@ -42,27 +42,6 @@ Brain tests to cover: test_fast_dstask (the mv retag lines), mv-hint cases of te
 - **Done when**: `scripts/dev test tests/tests/dstask.rs && scripts/dev check`
 - **Contexts**: Capture; Promises; dstask adapter; Command line (composition root)
 - **Commands**: `pinax mv`, `pinax capture`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-promises/Cargo.toml`
-    - `crates/pinax-promises/clippy.toml`
-    - `crates/pinax-promises/src/lib.rs`
-    - `crates/pinax-promises/src/ports.rs`
-    - `crates/pinax-promises/src/task.rs`
-    - `crates/pinax-promises/src/read.rs`
-    - `crates/pinax-promises/src/retag.rs`
-    - `crates/pinax-dstask/Cargo.toml`
-    - `crates/pinax-dstask/src/lib.rs`
-    - `crates/pinax-dstask/src/parse.rs`
-    - `crates/pinax-capture/src/capture.rs` — the item key and its project page, given by the root
-    - `crates/pinax-cli/Cargo.toml` — pinax-promises, pinax-dstask
-    - `crates/pinax-cli/src/args.rs` — `capture --item`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mv.rs`
-    - `crates/pinax-cli/src/cmd/capture.rs`
-    - `tests/src/lib.rs`
-    - `tests/src/dstask.rs`
-    - `tests/tests/dstask.rs`
 
 ### E45: day: the workload briefing, as text and as pinax.day/1
 
@@ -82,31 +61,6 @@ Brain tests to cover: test_fast_day (sections, pick, limits, the text), test_fas
 - **Done when**: `scripts/dev test tests/tests/day_state.rs && scripts/dev test tests/tests/day.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); Views; Command line (composition root)
 - **Commands**: `pinax day`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-attention/Cargo.toml`
-    - `crates/pinax-attention/clippy.toml`
-    - `crates/pinax-attention/src/lib.rs`
-    - `crates/pinax-attention/src/ports.rs`
-    - `crates/pinax-attention/src/quiet.rs`
-    - `crates/pinax-attention/src/limits.rs`
-    - `crates/pinax-attention/src/item.rs`
-    - `crates/pinax-attention/src/pick.rs`
-    - `crates/pinax-attention/src/token.rs`
-    - `crates/pinax-attention/src/briefing.rs`
-    - `crates/pinax-attention/tests/pick.rs` — pick and limits over in-memory inputs
-    - `crates/pinax-views/Cargo.toml` — pinax-attention
-    - `crates/pinax-views/src/lib.rs`
-    - `crates/pinax-views/src/contract.rs` — pinax.day/1
-    - `crates/pinax-views/src/day.rs`
-    - `crates/pinax-views/src/day_text.rs`
-    - `crates/pinax-cli/Cargo.toml` — pinax-attention
-    - `crates/pinax-cli/src/args.rs` — `day [--json] [--full] [--no-dstask]`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/day.rs`
-    - `tests/tests/day_state.rs`
-    - `tests/tests/day.rs`
 
 ### E52: Tasks in the day: owed, waiting, their people and their context
 
@@ -126,17 +80,6 @@ Brain tests to cover: test_fast_dstask (Owed: the alert threshold, the owed and 
 - **Done when**: `scripts/dev test tests/tests/day_tasks.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); Promises; Views; Command line (composition root)
 - **Commands**: `pinax day`
-- **Files**:
-    - `crates/pinax-promises/src/lib.rs`
-    - `crates/pinax-promises/src/task.rs` — task dates in their own offset
-    - `crates/pinax-promises/src/people.rs`
-    - `crates/pinax-promises/src/context.rs`
-    - `crates/pinax-attention/src/lib.rs`
-    - `crates/pinax-attention/src/item.rs` — tasks among the dated items
-    - `crates/pinax-attention/src/briefing.rs` — the owe and owed sections, owed alerts
-    - `crates/pinax-cli/src/root.rs`
-    - `tests/src/dstask.rs` — tasks with people, projects and mentions
-    - `tests/tests/day_tasks.rs`
 
 ### E27: health and the store tokens
 
@@ -158,24 +101,6 @@ Also: fixtures: tests/fixtures/golden/{day,day-minimal,day-plain,health}.json
 - **Done when**: `scripts/dev test tests/tests/day.rs && scripts/dev test tests/tests/health.rs && scripts/dev check`
 - **Contexts**: Commits; Attention (day, health, review); Views; git adapter; Command line (composition root)
 - **Commands**: `pinax health`, `pinax day`
-- **Files**:
-    - `crates/pinax-attention/src/lib.rs`
-    - `crates/pinax-attention/src/hygiene.rs`
-    - `crates/pinax-attention/src/store_tokens.rs`
-    - `crates/pinax-attention/src/health.rs`
-    - `crates/pinax-views/src/lib.rs`
-    - `crates/pinax-views/src/contract.rs` — pinax.health/1
-    - `crates/pinax-views/src/health.rs`
-    - `crates/pinax-commits/src/ports.rs` — the Remote port's fetch, ahead/behind and fetched_at
-    - `crates/pinax-commits/src/remote.rs`
-    - `crates/pinax-git/src/remote.rs`
-    - `crates/pinax-cli/src/args.rs` — `health` and its flags
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/day.rs` — locked and empty documents
-    - `crates/pinax-cli/src/cmd/health.rs`
-    - `tests/tests/day.rs` — store tokens in the day; locked and empty documents
-    - `tests/tests/health.rs`
 
 ### E28: Attention III: review
 
@@ -193,16 +118,6 @@ Brain tests to cover: review cases of test_fast_day, test_fast_activity, test_fa
 - **Done when**: `scripts/dev test tests/tests/review.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); Views; Command line (composition root)
 - **Commands**: `pinax review`
-- **Files**:
-    - `crates/pinax-attention/src/lib.rs`
-    - `crates/pinax-attention/src/review.rs`
-    - `crates/pinax-views/src/lib.rs`
-    - `crates/pinax-views/src/review.rs`
-    - `crates/pinax-cli/src/args.rs` — `review [--since N] [--stale N] [--log N] [--json]`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/review.rs`
-    - `tests/tests/review.rs`
 
 ### E29: Attention IV: notify
 
@@ -222,18 +137,3 @@ Brain tests to cover: test_fast_notify.
 - **Done when**: `scripts/dev test tests/tests/notify.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); File system adapter; Command line (composition root)
 - **Commands**: `pinax notify`
-- **Files**:
-    - `Cargo.lock`
-    - `Cargo.toml` — sha2
-    - `crates/pinax-attention/Cargo.toml` — sha2
-    - `crates/pinax-attention/src/lib.rs`
-    - `crates/pinax-attention/src/ports.rs`
-    - `crates/pinax-attention/src/notify.rs`
-    - `crates/pinax-fs/Cargo.toml` — pinax-attention (fs implements NotifyLedger)
-    - `crates/pinax-fs/src/lib.rs`
-    - `crates/pinax-fs/src/ledger.rs`
-    - `crates/pinax-cli/src/args.rs` — `notify [--claim] [--status]`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/notify.rs`
-    - `tests/tests/notify.rs`

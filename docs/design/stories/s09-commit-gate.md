@@ -46,37 +46,6 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
 - **Done when**: `scripts/dev test tests/tests/check_staged.rs && scripts/dev check`
 - **Contexts**: Pages; Links; Gate; Store lifecycle (manual and versions); git adapter; Command line (composition root)
 - **Commands**: `pinax check`
-- **Files**:
-    - `Cargo.lock`
-    - `docs/design/architecture/glossary.md` — the test seam names the verbs the fixed clock refuses
-    - `crates/pinax-gate/src/lib.rs`
-    - `crates/pinax-gate/src/ports.rs`
-    - `crates/pinax-gate/src/staged.rs`
-    - `crates/pinax-gate/src/raw_rule.rs`
-    - `crates/pinax-pages/src/validate.rs` — unknown-field errors judged on added lines only
-    - `crates/pinax-pages/src/statelint.rs` — state lint judged on added lines only; readings take the page's texts
-    - `crates/pinax-git/Cargo.toml` — pinax-gate (git implements StagedTree)
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/snapshot.rs`
-    - `crates/pinax-git/src/staged.rs`
-    - `crates/pinax-git/src/diff.rs`
-    - `crates/pinax-cli/src/args.rs` — `check --staged`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/check.rs`
-    - `tests/src/git.rs` — a store that opts in to fixed-clock commits
-    - `crates/pinax-lifecycle/src/lib.rs`
-    - `crates/pinax-lifecycle/src/skew.rs` — skew and stamp-drop verdicts
-    - `tests/tests/check_staged.rs`
-    - `crates/pinax-gate/src/worktree.rs` — one value of texts; weighs milestones
-    - `crates/pinax-pages/src/page.rs` — a page's texts, one value
-    - `crates/pinax-pages/src/milestones.rs` — takes the page's texts, hands back values the Gate weighs
-    - `crates/pinax-links/src/lib.rs`
-    - `crates/pinax-links/src/authored.rs` — the blanking and the builder of a page's texts, read-only
-    - `crates/pinax-links/src/region.rs`
-    - `docs/design/architecture/architecture.toml` — the Gate's read of the module that builds a page's texts
-    - `.claude/skills/pinax/loop/declaration.json`
-    - `docs/design/decisions/d-009-a-page-s-texts-as-one-value.md` — the value, who builds it, the Gate weighing milestones; D-008 amended where it says the Gate weighs
-    - `docs/design/decisions/d-008-the-gate-reads-the-page-state-rules.md` — its status points at D-009
 
 ### E17: Commits I: write-set, staging, message language, commit, reindex --staged
 
@@ -98,30 +67,6 @@ Brain tests to cover: test_slow_commit, test_fast_commit_msg, test_fast_paths, t
 - **Done when**: `scripts/dev test tests/tests/commit.rs && scripts/dev test tests/tests/commit_messages.rs && scripts/dev check`
 - **Contexts**: Kernel; Commits; git adapter; Command line (composition root)
 - **Commands**: `pinax commit`, `pinax reindex`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-kernel/src/lib.rs`
-    - `crates/pinax-kernel/src/message.rs` — completes the message enum begun in E56
-    - `crates/pinax-commits/Cargo.toml`
-    - `crates/pinax-commits/clippy.toml`
-    - `crates/pinax-commits/src/lib.rs`
-    - `crates/pinax-commits/src/ports.rs`
-    - `crates/pinax-commits/src/writeset.rs`
-    - `crates/pinax-commits/src/commit.rs`
-    - `crates/pinax-commits/src/reindex_staged.rs`
-    - `crates/pinax-git/Cargo.toml` — pinax-commits (git implements Index)
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/index.rs`
-    - `crates/pinax-git/src/policy.rs` — commit-recording verbs refused under the fixed clock, with its tests
-    - `crates/pinax-cli/Cargo.toml` — pinax-commits
-    - `crates/pinax-cli/src/args.rs` — `commit -m MSG [--log E] [paths] [--paths-from-stdin]`, `reindex --staged`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/commit.rs`
-    - `crates/pinax-cli/src/cmd/reindex.rs`
-    - `tests/src/git.rs` — the opted-in store from E16, with staged foreign paths
-    - `tests/tests/commit.rs`
-    - `tests/tests/commit_messages.rs`
 
 ### E18: Gate III: encryption and push rules, check --commit-msg, check --pre-push
 
@@ -143,20 +88,6 @@ Brain tests to cover: test_slow_crypt_gate, test_fast_encryption (rules), test_f
 - **Done when**: `scripts/dev test tests/tests/encryption_rules.rs && scripts/dev test tests/tests/push_rules.rs && scripts/dev check`
 - **Contexts**: Gate; git adapter; Command line (composition root)
 - **Commands**: `pinax check`
-- **Files**:
-    - `crates/pinax-gate/src/lib.rs`
-    - `crates/pinax-gate/src/ports.rs` — PushRange
-    - `crates/pinax-gate/src/crypt_rules.rs`
-    - `crates/pinax-gate/src/message_rules.rs`
-    - `crates/pinax-gate/src/push.rs`
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/objects.rs`
-    - `crates/pinax-cli/src/args.rs` — `--commit-msg F`, `--pre-push`
-    - `crates/pinax-cli/src/root.rs` — PushRange wiring
-    - `crates/pinax-cli/src/cmd/check.rs`
-    - `tests/src/crypt.rs`
-    - `tests/tests/encryption_rules.rs`
-    - `tests/tests/push_rules.rs`
 
 ### E21: Commits II: hooks and the push after a commit
 
@@ -180,22 +111,3 @@ Brain tests to cover: test_fast_hooks, test_slow_hooks.
 - **Done when**: `scripts/dev test tests/tests/hooks.rs && scripts/dev test tests/tests/hook_post_commit.rs && scripts/dev check`
 - **Contexts**: Commits; git adapter; Command line (composition root)
 - **Commands**: `pinax hooks`, `pinax hook`, `pinax encrypt`
-- **Files**:
-    - `crates/pinax-commits/src/lib.rs`
-    - `crates/pinax-commits/src/ports.rs`
-    - `crates/pinax-commits/src/hooks.rs`
-    - `crates/pinax-commits/src/post_commit.rs`
-    - `crates/pinax-commits/src/remote.rs` — push, rebase on rejection, abort on conflict
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/hooks_dir.rs`
-    - `crates/pinax-git/src/remote.rs`
-    - `crates/pinax-cli/src/args.rs` — `hooks`, `hook NAME`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/hooks.rs`
-    - `crates/pinax-cli/src/cmd/hook.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs` — the crypt state's hooks check
-    - `tests/tests/encrypt_status.rs` — a hookless locked store says hooks first
-    - `tests/src/git.rs` — a bare remote for push, rebase and conflict cases
-    - `tests/tests/hooks.rs`
-    - `tests/tests/hook_post_commit.rs`

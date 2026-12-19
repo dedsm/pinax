@@ -688,7 +688,7 @@ Its own section carries the form it brings, its Contexts and Read lines, beside 
   triggers, archcheck's calling the architecture reviewer; `xtask/**`, no trigger), moves the glossary gap from the
   Files to the diff and drops the Files' triggers, which no floor relies on; no product code, and the risk floor, the
   reviews and the done check keep every guarantee they hold from the diff.
-- **Status**: open
+- **Status**: done
 - **Depends on**: E62, E64
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/story.rs && scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
@@ -698,37 +698,3 @@ Its own section carries the form it brings, its Contexts and Read lines, beside 
   gate already reads from the diff; `.claude/skills/pinax/loop/report.mjs` — the forecast's predicted triggers;
   `.claude/skills/pinax/loop/tally.mjs` — the trigger misses; `xtask/src/main.rs` — the story reader's fields and
   problems; `tools/archcheck/src/table.rs` — the table archcheck derives for the loop
-- **Files**:
-    - `xtask/src/main.rs` — the Contexts and Read lines read, the context names checked against the declaration's; a
-      Files list refused on an open epic, kept unread on a done one
-    - `tests/tests/story.rs` — planted stories: contexts and read returned, an unknown name, a missing line, Files on
-      an open epic
-    - `tools/archcheck/src/table.rs` — each context's crate and ports in the derived table; its text
-    - `tests/tests/archcheck.rs` — the table's crate and ports
-    - `.claude/skills/pinax/loop/declaration.json` — regenerated
-    - `.claude/skills/pinax/loop/brief.mjs` — the Read list at origin/main, a Read path missing refused; no Files
-      triggers; reviewers by the diff; the glossary gap in the general reviewer's brief
-    - `.claude/skills/pinax/loop/gate.mjs` — the glossary gap on the diff
-    - `.claude/skills/pinax/loop/report.mjs` — no predicted triggers
-    - `.claude/skills/pinax/loop/tally.mjs` — trigger misses only where predicted
-    - `.claude/skills/pinax/loop/lib.mjs`
-    - `.claude/skills/pinax/loop/config.json` — the story's contexts field
-    - `.claude/skills/pinax/test/loop.test.mjs` — each criterion's test
-    - `.claude/skills/pinax/skills/feat/SKILL.md` — the brief's Read list and contexts
-    - `.claude/skills/pinax/skills/review/SKILL.md` — the glossary gap on the diff
-    - `.claude/skills/pinax/README.md`
-    - `docs/design/decisions/d-005-published-parts-in-the-declaration.md` — a line pointing at D-010
-    - `docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md` — a line pointing at D-010, its Reversal
-    - `docs/design/stories/index.md` — the Files rule removed; Size, Risk and Slicing read the Contexts line
-    - `docs/design/stories/_template.md` — the Files lines removed
-    - `docs/design/stories/s06-writers.md` — its open epics' Files lines removed
-    - `docs/design/stories/s07-mv.md` — the same
-    - `docs/design/stories/s08-capture.md` — the same
-    - `docs/design/stories/s09-commit-gate.md` — the same
-    - `docs/design/stories/s10-activity.md` — the same
-    - `docs/design/stories/s11-encryption-and-lifecycle.md` — the same
-    - `docs/design/stories/s12-day-and-review.md` — the same
-    - `docs/design/stories/s13-workspaces.md` — the same
-    - `docs/design/stories/s14-meetings-and-reviews.md` — the same
-    - `docs/design/stories/s15-sync-adoption-and-nix.md` — the same
-    - `docs/design/stories/s16-build-loop.md` — the same, this epic's own Files list included

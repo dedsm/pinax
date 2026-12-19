@@ -33,22 +33,6 @@ Brain tests to cover: test_fast_capture_line, test_slow_capture (plain capture a
 - **Done when**: `scripts/dev test tests/tests/capture.rs && scripts/dev check`
 - **Contexts**: Capture; Command line (composition root)
 - **Commands**: `pinax capture`, `pinax check`
-- **Files**:
-    - `Cargo.lock`
-    - `Cargo.toml` — workspace dep sha1
-    - `crates/pinax-capture/Cargo.toml`
-    - `crates/pinax-capture/clippy.toml`
-    - `crates/pinax-capture/src/lib.rs`
-    - `crates/pinax-capture/src/inbox.rs`
-    - `crates/pinax-capture/src/capture.rs`
-    - `crates/pinax-capture/src/findings.rs`
-    - `crates/pinax-cli/Cargo.toml` — pinax-capture
-    - `crates/pinax-cli/src/args.rs` — `capture`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/check.rs` — inbox findings source
-    - `crates/pinax-cli/src/cmd/capture.rs`
-    - `tests/tests/capture.rs`
 
 ### E56: The log: log, log --for, rotate-log
 
@@ -70,15 +54,3 @@ Brain tests to cover: test_fast_commit_msg (rotate line), rotate cases of test_s
 - **Done when**: `scripts/dev test tests/tests/log.rs && scripts/dev check`
 - **Contexts**: Kernel; Capture; Command line (composition root)
 - **Commands**: `pinax log`, `pinax rotate-log`
-- **Files**:
-    - `crates/pinax-kernel/src/lib.rs`
-    - `crates/pinax-kernel/src/message.rs` — the message enum begins: the rotate-log subject
-    - `crates/pinax-capture/src/lib.rs`
-    - `crates/pinax-capture/src/log.rs`
-    - `crates/pinax-capture/src/rotate.rs`
-    - `crates/pinax-cli/src/args.rs` — `log`, `rotate-log`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/log.rs`
-    - `crates/pinax-cli/src/cmd/rotate_log.rs`
-    - `tests/tests/log.rs`

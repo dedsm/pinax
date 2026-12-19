@@ -35,19 +35,6 @@ Brain tests to cover: test_fast_fields (new), test_fast_plan (new write sets), t
 - **Done when**: `scripts/dev test tests/tests/new.rs && scripts/dev check`
 - **Contexts**: Pages; Command line (composition root)
 - **Commands**: `pinax new`
-- **Files**:
-    - `crates/pinax-pages/src/lib.rs`
-    - `crates/pinax-pages/src/slug.rs`
-    - `crates/pinax-pages/src/plan.rs`
-    - `crates/pinax-pages/src/coerce.rs`
-    - `crates/pinax-pages/src/skeleton.rs`
-    - `crates/pinax-pages/src/new.rs`
-    - `crates/pinax-pages/src/shapes.rs`
-    - `crates/pinax-cli/src/args.rs` — `new KIND [SLUG]` and its flags
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/new.rs`
-    - `tests/tests/new.rs`
 
 ### E13: Pages III: set, unset, done, tag
 
@@ -65,17 +52,3 @@ Brain tests to cover: test_fast_fields (set/unset/tag), test_fast_plan (set/unse
 - **Done when**: `scripts/dev test tests/tests/set.rs && scripts/dev test tests/tests/tag.rs && scripts/dev check`
 - **Contexts**: Pages; Command line (composition root)
 - **Commands**: `pinax set`, `pinax unset`, `pinax done`, `pinax tag`
-- **Files**:
-    - `crates/pinax-pages/src/lib.rs`
-    - `crates/pinax-pages/src/set.rs`
-    - `crates/pinax-pages/src/done.rs`
-    - `crates/pinax-pages/src/tag.rs`
-    - `crates/pinax-cli/src/args.rs` — `set`, `unset`, `done`, `tag`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/set.rs`
-    - `crates/pinax-cli/src/cmd/unset.rs`
-    - `crates/pinax-cli/src/cmd/done.rs`
-    - `crates/pinax-cli/src/cmd/tag.rs`
-    - `tests/tests/set.rs`
-    - `tests/tests/tag.rs`

@@ -32,6 +32,3 @@ pinax deliberately does differently, with why.>
 - **Commands**: `pinax <verb>`, … (optional: the commands it adds or extends)
 - **Read**: `<an existing file>` — <why it is worth reading> (optional: a file worth reading, which holds the build
   neither to change it nor to leave it alone)
-- **Files**:
-    - `crates/<crate>/src/<file>.rs` — <what changes>
-    - `tests/tests/<name>.rs` — <what it specifies>

@@ -40,26 +40,6 @@ Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series
 - **Done when**: `scripts/dev test tests/tests/series_shape.rs && scripts/dev test tests/tests/neutral.rs && scripts/dev check`
 - **Contexts**: Meetings and reviews; Views; Command line (composition root)
 - **Commands**: `pinax new`, `pinax mv`, `pinax check`, `pinax links`
-- **Files**:
-    - `Cargo.lock`
-    - `Cargo.toml` — data-encoding (base32); sha2, unless E29 has added it
-    - `crates/pinax-meetings/Cargo.toml`
-    - `crates/pinax-meetings/clippy.toml`
-    - `crates/pinax-meetings/src/lib.rs`
-    - `crates/pinax-meetings/src/neutral.rs`
-    - `crates/pinax-meetings/src/sensitive.rs`
-    - `crates/pinax-views/src/links.rs` — each PageRef's `sensitive` from the sensitive set
-    - `crates/pinax-meetings/src/series.rs`
-    - `crates/pinax-meetings/src/rules.rs`
-    - `crates/pinax-meetings/src/relocate.rs`
-    - `crates/pinax-cli/Cargo.toml` — pinax-meetings
-    - `crates/pinax-cli/src/args.rs` — `new --series --with --cadence --grace-days --dstask-tag`, `mv --neutral`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/check.rs` — v20/N1/N2 findings
-    - `crates/pinax-cli/src/cmd/new.rs`
-    - `crates/pinax-cli/src/cmd/mv.rs`
-    - `tests/tests/series_shape.rs`
-    - `tests/tests/neutral.rs`
 
 ### E32: Meetings II: meet in text and JSON, meetings.md, and meetings in the day and health
 
@@ -87,29 +67,6 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
 - **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev test tests/tests/meetings_md.rs && scripts/dev test tests/tests/meet_contracts.rs && scripts/dev test tests/tests/meet_day.rs && scripts/dev check`
 - **Contexts**: Kernel; Meetings and reviews; Views; Command line (composition root)
 - **Commands**: `pinax meet`, `pinax reindex`, `pinax day`, `pinax health`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-kernel/src/date.rs` — adding months, clamped to the month's end (brain.py 624–645)
-    - `crates/pinax-kernel/tests/date.rs` — cadence cases
-    - `crates/pinax-meetings/Cargo.toml` — sha1, pinax-attention
-    - `crates/pinax-meetings/src/lib.rs`
-    - `crates/pinax-meetings/src/topics.rs`
-    - `crates/pinax-meetings/src/state.rs`
-    - `crates/pinax-meetings/src/meet.rs`
-    - `crates/pinax-meetings/src/generated.rs` — meetings.md
-    - `crates/pinax-meetings/src/items.rs` — meeting items and the `meetings` token
-    - `crates/pinax-views/Cargo.toml` — pinax-meetings
-    - `crates/pinax-views/src/lib.rs`
-    - `crates/pinax-views/src/contract.rs` — pinax.series/1, prep/1, meetings/1
-    - `crates/pinax-views/src/meet.rs`
-    - `crates/pinax-cli/src/args.rs` — `meet` and `--json`
-    - `crates/pinax-cli/src/root.rs` — the GeneratedFile, DatedSource and TokenSource registrations
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/meet.rs`
-    - `tests/tests/meet.rs`
-    - `tests/tests/meetings_md.rs`
-    - `tests/tests/meet_contracts.rs`
-    - `tests/tests/meet_day.rs` — meeting items and the `meetings` token in day and health
 
 ### E33: Meetings III: evidence
 
@@ -129,20 +86,6 @@ Also: fixtures: tests/fixtures/golden/evidence
 - **Done when**: `scripts/dev test tests/tests/evidence.rs && scripts/dev check`
 - **Contexts**: Meetings and reviews; Views; Command line (composition root)
 - **Commands**: `pinax evidence`, `pinax new`, `pinax check`
-- **Files**:
-    - `crates/pinax-meetings/src/lib.rs`
-    - `crates/pinax-meetings/src/evidence.rs`
-    - `crates/pinax-meetings/src/successors.rs`
-    - `crates/pinax-views/src/lib.rs`
-    - `crates/pinax-views/src/contract.rs` — pinax.evidence/1
-    - `crates/pinax-views/src/evidence.rs`
-    - `crates/pinax-cli/src/args.rs` — `evidence …`, `new --evidence --subject`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/check.rs` — evidence and successors findings
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/evidence.rs`
-    - `crates/pinax-cli/src/cmd/new.rs`
-    - `tests/tests/evidence.rs`
 
 ### E34: Meetings IV: perf reviews and cycles
 
@@ -162,20 +105,4 @@ Also: fixtures: tests/fixtures/golden/{perf,reviews}
 - **Done when**: `scripts/dev test tests/tests/perf.rs && scripts/dev test tests/tests/reviews.rs && scripts/dev check`
 - **Contexts**: Meetings and reviews; Views; Command line (composition root)
 - **Commands**: `pinax perf`, `pinax new`, `pinax day`
-- **Files**:
-    - `crates/pinax-meetings/src/lib.rs`
-    - `crates/pinax-meetings/src/cycles.rs`
-    - `crates/pinax-meetings/src/perf.rs`
-    - `crates/pinax-meetings/src/prepare.rs`
-    - `crates/pinax-views/src/lib.rs`
-    - `crates/pinax-views/src/contract.rs` — perf/1, reviews/1
-    - `crates/pinax-views/src/day_text.rs` — the Prepare section
-    - `crates/pinax-views/src/perf.rs`
-    - `crates/pinax-cli/src/args.rs` — `perf …`, `new --perf-review --due --subject`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/perf.rs`
-    - `crates/pinax-cli/src/cmd/new.rs`
-    - `tests/tests/perf.rs`
-    - `tests/tests/reviews.rs`
 

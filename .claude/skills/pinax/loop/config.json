@@ -19,7 +19,7 @@
   "testPaths": "^tests/|^crates/[^/]+/tests/|^\\.claude/skills/pinax/test/",
   "testsChanged": { "fixture": "(^|/)fixtures/", "harness": "^tests/src/" },
   "story": {
-    "touches": "files",
+    "contexts": "contexts",
     "criteria": "^\\(([^)]*)\\)",
     "done": "status is done, not open$",
     "estimates": false
@@ -45,6 +45,7 @@
   "specs": { "doneWords": 250 },
   "facts": {
     "file": "facts.md",
+    "commands": ["crates/pinax-cli/src/cmd/{verb}.rs", "crates/pinax-cli/src/cmd/{verb}/mod.rs"],
     "reference": "~/Develop/personal/nixos-config/modules/home/agent-harness/skills/brain/brain.py",
     "ports": "^Ports \\(brain\\.py lines\\):(.*)$"
   },

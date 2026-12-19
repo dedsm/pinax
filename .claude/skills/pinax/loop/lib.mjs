@@ -51,6 +51,12 @@ export const git = (args, { cwd = process.cwd(), allow = false, input } = {}) =>
   return done.status === 0 ? done.stdout.replace(/\n$/, '') : null
 }
 
+// A file's bytes as a commit holds it, a binary one's included; null when the commit holds no such file.
+export const blobAt = (root, rev, rel) => {
+  const done = spawnSync('git', ['show', `${rev}:${rel}`], { cwd: root, maxBuffer: 256 * 1024 * 1024 })
+  return done.status === 0 && !done.error ? done.stdout : null
+}
+
 export const top = (cwd = process.cwd()) => {
   const root = git(['rev-parse', '--show-toplevel'], { cwd, allow: true })
   if (!root) refuse(`${cwd} is not in a git work tree: run the loop from the worktree that builds the epic`)

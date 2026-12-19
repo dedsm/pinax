@@ -35,24 +35,6 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
 - **Done when**: `scripts/dev test tests/tests/unlock.rs && scripts/dev test tests/tests/auto_unlock.rs && scripts/dev check`
 - **Contexts**: Encryption; git adapter; git-crypt adapter; Command line (composition root)
 - **Commands**: `pinax encrypt`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-gitcrypt/Cargo.toml`
-    - `crates/pinax-gitcrypt/src/lib.rs`
-    - `crates/pinax-gitcrypt/src/cli.rs`
-    - `crates/pinax-encryption/src/lib.rs`
-    - `crates/pinax-encryption/src/ports.rs`
-    - `crates/pinax-encryption/src/unlock.rs`
-    - `crates/pinax-encryption/src/auto_unlock.rs`
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/repo.rs` — update-index --refresh for re-smudge
-    - `crates/pinax-cli/Cargo.toml` — pinax-gitcrypt
-    - `crates/pinax-cli/src/args.rs` — `--unlock`, `--key-file`
-    - `crates/pinax-cli/src/root.rs` — waiting on an unlock in progress; auto-unlock by class
-    - `crates/pinax-cli/src/cmd/encrypt.rs`
-    - `tests/src/crypt.rs` — a passphrase-less GnuPG key; a locked clone
-    - `tests/tests/unlock.rs`
-    - `tests/tests/auto_unlock.rs`
 
 ### E23: Encryption III: --lock, --repoint, gpg adapter, --verify-key
 
@@ -74,23 +56,6 @@ Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryptio
 - **Done when**: `scripts/dev test tests/tests/encrypt.rs && scripts/dev test tests/tests/verify_key.rs && scripts/dev check`
 - **Contexts**: Encryption; git-crypt adapter; gpg adapter; Command line (composition root)
 - **Commands**: `pinax encrypt`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-gpg/Cargo.toml`
-    - `crates/pinax-gpg/src/lib.rs`
-    - `crates/pinax-gpg/src/colons.rs`
-    - `crates/pinax-encryption/src/lib.rs`
-    - `crates/pinax-encryption/src/ports.rs`
-    - `crates/pinax-encryption/src/lock.rs`
-    - `crates/pinax-encryption/src/repoint.rs`
-    - `crates/pinax-encryption/src/filters.rs`
-    - `crates/pinax-encryption/src/keys.rs`
-    - `crates/pinax-gitcrypt/src/cli.rs`
-    - `crates/pinax-cli/Cargo.toml` — pinax-gpg
-    - `crates/pinax-cli/src/args.rs` — `--lock`, `--repoint`, `--verify-key`
-    - `crates/pinax-cli/src/cmd/encrypt.rs`
-    - `tests/tests/encrypt.rs`
-    - `tests/tests/verify_key.rs`
 
 ### E55: Encryption IV: encrypt --deep, the gate's deep findings over history
 
@@ -108,16 +73,6 @@ Brain tests to cover: test_slow_encryption (deep).
 - **Done when**: `scripts/dev test tests/tests/encrypt_deep.rs && scripts/dev check`
 - **Contexts**: Gate; git adapter; Command line (composition root)
 - **Commands**: `pinax encrypt`
-- **Files**:
-    - `crates/pinax-gate/src/lib.rs`
-    - `crates/pinax-gate/src/ports.rs` — reading history
-    - `crates/pinax-gate/src/deep.rs`
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/objects.rs` — history over every ref
-    - `crates/pinax-cli/src/args.rs` — `--deep`
-    - `crates/pinax-cli/src/root.rs` — the history wiring
-    - `crates/pinax-cli/src/cmd/encrypt.rs`
-    - `tests/tests/encrypt_deep.rs`
 
 ### E24: Lifecycle II: the manual and init
 
@@ -139,30 +94,6 @@ Also: docs: crates/pinax-lifecycle/templates/**
 - **Done when**: `scripts/dev test tests/tests/init.rs && scripts/dev test tests/tests/manual.rs && scripts/dev check`
 - **Contexts**: Kernel; Encryption; Configuration; Store lifecycle (manual and versions); git adapter; git-crypt adapter; Command line (composition root)
 - **Commands**: `pinax init`
-- **Files**:
-    - `Cargo.lock`
-    - `Cargo.toml` — include_dir
-    - `crates/pinax-kernel/src/lib.rs`
-    - `crates/pinax-kernel/src/manual_table.rs`
-    - `crates/pinax-config/src/registry.rs` — config-keys ManualTable
-    - `crates/pinax-lifecycle/Cargo.toml` — pinax-config, pinax-pages, pinax-encryption, pinax-commits, include_dir
-    - `crates/pinax-lifecycle/src/lib.rs`
-    - `crates/pinax-lifecycle/src/ports.rs`
-    - `crates/pinax-lifecycle/src/manual.rs`
-    - `crates/pinax-lifecycle/src/init.rs`
-    - `crates/pinax-lifecycle/templates/**` — store manual (docs); no pinax.toml template
-    - `crates/pinax-encryption/src/ports.rs` — GitCrypt init and add-gpg-user
-    - `crates/pinax-gitcrypt/src/cli.rs`
-    - `crates/pinax-git/Cargo.toml` — pinax-lifecycle (RepoSetup)
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/setup.rs`
-    - `crates/pinax-cli/src/args.rs` — `init [DIR] [--gpg-key K|--no-gpg]`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/init.rs`
-    - `tests/src/store.rs` — an initialised store
-    - `tests/tests/init.rs`
-    - `tests/tests/manual.rs`
 
 ### E44: Lifecycle III: clone and the shipped procedures
 
@@ -180,14 +111,3 @@ Brain tests to cover: clone cases of test_slow_encryption and test_slow_hooks, t
 - **Done when**: `scripts/dev test tests/tests/clone.rs && scripts/dev test tests/tests/procedures.rs && scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); git adapter; Command line (composition root)
 - **Commands**: `pinax clone`
-- **Files**:
-    - `crates/pinax-lifecycle/src/lib.rs`
-    - `crates/pinax-lifecycle/src/clone.rs`
-    - `crates/pinax-lifecycle/src/ports.rs`
-    - `crates/pinax-git/src/setup.rs`
-    - `crates/pinax-cli/src/args.rs` — `clone URL [DIR] [--key-file F]`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/clone.rs`
-    - `tests/tests/clone.rs`
-    - `tests/tests/procedures.rs`

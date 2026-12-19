@@ -7,7 +7,7 @@
 // its gate record and a settled review, and `ci` watches what CI makes of it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { reviewRecords, state } from './brief.mjs'
+import { declarationTable, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
 import {
   base,
   commits,
@@ -115,6 +115,9 @@ export const gate = async () => {
         ),
       ].sort()
     : []
+  // The glossary gap on the diff (AGENTS.md rule 7, D-010): each changed file in a published part while the change
+  // leaves the glossary unchanged, a fact the reviewer weighs, never a refusal.
+  const glossary_gap = glossaryGap(declarationTable(), [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))])
   const storyDone = spec ? null : storyStatus(root, cfg, said)
   if (storyDone === false) why.push(`${epic} is not marked done in its story`)
 
@@ -131,6 +134,7 @@ export const gate = async () => {
     done,
     size,
     tests_changed,
+    glossary_gap,
     tests_only: only,
     red: red ? red.commit : null,
     loop: loopInfo(),
@@ -143,6 +147,7 @@ export const gate = async () => {
     ...(only ? ['  the epic changes the tests alone: no red, its test lines measured as its code'] : []),
     `  size: ${size.lines} lines, code and tests together (${size.deleted} deleted)`,
     `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
+    `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     ...(suite ? [`  the full check: ${suite.wall_seconds} s wall, ${suite.cpu_seconds} CPU s on ${suite.cpus} CPUs, load ${suite.load.start} at its start and ${suite.load.end} at its end`] : []),
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')

@@ -41,8 +41,9 @@ floors it cannot go below."
 ## Rejected
 
 - **The risk from the Files' paths, the higher of it and the diff's winning** (Pinax since 3a389c7): a script decides
-  alone, with no reason a reviewer can judge, and it never comes down. The Files' triggers stay, as facts beside the
-  call.
+  alone, with no reason a reviewer can judge, and it never comes down. The Files' triggers stayed, as facts beside the
+  call, until D-010 (E65) took the Files away: before the code the declared call alone is the prediction, the brief
+  computes no triggers from a list of paths, and the reviewers paths call are called by the diff's.
 - **The size's reason in the epic's prose, or at the end of an Estimate** (Proofhouse's form): a script cannot read
   prose reliably, and Pinax has no Estimate. A field reads the same for the reader, the brief and the reviewer.
 - **Refusing an epic whose size gives no reason**: Pinax's Format asks for one only when an epic shows a sign, so a
@@ -60,4 +61,6 @@ raises an epic that wires a command through `crates/pinax-cli/src/root.rs` to me
 ## Reversal
 
 If, after ten builds of a size, the re-ratings move the declared risk in most of them, and the misses show the writer's
-call predicts the diff no better than the Files' paths did, the Files' triggers return as the prediction.
+call predicts the diff no better than the Files' paths did, a prediction from paths returns. Since D-010 there are no
+Files to return to: such a prediction is computed from what the tree holds (the paths of the contexts an epic declares,
+say), never from a list of files written ahead (D-010, Reversal).

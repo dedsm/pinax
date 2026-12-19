@@ -40,6 +40,12 @@ for the contexts an epic's Files reach and for the glossary gap; `config.json` l
 `declaration` key, and the loop loses its TOML reader. The table sits in the loop's folder so it is read as the
 loop that runs has it (`origin/main`'s), like `config.json`: a branch never changes what judges it.
 
+Amended by D-010 (E65): epics no longer list Files. The table also gives each context's crate and its ports (those its
+`ports` key lists and those a `[[port]]` entry defines in it, each with the context that defines it); the story reader
+holds an epic's Contexts line to its names, the brief reports the contexts an epic declares (not those its Files
+reach) and computes from the table what the builder reads first, and the glossary gap is found on the diff, by the
+gate and the general reviewer's brief, as a fact rather than a gap in a list of paths.
+
 ## Amended (E54)
 
 The review of this change with the architecture lens, run after it landed, found the declaration short of what the

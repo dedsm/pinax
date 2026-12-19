@@ -1,8 +1,9 @@
 //! The architecture declaration (`docs/design/architecture/architecture.toml`), parsed into types once: the glossary
 //! the project names, and the contexts: what each owns on disk (`paths`, `crate`), offers other crates (`surface`),
-//! owns of the published language (`published`), reads and uses. Keys archcheck does not judge (`owns`,
-//! `implements`, `ports`, `switch`, the rest of `[project]`, `[[port]]`) are left to their readers; a context's keys
-//! are all known here, so a misspelt one is refused rather than dropped unread.
+//! owns of the published language (`published`), reads and uses, and the ports: those a context lists (`ports`) and
+//! where each is defined (`[[port]]`), which the loop's table carries. Keys archcheck does not judge (`owns`,
+//! `implements`, `switch`, the rest of `[project]`, a port's adapters) are left to their readers; a context's keys are
+//! all known here, so a misspelt one is refused rather than dropped unread.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -24,6 +25,16 @@ pub struct Declaration {
     pub project: Project,
     #[serde(rename = "context")]
     pub contexts: Vec<Context>,
+    /// Each port, and the context whose crate defines it.
+    #[serde(default, rename = "port")]
+    pub ports: Vec<Port>,
+}
+
+/// A `[[port]]` entry: a trait one context defines, which others may list among their ports.
+#[derive(Debug, Deserialize)]
+pub struct Port {
+    pub name: String,
+    pub defined_in: String,
 }
 
 /// The `[project]` keys archcheck reads.
@@ -58,8 +69,9 @@ pub struct Context {
     _owns: Vec<String>,
     #[serde(default, rename = "implements")]
     _implements: Vec<String>,
-    #[serde(default, rename = "ports")]
-    _ports: Vec<String>,
+    /// The ports this context works through, by name, wherever each is defined.
+    #[serde(default)]
+    pub ports: Vec<String>,
     #[serde(default, rename = "switch")]
     _switch: Option<String>,
 }
@@ -173,6 +185,20 @@ impl Declaration {
 
     pub fn context(&self, id: &str) -> Option<&Context> {
         self.contexts.iter().find(|c| c.id == id)
+    }
+
+    /// The ports of a context: those its `ports` key lists, then those a `[[port]]` entry defines in it, each once, with
+    /// the id of the context that defines it (its own when no entry places it elsewhere).
+    pub fn ports_of<'a>(&'a self, context: &'a Context) -> Vec<(&'a str, &'a str)> {
+        let defined = |name: &str| self.ports.iter().find(|p| p.name == name).map(|p| p.defined_in.as_str());
+        let mut out: Vec<(&str, &str)> =
+            context.ports.iter().map(|name| (name.as_str(), defined(name).unwrap_or(context.id.as_str()))).collect();
+        for p in self.ports.iter().filter(|p| p.defined_in == context.id) {
+            if !out.iter().any(|(name, _)| *name == p.name) {
+                out.push((p.name.as_str(), p.defined_in.as_str()));
+            }
+        }
+        out
     }
 
     /// The contexts that declare a crate.

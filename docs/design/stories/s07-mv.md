@@ -30,16 +30,4 @@ Brain tests to cover: test_fast_fields (mv), test_fast_plan (mv), mv cases of te
 - **Done when**: `scripts/dev test tests/tests/mv.rs && scripts/dev check`
 - **Contexts**: Pages; Links; Command line (composition root)
 - **Commands**: `pinax mv`
-- **Files**:
-    - `crates/pinax-links/src/lib.rs`
-    - `crates/pinax-links/src/rewrite.rs`
-    - `crates/pinax-links/src/relocate.rs`
-    - `crates/pinax-links/src/hooks.rs`
-    - `crates/pinax-pages/src/lib.rs`
-    - `crates/pinax-pages/src/event.rs`
-    - `crates/pinax-cli/src/args.rs` — `mv P DEST [--event] [--parent P]`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/mv.rs`
-    - `tests/tests/mv.rs`
 

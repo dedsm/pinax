@@ -141,8 +141,8 @@ const firstWrite = (transcript, paths, after) => {
 // general reviewer's re-rating with its reason and the level the epic's diff raises as git reports it, and whether the
 // prediction ran over or under what happened: the re-rating held at its floors once there is one, else the diff's. The
 // size: the declared one with its reason beside its re-rating with its, and the lines the gate measured. The cost: the
-// declared size's baseline beside what the build cost. A brief from before epics declared their calls keeps its
-// triggers as the prediction.
+// declared size's baseline beside what the build cost. Before the code the declared call is the prediction: a report
+// predicts no triggers (D-010).
 const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
   const actual = diffRisk(cfg, mine)
   const level = said.risk?.level || 'low'
@@ -150,9 +150,7 @@ const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
   const gap = LEVELS.indexOf(level) - LEVELS.indexOf(happened)
   const declared = said.epic?.size || null
   const baseline = declared ? baselineOf(cfg, declared, builds(root, cfg).all) : null
-  const predicted = said.declared
-    ? { level, declared: said.declared.risk ?? null, reason: said.declared.risk_reason ?? null }
-    : { level, triggers: (said.risk?.triggers || []).map((t) => ({ trigger: t.trigger, level: t.level })) }
+  const predicted = { level, declared: said.declared?.risk ?? null, reason: said.declared?.risk_reason ?? null }
   return {
     risk: {
       predicted,

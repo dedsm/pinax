@@ -22,7 +22,9 @@ review that touches those paths calls the architecture reviewer again, on the fi
 tests commit before the build, and a `fix` reviewer the fixes, at high risk or once a critical or high finding of any
 record was fixed (the tests reviewer's included), from where they begin or since its own last review; a review first
 due after the fixes never stands in for it. The general reviewer's brief lists the changed files of a context with
-published parts that no part names, and it gives its re-rating flat beside its findings. A review stands through a rebase that leaves the change as
+published parts that no part names, and the glossary gap found on the diff: each file the change touches in a published
+part while it leaves the glossary unchanged, a fact to judge, never a refusal (AGENTS.md rule 7, D-010); it gives its
+re-rating flat beside its findings. A review stands through a rebase that leaves the change as
 it was (the same patch-id).
 
 ## Current state

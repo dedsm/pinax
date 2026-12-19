@@ -41,19 +41,23 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
 1. **Brief**: `node .claude/skills/pinax/loop/loop.mjs brief <story> [epic]`. It refuses an epic that is not ready
    (an open decision, a dependency not done, an epic already done, an epic `origin/main`'s story does not hold or
    whose risk it does not declare with a reason): stop and say why. Otherwise it prints, and keeps in its record, the
-   epic, the criteria naming it, its done check's commands, a fact sheet per domain its Files fall in (each crate, the
-   tests crate, the docs…: paths, files, lines, seams, tests, who depends on it, past epics), the size and the risk the
-   epic declares with their reasons, as `origin/main`'s story has them (D-007), the risk never below what its diff
-   already triggers or a spec's own `Risk: high.`, the triggers of the paths its Files name as facts beside the call,
-   the contexts of the architecture declaration its Files reach, and the models: yours (Opus, at the risk's effort, or
-   the effort trial's for an XS or S epic) and each reviewer's. A size declared with no reason is a gap it names.
+   epic, the criteria naming it, its done check's commands, a fact sheet per domain the paths of its declared contexts
+   reach (each crate, the loop, the docs…: paths, files, lines, seams, tests, who depends on it, past epics), the size
+   and the risk the epic declares with their reasons, as `origin/main`'s story has them (D-007), the risk never below
+   what its diff already triggers or a spec's own `Risk: high.` (no list of paths predicts a trigger or calls a
+   reviewer before the code: the diff's paths do, D-010), the contexts its Contexts line declares, and the models:
+   yours (Opus, at the risk's effort, or the effort trial's for an XS or S epic) and each reviewer's. A size declared
+   with no reason is a gap it names. A Read line naming a file `origin/main` does not hold makes the epic not ready.
    A flag (a done check long enough to prescribe its proofs, or one that runs more than the black-box tests and
    `scripts/dev check`: the stories index's "Slicing") never stops the build: your report says so.
-   It also writes the builder's facts file, which its `facts:` line names: the epic's own section of its story, the
-   current text of each file its Files list and the lines of brain.py its `Ports (brain.py lines):` cite, each with
+   It also writes the builder's facts file, which its `facts:` line names: the epic's own section of its story, then
+   the Read list it computes at `origin/main` (D-010), each entry with why: the module and the glossary's text of each
+   command its Commands line names, the lines of brain.py its `Ports (brain.py lines):` cite, the files its Read line
+   names, then each declared context's crate root, the files declaring its ports and its published files, each with
    its line numbers, bounded so it stays one read (a file past 32 KB cut at a line's end, the rest past 96 KB named
-   with their size). Read the facts file before any other, then the fact sheet; open a file only for what they lack
-   (a part cut or left out, a file the Files do not list), and explore (grep, ls, find) as you need. Brain is the
+   with their size). It says what to read, never what to change. Read the facts file before any other, then the fact
+   sheet; open a file only for what they lack (a part cut or left out, a module inside a crate), and explore (grep,
+   ls, find) as you need. Brain is the
    reference for what the epic does (AGENTS.md, "The reference behaviour"): read it read-only.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
    harness, `pinax_spec::Sandbox`); a helper several tests need goes into the harness (`tests/src/lib.rs`). The tests

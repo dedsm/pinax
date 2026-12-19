@@ -632,8 +632,9 @@ const changesText = (changes, shown) => {
 }
 
 // The misses that repeat, from each report's forecast, named once one repeats in the config's number of builds. The
-// risk triggers the briefs predicted, in reports from before epics declared their calls: a trigger a brief predicted
-// that its diff did not raise (over), or one its diff raised unpredicted (under). And since they declare them (D-007),
+// risk triggers the briefs predicted, in the reports that predicted some (those from before epics declared their
+// calls; none since D-010): a trigger a brief predicted that its diff did not raise (over), or one its diff raised
+// unpredicted (under). And since they declare them (D-007),
 // each declared risk and size the general reviewer's re-rating from the code set lower (over) or higher (under).
 // Naming them changes nothing in the loop: whatever they point at is a proposal.
 const missesOf = (cfg, builds) => {
@@ -664,7 +665,7 @@ const missesOf = (cfg, builds) => {
       if (by) moved('risk', f.predicted.declared, by > 0 ? 'over' : 'under', r.epic)
       continue
     }
-    if (!f?.predicted || !f?.actual) continue
+    if (!f?.predicted || !f?.actual || !Array.isArray(f.predicted.triggers)) continue
     const predicted = new Set((f.predicted.triggers || []).map((t) => t.trigger))
     const actual = new Set((f.actual.triggers || []).map((t) => t.trigger))
     for (const t of predicted) if (!actual.has(t)) note(t, 'over', r.epic)

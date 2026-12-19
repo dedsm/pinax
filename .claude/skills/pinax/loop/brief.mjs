@@ -8,6 +8,7 @@ import {
   HERE,
   LEVELS,
   base,
+  blobAt,
   byTime,
   commits,
   config,
@@ -52,13 +53,10 @@ import { builds, reports, trialBuilds } from './tally.mjs'
 
 const ENTRY = `node ${config().home}/loop.mjs`
 
-// What a story reader without Touches or epic_criteria gives, made the shape the loop reads (Pinax's reader): each
-// path of the epic's Files a Touches entry naming it in a code span, so the domain it is in is found by its path;
-// and the criteria naming the epic by the ids their text opens with, "(E01, E38) …" (the config's story.criteria).
-const touchesOf = (cfg, epic) => {
-  if (!epic || epic.touches || !cfg.story?.touches) return epic
-  return { ...epic, touches: (epic[cfg.story.touches] || []).map((p) => `\`${p}\``) }
-}
+// What a story reader without epic_criteria gives, made the shape the loop reads (Pinax's reader): the criteria
+// naming the epic by the ids their text opens with, "(E01, E38) …" (the config's story.criteria). An epic declares the
+// contexts it works in (the config's story.contexts, D-010); a reader that gives Touches (Proofhouse's) maps them to
+// domains as before.
 const criteriaOf = (cfg, out, epic) => {
   const all = out.criteria || []
   if (out.epic_criteria || !cfg.story?.criteria || !epic) return all.filter((c) => (out.epic_criteria || []).includes(c.label))
@@ -254,7 +252,7 @@ const blackBox = (cfg, command) => {
 }
 
 // The loop's table of the architecture declaration (declaration.json, beside this file, as the loop that runs has it):
-// the glossary, and each context's id, name, paths and the parts of the published language it owns. tools/archcheck
+// the glossary, and each context's id, name, crate, paths, ports and the parts of the published language it owns. tools/archcheck
 // derives it from docs/design/architecture/architecture.toml and `scripts/dev check` fails when it is stale, so the
 // loop keeps no copy of the declaration and no TOML reader of its own (AGENTS.md rule 4, D-005). Null when it cannot
 // be read: then no context is reached and no glossary gap is found.
@@ -264,21 +262,20 @@ export const declarationTable = () => readJson(path.join(HERE, 'declaration.json
 export const contextsOf = (table, paths) =>
   (table?.contexts || []).filter((c) => paths.some((p) => matches(c.paths || [], p))).map((c) => c.name)
 
-// A change to the published language whose Files leave out the glossary (AGENTS.md rule 7, the first retro's P3): the
-// published parts of the table's contexts the Files hit, named with their paths, when the glossary is not listed;
-// null when it is, when no part is hit, or when the story's Files are not paths.
-const glossaryGap = (table, listed) => {
-  if (!table?.glossary || !listed.length || listed.includes(table.glossary)) return null
-  const hits = (table.contexts || [])
-    .flatMap((c) => c.published || [])
-    .map((row) => ({ what: row.what, paths: listed.filter((p) => matches(row.paths || [], p)) }))
-    .filter((h) => h.paths.length)
-  if (!hits.length) return null
-  return (
-    `the Files change the published language (${hits.map((h) => `${h.what}: ${h.paths.join(', ')}`).join('; ')}) ` +
-    `and do not list ${table.glossary}: list it, and say there what changes (AGENTS.md rule 7)`
+// The glossary gap, on the diff (AGENTS.md rule 7, D-010): each changed path in a published part of a context of the
+// table, with the part's words and the context's name, when the change leaves the glossary unchanged; none when it
+// changes the glossary. A fact for the reviewer, never a refusal: a refactor inside a published file changes no
+// published word.
+export const glossaryGap = (table, paths) => {
+  if (!table?.glossary || paths.includes(table.glossary)) return []
+  return paths.flatMap((p) =>
+    (table.contexts || []).flatMap((c) =>
+      (c.published || []).filter((row) => matches(row.paths || [], p)).map((row) => ({ path: p, what: row.what, context: c.name })),
+    ),
   )
 }
+// The gap in words, each path with its part and context.
+export const gapText = (gap) => gap.map((g) => `${g.path} (${g.what}, ${g.context})`).join(', ')
 
 // The reviewers the paths call whatever the risk: each risk row that names a reviewer (the architecture reviewer, on
 // the declaration and its check, P14) when a path matches it. Matched on the paths alone, a docs page among them (the
@@ -386,21 +383,178 @@ const referenceAt = (root, cfg) => {
   return said.startsWith('~/') ? path.join(os.homedir(), said.slice(2)) : path.resolve(root, said)
 }
 
-// One file the epic's Files list, as it stands in the checkout: given within the bounds, or named for what it is.
-const fileFacts = (root, bounds, rel) => {
-  const title = `\`${rel}\``
-  if (/[*?[]/.test(rel)) return [`### ${title}: a pattern, not a path: not printed`, '']
-  let stat
-  try {
-    stat = fs.statSync(path.join(root, rel))
-  } catch {
-    return [`### ${title}: not there yet`, '']
+// The tree a commit holds: its files, in git's order, and the directories above them.
+const treeAt = (root, at) => {
+  const list = (git(['ls-tree', '-r', '--name-only', '-z', at], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
+  const dirs = new Set()
+  for (const f of list) {
+    const parts = f.split('/')
+    for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'))
   }
-  if (stat.isDirectory()) return [`### ${title}: a directory, not printed`, '']
-  const buf = fs.readFileSync(path.join(root, rel))
+  return { list, files: new Set(list), dirs }
+}
+
+// The epic's own section of its story, as the checkout has it; empty when it has none.
+const sectionAtCheckout = (root, record) => {
+  try {
+    return sectionIn(fs.readFileSync(path.resolve(root, record.story_path || ''), 'utf8'), record.epic.id)
+  } catch {
+    return ''
+  }
+}
+
+const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// The glossary's text of the commands an epic names: each verb's entry in its Command-line surface (the paragraph
+// under that heading, its entries `·`-separated, the first opening with `pinax`), and every other paragraph naming one
+// as a command (`pinax <verb>` opening a code span), whole, by its line numbers. Prose naming a verb never counts.
+const glossaryOf = (text, verbs) => {
+  const lines = text.replace(/\n$/, '').split('\n')
+  const heading = lines.findIndex((l) => /^#{2,4} Command-line surface\s*$/.test(l))
+  let surface = null
+  const entries = []
+  if (heading >= 0) {
+    let i = heading + 1
+    while (i < lines.length && !lines[i].trim()) i++
+    if (i < lines.length && !/^#/.test(lines[i])) {
+      surface = i + 1
+      const segments = lines[i].split(/\s+·\s+/).map((x) => x.trim().replace(/\.$/, ''))
+      for (const verb of verbs) {
+        const entry = segments.find((x) => x.replace(/^pinax\s+/, '').split(/\s+/)[0] === verb)
+        if (entry) entries.push(entry)
+      }
+    }
+  }
+  // Paragraphs: runs of lines that are neither blank nor headings.
+  const paragraphs = []
+  let run = []
+  lines.forEach((l, i) => {
+    if (!l.trim() || /^#/.test(l)) {
+      if (run.length) paragraphs.push(run)
+      run = []
+    } else run.push(i + 1)
+  })
+  if (run.length) paragraphs.push(run)
+  const names = verbs.length ? new RegExp(`\`pinax (?:${verbs.map(escaped).join('|')})(?=[\\s\`])`) : null
+  const numbers = names
+    ? paragraphs.filter((p) => !p.includes(surface) && p.some((n) => names.test(lines[n - 1]))).flat()
+    : []
+  return { surface, entries, numbers, lines }
+}
+
+// The file declaring a port, as the base holds it: the first file of the defining context's crate that declares a
+// trait of its name; null when none does.
+const declaringPort = (root, at, name, crate) => {
+  const out = git(['grep', '-l', '-E', `trait[[:space:]]+${escaped(name)}([^[:alnum:]_]|$)`, at, '--', `${crate}/`], { cwd: root, allow: true })
+  const found = (out || '').split('\n').filter(Boolean).map((l) => (l.startsWith(`${at}:`) ? l.slice(at.length + 1) : l)).sort()
+  return found[0] || null
+}
+
+// What the builder reads first, computed from the base when the brief runs (D-010), each entry with why: for each
+// command the epic's Commands line names, its module (the config's facts.commands, `{verb}` filled) when the base has
+// one, then the glossary's text of them; the lines of the reference its Ports cite; the files its Read line names; then
+// for each declared context, in the declaration's order, its crate root, the file declaring each port the table gives
+// it (in the crate of the context that defines it) and the files of its published parts. Each file once, and only one
+// the base holds: the same epic on the same base gives the same list.
+const readListOf = (root, cfg, at, held, table, epic, declaredContexts, section) => {
+  const out = []
+  const has = (p) => out.some((e) => e.path === p)
+  const add = (p, why, extra = {}) => {
+    if (held.files.has(p) && !has(p)) out.push({ path: p, why, ...extra })
+  }
+  const verbs = epic.commands || []
+  for (const verb of verbs) {
+    for (const form of cfg.facts?.commands || []) add(form.replaceAll('{verb}', verb), `the module of \`pinax ${verb}\``)
+  }
+  const glossary = table?.glossary
+  if (verbs.length && glossary && held.files.has(glossary)) {
+    const said = glossaryOf((blobAt(root, at, glossary) || Buffer.from('')).toString('utf8'), verbs)
+    if (said.entries.length || said.numbers.length) {
+      add(glossary, `its text of ${verbs.map((v) => `\`pinax ${v}\``).join(', ')}: the Command-line surface's entries and the paragraphs naming them`, {
+        glossary: { verbs, surface: said.surface, entries: said.entries, lines: said.numbers },
+      })
+    }
+  }
+  const ranges = section ? portsOf(cfg, section) : []
+  if (ranges.length) {
+    out.push({ path: cfg.facts?.reference || 'the reference', why: 'the lines its Ports cite', reference: true, ranges })
+  }
+  for (const r of epic.read || []) {
+    const p = r.path.replace(/\/$/, '')
+    if (has(p)) continue
+    if (held.files.has(p)) out.push({ path: p, why: r.why || 'its Read line names it' })
+    else if (held.dirs.has(p)) out.push({ path: p, why: r.why || 'its Read line names it', directory: true })
+  }
+  for (const c of declaredContexts) {
+    if (c.crate) {
+      const crateRoot = [`${c.crate}/src/lib.rs`, `${c.crate}/src/main.rs`].find((f) => held.files.has(f))
+      if (crateRoot) add(crateRoot, `the crate root of ${c.name}`)
+    }
+    for (const port of c.ports || []) {
+      const owner = (table?.contexts || []).find((x) => x.id === port.defined_in) || c
+      if (!owner.crate) continue
+      const file = declaringPort(root, at, port.name, owner.crate)
+      if (file) add(file, `declares the port ${port.name}${owner.id === c.id ? '' : `, which ${owner.name} defines`}, a port of ${c.name}`)
+    }
+    for (const row of c.published || []) {
+      for (const glob of row.paths || []) {
+        for (const f of held.list.filter((x) => matches([glob], x))) add(f, `${c.name} publishes ${row.what} in it`)
+      }
+    }
+  }
+  return out
+}
+
+// One file of the Read list, as the base holds it: given within the bounds, or named for what it is.
+const fileAt = (root, at, bounds, entry) => {
+  const title = `\`${entry.path}\``
+  if (entry.directory) return [`### ${title}: a directory, not printed`, '']
+  const buf = blobAt(root, at, entry.path)
+  if (!buf) return [`### ${title}: not at the base`, '']
   // A NUL in its first 8,000 bytes makes a file binary, as git decides it.
   if (buf.subarray(0, 8000).includes(0)) return [`### ${title}: a binary file (${buf.length} bytes), not printed`, '']
-  return given(bounds, title, buf.toString('utf8'), 1, (at) => `read on from line ${at}`, 'read it yourself')
+  return given(bounds, title, buf.toString('utf8'), 1, (n) => `read on from line ${n}`, 'read it yourself')
+}
+
+// The glossary's text of the commands: the surface's entries, then the paragraphs naming them, each line with its
+// number in the glossary, bounded as a file is.
+const glossaryAt = (root, at, bounds, entry) => {
+  const g = entry.glossary
+  const title = `\`${entry.path}\`: its text of ${g.verbs.map((v) => `\`pinax ${v}\``).join(', ')}`
+  const lines = (blobAt(root, at, entry.path) || Buffer.from('')).toString('utf8').replace(/\n$/, '').split('\n')
+  const head = g.entries.length
+    ? [`The Command-line surface (line ${g.surface}): ${g.entries.map((e) => `\`${e}\``).join(' · ')}`, '']
+    : [`The Command-line surface names none of them.`, '']
+  if (!g.lines.length) return [`### ${title}`, '', ...head, 'No other paragraph names them.', '']
+  const got = take(bounds, `${g.lines.map((n) => lines[n - 1]).join('\n')}\n`, NUMBER)
+  if (!got.shown) return [`### ${title}`, '', ...head, `Its paragraphs naming them, lines ${g.lines.join(', ')}: left out, ${got.bytes} bytes; read them yourself.`, '']
+  const shown = got.shown.map((l, i) => `${String(g.lines[i]).padStart(NUMBER - 1)}\t${l}`)
+  const cut = got.cut ? [`Cut at a line's end: its lines after ${g.lines[got.shown.length - 1]} (${g.lines.slice(got.shown.length).join(', ')}) left out; read them yourself.`, ''] : []
+  return [`### ${title}`, '', ...head, ...fenced(shown), '', ...cut]
+}
+
+// The lines of the reference its Ports cite, each range given within the bounds; the reference named, and nothing
+// given, when it is not where the config says.
+const referenceLines = (root, cfg, bounds, ranges) => {
+  const at = referenceAt(root, cfg)
+  const name = at ? path.basename(at) : 'the reference'
+  let lines = null
+  try {
+    lines = fs.readFileSync(at, 'utf8').replace(/\n$/, '').split('\n')
+  } catch {
+    return [`${name} is not at ${at || 'any path'} (the loop's config, facts.reference): none of its lines ${ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')} are given.`, '']
+  }
+  const out = []
+  for (const [a, b] of ranges) {
+    const title = `${name} ${a === b ? `line ${a}` : `lines ${a}–${b}`}`
+    if (a > lines.length) {
+      out.push(`### ${title}: past its end (${linesOf(lines.length)})`, '')
+      continue
+    }
+    const part = lines.slice(a - 1, Math.min(b, lines.length))
+    out.push(...given(bounds, title, `${part.join('\n')}\n`, a, (next) => `read on from line ${next} of ${at}`, `read them in ${at}`))
+  }
+  return out
 }
 
 // A text given within the bounds, its lines numbered from `from`: whole, cut with its line count and where it
@@ -416,9 +570,10 @@ const given = (bounds, title, text, from, rest, left) => {
   return [head, '', ...fenced(numbered(got.shown, from)), '']
 }
 
-// The builder's facts file (P16): the epic's own section of its story, the current text of each file its Files list
-// and the lines of the reference its Ports cite, each numbered, bounded; written beside the brief's record.
-const builderFacts = (root, cfg, record, listed) => {
+// The builder's facts file (P16): the epic's own section of its story, then what it reads first, computed from the
+// base (D-010): each entry of the Read list named with why, then its text, numbered and bounded; written beside the
+// brief's record.
+const builderFacts = (root, cfg, record, at) => {
   const bounds = boundsOf(cfg)
   const out = [
     `# ${record.epic.id}: ${record.epic.title}: what the builder reads first`,
@@ -438,37 +593,29 @@ const builderFacts = (root, cfg, record, listed) => {
     out.push(`## Its section of ${record.story_path}, lines ${from}–${from + section.split('\n').length - 1}`, '', ...fenced(numbered(section.split('\n'), from)), '')
   } else out.push(`## Its section: not found in ${record.story_path || `the story ${record.story}`}`, '')
 
-  out.push(`## The files its Files list, as they stand`, '')
-  if (!listed.length) out.push('Its Files list none.', '')
+  out.push(
+    `## What it reads first, computed at ${cfg.base} ${at.slice(0, 12)}`,
+    '',
+    `Computed from ${cfg.base} when the brief ran, never written ahead (D-010): the module and the glossary's text of each command its Commands line names, the lines of brain.py its Ports cite, the files its Read line names, then each context it declares: its crate root, the files declaring its ports and its published files. It says what to read, never what to change; explore the rest yourself.`,
+    '',
+  )
+  if (!record.read.length) out.push('Nothing: no command, no Ports line, no Read line, and no file its contexts name.', '')
+  for (const e of record.read) {
+    out.push(e.reference ? `- ${path.basename(e.path)} lines ${e.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}: ${e.why}` : `- \`${e.path}\`: ${e.why}`)
+  }
+  out.push('')
   // The whole is what the file prints: the section, each heading and fence, and each line with its number.
   const printed = () => {
     bounds.used = Math.max(bounds.used, Buffer.byteLength(out.join('\n')))
     return bounds
   }
-  for (const rel of listed) out.push(...fileFacts(root, printed(), rel))
-
-  const ranges = section ? portsOf(cfg, section) : []
-  const at = referenceAt(root, cfg)
-  const name = at ? path.basename(at) : 'the reference'
-  out.push(`## The lines of ${name} its Ports cite`, '')
-  if (!ranges.length) out.push(`Its section cites no lines of ${name}.`, '')
-  else {
-    let lines = null
-    try {
-      lines = fs.readFileSync(at, 'utf8').replace(/\n$/, '').split('\n')
-    } catch {
-      out.push(`${name} is not at ${at || 'any path'} (the loop's config, facts.reference): none of its lines ${ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')} are given.`, '')
-    }
-    for (const [a, b] of lines ? ranges : []) {
-      const title = `${name} ${a === b ? `line ${a}` : `lines ${a}–${b}`}`
-      if (a > lines.length) {
-        out.push(`### ${title}: past its end (${linesOf(lines.length)})`, '')
-        continue
-      }
-      const part = lines.slice(a - 1, Math.min(b, lines.length))
-      out.push(...given(printed(), title, `${part.join('\n')}\n`, a, (next) => `read on from line ${next} of ${at}`, `read them in ${at}`))
-    }
+  for (const e of record.read) {
+    if (e.reference) out.push(...referenceLines(root, cfg, printed(), e.ranges))
+    else if (e.glossary) out.push(...glossaryAt(root, at, printed(), e))
+    else out.push(...fileAt(root, at, printed(), e))
   }
+  const ranges = section ? portsOf(cfg, section) : []
+  if (!ranges.length) out.push(`Its section cites no lines of brain.py.`, '')
   const file = path.join(recordsOf(root, cfg, record.epic.id), cfg.facts?.file || 'facts.md')
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, `${out.join('\n').replace(/\n+$/, '')}\n`)
@@ -521,7 +668,7 @@ export const brief = async (args) => {
   const cfg = config()
   const out = story(root, cfg, ref, epicArg)
   const saved = epicArg ? readJson(path.join(recordsOf(root, cfg, epicArg), 'brief.json')) : null
-  let epic = touchesOf(cfg, out.epic)
+  let epic = out.epic
   let criteria = criteriaOf(cfg, out, epic)
   if (!epic) {
     // An epic the branch has marked done keeps the brief it was built from.
@@ -542,11 +689,25 @@ export const brief = async (args) => {
       : { missing: [`${epic.id} is in no story on the base: a change to the specs lands an epic, its size and its risk before its build`] }
   if (declared.missing.length) return { status: 1, text: `not ready:\n${declared.missing.map((r) => `  - ${r}`).join('\n')}` }
   epic = { ...epic, size: declared.size || epic.size }
+  // What the builder reads first is computed from the base, and a Read line names files the base holds: a path it
+  // does not makes the epic not ready, so a stale entry is caught now and never trusted (D-010).
+  const at = base(root, cfg, epic.id)
+  const held = treeAt(root, at)
+  const stale = (epic.read || []).filter((r) => !held.files.has(r.path) && !held.dirs.has(r.path))
+  if (stale.length) {
+    return {
+      status: 1,
+      text: `not ready:\n${stale.map((r) => `  - ${epic.id}'s Read line names \`${r.path}\`, which ${cfg.base} at ${at.slice(0, 12)} does not hold: name a file that exists, in a change to the specs (docs/design/stories/index.md, Format; D-010)`).join('\n')}`,
+    }
+  }
+  const table = declarationTable()
+  // The contexts the epic declares, in the declaration's order (D-010).
+  const declaredContexts = (table?.contexts || []).filter((c) => (epic[cfg.story?.contexts || 'contexts'] || []).includes(c.name))
+  const contexts = declaredContexts.map((c) => c.name)
   const list = files(root, cfg)
-  // The paths an epic's Files names (a story whose Touches are paths) count for the map too, so a crate the epic
-  // creates is a domain already, with no files yet.
-  const listed = cfg.story?.touches ? (out.epic?.[cfg.story.touches] || saved?.epic?.[cfg.story.touches] || []) : []
-  const map = domains(cfg, [...new Set([...list, ...listed])])
+  // A declared context's crate counts for the map before it exists, so a crate the epic creates is a domain already.
+  const roots = declaredContexts.filter((c) => c.crate).map((c) => `${c.crate}/src/lib.rs`)
+  const map = domains(cfg, [...new Set([...list, ...roots])])
   const past = reports(root, cfg).filter((r) => r.epic !== epic.id)
   const named = []
   const gaps = []
@@ -555,6 +716,9 @@ export const brief = async (args) => {
     for (const d of found) if (!named.includes(d)) named.push(d)
     if (!found.length) gaps.push(entry)
   }
+  // The domains the declared contexts' paths reach: every one holding a path of theirs (D-010).
+  const reached = [...new Set([...list, ...roots])].filter((f) => declaredContexts.some((c) => matches(c.paths || [], f)))
+  for (const d of map) if (!named.includes(d) && reached.some((f) => matches(d.paths, f))) named.push(d)
   // An estimate the loop cannot set against what it measures: lines of code and of tests added. A project whose
   // stories state no estimate (the config's story.estimates false) has no such gap.
   const estimateGap = cfg.story?.estimates === false || estimateOf(epic.estimate)
@@ -562,18 +726,12 @@ export const brief = async (args) => {
     : `the estimate "${String(epic.estimate || '').replace(/\s+/g, ' ').trim()}" states no lines of code and of tests added, as the gate measures them`
   if (estimateGap) gaps.push(estimateGap)
   if (declared.gap) gaps.push(declared.gap)
-  const table = declarationTable()
-  const glossary = glossaryGap(table, listed)
-  if (glossary) gaps.push(glossary)
   const sheet = named.map((d) => facts(root, cfg, map, list, d, past))
-  const contexts = contextsOf(table, listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f))))
 
   // The risk the epic declares, raised by its floors (what the diff already triggers, a spec's own Risk: as the base
-  // has it), and never by the paths its Files name: their triggers are facts beside the call (D-007). From the paths
-  // Touches names: the domains' every path, or, for a story whose Touches are paths, those paths alone.
-  const fromTouches = riskOf(cfg, listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f))))
+  // has it), and never by a list of paths: before the code the declared call is the prediction (D-007, D-010).
   // The epic's own base: right after another epic landed, before this one has a brief, that epic's diff is not this one's.
-  const from = base(root, cfg, epic.id)
+  const from = at
   const changed = commits(root, from).flatMap((c) => c.files)
   const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
   const fromDiff = riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
@@ -591,16 +749,18 @@ export const brief = async (args) => {
     domains: sheet,
     gaps,
     declared: { size: declared.size, size_reason: declared.size_reason, risk: declared.risk, risk_reason: declared.risk_reason },
-    risk: { level, declared: declared.risk, reason: declared.risk_reason, diff: fromDiff.level, spec, triggers, touches: fromTouches.level, files: fromTouches.triggers },
+    risk: { level, declared: declared.risk, reason: declared.risk_reason, diff: fromDiff.level, spec, triggers },
     models: {
       builder: builderFor(root, cfg, level, epic, past, saved),
-      reviewers: reviewersFor(cfg, level, [...new Set([...(listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f)))), ...changed.map((f) => f.path)])]),
+      // The reviewers paths call, from the diff's paths alone.
+      reviewers: reviewersFor(cfg, level, [...new Set(changed.map((f) => f.path))]),
     },
     loop: loopInfo(),
     at: now(),
   }
   record.flags = flagsOf(cfg, epic, record.done_commands)
-  record.facts = builderFacts(root, cfg, record, listed)
+  record.read = readListOf(root, cfg, at, held, table, epic, declaredContexts, sectionAtCheckout(root, record))
+  record.facts = builderFacts(root, cfg, record, at)
   writeJson(path.join(recordsOf(root, cfg, epic.id), 'brief.json'), record)
   record.next = state(root, cfg, epic.id)
   writeJson(path.join(recordsOf(root, cfg, epic.id), 'brief.json'), record)
@@ -614,14 +774,11 @@ export const brief = async (args) => {
       (d) =>
         `domain ${d.name}: ${d.files} files, ${d.lines.code} lines of code and ${d.lines.tests} of tests; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}; ${d.past.length} past epics`,
     ),
-    ...gaps.map((g) => (g === estimateGap || g === glossary || g === declared.gap ? `gap: ${g}` : `gap: Touches names no domain in "${g}"`)),
+    ...gaps.map((g) => (g === estimateGap || g === declared.gap ? `gap: ${g}` : `gap: Touches names no domain in "${g}"`)),
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
-    ...fromTouches.triggers
-      .filter((t) => !triggers.some((d) => d.trigger === t.trigger))
-      .map((t) => `trigger in the Files, a fact beside the call: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.trial ? ` (the effort trial on ${cfg.models.builder.trial.sizes.join(' and ')} builds)` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
-    `facts: ${record.facts}: read it before any other file (the epic's section, its Files' text, the lines of brain.py its Ports cite)`,
+    `facts: ${record.facts}: read it before any other file (the epic's section, then what it reads first, computed at ${cfg.base}: ${record.read.length} ${record.read.length === 1 ? 'entry' : 'entries'}, the lines of brain.py its Ports cite among them)`,
     `loop: ${record.loop.source} ${record.loop.commit || ''} ${record.loop.digest.slice(0, 12)}`,
     `next: ${record.next.step}: ${record.next.why}`,
   ].join('\n')
@@ -908,6 +1065,15 @@ const unnamedLine = (root, from, tip) => {
   return `- Changed files of a context with published parts that no part of it names: ${unnamed.join(', ') || 'none'}.${unnamed.length ? ' Each one that holds published language (a command, a message, text or JSON output, a store file, a contract) is a finding: naming it in its context\'s published part is rule 7\'s bookkeeping, done in this epic (AGENTS.md rules 1 and 7, D-005).' : ''}`
 }
 
+// The glossary gap on the diff (AGENTS.md rule 7, D-010): each file the change touches in a published part while it
+// leaves the glossary unchanged, a fact for the reviewer to judge, never a refusal.
+const gapLine = (root, from, tip) => {
+  const table = declarationTable()
+  const paths = (git(['diff', '--no-renames', '--name-only', '-z', `${from}..${tip}`], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
+  const gap = glossaryGap(table, paths)
+  return `- Published files the change touches with the glossary (${table?.glossary || 'none named'}) unchanged: ${gap.map((g) => `\`${g.path}\` (${g.what}, ${g.context})`).join(', ') || 'none'}.${gap.length ? ' Each one whose change alters a published word (a command, flag, exit or refusal code, store file, contract, output, message or the hook protocol) is a finding: the glossary says what changes (AGENTS.md rule 7); a change behind the published words needs none.' : ''}`
+}
+
 // The words every reviewer's brief ends with: the one answer the script reads from its transcript; the general
 // reviewer's holds its re-rating flat beside its findings (D-007), with no object nested to close (P29).
 const FINDINGS = '"findings": [{"severity": "critical|high|medium|low", "title": "one line", "where": "path:line", "why": "what is wrong and what would show it"}]'
@@ -1040,15 +1206,15 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     '',
     `## The epic`,
     '',
-    `${said.epic.id}, size ${said.epic.size}, risk ${risk.level} (${risk.declared ? `declared ${risk.declared}` : `briefed ${said.risk?.level || 'low'}`}${rerating ? `, re-rated ${rerating.risk}` : ''}, from the diff ${risk.diff}${risk.spec ? `, the spec ${risk.spec}` : ''}); the declaration's contexts its Files reach: ${(said.contexts || []).join(', ') || 'none'}.`,
+    `${said.epic.id}, size ${said.epic.size}, risk ${risk.level} (${risk.declared ? `declared ${risk.declared}` : `briefed ${said.risk?.level || 'low'}`}${rerating ? `, re-rated ${rerating.risk}` : ''}, from the diff ${risk.diff}${risk.spec ? `, the spec ${risk.spec}` : ''}); the contexts it declares: ${(said.contexts || []).join(', ') || 'none'}.`,
     '',
     `Done when: ${said.epic.done_when}`,
     '',
     `The epic's whole section, its done check's every clause included, is \`### ${said.epic.id}\` in ${said.story_path || `the story ${said.story}`}: read it there.`,
     '',
-    'Touches:',
-    ...(said.epic.touches || []).map((t) => `- ${t}`),
-    '',
+    ...(said.epic.touches ? ['Touches:', ...said.epic.touches.map((t) => `- ${t}`), ''] : []),
+    ...((said.epic.commands || []).length ? [`Commands: ${said.epic.commands.map((v) => `\`pinax ${v}\``).join(', ')}`, ''] : []),
+    ...((said.epic.read || []).length ? ['Read (files worth reading, never a list of what changes):', ...said.epic.read.map((r) => `- \`${r.path}\`: ${r.why}`), ''] : []),
     `## The criteria naming it`,
     '',
     ...said.criteria.map((c) => `- **${c.label}** \`${c.tag}\`: ${c.text}`),
@@ -1061,7 +1227,7 @@ export const reviewBrief = (root, cfg, epic, kind) => {
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(rerating ? [`- Re-rated by the general reviewer: size ${rerating.size}, because "${rerating.size_reason}"; risk ${rerating.risk}, because "${rerating.risk_reason}".`] : []),
     ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since, ${range}.`] : []),
-    ...(kind === 'general' ? [unnamedLine(root, from, tip)] : []),
+    ...(kind === 'general' ? [unnamedLine(root, from, tip), gapLine(root, from, tip)] : []),
     ...(said.domains || []).map((d) => `- Domain ${d.name}: ${d.paths.join(', ')}; seams ${d.seams.join(', ') || 'none'}; depended on by ${d.dependents.join(', ') || 'none'}.`),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${f.answer.fixed}` : `answered: ${f.answer.rejected}`) : 'open'}`)] : []),
     ...(kind === 'general' ? ['', ...rerateLines(cfg, said, mine, gate, risk)] : []),

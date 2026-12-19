@@ -32,20 +32,6 @@ Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_
 - **Done when**: `scripts/dev test tests/tests/sync.rs && scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); git adapter; Command line (composition root)
 - **Commands**: `pinax sync`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-lifecycle/Cargo.toml` — pinax-capture, pinax-links
-    - `crates/pinax-lifecycle/src/lib.rs`
-    - `crates/pinax-lifecycle/src/ports.rs`
-    - `crates/pinax-lifecycle/src/sync_plan.rs`
-    - `crates/pinax-lifecycle/src/sync_apply.rs`
-    - `crates/pinax-lifecycle/src/migrations.rs`
-    - `crates/pinax-git/src/setup.rs` — untrack ignored files
-    - `crates/pinax-cli/src/args.rs` — `sync [--dry-run]`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/sync.rs`
-    - `tests/tests/sync.rs`
 
 ### E37: Adopting a brain v22 store with pinax sync
 
@@ -78,20 +64,6 @@ Also: fixtures: tests/fixtures/stores/brain-v22/**
 - **Done when**: `scripts/dev test tests/tests/adopt.rs && scripts/dev check`
 - **Contexts**: Kernel; Store lifecycle (manual and versions); Workspaces; Command line (composition root)
 - **Commands**: `pinax sync`, `pinax where`
-- **Files**:
-    - `crates/pinax-lifecycle/src/lib.rs`
-    - `crates/pinax-lifecycle/src/adopt.rs`
-    - `crates/pinax-lifecycle/src/legacy.rs`
-    - `crates/pinax-lifecycle/src/sync_plan.rs`
-    - `crates/pinax-lifecycle/src/sync_apply.rs`
-    - `crates/pinax-lifecycle/src/version.rs` — reads .brain-version
-    - `crates/pinax-kernel/src/message.rs` — the adopt subject
-    - `docs/design/architecture/glossary.md` — the new mechanical subject (rule 7)
-    - `crates/pinax-workspaces/src/hook.rs` — the enclosing store accepts .brain-version (notes §1.11)
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/sync.rs`
-    - `tests/src/store.rs`
-    - `tests/tests/adopt.rs`
 
 ### E36: Nix Home Manager module
 
@@ -123,17 +95,4 @@ Brain tests to cover: brain.nix hookTests and notifyTests.
 - **Contexts**: Build and verification
 - **Read**: `flake.nix` — the flake's outputs and checks the module joins; `nix/package.nix` — the package the module
   installs and where the tool paths are baked; `nix/git-crypt.nix` — the patched git-crypt it puts in `home.packages`
-- **Files**:
-    - `flake.nix`
-    - `flake.lock` — home-manager input for the module eval test
-    - `nix/package.nix`
-    - `nix/git-crypt.nix`
-    - `nix/git-crypt-short-files.patch`
-    - `nix/hm-module.nix`
-    - `nix/session-hooks.nix`
-    - `nix/notifier.nix`
-    - `nix/antigravity.nix` — plugin.json and hooks.json via builtins.toJSON
-    - `nix/checks.nix`
-    - `skills/pinax/SKILL.md` — it lives under skills/, not docs/
-    - `scripts/dev`
 

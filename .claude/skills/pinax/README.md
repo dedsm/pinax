@@ -37,7 +37,7 @@ The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured
 `docs/platform/development/index.md`), taken whole and adapted: Pinax has no pull requests, so `push` sends a HEAD with
 its ready record to `origin/main` and `ci` follows GitHub's runs for it, returning within its bound with a run still
 going reported as still running; red reads nextest's JUnit report
-(`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; a story's Files stand for its Touches; the criteria naming an epic are those whose text
+(`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; an epic declares the contexts it works in (`story.contexts`, D-010) where Proofhouse's names its Touches; the criteria naming an epic are those whose text
 opens with its id. It replaced a Workflow-tool loop of 13 to 41 agents an epic (relays, a triage, a test author, an
 implementer, review lenses and an arbiter), whose harness and relays cost more than the builds.
 
@@ -64,17 +64,24 @@ Everything that is Pinax's own is in `loop/config.json`:
   what counts as a failure on an assertion (`assertion`), and what a failure raised while a test was being set up
   looks like (`setup`: what was being set up, its sandbox, git identity, GnuPG home or the binary, and the harness's
   panic text; such a failure is named, and the run is not red).
-- `story`: how Pinax's story reader maps onto the loop (`touches`: the epic's field that stands for Touches;
+- `story`: how Pinax's story reader maps onto the loop (`contexts`: the epic's field that names the contexts it
+  declares, D-010;
   `criteria`: the pattern of the epic ids a criterion opens with; `done`: the reason the reader gives for a done epic;
   `estimates`: false, the stories state none).
 - `measure`: what the size counts: the lines of code and of tests an epic adds, the loop's own scripts and tests
   among them, which the gate and the review brief report as one number. No line count refuses or flags an epic: its
   size is what it risks and holds (S16's AC9). `specs`: the done check's word cap.
 - `facts`: the builder's facts file the brief writes beside its record (`file`, `tmp/loop/<epic>/facts.md`): the epic's
-  own section of its story, the current text of each file its Files list (a path not there yet, a directory, a pattern
-  and a binary file named, never printed) and the lines of the reference its `Ports (brain.py lines):` cite (`ports`,
-  the pattern of that line; `reference`, where brain.py is, `~/` under the home: a brain.py not there is named and the
-  brief goes on), each numbered as the Read tool numbers lines. `bounds`: what it and each reviewer's brief print, in
+  own section of its story, then the Read list the brief computes at `origin/main` (D-010), the same for the same epic
+  on the same base, each entry with why and each file once, only one the base holds: for each command its Commands
+  line names, its module (`commands`, the forms of a verb's module path) and the glossary's text of it (the verb's
+  entry in the Command-line surface and the paragraphs naming it as `pinax <verb>`); the lines of the reference its
+  `Ports (brain.py lines):` cite (`ports`, the pattern of that line; `reference`, where brain.py is, `~/` under the
+  home: a brain.py not there is named and the brief goes on); the files its Read line names (a directory and a binary
+  file named, never printed; a path the base does not hold makes the epic not ready); then, for each context it
+  declares, in the declaration's order, its crate root, the file declaring each of its ports in the crate of the
+  context that defines it, and the files of its published parts. Each is given as the base has it, numbered as the
+  Read tool numbers lines. `bounds`: what it and each reviewer's brief print, in
   bytes: a file, a cited range or a file's diff whole up to `file` (32 KB), cut at a line's end past it with its line
   count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with its size and line
   count, so each stays one read (P16); the whole is what is printed, the section, the headings, the line numbers and
@@ -86,7 +93,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
   (the stories index's "Slicing"). The spec reviewer judges slicing by the same section.
 - `risk`, `deletions`: the path table of known risk factors: the floor under an epic's risk from the paths its diff
-  changes, and the triggers of the paths its Files name, facts beside the risk the epic declares (D-007); a row's `reviewer` the reviewer its
+  changes, never a prediction from a list of paths: before the code the risk the epic declares is the call (D-007,
+  D-010); a row's `reviewer` the reviewer its
   paths call whatever the risk, an epic's or a specs-only change's (`architecture`, on the declaration, its check and
   the decision records, which as docs raise no risk), and call again on a fix after its review that touches them, on
   the fixes since (P27); `domains`: each crate derived from
@@ -121,10 +129,12 @@ Everything that is Pinax's own is in `loop/config.json`:
 The architecture declaration as the loop reads it: `loop/declaration.json`, which `tools/archcheck` derives from
 `docs/design/architecture/architecture.toml` (`archcheck --write`) and `scripts/dev check` fails when it is stale, so
 the loop keeps no copy of the declaration and no TOML reader of its own (D-005). It holds the glossary's path, every
-part of the published language with its words (`parts`), and each context's id, name, paths and the parts the context
-owns, each with its paths.
-The brief names the contexts an epic's Files reach, beside its size; and an epic whose Files hit a published part and
-leave out the glossary gets a gap in its brief (AGENTS.md rule 7). Like `config.json`, it is read as the loop that
+part of the published language with its words (`parts`), and each context's id, name, crate, paths, ports (each with
+the context that defines it) and the parts the context owns, each with its paths.
+The story reader holds an epic's Contexts line to its names; the brief names the contexts an epic declares, beside its
+size, and computes from their crates, ports and published files what the builder reads first; and the gate and the
+general reviewer's brief name each file a change touches in a published part while it leaves the glossary unchanged,
+a fact for the reviewer, never a refusal (AGENTS.md rule 7, D-010). Like `config.json`, it is read as the loop that
 runs has it: `origin/main`'s.
 
 ## What the report and the tally measure

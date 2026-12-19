@@ -36,27 +36,6 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
 - **Done when**: `scripts/dev test tests/tests/activity.rs && scripts/dev check`
 - **Contexts**: Activity; git adapter; Command line (composition root)
 - **Commands**: `pinax activity`, `pinax q`
-- **Files**:
-    - `Cargo.lock`
-    - `crates/pinax-activity/Cargo.toml`
-    - `crates/pinax-activity/clippy.toml`
-    - `crates/pinax-activity/src/lib.rs`
-    - `crates/pinax-activity/src/ports.rs`
-    - `crates/pinax-activity/src/fold.rs`
-    - `crates/pinax-activity/src/substance.rs`
-    - `crates/pinax-activity/src/clock.rs`
-    - `crates/pinax-activity/src/effective.rs`
-    - `crates/pinax-git/Cargo.toml` — pinax-activity
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/history.rs`
-    - `crates/pinax-cli/Cargo.toml` — pinax-activity
-    - `crates/pinax-cli/src/args.rs` — `activity [--json]`, `q --stale N`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/mod.rs`
-    - `crates/pinax-cli/src/cmd/activity.rs`
-    - `crates/pinax-cli/src/cmd/q.rs`
-    - `tests/src/git.rs` — a commit at a given date (GIT_AUTHOR_DATE / GIT_COMMITTER_DATE)
-    - `tests/tests/activity.rs`
 
 ### E20: Activity II: renames, cache, budget, activity --warm
 
@@ -76,21 +55,6 @@ Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_act
 - **Done when**: `scripts/dev test tests/tests/activity_renames.rs && scripts/dev test tests/tests/activity_cache.rs && scripts/dev check`
 - **Contexts**: Kernel; Activity; git adapter; clock adapter; Command line (composition root)
 - **Commands**: `pinax activity`
-- **Files**:
-    - `crates/pinax-activity/src/lib.rs`
-    - `crates/pinax-activity/src/renames.rs`
-    - `crates/pinax-activity/src/cache.rs`
-    - `crates/pinax-activity/src/budget.rs`
-    - `crates/pinax-kernel/src/clock.rs` — elapsed time on the Clock port
-    - `crates/pinax-clock/src/system.rs`
-    - `crates/pinax-clock/src/fixed.rs`
-    - `crates/pinax-git/src/lib.rs`
-    - `crates/pinax-git/src/activity_cache.rs`
-    - `crates/pinax-cli/src/args.rs` — `activity --warm`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/activity.rs`
-    - `tests/tests/activity_renames.rs`
-    - `tests/tests/activity_cache.rs`
 
 ### E51: config --page P: a page's settings, their chain, and its activity
 
@@ -110,10 +74,3 @@ Brain tests to cover: config --page cases of test_fast_config.
 - **Done when**: `scripts/dev test tests/tests/config_page.rs && scripts/dev check`
 - **Contexts**: Links; Command line (composition root)
 - **Commands**: `pinax config`
-- **Files**:
-    - `crates/pinax-links/src/lib.rs`
-    - `crates/pinax-links/src/inherit.rs`
-    - `crates/pinax-cli/src/args.rs` — `config --page P`
-    - `crates/pinax-cli/src/root.rs`
-    - `crates/pinax-cli/src/cmd/config.rs`
-    - `tests/tests/config_page.rs`
