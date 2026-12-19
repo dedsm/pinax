@@ -236,13 +236,22 @@ test("the general reviewer is asked whether the change adds CI or check time, gi
   assert.match(said, /tests 68 s, was 40 s in ST00 \(\+28 s\)/, "the gate's phase deltas")
   assert.match(said, /doctests 2 s, new/)
   assert.match(said, /a loop step[^\n]*130 ms[^\n]*Linux/)
-  assert.match(said, /a test world[^\n]*175 ms[^\n]*Linux/)
   assert.match(said, /starts the binary[^\n]*macOS/)
   assert.match(said, /added time is a finding like any other/i)
-  // The unit costs are the config's, a decision taken at a date, each with the platform it was measured on.
+  // The unit costs are the config's, each measured at a date of its own on a platform it names, and the brief gives
+  // each with its date: a unit measured again (a test world, after ST71's templates) says when, the others keep theirs.
   const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
-  assert.match(String(cfg.costs?.at), /^\d{4}-\d{2}-\d{2}$/)
-  assert.ok((cfg.costs?.units || []).length >= 3 && cfg.costs.units.every((u) => u.what && u.cost && u.platform), JSON.stringify(cfg.costs))
+  const units = cfg.costs?.units || []
+  assert.ok(units.length >= 3, JSON.stringify(cfg.costs))
+  for (const u of units) {
+    assert.ok(u.what && u.cost && u.platform, JSON.stringify(u))
+    assert.match(String(u.at), /^\d{4}-\d{2}-\d{2}$/, `${u.what} is dated`)
+    assert.ok(u.from, `${u.what} names what measured it`)
+    const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    assert.match(said, new RegExp(`${esc(u.what)}: ${esc(u.cost)} \\(measured on ${esc(u.platform)}, ${u.at}`))
+  }
+  const worldUnit = units.find((u) => /a test world/.test(u.what))
+  assert.ok(worldUnit && worldUnit.at >= '2026-12-19' && /ST71/.test(worldUnit.from), 'a test world is measured again from the templates on')
 })
 
 test('AGENTS.md and the loop\'s README say CI and check time are measures every change answers to, where they are recorded and what flags a rise', () => {
