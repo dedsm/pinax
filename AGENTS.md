@@ -52,7 +52,8 @@ Never read or write `~/brain` or any real store, and never run brain against one
    `pub(crate)`, a lint or a check to make a change pass: changing the map (all the declaration says: the contexts,
    their paths, `owns`, `reads` and `uses`, their surfaces, kinds and ports, all but which files a published part
    names) is a decision record, in the same change, and a second reviewer. Naming a file in its context's published
-   part is no map change but rule 7's bookkeeping, fixed in the epic whose finding asks for it (D-005).
+   part, in a row for a part the glossary lists, is no map change but rule 7's bookkeeping, fixed in the epic whose
+   finding asks for it (D-005).
 2. **The domain is pure.** Domain code takes values and returns values. The clock, randomness, the file system,
    environment variables, processes (git, git-crypt, gpg, dstask) and the terminal are reached only through ports
    (traits in the domain crate) implemented in adapter crates. Domain tests use in-memory adapters: no temp
