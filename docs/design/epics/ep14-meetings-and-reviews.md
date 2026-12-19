@@ -45,13 +45,13 @@ Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series
 
 Three outcomes, bundled for the series state they all show (who a series is with, its last and next meeting, whether it is overdue); the reviewers judge each, and a revert takes them whole:
 
-- `pinax meet REF [--date --topic --prep --list --series --json]`: topics (carried/struck/ticked; id date#sha1[:6]), series state, meeting bodies. Its reads give text and, with `--json`, pinax.series/1 (`--series`), pinax.prep/1 (`--prep`) and pinax.meetings/1 (`--list`), each pair rendered from one view (AGENTS.md rule 6). Topic ids use the `sha1` crate (D-003).
+- `pinax meet REF [--date --topic --prep --list --series --json]`: topics (carried/struck/ticked; id date#sha1[:6]), series state, meeting bodies. Its reads give text and, with `--json`, pinax.series/1 (`--series`), pinax.prep/1 (`--prep`) and pinax.meetings/1 (`--list`), each pair rendered from one view (AGENTS.md rule 6). Topic ids use `sha1_smol`, the SHA-1 crate the workspace already has (Capture's inbox ids), never a second one (D-003).
 - `pinax reindex` keeps `mocs/meetings.md`: one line per series (its title through an alias, who it is with, the cadence, the last and the next meeting), through the GeneratedFile provider point ST11 opened. It depends on the pages alone, never on the date, and a planned meeting makes it stale.
 - `pinax day` and `pinax health` show the meetings: an active series whose next meeting is overdue or within `meetings.lead_days` is a meeting item, and the `meetings` token counts the overdue ones, contributed through the dated-item and token sources the day (ST45) and health (ST27) read.
 
 It stays whole though a person could use meet and the day's meetings apart: the day's part is a contributor through ports the day already has, about 35 lines of brain (8298–8332) that alone would pay a build's fixed cost for little, and every part shows the one series state.
 
-A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end), on the kernel's date arithmetic (ST43), which gains adding months; the kernel's own tests cover the cadence cases.
+A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end), on the kernel's date arithmetic (ST43). Brain adds months by its own `_add_months` (brain.py 624–632); the kernel's Date is jiff's civil date, whose month arithmetic already clamps the day to the month's end (`Date::checked_add` with a span of months), so the kernel gains adding months as one call to it, never a port of brain's index arithmetic; the kernel's own tests cover the cadence cases.
 
 Ports (brain.py lines): 5332–5814, 3732–3770, 624–645 (cadence arithmetic), 8298–8332 (meeting items), 10690–10733 (a series' entry and the series list; its `actions` are always `[]`, D-001), 10734–10794 (the series, prep and meetings documents).
 
@@ -90,6 +90,8 @@ Also: fixtures: tests/fixtures/golden/evidence
 ### ST34: Meetings IV: perf reviews and cycles
 
 `new resource --perf-review --due D [--subject P]`. `pinax perf [REF] [--write --json --list --new]` (pinax.perf/1, pinax.reviews/1). Review cycles (reviews.cycle/anchor, review_cycle/review_anchor). The review_missing token. The Prepare section in day.
+
+A review cycle's next date is the first of the anchor, the anchor plus one cycle, plus two… that is not before today, each counted from the anchor so a month clamped short does not drag the later ones down (brain.py 6134–6153, `_next_cycle_date`). jiff's `Date::series` over the cycle's span gives exactly that series (it computes the start plus the span times the step, the month clamp included), so the next date is its first not before today, reached through the kernel's Date (ST32 gives it months); no loop of our own. Brain's guard against a cycle that does not advance is the cycle's grammar (N at least 1), which its pattern already holds.
 
 Ports (brain.py lines): 6134–6212, 6307–6552, 8333–8359, 10868–10960.
 

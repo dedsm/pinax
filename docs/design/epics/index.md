@@ -70,6 +70,12 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     to leave one alone, and it never names a file that does not exist yet. The brief prints each with the computed
     list and refuses the story as not ready when a Read path does not exist at `origin/main`; the spec reviewer judges
     that each entry is worth reading, not a prediction of what changes (D-010).
+  - **Refactor** (optional): for a story that changes no behaviour a person or an agent can see through `pinax` (see
+    "Slicing"), what it keeps and what it deletes, in a sentence. Its done check is the black-box tests that already
+    show what it keeps, then `scripts/dev check`. A test it adds pins what must not change and passes on the code as
+    it is, so a refactor whose tests commit holds no failing test has no red; the gate refuses its change when it edits
+    or deletes a black-box test or a golden it did not add, and the general reviewer checks the deletion it names
+    against the diff. The loop reads the field from ST78 on.
 
 Story ids are unique across all epics.
 
@@ -83,6 +89,14 @@ them, its criteria name each, the reviewers judge each, and a revert takes the b
 refactor never share a story, except a refactor the feature needs, which its text declares with what must not change.
 Every split pays a build's fixed cost again (a brief, the tests, the reviews, the full checks, CI): an outcome is
 split only when its size calls for it, into thinner outcomes, never by layer.
+
+A refactor no feature needs, a tool, the standard library or a maintained crate in place of our own code (AGENTS.md
+rule 10), is a story of its own, declared by its Refactor field: its outcome is code gone with every behaviour kept,
+which the black-box tests already there show, so it is the one product story whose done check need add no test.
+Swaps of one risk in the same contexts, cheaper to review together than apart, may share one as a declared bundle, each
+named with what it deletes. The one fix that may ride with a refactor is the one the swap itself makes (the tool's
+answer right where ours was wrong), its test red as any. A change to the published language never rides with one,
+save the glossary's lines on what the swap makes impossible (a refusal that can no longer occur), which go with it.
 
 Every story is a vertical slice: it ends with something a person or an agent can run through `pinax` and see (a
 command, its output, its exit code, a store file, a contract, a hook), and its done check runs the black-box tests
@@ -121,4 +135,5 @@ only by what it risks: a change to the declaration goes apart, with its decision
 | [EP13](ep13-workspaces.md) | Workspaces | ST30 |
 | [EP14](ep14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | ST31, ST32, ST33, ST34 |
 | [EP15](ep15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module | ST35, ST37, ST36 |
-| [EP16](ep16-build-loop.md) | The build loop | ST48, ST49, ST50, ST57, ST54, ST60, ST61, ST58, ST59, ST62, ST63, ST64, ST65, ST66, ST67, ST68, ST69, ST70, ST71, ST72, ST73, ST74, ST76 |
+| [EP16](ep16-build-loop.md) | The build loop | ST48, ST49, ST50, ST57, ST54, ST60, ST61, ST58, ST59, ST62, ST63, ST64, ST65, ST66, ST67, ST68, ST69, ST70, ST71, ST72, ST73, ST74, ST76, ST78, ST79, ST80 |
+| [EP17](ep17-tools-before-our-own-code.md) | Tools before our own code: the landed code's swaps | ST81, ST82, ST83, ST84, ST85 |

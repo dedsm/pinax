@@ -129,6 +129,8 @@ Brain tests to cover: review cases of test_fast_day, test_fast_activity, test_fa
 
 The ledger lock is std `File::lock`/`try_lock`, not a flock crate or libc; token ids use the `sha2` crate (D-003).
 
+The ledger is written whole or not at all, as brain's `_notify_write` behaves (brain.py 9768–9779): by `tempfile::NamedTempFile::new_in` beside it, then `persist` over it (tempfile is already the workspace's, and the activity cache and the disk writer replace their files the same way), never a temporary-file routine of our own. Its shape is serde types, read and written once in the adapter: the ledger's `schema` and its `stores`, a `BTreeMap` from the store's key to an entry whose `claimed_slot` (a string jiff reads as a date-time) and `sent` (a list of strings) are typed and whose every other key (`claimed_at` among them) is kept through `#[serde(flatten)]`, so it round-trips as brain's copy of the dict does, its keys sorted as brain's `sort_keys=True` writes them. What does not deserialize is brain's refusal (brain.py 9737–9765: not valid JSON, or not a pinax notify state file, each "delete it to start over"), never a hand walk of a `serde_json::Value`. The slots stay brain's wall-clock arithmetic, on jiff's civil types (brain.py 9798–9827): a cron crate works in zoned time, where brain compares naive local times so that a skipped 02:30 fires at the first reading after it.
+
 Ports (brain.py lines): 9712–9959.
 
 Brain tests to cover: test_fast_notify.

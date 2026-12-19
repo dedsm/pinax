@@ -26,7 +26,12 @@ environment only `main` may use once David moves it there. The builder is given 
 and an outline of the rest, reads large files by range and known reads together, and is started at the model and
 effort its brief sets; a story whose CI went red lands through its fix, an answer survives a rebase, red never counts
 a test's setup, two lanes never share a decision's number, CI's and the check's time are read per job and like for
-like, and the tests reach their sandboxes through a link, as macOS does.
+like, and the tests reach their sandboxes through a link, as macOS does. Brain maps what Pinax does, never how: a
+story cites brain's lines as the behaviour to match, the builder and the reviewers ask what a tool already does, a
+refactor that swaps our own code for one is built through the loop, and the loop's tests run only when the loop
+changes. The loop reads one shape of its records, the epics through one reader and the tree through the declaration
+alone; every measure names the decision it serves or goes, the check's phases are timed by their own CPU and CI's
+cold caches read from the caches.
 
 ## Acceptance criteria
 
@@ -415,6 +420,80 @@ like, and the tests reach their sandboxes through a link, as macOS does.
   store's, and every black-box test passes under it.
 - **AC102** `person`: (ST76) In the pushed head's CI run, the macOS check runs in two jobs, each a share (AC98), and the
   `ci` step's record lists both with their walls (AC72). David reads it in the run's record.
+- **AC103** `check`: (ST78) Every story's line citing brain is `Brain's behaviour (brain.py lines):`, and no epic, the
+  template or the loop holds `Ports (brain.py lines):`; the facts file finds the line by the config's pattern and
+  prints the cited lines under a heading that calls them brain's behaviour to match at the published language, never
+  code to translate. The loop's tests show it on a planted epic.
+- **AC104** `doc`: (ST78) index.md's format names that line and what it cites, each epic's Reference says its stories
+  cite the brain.py lines whose behaviour they match, and the feat skill and the builder's brief say: before writing a
+  parser, a format, a matcher, a date or path routine, a worker pool or a test helper, use the standard library, a
+  crate the workspace has, a maintained crate or a feature of git, git-crypt, gpg or dstask; our own code only where
+  none does the job, with the reason in a comment where it is written (AGENTS.md rule 10). AGENTS.md and the loop's
+  README say the loop's tests run, in the check and in CI, only when a change touches the loop (AC107).
+- **AC105** `check`: (ST78) The general reviewer's and the spec reviewer's briefs each ask "what here does a tool, the
+  standard library or a maintained crate already do?", and name a port of brain's internals where one does as a
+  finding (the general reviewer in the diff, the spec reviewer in a story that asks for one). The loop's tests show
+  the question in each brief.
+- **AC106** `check`: (ST78) The epic reader gives a story's Refactor field (index.md, Format), and the loop builds such
+  a story: its tests commit, when it has one, holds tests that pass on the code as it is, and red says the story is a
+  refactor with no red rather than failing it; the gate refuses its change when it edits or deletes a black-box test
+  (`tests/tests/*.rs`) or a golden it did not add, naming each; the brief and the general reviewer's brief name it a
+  refactor with the deletion its field names. A refactor whose tests commit holds a failing test (a fix the swap
+  makes) is red as any story. `tests/tests/story.rs` shows the field, the loop's tests each case.
+- **AC107** `check`: (ST78) `scripts/check.d/loop` runs the loop's tests only when the change touches the loop's paths,
+  one list in the loop's config (which the risk table's loop row reads too): against `origin/main` with the working
+  tree's changes in a local check, against the pushed range in CI. Otherwise it prints that it skipped them and why,
+  and writes no `loop.xml`, which the gate takes as no loop change only when no loop path changed; a change that
+  touches the loop runs them all, as before. The loop's tests show both.
+- **AC108** `person`: (ST78) In CI, a push that touches no loop path ends its loop jobs (Linux and both macOS shares)
+  in a step that says so, in seconds; a push that touches the loop runs them in full on Linux and macOS. David reads
+  it in two runs' records.
+- **AC109** `check`: (ST79) No reader of the loop takes a record, an id, a folder, a trailer or a report in a shape
+  from before D-012, P32, P33 or the `kind` field: `loop/mapping.mjs`, `scripts/d012-rename.mjs` and their tests are
+  gone, the tally reads each report as it is written (no recount, no fallback), and a record in an old shape is named
+  and passed over, never mapped. The loop's tests show it.
+- **AC110** `check`: (ST79) No path of Proofhouse's Python project remains in the loop or its config: pytest's node
+  ids and report, the precheck step, ruff's and the advisory reports, Touches, `story_criteria` and estimates; red
+  reads nextest's and node's JUnit reports alone.
+- **AC111** `check`: (ST79) The loop keeps no map of the tree of its own: the config's `domains`, `loop/domains.mjs`,
+  the brief's domain sheet and the check that every file of the checkout is in a domain are gone; the loop's own files
+  are the config's loop paths (AC107), which the tally's loop changes and the retro's facts read.
+- **AC112** `check`: (ST79) The epics have one reader: `scripts/dev epic` gives, for a story, its size and its risk each
+  with its reason, its done check's commands (each code span, split at `&&`), its status and its Refactor field, and
+  with `--at <rev>` reads the epics as that commit holds them; the loop takes them from it alone and parses no epic's
+  Markdown. `tests/tests/story.rs` shows each field and `--at`; the loop's tests a brief and a gate on the reader's
+  planted answers.
+- **AC113** `person`: (ST79) Before the deletion lands, a throwaway script under `tmp/scratch/` rewrites the kept
+  records (the clone's shared reports, each live worktree's reports, and `docs/design/proposals.json`) once into the
+  current shape, and the tally run before and after it lists the same landed builds with the same dollars and minutes;
+  both outputs are kept in the build's records, and David reads them.
+- **AC114** `check`: (ST80) Every measure the report and the tally keep is declared once in the loop's config with the
+  decision David makes with it and, where it has one, the point at which it retires; the tally prints each under its
+  decision and names one past that point as due for deletion, and the loop's tests refuse a measure the tally prints
+  with no entry. The measures ST80's table marks deleted are gone with their tests.
+- **AC115** `check`: (ST80) The check records each phase's own CPU (user and system, from bash's `time` over the
+  phase's processes) beside its wall, and the gate flags a phase whose own CPU grew past `checkTime`'s threshold
+  against the base's same phase measured warm in the same checkout; the machine's CPU and load (`cpu_seconds`, the
+  load column of `phases.tsv`, `load_now`, `checkTime.load`, `suite.loaded`) are gone. The loop's tests show a phase
+  flagged by its own CPU and one left unflagged under a loaded machine.
+- **AC116** `check`: (ST80) A CI check job's compile cache is read, never predicted: warm on an exact hit
+  (rust-cache's `cache-hit`), partial when it restored a previous cache under a new key, cold when it restored
+  nothing, each from a step after the restore that the `ci` step sees in the job's steps; the prediction from the diff
+  (`coldOf`, `pinsChanged`, `lockPackages`, `lockUpdates`) and the config's `ci.cache` are gone, and health leaves out
+  of the baseline a cold job alone. The loop's tests show each on planted job steps.
+- **AC117** `check`: (ST80) `base()` passes over a push record whose run has a report (stopped or landed) or whose red
+  head a later CI run of the base passed, so a stopped run's red push never claims later commits; a review recorded
+  again numbers its new findings from the highest id recorded, so no id repeats and an answer reaches its own finding.
+  The loop's tests show both.
+- **AC118** `check`: (ST80) A risk a story declares above the level its diff's paths trigger is a floor, as those are:
+  the general reviewer's re-rating never calls fewer reviewers than it; index.md's Risk says so. The loop's tests show
+  ST76's case (declared high for the security reviewer, re-rated medium, the security reviewer still due).
+- **AC119** `check`: (ST80) The facts file names, before any file, each published part of a declared context whose
+  files do not exist yet at `origin/main` (a context the story creates), with the glossary that lists it, as it names
+  an existing context's parts.
+- **AC120** `doc`: (ST80) The loop's README lists each measure with the decision it serves and when it retires, and
+  AGENTS.md's paragraph on CI and check time says the gate flags a phase by its own CPU and CI's cold job is read from
+  its cache.
 
 ## Reference
 
@@ -432,7 +511,15 @@ direction of 2026-12-19, "ci performance must be taken into account in the loop 
 loop's tests kept on macOS, where he will build Pinax too: ST68 lands what the experiments on the branch
 `perf/ci-speed` (draft pull request #2, never merged) measured to pay, and ST69 makes CI time a measure of the loop. ST70 and ST71 land the second round, on the branch `perf/nix-cache` (draft pull request
 #3, never merged): a binary cache for CI's Nix jobs, trusted by its pinned key and written only by pushes to `main`, and
-CI's downloads held to sums the repository pins.
+CI's downloads held to sums the repository pins. ST78 to ST80 build David's decisions of 2026-12-19 after the
+reinvention audits of that day (read at 5c56964, the loop's files unchanged since): brain maps what Pinax does, never
+how, and the loop asks for it on every story (ST78, with the loop's tests run only when the loop changes, and the
+Refactor field EP17's swaps need); the loop's compatibility code, Proofhouse's leftovers, its second parser of the
+epics and its second map of the tree go (ST79); every measure names the decision it serves, the gate's CPU figure,
+which was the whole machine's, and CI's cold-cache guess are replaced by what was measured, and four faults found
+since ST74 are closed (ST80). They are three stories, not more, by David's question of 2026-12-19 on why the last
+round had so many: the loop is one capability, split only by what it risks (index.md, "Slicing"), and each holds one
+concern. ST75 and ST77 were merged away; their numbers are not reused.
 
 ## Stories
 
@@ -1389,3 +1476,196 @@ stories keep coming (P47).
   `.claude/skills/pinax/loop/config.json` — the CI thresholds and cache key;
   `tests/src/lib.rs` — the harness's sandbox; `crates/pinax-cli/src/root.rs` — the real-store guard;
   `crates/pinax-fs/src/store.rs` — how a store's path is resolved through its links
+
+### ST78: Loop XXIV: brain maps what, not how; refactors through the loop; the loop's tests when the loop changes
+
+David's principle of 2026-12-19: brain maps what Pinax does, never how. Only the published language (the glossary)
+must match brain; behind it git, git-crypt, gpg, dstask, the standard library or a maintained crate come first, and
+our own code only where none does the job (AGENTS.md rule 10 and "The reference behaviour"). The reinvention audits of
+that day found the loop invites ports: every story cites brain on a line called "Ports", the facts file prints those
+lines whole as the first thing a builder reads, and no reviewer asks what a tool already does. ST29, ST32, ST34 and
+ST35 had their swaps written into their text by hand in the change that wrote this story; this story makes the loop
+ask on every story. Built by name (`/pinax:feat EP16 ST78`).
+
+- The line: `Ports (brain.py lines):` becomes `Brain's behaviour (brain.py lines):` on every story of EP1 to EP15 (45
+  lines), in the template and in index.md's format (which names it and says it cites what brain does, for the
+  builder to match at the published language), in each epic's Reference ("the brain.py lines whose behaviour it
+  matches", in place of "the lines it ports"), in one commit with the config's pattern (`facts.ports`) and the facts
+  file's tests, so no brief reads a line its config no longer names. The epic reader does not read the line (the
+  facts file does, by the config's pattern), so xtask is unchanged by it.
+- The facts file prints brain's cited lines under a heading that says what they are: the behaviour to match where the
+  glossary pins it (what a command prints, refuses, writes and exits with), never code to translate; brain's loops,
+  parsers and Python types carry over only where the published result depends on them.
+- The feat skill and the builder's brief: before writing a parser, a format, a matcher, a date or path routine, a
+  worker pool or a test helper, look for the standard library, a crate the workspace already has, a maintained crate,
+  or a feature of the programs Pinax runs; write our own only where none does the job, with the reason in a comment
+  where it is written (D-003). The general and spec reviewers' lenses (`FOCUS`) each ask it of what they read.
+
+And refactors (index.md: the Refactor field and "Slicing", written with this story's spec). EP17's swaps change no
+behaviour, and the loop has no path for a story with no red: red refuses a tests commit whose tests all pass, and the
+one exception is a story that reshapes the tests alone. Three review findings after ST10 stayed open for want of one.
+A refactor's guard is the black-box tests already there, kept unchanged, which the gate holds it to.
+
+And the loop's tests only when the loop changes (David's decision of 2026-12-19). At 5c56964 they were the check's
+longest phase (68 to 99 s of wall beside Rust phases of 35 to 75 s), 759 test-seconds a check against the product's
+437, and in CI three jobs a push (one Linux, two macOS shares, about 300 s of runner time, 240 of it macOS), whatever
+the change touched. When a change touches the loop they still run in full, on Linux and macOS both, as David keeps
+them for building Pinax on his Mac. The loop's paths become one list in its config, which the risk table's loop row,
+`scripts/check.d/loop` and CI's loop jobs read (through the script), and which ST79's tally and retro facts read in
+place of the domain map. CI's loop jobs keep their names and run their first step on every push, so a run's record
+still lists them; the checkout fetches the range the step compares.
+
+- **Size**: M: four parts of one concern, what the loop asks of a story and runs for it (the line and its framing,
+  the tools-first wording, the refactor path, the loop's tests by path), each a few lines in the same files (the brief,
+  red, the gate, the feat skill, `scripts/check.d/loop`, CI's loop job) and the 45-line rename; one build, as David
+  asked of this round, rather than four paying the same opening.
+- **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers; it changes what red counts and
+  what the gate refuses for a refactor, and when the loop's tests run, so the general reviewer reads that a change
+  touching a loop path never skips them and that a refactor never passes with a black-box test it changed; nothing
+  raises it.
+- **Status**: open
+- **Depends on**: ST76
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/story.rs .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/brief.mjs` — the facts file's reference lines (`portsOf` 369, `referenceUnits`
+  642) and the reviewers' lenses (`FOCUS` 1316–1330); `.claude/skills/pinax/loop/config.json` — `facts.ports` and the
+  risk table's loop row; `.claude/skills/pinax/loop/red.mjs` — what counts as red; `.claude/skills/pinax/loop/lib.mjs`
+  — `testsOnly` (624–640), the one story with no red today; `.claude/skills/pinax/loop/gate.mjs` — the test paths
+  changed since red and the JUnit reports it reads; `scripts/check.d/loop` — the loop's tests in the check;
+  `.github/workflows/ci.yml` — the loop jobs (158–181); `xtask/src/main.rs` — the story fields the reader gives
+  (270–296); `.claude/skills/pinax/skills/feat/SKILL.md` — the builder's steps
+
+### ST79: Loop XXV: one shape, one reader, one map
+
+The tooling audit of 2026-12-19 (at 5c56964): the loop carries about 1,050 lines of scripts and tests that read
+shapes no run writes any more, a second parser of the epics (rule 4: two parsers of one format) and a second map of
+the tree beside the declaration. Pinax is not in use and the loop's records owe nothing beyond what the next retro
+reads, so they go, with one throwaway rewrite of the kept records. Built by name (`/pinax:feat EP16 ST79`).
+
+- The D-012 rename layer: `loop/mapping.mjs` (102 lines), `scripts/d012-rename.mjs` (132), `test/rename.test.mjs`
+  (301 lines, 28 s of test time) and about 63 call sites (`storyIds`, `SPECS.before`, the `Epic:` and `Fixes-epic:`
+  trailers, the brief's saved records, the report's earlier copies); the nested re-rating (`review.mjs` 35–47); the
+  span read from a report before spans (`span.mjs` 135–143); stamps before milliseconds (`lib.mjs` 146–155); the
+  README's mapping.mjs section. Defects named only by old `Fixes-epic:` trailers are no longer counted: the judge's
+  windows from before D-012 lose them, which the rewrite's before-and-after tally shows.
+- The tally's recounts of old reports: `tally.mjs` 81–253 (reports read from `result.json`, `recount`, `specOf`,
+  `ranOn`, `riskOf`'s fallbacks), 346–366 (`ranOf`'s transcript fallback), 494–507 (`remeasure`, which ST80's
+  table also deletes).
+- Proofhouse's leftovers: `red.mjs` 43–110 (pytest's node ids, `.py`, its `--junitxml` default, `.run/red`);
+  `lib.mjs` 510–521 (`precheck`, with its calls in red and the gate and the config's `precheck: {}`) and
+  `junitFailures`' advisory property and ruff's naming (453–509); `brief.mjs` 60–72 (`story_criteria`), the Touches
+  and estimate gaps (880–903, 945) and the Touches lines (1533); `lib.mjs` 157–162 (`estimateOf`, the config's
+  `epic.estimates`).
+- The domain map: the config's `domains`, `lib.mjs` 657–757 (`files`, `domains`, `touchedAll`, `headOf`, `byName`,
+  `byPath`, `inNoDomain`, `loopGlobs`), `loop/domains.mjs`, the brief's domain sheet (`facts`, 189–237, and its
+  lines, 880–903), and the check that every file of the checkout is in a domain (`scripts/check.d/loop`, the brief's
+  test). The builder's files come from the declaration through the computed Read list (D-010); where the loop needs
+  its own files (the tally's loop changes, the retro's facts, `factsOf` in `tally.mjs` 666–675) it reads the config's
+  loop paths (ST78). If a reviewer's brief reads the domain sheet's past stories, that line is computed from the
+  declared contexts instead.
+- One epic reader, xtask, by the audit's first option: xtask gains `--at <rev>` (the epics as that commit holds them,
+  through git) and gives each story's size and risk with their reasons, its done check's commands, its status and its
+  Refactor field; the loop's parser goes (`brief.mjs` 86–185: `sectionIn`, `fieldIn`, `fieldsAtBase`,
+  `sectionAtBase`, the reading in `declaredOf`, `doneCommands`, `specRisk`; `gate.mjs` 354–377, `epicStatus`).
+  Chosen over moving the reader into the loop, which would save more (xtask and `tests/tests/story.rs`'s 24
+  test-seconds) but drops a path of the declaration's Build and verification context (`xtask/**`), a map change that
+  goes apart with its decision record (index.md, "Slicing"); and it keeps the loop's tests free of Markdown, since they
+  plant the reader's answers already.
+- The rewrite: a script under `tmp/scratch/`, run once by the builder before the deletion lands and never committed,
+  rewrites the clone's shared reports (`<git-common-dir>/pinax-loop/reports/`), each live worktree's
+  `tmp/loop/*/report.json` and `docs/design/proposals.json` into the current shape (ids and fields in D-012's words,
+  the span and the re-rating flat, a run recounted by today's rules while its transcripts remain), so the next
+  retro's tally reads only that shape.
+
+- **Size**: M: deletion across the loop's scripts, tests and config, the epic reader's fields moved into xtask, and
+  one rewrite of the records; one concern, one shape of every record, one reader of the epics and one map of the tree.
+- **Risk**: medium: `.claude/**` and `scripts/**` are medium triggers and the deletions one too; it changes where the
+  brief reads the size, the risk and the done check (which set the builder's effort and the gate's commands) and what
+  the tally counts, so the general reviewer reads that a brief and a gate on a planted epic take the same calls as
+  before, and the before-and-after tallies (AC113); nothing raises it.
+- **Status**: open
+- **Depends on**: ST78
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/story.rs .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/mapping.mjs` — the rename layer and what reads through it;
+  `.claude/skills/pinax/loop/tally.mjs` — the reports, the recounts and the loop changes (81–253, 346–366, 494–507,
+  666–675); `.claude/skills/pinax/loop/brief.mjs` — the epic parser (86–185), story_criteria (60–72), the domain sheet
+  (189–237, 880–903); `.claude/skills/pinax/loop/lib.mjs` — precheck (453–521), the domain map (657–757);
+  `.claude/skills/pinax/loop/red.mjs` — pytest's paths (43–110); `.claude/skills/pinax/loop/gate.mjs` — `epicStatus`
+  (354–377); `xtask/src/main.rs` — the reader and its fields; `tests/tests/story.rs` — the reader's black-box tests;
+  `.claude/skills/pinax/README.md` — the mapping.mjs section
+
+### ST80: Loop XXVI: every measure names its decision; phases by their own CPU, CI's caches read; four faults
+
+David's decision of 2026-12-19: every measure the loop keeps of itself names the decision he makes with it, and one
+that informs no decision is deleted. At 5c56964 the self-measurement (the report, its span, the tally and its judge,
+the trial, the baselines, the cache lifetime, the misses, the phase timing, CI's cold-cache inference) was about
+2,400 lines of scripts and 1,800 of tests, twice the part that guards a build, and each measure came in by a proposal
+of its own with nothing to retire it. Two measure the wrong thing: the gate's `cpu_seconds` is the whole machine's
+busy time (`lib.mjs` 164–181: 4,595 s for a 200 s check, every lane's work counted), and its phase flag fired on 26
+of 64 gates, mostly other lanes' load; CI's cold cache is predicted from the diff, a hand reader of `Cargo.lock`
+among it (`gate.mjs` 639–713), where the cache itself says what it restored. And four faults found since ST74
+(below). Built by name (`/pinax:feat EP16 ST80`).
+
+The measures and the decision each serves, as this story's spec found them (David confirms the table with the spec):
+
+| Measure | The decision it serves | Here |
+|---|---|---|
+| A build's dollars, minutes and agents (the report, its span) | when a retro is due, and every verdict below | keep |
+| Health's baselines by size, and its flags | when a retro is due | keep |
+| The judge (each loop change on cost, time and quality, defects and red CI among it) | keeping or reverting a landed loop change | keep |
+| The effort trial | the effort XS and S builders run at | keep until it has counted its builds |
+| The cache measure (the builder's longest wait, its writes at the 5-minute rate, P4) | the builder's cache lifetime | keep until David sets it (the config's `cache` rule) |
+| The reading before the first write (P38) and the reads together (P43) | the verdicts on P37 and P43 | keep until the retro after this story judges them |
+| The forecast: declared size and risk beside their re-ratings, a miss named twice | how stories declare size and risk | keep |
+| A build run off its model or effort (`apart`, `off_brief`) | which builds the baselines and the trial count | keep |
+| The check's phases | the general reviewer's added-time finding | keep, by each phase's own CPU |
+| CI's run and job walls, health's CI flags | a change to CI (a share, a cache) | keep, its cold jobs read from the caches |
+| The unit costs (`costs.units`) | the general reviewer's added-time finding | keep |
+| The price of a move that gives a role facts from a script (P2) | the fact sheet: decided (P16 landed in ST62, P1 dropped) | delete |
+| A story's size measured again by lines (`remeasure`) | none: a size is judged, never counted (AC9) | delete (ST79 removes it) |
+| A risk trigger predicted over or under its diff, in reports from before stories declared their calls | none: those reports' shape goes (ST79) | delete |
+| The machine's CPU and load (`cpu_seconds`, `load_now`, `checkTime.load`, `suite.loaded`) | none: the machine's, not the change's | delete |
+
+- A phase's own CPU: `scripts/dev`'s `timed` (194–208) and `scripts/conformance`'s (53–67) run each phase under bash's
+  `time` keyword (`TIMEFORMAT`, which reports the waited-for children's user and system time, so another lane's work
+  never counts), and `phases.tsv` carries it beside the wall in place of the load; the gate's comparison
+  (`gate.mjs` 214–317) sets CPU against CPU, as AC100 set wall against wall, in the same checkout and warm.
+- CI's caches: a step after each check job's `Swatinem/rust-cache` restore (ci.yml 67, 152) records what came back:
+  an exact hit by its `cache-hit` output, a partial one when the target directory came back without it, nothing
+  otherwise; the `ci` step reads which of the job's steps ran. The package jobs read their dependencies from Cachix,
+  which says nothing of the kind, and are never named cold: a nixpkgs bump, their one cold case, shows once in health.
+
+The four faults (loop-problems, ST74 to ST25):
+
+- `base()` (`lib.mjs` 192): a push record whose head CI recorded red, and which is an ancestor of HEAD, gives its old
+  base even when its run has a report or a later base passed CI past it; in the specs worktree a stopped spec run's red
+  push made the next proposals commit read as ST74's. Its fix carries `Fixes-story: ST74`.
+- `review.mjs` 132 numbers new findings from the count of those recorded, so a review recorded again repeats ids and
+  answers reach the oldest copy (ST22's builder recorded three times to get past it).
+- A judged raise loses its reviewers: ST76 declared high so the security reviewer would read the harness's link, the
+  general reviewer re-rated medium, and `riskNow` (`lib.mjs` 643–652) took the re-rating, below the declared level, so
+  `next` never asked for the security review (run by hand after landing).
+- The brief names the published parts of a declared context that exists, but not of one the story creates (ST25):
+  their files do not exist at `origin/main`, so the facts file passes over them, and the builder learns of them at
+  review.
+
+- **Size**: M: one concern, what the loop measures of itself and whether it is true (the measures' table and its
+  deletions, the phases' CPU, CI's caches), with four faults of a few lines each in the same scripts, carried here by
+  David's choice of fewer builds for this round.
+- **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers and the deletions one too; it
+  changes the reviewers a story gets (a declared raise held) and what health and the gate flag, so the general reviewer
+  reads that no deleted measure feeds a kept one and that a declared raise holds; nothing raises it.
+- **Status**: open
+- **Depends on**: ST79
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/config.json` — `health`, `retro`, `cache`, `checkTime`, `ci`, `costs`;
+  `.claude/skills/pinax/loop/tally.mjs` — the measures it prints; `.claude/skills/pinax/loop/gate.mjs` — the phases
+  (214–317) and CI's cold rule (639–713); `.claude/skills/pinax/loop/lib.mjs` — `machine` (164–181), `base` (192),
+  `riskNow` (643–652); `.claude/skills/pinax/loop/review.mjs` — how findings are numbered (132); `scripts/dev` —
+  `timed` (194–208); `scripts/conformance` — `load_now` and its `timed` (53–67); `.github/workflows/ci.yml` — the
+  rust-cache steps (67, 152); `.claude/skills/pinax/README.md` — "What the report and the tally measure"
