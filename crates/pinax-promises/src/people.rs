@@ -98,8 +98,14 @@ impl<'a> People<'a> {
         found.into_iter().cloned().collect()
     }
 
+    /// Whether an owed task with `people`, `age` days old, alerts: the threshold it is past, when it is.
+    pub fn owed_alert(&self, people: &[String], age: Option<i64>) -> Option<i64> {
+        let threshold = self.owed_threshold(people);
+        age.filter(|&age| threshold > 0 && age > threshold).map(|_| threshold)
+    }
+
     /// The days an owed task with `people` may age before it alerts; 0 is never.
-    pub fn owed_threshold(&self, people: &[String]) -> i64 {
+    fn owed_threshold(&self, people: &[String]) -> i64 {
         let store = self.config.value(OWED_ALERT).as_int().unwrap_or(0);
         let values: Vec<i64> = people
             .iter()

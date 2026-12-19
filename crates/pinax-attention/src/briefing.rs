@@ -455,13 +455,11 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             continue;
         }
         let mut item = task_item(t);
-        if is_owed {
-            let threshold = people.owed_threshold(&item.people);
-            if let Some(age) = item.age_days.filter(|&age| threshold > 0 && age > threshold) {
-                // one item in both sections, as brain's: a waiting task I also owe shows the alert there too
-                item.flag(Flag::OwedAlert);
-                alerts.push((threshold, age));
-            }
+        if is_owed && let (Some(threshold), Some(age)) = (people.owed_alert(&item.people, item.age_days), item.age_days)
+        {
+            // one item in both sections, as brain's: a waiting task I also owe shows the alert there too
+            item.flag(Flag::OwedAlert);
+            alerts.push((threshold, age));
         }
         if is_waiting {
             waiting.push(item.clone());

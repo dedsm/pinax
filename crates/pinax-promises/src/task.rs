@@ -69,6 +69,11 @@ pub struct Task {
 pub const OPEN: [&str; 3] = ["pending", "active", "paused"];
 
 impl Task {
+    /// Its age on `today` (brain's `_task_age`): the days since the date it was created; none when it has none.
+    pub fn age(&self, today: Date) -> Option<i64> {
+        self.created.map(|c| today.days_since(c))
+    }
+
     /// Whether it is open: pending, active or paused.
     pub fn is_open(&self) -> bool {
         OPEN.contains(&self.status.as_str())

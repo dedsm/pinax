@@ -190,7 +190,7 @@ impl Item {
             people,
             date: None,
             days_until: None,
-            age_days: task.created.map(|c| today.days_since(c)),
+            age_days: task.age(today),
             quiet_days: None,
             quiet_threshold: None,
             threshold_source: None,
