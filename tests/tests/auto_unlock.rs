@@ -56,6 +56,15 @@ fn a_page_reader_unlocks_the_store_first_and_carries_on() {
 }
 
 #[test]
+fn a_wayland_display_can_ask_too() {
+    let s = Sandbox::new().without("SSH_CONNECTION").with_env("WAYLAND_DISPLAY", "wayland-1");
+    let wt = worktree(&s);
+    let run = on(&s, &wt, &[], &["q"]).ok();
+    assert_eq!(run.said().first(), Some(&UNLOCKING));
+    assert_eq!(state(&s, &wt), "unlocked");
+}
+
+#[test]
 fn a_writer_unlocks_it_too_and_a_terminal_can_ask_over_ssh() {
     let s = Sandbox::new().with_env("GPG_TTY", "/dev/pts/9");
     let wt = worktree(&s);
@@ -64,13 +73,22 @@ fn a_writer_unlocks_it_too_and_a_terminal_can_ask_over_ssh() {
     assert!(std::fs::read_to_string(wt.join("log.md")).expect("the log").contains("an entry"));
 }
 
+/// A run that must not ask: why, the variables it runs with, and its arguments.
+type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
+
 #[test]
 fn it_refuses_as_before_where_it_must_not_ask() {
     let s = Sandbox::new();
     let wt = worktree(&s);
-    let cases: [(&str, &[(&str, &str)], &[&str]); 6] = [
+    let cases: [Case; 8] = [
         ("no terminal or display, over SSH", &[], &["q"]),
         ("a display over SSH", &[("DISPLAY", ":0")], &["q"]),
+        ("a display over SSH_TTY", &[("DISPLAY", ":0"), ("SSH_CONNECTION", ""), ("SSH_TTY", "/dev/pts/1")], &["q"]),
+        (
+            "a display over SSH_CLIENT",
+            &[("WAYLAND_DISPLAY", "w"), ("SSH_CONNECTION", ""), ("SSH_CLIENT", "a b c")],
+            &["q"],
+        ),
         ("a --json read", &[("DISPLAY", ":0"), ("SSH_CONNECTION", "")], &["q", "--json"]),
         ("the activity warm", &[("DISPLAY", ":0"), ("SSH_CONNECTION", "")], &["activity", "--warm"]),
         ("run by git", &[("DISPLAY", ":0"), ("SSH_CONNECTION", ""), ("GIT_EXEC_PATH", "/x")], &["q"]),

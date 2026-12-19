@@ -69,7 +69,13 @@ fn a_locked_clone_unlocks_with_a_key_file() {
     let key = locked(&s);
     let want = on(&s, &origin(&s), &["q"]).ok().stdout;
     assert!(is_ciphertext(&s.store().join(Q)));
+    let mode = |rel: &str| {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(s.store().join(rel)).expect("a file").permissions().mode() & 0o7777
+    };
+    let before = mode(Q);
     let run = s.pinax(&["encrypt", "--unlock", "--key-file", &key_flag(&key)]).ok();
+    assert_eq!(mode(Q), before, "a decrypted file keeps its mode");
     assert_eq!(run.stdout, UNLOCKED);
     assert_eq!((s.read(PAGE), s.read(Q)), ("# p\n".to_owned(), q_page()));
     assert_eq!(state(&s, &s.store()), "unlocked");
@@ -144,6 +150,22 @@ fn an_unlock_stopped_by_a_file_that_will_not_decrypt_heals_on_the_next_one() {
     s.pinax(&["encrypt", "--unlock"]).ok();
     assert_eq!(porcelain(&s, &s.store()), "");
     assert_eq!((s.read(PAGE), s.read(Q)), ("# p\n".to_owned(), q_page()));
+}
+
+#[test]
+fn files_an_interrupted_unlock_decrypted_without_the_index_heal_on_the_next_one() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    // An unlock stopped after the key, the filter and one file, before the index learnt of it.
+    let installed = s.installed_key(&s.store());
+    std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
+    std::fs::copy(&key, &installed).expect("setting up the test: the key installed");
+    s.filter_at(&s.store());
+    s.write(PAGE, "# p\n");
+    assert!(porcelain(&s, &s.store()).contains(&format!(" M {PAGE}\n")), "setting up the test: git sees a change");
+    let run = s.pinax(&["encrypt", "--unlock"]).ok();
+    assert_eq!(run.stdout, "decrypted .pinax-version\ndecrypted projects/q.md\nunlocked\n");
+    assert_eq!(porcelain(&s, &s.store()), "", "the page decrypted before is unchanged to git again");
 }
 
 #[test]
@@ -262,6 +284,23 @@ fn a_git_crypt_that_is_not_there_is_named() {
 }
 
 #[test]
+fn the_git_crypt_pinax_gitcrypt_names_is_the_one_the_filter_names() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    let elsewhere = s.root().join("bin").join("git-crypt");
+    std::fs::create_dir_all(elsewhere.parent().expect("a parent")).expect("setting up the test: a directory");
+    std::fs::copy(pinax_spec::git_crypt(), &elsewhere).expect("setting up the test: git-crypt copied");
+    let named = elsewhere.to_str().expect("UTF-8");
+    s.pinax_env(&[("PINAX_GITCRYPT", named)], &["encrypt", "--unlock", "--key-file", &key_flag(&key)]).ok();
+    let smudge = || s.git(&["config", "--local", "filter.git-crypt.smudge"]).ok().stdout;
+    assert_eq!(smudge(), format!("{named} smudge\n"));
+    assert_eq!(s.git(&["config", "--local", "filter.git-crypt.required"]).ok().stdout, "true\n");
+    s.pinax_env(&[("PINAX_GITCRYPT", "")], &["encrypt", "--unlock"]).ok();
+    let on_path = pinax_spec::git_crypt();
+    assert_eq!(smudge(), format!("{} smudge\n", on_path.display()), "an empty PINAX_GITCRYPT is unset: PATH's");
+}
+
+#[test]
 fn an_unlock_waits_for_another_commands_unlock() {
     let s = Sandbox::new();
     let key = locked(&s);
@@ -287,8 +326,9 @@ fn a_command_waits_while_an_unlock_is_still_decrypting() {
     assert_eq!(state(&s, &s.store()), "unlocked");
     let lock = s.hold_unlock_lock(&s.store());
 
-    let run = s.pinax_env(&[("GIT_EXEC_PATH", "/x")], &["q"]);
+    let run = s.pinax_env(&[("GIT_EXEC_PATH", "/x")], &["q"]).code(1);
     assert!(!run.stderr.contains("waiting"), "nothing git runs waits on the unlock: {}", run.stderr);
+    assert!(run.stderr.contains("is still ciphertext"), "it read the store at once: {}", run.stderr);
 
     let mut run = s.start(&[], &["q"]);
     run.until("pinax: another command is unlocking the store: waiting for it to finish");
