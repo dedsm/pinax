@@ -124,11 +124,11 @@ the architecture reviewer again, while naming a published file is bookkeeping, n
   many requests ran at each model and effort, beside the model and effort the brief set the builder. A build any of
   whose builder requests ran a model other than the configured one is kept out of health, the size baselines, the
   effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart
-  with its split. A report written before is read from its transcripts while they remain, so E53 (all on Sonnet) and
-  E11 (begun on Sonnet), whose reports say Opus, are kept out (proposal P28).
+  with its split. A report written before is read from its transcripts while they remain (proposal P28).
 - **AC33** `check`: (E63) The effort trial counts a build only when every builder request of its transcript ran at the
-  trial's effort, and the brief keeps putting XS and S epics in the trial until that many builds have; E60, E61 and
-  E43, briefed in the trial and run at high, are not trial builds (proposal P20).
+  trial's effort, and the brief keeps putting XS and S epics in the trial until that many builds have. Nothing in the
+  loop sets a session's effort, so the report and `next` name a build whose builder ran at an effort other than the
+  one briefed, with its split, and health says how many of the trial's briefed builds ran off its effort (proposal P20).
 - **AC34** `check`: (E63) The judge names a regression at the first critical or high finding, red CI run on the pushed
   head or defect later found in a window of builds: those three signals' thresholds go from 0.2 to 0, still crossed
   only by a rise past them; findings keep their threshold of 1 (proposal P23).
@@ -150,6 +150,8 @@ the architecture reviewer again, while naming a published file is bookkeeping, n
   and a second reviewer (proposal P31).
 - **AC39** `check`: (E64) The general reviewer's brief lists each file the change touches in a context that owns
   published parts which none of that context's parts names (proposal P31).
+- **AC40** `check`: (E64) The loop's risk table counts a decision record (`docs/design/decisions/**`) in its
+  architecture row, so a change that writes or amends one calls the architecture reviewer at its first review.
 
 ## Reference
 
@@ -452,7 +454,7 @@ printed by the same script under the same bound, and a revert takes both.
   epic's own section of its story, the current text of each file its Files list, and the lines of brain.py its
   `Ports (brain.py lines):` cite, each with its line numbers, brain.py found where the loop's config says.
 - A file or a cited range up to 32 KB is given whole, a larger one to its first 32 KB cut at a line's end with its line
-  count and where it stopped, and past 96 KB in all the rest are named with their size alone, so the file stays one
+  count and where it stopped, and past 96 KB in all the rest are named with their size and line count alone, so the file stays one
   read. A path not there yet, a directory and a binary file are named, never printed.
 - Each reviewer's brief inlines the diff of the range it reviews, bounded the same way, each file cut or left out named
   with the `git diff` that shows the rest.
@@ -494,15 +496,18 @@ and a revert of one part would leave the others counting builds the first one ke
   effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and listed apart with its
   split; an earlier report is read from its transcripts while they remain.
 - The effort trial counts a build only when every builder request ran at the trial's effort, and the brief keeps
-  briefing XS and S epics into it until that many have.
+  briefing XS and S epics into it until that many have; the report, `next` and health name a build that ran off the
+  effort it was briefed at.
+- By these, E53 (all on Sonnet) and E11 (begun on Sonnet) leave health and the baselines while their transcripts
+  remain, and E60, E61 and E43, briefed into the trial and run at high, are not trial builds.
 - The judge's thresholds for critical and high findings, red CI runs and later defects go from 0.2 to 0; findings keep
   theirs of 1.
 - `report --status landed` refuses a run whose CI on its pushed head has not passed, naming the step it is at.
 
 - **Size**: M: it changes what health, the baselines, the trial and the judge count, and when a run may be called landed; four behaviours of the loop's numbers, bundled since each corrects what the tally reads from the same reports.
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger), the judge's guarantee and the
-  report's landed status among them, and no product code; nothing raises it, since it changes what is counted and
-  refuses one more report, never what a build runs.
+  report's landed status among them, and no product code; nothing raises it: it changes what is counted, refuses one
+  more report, and keeps XS and S builds briefed at the trial's effort longer, which changes no rule a build is held to.
 - **Status**: open
 - **Depends on**: E58
 - **Open decisions**: none
@@ -545,11 +550,15 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
   epic whose finding asks for it: contexts, their paths, `owns`, `reads` and `uses` stay the map, and changing them
   still takes a decision record and a second reviewer.
 - The general reviewer's brief lists each changed file of a context with published parts that no part of it names.
+- The risk table's architecture row takes decision records (`docs/design/decisions/**`), so a change that writes or
+  amends one is read by the architecture reviewer at its first review too, not only after a fix.
 
-- **Size**: M: three holes in the review guarantee (when a review is due, what records, what the reviewer is shown) and one line of AGENTS.md rule 1; bundled because they share the review's state and the general reviewer's brief.
+- **Size**: M: three holes in the review guarantee (when a review is due, what records, what the reviewer is shown) and the line between the map and the published language in AGENTS.md rule 1 and D-005; bundled because they share the review's state and the general reviewer's brief.
 - **Risk**: medium: it changes the loop's own scripts (`.claude/**`, a medium trigger) where the review guarantee is
   met, asking for more reviews and never fewer, and rule 1's line between the map and the published language, which
-  David drew in accepting P31; no product code and no declaration, so nothing raises it.
+  David drew in accepting P31, amending D-005; no product code and no declaration, so nothing raises it. A change never
+  grades itself, so the architecture row this epic adds cannot read its own D-005 amendment: the parent session gives
+  it an architecture-lens review by hand after it lands, as it gave D-008's.
 - **Status**: open
 - **Depends on**: E57, E59
 - **Open decisions**: none
