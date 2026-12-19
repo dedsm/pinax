@@ -25,7 +25,7 @@ its build starts.
 - **AC2** `check`: (E48) The brief reports a spec gap when an epic's Files change the published language (a command,
   flag, exit or refusal code, store file, contract or hook protocol: by a path table in the loop's config, which E50
   replaces with the published parts each context of the declaration owns, AC12) and do not list
-  `docs/design/architecture/glossary.md` (proposal P3).
+  `docs/design/architecture/glossary.md` (proposal P3). E65 replaces the Files here with the diff, AC45.
 - **AC3** `check`: (E48) The tally records, for each build, the builder's longest wait between two requests and what
   its cache writes would have cost at the 5-minute rate against what they cost, so a later retro can choose the cache
   lifetime from five runs (proposal P4).
@@ -33,9 +33,11 @@ its build starts.
   what it is, not as a feat build, and its report counts only its own session's work since it began; `health`, the
   tally's builds and the retro rhythm count landed epics only, never a stopped run or a specs-only one.
 - **AC5** `doc`: (E48) The stories index says that an epic whose Files change the published language lists the
-  glossary too (proposal P3).
+  glossary too (proposal P3). E65 replaces it with AC46: no epic lists files, and the gate names a published file the
+  change touches without the glossary.
 - **AC6** `check`: (E48) A brief written right after another epic landed (HEAD equal to `origin/main`, no brief of
-  its own yet) takes its risk from its own Files, never from the previous epic's diff.
+  its own yet) takes its risk from its own Files, never from the previous epic's diff. E65 replaces the risk from the
+  Files with the declared call alone, AC44.
 - **AC7** `check`: (E49) The ci step returns within 240 s: a run still going is reported as still running, and
   `next` names ci again (proposal P5).
 - **AC8** `check`: (E49) Once an epic's pushed head is in the base, `next` says the epic landed and points at the
@@ -43,7 +45,8 @@ its build starts.
 - **AC9** `check`: (E49) The gate reports one size number, the lines of code and of tests together, for the
   builder and the review brief; it measures the loop's own scripts and tests too; and no line count refuses or flags
   an epic. The brief reports the contexts an epic's Files reach, from the declaration, beside its size (proposal P7,
-  as David decided: size is what an epic risks and holds, not lines).
+  as David decided: size is what an epic risks and holds, not lines). E65 replaces the contexts the Files reach with
+  those the epic declares, AC44.
 - **AC10** `check`: (E49) The tally counts a file read through `rtk read` as a read (proposal P9).
 - **AC11** `check`: (E49) The brief flags an epic of Pinax whose done check runs anything but black-box tests and
   `scripts/dev check` (a crate's own tests, under `crates/*/`), and the spec reviewer judges slicing by the story
@@ -86,7 +89,9 @@ its build starts.
   are set against what was measured. Changes that share a window of builds are named as a set. Nothing reverts itself.
 - **AC22** `check`: (E58) Each build's report sets what was predicted beside what happened: the brief's risk and
   triggers against the diff's, the declared size beside the measured lines, and the declared size's baseline against
-  the build's cost. The tally names a risk trigger predicted over or under its diff in two builds or more.
+  the build's cost. The tally names a risk trigger predicted over or under its diff in two builds or more. E65
+  replaces the triggers predicted from the Files with none, AC44: the misses count only the reports that predicted
+  some.
 - **AC23** `check`: (E60) The brief reads a spec's `Risk: high.` only as a sentence outside a code span.
   `review record` refuses a finding with no title or with a severity outside critical, high, medium and low, and asks
   for the review again. Red counts only a failed assertion as red: a failure raised while a test was being set up (its
@@ -110,14 +115,16 @@ its build starts.
 - **AC28** `doc`: (E59) The stories index says how an epic declares its risk and its size's reason, and D-007 says why.
 - **AC29** `check`: (E61) The story reader reads a criterion, a field and a Files entry whole when they wrap onto
   lines indented under them, as the stories wrap them (a criterion by two spaces, a Files entry by more than its own
-  dash), so every brief carries each criterion as written; a list item is never taken for a continuation.
+  dash), so every brief carries each criterion as written; a list item is never taken for a continuation. E65
+  replaces the Files entry with the Contexts and Read lines, AC41.
 - **AC30** `check`: (E62) The brief gives the builder, in one file its output names and the feat skill has it read
   before any other, the epic's own section of its story, the current text of each file its Files list, and the lines
   of brain.py its `Ports (brain.py lines):` cite, each with its line numbers. A file or a cited range up to 32 KB is
   given whole; a larger one to its first 32 KB, cut at a line's end, with its line count and the line it stopped at;
   once the whole reaches 96 KB, the files left are named with their size and line count alone. A path the Files list
   that does not exist yet, a directory and a binary file are named as such, never printed; brain.py not where the
-  loop's config says is named, and the brief goes on (proposal P16).
+  loop's config says is named, and the brief goes on (proposal P16). E65 replaces the text of the files the Files list
+  with the Read list it computes, AC42.
 - **AC31** `check`: (E62) Each reviewer's brief, an epic's and a change to the specs' alike, inlines the diff of the
   range it reviews (the whole change, the tests commit, or the fixes since the last review), bounded per file and in
   all as AC30 bounds the brief's files, each file cut or left out named with the `git diff` that shows the rest
@@ -159,15 +166,15 @@ its build starts.
   Contexts, with a name the declaration does not hold (named, beside the names it holds), or with a Files list is a
   problem of its story; a done epic's Files are history, neither read nor required.
 - **AC42** `check`: (E65) The brief computes the builder's Read list from `origin/main` when it runs: for each command
-  the epic's section names in a code span (its first word, after an optional `pinax`, a verb with a module under
-  `crates/pinax-cli/src/cmd/`), that module and the glossary's paragraphs naming `pinax <verb>`; the brain.py lines its
+  the epic's section names (a code span whose first word is `pinax` followed by a verb the glossary's Command-line
+  surface lists, its `· verb` entries included), the verb's module under `crates/pinax-cli/src/cmd/` when it has one,
+  the verb's entry in the Command-line surface and the glossary's paragraphs naming it; the brain.py lines its
   `Ports (brain.py lines):` cite; the files its Read line names; then, for each declared context in the declaration's
-  order, its crate root, the file declaring each of its ports and the files its published parts name. A context's
-  ports are the names archcheck's table gives it, from the context's `ports` key and the `[[port]]` entries whose
-  `defined_in` names it (so the Kernel's ports count); each port's file is found by a search of `origin/main`'s tree for
-  the trait's declaration in the context's crate, the one reader the brief adds. Each file is given once, only if it
-  exists at `origin/main`, bounded as AC30 bounds the brief's files, and the facts file prints the list where it
-  printed the Files' text; the same epic on the same `origin/main` gives the same list.
+  order, its crate root, the file declaring each port the declaration gives the context, wherever the port's
+  `defined_in` places it, and the files its published parts name. A helper module under `cmd/` (`json.rs` and the like)
+  is never a command. Each file is given once, only if it exists at `origin/main`, bounded as AC30 bounds the brief's
+  files, and the facts file prints the list where it printed the Files' text; the same epic on the same `origin/main`
+  gives the same list.
 - **AC43** `check`: (E65) archcheck's derived table gives each context's crate and the names of its ports, and
   `scripts/dev check` fails when the table is stale against the declaration.
 - **AC44** `check`: (E65) The brief reports the declared contexts beside the size and predicts no risk from paths: it
@@ -177,9 +184,9 @@ its build starts.
   part when the change leaves the glossary unchanged (AGENTS.md rule 7), as a fact, never a refusal; the brief no
   longer looks for the gap in a list of paths.
 - **AC46** `doc`: (E65) The stories index's Format has the Contexts field and the optional Read field in place of
-  Files, and its size guidance reads the Contexts line; every open epic carries a Contexts line, and a Read line where
-  its contexts give nothing to read, with what its Files said beyond their paths moved into its prose; D-010 says why,
-  and D-005 and D-007 point at it where they relied on Files.
+  Files, and its size guidance reads the Contexts line; every open epic carries a Contexts line and may carry a Read
+  line, with what its Files said beyond their paths in its prose, and none carries a Files list; D-010 says why, and
+  D-005 and D-007 point at it where they relied on Files.
 - **AC47** `check`: (E65) The brief refuses an epic, as not ready and naming the path, whose Read line names a file
   that does not exist at `origin/main`, so a stale entry is caught when the build starts.
 
@@ -612,22 +619,33 @@ script and the general reviewer's brief, and P31's fact for the reviewer rests o
 ### E65: Loop XIII: an epic declares its contexts, and the brief computes what the builder reads
 
 David's decision of 2026-12-19, recorded in D-010. An epic's Files are a prediction written weeks before its build:
-thirteen of the fourteen product builds changed files their lists left out (E41 13, E08 12, every S5 build), a path
+thirteen of the fourteen product builds changed files their lists left out (E09 20, E10 16, E41 14, E08 12), a path
 the lists named was never changed in any S5 build, and files move between drafting and building (E10 created a file
 E11's list gave to E11; E43 moved page resolution). A list of files to change also says where the code lands, which is
 the declaration's and the builder's to say. An epic now declares only what stays true until it is built: the contexts
-it works in, the commands its text names, and, where the contexts give nothing to read (the loop, the tools), the
-existing files worth reading first. What the builder reads is computed when its build starts, from `origin/main`, so
-it is never stale and steers nothing. P24, which would have measured the lists' misses, is dropped, superseded. Built
-by name (`/pinax:feat S16 E65`), after E62, whose facts file it changes, and E64, with which it shares the review
-guarantee: E64 lists the unnamed published files of the diff in the general reviewer's brief and changes what the
-risk table's architecture row calls, and E65 moves the glossary gap onto the same diff and takes the Files out of what
-calls a reviewer. Each behaviour is proven through its black box: the story reader by `tests/tests/story.rs`, the
-derived table by `tests/tests/archcheck.rs`, the loop by its own scripts.
+it works in, the commands its text names, and, if it likes, existing files worth reading first (most useful where its
+contexts give nothing to read: the loop, the tools). What the builder reads is computed when its build starts, from
+`origin/main`, so it is never stale and steers nothing. P24, which would have measured the lists' misses, is dropped,
+superseded. Built by name (`/pinax:feat S16 E65`), after E62, whose facts file it changes, and E64, with which it
+shares the review guarantee: E64 lists the unnamed published files of the diff in the general reviewer's brief and
+changes what the risk table's architecture row calls, and E65 moves the glossary gap onto the same diff and takes the
+Files out of what calls a reviewer. Each behaviour is proven through its black box: the story reader by
+`tests/tests/story.rs`, the derived table by `tests/tests/archcheck.rs`, the loop by its own scripts.
+
+It lands second. A change to the specs before it, reviewed against the story format as any is, gives every open epic
+its Contexts line, and a Read line where useful, and moves into its prose the words its Files entries said beyond their
+paths, while every epic keeps its Files list: the story reader on `origin/main` ignores a field it does not know, so
+every brief reads the Files as before. E65 then teaches the reader and the brief the new fields, and once they no
+longer read Files it removes the open epics' Files lines and the Files rule of the stories index and the template.
+
+It replaces criteria of this story built on Files: AC2 and AC5 (the glossary gap from the Files) with AC45 and AC46,
+AC6, AC9 and AC22 (risk, contexts and triggers predicted from the Files) with AC44, AC29's Files entry with AC41, and
+AC30's text of the listed files with AC42. The tests that pin them, the loop's and `tests/tests/story.rs`, change in a
+commit of their own, which the gate lists for the reviewer (AGENTS.md, "Never").
 
 - The story format: an open epic carries `- **Contexts**: <name>; <name>…`, the declaration's names of the runtime
   contexts it works in (Build and verification when it changes the loop, the story reader, archcheck, the dev commands,
-  Nix or CI), separated by semicolons since a name may hold a comma; no Files. It may carry
+  Nix or CI), separated by semicolons since a name may hold a comma, and no Files. It may carry
   `- **Read**: `path` — why; …`, existing files worth reading as context, each with its reason, never a list of files
   to change. A done epic's Files stay as history.
 - The story reader returns `contexts` in place of `files`, and `read`, each path with its reason, taking the context
@@ -635,12 +653,13 @@ derived table by `tests/tests/archcheck.rs`, the loop by its own scripts.
   or a Files list is a problem of its story.
 - archcheck's derived table also gives each context's crate and the names of its ports: those its `ports` key lists
   and those a `[[port]]` entry's `defined_in` gives it, so the Kernel's ports count.
-- The brief computes the Read list at `origin/main`: for each existing command the epic's section names in a code span
-  (its first word, after an optional `pinax`, a verb with a module under `crates/pinax-cli/src/cmd/`), that module and
-  the glossary's paragraphs naming `pinax <verb>`; the brain.py lines its Ports cite; the files its Read line names;
-  then for each declared context, in the declaration's order, its crate root, the file of its crate declaring each of
-  its ports (found by a search of `origin/main`'s tree for the trait's declaration, the one reader the brief adds) and
-  the files its published parts name. Each is given once, only if it exists at `origin/main`, bounded as E62 bounds its
+- The brief computes the Read list at `origin/main`: for each command the epic's section names (a code span whose
+  first word is `pinax` followed by a verb the glossary's Command-line surface lists, its `· verb` entries included),
+  the verb's module under `crates/pinax-cli/src/cmd/` when it has one, the verb's entry in the Command-line surface and
+  the glossary's paragraphs naming it; the brain.py lines its Ports cite; the files its Read line names; then for each
+  declared context, in the declaration's order, its crate root, the file declaring each port the declaration gives the
+  context, wherever the port's `defined_in` places it, and the files its published parts name. A helper module under
+  `cmd/` is never a command. Each file is given once, only if it exists at `origin/main`, bounded as E62 bounds its
   files, and E62's facts file prints this list where it printed the Files' text. A Read path that does not exist at
   `origin/main` makes the epic not ready, named, so a stale entry is caught at brief time, never trusted. The brief's
   fact sheet per domain covers the domains the declared contexts' paths reach.
@@ -652,24 +671,19 @@ derived table by `tests/tests/archcheck.rs`, the loop by its own scripts.
   refusal.
 - D-005 and D-007 are amended where they rely on Files, each with a line pointing at D-010: D-005's contexts an epic's
   Files reach, D-007's Files' triggers beside the call and its Reversal, which returned them as the prediction.
-- The stories index's Format and Slicing, its size guidance (the contexts counted are the Contexts line's), the
-  template, the feat and review skills, the loop's README and archcheck's table text say the same.
-- Every open epic's Files list becomes its Contexts line in E65's change, with a Read line where its contexts give
-  nothing to read, and the words a Files entry said beyond its path (a command's flags, a harness helper, a library, a
-  crate's own tests, a Nix input) moved into its prose, so no brief meets a half-converted story. A prepared
-  conversion may be taken if present, checked against the stories as they stand when E65 is built.
+- The open epics' Files lines go, and with them the Files rule of the stories index and the template; the index's
+  Size, Risk and Slicing text, the feat and review skills, the loop's README and archcheck's table text read the
+  Contexts and Read lines instead.
 
-Its own section takes the form it brings, a Contexts line and no Files list, once E65 lands. Until then, the story reader
-on `origin/main` requires a Files list of every epic and reads a missing one as a problem of the whole story, not as a
-gap: S16 cannot be briefed while this section has none. The specs change that lands this epic before its build
-therefore gives it a Files list, the last one written, which its own change replaces with its Contexts and Read lines.
+Its own section carries the form it brings, its Contexts and Read lines, beside the Files list that the reader on
+`origin/main` still requires of every epic; its own change removes that list with the others.
 
 - **Size**: M: a loop epic, split only by what it risks (index.md, "Slicing"), and it changes no declaration
   (archcheck's table gains derived fields, no context, path or read), so nothing goes apart for an architecture
-  review. The glossary gap on the diff and archcheck's crates and ports could each land alone, but each serves only
-  the Files' removal: alone, the first would double the gap the brief still finds in the Files, and the second would
-  give a table nothing reads. The reader, the brief and the conversion cannot land apart without leaving stories no
-  reader on `origin/main` accepts.
+  review. The conversion of the stories is already a change of its own. What is left is one switch: the reader and the
+  brief must stop reading Files together, since either alone leaves a brief with no field to read; the glossary gap on
+  the diff and archcheck's crates and ports could each land alone, but each serves only that switch: alone, the first
+  would double the gap the brief still finds in the Files, and the second would give a table nothing reads.
 - **Risk**: medium: it changes what every brief and readiness answer reads (`.claude/**` and archcheck's table, medium
   triggers, archcheck's calling the architecture reviewer; `xtask/**`, no trigger), moves the glossary gap from the
   Files to the diff and drops the Files' triggers, which no floor relies on; no product code, and the risk floor, the
@@ -678,6 +692,12 @@ therefore gives it a Files list, the last one written, which its own change repl
 - **Depends on**: E62, E64
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/story.rs && scripts/dev test tests/tests/archcheck.rs && scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/brief.mjs` — where the Files are read today: the touches, the contexts beside
+  the size, the glossary gap, the triggers and the reviewers they call; `.claude/skills/pinax/loop/gate.mjs` — what the
+  gate already reads from the diff; `.claude/skills/pinax/loop/report.mjs` — the forecast's predicted triggers;
+  `.claude/skills/pinax/loop/tally.mjs` — the trigger misses; `xtask/src/main.rs` — the story reader's fields and
+  problems; `tools/archcheck/src/table.rs` — the table archcheck derives for the loop
 - **Files**:
     - `xtask/src/main.rs` — the Contexts and Read lines read, the context names checked against the declaration's; a
       Files list refused on an open epic, kept unread on a done one
@@ -699,9 +719,9 @@ therefore gives it a Files list, the last one written, which its own change repl
     - `.claude/skills/pinax/README.md`
     - `docs/design/decisions/d-005-published-parts-in-the-declaration.md` — a line pointing at D-010
     - `docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md` — a line pointing at D-010, its Reversal
-    - `docs/design/stories/index.md` — Format: Contexts and Read in place of Files; Slicing
-    - `docs/design/stories/_template.md`
-    - `docs/design/stories/s06-writers.md` — its open epics converted
+    - `docs/design/stories/index.md` — the Files rule removed; Size, Risk and Slicing read the Contexts line
+    - `docs/design/stories/_template.md` — the Files lines removed
+    - `docs/design/stories/s06-writers.md` — its open epics' Files lines removed
     - `docs/design/stories/s07-mv.md` — the same
     - `docs/design/stories/s08-capture.md` — the same
     - `docs/design/stories/s09-commit-gate.md` — the same
@@ -711,9 +731,4 @@ therefore gives it a Files list, the last one written, which its own change repl
     - `docs/design/stories/s13-workspaces.md` — the same
     - `docs/design/stories/s14-meetings-and-reviews.md` — the same
     - `docs/design/stories/s15-sync-adoption-and-nix.md` — the same
-    - `docs/design/stories/s16-build-loop.md` — the same, this epic's own section included
-- **Read**: `.claude/skills/pinax/loop/brief.mjs` — where the Files are read today: the touches, the contexts beside
-  the size, the glossary gap, the triggers and the reviewers they call; `.claude/skills/pinax/loop/gate.mjs` — what the
-  gate already reads from the diff; `.claude/skills/pinax/loop/report.mjs` — the forecast's predicted triggers;
-  `.claude/skills/pinax/loop/tally.mjs` — the trigger misses; `xtask/src/main.rs` — the story reader's fields and
-  problems; `tools/archcheck/src/table.rs` — the table archcheck derives for the loop
+    - `docs/design/stories/s16-build-loop.md` — the same, this epic's own Files list included

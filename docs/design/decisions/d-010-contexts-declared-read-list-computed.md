@@ -19,8 +19,10 @@ Files, story files and fixtures aside: E03 3, E05 10, E54 6, E41 13, E08 12; E04
 The same count for S5 gives E09 20, E10 16, E53 3, E11 4 and E43 5, and in each of the five a path its list named
 (`crates/pinax-cli/src/root.rs`) was never changed; over the fourteen product builds from E01 to E43, thirteen changed
 files their lists left out (the paths of the commits carrying each epic's `Epic:` trailer, against its story's Files
-at the parent of its first commit). The builds that missed the most were the most expensive (E08
-$32.42, E41 $28.85, E05 $14.03), and E08's misses, not its list, set its floor at high. Files also move between
+at the parent of its first commit). The builds that missed the most were among the most expensive: E09 missed 20
+($32.09), E10 16 ($20.48), E41 14 ($28.85; P24 counted 13), E08 12 ($32.42) and E05 10 ($14.03), where the five reported builds that
+missed five or fewer (E03, E04, E53, E11, E43) cost $2.98 to $12.42 (each build's report); and E08's misses, not its list, set its
+floor at high. Files also move between
 drafting and building: E10 created a file E11's list said E11 would add, and E43 moved page resolution out of where
 later lists expect it. A list of files to change is a prediction, and once in the brief it reads as an instruction:
 it says where the code lands, which is the architecture declaration's job and the builder's judgement, and it can
@@ -44,13 +46,16 @@ files they will change.
   declared names, separated by semicolons (a name may hold a comma). Acceptance tests and Documentation are every
   epic's and are not named; Build and verification is named when the epic changes the loop, the story reader,
   archcheck, the dev commands, Nix or CI, never for a dependency alone. The commands the epic adds or extends are
-  named in its text, as the published language already names them (`pinax <verb>`). Anything a Files entry said
+  named in its text: a command is a code span whose first word is `pinax` followed by a verb the glossary's
+  Command-line surface lists (its `· verb` entries included). Anything a Files entry said
   beyond its path that the spec needs (a harness helper, a fixture, a library, a crate's own tests, a Nix input) is
   said in the epic's prose. Done epics keep their Files as history.
 - **The brief computes a Read list when the build starts.** From `origin/main`, deterministically: for each declared
-  context, its crate root, the files that declare its ports and the files of its published parts, as the declaration
-  gives them; for each existing command the epic's text names, its module under `crates/pinax-cli/src/cmd/` and the
-  glossary's paragraphs naming it; the brain.py lines its `Ports (brain.py lines):` cite. Each is given only if it
+  context, its crate root, the file declaring each port the declaration gives it (wherever the port's `defined_in`
+  places it) and the files of its published parts; for each command the epic's text names, the verb's module under
+  `crates/pinax-cli/src/cmd/` when it has one (a helper module such as `json.rs` is never a command) and its glossary
+  text: the verb's entry in the Command-line surface and the paragraphs naming it; the brain.py lines its
+  `Ports (brain.py lines):` cite. Each is given only if it
   exists at `origin/main`, bounded as E62 bounds the facts file, and E62's facts file prints this list in place of the
   Files' text. The list says what to read, never what to change, and it is never stale, since it is computed from the
   tree it describes.
@@ -73,7 +78,12 @@ files they will change.
 - **P24 is dropped**, superseded: there are no lists left to measure against the diff (`retro decide P24 --drop`,
   2026-12-19).
 
-E65 (S16) builds it, and every open epic is converted in the same change, so no brief meets a half-converted story.
+It lands in two steps, so no brief ever meets a story it cannot read. First a change to the specs, reviewed as
+any is against the story format: every open epic gains its Contexts line, and a Read line where useful, and the words
+its Files entries said beyond their paths move into its prose, while it keeps its Files list. The story reader on
+`origin/main` ignores a field it does not know, so every brief still reads the Files as before. Then E65 (S16) teaches
+the reader and the brief the new fields and, once they no longer read Files, removes the open epics' Files lines and
+the Files rule from the stories index and the template.
 E65 amends D-005 and D-007 where they rely on Files, each with a line pointing here: D-005's "the contexts an epic's
 Files reach" (the table it derives also gives each context's crate and ports), and D-007's "the Files' triggers stay,
 as facts beside the call" and its Reversal, "the Files' triggers return as the prediction", which can no longer
@@ -101,7 +111,11 @@ happen: a prediction that returns is computed from what the tree holds (see Reve
 
 E65 changes the story reader, the brief, the facts file, the gate, the review brief, the report and the tally, the
 skills and the README, and archcheck's derived table gains each context's crate and ports (a change to archcheck, so
-the architecture reviewer reads it). Converting the open epics moves each Files entry's words into prose by hand, once.
+the architecture reviewer reads it). Converting the open epics moves each Files entry's words into prose by hand, once,
+in a change to the specs of its own. Between that change and E65, every open epic carries both its Files and its
+Contexts: the brief still reads only the Files, an epic written in that window is written with both, and the spec
+reviewer holds the two to the same story format; E65's own loop tests, written against the Files, change in a commit
+of their own.
 A Contexts line is coarser than a list of files: a context's Read list is its crate root, ports and published files,
 not the modules the epic will touch, so the builder still explores inside a crate (grep, ls), which E62 already leaves
 to it. The brief's per-domain fact sheet covers the domains a context's paths reach, whole crates, where it covered
