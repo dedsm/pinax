@@ -1,7 +1,8 @@
 //! The index a commit stages and records (the Commits context's Index; brain.py's `_git_store` calls in
 //! `_classify_path`, `_git_add`, `_stage_text`, `cmd_commit` and `_reindex_staged`). Every read is fresh: staging
 //! changes the index, so nothing read before it stands for it after. The index is the hook's own when a commit hook
-//! on the store was given one (GIT_INDEX_FILE), as the staged reads keep it; the commit itself runs on the store's.
+//! on the store was given one (GIT_INDEX_FILE), as the staged reads keep it, and the commit records that same index:
+//! the one whose staged paths were checked is the one committed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -154,8 +155,7 @@ impl Index for Repo {
     }
 
     fn commit(&self, message: &str) -> Result<Recorded, IndexError> {
-        let command = self.git.command(["commit", "-m", message]).map_err(|r| IndexError::FixedClock(r.0))?;
-        match command.run() {
+        match self.on_index(["commit", "-m", message])?.run() {
             RunOutcome::Ok(out) => Ok(Recorded { ok: true, stdout: out.stdout, stderr: out.stderr }),
             RunOutcome::Unavailable(f) if !f.did_not_run() => {
                 Ok(Recorded { ok: false, stdout: f.stdout, stderr: f.stderr })
@@ -222,5 +222,32 @@ mod tests {
         assert_eq!(repo.tracks(&path("old.md")), Ok(false));
         assert!(Index::listed(&repo).is_ok_and(|l| l.contains(&path("log.md")) && !l.contains(&path("old.md"))));
         assert!(matches!(repo.add(&[path("nowhere.md")]), Err(IndexError::Git(why)) if why.contains("nowhere.md")));
+    }
+
+    #[test]
+    fn the_index_checked_is_the_index_committed() {
+        let (dir, repo) = repo(&[("a.md", "a\n")]);
+        for (k, v) in [("user.name", "t"), ("user.email", "t@pinax.invalid"), ("commit.gpgsign", "false")] {
+            git(dir.path(), &["config", k, v]);
+        }
+        // The store's default index holds another change; the hook's index (a copy) holds this commit's.
+        std::fs::write(dir.path().join("theirs.md"), "t\n").expect("written");
+        git(dir.path(), &["add", "theirs.md"]);
+        let gitdir = dir.path().join(".git");
+        let hook = gitdir.join("hook-index");
+        std::fs::copy(gitdir.join("index"), &hook).expect("copied");
+        git(dir.path(), &["rm", "-q", "--cached", "theirs.md"]);
+        std::fs::copy(gitdir.join("index"), &hook).expect("copied");
+        git(dir.path(), &["add", "theirs.md"]);
+        let repo = repo.with_hook_index(Some((hook, dir.path().to_path_buf())));
+        std::fs::write(dir.path().join("a.md"), "b\n").expect("written");
+        repo.add(&[path("a.md")]).expect("staged");
+        assert_eq!(repo.staged(true), Ok(vec!["a.md".to_owned()]), "the hook's index is the one checked");
+        assert!(repo.commit("store: 1 file").is_ok_and(|r| r.ok), "committed");
+        let out = std::process::Command::new("git")
+            .args(["-C", &dir.path().to_string_lossy(), "show", "--name-only", "--format=", "HEAD"])
+            .output()
+            .expect("git ran");
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "a.md", "the commit holds what was checked, no more");
     }
 }
