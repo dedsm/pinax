@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, epicJson, world, RED, reviewBy, nextOf, specDir } from './harness.mjs'
+import { EPIC, world, RED, reviewBy, nextOf, specDir, declaring } from './harness.mjs'
 
 test('a story goes from its brief to main: tests, red, code, gate, review, ready, push, CI', () => {
   const w = world('whole')
@@ -13,7 +13,6 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   const said = JSON.parse(brief.out)
   assert.deepEqual(said.criteria.map((c) => c.label), ['AC1'], 'the criteria are those whose text names the story')
   assert.deepEqual(said.done_commands, ['scripts/dev test tests/tests/a.rs', 'scripts/dev check'], 'a code span joined by && gives each command')
-  assert.ok(said.domains.some((d) => d.name === 'the pinax-kernel crate' && d.dependents.includes('the pinax-cli crate')), 'a crate is depended on by the crates naming it')
   assert.equal(said.gaps.length, 0, `no gaps: ${said.gaps}`)
   assert.equal(said.next.step, 'tests')
 
@@ -76,8 +75,7 @@ test('the steps run as origin/main has the loop, never as the branch edits it', 
 
 test('a rebase that leaves the change as it was keeps its red proof and its reviews, and the gate runs again', () => {
   // Declared high, so a reviewer reads the tests commit and another the fixes after any review's head.
-  const w = world('rebase', { epic: EPIC.replace('**Risk**: low: it adds one function and publishes nothing', '**Risk**: high: it changes the gate') })
-  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['Gate'] } } })
+  const w = world('rebase', { story: { ...declaring('high: it changes the gate'), contexts: ['Gate'] } })
   const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
   assert.equal(brief.risk.level, 'high')
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')

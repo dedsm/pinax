@@ -178,8 +178,7 @@ test('a review first due after the fixes never stands in for the reviewer of the
 })
 
 test("a critical or high finding fixed in any record, the tests reviewer's included, calls the reviewer of the fixes", () => {
-  const high = '**Risk**: high: it might touch the commit path'
-  const w = world('fix-tests-finding', { epic: declaring(high) })
+  const w = world('fix-tests-finding', { story: declaring('high: it might touch the commit path') })
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
@@ -189,7 +188,7 @@ test("a critical or high finding fixed in any record, the tests reviewer's inclu
   reviewBy(w, w.records, 'tests', 't1', [{ severity: 'high', title: 'a case unproven', where: 'tests/tests/a.rs:2', why: 'y' }])
   const fix = w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n#[test]\nfn more() { assert_eq!(1, 3) }\n' }, 'test(kernel): the case')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': doneEpic(declaring(high)) }, 'feat(new): the thing')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': doneEpic() }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   // Re-rated low, above no floor: the general reviewer alone, and the tests reviewer's fixed finding still calls the
   // reviewer of the fixes.

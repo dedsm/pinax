@@ -9,8 +9,8 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, world, epicJson, declaring } from './harness.mjs'
 
-const HIGH = '**Risk**: high: it changes the commit gate'
-const M = '**Size**: M: two behaviours in two crates'
+const HIGH = 'high: it changes the commit gate'
+const M = 'M: two behaviours in two crates'
 const started = (w, ...args) => {
   const json = w.loop('start', ...args, '--json')
   const text = w.loop('start', ...args)
@@ -18,8 +18,7 @@ const started = (w, ...args) => {
 }
 
 test("start prints the session's command line at the effort the declared risk sets, with /pinax:feat as its first message", () => {
-  const w = world('start-risk', { epic: declaring('**Risk**: medium: it changes the loop', M) })
-  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'M' } } })
+  const w = world('start-risk', { story: declaring('medium: it changes the loop', M) })
   const { json, text, said } = started(w, 'EP1', 'ST01')
   assert.equal(json.status, 0, json.err)
   assert.equal(text.status, 0, text.err)
@@ -30,13 +29,13 @@ test("start prints the session's command line at the effort the declared risk se
 })
 
 test("start puts an XS or S story at the effort trial's effort while the trial runs, and at its risk's once it has counted its builds", () => {
-  const w = world('start-trial', { epic: declaring(HIGH) })
+  const w = world('start-trial', { story: declaring(HIGH) })
   const { json, said } = started(w, 'EP1', 'ST01')
   assert.equal(json.status, 0, json.err)
   assert.deepEqual(said.argv, ['claude', '--model', 'opus', '--effort', 'medium', '/pinax:feat EP1 ST01'], 'an S story in the trial, whatever its risk')
   assert.equal(said.trial, true)
 
-  const done = world('start-trial-done', { epic: declaring(HIGH), config: (c) => (c.models.builder.trial.builds = 0) })
+  const done = world('start-trial-done', { story: declaring(HIGH), config: (c) => (c.models.builder.trial.builds = 0) })
   const after = started(done, 'EP1', 'ST01')
   assert.equal(after.json.status, 0, after.json.err)
   assert.deepEqual(after.said.argv, ['claude', '--model', 'opus', '--effort', 'high', '/pinax:feat EP1 ST01'], 'the trial has its builds: the risk sets it')

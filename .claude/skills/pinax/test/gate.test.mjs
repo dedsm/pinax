@@ -23,8 +23,6 @@ test('a gate on a failing check fails and names it', () => {
 
 test("the gate reports one size, code and tests together, measures the loop's own scripts and tests, and no line count refuses or flags", () => {
   const w = world('size')
-  // An estimate past the size's old cap flags nothing: the size is what a story risks and holds, not its lines.
-  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, estimate: 'about 900 lines of code and 400 of tests' } } })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   assert.deepEqual(JSON.parse(brief.out).flags, [], 'no line count flags a story')
@@ -140,9 +138,7 @@ test("the gate counts the full check's pass for a done command whose every test 
 })
 
 test("the gate counts the check's run of the loop's own test files, by the files node's reports name", () => {
-  const epic = EPIC.replace('scripts/dev test tests/tests/a.rs', 'scripts/dev test .claude/skills/pinax/test')
-  const w = world('done-loop-reused', { epic })
-  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, done_when: '`scripts/dev test .claude/skills/pinax/test && scripts/dev check`' } } })
+  const w = world('done-loop-reused', { story: { done_when: '`scripts/dev test .claude/skills/pinax/test && scripts/dev check`', done_commands: ['scripts/dev test .claude/skills/pinax/test', 'scripts/dev check'] } })
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   const files = ['.claude/skills/pinax/test/a.test.mjs', '.claude/skills/pinax/test/b.test.mjs']
   w.commit(Object.fromEntries(files.map((f) => [f, "import { test } from 'node:test'\ntest('x', () => {})\n"])), 'test(build): the loop does the thing')
@@ -153,7 +149,7 @@ test("the gate counts the check's run of the loop's own test files, by the files
     `<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n${names.map((f) => `<testcase name="x" classname="test" file="${path.join(w.work, f)}"/>`).join('\n')}\n</testsuites>\n`
   fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
   fs.writeFileSync(path.join(w.fake, 'check-junit', 'loop.xml'), node(files))
-  w.commit({ '.claude/skills/pinax/loop/x.mjs': 'export const x = 1\n', 'docs/design/epics/ep01-a.md': epic.replace('**Status**: open', '**Status**: done') }, 'feat(build): the thing')
+  w.commit({ '.claude/skills/pinax/loop/x.mjs': 'export const x = 1\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(build): the thing')
   fs.rmSync(path.join(w.fake, 'calls'), { force: true })
   const gate = w.loop('gate', '--json')
   assert.equal(gate.status, 0, gate.out + gate.err)
@@ -197,4 +193,34 @@ test('the gate refuses a decision record whose number the base already holds in 
   const line = gate.out.split('\n').find((l) => l.includes(mine) && l.includes(theirs))
   assert.ok(line, `a line naming both files: ${gate.out}`)
   assert.match(line, /D-013/)
+})
+
+test("the gate runs the done check the epic reader gave and takes the story's status from it, reading no epic itself", () => {
+  const w = world('gate-reader')
+  // The reader, at the base, gives a done check that runs b.rs; the epic's own Markdown runs a.rs.
+  w.answers({ 'epic-at.json': { ...epicJson(), story: { ...epicJson().story, done_commands: ['scripts/dev test tests/tests/b.rs', 'scripts/dev check'] } } })
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  // The build leaves the epic's Markdown as it was; the reader at HEAD says the story is done.
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'feat(new): the thing')
+  const said = epicJson()
+  w.answers({ 'epic.json': { ...said, story: { ...said.story, status: 'done' }, not_ready: ['ST01: status is done, not open'] }, 'epic.exit': '1' })
+  fs.rmSync(path.join(w.fake, 'calls'), { force: true })
+  const gate = w.loop('gate', '--json')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
+  assert.match(calls, /^test tests\/tests\/b\.rs$/m, `the reader's done command ran: ${calls}`)
+  assert.doesNotMatch(calls, /^test tests\/tests\/a\.rs$/m)
+  assert.match(calls, /^epic EP1 --story ST01$/m, `the status asked of the reader at HEAD: ${calls}`)
+  assert.equal(JSON.parse(gate.out).done[0].command, 'scripts/dev test tests/tests/b.rs')
+
+  // The reader at HEAD saying the story is still open fails the gate, whatever the Markdown says.
+  w.answers({ 'epic.json': epicJson(), 'epic.exit': '0' })
+  w.commit({ 'crates/pinax-new/src/more.rs': 'pub fn more() {}\n' }, 'feat(new): more')
+  const open = w.loop('gate')
+  assert.equal(open.status, 1)
+  assert.match(open.out, /ST01 is not marked done in its epic/)
 })

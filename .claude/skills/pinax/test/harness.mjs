@@ -22,7 +22,17 @@ set -u
 code() { cat "$FAKE_DIR/$1.exit" 2>/dev/null || echo 0; }
 echo "$*" >> "$FAKE_DIR/calls"
 case $1 in
-  epic) cat "$FAKE_DIR/epic.json"; exit "$(code epic)" ;;
+  epic)
+    # The reader: epic-at.json at a revision (--at) when planted, else epic.json; the story done, not ready, once the
+    # tree's epic marks it so, the one line of Markdown it reads.
+    answer=$FAKE_DIR/epic.json at=
+    for a in "$@"; do if [[ $a == --at ]]; then at=1; fi; done
+    if [[ -n $at && -f $FAKE_DIR/epic-at.json ]]; then answer=$FAKE_DIR/epic-at.json; fi
+    if [[ -z $at ]] && grep -q '^- \\*\\*Status\\*\\*: done' docs/design/epics/ep01-a.md 2>/dev/null; then
+      node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (j.story) { j.story.status = "done"; j.not_ready = [j.story.id + ": status is done, not open"] } console.log(JSON.stringify(j))' "$answer"
+      exit 1
+    fi
+    cat "$answer"; exit "$(code epic)" ;;
   test)
     shift
     if [[ \${1-} == --junit ]]; then
@@ -81,13 +91,18 @@ export const epicJson = (status = 'open') => ({
           id: 'ST01',
           title: 'A thing',
           size: 'S',
+          size_reason: 'one small behaviour in one crate',
+          risk: 'low',
+          risk_reason: 'it adds one function and publishes nothing',
           status,
           depends_on: [],
           open_decisions: 'none',
           done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`',
+          done_commands: ['scripts/dev test tests/tests/a.rs', 'scripts/dev check'],
           contexts: ['Kernel'],
           commands: [],
           read: [],
+          refactor: null,
         }
       : undefined,
   criteria: [
@@ -132,7 +147,7 @@ const writeIn = (work, rel, text, mode) => {
 }
 // A world's start in `dir`: a bare remote, its clone with the loop (config.json and declaration.json as given, else
 // the checkout's) and the planted tree pushed as origin/main, the fakes' folder with gh and its first answers.
-const start = (dir, { config, declaration, epic }) => {
+const start = (dir, { config, declaration, epic, story }) => {
   const env = envOf(dir)
   const [remote, work, fake] = ['remote.git', 'work', 'fake'].map((n) => path.join(dir, n))
   fs.rmSync(dir, { recursive: true, force: true })
@@ -153,7 +168,8 @@ const start = (dir, { config, declaration, epic }) => {
   shIn(env, ['git', 'add', '.'], work)
   shIn(env, ['git', 'commit', '-q', '-m', 'chore: the start'], work)
   shIn(env, ['git', 'push', '-q', 'origin', 'main'], work)
-  writeIn(fake, 'epic.json', JSON.stringify(epicJson()))
+  const said = epicJson()
+  writeIn(fake, 'epic.json', JSON.stringify({ ...said, story: { ...said.story, ...story } }))
   // The check's loop.xml, as one that ran the loop's tests writes it.
   writeIn(fake, 'check-junit/loop.xml', '<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n</testsuites>\n')
   writeIn(fake, 'runs.json', JSON.stringify([{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }]))
@@ -167,13 +183,14 @@ const templates = new Map()
 // A config tweak, given, edits the loop's config.json before it is committed as origin/main has it; a declaration,
 // given, is the loop's table of the architecture declaration (declaration.json, which archcheck derives), committed
 // with it in place of the checkout's.
-// An epic, given, is the planted epic's text in place of EPIC, as the base has it.
-export const world = (name, { config: tweak, declaration, epic = EPIC } = {}) => {
+// An epic, given, is the planted epic's text in place of EPIC, as the base has it; a story, given, is laid over the
+// reader's answer for its story (epicJson's), its fields as the epic reader gives them: the loop reads no Markdown.
+export const world = (name, { config: tweak, declaration, epic = EPIC, story } = {}) => {
   const dir = path.join(BASE, name)
   const [remote, work, fake, claude] = ['remote.git', 'work', 'fake', 'claude'].map((n) => path.join(dir, n))
   const cfg = tweak && JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
   if (tweak) tweak(cfg)
-  const begin = { config: cfg && JSON.stringify(cfg, null, 2), declaration: declaration && JSON.stringify(declaration, null, 2), epic }
+  const begin = { config: cfg && JSON.stringify(cfg, null, 2), declaration: declaration && JSON.stringify(declaration, null, 2), epic, story }
   const key = JSON.stringify(begin)
   if (!templates.has(key)) {
     const at = path.join(BASE, '.templates', String(templates.size))
@@ -204,7 +221,7 @@ export const world = (name, { config: tweak, declaration, epic = EPIC } = {}) =>
   // A reviewer, as Claude Code records one: told only to read its brief, ending with its findings, and a general
   // reviewer's re-rating of the size and the risk beside them (RERATING unless one is given; null gives none).
   const reviewer = (id, briefFile, findings, rerating = /review-brief-general-/.test(briefFile) ? RERATING : null) =>
-    reviewerSaying(id, briefFile, `Checked.\n\`\`\`json\n${JSON.stringify({ findings, ...(rerating ? { rerating } : {}) })}\n\`\`\``)
+    reviewerSaying(id, briefFile, `Checked.\n\`\`\`json\n${JSON.stringify({ findings, ...(rerating || {}) })}\n\`\`\``)
   // A reviewer whose last message is the text given, as it wrote it.
   const reviewerSaying = (id, briefFile, text) => {
     const folder = path.join(claude, 'projects', work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
@@ -273,9 +290,11 @@ export const buildLines = (at) => [
 // A run's report as `report` writes it: its builder's usage and its one agent, the session.
 export const reportOf = (story, { status = 'landed', size = 'S', dollars = 10, start, end, at }) => ({
   story,
+  kind: String(story).startsWith('spec-') ? 'specs' : 'feat',
   status,
   head: null,
   at,
+  span: { start, end, nested: [] },
   session: 'session-1',
   size: { declared: size, code: 10, tests: 10 },
   review: { findings: 0 },
@@ -392,9 +411,8 @@ export const proposalsOf = (w) => {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).proposals : null
 }
 // The judge's world: builds placed as reports, loop changes landed on the base as stories push them, each commit with
-// its Story: trailer (and a fix's Fixes-story:), from a clone of its own; `old`, the trailers written before D-012
-// (Epic:, Fixes-epic:), as history keeps them.
-export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/SKILL.md', { fixes = null, commits = 1, also = {}, old = false } = {}) => {
+// its Story: trailer (and a fix's Fixes-story:), from a clone of its own.
+export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/SKILL.md', { fixes = null, commits = 1, also = {} } = {}) => {
   const dir = path.dirname(w.work)
   const other = path.join(dir, `land-${story}`)
   w.sh(['git', 'clone', '-q', w.remote, other], dir)
@@ -408,7 +426,7 @@ export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/S
       fs.writeFileSync(path.join(other, extra), text)
     }
     w.sh(['git', 'add', rel, ...(i ? [] : Object.keys(also))], other)
-    w.sh(['git', 'commit', '-q', '-m', `fix(x): a change by ${story}`, '-m', 'Why.', '-m', old ? `Epic: ${story}${fixes ? `\nFixes-epic: ${fixes}` : ''}` : `Story: ${story}${fixes ? `\nFixes-story: ${fixes}` : ''}`], other)
+    w.sh(['git', 'commit', '-q', '-m', `fix(x): a change by ${story}`, '-m', 'Why.', '-m', `Story: ${story}${fixes ? `\nFixes-story: ${fixes}` : ''}`], other)
     made.push(w.sh(['git', 'rev-parse', 'HEAD'], other))
   }
   w.sh(['git', 'push', '-q', 'origin', 'main'], other)
@@ -417,27 +435,23 @@ export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/S
 }
 // A landed build as its report has it: the loop its brief ran on, its cost and time, its findings by severity and the
 // CI runs red on its pushed head (none known when null); given, the risk it declared, its findings by reviewer kind and
-// its builder's reading before its first write;
-// `old`, its report as the loop wrote it before D-012 (its story an E id under `epic`, its epic an S id under `story`).
-export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, old = false, reading = null } = {}) => {
+// its builder's reading before its first write. Its findings are the general reviewer's unless `byKind` says otherwise.
+export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, reading = null } = {}) => {
   const r = reportOf(story, { size, dollars, at, start: at, end: at })
   r.usage.minutes = minutes
   // The builder's reading before its first write, as its report recorded it (ST72); none for a report from before.
   if (reading) r.reading = reading
   r.ran_on = ranOn
   const n = Object.values(severities).reduce((a, b) => a + b, 0)
-  r.review = { findings: n, fixed: n, rejected: 0, severities, ...(byKind ? { by_kind: byKind } : {}) }
+  r.review = { findings: n, fixed: n, rejected: 0, severities, by_kind: byKind || { general: { findings: n, severities } } }
   if (risk) r.forecast = { risk: { predicted: { level: risk, declared: risk, reason: 'as declared' } } }
   if (ciRed !== null) r.ci = { red: ciRed }
-  if (old) {
-    const { story: id, ...rest } = r
-    w.report(story, { epic: id, story: 'S1', ...rest })
-  } else w.report(story, r)
+  w.report(story, r)
 }
 export const series = (w, day, n, ranOn, opts = {}, first = 0) => {
   const stories = []
   for (let i = first; i < first + n; i++) {
-    const story = `${opts.old ? 'E' : 'ST'}${day}${String(i).padStart(2, '0')}`
+    const story = `ST${day}${String(i).padStart(2, '0')}`
     build(w, story, `2026-12-${day}T${String(i).padStart(2, '0')}:00:00Z`, ranOn, opts)
     stories.push(story)
   }
@@ -460,9 +474,16 @@ export const lineOf = (text, ...words) => {
   assert.ok(found, `a line holding ${words.join(', ')}: ${text}`)
   return found
 }
-export const LOW = '**Risk**: low: it adds one function and publishes nothing'
-export const declaring = (risk, size = '**Size**: S: one small behaviour in one crate') =>
-  EPIC.replace(LOW, risk).replace('**Size**: S: one small behaviour in one crate', size)
+// A story's size and risk as the epic reader gives them, each `<call>: <reason>` given here: the call before the first
+// colon, the reason after it (none without one).
+const call = (text) => {
+  const at = text.indexOf(':')
+  return at < 0 ? [text.trim(), null] : [text.slice(0, at).trim(), text.slice(at + 1).trim() || null]
+}
+export const declaring = (risk, size = 'S: one small behaviour in one crate') => {
+  const [[level, risk_reason], [sized, size_reason]] = [call(risk), call(size)]
+  return { risk: level, risk_reason, size: sized, size_reason }
+}
 // A story of the planted epic built to its gate, its code in `code` (with its epic marked done).
 export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, epic = EPIC) => {
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
@@ -517,75 +538,3 @@ export const ranLine = (id, at, model, effort) => ({
   ...(effort ? { effort } : {}),
   message: { id, role: 'assistant', model, content: [{ type: 'text', text: 'ok' }], usage: usage(1000, 10, 10) },
 })
-// A table of the declaration whose contexts have crates, ports and published parts, as archcheck derives it.
-export const READ_TABLE = {
-  about: 'Generated by tools/archcheck from docs/design/architecture/architecture.toml.',
-  glossary: GLOSSARY,
-  contexts: [
-    {
-      id: 'kernel',
-      name: 'Kernel',
-      crate: 'crates/pinax-kernel',
-      paths: ['crates/pinax-kernel/**'],
-      ports: [{ name: 'StoreFiles', defined_in: 'kernel' }],
-      published: [{ part: 'files', what: 'store and machine files and their format', paths: ['crates/pinax-kernel/src/store.rs'] }],
-    },
-    {
-      id: 'pages',
-      name: 'Pages',
-      crate: 'crates/pinax-pages',
-      paths: ['crates/pinax-pages/**'],
-      ports: [
-        { name: 'PageUniverse', defined_in: 'pages' },
-        { name: 'StoreFiles', defined_in: 'kernel' },
-      ],
-      published: [{ part: 'output', what: 'text and --json output outside the contracts', paths: ['crates/pinax-pages/src/query.rs', 'crates/pinax-pages/src/gone.rs'] }],
-    },
-    {
-      id: 'cli',
-      name: 'Command line (composition root)',
-      crate: 'crates/pinax-cli',
-      paths: ['crates/pinax-cli/**'],
-      ports: [],
-      published: [{ part: 'commands', what: 'commands and flags', paths: ['crates/pinax-cli/src/args.rs'] }],
-    },
-    { id: 'tooling', name: 'Build and verification', crate: null, paths: ['Cargo.toml', 'scripts/**', '.claude/**'], ports: [], published: [] },
-  ],
-}
-// What origin/main holds for it: a command's module beside a helper module, the glossary, the crates' roots, the
-// files declaring their ports, and a published file.
-export const READ_BASE = {
-  'crates/pinax-cli/src/cmd/q.rs': 'pub fn q() {}\n',
-  'crates/pinax-cli/src/cmd/json.rs': 'pub fn json() {}\n',
-  'crates/pinax-cli/src/cmd/mod.rs': 'pub mod json;\npub mod q;\n',
-  [GLOSSARY]: [
-    '# Glossary',
-    '',
-    '### Command-line surface',
-    'pinax check [paths] [--strict] · q [--status S] [--json] · links [--to P] [--json] · version [--stamp].',
-    '',
-    '### Query',
-    '`pinax q [--status S] [--json]` lists the pages that pass every filter.',
-    '',
-    '### Links',
-    '`pinax links [--strict]` lints the links; a page reader, as `pinax version` is not.',
-    '',
-    '### Check',
-    'A page that `pinax q --json` would list is checked too.',
-    '',
-  ].join('\n'),
-  'crates/pinax-pages/src/lib.rs': 'pub mod ports;\npub mod query;\n',
-  'crates/pinax-pages/src/ports.rs': '/// The pages a store holds.\npub trait PageUniverse {\n    fn pages(&self);\n}\n',
-  'crates/pinax-pages/src/query.rs': 'pub fn query() {}\n',
-  'crates/pinax-kernel/src/store.rs': '/// A store\'s files.\npub trait StoreFiles {\n    fn read(&self);\n}\n',
-}
-export const reading = (name, story = {}) => {
-  const w = world(name, { declaration: READ_TABLE })
-  atBase(w, READ_BASE)
-  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['Pages'], commands: ['q'], read: [{ path: 'Cargo.toml', why: 'the workspace' }], ...story } } })
-  return w
-}
-// The planted epic as the specs were written before D-012: a story (S1) holding its epic (E01), under
-// docs/design/stories/.
-export const OLD_STORY = EPIC.replace('# EP1: An epic', '# S1: A story').replace('### ST01: A thing', '### E01: A thing')
-export const OLD_STORY_PATH = 'docs/design/stories/s01-a.md'

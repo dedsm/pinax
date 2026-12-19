@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, world, request, toolResult, usage, buildLines, reportOf, pushStory, landChange, build, series, tallied, changeOf, lineOf, ranLine } from './harness.mjs'
+import { LOOP, world, request, toolResult, usage, buildLines, reportOf, pushStory, landChange, build, series, tallied, changeOf, lineOf } from './harness.mjs'
 
 test('the tally prices a move by the requests it would remove, not by its share of the calls', () => {
   const w = world('tally-moves')
@@ -135,18 +135,11 @@ test('the tally names a declared size or risk its re-ratings set lower or higher
   assert.equal(w.sh(['git', 'status', '--porcelain']), before, 'the tally changed nothing')
 })
 
-// A session's own transcript, under any name, in the world's records of Claude Code.
-const sessionLog = (w, session, lines) => {
-  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'))
-  fs.mkdirSync(folder, { recursive: true })
-  fs.writeFileSync(path.join(folder, `${session}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
-}
-
-// A landed build, its builder briefed at a model and an effort, and its requests by model and effort as it ran them: in
-// its report, or, for a report written before it kept them (old), only in its session's transcript.
+// A landed build, its builder briefed at a model and an effort, and its requests by model and effort as it ran them, as
+// its report keeps them.
 const OPUS_HIGH = [{ model: 'claude-opus-5-5', effort: 'high', requests: 3 }]
 
-const ranBuild = (w, story, at, { size = 'S', dollars = 10, briefed = { model: 'opus', effort: 'high' }, split = OPUS_HIGH, old = false, ranOn = null, status = 'landed' } = {}) => {
+const ranBuild = (w, story, at, { size = 'S', dollars = 10, briefed = { model: 'opus', effort: 'high' }, split = OPUS_HIGH, ranOn = null, status = 'landed' } = {}) => {
   const session = `session-${story}`
   const r = reportOf(story, { status, size, dollars, at, start: at, end: at })
   r.session = session
@@ -155,16 +148,14 @@ const ranBuild = (w, story, at, { size = 'S', dollars = 10, briefed = { model: '
   r.usage.roles.builder.requests = split.reduce((n, x) => n + x.requests, 0)
   r.models = { builder: briefed }
   r.ran_on = ranOn
-  if (old) sessionLog(w, session, split.flatMap((x, i) => Array.from({ length: x.requests }, (_, k) => ranLine(`${story}-${i}-${k}`, at, x.model, x.effort))))
-  else r.usage.roles.builder.ran = split
+  r.usage.roles.builder.ran = split
   w.report(story, r)
 }
 
 test('a build any of whose builder requests ran off the configured model is kept out of health and the baselines, and listed apart', () => {
   const w = world('ran-apart')
-  // ST53 ran wholly on Sonnet, its report written before reports kept the split: its transcript says so. ST11 began on
-  // Sonnet, its report keeping the split.
-  ranBuild(w, 'ST53', '2026-12-01T01:00:00Z', { dollars: 2, old: true, split: [{ model: 'claude-sonnet-5-5', effort: 'high', requests: 4 }] })
+  // ST53 ran wholly on Sonnet; ST11 began on Sonnet. Each report keeps the split.
+  ranBuild(w, 'ST53', '2026-12-01T01:00:00Z', { dollars: 2, split: [{ model: 'claude-sonnet-5-5', effort: 'high', requests: 4 }] })
   ranBuild(w, 'ST11', '2026-12-01T02:00:00Z', {
     dollars: 3,
     split: [
@@ -172,7 +163,7 @@ test('a build any of whose builder requests ran off the configured model is kept
       { model: 'claude-opus-5-5', effort: 'high', requests: 5 },
     ],
   })
-  for (let i = 0; i < 5; i++) ranBuild(w, `ST2${i}`, `2026-12-01T1${i}:00:00Z`, { dollars: 10 + i, old: i === 0 })
+  for (let i = 0; i < 5; i++) ranBuild(w, `ST2${i}`, `2026-12-01T1${i}:00:00Z`, { dollars: 10 + i })
   const health = w.loop('health', '--json')
   assert.equal(health.status, 0, health.err)
   // Kept out: five runs, $10 to $14, whose first five set the S baseline at their median, $12.
@@ -215,13 +206,12 @@ test("the effort trial counts a build only when every builder request ran at its
   const trial = { model: 'opus', effort: 'medium', trial: true }
   const high = [{ model: 'claude-opus-5-5', effort: 'high', requests: 3 }]
   const medium = [{ model: 'claude-opus-5-5', effort: 'medium', requests: 3 }]
-  // ST60 and ST61 were briefed at medium in the trial and ran every request at high, as their transcripts show; ST43 too,
-  // its report keeping the split; ST30 and ST31 ran at medium.
-  ranBuild(w, 'ST60', '2026-12-02T01:00:00Z', { briefed: trial, split: high, old: true })
-  ranBuild(w, 'ST61', '2026-12-02T02:00:00Z', { briefed: trial, split: high, old: true })
+  // ST60, ST61 and ST43 were briefed at medium in the trial and ran every request at high; ST30 and ST31 ran at medium.
+  ranBuild(w, 'ST60', '2026-12-02T01:00:00Z', { briefed: trial, split: high })
+  ranBuild(w, 'ST61', '2026-12-02T02:00:00Z', { briefed: trial, split: high })
   ranBuild(w, 'ST43', '2026-12-02T03:00:00Z', { briefed: trial, split: high })
   ranBuild(w, 'ST30', '2026-12-02T04:00:00Z', { briefed: trial, split: medium })
-  ranBuild(w, 'ST31', '2026-12-02T05:00:00Z', { briefed: trial, split: medium, old: true })
+  ranBuild(w, 'ST31', '2026-12-02T05:00:00Z', { briefed: trial, split: medium })
   const { out, text } = tallied(w)
   assert.equal(out.trial.builds, 2, JSON.stringify(out.trial))
   lineOf(text, 'trial of medium effort', '2 of 5 builds')
@@ -274,35 +264,6 @@ test('a report predicts no triggers, and the tally counts trigger misses only in
   const named = Object.fromEntries((out.misses?.risk || []).map((m) => [m.name, m]))
   assert.ok(!named[DEV], `no miss where nothing was predicted: ${JSON.stringify(out.misses)}`)
   assert.deepEqual(named[LOOPS], { name: LOOPS, over: ['ST203', 'ST204'], under: [] })
-})
-
-test('the tally reads a report written before the span from its transcripts by the same span, never rewriting it; one whose transcripts are gone counts as written, named', () => {
-  const w = world('recount')
-  const t0 = Date.parse('2026-12-10T10:00:00Z')
-  const at = (s) => new Date(t0 + s * 1000).toISOString()
-  // ST05's report, written before the span: charged from the end of another run's report, $0.12 and no minutes.
-  const old = reportOf('ST05', { dollars: 0.12, at: at(400), start: at(300), end: at(300) })
-  old.session = 'session-ST05'
-  old.usage.agents[0].id = 'session-ST05'
-  old.usage.minutes = 0
-  w.report('ST05', old)
-  fs.writeFileSync(path.join(w.work, 'tmp', 'loop', 'ST05', 'events.jsonl'), `${JSON.stringify({ step: 'brief', at: at(0), end: at(1), exit: 0, session: 'session-ST05' })}\n`)
-  // Each request $0.85005 at Opus's prices: the build's three, from its brief on, and one from before it.
-  const big = () => usage(1000000, 10000, 10000)
-  sessionLog(w, 'session-ST05', [request('x0', at(-600), big()), request('x1', at(60), big()), request('x2', at(120), big()), request('x3', at(300), big())])
-  const file = path.join(w.work, 'tmp', 'loop', 'ST05', 'report.json')
-  const written = fs.readFileSync(file, 'utf8')
-  // ST06's report, written before the span, whose session's transcripts are gone.
-  const gone = reportOf('ST06', { size: 'M', dollars: 7, at: at(900), start: at(800), end: at(850) })
-  gone.session = 'session-ST06'
-  w.report('ST06', gone)
-  const { out, text } = tallied(w)
-  assert.match(out.line, /S 1 run \$2\.55/, 'ST05 as its transcripts show it ran, from its brief')
-  assert.match(out.line, /M 1 run \$7\.00/, 'ST06 as it was written')
-  assert.equal(out.health.S.minutes, 4)
-  assert.deepEqual(out.as_written, ['ST06'])
-  lineOf(text, 'ST06', 'as written')
-  assert.equal(fs.readFileSync(file, 'utf8'), written, 'the report is never rewritten')
 })
 
 test("health names each baseline's date, the loop commit whose tally computed it and the builds it was taken from", () => {

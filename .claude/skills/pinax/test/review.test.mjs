@@ -114,19 +114,16 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.match(next.why, /security/)
 
   // Re-rated low, a spec's own Risk: high. under it: the spec holds it there.
-  const done = '- **Done when**: `scripts/dev test tests/tests/a.rs && scripts/dev check`'
-  const specced = EPIC.replace(done, `${done}. Risk: high.`)
-  const spec = world('rerate-spec', { epic: specced })
-  builtToGate(spec, undefined, specced)
+  const spec = world('rerate-spec', { story: { done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.' } })
+  builtToGate(spec)
   reviewBy(spec, spec.records, 'general', 'g1')
   next = nextOf(spec)
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /security/)
 
   // Declared high and re-rated low, above no floor: no security reviewer.
-  const high = '**Risk**: high: it might touch the commit path'
-  const down = world('rerate-down', { epic: declaring(high) })
-  builtToGate(down, undefined, declaring(high))
+  const down = world('rerate-down', { story: declaring('high: it might touch the commit path') })
+  builtToGate(down)
   reviewBy(down, down.records, 'general', 'g1')
   next = nextOf(down)
   assert.equal(next.step, 'push', next.why)

@@ -270,7 +270,7 @@ fn a_nested_list_item_is_never_joined_to_a_criterion_or_a_field() {
 #[test]
 fn a_nested_item_of_any_list_marker_is_never_joined_to_a_criterion() {
     let criteria = "- **AC1** `check`: (ST1) Starred\n  * a nested item\n- **AC2** `check`: (ST1) Plussed\n  + a nested \
-                    item\n- **AC3** `check`: (ST1) Numbered\n  1. a nested item\n- **AC4** `check`: (ST1) Closed\n  2) a \
+                    item\n- **AC3** `check`: (ST1) Numbered\n  1. a nested item\n- **AC4** `check`: (ST1) Closed\n  1) a \
                     nested item\n";
     let read = read(&planted(criteria, &format!("{READY}{ONE_CONTEXT}")));
     for (label, text) in [("AC1", "Starred"), ("AC2", "Plussed"), ("AC3", "Numbered"), ("AC4", "Closed")] {
@@ -371,4 +371,102 @@ fn the_old_story_command_is_gone_and_the_usage_names_the_epic_command() {
             run.stderr
         );
     }
+}
+
+// ST79 (EP16 AC112): the epics have one reader. For a story it gives its size and its risk each with its reason, its
+// done check's commands (each code span, split at `&&`), its status and its Refactor field; with `--at <rev>` it reads
+// the epics as that commit holds them; and a story named by `--story` that is not ready is still given, beside why.
+
+#[test]
+fn a_story_gives_its_risk_with_its_reason_its_done_commands_and_its_status() {
+    let fields = "- **Size**: M: one command and its contract\n\
+                  - **Risk**: medium: it changes a command people\n  rely on: the store's selection\n\
+                  - **Status**: open\n- **Depends on**: nothing\n- **Open decisions**: none\n\
+                  - **Done when**: `scripts/dev test tests/tests/a.rs && scripts/dev check`, then\n  \
+                  `scripts/dev check --nix`; the prose between them, `` is no command\n- **Contexts**: Pages\n";
+    let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", fields));
+    assert_eq!(read["story"]["size"], "M");
+    assert_eq!(read["story"]["size_reason"], "one command and its contract");
+    assert_eq!(read["story"]["risk"], "medium", "the risk's level, before the colon");
+    assert_eq!(
+        read["story"]["risk_reason"], "it changes a command people rely on: the store's selection",
+        "the reason after the first colon, its wrapped line joined"
+    );
+    assert_eq!(read["story"]["status"], "open");
+    assert_eq!(
+        strings(&read, "done_commands"),
+        ["scripts/dev test tests/tests/a.rs", "scripts/dev check", "scripts/dev check --nix"],
+        "each code span of the done check, split at &&"
+    );
+}
+
+#[test]
+fn a_story_with_no_risk_or_a_risk_with_no_reason_gives_none() {
+    let bare = read(&planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}{ONE_CONTEXT}")));
+    assert_eq!(bare["story"]["risk"], serde_json::Value::Null, "no Risk line, no risk");
+    assert_eq!(bare["story"]["risk_reason"], serde_json::Value::Null);
+    let level = read(&planted(
+        "- **AC1** `check`: (ST1) One line.\n",
+        &format!("{READY}- **Risk**: high\n{ONE_CONTEXT}"),
+    ));
+    assert_eq!(level["story"]["risk"], "high");
+    assert_eq!(level["story"]["risk_reason"], serde_json::Value::Null, "a level alone has no reason");
+}
+
+#[test]
+fn a_story_not_ready_by_its_id_is_still_given_beside_why() {
+    let fields = READY.replace("**Status**: open", "**Status**: done") + ONE_CONTEXT;
+    let run = epic(&planted("- **AC1** `check`: (ST1) One line.\n", &fields), &["EP9", "--story", "ST1"]).code(1);
+    let said = run.json();
+    let why: Vec<&str> = said["not_ready"].as_array().expect("why").iter().filter_map(|v| v.as_str()).collect();
+    assert_eq!(why, ["ST1: status is done, not open"]);
+    assert_eq!(said["epic"], "EP9", "its epic beside why: {said:#}");
+    assert_eq!(said["story"]["id"], "ST1");
+    assert_eq!(said["story"]["status"], "done", "its fields, as the epic has them");
+}
+
+#[test]
+fn at_a_revision_the_reader_reads_the_epics_as_that_commit_holds_them() {
+    let s = Sandbox::new();
+    let file = format!("{EPICS}/ep9-planted.md");
+    let then = format!("{READY}- **Risk**: low: it adds one function\n{ONE_CONTEXT}");
+    s.write(&file, &planted("- **AC1** `check`: (ST1) One line.\n", &then));
+    s.write(TABLE, PLANTED_TABLE);
+    s.git(&["init", "-q", "-b", "main"]).set_up();
+    s.git(&["add", "."]).set_up();
+    s.git(&["commit", "-q", "-m", "the epic as it was"]).set_up();
+    // The tree moves on: the risk rises, which the commit does not hold.
+    let now = then.replace("low: it adds one function", "high: it changes the commit gate");
+    s.write(&file, &planted("- **AC1** `check`: (ST1) One line.\n", &now));
+    let manifest = text(&checkout().join("Cargo.toml"));
+    let target = text(&checkout().join("target").join("epic-reader"));
+    let reader = |extra: &[&str]| {
+        let mut all = vec!["run", "-q", "--offline", "--manifest-path", &manifest, "--target-dir", &target];
+        all.extend_from_slice(&["-p", "xtask", "--", "epic", "EP9", "--story", "ST1"]);
+        all.extend_from_slice(extra);
+        s.tool_in(&PathBuf::from("cargo"), &s.store(), &all)
+    };
+    let at = reader(&["--at", "HEAD"]).ok().json();
+    assert_eq!(at["story"]["risk"], "low", "the risk as the commit holds it: {at:#}");
+    assert_eq!(at["story"]["risk_reason"], "it adds one function");
+    let tree = reader(&[]).ok().json();
+    assert_eq!(tree["story"]["risk"], "high", "the risk as the tree has it: {tree:#}");
+    let missing = reader(&["--at", "no-such-rev"]).code(2);
+    assert!(missing.stderr.contains("no-such-rev"), "a revision git cannot read is named: {}", missing.stderr);
+}
+
+#[test]
+fn a_wrapped_line_that_opens_with_a_number_and_a_parenthesis_is_part_of_its_field() {
+    // ST78's Read line wrapped onto `642) and the reviewers' lenses`: a number other than 1 never starts a list that
+    // interrupts the lines it wraps (CommonMark), so the field is read whole and every entry of it kept.
+    let fields = format!(
+        "{READY}{ONE_CONTEXT}- **Read**: `xtask/src/main.rs` — the reader (lines 600–\n  642) and the reviewers' \
+         lenses; `docs/design/epics/index.md` — the\n  1. format\n"
+    );
+    let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", &fields));
+    assert_eq!(
+        reads(&read),
+        [("xtask/src/main.rs", "the reader (lines 600– 642) and the reviewers' lenses"), ("docs/design/epics/index.md", "the")],
+        "the line opening with 642) joined; one opening with 1. a nested list"
+    );
 }

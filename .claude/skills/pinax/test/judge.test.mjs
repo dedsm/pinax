@@ -240,19 +240,7 @@ test("the judge's findings count the general reviewer's alone, each other kind's
   // After it, the docs and security reviewers were called too: four findings a build, one of them high, all theirs.
   const byKind = { general, docs: { findings: 2, severities: { low: 2 } }, security: { findings: 1, severities: { high: 1 } } }
   series(w, 14, 4, head, { severities: { low: 3, high: 1 }, byKind })
-  // One build's report kept no findings by kind: they are read from its review records, which remain.
-  series(w, 14, 1, head, { severities: { low: 3, high: 1 } }, 4)
-  fs.writeFileSync(
-    path.join(w.work, 'tmp', 'loop', 'ST1404', `review-${'a'.repeat(40)}.json`),
-    JSON.stringify({
-      at: '2026-12-14T04:30:00Z',
-      reviews: [
-        { kind: 'general', agent: 'g', findings: [{ id: 'R1', severity: 'low', title: 'x' }] },
-        { kind: 'docs', agent: 'd', findings: [{ id: 'R2', severity: 'low', title: 'y' }, { id: 'R3', severity: 'low', title: 'z' }] },
-        { kind: 'security', agent: 's', findings: [{ id: 'R4', severity: 'high', title: 'w' }] },
-      ],
-    }),
-  )
+  series(w, 14, 1, head, { severities: { low: 3, high: 1 }, byKind }, 4)
   const { out, text } = tallied(w)
   const m = changeOf(out, 'ST07').sizes.M
   assert.deepEqual([m.quality.findings.before, m.quality.findings.after], [1, 1], 'the general reviewer\'s findings, a build')

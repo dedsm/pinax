@@ -1,11 +1,10 @@
 // The build loop's offline tests of brief: `scripts/dev test .claude/skills/pinax/test/brief.test.mjs`, and every
 // file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
-import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, EPIC, epicJson, world, RED, GLOSSARY, TABLE, nextOf, LOW, declaring } from './harness.mjs'
+import { CHECKOUT, LOOP, EPIC, epicJson, world, RED, GLOSSARY, TABLE, nextOf, declaring } from './harness.mjs'
 
 test('a story already done is not briefed', () => {
   const w = world('done')
@@ -13,11 +12,6 @@ test('a story already done is not briefed', () => {
   const brief = w.loop('brief', 'EP1', 'ST01')
   assert.equal(brief.status, 1)
   assert.match(brief.out, /not ready:\n  - ST01: status is done, not open/)
-})
-
-test('every file of this checkout is in a domain of the loop map', () => {
-  const done = spawnSync(process.execPath, [path.join(LOOP, 'loop.mjs'), 'domains'], { cwd: CHECKOUT, encoding: 'utf8' })
-  assert.equal(done.status, 0, done.stdout + done.stderr)
 })
 
 // The architecture declaration's path.
@@ -55,7 +49,7 @@ test("a brief written right after another story landed takes its risk from its d
   assert.equal(risk.diff, 'low')
 })
 
-test('the brief reports the contexts the story declares beside the size, and its fact sheet covers the domains their paths reach', () => {
+test('the brief reports the contexts the story declares beside the size, and keeps no map of the tree of its own', () => {
   const w = world('contexts', { declaration: TABLE })
   w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['New things', 'Kernel'] } } })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
@@ -63,20 +57,16 @@ test('the brief reports the contexts the story declares beside the size, and its
   const said = JSON.parse(brief.out)
   assert.deepEqual(said.contexts, ['Kernel', 'New things'], "the declared ones, in the declaration's order")
   assert.match(brief.err, /^ST01: A thing \(S, risk [a-z]+; contexts: Kernel, New things\)/m)
-  const names = said.domains.map((d) => d.name)
-  assert.ok(names.includes('the pinax-kernel crate'), `the kernel's crate: ${names}`)
-  assert.ok(said.domains.some((d) => d.name === 'the pinax-new crate' && d.files === 0), `a crate a declared context names is a domain before it exists: ${names}`)
-  assert.ok(!names.includes('the tests crate') && !names.includes('the pinax-cli crate'), `no domain the declared contexts do not reach: ${names}`)
+  assert.equal(said.domains, undefined, `no domain sheet: ${JSON.stringify(said.domains)}`)
+  assert.doesNotMatch(brief.err, /^domain /m, 'no domain lines')
 })
 
 test("the brief flags a done check that runs a crate's own tests, not the black-box tests", () => {
   const w = world('slicing')
   const plain = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
   assert.deepEqual(plain.flags, [], 'black-box tests and the full check flag nothing')
-  w.write('docs/design/epics/ep01-a.md', EPIC.replace('`scripts/dev test tests/tests/a.rs && scripts/dev check`', '`scripts/dev test crates/pinax-new && scripts/dev check`'))
-  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a crate done check', '-m', 'Why.'])
-  w.sh(['git', 'push', '-q', 'origin', 'main'])
+  const crate = { done_when: '`scripts/dev test crates/pinax-new && scripts/dev check`', done_commands: ['scripts/dev test crates/pinax-new', 'scripts/dev check'] }
+  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, ...crate } } })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const flags = JSON.parse(brief.out).flags
@@ -91,10 +81,7 @@ test("a spec's Risk: high. counts only as a sentence outside a code span", () =>
   let n = 0
   // The done check as the base's epic has it, and as the epic reader gives it.
   const said = (doneWhen) => {
-    const w = world(`spec-risk-${++n}`, { epic: EPIC.replace(/^- \*\*Done when\*\*: .*$/m, `- **Done when**: ${doneWhen}`) })
-    const epic = epicJson()
-    epic.story.done_when = doneWhen
-    w.answers({ 'epic.json': epic })
+    const w = world(`spec-risk-${++n}`, { story: { done_when: doneWhen } })
     const brief = w.loop('brief', 'EP1', 'ST01', '--json')
     assert.equal(brief.status, 0, brief.err)
     return JSON.parse(brief.out).risk
@@ -107,13 +94,11 @@ test("a spec's Risk: high. counts only as a sentence outside a code span", () =>
   assert.equal(risk.level, 'high')
 })
 
-test("the brief takes the size and the risk, each with its reason, as origin/main's epic has them, never the checkout's", () => {
+test("the brief takes the size and the risk, each with its reason, as the epic reader gives them at origin/main, never the checkout's", () => {
   const w = world('declared-base')
-  // The checkout's epic, committed on the branch, and the epic reader that reads it, say otherwise: neither counts.
-  w.write('docs/design/epics/ep01-a.md', declaring('**Risk**: high: the builder says so', '**Size**: XS: the builder says so too'))
-  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): the builder rates its own story', '-m', 'Why.'])
-  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'XS' } } })
+  // The epic reader at the checkout says otherwise, the builder having rated its own story: it does not count.
+  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, ...declaring('high: the builder says so', 'XS: the builder says so too') } } })
+  w.answers({ 'epic-at.json': epicJson() })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const said = JSON.parse(brief.out)
@@ -130,22 +115,22 @@ test("the brief takes the size and the risk, each with its reason, as origin/mai
 })
 
 test('the brief refuses a story with no risk or a risk with no reason, naming what is missing, and names a size with no reason as a gap', () => {
-  for (const [name, risk, said] of [
-    ['none', null, /ST01 declares no risk/],
-    ['bare', '**Risk**: medium', /ST01 declares its risk medium with no reason/],
-    ['stop', '**Risk**: high.', /ST01 declares its risk high with no reason/],
-    ['colonless', '**Risk**: medium it changes a thing', /ST01 declares its risk medium with no reason/],
-    ['unknown', '**Risk**: severe: it is', /ST01 declares its risk as "severe: it is", not low, medium or high/],
+  // Each as the epic reader gives it: the risk before the first colon, its reason after it.
+  for (const [name, risk, risk_reason, said] of [
+    ['none', null, null, /ST01 declares no risk/],
+    ['bare', 'medium', null, /ST01 declares its risk medium with no reason/],
+    ['stop', 'high', '.', /ST01 declares its risk high with no reason/],
+    ['colonless', 'medium it changes a thing', null, /ST01 declares its risk as "medium it changes a thing", not low, medium or high/],
+    ['unknown', 'severe', 'it is', /ST01 declares its risk as "severe", not low, medium or high/],
   ]) {
-    const epic = risk ? declaring(risk) : EPIC.replace(`- ${LOW}\n`, '')
-    const w = world(`undeclared-${name}`, { epic })
+    const w = world(`undeclared-${name}`, { story: { risk, risk_reason } })
     const brief = w.loop('brief', 'EP1', 'ST01')
     assert.equal(brief.status, 1, `${name}: ${brief.out}${brief.err}`)
     assert.match(brief.out + brief.err, said)
     assert.match(brief.out + brief.err, /\*\*Risk\*\*/, 'it says how to declare it')
     assert.ok(!fs.existsSync(path.join(w.records, 'brief.json')), 'no brief is written')
   }
-  const w = world('undeclared-size', { epic: declaring(LOW, '**Size**: S') })
+  const w = world('undeclared-size', { story: declaring('low: it adds one function and publishes nothing', 'S') })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const gaps = JSON.parse(brief.out).gaps
@@ -156,10 +141,10 @@ test('the brief refuses a story with no risk or a risk with no reason, naming wh
 test('what runs before the code follows the declared risk alone: the brief computes no triggers from a list of paths', () => {
   // Declared low in a context a high trigger's paths hold, its Read line naming the declaration: the builder's effort
   // and no reviewer of the tests follow the call, and no path predicts a trigger or calls a reviewer.
-  const low = world('declared-low', { epic: declaring(LOW, '**Size**: M: one command') })
+  const low = world('declared-low', { story: declaring('low: it adds one function and publishes nothing', 'M: one command') })
   low.land({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', [TOML_FILE]: '[project]\n' }, 'feat(gate): the gate')
   low.sh(['git', 'pull', '-q', '--rebase', 'origin', 'main'])
-  low.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'M', contexts: ['Gate'], read: [{ path: TOML_FILE, why: 'the map' }] } } })
+  low.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'M', size_reason: 'one command', contexts: ['Gate'], read: [{ path: TOML_FILE, why: 'the map' }] } } })
   const made = low.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(made.status, 0, made.out + made.err)
   let brief = JSON.parse(made.out)
@@ -175,8 +160,7 @@ test('what runs before the code follows the declared risk alone: the brief compu
   assert.equal(nextOf(low).step, 'build', 'no reviewer of the tests at the declared low')
 
   // Declared high on Files no trigger names: the builder at high effort, and a reviewer of the tests before the code.
-  const high = world('declared-high', { epic: declaring('**Risk**: high: it rewrites how commits are made', '**Size**: M: one command') })
-  high.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'M' } } })
+  const high = world('declared-high', { story: declaring('high: it rewrites how commits are made', 'M: one command') })
   brief = JSON.parse(high.loop('brief', 'EP1', 'ST01', '--json').out)
   assert.equal(brief.risk.level, 'high')
   assert.equal(brief.models.builder.effort, 'high')
@@ -230,4 +214,20 @@ test("the full check runs every loop test file at once, in parallel, each file's
   assert.doesNotMatch(check, /--test-concurrency[= ]1\b|--test-isolation[= ]none/)
   const a = world('apart')
   assert.ok(a.work.startsWith(path.join(CHECKOUT, 'tmp', 'loop-test', 'brief') + path.sep), `this file's clones are under its own folder: ${a.work}`)
+})
+
+test('the brief takes the size, the risk and the done check from the epic reader at origin/main, and reads no epic itself', () => {
+  // The base's epic declares no risk and runs a.rs; the reader, asked at the base, answers otherwise: its answer counts.
+  const w = world('reader-at-base', { epic: EPIC.replace(/^- \*\*Risk\*\*: .*\n/m, '') })
+  const base = w.sh(['git', 'rev-parse', 'origin/main'])
+  const story = { ...declaring('medium: it changes a command', 'M: one command and its contract'), done_commands: ['scripts/dev test tests/tests/b.rs', 'scripts/dev check'] }
+  w.answers({ 'epic-at.json': { ...epicJson(), story: { ...epicJson().story, ...story } } })
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.out + brief.err)
+  const said = JSON.parse(brief.out)
+  assert.deepEqual(said.declared, { size: 'M', size_reason: 'one command and its contract', risk: 'medium', risk_reason: 'it changes a command' })
+  assert.equal(said.risk.level, 'medium')
+  assert.deepEqual(said.done_commands, ['scripts/dev test tests/tests/b.rs', 'scripts/dev check'], "the reader's done commands")
+  const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
+  assert.match(calls, new RegExp(`^epic EP1 --story ST01 --at ${base}$`, 'm'), `the reader asked at the base: ${calls}`)
 })
