@@ -3,10 +3,24 @@
 # for scripts/dev and gh, and the check that every file of the checkout is in a domain of the loop's map.
 # Every test file at once: node --test runs each in a process of its own, in parallel, each file's clones under its own
 # folder (the harness's). Given CHECK_JUNIT (scripts/dev check --junit), its JUnit report goes there as loop.xml, and the
-# readable one to the terminal.
+# readable one to the terminal. The report is written whole or not at all: a run ended early (the check stops the
+# checks beside it when another part fails) leaves no loop.xml for the gate to read.
+#   --shard <i>/<n>   the i-th of n shares of the test files (node --test --test-shard): CI runs every share, each in
+#                     a job of its own beside `scripts/dev check --without loop`, so every test still runs on each
+#                     platform.
+# They build nothing and read nothing the check builds, so the check starts them first:
+# check.d: beside the build
 set -euo pipefail
+shard=()
+if [[ ${1-} == --shard ]]; then
+  [[ ${2-} =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || { echo "check.d/loop: --shard takes <i>/<n>" >&2; exit 2; }
+  shard=("--test-shard=$2")
+fi
 report=()
 if [[ -n ${CHECK_JUNIT-} ]]; then
-  report=(--test-reporter=junit "--test-reporter-destination=$CHECK_JUNIT/loop.xml" --test-reporter=spec --test-reporter-destination=stdout)
+  report=(--test-reporter=junit "--test-reporter-destination=$CHECK_JUNIT/loop.xml.part" --test-reporter=spec --test-reporter-destination=stdout)
 fi
-node --test "${report[@]}" .claude/skills/pinax/test/*.test.mjs
+status=0
+node --test "${shard[@]}" "${report[@]}" .claude/skills/pinax/test/*.test.mjs || status=$?
+if [[ -n ${CHECK_JUNIT-} ]]; then mv "$CHECK_JUNIT/loop.xml.part" "$CHECK_JUNIT/loop.xml"; fi
+exit "$status"
