@@ -89,6 +89,9 @@ pub enum Command {
     Day(DayArgs),
     /// Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error).
     Health(HealthArgs),
+    /// The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since,
+    /// what moved in the last N days.
+    Review(ReviewArgs),
     /// The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or
     /// with --check) say whether git runs them, repairing nothing.
     Hooks(HooksArgs),
@@ -113,6 +116,7 @@ impl Command {
             Command::Encrypt(args) => args.json,
             Command::Links(args) => args.json,
             Command::Q(args) => args.json,
+            Command::Review(args) => args.json,
             Command::Activity(args) => args.json || args.warm,
             Command::Config(args) => args.json,
             _ => false,
@@ -142,7 +146,7 @@ impl Command {
             Command::Links(_) => CommandClass::PageReader,
             Command::Reindex(args) if args.check && !args.staged => CommandClass::PageReader,
             Command::Reindex(_) => CommandClass::Writer,
-            Command::Q(_) | Command::Activity(_) => CommandClass::PageReader,
+            Command::Q(_) | Command::Activity(_) | Command::Review(_) => CommandClass::PageReader,
             Command::Capture(_) => CommandClass::Writer,
             Command::Log(args) if args.page().is_some() => CommandClass::PageReader,
             Command::Log(_) => CommandClass::Writer,
@@ -524,6 +528,23 @@ pub struct HealthArgs {
     /// Every token, workload first, for a notification.
     #[arg(long, group = "out_mode")]
     pub notify: bool,
+}
+
+/// `review`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct ReviewArgs {
+    /// Window mode: what moved in the last DAYS (at most a century).
+    #[arg(long, value_name = "DAYS", value_parser = clap::value_parser!(i64).range(0..=36_500))]
+    pub since: Option<i64>,
+    /// Gone-quiet threshold for every page, overriding pinax.toml and the pages' own `quiet_days` (default: each
+    /// page's own).
+    #[arg(long, value_name = "DAYS")]
+    pub stale: Option<i64>,
+    /// How many log entries to show.
+    #[arg(long, value_name = "N", default_value_t = 5)]
+    pub log: usize,
+    #[arg(long)]
+    pub json: bool,
 }
 
 /// `new`'s arguments: the kind, the slug, the fields, and one shape at most.

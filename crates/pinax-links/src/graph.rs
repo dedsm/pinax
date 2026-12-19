@@ -32,6 +32,13 @@ pub fn ancestors<'a>(page: &'a Node, index: &RefIndex<'a>) -> Vec<&'a Node> {
     chain
 }
 
+/// The name `page`'s `parent` gives, its target's last part (`[[areas/x]]` → `x`), when it has one: what a goal's line
+/// shows of its parent.
+pub fn parent_name(page: &Page) -> Option<String> {
+    let value = page.get("parent").filter(|v| !v.is_falsy())?.to_python_str();
+    Some(ref_target(&value).rsplit('/').next().unwrap_or_default().to_owned())
+}
+
 /// Whether `child`'s `parent` names the page at `path`: a path form by that path, a bare name by its stem (even one
 /// other pages share: a path form is what tells them apart).
 fn parent_is(child: &Page, path: &RelPath) -> bool {

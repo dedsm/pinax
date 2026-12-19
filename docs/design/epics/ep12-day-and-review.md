@@ -116,7 +116,7 @@ Brain tests to cover: review cases of test_fast_day, test_fast_activity, test_fa
 
 - **Size**: M
 - **Risk**: low: a new read-only command.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST27
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/review.rs && scripts/dev check`

@@ -6,7 +6,7 @@
 //! The domain is pure: the caller reads the store (the pages, the configuration, the clock's dates, the tasks, the
 //! crypt state, whether git runs) and hands the values in; the rules are functions over them: the token table
 //! (`token`), an item and its flags (`item`), the limit groups (`limits`), the pick's ranking and places (`pick`), the
-//! store tokens from the store's upkeep (`hygiene`), and what `health` prints and its exit status (`health`).
+//! store tokens from the store's upkeep (`hygiene`), what `health` prints and its exit status (`health`), and the review's view and its weekly cut (`review`).
 
 pub mod briefing;
 pub mod health;
@@ -14,4 +14,5 @@ pub mod hygiene;
 pub mod item;
 pub mod limits;
 pub mod pick;
+pub mod review;
 pub mod token;

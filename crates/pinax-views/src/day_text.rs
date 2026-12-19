@@ -46,7 +46,7 @@ fn has(item: &ItemJson, flag: Flag) -> bool {
 /// One item as a line: its title (a milestone's with its page), its people (a task's), its date, its age (an undated
 /// task's), how long it has been quiet past its threshold, the flags that matter, its next milestone, then its next
 /// step; after `label` padded to 11 when there is one.
-fn item_line(item: &ItemJson, label: Option<&str>) -> String {
+pub(crate) fn item_line(item: &ItemJson, label: Option<&str>) -> String {
     let is = |t: ItemType| item.kind_of.0 == t;
     let mut bits = vec![if is(ItemType::Milestone) {
         format!("{} (milestone of {})", item.title, item.path.as_deref().unwrap_or_default())

@@ -23,6 +23,7 @@ mod new;
 mod normalize;
 mod q;
 mod reindex;
+mod review;
 mod rotate_log;
 mod state;
 mod today;
@@ -227,6 +228,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Activity(args) => activity::run(args, cx, out, err),
         Command::Day(args) => day::run(args, cx, out),
         Command::Health(args) => health::run(args, cx, out),
+        Command::Review(args) => review::run(args, cx, out, err),
         Command::Hooks(args) => hooks::run(args, cx, out, err),
         Command::Init(args) => init::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),

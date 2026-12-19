@@ -18,7 +18,7 @@ use crate::args::HealthArgs;
 /// Runs `health` with `args`: what it prints, and its exit status.
 pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write) -> io::Result<u8> {
     let fetch = (!args.no_fetch).then_some(cx.fetch_timeout);
-    let read = briefed(cx, Ask { no_dstask: false, fetch, stale: args.stale, unbounded: args.notify });
+    let read = briefed(cx, Ask { no_dstask: false, fetch, stale: args.stale, unbounded: args.notify, review: None });
     let now = cx.clock.now();
     let made = Made::at(now, cx.clock.utc_offset(now));
     if read.store.is_none() {

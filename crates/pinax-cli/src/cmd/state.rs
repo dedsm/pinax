@@ -12,6 +12,7 @@ use std::time::Duration;
 use pinax_activity::clock::{Dating, Sources, read};
 use pinax_attention::briefing::{Briefing, Git, Reading, briefing, empty, locked};
 use pinax_attention::hygiene::{ConfigRead, NOW_PAGE, NowPage, Upkeep};
+use pinax_attention::review::{ReviewReads, ReviewView, review};
 use pinax_capture::log;
 use pinax_capture::rotate::due;
 use pinax_commits::hooks::problems;
@@ -28,7 +29,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::ReadError;
 use pinax_lifecycle::version::{CLI_VERSION, StoreVersion, store_version};
 use pinax_links::blanking::texts;
-use pinax_links::generated::Entry;
+use pinax_links::generated::{Entry, INDEX};
 use pinax_links::lint::lint;
 use pinax_pages::discover;
 use pinax_pages::fields;
@@ -54,6 +55,8 @@ pub struct Ask {
     pub stale: Option<i64>,
     /// Read the activity clock with no time budget (`health --notify`).
     pub unbounded: bool,
+    /// `review`: its view too, with this many log entries.
+    pub review: Option<usize>,
 }
 
 /// The briefing, and what the documents say of the store beside it.
@@ -68,6 +71,10 @@ pub struct Briefed {
     pub locked: bool,
     /// PERSONAL.md's text, when it can be read.
     pub personal: Option<String>,
+    /// The review's view, when the reader asked for it.
+    pub review: Option<ReviewView>,
+    /// The configuration's problems, each its message; or why it could not be read at all.
+    pub config_read: ConfigRead,
 }
 
 /// The store's repository, as the briefing reads it.
@@ -85,7 +92,16 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     let path = cx.store.display().to_string();
     if !has_store(cx.store) {
         let config = DayConfig { ok: Some(true), errors: Vec::new() };
-        return Briefed { briefing: empty(), store: None, config, window: 14, locked: false, personal: None };
+        return Briefed {
+            briefing: empty(),
+            store: None,
+            config,
+            window: 14,
+            locked: false,
+            personal: None,
+            review: None,
+            config_read: ConfigRead::Ok,
+        };
     }
     let crypt = cx.crypt_state();
     let git = git(cx);
@@ -97,6 +113,8 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
             window: 14,
             locked: true,
             personal: None,
+            review: None,
+            config_read: ConfigRead::Ok,
         };
     }
     let builtin: Vec<&str> = fields::names().collect();
@@ -116,28 +134,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         }
     };
     let listed = cx.universe.files();
-    // Each page with its body, its generated regions blanked, where its tasks' mentions are read; a page that cannot
-    // be read is named, one still ciphertext left to the encryption token.
-    let mut unreadable = Vec::new();
-    let mut pages: Vec<Listed> = Vec::new();
-    let mut bodies: Vec<String> = Vec::new();
-    for path in discover::pages(&listed) {
-        let text = match cx.files.read_text(&path) {
-            Ok(text) => text,
-            Err(ReadError::Locked | ReadError::Missing) => continue,
-            Err(ReadError::NotText | ReadError::Unreadable(_)) => {
-                unreadable.push(path);
-                continue;
-            }
-        };
-        let entry = Entry::new(path, text);
-        let blanked = texts(entry.body());
-        let milestones = scan(&blanked);
-        if let Some(page) = entry.page {
-            pages.push(Listed { page, path: entry.path, milestones });
-            bodies.push(blanked.blanked().to_owned());
-        }
-    }
+    let Paged { pages, bodies, lines, unreadable } = paged(cx, &listed);
     let dating: Vec<Dating<'_>> = pages.iter().map(|l| (&l.path, Some(&l.page))).collect();
     let budget = config.value("activity.budget_seconds").as_int().and_then(|s| u64::try_from(s).ok()).unwrap_or(0);
     let budget = (budget > 0 && !ask.unbounded).then(|| Duration::from_secs(budget));
@@ -149,8 +146,10 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     } else {
         context::mentions(nodes.iter().zip(bodies.iter().map(String::as_str)))
     };
-    let upkeep =
-        upkeep(cx, UpkeepOf { crypt: &crypt, git: &git, config: read_as, listed, nodes: &nodes, unreadable, ask });
+    let upkeep = upkeep(
+        cx,
+        UpkeepOf { crypt: &crypt, git: &git, config: read_as.clone(), listed, nodes: &nodes, unreadable, ask },
+    );
     let reading = Reading {
         today: cx.clock.today(),
         pages: &pages,
@@ -167,14 +166,56 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         StoreVersion::Stamped(stamp) => stamp.to_i64(),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
+    let briefing = briefing(&reading);
+    let review = ask.review.map(|log| {
+        let index = cx.files.read_text(&INDEX).ok();
+        review(&reading, &briefing, &ReviewReads { index: index.as_deref(), lines: &lines, log })
+    });
     Briefed {
-        briefing: briefing(&reading),
+        briefing,
         store: Some(DayStore { path, version, cli_version: CLI_VERSION }),
         config: DayConfig { ok: Some(errors.is_empty()), errors },
         window: config.value("due.window_days").as_int().unwrap_or(14),
         locked: false,
         personal: cx.files.read_text(&PERSONAL_FILE).ok(),
+        review,
+        config_read: read_as,
     }
+}
+
+/// The store's pages with frontmatter, each with its body's milestones; their bodies with the generated regions
+/// blanked, where the tasks' mentions are read; their lines; and the pages that cannot be read.
+pub struct Paged {
+    pub pages: Vec<Listed>,
+    pub bodies: Vec<String>,
+    pub lines: Vec<usize>,
+    pub unreadable: Vec<RelPath>,
+}
+
+/// Reads the pages among `listed`: a page that cannot be read is named, one still ciphertext left to the encryption
+/// token.
+pub fn paged(cx: &Context<'_>, listed: &[RelPath]) -> Paged {
+    let mut out = Paged { pages: Vec::new(), bodies: Vec::new(), lines: Vec::new(), unreadable: Vec::new() };
+    for path in discover::pages(listed) {
+        let text = match cx.files.read_text(&path) {
+            Ok(text) => text,
+            Err(ReadError::Locked | ReadError::Missing) => continue,
+            Err(ReadError::NotText | ReadError::Unreadable(_)) => {
+                out.unreadable.push(path);
+                continue;
+            }
+        };
+        let lines = text.lines().count();
+        let entry = Entry::new(path, text);
+        let blanked = texts(entry.body());
+        let milestones = scan(&blanked);
+        if let Some(page) = entry.page {
+            out.pages.push(Listed { page, path: entry.path, milestones });
+            out.bodies.push(blanked.blanked().to_owned());
+            out.lines.push(lines);
+        }
+    }
+    out
 }
 
 /// What the upkeep is read beside.
@@ -214,7 +255,11 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     let undigested = found
         .undigested
         .into_iter()
-        .filter_map(|p| files.read_bytes(&p).ok().map(|b| (u64::try_from(b.len()).unwrap_or(u64::MAX), named_date(&p))))
+        .filter_map(|p| {
+            let size = u64::try_from(files.read_bytes(&p).ok()?.len()).unwrap_or(u64::MAX);
+            let named = named_date(&p);
+            Some((p, size, named))
+        })
         .collect();
     let broken_links = lint(&of.listed, files).map(|report| report.errors.len()).unwrap_or(0);
     let now = files.read_text(&NOW_PAGE).ok().map(|text| {
@@ -235,7 +280,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         log_to_rotate: log.as_deref().and_then(due),
         log,
         undigested,
-        drifted: found.drifted.len(),
+        drifted: found.drifted,
         unreadable: of.unreadable,
         broken_links,
         now,

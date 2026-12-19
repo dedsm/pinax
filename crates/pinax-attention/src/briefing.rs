@@ -296,7 +296,27 @@ impl Sections {
     }
 }
 
-/// The briefing: the tokens, the limits with a maximum, the sources, the summary, the pick and the sections.
+/// A live goal of the quarter (brain's `_goal_rollup`): its live children, whether it stalled (it and every live child
+/// quiet past `quiet.goal_stall`) and whether it is orphaned (no live child).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoalRollup {
+    pub path: RelPath,
+    pub children: Vec<RelPath>,
+    pub stalled: bool,
+    pub orphaned: bool,
+}
+
+/// What the review reads beside the sections, from the same pass: each live work page's days since its effective
+/// activity, the live goals of the quarter, and the pages quiet past their threshold, quietest first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Rollup {
+    pub quiet_days: BTreeMap<RelPath, Option<i64>>,
+    pub goals: Vec<GoalRollup>,
+    pub quiet: Vec<(RelPath, i64)>,
+}
+
+/// The briefing: the tokens, the limits with a maximum, the sources, the summary, the pick, the sections and the
+/// rollup.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Briefing {
     pub tokens: Vec<Token>,
@@ -305,6 +325,7 @@ pub struct Briefing {
     pub summary: Summary,
     pub pick: Vec<Picked>,
     pub sections: Sections,
+    pub rollup: Rollup,
 }
 
 /// The integer `key` holds in `config` (the registry declares each key read here a bounded integer).
@@ -368,6 +389,7 @@ struct Goal<'a> {
     days: Option<i64>,
     stalled: bool,
     orphaned: bool,
+    children: Vec<&'a Node>,
 }
 
 /// The one pass: what the page items share, computed once.
@@ -441,7 +463,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             let children = live_children(g, &nodes);
             let stalled =
                 std::iter::once(g).chain(children.iter().copied()).all(|p| days_of(p).is_none_or(|d| d > stall));
-            Goal { node: g, days: days_of(g), stalled, orphaned: children.is_empty() }
+            Goal { node: g, days: days_of(g), stalled, orphaned: children.is_empty(), children }
         })
         .collect();
 
@@ -451,6 +473,20 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let all_groups = groups(&selected, config);
     let over: Vec<&Group> = all_groups.iter().filter(|g| g.over()).collect();
     let over_pages: BTreeSet<RelPath> = over.iter().flat_map(|g| g.items.iter().cloned()).collect();
+    let mut rollup = Rollup {
+        quiet_days: quiet_days.clone(),
+        goals: goals
+            .iter()
+            .map(|g| GoalRollup {
+                path: g.node.0.clone(),
+                children: g.children.iter().map(|c| c.0.clone()).collect(),
+                stalled: g.stalled,
+                orphaned: g.orphaned,
+            })
+            .collect(),
+        quiet: quiet.iter().map(|(n, d)| (n.0.clone(), *d)).collect(),
+    };
+    rollup.quiet.sort_by(|a, b| (-a.1, &a.0).cmp(&(-b.1, &b.0)));
     let pass = Pass { reading, quiet_days, thresholds, over_pages };
 
     // -- dstask: open tasks, owed and waiting -----------------------------------------------------------------------
@@ -651,7 +687,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             .with_line(said(" · ", &|g| format!("{} {}/{}", g.key.name(), g.items.len(), g.max))),
         );
     }
-    tokens.extend(store_tokens(reading, &nodes, &unmatched));
+    tokens.extend(store_tokens(reading, &unmatched));
     let tokens = sorted(tokens);
 
     // -- the pick ----------------------------------------------------------------------------------------------------
@@ -734,7 +770,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         line: String::new(),
     };
     summary.line = summary_line(&summary, &limits, &picked);
-    Briefing { tokens, limits, sources: sources(reading), summary, pick: picked, sections }
+    Briefing { tokens, limits, sources: sources(reading), summary, pick: picked, sections, rollup }
 }
 
 impl Item {
@@ -867,14 +903,9 @@ fn sources(reading: &Reading<'_>) -> Sources {
 /// The store tokens: the upkeep's (`hygiene`), then the pages never verified (live work with no `verified`, at least
 /// `verify.grace_days` old, or of no date), a dstask that cannot be read while tasks are tagged, the tagged tasks of
 /// no person (`unmatched`, their summaries), and a degraded clock.
-fn store_tokens(reading: &Reading<'_>, nodes: &[Node], unmatched: &[String]) -> Vec<Token> {
+fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
     let mut tokens = hygiene::tokens(reading.upkeep, reading.crypt, reading.today);
-    let grace = int(reading.config, "verify.grace_days");
-    let unverified = nodes
-        .iter()
-        .filter(|n| is_live_work(&n.1) && n.1.get("verified").is_none_or(|v| v.is_falsy()))
-        .filter(|n| date_of(n, "created").is_none_or(|c| reading.today.days_since(c) >= grace))
-        .count();
+    let unverified = unverified(reading).len();
     if unverified > 0 {
         tokens.push(Token::new(Key::Unverified, unverified, format!("{unverified} never verified")));
     }
@@ -897,6 +928,22 @@ fn store_tokens(reading: &Reading<'_>, nodes: &[Node], unmatched: &[String]) -> 
         tokens.push(Token::new(Key::Clock, 1, format!("activity clock degraded ({why})")));
     }
     tokens
+}
+
+/// The pages never verified (brain's `unverified`): live work with no `verified`, at least `verify.grace_days` old, or
+/// of no date; in the reading's order.
+pub fn unverified<'a>(reading: &Reading<'a>) -> Vec<&'a RelPath> {
+    let grace = int(reading.config, "verify.grace_days");
+    reading
+        .pages
+        .iter()
+        .filter(|l| is_live_work(&l.page) && l.page.get("verified").is_none_or(|v| v.is_falsy()))
+        .filter(|l| {
+            let created = l.page.text("created").and_then(|t| t.parse::<Date>().ok());
+            created.is_none_or(|c| reading.today.days_since(c) >= grace)
+        })
+        .map(|l| &l.path)
+        .collect()
 }
 
 /// A summary with nothing counted, saying `line`.
@@ -931,6 +978,7 @@ fn of_nothing(sources: Sources, tokens: Vec<Token>, line: String) -> Briefing {
         summary: summary_of_nothing(line),
         pick: Vec::new(),
         sections: Sections::default(),
+        rollup: Rollup::default(),
     }
 }
 

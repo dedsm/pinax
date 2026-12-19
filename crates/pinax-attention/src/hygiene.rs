@@ -26,7 +26,7 @@ const LOG_QUIET_DAYS: i64 = 7;
 const DIGEST_AGE_DAYS: i64 = 7;
 
 /// A raw file this heavy wants a digest (brain's `DIGEST_MIN_BYTES`).
-const DIGEST_MIN_BYTES: u64 = 16 * 1024;
+pub const DIGEST_MIN_BYTES: u64 = 16 * 1024;
 
 /// A `now` page saying more than this many lines holds generated content (brain's `NOW_MAX_LINES`).
 const NOW_MAX_LINES: usize = 60;
@@ -76,10 +76,11 @@ pub struct Upkeep {
     pub log: Option<String>,
     /// log.md's lines, when rotate-log has work to do on it (Capture's `rotate::due`).
     pub log_to_rotate: Option<usize>,
-    /// Each raw file no digest compiles: its size in bytes, and the date its name opens with (Pages' `named_date`).
-    pub undigested: Vec<(u64, Option<Date>)>,
-    /// How many digests' sources changed since they were digested.
-    pub drifted: usize,
+    /// Each raw file no digest compiles: its path, its size in bytes, and the date its name opens with (Pages'
+    /// `named_date`).
+    pub undigested: Vec<(RelPath, u64, Option<Date>)>,
+    /// The digests whose sources changed since they were digested.
+    pub drifted: Vec<RelPath>,
     /// The pages that cannot be read, by path.
     pub unreadable: Vec<RelPath>,
     /// How many links the lint finds broken or ambiguous.
@@ -111,15 +112,57 @@ fn content_lines(body: &str) -> usize {
     said.lines().filter(|l| !l.trim().is_empty()).count()
 }
 
-/// What is wrong with the `now` page, when something is (brain's `_now_health`): it says too much, it fell behind the
-/// newest log entry, or both, each wanting other advice.
-fn now_fault(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
+/// How the `now` page stands (brain's `_now_faults`): the lines it says, the days it is behind the newest log entry
+/// when both are dated, and which of the two faults each trips; none when neither does. `review` and `health` read
+/// this one judgment, so they never disagree about which fault fired.
+struct NowFaults {
+    lines: usize,
+    behind: Option<i64>,
+    oversized: bool,
+    stale: bool,
+}
+
+fn now_faults(now: &NowPage, newest_log: Option<Date>) -> Option<NowFaults> {
     let behind = match (now.updated, newest_log) {
         (Some(updated), Some(newest)) => Some(newest.days_since(updated)),
         _ => None,
     };
-    let oversized = content_lines(&now.body) > NOW_MAX_LINES;
+    let lines = content_lines(&now.body);
+    let oversized = lines > NOW_MAX_LINES;
     let stale = behind.is_some_and(|b| b > NOW_STALE_DAYS);
+    (oversized || stale).then_some(NowFaults { lines, behind, oversized, stale })
+}
+
+/// `review`'s block on the `now` page, when something is wrong with it (brain's `_now_warning`): what is wrong, then
+/// what to do about each fault. `newest_log` is the newest log entry's date.
+pub fn now_warning(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
+    let NowFaults { lines, behind, oversized, stale } = now_faults(now, newest_log)?;
+    let mut head = format!("now.md — {lines} lines of content");
+    if stale {
+        head.push_str(&format!(", {}d behind the newest log entry", behind.unwrap_or_default()));
+    }
+    let mut out = vec![head];
+    if oversized {
+        out.push(
+            "   ⚠ likely holds content `pinax review` now generates; keep only why this ordering and what you're \
+             deliberately not doing"
+                .to_owned(),
+        );
+    }
+    if stale {
+        out.push(
+            "   ⚠ the work moved on without it — re-read it, rewrite the judgment that changed, and delete what has \
+             been settled"
+                .to_owned(),
+        );
+    }
+    Some(out.join("\n"))
+}
+
+/// What is wrong with the `now` page, when something is (brain's `_now_health`): it says too much, it fell behind the
+/// newest log entry, or both, each wanting other advice.
+fn now_fault(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
+    let NowFaults { oversized, stale, behind, .. } = now_faults(now, newest_log)?;
     let behind = behind.unwrap_or_default();
     match (oversized, stale) {
         (true, true) => Some(format!("now.md needs trimming and is {behind}d stale (see pinax review)")),
@@ -208,17 +251,18 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
     let old_raw = upkeep
         .undigested
         .iter()
-        .filter(|(size, _)| *size >= DIGEST_MIN_BYTES)
+        .filter(|(_, size, _)| *size >= DIGEST_MIN_BYTES)
         // an undated raw file cannot age: it is flagged rather than left to hide
-        .filter(|(_, dated)| dated.is_none_or(|d| today.days_since(d) > DIGEST_AGE_DAYS))
+        .filter(|(_, _, dated)| dated.is_none_or(|d| today.days_since(d) > DIGEST_AGE_DAYS))
         .count();
     if old_raw > 0 {
         let detail = format!("{old_raw} heavy raw file(s) undigested (see pinax review)");
         tokens.push(Token::new(Key::Undigested, old_raw, detail));
     }
-    if upkeep.drifted > 0 {
-        let detail = format!("{} digest source(s) changed — run pinax check", upkeep.drifted);
-        tokens.push(Token::new(Key::DigestDrift, upkeep.drifted, detail));
+    if !upkeep.drifted.is_empty() {
+        let n = upkeep.drifted.len();
+        let detail = format!("{n} digest source(s) changed — run pinax check");
+        tokens.push(Token::new(Key::DigestDrift, n, detail));
     }
     if !upkeep.unreadable.is_empty() {
         let named: Vec<&str> = upkeep.unreadable.iter().take(3).map(RelPath::as_str).collect();
