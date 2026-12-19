@@ -302,7 +302,9 @@
         "route": "design",
         "why": "A project hook also binds David's own sessions and the reviewers, must let Edit's read-before-edit through with a ranged read, conflicts with disabling hooks to mute the brain hook, and feat/SKILL.md enforces red, the gate, review, ready and push and ci."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST73",
+      "decided": "2026-12-19T15:47:53.389Z"
     },
     {
       "id": "P20",
@@ -1433,7 +1435,9 @@
         "route": "design",
         "why": "It touches red, the gate, review and ready (feat/SKILL.md) and the risk floor (brief.mjs, config.json), and whether Claude Code honours effort in a skill's frontmatter is unverified: it decides between pinning the effort and ending the trial."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST73",
+      "decided": "2026-12-19T15:47:53.630Z"
     },
     {
       "id": "P37",
@@ -1506,7 +1510,9 @@
         "route": "design",
         "why": "It revises the accepted P16 and D-010's Read list, brief.mjs enforces review, the done check and the risk floor, config.json's bounds also shape the reviewers' briefs, and feat/SKILL.md enforces every step from red to ci. How an outline is drawn per language (Rust pub items, mjs exports) needs settling first."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST72",
+      "decided": "2026-12-19T15:47:53.155Z"
     },
     {
       "id": "P38",
@@ -1565,7 +1571,9 @@
         "route": "design",
         "why": "It changes what the judge records (report.mjs enforces ci and the judge, tally.mjs the judge), and the point where the builder starts writing must be defined from its tool calls, because builders edit through python3 and sed -i as well as Edit and Write."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST72",
+      "decided": "2026-12-19T15:47:53.273Z"
     },
     {
       "id": "P39",
@@ -1888,7 +1896,9 @@
         "route": "obvious",
         "why": "Two sentences of practice that change no step, record or verdict. feat/SKILL.md and pinax-reader.md enforce red through ci and review, so the wording must leave those steps' text untouched. The tally's read requests per build will show whether it held."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST73",
+      "decided": "2026-12-19T15:47:53.509Z"
     },
     {
       "id": "P44",
@@ -1987,7 +1997,9 @@
         "route": "design",
         "why": "It touches ready and push, ci, and red (lib.mjs). The fix path must say which gate and reviewers a fix after a red run needs and how push.json keeps the red head, and once red-CI builds count the M median rises, not falls."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST74",
+      "decided": "2026-12-19T15:47:53.760Z"
     },
     {
       "id": "P45",
@@ -2063,7 +2075,9 @@
         "route": "design",
         "why": "It touches ci (gate.mjs coldOf) and the judge (config.json, tally.mjs). Telling an added package from a changed one in Cargo.lock, and giving each job its own cache key in the config, need a rule before code, and the CI baseline is re-taken once warm runs count."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST76",
+      "decided": "2026-12-19T15:47:53.886Z"
     },
     {
       "id": "P46",
@@ -2155,7 +2169,9 @@
         "route": "design",
         "why": "It is outside the loop and changes the black-box harness every story's red step and done check run. gpg's socket-path length, the real-store guard and each test that compares paths must hold under the link, and the evidence is one event."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST77",
+      "decided": "2026-12-19T15:47:54.024Z"
     }
   ]
 }
