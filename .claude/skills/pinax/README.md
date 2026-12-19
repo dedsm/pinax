@@ -56,6 +56,10 @@ Everything that is Pinax's own is in `loop/config.json`:
   check and test argument lists; `precheck`: fast checks before red and the gate (none: `scripts/dev check` stops at
   its first failure itself).
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
+  The gate runs the full check once and counts a done command equal to it from that run; a `scripts/dev test <paths>`
+  command whose every test file (a loop test file, each of a folder's, a black-box or crate test file) the full check's
+  own JUnit reports of that run name, at the same commit and passing, is counted from it too, recorded as reused with
+  those files (P35); one any of whose files the reports do not name runs as before.
 - `docsPaths`, `docsSkip`, `specPaths`: what calls for the docs reviewer, and what a change to the specs alone may
   touch.
 - `testPaths`: what a tests commit may hold, and every path the gate lists when it changed after red;

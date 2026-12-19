@@ -18,7 +18,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `scripts/dev` | Every command the build loop runs: `story`, `test`, `check` |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the freshness of the files it generates), `loop` (the build loop's own tests), `tools` (`.github/tools.env`, the versions the flake pins that CI's macOS job installs without Nix, generated with `nix develop -c scripts/check.d/tools --write`) |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell |
-| `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` uses |
+| `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
 | `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`); `README.md` says how it works |
 | `.claude/agents/pinax-reader.md` | The read-only agent the loop's reviewers and retro proposer run as |
 
@@ -101,7 +101,10 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it), in one cargo-nextest run (doctests run in
   `check`); `--junit` writes its JUnit report (nextest's, node's for the loop's own tests, or both in one), which the loop's
   red step reads.
-- `scripts/dev check [--nix]`: formatting, clippy with warnings denied, every test, and `scripts/check.d/*`; `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
+- `scripts/dev check [--junit <dir>] [--nix]`: formatting, clippy with warnings denied, every test (the workspace
+  through cargo-nextest, then its doctests), and `scripts/check.d/*`; `--junit` writes the JUnit reports of the tests
+  it runs into `<dir>` (nextest's as `cargo.xml`, the loop's tests' as `loop.xml`), which the loop's gate reads; `--nix`
+  then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
 - `scripts/dev story <story | next> [--epic <id>]`: the next ready epic, as JSON.
 - `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox. Never run a bare
   `cargo`: it runs outside the sandbox. An agent's shell may have the dev shell's tools on its PATH (a
