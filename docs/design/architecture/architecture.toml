@@ -130,7 +130,7 @@ published = [
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
   { context = "pages", surface = ["schema", "fields", "page", "frontmatter", "discover", "resolve", "plan", "event",
-                                   "texts"] },
+                                   "texts", "slug"] },
   { context = "config", surface = ["resolved", "value"] },
 ]
 uses = []
@@ -310,7 +310,7 @@ published = [
                              "crates/pinax-config/src/local.rs"] },
   { part = "output", paths = ["crates/pinax-config/src/validate.rs"] },
 ]
-reads = [{ context = "kernel", surface = ["relpath", "store", "finding", "difflib", "manual_table"] }]
+reads = [{ context = "kernel", surface = ["relpath", "store", "finding", "difflib", "manual_table", "date"] }]
 uses = []
 ports = ["MachineConfig"]
 
