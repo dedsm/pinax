@@ -305,11 +305,7 @@ fn item_refusals() {
         "pinax: --item and --from go with an inbox capture, not a named raw file"
     );
     for item in [" padded ", "two\nlines", ""] {
-        assert_eq!(
-            refused(&["--item", item, "x"]),
-            format!("pinax: --item '{item}' is not a valid value"),
-            "{item:?}"
-        );
+        assert_eq!(refused(&["--item", item, "x"]), format!("pinax: --item '{item}' is not a valid value"), "{item:?}");
     }
     assert_eq!(
         refused(&["--item", " padded ", "--from", "a b", "x"]),
