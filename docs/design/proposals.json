@@ -2170,8 +2170,8 @@
         "why": "It is outside the loop and changes the black-box harness every story's red step and done check run. gpg's socket-path length, the real-store guard and each test that compares paths must hold under the link, and the evidence is one event."
       },
       "state": "accepted",
-      "story": "ST77",
-      "decided": "2026-12-19T15:47:54.024Z"
+      "decided": "2026-12-19T16:14:04.970Z",
+      "story": "ST76"
     }
   ]
 }

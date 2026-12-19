@@ -392,10 +392,10 @@ like, and the tests reach their sandboxes through a link, as macOS does.
 - **AC95** `check`: (ST74) An answer to a finding names its fix by commit; after a rebase, `next` and the reviewers'
   briefs name each fix by the commit that holds it now (by patch identity), and an answer whose commit the branch no
   longer holds, by hash or by patch, is refused as stale before `ready`, naming the finding.
-- **AC96** `check`: (ST75) A test that fails while it is set up is never counted red: the harness's helpers that build
+- **AC96** `check`: (ST74) A test that fails while it is set up is never counted red: the harness's helpers that build
   a test's world fail with a message the config's `red.setup` names, and red counts such a failure as setup, with the
   test named, as it counts a collection error; a failure on an assertion past setup is still red.
-- **AC97** `check`: (ST75) The gate refuses a decision record (`docs/design/decisions/d-NNN-*.md`) whose number
+- **AC97** `check`: (ST74) The gate refuses a decision record (`docs/design/decisions/d-NNN-*.md`) whose number
   `origin/main` already holds in another file, naming both files, so two lanes that took the same number find it at
   their gate, not after a rebase.
 - **AC98** `check`: (ST76) `scripts/dev check --tests-share <i>/<n>` runs the i-th of n shares of the workspace's
@@ -408,7 +408,7 @@ like, and the tests reach their sandboxes through a link, as macOS does.
 - **AC100** `check`: (ST76) The gate sets a phase's time against the base's only when both were measured in the same
   checkout with a warm build, and records the machine's load beside each; a phase measured cold, or under a load
   above the config's bound, is named so, never flagged as grown.
-- **AC101** `check`: (ST77) The harness reaches each test's sandbox through a symbolic link (the store, HOME and
+- **AC101** `check`: (ST76) The harness reaches each test's sandbox through a symbolic link (the store, HOME and
   GNUPGHOME given under the link, the real directory elsewhere), so code that resolves links names another path on
   Linux as macOS's `/var` → `/private/var` does; a test shows a path resolved through the link refused or named as the
   store's, and every black-box test passes under it.
@@ -1310,7 +1310,7 @@ effort (P36). Built by name (`/pinax:feat EP16 ST73`).
   — the reviewers' agent; `.claude/skills/pinax/loop/loop.mjs` — the
   loop's commands; `.claude/skills/pinax/skills/retro/SKILL.md` — the retro's steps
 
-### ST74: Loop XXII: a red CI's fix lands its story, and answers survive a rebase
+### ST74: Loop XXII: the loop's records hold through a red CI, a rebase and two lanes
 
 David's direction of 2026-12-19, bundling the loop's faults before EP11. P44: after a red CI the loop answers "stop"
 at the first pushed head forever, and gives the fix no way through gate, ready, push and ci; ST18's fix 23417d6 was
@@ -1319,12 +1319,20 @@ so the judge's red-CI signal (P23) can never fire. A spec run stacked on ST18's 
 fix it. And answers recorded before a rebase name commits the branch no longer holds: ST13, ST20, ST21 and ST70's
 reviewers were given pre-rebase hashes. Built by name (`/pinax:feat EP16 ST74`).
 
-- **Size**: M: two outcomes that could ship apart, the landing after a red run (next, push, ci, report) and an
-  answer's commit after a rebase; kept together because both make the loop follow a head that changed under it (a
-  pushed head replaced by its fix, a fix's commit replaced by a rebase), in the same code (the landing in lib.mjs and
-  the answers in review.mjs), and both were hit by the same builds (ST18, ST20, ST21, ST70).
-- **Risk**: medium: `.claude/**` is a medium trigger; it changes when a story counts landed and which commits a
-  finding's answer names, both read by the judge, so the general reviewer reads both against ST18's and ST70's cases.
+And two faults of parallel builds and the red step (AC96, AC97): Two faults of parallel builds and the red step, each a few lines. ST20's red counted a test failing in its setup (a
+`git mv` into a folder it had not made) as proven red; red.mjs already refuses a setup failure when it can tell one,
+and for Rust any panic reads as an assertion. ST18 and ST19 both wrote D-013 in two lanes the same hour, and nothing
+noticed until a rebase.
+
+- **Size**: M: four small outcomes that could ship apart (the landing after a red run, an answer's commit after a
+  rebase, red telling setup from an assertion, a decision's number checked at the gate), merged by David's choice of
+  2026-12-19 because each build pays a fixed overhead (its brief, red, its checks, its reviewers, a CI wait) of about
+  $3 to 5 and 10 to 15 minutes; each is a few lines in the loop's scripts (lib.mjs, review.mjs, red.mjs, gate.mjs) or
+  the harness's setup helpers, and all keep the loop's record true when builds run side by side.
+- **Risk**: medium: `.claude/**` is a medium trigger; it changes when a story counts landed, which commits a
+  finding's answer names and what red counts, all read by the judge, and the harness's setup helpers, which no trigger
+  names, so the general reviewer reads the landing against ST18's and ST70's cases and the tests reviewer that no
+  assertion past setup is lost.
 - **Status**: open
 - **Depends on**: ST72
 - **Open decisions**: none
@@ -1332,28 +1340,10 @@ reviewers were given pre-rebase hashes. Built by name (`/pinax:feat EP16 ST74`).
 - **Contexts**: Build and verification
 - **Read**: `.claude/skills/pinax/loop/lib.mjs` — the landing a run follows; `.claude/skills/pinax/loop/brief.mjs` —
   what `next` names; `.claude/skills/pinax/loop/gate.mjs` — ready, push and ci; `.claude/skills/pinax/loop/review.mjs`
-  — answers and their commits; `.claude/skills/pinax/loop/report.mjs` — when a report lands
+  — answers and their commits; `.claude/skills/pinax/loop/report.mjs` — when a report lands;
+  `.claude/skills/pinax/loop/red.mjs` — what counts as red; `tests/src/lib.rs` — the harness's helpers
 
-### ST75: Loop XXIII: red tells setup from an assertion, and decision numbers never collide
-
-Two faults of parallel builds and the red step, each a few lines. ST20's red counted a test failing in its setup (a
-`git mv` into a folder it had not made) as proven red; red.mjs already refuses a setup failure when it can tell one,
-and for Rust any panic reads as an assertion. ST18 and ST19 both wrote D-013 in two lanes the same hour, and nothing
-noticed until a rebase. Built by name (`/pinax:feat EP16 ST75`).
-
-- **Size**: S: the harness's setup failures marked and red's config reading them, and a gate check on decision
-  numbers, with their tests.
-- **Risk**: medium: `.claude/**` (red and the gate) is a medium trigger; it also changes the harness's setup helpers,
-  which no trigger names, and what red counts, so the tests reviewer reads that no assertion past setup is lost.
-- **Status**: open
-- **Depends on**: ST73
-- **Open decisions**: none
-- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
-- **Contexts**: Build and verification
-- **Read**: `.claude/skills/pinax/loop/red.mjs` — what counts as red; `tests/src/lib.rs` — the harness's helpers;
-  `.claude/skills/pinax/loop/gate.mjs` — the gate's checks
-
-### ST76: Loop XXIV: CI and check time measured truly, and the macOS check split
+### ST76: Loop XXIII: macOS in CI and locally: its check split, time read truly, its paths shown on Linux
 
 CI's run is now set by the macOS check: 150 s at ST69, then 183, 202, 204, 233, 187 and 218 s as EP9's tests landed,
 past the 180 s ceiling, and never flagged, because the `ci` step named each of those runs cold (P45: its cache key
@@ -1365,37 +1355,27 @@ under another load (build 0.6 s against 15.5 s), and reviewers spent turns expla
 - Splitting the macOS check in two, as the loop's tests are, should bring a run back to about 130 to 150 s; each
   share pays its own setup (about 30 to 45 s of compiling), which the cache keeps warm.
 
-- **Size**: M: CI's macOS check in shares, the `ci` step's cold rule per job, and the gate's phase comparison, with
-  their tests; one concern, CI and check time read truly.
-- **Risk**: medium: `.github/**`, `scripts/**` and `.claude/**` are medium triggers; every test still runs on both
-  platforms, and the flags change what health and the general reviewer see, so the general reviewer reads both.
-- **Status**: open
-- **Depends on**: ST74
-- **Open decisions**: none
-- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
-- **Contexts**: Build and verification
-- **Read**: `.github/workflows/ci.yml` — the jobs and their shares; `.claude/skills/pinax/loop/gate.mjs` — the `ci`
-  step's cold rule and the gate's phases; `.claude/skills/pinax/loop/tally.mjs` — health's CI flags;
-  `.claude/skills/pinax/loop/config.json` — the CI thresholds and cache key
-
-### ST77: Loop XXV: the test sandboxes reached through a link, as macOS reaches them
-
-ST18's red CI came from git resolving the store's path through macOS's `/var` → `/private/var` link (fix 23417d6),
-which the Linux sandbox has no link to show; git-adapter and store-path stories keep coming (P47). Built by name
-(`/pinax:feat EP16 ST77`).
+And macOS's paths shown on Linux (AC101): ST18's red CI came from git resolving the store's path through macOS's `/var` → `/private/var` link (fix 23417d6),
+which the Linux sandbox has no link to show; git-adapter and store-path stories keep coming (P47).
 
 - gpg's socket path has a length limit (about 107 bytes on Linux), so the link's path must stay within it, and the
   harness's guard that a test never reaches a real store must hold under the link.
 
-- **Size**: S: one change to the harness's sandbox and the tests that compare paths, with a test of the link itself.
-- **Risk**: high, judged: no trigger names the harness, but every black-box test and every red step runs through it,
-  the encryption tests among them, and the real-store guard (`crates/pinax-cli/src/root.rs`,
-  `crates/pinax-fs/src/store.rs`, a high trigger if a fix must touch it) resolves links: a sandbox whose link
-  resolved outside it would reach a real home, so the security reviewer reads the guard under the link.
+- **Size**: M: CI's macOS check in shares, the `ci` step's cold rule per job, the gate's phase comparison, and the
+  harness's sandbox reached through a link, with their tests; one concern, what macOS costs and shows, merged by
+  David's choice of 2026-12-19 to save a build's fixed overhead (ST74).
+- **Risk**: high: `.github/**`, `scripts/**` and `.claude/**` are medium triggers, and it is raised, judged, by the
+  harness's link: every black-box test and every red step runs through it, the encryption tests among them, and the
+  real-store guard (`crates/pinax-cli/src/root.rs`, `crates/pinax-fs/src/store.rs`, a high trigger if a fix must touch
+  it) resolves links, so a sandbox whose link resolved outside it would reach a real home; the security reviewer reads
+  the guard under the link.
 - **Status**: open
-- **Depends on**: ST75
+- **Depends on**: ST73
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/sandbox_link.rs && scripts/dev check`
-- **Contexts**: File system adapter; Command line (composition root)
-- **Read**: `tests/src/lib.rs` — the harness's sandbox; `crates/pinax-cli/src/root.rs` — the real-store guard;
+- **Done when**: `scripts/dev test tests/tests/sandbox_link.rs .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: File system adapter; Command line (composition root); Build and verification
+- **Read**: `.github/workflows/ci.yml` — the jobs and their shares; `.claude/skills/pinax/loop/gate.mjs` — the `ci`
+  step's cold rule and the gate's phases; `.claude/skills/pinax/loop/tally.mjs` — health's CI flags;
+  `.claude/skills/pinax/loop/config.json` — the CI thresholds and cache key;
+  `tests/src/lib.rs` — the harness's sandbox; `crates/pinax-cli/src/root.rs` — the real-store guard;
   `crates/pinax-fs/src/store.rs` — how a store's path is resolved through its links
