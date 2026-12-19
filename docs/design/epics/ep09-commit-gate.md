@@ -105,7 +105,7 @@ Brain tests to cover: test_fast_hooks, test_slow_hooks.
 
 - **Size**: M
 - **Risk**: high: it installs the hooks that make the gate run on every commit and push, and pushes and rebases a person's store by itself.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST18, ST20
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/hooks.rs && scripts/dev test tests/tests/hook_post_commit.rs && scripts/dev check`

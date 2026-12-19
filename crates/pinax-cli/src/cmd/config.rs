@@ -189,6 +189,9 @@ mod tests {
             git: &git,
             fixed_clock: true,
             attr_source_set: false,
+            exe: Err("unknown"),
+            autopush: None,
+            hook_push: None,
         };
         let args = ConfigArgs { check, json, defaults: false };
         let (mut out, mut err) = (Vec::new(), Vec::new());

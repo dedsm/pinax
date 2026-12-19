@@ -844,8 +844,10 @@ name = "pinax-commits"
 version = "0.1.0"
 dependencies = [
  "pinax-capture",
+ "pinax-gate",
  "pinax-kernel",
  "pinax-links",
+ "shlex",
 ]
 
 [[package]]

@@ -4,7 +4,9 @@
 //!
 //! The order is brain's: the `--store` flag is checked (and its warning given) first, then the clock is chosen (and a
 //! fixed one announced), then the store is settled and the guard applied, then the verb's class is refused by the
-//! store's crypt state when the table says so, all before the verb reads anything.
+//! store's crypt state when the table says so, all before the verb reads anything. `pinax hook`'s store is the
+//! repository git runs it in (`git rev-parse --show-toplevel` from the working directory), whatever --store or
+//! PINAX_DIR say.
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
@@ -14,11 +16,12 @@ use std::process::ExitCode;
 use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
+use pinax_commits::post_commit::{AUTOPUSH_VAR, HOOK_PUSH_VAR};
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::Tool;
 use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, store_key};
-use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo};
+use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -42,6 +45,9 @@ const GIT_VAR: &str = "PINAX_GIT";
 
 /// The variable a commit hook is given the index the commit records in.
 const INDEX_VAR: &str = "GIT_INDEX_FILE";
+
+/// The variable that names the ssh command git runs, which a push after a commit keeps (else batch mode).
+const SSH_VAR: &str = "GIT_SSH_COMMAND";
 
 /// The variable that makes git read attributes from another tree, which the encryption gate refuses (G5).
 const ATTR_SOURCE_VAR: &str = "GIT_ATTR_SOURCE";
@@ -70,6 +76,13 @@ struct Environment {
     index_var: Option<OsString>,
     /// Whether GIT_ATTR_SOURCE is set (and not empty).
     attr_source_set: bool,
+    /// GIT_SSH_COMMAND, unset or empty meaning none.
+    ssh_command: Option<OsString>,
+    /// PINAX_AUTOPUSH and PINAX_HOOK_PUSH, as set: whether the post-commit hook pushes.
+    autopush: Option<String>,
+    hook_push: Option<String>,
+    /// This binary's path, which a hook's shim runs; why it cannot be told, when it cannot.
+    exe: Result<PathBuf, String>,
 }
 
 // Why a run stops before its verb: brain's `die` cases at the root, each a kernel Refusal with its code.
@@ -144,7 +157,12 @@ struct Store {
 /// Runs the parsed command line and returns the process's exit status.
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
-    match prepare(&cli, &name, &env, &mut io::stderr()) {
+    // A hook works on the repository git runs it in, whatever --store or PINAX_DIR say (brain's `cmd_hook`).
+    let hook_store = match &cli.command {
+        Command::Hook(_) => toplevel(&git_tool(&env), &env.cwd),
+        _ => None,
+    };
+    match prepare(&cli, &name, &env, hook_store, &mut io::stderr()) {
         Ok((clock, store)) => verb(&cli.command, &clock, &store, &env),
         Err(refusal) => {
             eprintln!("pinax: {refusal}");
@@ -153,9 +171,15 @@ pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     }
 }
 
-/// Everything before the verb: the `--store` check and its warning, the clock and its announcement, the store and
-/// the guard. Notes go to `notes` (stderr).
-fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> Result<(RunClock, Store), Refusal> {
+/// Everything before the verb: the `--store` check and its warning, the clock and its announcement, the store (the
+/// hook's repository, `hook_store`, when there is one) and the guard. Notes go to `notes` (stderr).
+fn prepare(
+    cli: &Cli,
+    verb: &str,
+    env: &Environment,
+    hook_store: Option<PathBuf>,
+    notes: &mut dyn Write,
+) -> Result<(RunClock, Store), Refusal> {
     let flag = match cli.store.as_deref() {
         Some(raw) => {
             let path = store_flag(raw, env)?;
@@ -178,7 +202,7 @@ fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> R
     if let RunClock::Fixed(fixed) = &clock {
         let _ = writeln!(notes, "pinax: clock overridden ({NOW_VAR}, today = {})", fixed.today());
     }
-    let store = choose_store(flag, env)?;
+    let store = choose_store(hook_store.or(flag), env)?;
     if matches!(clock, RunClock::Fixed(_)) && store.is_default {
         return Err(real_store_guard(verb, &store.path));
     }
@@ -194,12 +218,13 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     };
     let files = DiskStore::new(&store.path);
     let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
-    let git = Tool::find("git", GIT_VAR, env.git_var.as_deref(), BAKED_GIT);
+    let git = git_tool(env);
     let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
     let fixed = matches!(clock_kind, ClockKind::Fixed);
     let repo = Repo::new(git, store.path.clone())
         .with_hook_index(hook_index)
-        .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()));
+        .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()))
+        .with_ssh_command(env.ssh_command.clone());
     let cx = Context {
         clock,
         store: &store.path,
@@ -213,6 +238,9 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         git: &repo,
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
+        exe: env.exe.as_deref().map_err(String::as_str),
+        autopush: env.autopush.as_deref(),
+        hook_push: env.hook_push.as_deref(),
     };
     // A commit refuses the fixed clock first, before the store's state is looked at (brain's `_state_refusal`).
     if command.commits() && fixed && !repo.fixed_clock_commits() {
@@ -250,12 +278,21 @@ impl Environment {
             git_var: nonempty(GIT_VAR),
             index_var: nonempty(INDEX_VAR),
             attr_source_set: nonempty(ATTR_SOURCE_VAR).is_some(),
+            ssh_command: nonempty(SSH_VAR),
+            autopush: std::env::var_os(AUTOPUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
+            hook_push: std::env::var_os(HOOK_PUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
+            exe: std::env::current_exe().map_err(|e| e.to_string()),
         }
     }
 
     fn default_store(&self) -> Option<PathBuf> {
         self.home.as_deref().map(|home| absolute(&home.join(DEFAULT_STORE), &self.cwd))
     }
+}
+
+/// The git to run: PINAX_GIT, else the one the build baked in, else the one on PATH.
+fn git_tool(env: &Environment) -> Tool {
+    Tool::find("git", GIT_VAR, env.git_var.as_deref(), BAKED_GIT)
 }
 
 /// The store `--store` names: absolute, `~` expanded; an empty or blank value is refused.
@@ -323,6 +360,10 @@ mod tests {
             git_var: None,
             index_var: None,
             attr_source_set: false,
+            ssh_command: None,
+            autopush: None,
+            hook_push: None,
+            exe: Err("unknown".into()),
         }
     }
 

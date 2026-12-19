@@ -9,6 +9,8 @@ mod commit;
 mod config;
 mod edit;
 mod encrypt;
+mod hook;
+mod hooks;
 mod json;
 mod links;
 mod log;
@@ -26,6 +28,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use path_clean::PathClean;
+use pinax_commits::hooks::problems;
 use pinax_config::ports::MachineConfig;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::validate::BuiltinFields;
@@ -73,6 +76,11 @@ pub struct Context<'a> {
     pub fixed_clock: bool,
     /// Whether GIT_ATTR_SOURCE is set: an attribute source the encryption gate refuses (G5).
     pub attr_source_set: bool,
+    /// This binary's path, which a hook's shim runs; why it cannot be told, when it cannot.
+    pub exe: Result<&'a Path, &'a str>,
+    /// PINAX_AUTOPUSH and PINAX_HOOK_PUSH, as set: whether the post-commit hook pushes.
+    pub autopush: Option<&'a str>,
+    pub hook_push: Option<&'a str>,
 }
 
 impl Context<'_> {
@@ -109,8 +117,18 @@ impl Context<'_> {
             .unwrap_or_default()
     }
 
-    /// The store's crypt state. The hooks check joins it with the hooks (E21): until then it passes.
+    /// The store's crypt state, a locked one's hooks check judged (brain's `_crypt_state()`): a locked store whose
+    /// hooks git would not run says to install them first.
     pub fn crypt_state(&self) -> CryptState {
+        let state = self.crypt_state_without_hooks();
+        match state {
+            CryptState::Locked(_) => state.with_hooks(problems(self.git).is_empty()),
+            state => state,
+        }
+    }
+
+    /// The store's crypt state, its hooks not judged (brain's `_crypt_state(hooks=False)`): what a hook itself asks.
+    pub fn crypt_state_without_hooks(&self) -> CryptState {
         crypt_state(self.store, self.repo, self.revisions, self.files)
     }
 }
@@ -159,5 +177,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Mv(args) => mv::run(args, cx, out, err),
         Command::Commit(args) => commit::run(args, cx, out, err),
         Command::Activity(args) => activity::run(args, cx, out, err),
+        Command::Hooks(args) => hooks::run(args, cx, out, err),
+        Command::Hook(args) => hook::run(args, cx, err),
     }
 }

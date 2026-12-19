@@ -28,6 +28,8 @@ pub struct Repo {
     pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
     /// The repository's git directory (`rev-parse --absolute-git-dir`), asked once a run: none when git cannot say.
     pub(crate) git_dir: OnceLock<Option<PathBuf>>,
+    /// The caller's GIT_SSH_COMMAND, which a push and a rebase run ssh as; none: in batch mode.
+    pub(crate) ssh_command: Option<std::ffi::OsString>,
 }
 
 /// The store's git config key that opts it in to commits under the fixed clock (the test seam's).
@@ -40,7 +42,13 @@ pub const COMMIT_VERBS: [&str; 8] = ["commit", "commit-tree", "merge", "cherry-p
 impl Repo {
     /// The repository at `store`, which git (found as `tool` says) is run on.
     pub fn new(tool: Tool, store: PathBuf) -> Repo {
-        Repo { git: Git::new(tool, store), hook_index: None, snapshot: OnceLock::new(), git_dir: OnceLock::new() }
+        Repo {
+            git: Git::new(tool, store),
+            hook_index: None,
+            snapshot: OnceLock::new(),
+            git_dir: OnceLock::new(),
+            ssh_command: None,
+        }
     }
 
     /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`, in its
@@ -71,6 +79,19 @@ impl Repo {
     fn blob(&self, id: &str) -> Result<Vec<u8>, RevisionError> {
         self.output(["cat-file", "blob", id])
     }
+}
+
+/// The top level of the working tree `cwd` is in (`git rev-parse --show-toplevel`, run there with the caller's
+/// environment, as git runs a hook: from the top of its working tree, its repository's variables set); none when
+/// `cwd` is in none, or git cannot say.
+pub fn toplevel(tool: &Tool, cwd: &Path) -> Option<PathBuf> {
+    let out = pinax_exec::run::Command::new(tool.program())
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(cwd)
+        .run()
+        .ok()?;
+    let top = String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned();
+    (!top.is_empty()).then(|| PathBuf::from(top))
 }
 
 /// One entry of `git ls-tree -z` (`<mode> SP <type> SP <id> TAB <path>`) or `git ls-files -s -z`

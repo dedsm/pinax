@@ -83,6 +83,11 @@ pub enum Command {
     /// The activity clock: each page's last substantive activity (a body or status change, a log entry naming it, an
     /// uncommitted change, else its created date) and its evidence.
     Activity(ActivityArgs),
+    /// The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or
+    /// with --check) say whether git runs them, repairing nothing.
+    Hooks(HooksArgs),
+    /// What a git hook's shim runs (pre-commit, commit-msg, pre-push, post-commit), on the repository git runs it in.
+    Hook(HookArgs),
 }
 
 impl Command {
@@ -98,6 +103,8 @@ impl Command {
         match self {
             // check judges the store's state itself (G1), as brain's guard leaves it to.
             Command::Today | Command::Encrypt(_) | Command::Check(_) => CommandClass::Other,
+            // The hooks work on the repository, whatever its state; each hook judges the state as its check does.
+            Command::Hooks(_) | Command::Hook(_) => CommandClass::Other,
             Command::Version(args) if args.stamp => CommandClass::Writer,
             Command::Version(_) => CommandClass::Other,
             Command::Config(args) if args.defaults => CommandClass::Other,
@@ -303,6 +310,28 @@ pub struct ReindexArgs {
     /// stay out.
     #[arg(long)]
     pub staged: bool,
+}
+
+/// `hooks`' flags: one mode at most; none is --check.
+#[derive(Debug, clap::Args)]
+#[command(group = ArgGroup::new("mode").multiple(false))]
+pub struct HooksArgs {
+    /// Write each hook's shim and pin this store's core.hooksPath to the hooks directory, then check them.
+    #[arg(long, group = "mode")]
+    pub install: bool,
+    /// Say whether git runs the hooks, naming every problem; repair nothing.
+    #[arg(long, group = "mode")]
+    pub check: bool,
+}
+
+/// `hook`'s arguments: the hook's name, and what git passes it.
+#[derive(Debug, clap::Args)]
+pub struct HookArgs {
+    /// pre-commit, commit-msg, pre-push or post-commit.
+    pub name: String,
+    /// git's arguments to the hook (commit-msg: the message file; pre-push: the remote and its URL).
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    pub rest: Vec<String>,
 }
 
 /// `commit`'s arguments.

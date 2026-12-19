@@ -8,8 +8,10 @@ repository.workspace = true
 
 [dependencies]
 pinax-capture = { path = "../pinax-capture" }
+pinax-gate = { path = "../pinax-gate" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
+shlex.workspace = true
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

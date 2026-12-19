@@ -1,9 +1,12 @@
-//! The Index port: the repository's index and HEAD as a commit stages and records them (brain's `_git_store` calls
-//! in `cmd_commit`, `_classify_path`, `_git_add`, `_stage_text` and `_reindex_staged`). The git adapter implements
-//! it; the domain tests hold a `MemoryIndex`.
+//! The Commits context's ports, each implemented by the git adapter. Index: the repository's index and HEAD as a
+//! commit stages and records them (brain's `_git_store` calls in `cmd_commit`, `_classify_path`, `_git_add`,
+//! `_stage_text` and `_reindex_staged`); the domain tests hold a `MemoryIndex`. HooksDir: the store's hooks directory
+//! and where git runs hooks from (`_hooks_dir`, `_hooks_problems`, `_install_hooks`). Remote: the branch's push to
+//! `origin` and the rebase that reconciles a moved remote (`_post_commit_push`).
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::PathBuf;
 
 use pinax_kernel::relpath::RelPath;
 
@@ -78,6 +81,74 @@ pub trait Index {
 
     /// Records what is staged as a commit with `message`; `IndexError::FixedClock` when the fixed clock refuses it.
     fn commit(&self, message: &str) -> Result<Recorded, IndexError>;
+}
+
+/// A hook's file in the hooks directory, as the hooks check reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HookFile {
+    /// No regular file there.
+    Missing,
+    /// A file that cannot be read as UTF-8 text.
+    Unreadable,
+    /// A file: whether it is executable, and its text.
+    Present { executable: bool, text: String },
+}
+
+/// The store's hooks directory: its shims, and where git runs hooks from.
+pub trait HooksDir {
+    /// The store's hooks directory (`.git/hooks`, or in a linked worktree the common git directory's), its links
+    /// resolved.
+    fn location(&self) -> PathBuf;
+
+    /// The hook file `name` in it.
+    fn read(&self, name: &str) -> HookFile;
+
+    /// Whether `path` (a word a shim runs) exists.
+    fn exists(&self, path: &str) -> bool;
+
+    /// The directory git runs the store's hooks from (`rev-parse --git-path hooks`), its links resolved; why git
+    /// cannot say, when it cannot.
+    fn git_runs_from(&self) -> Result<PathBuf, String>;
+
+    /// Writes `text` as the hook `name`, making the directory, when the file does not already hold it, and makes it
+    /// executable (0755) either way.
+    fn write(&self, name: &str, text: &str) -> Result<(), String>;
+
+    /// Pins the store's own `core.hooksPath` (`config --local`) to `location`; git's reason when it cannot.
+    fn pin(&self) -> Result<(), String>;
+}
+
+/// Why a push or a rebase did not go through: what git said on stderr, and its one-line account.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RemoteError {
+    pub stderr: String,
+    pub detail: String,
+}
+
+/// The store's branch and its `origin`, as the push after a commit reaches them. Every git run here passes
+/// PINAX_AUTOPUSH=1 down, so the hooks git runs for the commits a rebase replays push nothing, and ssh never prompts
+/// (`ssh -oBatchMode=yes` unless GIT_SSH_COMMAND names another).
+pub trait Remote {
+    /// Whether the store has an `origin` (`remote get-url origin`).
+    fn has_origin(&self) -> bool;
+
+    /// The branch HEAD is on (`symbolic-ref --short HEAD`); none when HEAD is detached.
+    fn branch(&self) -> Option<String>;
+
+    /// `push --quiet origin <branch>`, never forced.
+    fn push(&self, branch: &str) -> Result<(), RemoteError>;
+
+    /// Whether the working tree and the index hold no change (`diff --quiet` and `diff --cached --quiet`, on blobs).
+    fn is_clean(&self) -> bool;
+
+    /// `pull --rebase --quiet origin <branch>`.
+    fn rebase(&self, branch: &str) -> Result<(), RemoteError>;
+
+    /// The paths a stopped rebase left conflicted (`diff --name-only -z --diff-filter=U`), git's own names.
+    fn conflicted(&self) -> Vec<String>;
+
+    /// `rebase --abort`: the store as it was committed.
+    fn abort(&self);
 }
 
 #[cfg(any(test, feature = "testing"))]

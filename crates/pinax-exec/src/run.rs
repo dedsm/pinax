@@ -1,6 +1,7 @@
 //! Running an outside program: the one place a process starts (brain.py's `_run`). A timeout is its own outcome,
 //! never mistaken for empty output; a program that is missing, cannot start or exits non-zero is unavailable, with a
-//! one-line detail that says why.
+//! one-line detail that says why. A program may also be started and left running (`detach`): the post-commit hook's
+//! activity warm.
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
@@ -213,6 +214,29 @@ impl Command {
                 RunOutcome::Unavailable(Failure { detail, exit: code, stdout, stderr })
             }
         }
+    }
+}
+
+impl Command {
+    /// Starts it and leaves it running on its own: no input, its output discarded, in a process group of its own
+    /// (a signal to the caller's group does not reach it), never waited for; its timeout does not apply. Why it did
+    /// not start, in one line, when it did not.
+    pub fn detach(&self) -> Result<(), String> {
+        use std::os::unix::process::CommandExt;
+        let name = Path::new(&self.program).display().to_string();
+        let mut c = std::process::Command::new(&self.program);
+        c.args(&self.args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
+        if let Some(dir) = &self.cwd {
+            c.current_dir(dir);
+        }
+        for key in &self.removed {
+            c.env_remove(key);
+        }
+        for (key, value) in &self.set {
+            c.env(key, value);
+        }
+        // Left running: the caller returns at once, and whoever it hands back to reaps nothing it did not start.
+        c.spawn().map(drop).map_err(|e| spawn_detail(&name, &e))
     }
 }
 

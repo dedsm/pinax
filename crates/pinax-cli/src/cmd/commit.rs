@@ -1,6 +1,7 @@
 //! `pinax commit [-m MSG] [--log E] [paths] [--paths-from-stdin]` (brain.py's `cmd_commit`, `_store_relpath`). The
 //! commit is the Commits context's (`pinax_commits::commit`); here, in brain's order, a directory that is no
-//! repository is refused, then paths given both ways, then a store newer than the binary (the Store lifecycle
+//! repository is refused, then paths given both ways, then a store whose hooks git would not run (the Commits
+//! context's check: the commit would skip its gate), then a store newer than the binary (the Store lifecycle
 //! context's verdict on the highest stamp of HEAD, the index and the working tree), then the paths are read (from
 //! stdin, NUL-separated, read whole once) and made store paths, and git's own account of the commit is printed. The
 //! fixed clock's refusal comes before all of it, at the root.
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 use path_clean::PathClean;
 use pinax_capture::log;
 use pinax_commits::commit::{Request, Store, commit, failed};
+use pinax_commits::hooks::require;
 use pinax_encryption::ports::Checkout;
 use pinax_fs::store::store_key;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -59,6 +61,8 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
             "pass the paths as arguments OR on stdin (--paths-from-stdin), not both",
         ));
     }
+    // Without its hooks, git would record the commit past the gate.
+    require(cx.git)?;
     // The store may be newer than this binary (another machine already synced): a binary that does not know its
     // rules must not commit to it. HEAD, the staged stamp and the working one all count.
     let newer = skew::verdicts(&stamps(cx.git, cx), "").into_iter().find(|s| matches!(s, Skew::Newer(_)));

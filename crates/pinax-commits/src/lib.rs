@@ -6,8 +6,14 @@
 //! be encrypted. `commit` runs the commit with the message the kernel's language writes. The generated files are
 //! regenerated from the staged tree (`reindex_staged`), so another session's unsaved page never reaches a commit's
 //! catalog. The repository's index is reached through the Index port (`ports`), which the git adapter implements.
+//!
+//! It owns the hook protocol too (brain.py 12417–12731): the shims `pinax hooks --install` writes and the check that
+//! says whether git runs them (`hooks`, over the HooksDir port), and the push after a commit, which rebases over a
+//! moved remote and aborts on a conflict (`post_commit`, over the Remote port).
 
 pub mod commit;
+pub mod hooks;
 pub mod ports;
+pub mod post_commit;
 pub mod reindex_staged;
 pub mod writeset;
