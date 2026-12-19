@@ -92,7 +92,8 @@ published = [
                               "crates/pinax-pages/src/shapes.rs",
                               "crates/pinax-pages/src/field_findings.rs", "crates/pinax-pages/src/personal.rs",
                               "crates/pinax-pages/src/statelint.rs", "crates/pinax-pages/src/milestones.rs",
-                              "crates/pinax-pages/src/horizon.rs"] },
+                              "crates/pinax-pages/src/horizon.rs", "crates/pinax-pages/src/set.rs",
+                              "crates/pinax-pages/src/done.rs", "crates/pinax-pages/src/tag.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib"] },
