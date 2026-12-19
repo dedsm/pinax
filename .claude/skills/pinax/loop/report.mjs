@@ -105,9 +105,6 @@ const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
   }
 }
 
-// The loop a build ran on: the one its brief ran (the last brief that passed), since every step runs as origin/main
-// has it then; the report's own loop is the one the report step ran, after the build landed, which holds the build's own
-// change. With no brief on record, the first step's loop, else none.
 // A shell command that writes a file: an in-place edit (sed -i, perl -i), a script run by python, tee, or output
 // redirected to a file (never /dev/null, never another stream); its quoted text and heredoc bodies aside.
 const shellWrites = (command) => {
@@ -173,6 +170,9 @@ const readingOf = (root, transcript, span, said) => {
   }
 }
 
+// The loop a build ran on: the one its brief ran (the last brief that passed), since every step runs as origin/main
+// has it then; the report's own loop is the one the report step ran, after the build landed, which holds the build's own
+// change. With no brief on record, the first step's loop, else none.
 const ranOnOf = (events) => {
   const known = events.filter((e) => e.loop?.commit)
   const briefs = known.filter((e) => e.step === 'brief' && e.exit === 0)
