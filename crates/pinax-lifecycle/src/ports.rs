@@ -5,9 +5,9 @@
 pub enum Place {
     /// Nothing: init makes the directory.
     Free,
-    /// An empty directory: init fills it, and leaves it empty if it fails.
+    /// An empty directory, no link: init fills it, and leaves it empty if it fails.
     Empty,
-    /// A directory with something in it, or something that is no directory: init refuses it.
+    /// A directory with something in it, something that is no directory, or a link: init refuses it.
     Taken,
 }
 
@@ -16,15 +16,17 @@ pub trait RepoSetup {
     /// What is there.
     fn place(&self) -> Place;
 
-    /// Makes the directory (and those above it) and a git repository in it on `main`, whatever init.defaultBranch
-    /// says (`git init -b main`); what failed, in a line.
-    fn create(&self) -> Result<(), String>;
+    /// Makes a git repository on `main` there, whatever init.defaultBranch says (`git init -b main`), in the
+    /// directory it makes when the place was `Free` (those above it too), or in the empty directory that was there,
+    /// still empty and no link. What failed, in a line, with whatever it made removed: when the place is no longer as
+    /// `place` found it, nothing there is touched.
+    fn create(&self, place: Place) -> Result<(), String>;
 
     /// git's `user.signingkey` as the new repository reads it (its own configuration, then the person's and the
     /// system's); none when it is unset.
     fn signing_key(&self) -> Option<String>;
 
-    /// Removes what init made: the directory, or only what it holds when it was there, empty, before (`existed`).
-    /// Whatever cannot be removed stays.
+    /// Removes what init made once `create` succeeded: the directory, or only what it holds when it was there, empty,
+    /// before (`existed`), never through a link. Whatever cannot be removed stays.
     fn remove(&self, existed: bool);
 }

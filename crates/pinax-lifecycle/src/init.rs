@@ -96,22 +96,23 @@ pub fn make(
     owners: &Owners<'_>,
     notes: &mut dyn Write,
 ) -> Result<(), Refusal> {
-    let existed = match setup.place() {
-        Place::Taken => return Err(taken(dest)),
-        Place::Empty => true,
-        Place::Free => false,
-    };
+    let place = setup.place();
+    if place == Place::Taken {
+        return Err(taken(dest));
+    }
     (owners.git_crypt)()?;
     let files =
         files(contributed).map_err(|missing| Refusal::new(RefusalCode::BadValue, format!("the manual: {missing}")))?;
+    // A place that changed since it was looked at is left as it is: create undoes only its own work.
+    setup.create(place).map_err(|why| failed(Step::GitInit, &why))?;
     let made = steps(key, setup, writer, &files, owners, notes);
     if made.is_err() {
-        setup.remove(existed);
+        setup.remove(place == Place::Empty);
     }
     made
 }
 
-/// The making, step by step in brain's order; the first step that fails stops it.
+/// The making in the new repository, step by step in brain's order; the first step that fails stops it.
 fn steps(
     key: Key<'_>,
     setup: &dyn RepoSetup,
@@ -120,7 +121,6 @@ fn steps(
     owners: &Owners<'_>,
     notes: &mut dyn Write,
 ) -> Result<(), Refusal> {
-    setup.create().map_err(|why| failed(Step::GitInit, &why))?;
     let key = match key {
         Key::Given(key) => Some(key.to_owned()),
         Key::Signing => Some(setup.signing_key().ok_or_else(no_key)?),
@@ -255,7 +255,7 @@ mod tests {
         fn place(&self) -> Place {
             self.place
         }
-        fn create(&self) -> Result<(), String> {
+        fn create(&self, _place: Place) -> Result<(), String> {
             self.did("create");
             self.create.clone()
         }
@@ -396,12 +396,12 @@ mod tests {
     }
 
     #[test]
-    fn a_repository_git_cannot_make_is_git_init_s_failure() {
+    fn a_repository_git_cannot_make_is_git_init_s_failure_and_init_removes_nothing_itself() {
         let ground = Ground { create: Err("fatal: cannot mkdir".to_owned()), ..Ground::free() };
         let refusal = run(&ground, Key::None, "", &MemoryStore::new()).0.expect_err("git init");
         assert_eq!(refusal.code(), RefusalCode::NotARepository);
         assert_eq!(refusal.to_string(), "git init failed: fatal: cannot mkdir");
-        assert_eq!(ground.done(), ["git-crypt found", "create", "remove existed=false"]);
+        assert_eq!(ground.done(), ["git-crypt found", "create"]);
     }
 
     #[test]

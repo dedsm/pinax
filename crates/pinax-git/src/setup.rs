@@ -4,6 +4,8 @@
 //! remove, beside the repository it makes in it).
 
 use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
 
 use pinax_exec::run::RunOutcome;
 use pinax_lifecycle::ports::{Place, RepoSetup};
@@ -13,28 +15,47 @@ use crate::repo::Repo;
 impl RepoSetup for Repo {
     fn place(&self) -> Place {
         let dest = self.git.store();
-        if !dest.exists() {
-            // A link to nothing is something init did not make, and would remove on its way out.
-            return if fs::symlink_metadata(dest).is_ok() { Place::Taken } else { Place::Free };
-        }
-        // Something that is no directory, or a directory that cannot be listed, is taken: init never fills it.
-        match fs::read_dir(dest).map(|mut entries| entries.next().is_none()) {
-            Ok(true) => Place::Empty,
+        match fs::symlink_metadata(dest) {
+            Err(e) if e.kind() == ErrorKind::NotFound => Place::Free,
+            // A link (to nothing, or to a directory init would fill and empty through it), something that is no
+            // directory, or a directory that cannot be listed, is taken: init never fills it.
+            Ok(meta) if meta.is_dir() && empty(dest) => Place::Empty,
             _ => Place::Taken,
         }
     }
 
-    fn create(&self) -> Result<(), String> {
+    fn create(&self, place: Place) -> Result<(), String> {
         let dest = self.git.store();
-        fs::create_dir_all(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+        let unmade = |e: std::io::Error| format!("{}: {e}", dest.display());
+        match place {
+            Place::Free => {
+                if let Some(parent) = dest.parent() {
+                    fs::create_dir_all(parent).map_err(unmade)?;
+                }
+                // `create_dir`, not `create_dir_all`: a directory that appeared since the place was looked at is
+                // another's, and is refused here rather than filled and removed.
+                fs::create_dir(dest).map_err(unmade)?;
+            }
+            Place::Empty => {
+                let still = fs::symlink_metadata(dest).is_ok_and(|meta| meta.is_dir()) && empty(dest);
+                if !still {
+                    return Err(format!("{}: changed since init looked at it", dest.display()));
+                }
+            }
+            Place::Taken => return Err(format!("{}: taken", dest.display())),
+        }
         // `-b main` whatever init.defaultBranch says: the manual and the tooling speak of `main`.
-        match self.git.run(["init", "-q", "-b", "main"]) {
+        let made = match self.git.run(["init", "-q", "-b", "main"]) {
             RunOutcome::Ok(_) => Ok(()),
             RunOutcome::Unavailable(failure) if !failure.stderr.trim().is_empty() => {
                 Err(failure.stderr.trim().to_owned())
             }
             other => Err(other.detail().unwrap_or("git failed").to_owned()),
+        };
+        if made.is_err() {
+            self.remove(place == Place::Empty);
         }
+        made
     }
 
     fn signing_key(&self) -> Option<String> {
@@ -49,7 +70,11 @@ impl RepoSetup for Repo {
             let _ = fs::remove_dir_all(dest);
             return;
         }
-        // The place was an empty directory: what is in it now is init's alone. A link is removed, never followed.
+        // The place was an empty directory: what is in it now is init's alone. A link is removed, never followed, and
+        // a place that became a link is left alone.
+        if !fs::symlink_metadata(dest).is_ok_and(|meta| meta.is_dir()) {
+            return;
+        }
         let Ok(entries) = fs::read_dir(dest) else { return };
         for entry in entries.flatten() {
             let path = entry.path();
@@ -59,4 +84,9 @@ impl RepoSetup for Repo {
             };
         }
     }
+}
+
+/// Whether the directory at `dest` holds nothing (one that cannot be listed does not).
+fn empty(dest: &Path) -> bool {
+    fs::read_dir(dest).is_ok_and(|mut entries| entries.next().is_none())
 }
