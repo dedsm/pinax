@@ -405,7 +405,7 @@ fn count(n: usize) -> String {
 #[test]
 fn a_staged_diff_git_cannot_give_is_an_error_never_no_lines() {
     let s = store();
-    s.write(PAGE, &project("P", ""));
+    s.write(PAGE, &project("P", "\nfirst\n"));
     s.commit_all("projects: 1 file");
     s.stage(PAGE, &project("P", "\nmore\n"));
     let fail = s.root().join("fail-textconv");
@@ -421,7 +421,7 @@ fn a_staged_diff_git_cannot_give_is_an_error_never_no_lines() {
 #[test]
 fn a_page_git_shows_as_binary_is_an_error() {
     let s = store();
-    s.write(PAGE, &project("P", ""));
+    s.write(PAGE, &project("P", "\nfirst\n"));
     s.commit_all("projects: 1 file");
     s.stage(PAGE, &project("P", "\nmore\n"));
     fs::write(s.store().join(".git/info/attributes"), "*.md -diff\n").expect("info/attributes");
@@ -449,7 +449,7 @@ fn hook(s: &Sandbox) {
 #[test]
 fn the_hook_judges_the_index_git_commits() {
     let s = store();
-    s.write(PAGE, &project("P", ""));
+    s.write(PAGE, &project("P", "\nfirst\n"));
     s.commit_all("projects: 1 file");
     hook(&s);
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
