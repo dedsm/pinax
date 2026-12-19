@@ -407,7 +407,8 @@ like, and the tests reach their sandboxes through a link, as macOS does.
   job was cold.
 - **AC100** `check`: (ST76) The gate sets a phase's time against the base's only when both were measured in the same
   checkout with a warm build, and records the machine's load beside each; a phase measured cold, or under a load
-  above the config's bound, is named so, never flagged as grown.
+  past the base's same phase by more than the config's bound (the one-minute load carries the check's own earlier
+  phases, which raise both alike), is named so, never flagged as grown.
 - **AC101** `check`: (ST76) The harness reaches each test's sandbox through a symbolic link (the store, HOME and
   GNUPGHOME given under the link, the real directory elsewhere), so code that resolves links names another path on
   Linux as macOS's `/var` → `/private/var` does; a test shows a path resolved through the link refused or named as the
