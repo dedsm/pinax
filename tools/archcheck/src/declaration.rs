@@ -350,7 +350,9 @@ mod tests {
                 "[[context]]\nid = \"x\"\nname = \"X\"\nkind = \"optional\"\npattern = \"p\"\npaths = []\nreads = []\n{k}\n"
             ))
         };
-        assert!(keys("owns = [\"a\"]\nimplements = []\nports = [\"P\"]\nswitch = \"contexts.x\"").is_ok());
+        let known = "owns = [\"a\"]\nimplements = []\nports = [\"P\"]\nswitch = \"contexts.x\"";
+        assert!(keys(&format!("{known}\n[[port]]\nname = \"P\"\ndefined_in = \"x\"")).is_ok());
+        assert!(keys(known).is_err_and(|e| e.contains("no [[port]] entry declares")), "a port no entry declares");
         assert!(keys("publishes = []").is_err_and(|e| e.contains("publishes")));
     }
 }
