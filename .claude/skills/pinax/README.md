@@ -150,7 +150,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   `settle` warm runs are recorded, then the median run wall of the last `last` landed warm runs), the `threshold` a
   run's wall must pass it by to be flagged, and the `ceiling` no job may pass.
 - `checkTime`: how far a phase of the full check must grow against the same phase in the base's last gated build for
-  the gate to name it: past `threshold` times its time, and by `least` seconds at least.
+  the gate to name it: past `threshold` times its time, and by `least` seconds at least; and `load`, the share of a
+  CPU by which a phase's one-minute load at its start may pass the same phase's in that build before the phase is
+  named measured under load and never flagged.
 - `costs`: the unit costs of CI and check time the general reviewer is given (a loop step, a test world, a black-box
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
@@ -328,7 +330,9 @@ all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs 
 Linux and on macOS, which leaves the loop's tests out and says so, on macOS in two jobs, each a share of the
 workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each, formatting, clippy and the
 conformance checks in the first, the doctests in the last), and the loop's tests in jobs of their own beside it:
-one on Linux, two shares on macOS (two keep a run within the macOS runners a free account holds at once); the flake's
+one on Linux, two shares on macOS; with the macOS check's two shares and the macOS package job, a run holds five macOS
+jobs, as many as the runners a free account holds at once (when five ran before, the package job waited 79 s for one,
+so the `ci` step's record of each job's start shows whether one waits); the flake's
 checks run in a package job per platform. Compiled dependencies are cached by `Swatinem/rust-cache`, keyed by the
 lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of their own, the Cachix cache
 `dedsm-pinax`, and nothing outside CI uses it (no developer's machine; the flake names no cache): it holds what the
