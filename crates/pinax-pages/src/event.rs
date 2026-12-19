@@ -19,8 +19,13 @@ use crate::shapes::INBOX_DIR;
 use crate::slug::{date_prefix, title_case};
 use crate::validate::{self, RAW_DIR, validate_page};
 
-/// The bucket an adopted note goes to: an event page is a resource.
-pub const BUCKET: Bucket = Bucket::Resources;
+/// What an event page is.
+const KIND: Kind = Kind::Resource;
+
+/// The bucket an adopted note goes to: its kind's.
+pub fn bucket() -> Bucket {
+    KIND.bucket()
+}
 
 /// A note's first heading (brain's `^#\s+(.+?)\s*$`, multi-line).
 static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^#\s+(.+?)\s*$").expect("a valid pattern"));
@@ -109,7 +114,7 @@ fn fresh(path: &RelPath, text: &str, today: Date) -> Page {
     let mut page = Page::new(Vec::new(), Vec::new(), text.to_owned());
     for (key, value) in [
         ("title", title),
-        ("kind", Kind::Resource.name().to_owned()),
+        ("kind", KIND.name().to_owned()),
         ("status", Status::Done.name().to_owned()),
         ("owner", "me".to_owned()),
         ("created", written.to_string()),

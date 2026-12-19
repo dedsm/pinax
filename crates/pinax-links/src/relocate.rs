@@ -124,8 +124,8 @@ pub fn relocate(
         }
     }
     let (to, bucket) = destination(dest, from)?;
-    if adopting && bucket != event::BUCKET {
-        let why = format!("an event page lives in {0}/ — use {0}/<slug>", event::BUCKET.dir());
+    if adopting && bucket != event::bucket() {
+        let why = format!("an event page lives in {0}/ — use {0}/<slug>", event::bucket().dir());
         return Err(refuse(RefusalCode::BadValue, why));
     }
     if !matches!(store.files.read_prefix(&to, 0), Err(ReadError::Missing)) {
