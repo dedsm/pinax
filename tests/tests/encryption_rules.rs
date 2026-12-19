@@ -100,6 +100,7 @@ fn every_bypass_is_refused_with_its_message_and_the_gate_stops_there() {
         )
     };
     let want = [
+        format!("error: areas/.gitattributes: {PLAINTEXT}"),
         format!("error: projects/link.md: {NOT_REGULAR}"),
         format!("error: projects/p1.md: {PLAINTEXT}"),
         format!("error: projects/p2.md: {PLAINTEXT}"),
@@ -127,7 +128,7 @@ fn every_bypass_is_refused_with_its_message_and_the_gate_stops_there() {
              --unset attr.tree)"
         ),
         "error: GIT_ATTR_SOURCE is set — it makes git read attributes from another tree; unset it".to_owned(),
-        "pinax check: 16 error(s)".to_owned(),
+        "pinax check: 17 error(s)".to_owned(),
     ];
     assert_eq!(run.said(), want);
     assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout.trim(), head, "the refusal committed nothing");
