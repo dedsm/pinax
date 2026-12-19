@@ -1605,7 +1605,7 @@
       ],
       "advice": {
         "route": "design",
-        "why": "It changes a story rule David wrote. The spec reviewer must judge each re-declared risk, and the alternative (a generated file raises no more than its source, which as docs raises nothing) would narrow the risk floor's guarantee instead."
+        "why": "It changes a story rule David wrote. The spec reviewer must judge each re-declared risk, and the alternative (a generated file raises no more than its source, which as docs raises nothing) would narrow the risk floor's guarantee instead. A second alternative is on record in D-007's Reversal, which D-010 repeats: a prediction from paths is computed from what the tree holds, never written ahead by hand. The brief could compute the floor from the story's Contexts line (a declared context with no crate under crates/ creates one and its clippy.toml; a context whose owns grows changes the declaration) and declare it, in place of a rule for the story writer; the design should weigh the two."
       },
       "state": "open"
     },
