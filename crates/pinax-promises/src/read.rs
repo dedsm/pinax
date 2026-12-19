@@ -30,11 +30,16 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// The settings `config` holds.
+    /// The settings `config` holds: the registry declares both keys and their defaults, so it always holds them.
     pub fn of(config: &Resolved) -> Settings {
         Settings {
-            enabled: config.value(ENABLED).as_bool() != Some(false),
-            timeout_seconds: config.value(TIMEOUT).as_int().and_then(|n| u64::try_from(n).ok()).unwrap_or(1),
+            enabled: config.value(ENABLED).as_bool().expect("the registry declares tasks.enabled a boolean"),
+            // The registry bounds the key at 1 to 10 seconds: every value it resolves is one.
+            timeout_seconds: config
+                .value(TIMEOUT)
+                .as_int()
+                .and_then(|n| u64::try_from(n).ok())
+                .expect("the registry declares tasks.timeout_seconds a count of seconds"),
         }
     }
 }
