@@ -26,7 +26,7 @@ use crate::verbatim::lintable;
 use crate::wikilink::{is_external, markdown_targets, page_targets};
 
 /// The sources linted beside the pages, in order.
-const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), PERSONAL_FILE];
+pub const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), PERSONAL_FILE];
 
 /// The root's files that carry example links (the manual and the README): never linted, never rewritten by `mv`.
 pub(crate) const EXAMPLE_FILES: [&str; 3] = ["AGENTS.md", "CLAUDE.md", "README.md"];

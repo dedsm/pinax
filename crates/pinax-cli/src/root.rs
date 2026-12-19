@@ -40,6 +40,9 @@ const DEFAULT_STORE: &str = "pinax";
 /// The variable that names the git to run.
 const GIT_VAR: &str = "PINAX_GIT";
 
+/// The variable a commit hook is given the index the commit records in.
+const INDEX_VAR: &str = "GIT_INDEX_FILE";
+
 /// The git the build baked in, `PINAX_BAKED_GIT` at compile time: none in a dev build, which finds git on PATH. The
 /// Nix package sets PINAX_GIT in its wrapper until E36 compiles the path in here instead.
 const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
@@ -59,6 +62,9 @@ struct Environment {
     cwd: PathBuf,
     /// PINAX_GIT, unset or empty meaning none: the git to run.
     git_var: Option<OsString>,
+    /// GIT_INDEX_FILE, unset or empty meaning none: the index a commit hook was given, which the staged reads keep
+    /// when it is the store's own.
+    index_var: Option<OsString>,
 }
 
 // Why a run stops before its verb: brain's `die` cases at the root, each a kernel Refusal with its code.
@@ -96,10 +102,29 @@ fn real_store_guard(verb: &str, store: &Path) -> Refusal {
     )
 }
 
+/// A commit verb under the fixed clock, in a store that has not opted in to fixed-clock commits (brain's
+/// `_refuse_test_clock`).
+pub(crate) fn fixed_clock_commit() -> Refusal {
+    Refusal::new(
+        RefusalCode::FixedClockCommit,
+        format!(
+            "test clock set: refusing to commit ({NOW_VAR} set; unset it — only a test store opts in, with `git config \
+             pinax.fixedClockCommits true`)"
+        ),
+    )
+}
+
 /// The clock a run uses.
 enum RunClock {
     System(SystemClock),
     Fixed(FixedClock),
+}
+
+/// Which clock a run is on.
+#[derive(Clone, Copy)]
+enum ClockKind {
+    System,
+    Fixed,
 }
 
 /// The store a run reaches.
@@ -158,14 +183,15 @@ fn prepare(cli: &Cli, verb: &str, env: &Environment, notes: &mut dyn Write) -> R
 /// Runs the verb on the chosen clock and store, its output on stdout and its report on stderr, with its exit status;
 /// a failure to write either is an internal error (exit 2).
 fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -> ExitCode {
-    let clock: &dyn Clock = match clock {
-        RunClock::System(c) => c,
-        RunClock::Fixed(c) => c,
+    let (clock, clock_kind): (&dyn Clock, ClockKind) = match clock {
+        RunClock::System(c) => (c, ClockKind::System),
+        RunClock::Fixed(c) => (c, ClockKind::Fixed),
     };
     let files = DiskStore::new(&store.path);
     let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
     let git = Tool::find("git", GIT_VAR, env.git_var.as_deref(), BAKED_GIT);
-    let repo = Repo::new(git, store.path.clone());
+    let hook_index = env.index_var.as_deref().map(|index| absolute(Path::new(index), &env.cwd));
+    let repo = Repo::new(git, store.path.clone()).with_hook_index(hook_index);
     let cx = Context {
         clock,
         store: &store.path,
@@ -176,6 +202,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         machine: &machine,
         repo: &repo,
         revisions: &repo,
+        git: &repo,
+        fixed_clock: matches!(clock_kind, ClockKind::Fixed),
     };
     // The table, before the verb reads anything: only a class it can refuse costs a look at the repository.
     let class = command.class();
@@ -205,6 +233,7 @@ impl Environment {
             // With no working directory, a relative path is read from the root: it reaches no store by accident.
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
             git_var: nonempty(GIT_VAR),
+            index_var: nonempty(INDEX_VAR),
         }
     }
 
@@ -276,6 +305,7 @@ mod tests {
             config_home: None,
             cwd: PathBuf::from("/work/dir"),
             git_var: None,
+            index_var: None,
         }
     }
 

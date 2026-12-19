@@ -3,13 +3,13 @@
 //! with a value its type refuses; a series without `with`, a perf-review without `due`; a key that looks like a field
 //! of the registry (an error), a key neither the registry nor the store declares (a warning); and a frontmatter line
 //! nothing could read (a warning). On the working tree an unknown key and an unreadable line are warnings; the
-//! staged check makes them errors on the lines a commit adds (E16).
+//! staged check makes them errors on the lines a commit adds (`Added`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use pinax_kernel::difflib::close_matches;
-use pinax_kernel::finding::Finding;
+use pinax_kernel::finding::{Finding, Severity};
 use pinax_kernel::relpath::RelPath;
 use regex::Regex;
 
@@ -18,6 +18,7 @@ use crate::page::{Page, Value, stem, strip};
 use crate::py;
 use crate::rules;
 use crate::schema::ShapeTag;
+use crate::validate::Added;
 
 /// How close a key must be to a field's name to be taken for a typo of it (brain's `cutoff=0.8`).
 const NEAR_MISS_CUTOFF: f32 = 0.8;
@@ -122,9 +123,19 @@ pub(crate) fn near_miss(key: &str) -> Option<&'static str> {
     close_matches(key, &names, 1, NEAR_MISS_CUTOFF).first().copied()
 }
 
-/// The registry's findings on the page at `path`, `extra` being the fields the store declares (brain's
-/// `_field_findings` on the working tree).
-pub(crate) fn field_findings(path: &RelPath, page: &Page, extra: &BTreeSet<String>) -> Vec<Finding> {
+/// The registry's findings on the page at `path`, `extra` being the fields the store declares and `added` the lines
+/// a staged commit adds to it (none outside the gate): an unknown key or an unreadable line is an error on one of
+/// those, a warning anywhere else (brain's `_field_findings`).
+pub(crate) fn field_findings(
+    path: &RelPath,
+    page: &Page,
+    extra: &BTreeSet<String>,
+    added: Option<&Added>,
+) -> Vec<Finding> {
+    let weigh = |finding: Finding, line: Option<usize>| match (added, line) {
+        (Some(added), Some(line)) if added.contains(&line) => finding.as_severity(Severity::Error),
+        _ => finding,
+    };
     let mut found = Vec::new();
     for f in FIELDS.iter().filter(|f| !f.core) {
         let Some(value) = page.get(f.name) else { continue };
@@ -161,10 +172,13 @@ pub(crate) fn field_findings(path: &RelPath, page: &Page, extra: &BTreeSet<Strin
                      different field is declared under schema.extra_fields in pinax.toml)"
                 ),
             )),
-            None => found.push(Finding::warning(
-                rules::UNKNOWN_KEY,
-                path,
-                format!("unknown key '{key}' — declare it under [schema] extra_fields in pinax.toml, or remove it"),
+            None => found.push(weigh(
+                Finding::warning(
+                    rules::UNKNOWN_KEY,
+                    path,
+                    format!("unknown key '{key}' — declare it under [schema] extra_fields in pinax.toml, or remove it"),
+                ),
+                page.key_line(key),
             )),
         }
     }
@@ -173,7 +187,7 @@ pub(crate) fn field_findings(path: &RelPath, page: &Page, extra: &BTreeSet<Strin
             "frontmatter line not understood: {} (a `key: value` pair, a `- item` under a list key, or a comment)",
             py::repr(strip(&reject.text))
         );
-        found.push(Finding::warning(rules::UNREADABLE_LINE, path, why).at_line(reject.line));
+        found.push(weigh(Finding::warning(rules::UNREADABLE_LINE, path, why).at_line(reject.line), Some(reject.line)));
     }
     found
 }

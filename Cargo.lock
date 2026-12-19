@@ -812,6 +812,7 @@ dependencies = [
  "serde",
  "serde_json",
  "shellexpand",
+ "shlex",
 ]
 
 [[package]]
@@ -875,6 +876,7 @@ version = "0.1.0"
 dependencies = [
  "pinax-encryption",
  "pinax-exec",
+ "pinax-gate",
  "pinax-kernel",
  "pinax-pages",
  "tempfile",

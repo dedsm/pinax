@@ -6,9 +6,9 @@
 use std::io::{self, Write};
 
 use pinax_kernel::refusal::Refusal;
+use pinax_links::blanking::texts;
 use pinax_links::generated::{Catalog, Unreadable};
 use pinax_links::graph::{Node, descendants};
-use pinax_links::region::{authored, blank};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::milestones::scan;
 use pinax_pages::query::{Filter, Listed, json as page_json, query, text};
@@ -49,7 +49,7 @@ fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), R
         .filter_map(|entry| {
             let page = entry.page.clone()?;
             let body = entry.body();
-            Some(Listed { path: entry.path.clone(), page, milestones: scan(&blank(body), &authored(body)) })
+            Some(Listed { path: entry.path.clone(), page, milestones: scan(&texts(body)) })
         })
         .collect();
     let under = under.map(|root| {

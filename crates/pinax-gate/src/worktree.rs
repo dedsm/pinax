@@ -5,14 +5,14 @@
 //! pinax.toml git would not carry. Then each page judged: the pages named, or every page of the store, each read
 //! from the working tree; a page named that is not there, or not in a bucket, is passed over. While the store is not
 //! stamped at the CLI's format, the errors a pending migration is about are warnings, marked deferred, after the
-//! page's own warnings; then the page's state readings, warnings here (the staged gate, E16, refuses what a commit
-//! adds), and, on a page with frontmatter, its milestone lines not understood. When no page is named, the whole
+//! page's own warnings; then the page's state readings, warnings here (the staged gate refuses what a commit adds),
+//! and, on a page with frontmatter, its milestone lines not understood, warnings too. When no page is named, the whole
 //! store's pass follows: the link lint (a broken link is never deferred), the parent cycles, horizon nesting, `with`
 //! and `subject` naming person pages, and PERSONAL.md.
 //!
 //! Each rule is its owner's (the Pages context's state lint, milestones and horizon nesting; the Links context's
-//! parent cycles, and the text the lints of what the author wrote read: a page with its generated regions and
-//! verbatim spans blanked); the Gate decides which run, in what order, and how much each finding weighs (D-008).
+//! parent cycles, and a page's texts as the lints of what the author wrote read them, built by its blanking module);
+//! the Gate decides which run, in what order, and how much each finding weighs (D-008, D-009).
 
 use std::collections::BTreeSet;
 
@@ -20,9 +20,9 @@ use pinax_encryption::state::CryptState;
 use pinax_kernel::finding::{Finding, FindingSource, Severity};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles};
+use pinax_links::blanking::texts;
 use pinax_links::graph::cycle_findings;
 use pinax_links::lint::{StillCiphertext, lint};
-use pinax_links::region::{authored, blank};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 use pinax_pages::statelint::readings;
@@ -97,11 +97,12 @@ pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
             }
         };
         let page = parse(&text);
-        verdict.extend(judge_page(validate_page(path, page.as_ref(), required, tree.extra, store), tree.synced));
-        let lintable = authored(&text);
-        verdict.extend(readings(&text, &lintable).iter().map(|r| r.finding(path, Severity::Warning)));
+        let found = validate_page(path, page.as_ref(), required, tree.extra, store, None);
+        verdict.extend(judge_page(found, tree.synced));
+        let texts = texts(&text);
+        verdict.extend(readings(&texts).iter().map(|r| r.finding(path, Severity::Warning)));
         if let Some(page) = page {
-            verdict.extend(milestones::findings(path, &page, &blank(&text), &lintable));
+            verdict.extend(milestones::near_misses(&page, &texts).iter().map(|m| m.finding(path, Severity::Warning)));
             pages.push((path.clone(), page));
         }
     }
@@ -120,7 +121,7 @@ pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
 
 /// One page's findings as the check reports them: its errors, then its warnings, then, while the store is not
 /// synced, the errors a pending migration is about, as deferred warnings.
-fn judge_page(found: Vec<Finding>, synced: bool) -> Vec<Finding> {
+pub(crate) fn judge_page(found: Vec<Finding>, synced: bool) -> Vec<Finding> {
     let (deferred, kept): (Vec<Finding>, Vec<Finding>) =
         found.into_iter().partition(|f| !synced && f.is_error() && f.rule.migrates);
     let deferred = deferred

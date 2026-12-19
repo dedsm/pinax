@@ -28,6 +28,7 @@ pub mod shapes;
 pub mod slug;
 pub mod statelint;
 pub mod tag;
+pub mod texts;
 pub mod validate;
 
 mod field_findings;

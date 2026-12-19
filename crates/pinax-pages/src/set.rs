@@ -78,7 +78,7 @@ pub(crate) fn read(files: &dyn StoreFiles, path: &RelPath) -> Result<Page, EditE
 /// The errors of validating `page`, about to be saved at `path` in `store`.
 pub(crate) fn errors(path: &RelPath, page: &Page, store: &Store<'_>) -> Vec<Finding> {
     let at = validate::Store { files: store.files, listed: store.listed };
-    validate_page(path, Some(page), true, store.extra, at).into_iter().filter(Finding::is_error).collect()
+    validate_page(path, Some(page), true, store.extra, at, None).into_iter().filter(Finding::is_error).collect()
 }
 
 /// The InvalidPage refusal of `errors`, under `head`.

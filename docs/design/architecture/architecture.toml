@@ -70,7 +70,7 @@ pattern = "hexagon"
 crate = "crates/pinax-pages"
 paths = ["crates/pinax-pages/**"]
 surface = ["schema", "fields", "page", "frontmatter", "slug", "discover", "resolve", "validate", "rules",
-           "statelint", "milestones", "horizon", "query", "plan", "new", "set", "done", "tag",
+           "statelint", "milestones", "horizon", "texts", "query", "plan", "new", "set", "done", "tag",
            "normalize", "event", "shapes", "ports"]
 owns = [
   "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
@@ -79,7 +79,7 @@ owns = [
   "page discovery (what git sees, else a walk; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
   "reference resolution: a field's reference (parent included) to the one page it names, as a link resolves (RefIndex)",
   "page validation, field findings (near-miss names), with/subject must name person pages, PERSONAL.md rules",
-  "state lint, milestones, horizon rules and goal rollup",
+  "state lint, milestones, horizon rules and goal rollup; the value of a page's texts those lints take (PageTexts, D-009)",
   "body skeletons; writers new/set/unset/done/tag/normalize as typed WriteSets; GITKEEP text",
   "q filters and page JSON",
 ]
@@ -110,10 +110,11 @@ kind = "core"
 pattern = "hexagon"
 crate = "crates/pinax-links"
 paths = ["crates/pinax-links/**"]
-surface = ["wikilink", "verbatim", "lint", "graph", "inherit", "region", "index", "directory", "generated",
-           "relocate", "hooks"]
+surface = ["wikilink", "verbatim", "blanking", "lint", "graph", "inherit", "region", "index", "directory",
+           "generated", "relocate", "hooks"]
 owns = [
   "wikilinks and markdown links; verbatim spans (CommonMark fences, HTML comments, inline code)",
+  "blanking: a page's texts as the lints of what the author wrote read them, built from regions and spans (D-009)",
   "link lint (exempt files/dirs), backlinks",
   "reference graph over Pages' reference resolution: ancestors/descendants, parent cycles, field inheritance (resolve_field incl. quiet_days rule)",
   "generated regions (pinax marker; brain marker recognised) and generated files index.md, people.md, orgs.md",
@@ -128,7 +129,8 @@ published = [
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
-  { context = "pages", surface = ["schema", "fields", "page", "frontmatter", "discover", "resolve", "plan", "event"] },
+  { context = "pages", surface = ["schema", "fields", "page", "frontmatter", "discover", "resolve", "plan", "event",
+                                   "texts"] },
   { context = "config", surface = ["resolved"] },
 ]
 uses = []
@@ -151,12 +153,13 @@ owns = [
 published = [
   { part = "exit-statuses", paths = ["crates/pinax-gate/src/verdict.rs"] },
   { part = "messages", paths = ["crates/pinax-gate/src/push.rs", "crates/pinax-gate/src/deep.rs"] },
-  { part = "output", paths = ["crates/pinax-gate/src/sources.rs", "crates/pinax-gate/src/worktree.rs"] },
+  { part = "output", paths = ["crates/pinax-gate/src/sources.rs", "crates/pinax-gate/src/worktree.rs",
+                              "crates/pinax-gate/src/staged.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "finding", "refusal", "message", "store"] },
-  { context = "pages", surface = ["page", "frontmatter", "validate", "statelint", "milestones", "horizon"] },
-  { context = "links", surface = ["lint", "graph", "region"] },
+  { context = "pages", surface = ["page", "frontmatter", "validate", "statelint", "milestones", "horizon", "texts"] },
+  { context = "links", surface = ["lint", "graph", "blanking"] },
   { context = "config", surface = ["registry", "validate"] },
   { context = "encryption", surface = ["state", "fixed"] },
 ]
@@ -363,7 +366,7 @@ owns = [
 ]
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**"] },
-  { part = "output", paths = ["crates/pinax-lifecycle/src/version.rs"] },
+  { part = "output", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/skew.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs"] },
 ]
 reads = [

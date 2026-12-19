@@ -220,7 +220,8 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-gate/src/sources.rs",
-            "crates/pinax-gate/src/worktree.rs"
+            "crates/pinax-gate/src/worktree.rs",
+            "crates/pinax-gate/src/staged.rs"
           ]
         }
       ]
@@ -485,7 +486,8 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-lifecycle/src/version.rs"
+            "crates/pinax-lifecycle/src/version.rs",
+            "crates/pinax-lifecycle/src/skew.rs"
           ]
         },
         {

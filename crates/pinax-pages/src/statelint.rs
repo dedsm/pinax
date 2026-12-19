@@ -3,12 +3,12 @@
 //! a tracker status, a PR number within 40 of a PR state (either order), a tally of issues by state, a progress ratio,
 //! a project's tracker status.
 //!
-//! Only the body is read, line by line, from the page's text as the lints read it (its verbatim spans and generated
-//! regions blanked, each line kept, which the caller gives: those are the Links context's), so a line's number is its
-//! number in the file. The sections where naming a status is the point (Decisions, Drift, Tracker, Execution log,
+//! Only the body is read, line by line, from the page's texts (`texts::PageTexts`, which the Links context's blanking
+//! module builds: its verbatim spans and generated regions blanked, each line kept), so a line's number is its number
+//! in the file. The sections where naming a status is the point (Decisions, Drift, Tracker, Execution log,
 //! Wins: a `## ` heading's name before a dashed subtitle or a parenthesis), a line holding `~~` (a struck
 //! supersession) and a line marked `<!-- state-ok -->` (a genuine citation) are not read. How much a reading weighs is
-//! the caller's: the working tree's check warns, the commit gate (E16) refuses what a commit adds.
+//! the caller's: the working tree's check warns, the commit gate refuses what a commit adds.
 
 use std::sync::LazyLock;
 
@@ -19,6 +19,7 @@ use strum::{EnumIter, IntoEnumIterator, IntoStaticStr};
 
 use crate::py;
 use crate::rules;
+use crate::texts::PageTexts;
 
 /// A tracker's status word.
 const STATUS: &str = r"\b(?:Backlog|In Progress|In Review|Done|Canceled|Cancelled|Planned|Completed|Todo|Triage)\b";
@@ -165,9 +166,10 @@ fn body_start(text: &str) -> usize {
     }
 }
 
-/// Every state reading in the body of `text`, a whole page, whose text as the lints read it is `lintable` (the same
-/// lines, with its verbatim spans and generated regions blanked), in line order and, on a line, in the rules' order.
-pub fn readings(text: &str, lintable: &str) -> Vec<Reading> {
+/// Every state reading in the body of a whole page whose texts are `texts`, in line order and, on a line, in the
+/// rules' order: a rule matches the text as the lints read it, and the text as written holds a line's marks.
+pub fn readings(texts: &PageTexts) -> Vec<Reading> {
+    let (text, lintable) = (texts.raw(), texts.lintable());
     let start = body_start(text);
     let mut found = Vec::new();
     let mut section = String::new();
@@ -196,8 +198,13 @@ pub fn readings(text: &str, lintable: &str) -> Vec<Reading> {
 mod tests {
     use super::*;
 
+    /// The texts of a page written `raw` and read as `lintable`, with no generated region.
+    fn texts(raw: &str, lintable: &str) -> PageTexts {
+        PageTexts::new(raw.to_owned(), raw.to_owned(), lintable.to_owned())
+    }
+
     fn rules(text: &str) -> Vec<(usize, &'static str)> {
-        readings(text, text).into_iter().map(|r| (r.line, r.rule.name())).collect()
+        readings(&texts(text, text)).into_iter().map(|r| (r.line, r.rule.name())).collect()
     }
 
     #[test]
@@ -229,7 +236,7 @@ mod tests {
     fn the_lintable_text_decides_what_is_read_and_the_raw_text_what_is_marked() {
         let raw = "PR #1 merged <!-- x -->\nPR #2 merged <!-- state-ok -->\n";
         let lintable = "PR #1 merged           \nPR #2 merged                  \n";
-        let found: Vec<usize> = readings(raw, lintable).into_iter().map(|r| r.line).collect();
+        let found: Vec<usize> = readings(&texts(raw, lintable)).into_iter().map(|r| r.line).collect();
         assert_eq!(found, [1]);
     }
 

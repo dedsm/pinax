@@ -425,6 +425,7 @@ pub fn new(
         true,
         store.extra,
         validate::Store { files: store.files, listed: store.listed },
+        None,
     )
     .into_iter()
     .filter(Finding::is_error)

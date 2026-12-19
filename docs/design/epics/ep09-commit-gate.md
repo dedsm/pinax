@@ -40,7 +40,7 @@ Brain tests to cover: test_fast_gate, test_slow_crypt_gate (non-crypt rules), te
 
 - **Size**: M: the staged rules of one gate over one snapshot, with the refactor they need on the rules they share with the working tree (one Links module and the reads that follow it), near the top of M; split, the refactor could not be proven red and the staged rules would wire the old seam first.
 - **Risk**: high: the staged check is the commit gate itself (AGENTS.md rule 8), reading decrypted pages through textconv and failing closed.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST56, ST10, ST53
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check_staged.rs && scripts/dev check`

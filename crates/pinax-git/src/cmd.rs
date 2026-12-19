@@ -39,11 +39,19 @@ impl Git {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        self.command(args).run()
+    }
+
+    /// `git --literal-pathspecs -C <store> <args>`, ready to run: without the caller's repository variables.
+    pub(crate) fn command<I, S>(&self, args: I) -> Command
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
         Command::new(self.tool.program())
             .args([OsStr::new("--literal-pathspecs"), OsStr::new("-C"), self.store.as_os_str()])
             .args(args)
             .env_remove(self.local_vars())
-            .run()
     }
 
     /// The variables git reads to find a repository, which an invocation aimed at the store must not inherit.

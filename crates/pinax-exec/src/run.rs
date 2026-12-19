@@ -19,6 +19,7 @@ pub struct Command {
     args: Vec<OsString>,
     cwd: Option<PathBuf>,
     removed: Vec<OsString>,
+    set: Vec<(OsString, OsString)>,
     stdin: Option<Vec<u8>>,
     timeout: Option<Duration>,
 }
@@ -106,6 +107,7 @@ impl Command {
             args: Vec::new(),
             cwd: None,
             removed: Vec::new(),
+            set: Vec::new(),
             stdin: None,
             timeout: None,
         }
@@ -137,6 +139,12 @@ impl Command {
         self
     }
 
+    /// The same command, with the variable `key` set to `value` in its environment (after any removal).
+    pub fn env(mut self, key: impl Into<OsString>, value: impl Into<OsString>) -> Command {
+        self.set.push((key.into(), value.into()));
+        self
+    }
+
     /// The same command, reading `bytes` on stdin.
     pub fn stdin(mut self, bytes: impl Into<Vec<u8>>) -> Command {
         self.stdin = Some(bytes.into());
@@ -162,6 +170,9 @@ impl Command {
         }
         for key in &self.removed {
             c.env_remove(key);
+        }
+        for (key, value) in &self.set {
+            c.env(key, value);
         }
         let mut child = match c.spawn() {
             Ok(child) => child,

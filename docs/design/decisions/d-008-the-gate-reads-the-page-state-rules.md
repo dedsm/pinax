@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-009
 date: 2026-12-16
 ---
 
@@ -26,6 +26,9 @@ The Gate reads Pages' `milestones` and `horizon` and Links' `region`, declared i
 directly; the trait is gone. The rules stay with their owners, who word their findings (published output in their
 own files); the Gate runs them, orders them as brain does, and weighs them (the state lint a warning on the working
 tree, as E16 will make what a commit adds an error).
+
+Amended by D-009: the Gate reads Links' `blanking` instead of `region`, and passes the rules one value of a page's
+texts (Pages' `texts`); it weighs milestones as it weighs the state lint, from the values Milestones hands back.
 
 Resolving a field's reference to the page it names (`RefIndex`, `parent` included) is Pages' (`resolve`), where
 `with`/`subject` validation already used it and horizon nesting needs it; Links' reference graph walks over it. Both

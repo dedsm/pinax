@@ -3,8 +3,8 @@
 //! 3421–3428).
 //!
 //! The note is a verdict with its own message and remedy, never an error: a rebuild ships a new CLI before `sync`
-//! runs, and the gate must not block in that window. The root only prints it. The skew and stamp-drop errors are the
-//! staged gate's, with E16.
+//! runs, and the gate must not block in that window. The root only prints it. The skew and stamp-drop errors are
+//! `skew`'s.
 
 use std::fmt;
 

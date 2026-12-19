@@ -162,6 +162,9 @@ impl LinksArgs {
 pub struct CheckArgs {
     /// The pages to check, from the working directory; none: every page, then the store's links and PERSONAL.md.
     pub paths: Vec<PathBuf>,
+    /// Judge the staged tree, what the commit records: the commit gate.
+    #[arg(long)]
+    pub staged: bool,
     /// Warnings fail the check too.
     #[arg(long)]
     pub strict: bool,

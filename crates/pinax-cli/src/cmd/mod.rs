@@ -31,6 +31,7 @@ use pinax_encryption::ports::RepoProbe;
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_fs::store::store_key;
+use pinax_git::repo::Repo;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -61,6 +62,10 @@ pub struct Context<'a> {
     pub repo: &'a dyn RepoProbe,
     /// The store's paths at HEAD and in the index.
     pub revisions: &'a dyn Revisions,
+    /// The store's repository through the git adapter: its staged tree, and whether it opts in to fixed-clock commits.
+    pub git: &'a Repo,
+    /// Whether the clock is fixed (PINAX_NOW): a commit verb is then refused unless the store opts in.
+    pub fixed_clock: bool,
 }
 
 impl Context<'_> {

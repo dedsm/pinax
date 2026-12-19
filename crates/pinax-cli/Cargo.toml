@@ -29,6 +29,7 @@ pinax-views = { path = "../pinax-views" }
 serde.workspace = true
 serde_json.workspace = true
 shellexpand.workspace = true
+shlex.workspace = true
 
 [dev-dependencies]
 pinax-encryption = { path = "../pinax-encryption", features = ["testing"] }

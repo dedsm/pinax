@@ -139,15 +139,19 @@ pub struct Store<'a> {
     pub listed: &'a [RelPath],
 }
 
+/// The lines a staged commit adds to a page, by their numbers in its text, from 1 (brain's `_staged_added_lines`).
+pub type Added = BTreeSet<usize>;
+
 /// What the page at `path` breaks, `page` being its frontmatter (none when it has none), `required` whether it must
-/// have some, and `extra` the fields the store declares (brain's `validate_page` on the working tree). Errors and
-/// warnings come in one list, each kind in brain's order.
+/// have some, `extra` the fields the store declares, and `added` the lines a staged commit adds to it (none outside
+/// the gate: brain's `validate_page`). Errors and warnings come in one list, each kind in brain's order.
 pub fn validate_page(
     path: &RelPath,
     page: Option<&Page>,
     required: bool,
     extra: &BTreeSet<String>,
     store: Store<'_>,
+    added: Option<&Added>,
 ) -> Vec<Finding> {
     let Some(page) = page else {
         return if required {
@@ -156,7 +160,7 @@ pub fn validate_page(
             Vec::new()
         };
     };
-    let mut found = field_findings(path, page, extra);
+    let mut found = field_findings(path, page, extra, added);
     schema_findings(path, page, &mut found);
     status_findings(path, page, &mut found);
     digest_findings(path, page, store, &mut found);
@@ -404,10 +408,13 @@ mod tests {
         };
         let at = path("resources/d.md");
         let pinned = digest("72cb45cc2e6f9cdb33f51b8871e80e4eed2e29655e2bac0002f7f58470871382");
-        assert_eq!(said(&validate_page(&at, Some(&pinned), false, &BTreeSet::new(), store)), Vec::<String>::new());
+        assert_eq!(
+            said(&validate_page(&at, Some(&pinned), false, &BTreeSet::new(), store, None)),
+            Vec::<String>::new()
+        );
         let drifted = digest(&"a".repeat(64));
         assert_eq!(
-            said(&validate_page(&at, Some(&drifted), false, &BTreeSet::new(), store)),
+            said(&validate_page(&at, Some(&drifted), false, &BTreeSet::new(), store, None)),
             ["resources/d.md: raw/x.md changed since it was digested — raw/ is immutable: restore it from git, or \
               capture the new version as its own raw file and digest that"]
         );

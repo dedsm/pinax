@@ -1,13 +1,11 @@
 //! Generated regions (brain.py 344–349 and 6697–6701, `GEN_REGION_RE` and `_blank_generated`): the text between
 //! `<!-- BEGIN generated: <what> -->` and `<!-- END generated -->`, which the CLI writes and the author does not. The
 //! link lint reads it; the lints of what the author wrote (the state lint, milestones) read a page's text with its
-//! generated regions and its verbatim spans blanked, its newlines kept so no line moves (`authored`).
+//! generated regions blanked (`blank`), its newlines kept so no line moves, as the blanking module builds it.
 
 use std::sync::LazyLock;
 
 use regex::Regex;
-
-use crate::verbatim;
 
 /// A generated region, across lines.
 static REGION: LazyLock<Regex> = LazyLock::new(|| {
@@ -55,12 +53,6 @@ pub fn blank(text: &str) -> String {
         .into_owned()
 }
 
-/// `text` as the lints of what the author wrote read it: its generated regions and then its verbatim spans blanked,
-/// each line where it was.
-pub fn authored(text: &str) -> String {
-    verbatim::lintable(&blank(text))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,6 +88,5 @@ mod tests {
     fn a_marker_that_spans_lines_opens_no_region() {
         let text = "<!-- BEGIN generated:\n-->x<!-- END generated -->";
         assert_eq!(blank(text), text);
-        assert_eq!(authored(text), format!("{}\n{}x{}", " ".repeat(21), " ".repeat(3), " ".repeat(22)), "two comments");
     }
 }

@@ -4,10 +4,12 @@
 //! last, any separator) but is not one would be passed over by every date reader in silence, so a check reports it on
 //! a work page (a goal, an initiative, a project or an area).
 //!
-//! The page is read twice, each line kept, both of which the caller gives (generated regions and verbatim spans are
-//! the Links context's): its text with its generated regions blanked, for a line's words, and that text with its
-//! verbatim spans blanked too, as the lints read it, for where the milestones are. So an example in a code fence or a
-//! comment, and the CLI's own text in a generated region, is no milestone; a line's number is its number in the file.
+//! The page is read in two of its texts (`texts::PageTexts`, which the Links context's blanking module builds: generated
+//! regions and verbatim spans are its facts), each line kept: its text with its generated regions blanked, for a
+//! line's words, and that text with its verbatim spans blanked too, as the lints read it, for where the milestones
+//! are. So an example in a code fence or a comment, and the CLI's own text in a generated region, is no milestone; a
+//! line's number is its number in the file. A near miss comes back as a value (`NearMiss`), as the state lint hands
+//! back its readings: how much it weighs is the caller's (the commit gate refuses one a commit adds, D-009).
 
 use std::sync::LazyLock;
 
@@ -20,6 +22,7 @@ use regex::Regex;
 use crate::page::Page;
 use crate::py;
 use crate::rules;
+use crate::texts::PageTexts;
 
 /// The form a dated milestone takes.
 pub const MILESTONE_FORM: &str = "- [ ] YYYY-MM-DD — <text>";
@@ -63,9 +66,9 @@ pub struct Milestone {
     pub near: Option<String>,
 }
 
-/// Every checkbox line under `## Milestones` in `text` (a whole page, or a body, its generated regions blanked), whose
-/// text as the lints read it is `lintable` (the same lines, with its verbatim spans blanked too), in line order.
-pub fn scan(text: &str, lintable: &str) -> Vec<Milestone> {
+/// Every checkbox line under `## Milestones` in a whole page, or a body, whose texts are `texts`, in line order.
+pub fn scan(texts: &PageTexts) -> Vec<Milestone> {
+    let (text, lintable) = (texts.blanked(), texts.lintable());
     let p = &*PATTERNS;
     let mut found = Vec::new();
     let mut inside = false;
@@ -93,34 +96,49 @@ pub fn scan(text: &str, lintable: &str) -> Vec<Milestone> {
     found
 }
 
-/// The warnings of a check on the page at `path` with frontmatter `page`, whose text with its generated regions
-/// blanked is `text` and, as the lints read it, `lintable`: one for each milestone line that starts like a date but is not a well-formed dated milestone, when
-/// the page holds work.
-pub fn findings(path: &RelPath, page: &Page, text: &str, lintable: &str) -> Vec<Finding> {
+/// A milestone line that starts like a date but is not a well-formed dated milestone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NearMiss {
+    /// Its line in the page's text, from 1.
+    pub line: usize,
+    /// The line as written, stripped.
+    pub text: String,
+}
+
+impl NearMiss {
+    /// The finding of this near miss on the page at `path`, of `severity`.
+    pub fn finding(&self, path: &RelPath, severity: Severity) -> Finding {
+        let why = format!(
+            "milestone line not understood: {} — a dated milestone reads `{MILESTONE_FORM}`: a real date, an em dash, \
+             then the text (or drop the date)",
+            py::repr(&self.text)
+        );
+        Finding::error(rules::MILESTONE_FORM, path, why).as_severity(severity).at_line(self.line)
+    }
+}
+
+/// The near misses of the page with frontmatter `page` whose texts are `texts`: each milestone line that starts like
+/// a date but is not a well-formed dated milestone, when the page holds work (a goal, an initiative, a project or an
+/// area); none on any other page.
+pub fn near_misses(page: &Page, texts: &PageTexts) -> Vec<NearMiss> {
     let works = page.text("kind").is_some_and(|k| WORK_KINDS.contains(&k));
     if !works {
         return Vec::new();
     }
-    scan(text, lintable)
-        .into_iter()
-        .filter_map(|m| {
-            let near = m.near?;
-            let why = format!(
-                "milestone line not understood: {} — a dated milestone reads `{MILESTONE_FORM}`: a real date, an em \
-                 dash, then the text (or drop the date)",
-                py::repr(&near)
-            );
-            Some(Finding::error(rules::MILESTONE_FORM, path, why).as_severity(Severity::Warning).at_line(m.line))
-        })
-        .collect()
+    scan(texts).into_iter().filter_map(|m| Some(NearMiss { line: m.line, text: m.near? })).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// The texts of a page written `raw` and read as `lintable`, with no generated region.
+    fn texts(raw: &str, lintable: &str) -> PageTexts {
+        PageTexts::new(raw.to_owned(), raw.to_owned(), lintable.to_owned())
+    }
+
     fn scanned(text: &str) -> Vec<Milestone> {
-        scan(text, text)
+        scan(&texts(text, text))
     }
 
     #[test]
@@ -159,7 +177,7 @@ mod tests {
     fn the_lintable_text_finds_the_box_and_the_raw_text_gives_its_words() {
         let raw = "## Milestones\n- [ ] 2026-1-2 — `x`\n";
         let lintable = "## Milestones\n- [ ] 2026-1-2 —    \n";
-        assert_eq!(scan(raw, lintable)[0].near.as_deref(), Some("- [ ] 2026-1-2 — `x`"));
-        assert_eq!(scan(raw, "## Milestones\n                    \n"), []);
+        assert_eq!(scan(&texts(raw, lintable))[0].near.as_deref(), Some("- [ ] 2026-1-2 — `x`"));
+        assert_eq!(scan(&texts(raw, "## Milestones\n                    \n")), []);
     }
 }

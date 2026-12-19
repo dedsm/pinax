@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use pinax_encryption::ports::{Checkout, RepoProbe};
 use pinax_exec::run::RunOutcome;
@@ -11,18 +12,33 @@ use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{Revision, RevisionError, Revisions};
 
+use pinax_gate::ports::StagedTreeError;
+
 use crate::cmd::Git;
+use crate::staged::Snapshot;
 
 /// The repository at a store's path, reached through the git `tool` names.
 #[derive(Debug)]
 pub struct Repo {
     pub(crate) git: Git,
+    /// The index a commit hook was given (its GIT_INDEX_FILE, absolute), which the staged reads keep when it is the
+    /// store's own.
+    pub(crate) hook_index: Option<PathBuf>,
+    /// The staged tree's snapshot, listed once a run.
+    pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
 }
 
 impl Repo {
     /// The repository at `store`, which git (found as `tool` says) is run on.
     pub fn new(tool: Tool, store: PathBuf) -> Repo {
-        Repo { git: Git::new(tool, store) }
+        Repo { git: Git::new(tool, store), hook_index: None, snapshot: OnceLock::new() }
+    }
+
+    /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`): what
+    /// only a test store does.
+    pub fn fixed_clock_commits(&self) -> bool {
+        let out = self.git.run(["config", "--type=bool", "--get", "pinax.fixedClockCommits"]);
+        out.ok().is_some_and(|value| value.trim_ascii() == b"true")
     }
 
     /// The output of a git command that must exit 0, or why it did not.

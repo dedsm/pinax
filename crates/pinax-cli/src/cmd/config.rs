@@ -148,6 +148,8 @@ mod tests {
     use pinax_config::ports::MachineConfig;
     use pinax_config::validate::STORE_FILE;
     use pinax_encryption::ports::{Checkout, MemoryRepo};
+    use pinax_exec::tool::Tool;
+    use pinax_git::repo::Repo;
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
@@ -172,6 +174,8 @@ mod tests {
         let clock = StoppedClock(LocalDateTime::new(date, 9, 0, 0).expect("a time"));
         let repo = MemoryRepo::new(Checkout::NotARepository);
         let revisions = MemoryRevisions::without_head();
+        // Never run: `config` reads no staged tree.
+        let git = Repo::new(Tool::find("git", "PINAX_GIT", None, None), PathBuf::from("/s"));
         let cx = Context {
             clock: &clock,
             store: Path::new("/s"),
@@ -182,6 +186,8 @@ mod tests {
             machine: &NoMachine,
             repo: &repo,
             revisions: &revisions,
+            git: &git,
+            fixed_clock: true,
         };
         let args = ConfigArgs { check, json, defaults: false };
         let (mut out, mut err) = (Vec::new(), Vec::new());
