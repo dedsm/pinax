@@ -2069,9 +2069,9 @@ const sessionLog = (w, session, lines) => {
 // A landed build, its builder briefed at a model and an effort, and its requests by model and effort as it ran them: in
 // its report, or, for a report written before it kept them (old), only in its session's transcript.
 const OPUS_HIGH = [{ model: 'claude-opus-5-5', effort: 'high', requests: 3 }]
-const ranBuild = (w, epic, at, { size = 'S', dollars = 10, briefed = { model: 'opus', effort: 'high' }, split = OPUS_HIGH, old = false, ranOn = null } = {}) => {
+const ranBuild = (w, epic, at, { size = 'S', dollars = 10, briefed = { model: 'opus', effort: 'high' }, split = OPUS_HIGH, old = false, ranOn = null, status = 'landed' } = {}) => {
   const session = `session-${epic}`
-  const r = reportOf(epic, { size, dollars, at, start: at, end: at })
+  const r = reportOf(epic, { status, size, dollars, at, start: at, end: at })
   r.session = session
   r.usage.agents[0].id = session
   r.usage.roles.builder.model = split[0].model
@@ -2252,3 +2252,30 @@ test('report --status landed refuses a run whose CI on its pushed head has not p
   assert.match(r.err, /next is gate: /)
 })
 const readJsonFile = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null)
+
+test('the report and next name a builder off its briefed effort alone, on the configured model', () => {
+  const w = world('ran-effort')
+  assert.equal(w.loop('brief', 'S1', 'E01').status, 0)
+  const t0 = Date.now() + 60000
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  w.transcript([ranLine('m1', at(0), 'claude-opus-5-5', 'high'), ranLine('m2', at(10), 'claude-opus-5-5', 'high')])
+  const next = w.loop('next')
+  assert.match(next.out, /off its brief \(opus at medium\): claude-opus-5-5 at high 2/)
+  const done = w.loop('report', '--status', 'stopped')
+  assert.equal(done.status, 0, done.err)
+  assert.match(done.out, /off its brief \(opus at medium\): claude-opus-5-5 at high 2/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).models.off, { model: 0, effort: 2, of: 2 })
+})
+
+test('the effort trial counts no build off the configured model, and the brief counts landed builds as the tally does', () => {
+  const w = world('ran-trial-model')
+  const trial = { model: 'opus', effort: 'medium', trial: true }
+  const medium = [{ model: 'claude-opus-5-5', effort: 'medium', requests: 3 }]
+  for (let i = 0; i < 4; i++) ranBuild(w, `E3${i}`, `2026-12-02T0${i}:00:00Z`, { briefed: trial, split: medium })
+  // At the trial's effort, but on Sonnet; and a run at its effort that stopped.
+  ranBuild(w, 'E40', '2026-12-02T05:00:00Z', { briefed: trial, split: [{ model: 'claude-sonnet-5-5', effort: 'medium', requests: 3 }] })
+  ranBuild(w, 'E41', '2026-12-02T06:00:00Z', { briefed: trial, split: medium, status: 'stopped' })
+  assert.equal(tallied(w).out.trial.builds, 4)
+  const brief = JSON.parse(w.loop('brief', 'S1', 'E01', '--json').out)
+  assert.deepEqual(brief.models.builder, trial, 'four builds counted, of the five the trial counts')
+})
