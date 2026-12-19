@@ -1,8 +1,11 @@
-//! The encryption context's ports: what it asks of the repository (the git adapter implements it). It reads a path
-//! at HEAD through the kernel's Revisions and a working file through the kernel's StoreFiles.
+//! The encryption context's ports: what it asks of the repository (RepoProbe, which the git adapter implements) and
+//! of git-crypt (GitCrypt, the git-crypt adapter's). It reads a path at HEAD through the kernel's Revisions and a
+//! working file through the kernel's StoreFiles.
 
+use std::any::Any;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use pinax_kernel::relpath::RelPath;
 
@@ -39,19 +42,140 @@ pub trait RepoProbe {
 
     /// The paths git tracks (the index), store-relative.
     fn tracked_files(&self) -> Vec<RelPath>;
+
+    /// The checkout's own git directory as git names it (`rev-parse --absolute-git-dir`: a linked worktree's own);
+    /// none when git cannot say.
+    fn git_dir(&self) -> Option<PathBuf>;
+
+    /// The git directory every worktree of the repository shares (`--git-common-dir`, absolute): the main
+    /// checkout's; none when git cannot say.
+    fn common_dir(&self) -> Option<PathBuf>;
+
+    /// Where the checkout keeps its unlock lock: `.git` itself when it is a directory (no git run: every command
+    /// asks), else the git directory git names when there is a `.git`; none when there is none.
+    fn lock_dir(&self) -> Option<PathBuf>;
+
+    /// Whether HEAD names a commit.
+    fn has_head(&self) -> bool;
+
+    /// The blobs of HEAD's tree; none when there is no HEAD or git cannot list it.
+    fn blobs_at_head(&self) -> Vec<Entry>;
+
+    /// The blobs the index holds (stage 0).
+    fn blobs_in_index(&self) -> Vec<Entry>;
+
+    /// The tracked working files whose stat data no longer matches the index (`diff-files`): changed, or merely
+    /// rewritten.
+    fn stat_dirty(&self) -> Vec<RelPath>;
+
+    /// The blob id of each working file at `paths`, in order: as it is (`cleaned` false: past every filter), or as
+    /// the clean filter would store it (`cleaned` true); none when git cannot say.
+    fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<String>>;
+
+    /// Adds the working files at `paths` to the index again (`update-index --stdin`), through the clean filter; why
+    /// not, when git refuses.
+    fn re_add(&self, paths: &[RelPath]) -> Result<(), String>;
+
+    /// Puts `entries` back in the index as they were (`update-index --index-info`).
+    fn restore_entries(&self, entries: &[Entry]) -> Result<(), String>;
+
+    /// A blob's bytes as git stores them (ciphertext stays ciphertext), by its id; none when git cannot read it.
+    fn blob(&self, id: &str) -> Option<Vec<u8>>;
+
+    /// Sets `key` to `value` in the repository's own configuration; why not, when git refuses.
+    fn set_config(&self, key: &str, value: &str) -> Result<(), String>;
+
+    /// Checks out every path of HEAD into the index and the working tree, through the filters (`checkout -f HEAD --
+    /// .`): a linked worktree made without a checkout; why not, when git refuses.
+    fn check_out_head(&self) -> Result<(), String>;
 }
 
+/// A blob of a tree or of the index: its path, mode and id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub path: RelPath,
+    pub mode: String,
+    pub id: String,
+}
+
+/// git-crypt, as an unlock runs it, and the unlock lock a checkout's commands take turns on.
+pub trait GitCrypt {
+    /// git-crypt's absolute path, what the filter must name; why it cannot be found, with the remedy.
+    fn program(&self) -> Result<PathBuf, String>;
+
+    /// `ciphertext` decrypted (`git-crypt smudge`, in the store), with the key the checkout holds or the one in the
+    /// file `key`; why not, in a line, when git-crypt fails. Bytes that were not ciphertext come back as they were.
+    fn smudge(&self, ciphertext: &[u8], key: Option<&Path>) -> Result<Vec<u8>, String>;
+
+    /// The bytes of a key file (never a page); why it cannot be read.
+    fn read_key(&self, path: &Path) -> Result<Vec<u8>, String>;
+
+    /// Whether a file is at `path`.
+    fn has_key(&self, path: &Path) -> bool;
+
+    /// `data` written to a new file of its owner's alone in `dir` (made when missing), which a key is tried from
+    /// before it is installed; removed when the staged key is dropped uninstalled.
+    fn stage_key(&self, dir: &Path, data: &[u8]) -> Result<Box<dyn StagedKey>, String>;
+
+    /// The working file at `path` replaced by `bytes` (a new file beside it, its mode kept, renamed over it).
+    fn replace_file(&self, path: &Path, bytes: &[u8]) -> Result<(), String>;
+
+    /// The unlock lock in `dir` (`pinax/unlock.lock`, made when missing), held alone: taken at once, or after
+    /// `on_wait` is called and another holder lets go within `wait`. `Busy` when it did not. With no lock file to be
+    /// had, held without one.
+    fn lock(&self, dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Result<Held, Busy>;
+
+    /// Returns once nobody holds the unlock lock in `dir` (one that was never made is free): at once when it is
+    /// free or `busy` says not to wait (the holder is still asking for the key), else after `on_wait` is called and
+    /// the holder lets go within `wait`. `Busy` when it did not.
+    fn await_free(
+        &self,
+        dir: &Path,
+        wait: Duration,
+        busy: &mut dyn FnMut() -> bool,
+        on_wait: &mut dyn FnMut(),
+    ) -> Result<(), Busy>;
+}
+
+/// A key written beside where it would be installed, not installed yet.
+pub trait StagedKey {
+    /// Where it is.
+    fn path(&self) -> &Path;
+
+    /// Installs it at `dest`, renamed over what is there.
+    fn install(self: Box<Self>, dest: &Path) -> Result<(), String>;
+}
+
+/// The unlock lock, held until it is dropped.
+pub struct Held {
+    /// Whether another command held it first (its unlock is over: the state says how it went).
+    pub waited: bool,
+    _lock: Option<Box<dyn Any>>,
+}
+
+impl Held {
+    /// The lock `lock` (none when there was none to take), and whether it was waited for.
+    pub fn new(waited: bool, lock: Option<Box<dyn Any>>) -> Held {
+        Held { waited, _lock: lock }
+    }
+}
+
+/// Another command held the unlock lock for the whole wait.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Busy;
+
 #[cfg(any(test, feature = "testing"))]
-pub use memory::MemoryRepo;
+pub use memory::{MemoryGitCrypt, MemoryRepo};
 
 #[cfg(any(test, feature = "testing"))]
 mod memory {
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::{Path, PathBuf};
+    use std::time::Duration;
 
     use pinax_kernel::relpath::RelPath;
 
-    use super::{Checkout, RepoProbe};
+    use super::{Busy, Checkout, Entry, GitCrypt, Held, RepoProbe, StagedKey};
 
     /// A repository in memory: the RepoProbe the context's domain tests hold.
     #[derive(Clone, Debug)]
@@ -108,6 +232,119 @@ mod memory {
 
         fn tracked_files(&self) -> Vec<RelPath> {
             self.tracked.clone()
+        }
+
+        fn git_dir(&self) -> Option<PathBuf> {
+            Some(PathBuf::from("/store/.git"))
+        }
+
+        fn common_dir(&self) -> Option<PathBuf> {
+            self.git_dir()
+        }
+
+        fn lock_dir(&self) -> Option<PathBuf> {
+            self.git_dir()
+        }
+
+        fn has_head(&self) -> bool {
+            false
+        }
+
+        fn blobs_at_head(&self) -> Vec<Entry> {
+            Vec::new()
+        }
+
+        fn blobs_in_index(&self) -> Vec<Entry> {
+            Vec::new()
+        }
+
+        fn stat_dirty(&self) -> Vec<RelPath> {
+            Vec::new()
+        }
+
+        fn hash_files(&self, _paths: &[RelPath], _cleaned: bool) -> Option<Vec<String>> {
+            None
+        }
+
+        fn re_add(&self, _paths: &[RelPath]) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn restore_entries(&self, _entries: &[Entry]) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn blob(&self, _id: &str) -> Option<Vec<u8>> {
+            None
+        }
+
+        fn set_config(&self, _key: &str, _value: &str) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn check_out_head(&self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    /// git-crypt in memory: a lock another command holds or not, and nothing else it can do (the unlock itself is
+    /// the black-box tests').
+    #[derive(Clone, Debug, Default)]
+    pub struct MemoryGitCrypt {
+        /// Whether another command holds the unlock lock, and whether it lets go within the wait.
+        pub held: Option<bool>,
+    }
+
+    impl GitCrypt for MemoryGitCrypt {
+        fn program(&self) -> Result<PathBuf, String> {
+            Err("git-crypt not found".to_owned())
+        }
+
+        fn smudge(&self, _ciphertext: &[u8], _key: Option<&Path>) -> Result<Vec<u8>, String> {
+            Err("no git-crypt".to_owned())
+        }
+
+        fn read_key(&self, path: &Path) -> Result<Vec<u8>, String> {
+            Err(format!("{}: no such file", path.display()))
+        }
+
+        fn has_key(&self, _path: &Path) -> bool {
+            false
+        }
+
+        fn stage_key(&self, _dir: &Path, _data: &[u8]) -> Result<Box<dyn StagedKey>, String> {
+            Err("no file system".to_owned())
+        }
+
+        fn replace_file(&self, _path: &Path, _bytes: &[u8]) -> Result<(), String> {
+            Err("no file system".to_owned())
+        }
+
+        fn lock(&self, _dir: &Path, _wait: Duration, on_wait: &mut dyn FnMut()) -> Result<Held, Busy> {
+            match self.held {
+                None => Ok(Held::new(false, None)),
+                Some(lets_go) => {
+                    on_wait();
+                    if lets_go { Ok(Held::new(true, None)) } else { Err(Busy) }
+                }
+            }
+        }
+
+        fn await_free(
+            &self,
+            _dir: &Path,
+            _wait: Duration,
+            busy: &mut dyn FnMut() -> bool,
+            on_wait: &mut dyn FnMut(),
+        ) -> Result<(), Busy> {
+            match self.held {
+                None => Ok(()),
+                Some(_) if busy() => Ok(()),
+                Some(lets_go) => {
+                    on_wait();
+                    if lets_go { Ok(()) } else { Err(Busy) }
+                }
+            }
         }
     }
 }

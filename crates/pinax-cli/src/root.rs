@@ -9,7 +9,7 @@
 //! PINAX_DIR say.
 
 use std::ffi::{OsStr, OsString};
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -18,11 +18,13 @@ use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
 use pinax_commits::post_commit::{AUTOPUSH_VAR, BATCH_SSH, HOOK_PUSH_VAR};
 use pinax_dstask::parse::Dstask;
+use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::Tool;
 use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
+use pinax_gitcrypt::cli::GitCryptCli;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -51,6 +53,13 @@ const DSTASK_REPO_VAR: &str = "DSTASK_GIT_REPO";
 /// dstask's repository under the home directory, without DSTASK_GIT_REPO.
 const DSTASK_REPO: &str = ".dstask";
 
+/// The variable that names the git-crypt to run.
+const GITCRYPT_VAR: &str = "PINAX_GITCRYPT";
+
+/// The variable git sets for everything it runs (a hook, an alias): such a run never waits on an unlock, nor asks for
+/// a PIN.
+const GIT_EXEC_PATH_VAR: &str = "GIT_EXEC_PATH";
+
 /// The variable a commit hook is given the index the commit records in.
 const INDEX_VAR: &str = "GIT_INDEX_FILE";
 
@@ -66,6 +75,10 @@ const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
 /// The dstask the build baked in, `PINAX_BAKED_DSTASK` at compile time: none in a dev build, which finds dstask on
 /// PATH.
 const BAKED_DSTASK: Option<&str> = option_env!("PINAX_BAKED_DSTASK");
+
+/// The git-crypt the build baked in, `PINAX_BAKED_GITCRYPT` at compile time: none in a dev build, which finds
+/// git-crypt on PATH.
+const BAKED_GITCRYPT: Option<&str> = option_env!("PINAX_BAKED_GITCRYPT");
 
 /// What the process was started with, read once: everything below is computed from these values.
 #[derive(Debug)]
@@ -86,6 +99,14 @@ struct Environment {
     dstask_var: Option<OsString>,
     /// DSTASK_GIT_REPO, unset or empty meaning none: dstask's repository.
     dstask_repo: Option<PathBuf>,
+    /// PINAX_GITCRYPT, unset or empty meaning none: the git-crypt to run.
+    gitcrypt_var: Option<OsString>,
+    /// PATH's value, which git-crypt is looked up on (to name it by its absolute path) and runs with.
+    path_var: Option<OsString>,
+    /// Whether git runs this command (GIT_EXEC_PATH set, not empty): a hook or an alias.
+    under_git: bool,
+    /// Whether gpg's pinentry could ask the person for a PIN, as the environment says.
+    pinentry: Pinentry,
     /// GIT_INDEX_FILE, unset or empty meaning none: the index a commit hook was given, which the staged reads keep
     /// when it is the store's own.
     index_var: Option<OsString>,
@@ -236,6 +257,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let git = git_tool(env);
     let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
     let fixed = matches!(clock_kind, ClockKind::Fixed);
+    let gitcrypt =
+        GitCryptCli::new(gitcrypt_tool(env), git.clone(), store.path.clone(), env.path_var.clone(), env.cwd.clone());
     let repo = Repo::new(git, store.path.clone())
         .with_hook_index(hook_index)
         .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()))
@@ -256,12 +279,22 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         revisions: &repo,
         git: &repo,
         tasks: &dstask,
+        gitcrypt: &gitcrypt,
+        home: env.home.as_deref(),
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
         exe: env.exe.as_deref().map_err(String::as_str),
         autopush: env.autopush.as_deref(),
         hook_push: env.hook_push.as_deref(),
     };
+    // Every command first waits for an unlock another command is finishing, unless git runs it (brain's
+    // `_await_unlock_in_progress`).
+    if !env.under_git
+        && let Err(refused) = cx.unlock().await_in_progress(&mut io::stderr())
+    {
+        eprintln!("pinax: {refused}");
+        return ExitCode::from(refused.exit_status());
+    }
     // A commit refuses the fixed clock first, before the store's state is looked at (brain's `_state_refusal`).
     if command.commits() && fixed && !repo.fixed_clock_commits() {
         let refused = fixed_clock_commit();
@@ -271,7 +304,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     // The table, before the verb reads anything: only a class it can refuse costs a look at the repository.
     let class = command.class();
     if class != CommandClass::Other
-        && let Some(refused) = refusal(class, &cx.crypt_state())
+        && let Err(refused) = admitted(command, class, &cx, env)
     {
         eprintln!("pinax: {refused}");
         return ExitCode::from(refused.exit_status());
@@ -283,6 +316,23 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
             ExitCode::from(2)
         }
     }
+}
+
+/// The crypt state's refusal of `command`, of `class`, when it has one: a writer or page reader in a store locked for
+/// want of its key unlocks it first when it may (`wanted`), and is refused as before when that does not happen or
+/// does not work (brain's `_state_refusal`).
+fn admitted(command: &Command, class: CommandClass, cx: &cmd::Context<'_>, env: &Environment) -> Result<(), Refusal> {
+    let state = cx.crypt_state();
+    if refusal(class, &state).is_none() {
+        return Ok(());
+    }
+    let state = if wanted(&state, command.never_asks(), env.under_git, &env.pinentry) {
+        auto_unlock(&cx.unlock(), &mut || cmd::install_hooks(cx), &mut io::stderr())?;
+        cx.crypt_state()
+    } else {
+        state
+    };
+    refusal(class, &state).map_or(Ok(()), Err)
 }
 
 impl Environment {
@@ -298,6 +348,16 @@ impl Environment {
             git_var: nonempty(GIT_VAR),
             dstask_var: nonempty(DSTASK_VAR),
             dstask_repo: nonempty(DSTASK_REPO_VAR).map(PathBuf::from),
+            gitcrypt_var: nonempty(GITCRYPT_VAR),
+            path_var: nonempty("PATH"),
+            under_git: nonempty(GIT_EXEC_PATH_VAR).is_some(),
+            pinentry: Pinentry {
+                stdin_tty: std::io::stdin().is_terminal(),
+                gpg_tty: nonempty("GPG_TTY").is_some(),
+                ssh: ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"].iter().any(|v| nonempty(v).is_some()),
+                display: ["DISPLAY", "WAYLAND_DISPLAY"].iter().any(|v| nonempty(v).is_some()),
+                macos: cfg!(target_os = "macos"),
+            },
             index_var: nonempty(INDEX_VAR),
             attr_source_set: nonempty(ATTR_SOURCE_VAR).is_some(),
             ssh_command: nonempty(SSH_VAR),
@@ -317,6 +377,11 @@ impl Environment {
 fn remote_env(env: &Environment) -> Vec<(OsString, OsString)> {
     let ssh = env.ssh_command.clone().unwrap_or_else(|| BATCH_SSH.into());
     vec![(AUTOPUSH_VAR.into(), "1".into()), (SSH_VAR.into(), ssh)]
+}
+
+/// The git-crypt to run: PINAX_GITCRYPT, else the one the build baked in, else the one on PATH.
+fn gitcrypt_tool(env: &Environment) -> Tool {
+    Tool::find("git-crypt", GITCRYPT_VAR, env.gitcrypt_var.as_deref(), BAKED_GITCRYPT)
 }
 
 /// The git to run: PINAX_GIT, else the one the build baked in, else the one on PATH.
@@ -356,7 +421,7 @@ fn choose_clock(env: &Environment) -> Result<RunClock, Refusal> {
 
 /// `~` and `~/…` under `home` (Python's `expanduser`, for the current user); any other path, `~user` included, as
 /// it is. The home directory is the one the environment was read with, never looked up again.
-fn expand_user(path: &Path, home: Option<&Path>) -> PathBuf {
+pub(crate) fn expand_user(path: &Path, home: Option<&Path>) -> PathBuf {
     shellexpand::path::tilde_with_context(path, || home).into_owned()
 }
 
@@ -389,6 +454,10 @@ mod tests {
             git_var: None,
             dstask_var: None,
             dstask_repo: None,
+            gitcrypt_var: None,
+            path_var: None,
+            under_git: false,
+            pinentry: Pinentry::default(),
             index_var: None,
             attr_source_set: false,
             ssh_command: None,

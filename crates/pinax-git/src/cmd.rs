@@ -97,6 +97,16 @@ impl Git {
         }
     }
 
+    /// As `run`, with `input` on git's stdin.
+    pub(crate) fn run_with_input(&self, args: &[&str], input: Vec<u8>) -> RunOutcome {
+        match self.command(args) {
+            Ok(command) => command.stdin(input).run(),
+            Err(Refused(detail)) => {
+                RunOutcome::Unavailable(Failure { detail, exit: None, stdout: Vec::new(), stderr: String::new() })
+            }
+        }
+    }
+
     /// `git --literal-pathspecs -C <store> <args>`, ready to run: without the caller's repository variables; a commit
     /// verb the fixed clock refuses is no command.
     pub(crate) fn command<I, S>(&self, args: I) -> Result<Command, Refused>

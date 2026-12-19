@@ -97,6 +97,19 @@ impl Command {
         matches!(self, Command::Commit(_))
     }
 
+    /// Whether the verb must never stop to ask for the GPG key's PIN, even in a store it would unlock first: a `--json`
+    /// read (polled by tools: a prompt per poll is a storm) and the activity warm (a hook starts it).
+    pub fn never_asks(&self) -> bool {
+        match self {
+            Command::Encrypt(args) => args.json,
+            Command::Links(args) => args.json,
+            Command::Q(args) => args.json,
+            Command::Activity(args) => args.json || args.warm,
+            Command::Config(args) => args.json,
+            _ => false,
+        }
+    }
+
     /// What the verb does with the store, which decides what a locked or plain store refuses it (the encryption
     /// context's table). Each verb states its class here, once, beside its name.
     pub fn class(&self) -> CommandClass {
@@ -138,15 +151,23 @@ pub struct VersionArgs {
     pub stamp: bool,
 }
 
-/// `encrypt`'s flags: `--status`, its one mode so far, is required.
+/// `encrypt`'s flags: exactly one mode (`--status` or `--unlock`), and what goes with it.
 #[derive(Debug, clap::Args)]
+#[command(group(ArgGroup::new("mode").required(true).args(["status", "unlock"])))]
 pub struct EncryptArgs {
     /// Unlocked, locked or plain, why, and the remedy.
-    #[arg(long, required = true)]
+    #[arg(long)]
     pub status: bool,
+    /// Install the key (from --key-file, the one here, or a linked worktree's main checkout) and decrypt the working
+    /// files.
+    #[arg(long)]
+    pub unlock: bool,
     /// With --status: the state as JSON.
     #[arg(long)]
     pub json: bool,
+    /// With --unlock: the git-crypt key file to unlock with.
+    #[arg(long, value_name = "F")]
+    pub key_file: Option<PathBuf>,
 }
 
 /// `normalize`'s arguments.

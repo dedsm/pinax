@@ -820,6 +820,7 @@ dependencies = [
  "pinax-fs",
  "pinax-gate",
  "pinax-git",
+ "pinax-gitcrypt",
  "pinax-kernel",
  "pinax-lifecycle",
  "pinax-links",
@@ -922,6 +923,15 @@ dependencies = [
  "pinax-pages",
  "tempfile",
  "walkdir",
+]
+
+[[package]]
+name = "pinax-gitcrypt"
+version = "0.1.0"
+dependencies = [
+ "pinax-encryption",
+ "pinax-exec",
+ "tempfile",
 ]
 
 [[package]]

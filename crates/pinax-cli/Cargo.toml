@@ -24,6 +24,7 @@ pinax-exec = { path = "../pinax-exec" }
 pinax-fs = { path = "../pinax-fs" }
 pinax-gate = { path = "../pinax-gate" }
 pinax-git = { path = "../pinax-git" }
+pinax-gitcrypt = { path = "../pinax-gitcrypt" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }

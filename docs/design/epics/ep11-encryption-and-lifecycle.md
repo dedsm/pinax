@@ -27,9 +27,9 @@ Ports (brain.py lines): 12918–13019 (re-smudge), 13071–13170 (the unlock loc
 
 Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unlock, re-smudge, --key-file, auto-unlock).
 
-- **Size**: M
+- **Size**: M: one outcome, the unlock, with the lock and the auto-unlock that only exist to serve it; split, neither half could be shown working alone.
 - **Risk**: high: it is the Encryption context: the git-crypt adapter, unlock and auto-unlock, holding the unlock lock every command waits on.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST21
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/unlock.rs && scripts/dev test tests/tests/auto_unlock.rs && scripts/dev check`

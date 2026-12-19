@@ -150,7 +150,7 @@ mod tests {
 
     use pinax_config::ports::MachineConfig;
     use pinax_config::validate::STORE_FILE;
-    use pinax_encryption::ports::{Checkout, MemoryRepo};
+    use pinax_encryption::ports::{Checkout, MemoryGitCrypt, MemoryRepo};
     use pinax_exec::tool::Tool;
     use pinax_git::repo::Repo;
     use pinax_kernel::clock::StoppedClock;
@@ -200,6 +200,8 @@ mod tests {
             revisions: &revisions,
             git: &git,
             tasks: &NoTasks,
+            gitcrypt: &MemoryGitCrypt::default(),
+            home: None,
             fixed_clock: true,
             attr_source_set: false,
             exe: Err("unknown"),

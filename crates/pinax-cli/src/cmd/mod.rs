@@ -34,9 +34,10 @@ use pinax_config::ports::MachineConfig;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::validate::BuiltinFields;
 use pinax_encryption::fixed::is_plaintext_path;
-use pinax_encryption::ports::RepoProbe;
+use pinax_encryption::ports::{GitCrypt, RepoProbe};
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
+use pinax_encryption::unlock::Unlock;
 use pinax_fs::store::store_key;
 use pinax_git::repo::Repo;
 use pinax_kernel::clock::Clock;
@@ -78,6 +79,10 @@ pub struct Context<'a> {
     pub git: &'a Repo,
     /// dstask's tasks, through the dstask adapter.
     pub tasks: &'a dyn Tasks,
+    /// git-crypt, which an unlock runs, and the unlock lock.
+    pub gitcrypt: &'a dyn GitCrypt,
+    /// The home directory, which `~` names in a path an argument gives.
+    pub home: Option<&'a Path>,
     /// Whether the clock is fixed (PINAX_NOW): a commit verb is then refused unless the store opts in.
     pub fixed_clock: bool,
     /// Whether GIT_ATTR_SOURCE is set: an attribute source the encryption gate refuses (G5).
@@ -142,6 +147,17 @@ impl Context<'_> {
         }
     }
 
+    /// An unlock of the run's store.
+    pub fn unlock(&self) -> Unlock<'_> {
+        Unlock {
+            store: self.store,
+            repo: self.repo,
+            revisions: self.revisions,
+            files: self.files,
+            gitcrypt: self.gitcrypt,
+        }
+    }
+
     /// The store's crypt state, its hooks not judged (brain's `_crypt_state(hooks=False)`): what a hook itself asks.
     pub fn crypt_state_without_hooks(&self) -> CryptState {
         crypt_state(self.store, self.repo, self.revisions, self.files)
@@ -169,13 +185,15 @@ fn unreadable(path: &RelPath, error: ReadError) -> Refusal {
     }
 }
 
+pub use hooks::install_hooks;
+
 /// Runs `command`, writing what it prints to `out` and what it reports to `err`; its exit status.
 pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     match command {
         Command::Today => today::run(cx.clock, out).map(|()| 0),
         Command::Version(args) => version::run(args, cx, out, err),
         Command::Config(args) => config::run(args, cx, out, err),
-        Command::Encrypt(args) => encrypt::run(args, &cx.crypt_state(), out),
+        Command::Encrypt(args) => encrypt::run(args, cx, out, err),
         Command::Normalize(args) => normalize::run(args, cx, out, err),
         Command::Links(args) => links::run(args, cx, out, err),
         Command::Check(args) => check::run(args, cx, err),

@@ -44,6 +44,15 @@ fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<
     if !args.install {
         return Ok(());
     }
+    install_hooks(cx)?;
+    let said = writeln!(out, "installed {} in {}", names(), HooksDir::location(cx.git).display());
+    said.map_err(|e| Refusal::new(RefusalCode::BadValue, format!("writing the output: {e}")))?;
+    Ok(())
+}
+
+/// Writes the hooks' shims, which run this binary, and pins core.hooksPath (brain's `_install_hooks`): what
+/// `hooks --install` does, and an unlock does first, silently.
+pub fn install_hooks(cx: &Context<'_>) -> Result<(), Refusal> {
     let exe = cx.exe.map_err(|why| {
         Refusal::new(
             RefusalCode::BadValue,
@@ -56,8 +65,5 @@ fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<
             format!("{}: the hooks cannot name a path that is not UTF-8", exe.display()),
         )
     })?;
-    install(cx.git, program)?;
-    let said = writeln!(out, "installed {} in {}", names(), HooksDir::location(cx.git).display());
-    said.map_err(|e| Refusal::new(RefusalCode::BadValue, format!("writing the output: {e}")))?;
-    Ok(())
+    install(cx.git, program)
 }

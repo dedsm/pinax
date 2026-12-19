@@ -1,0 +1,15 @@
+[package]
+name = "pinax-gitcrypt"
+description = "Pinax's git-crypt adapter: the one place git-crypt runs, its key files and the unlock lock, behind the encryption context's GitCrypt port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-encryption = { path = "../pinax-encryption" }
+pinax-exec = { path = "../pinax-exec" }
+tempfile.workspace = true
+
+[lints]
+workspace = true

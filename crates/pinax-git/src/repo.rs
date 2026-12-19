@@ -6,7 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use pinax_encryption::ports::{Checkout, RepoProbe};
+use pinax_encryption::ports::{Checkout, Entry, RepoProbe};
 use pinax_exec::run::RunOutcome;
 use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
@@ -173,6 +173,119 @@ impl RepoProbe for Repo {
             .filter_map(|p| std::str::from_utf8(p).ok())
             .filter_map(|p| RelPath::new(p).ok())
             .collect()
+    }
+
+    fn git_dir(&self) -> Option<PathBuf> {
+        self.git_dir
+            .get_or_init(|| {
+                let out = self.git.run(["rev-parse", "--absolute-git-dir"]).ok()?;
+                let dir = String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned();
+                (!dir.is_empty()).then(|| PathBuf::from(dir))
+            })
+            .clone()
+    }
+
+    fn common_dir(&self) -> Option<PathBuf> {
+        let out = self.git.run(["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok()?;
+        let dir = String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned();
+        (!dir.is_empty()).then(|| PathBuf::from(dir))
+    }
+
+    fn lock_dir(&self) -> Option<PathBuf> {
+        let dotgit = self.git.store().join(".git");
+        match std::fs::symlink_metadata(&dotgit) {
+            Ok(meta) if meta.is_dir() => Some(dotgit),
+            Ok(_) => self.git_dir(),
+            Err(_) => None,
+        }
+    }
+
+    fn has_head(&self) -> bool {
+        self.git.run(["rev-parse", "--verify", "-q", "HEAD^{commit}"]).ok().is_some()
+    }
+
+    fn blobs_at_head(&self) -> Vec<Entry> {
+        let Some(listing) = self.git.run(["ls-tree", "-r", "-z", "HEAD"]).ok() else {
+            return Vec::new();
+        };
+        entries(&listing)
+            .filter(|([_, kind, _], _)| *kind == "blob")
+            .filter_map(|([mode, _, id], path)| entry(path, mode, id))
+            .collect()
+    }
+
+    fn blobs_in_index(&self) -> Vec<Entry> {
+        let Some(listing) = self.git.run(["ls-files", "-s", "-z"]).ok() else {
+            return Vec::new();
+        };
+        entries(&listing)
+            .filter(|([_, _, stage], _)| *stage == "0")
+            .filter_map(|([mode, id, _], path)| entry(path, mode, id))
+            .collect()
+    }
+
+    fn stat_dirty(&self) -> Vec<RelPath> {
+        let Some(listing) = self.git.run(["--no-optional-locks", "diff-files", "--name-only", "-z"]).ok() else {
+            return Vec::new();
+        };
+        listing
+            .split(|b| *b == 0)
+            .filter_map(|p| std::str::from_utf8(p).ok())
+            .filter_map(|p| RelPath::new(p).ok())
+            .collect()
+    }
+
+    fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<String>> {
+        if paths.is_empty() {
+            return Some(Vec::new());
+        }
+        // --stdin-paths reads a path a line: a path with a line break in it cannot be named.
+        if paths.iter().any(|p| p.as_str().contains('\n')) {
+            return None;
+        }
+        let input: String = paths.iter().map(|p| format!("{p}\n")).collect();
+        let args: &[&str] =
+            if cleaned { &["hash-object", "--stdin-paths"] } else { &["hash-object", "--no-filters", "--stdin-paths"] };
+        let out = self.git.run_with_input(args, input.into_bytes()).ok()?;
+        let ids: Vec<String> = String::from_utf8_lossy(&out).lines().map(str::to_owned).collect();
+        (ids.len() == paths.len()).then_some(ids)
+    }
+
+    fn re_add(&self, paths: &[RelPath]) -> Result<(), String> {
+        let input: Vec<u8> = paths.iter().flat_map(|p| p.as_str().bytes().chain([0])).collect();
+        changed(self.git.run_with_input(&["update-index", "-q", "-z", "--stdin"], input))
+    }
+
+    fn restore_entries(&self, entries: &[Entry]) -> Result<(), String> {
+        let input: Vec<u8> =
+            entries.iter().flat_map(|e| format!("{} {}\t{}\0", e.mode, e.id, e.path).into_bytes()).collect();
+        changed(self.git.run_with_input(&["update-index", "-z", "--index-info"], input))
+    }
+    fn blob(&self, id: &str) -> Option<Vec<u8>> {
+        Repo::blob(self, id).ok()
+    }
+
+    fn set_config(&self, key: &str, value: &str) -> Result<(), String> {
+        changed(self.git.run(["config", "--local", key, value]))
+    }
+
+    fn check_out_head(&self) -> Result<(), String> {
+        changed(self.git.run(["checkout", "-q", "-f", "HEAD", "--", "."]))
+    }
+}
+
+/// An entry of a listing, when its path is a store path.
+fn entry(path: &str, mode: &str, id: &str) -> Option<Entry> {
+    Some(Entry { path: RelPath::new(path).ok()?, mode: mode.to_owned(), id: id.to_owned() })
+}
+
+/// What a git command that changes the repository came to: nothing when it exits 0, else why (its stderr, else its
+/// detail).
+fn changed(out: RunOutcome) -> Result<(), String> {
+    match out {
+        RunOutcome::Ok(_) => Ok(()),
+        RunOutcome::Unavailable(failure) if !failure.stderr.trim().is_empty() => Err(failure.stderr.trim().to_owned()),
+        other => Err(other.detail().unwrap_or("git failed").to_owned()),
     }
 }
 

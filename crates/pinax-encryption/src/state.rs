@@ -85,11 +85,11 @@ pub enum Remedy {
 }
 
 /// The filter's keys, each with the verb git-crypt's command takes there.
-const FILTER_KEYS: [(&str, &str); 3] =
+pub(crate) const FILTER_KEYS: [(&str, &str); 3] =
     [("filter.git-crypt.clean", "clean"), ("filter.git-crypt.smudge", "smudge"), ("diff.git-crypt.textconv", "diff")];
 
 /// The key that makes git refuse to run without the filter.
-const REQUIRED_KEY: &str = "filter.git-crypt.required";
+pub(crate) const REQUIRED_KEY: &str = "filter.git-crypt.required";
 
 /// The working and HEAD file whose lines may name the filter.
 const GITATTRIBUTES: RelPath = RelPath::from_static(".gitattributes");
