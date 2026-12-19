@@ -1319,10 +1319,10 @@ so the judge's red-CI signal (P23) can never fire. A spec run stacked on ST18's 
 fix it. And answers recorded before a rebase name commits the branch no longer holds: ST13, ST20, ST21 and ST70's
 reviewers were given pre-rebase hashes. Built by name (`/pinax:feat EP16 ST74`).
 
-And two faults of parallel builds and the red step (AC96, AC97): Two faults of parallel builds and the red step, each a few lines. ST20's red counted a test failing in its setup (a
-`git mv` into a folder it had not made) as proven red; red.mjs already refuses a setup failure when it can tell one,
-and for Rust any panic reads as an assertion. ST18 and ST19 both wrote D-013 in two lanes the same hour, and nothing
-noticed until a rebase.
+And two faults of parallel builds and the red step (AC96, AC97), each a few lines. ST20's red counted a test failing
+in its setup (a `git mv` into a folder it had not made) as proven red; red.mjs already refuses a setup failure when it
+can tell one, and for Rust any panic reads as an assertion. ST18 and ST19 both wrote D-013 in two lanes the same hour,
+and nothing noticed until a rebase.
 
 - **Size**: M: four small outcomes that could ship apart (the landing after a red run, an answer's commit after a
   rebase, red telling setup from an assertion, a decision's number checked at the gate), merged by David's choice of
@@ -1355,19 +1355,28 @@ under another load (build 0.6 s against 15.5 s), and reviewers spent turns expla
 - Splitting the macOS check in two, as the loop's tests are, should bring a run back to about 130 to 150 s; each
   share pays its own setup (about 30 to 45 s of compiling), which the cache keeps warm.
 
-And macOS's paths shown on Linux (AC101): ST18's red CI came from git resolving the store's path through macOS's `/var` → `/private/var` link (fix 23417d6),
-which the Linux sandbox has no link to show; git-adapter and store-path stories keep coming (P47).
+And macOS's paths shown on Linux (AC101): ST18's red CI came from git resolving the store's path through macOS's
+`/var` → `/private/var` link (fix 23417d6), which the Linux sandbox has no link to show; git-adapter and store-path
+stories keep coming (P47).
 
 - gpg's socket path has a length limit (about 107 bytes on Linux), so the link's path must stay within it, and the
   harness's guard that a test never reaches a real store must hold under the link.
 
+- It runs beside ST74 in the other lane, on purpose: both touch the gate's `ci` step (ST74 which head it follows,
+  this its cold rule per job) and the harness (ST74 its setup helpers, this its sandbox), in different functions, so
+  the second to land rebases onto the first and keeps both, as every pair of lanes has this session; ordering them
+  would cost a round of wall time for a rebase.
+
 - **Size**: M: CI's macOS check in shares, the `ci` step's cold rule per job, the gate's phase comparison, and the
   harness's sandbox reached through a link, with their tests; one concern, what macOS costs and shows, merged by
-  David's choice of 2026-12-19 to save a build's fixed overhead (ST74).
+  David's choice of 2026-12-19 to save a build's fixed overhead (ST74). Merged, its medium parts run at the link's
+  high risk too: high effort, a tests reviewer before the code and the security reviewer, about $1 of reviewers in
+  the tally's last builds (tests $6.52, security $6.45 over 20) against the $3 to 5 and 10 to 15 minutes a second
+  build would cost; David took that trade.
 - **Risk**: high: `.github/**`, `scripts/**` and `.claude/**` are medium triggers, and it is raised, judged, by the
   harness's link: every black-box test and every red step runs through it, the encryption tests among them, and the
-  real-store guard (`crates/pinax-cli/src/root.rs`, `crates/pinax-fs/src/store.rs`, a high trigger if a fix must touch
-  it) resolves links, so a sandbox whose link resolved outside it would reach a real home; the security reviewer reads
+  real-store guard (`crates/pinax-cli/src/root.rs`, `crates/pinax-fs/src/store.rs`, a medium trigger if a fix must
+  touch it) resolves links, so a sandbox whose link resolved outside it would reach a real home; the security reviewer reads
   the guard under the link.
 - **Status**: open
 - **Depends on**: ST73
