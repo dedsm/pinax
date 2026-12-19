@@ -7,7 +7,7 @@
 ## Acceptance criteria
 
 - **AC1** `test`: (ST22, ST23) git-crypt is found here, by PINAX_GITCRYPT > baked path > PATH (ST40 found git the same way). unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + re-adding the files whose ciphertext was their index blob: git takes a size change as a change without reading the file, so `update-index --refresh` would not do), --lock (refused with cachetextconv), --repoint, --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
-- **AC2** `test`: (ST23) gpg colon-listing parsing in one place. Recipient key resolution. `--verify-key` (the key opens the store key).
+- **AC2** `test`: (ST23) the gpg adapter decrypts a recipient file and does nothing else. The unlock with a GPG recipient's key. `--verify-key` (the key opens the store key).
 - **AC3** `test`: (ST24, ST44) embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. `pinax clone URL [DIR] [--key-file F]`.
 - **AC4** `test`: (ST55) `pinax encrypt --deep`: the gate's deep findings over every ref (P1's blob check over every local ref, refs/stash and refs/notes/* included, its message check over branches and remote-tracking refs, G5), each naming its ref; a locked store or a missing repository is a finding of its own, never a clean check.
 
@@ -36,19 +36,17 @@ Brain tests to cover: test_fast_encryption (unlock), test_slow_encryption (unloc
 - **Contexts**: Encryption; git adapter; git-crypt adapter; Command line (composition root)
 - **Commands**: `pinax encrypt`
 
-### ST23: Encryption III: --lock, --repoint, gpg adapter, --verify-key
+### ST23: Encryption III: --lock, --repoint, --verify-key, the unlock with gpg
 
-Three outcomes, bundled as modes of the `encrypt` command over the encryption state: `--lock`, `--repoint` and `--verify-key` (with the gpg adapter). The reviewers judge each, and a revert takes them whole. `--deep` is ST55: it changes the gate's logic and ships alone.
+Three outcomes, bundled as modes of the `encrypt` command over the encryption state: `--lock`, `--repoint` and `--verify-key`, with the gpg adapter, which also gives the unlock its GPG recipient's key. The reviewers judge each, and a revert takes them whole. `--deep` is ST55: it changes the gate's logic and ships alone.
 
---lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), gpg colon listings parsed in one place, recipient resolution, --verify-key. gpg is found here, by PINAX_GPG > baked path > PATH; PINAX_GPG is new in pinax (brain runs the gpg on PATH) and joins the glossary's tool row.
+--lock (refused with diff.cachetextconv), --repoint (filters absolute, required=true), --verify-key (each recipient file decrypted, compared with this checkout's key), and the unlock's key from a GPG recipient when no key is to be had here. The gpg adapter runs `gpg --decrypt` on a recipient file and nothing else: no key listing, no recipient resolution, no check that a key can encrypt (David, 2026-12-19). Where brain resolves or checks a key before `git-crypt add-gpg-user` (ST24's `--gpg-key`), pinax passes the key through and reports git-crypt's own failure. gpg is found here, by PINAX_GPG > baked path > PATH; PINAX_GPG is new in pinax (brain runs git's `gpg.program`, else the gpg on PATH) and joins the glossary's tool row.
 
-The gpg colon parser is our own (no maintained crate; gpgme binds C), with a comment saying why (D-003).
+Ports (brain.py lines): 13020–13070 (key sample, recipient key), 13289–13338 (lock, verify-key, repoint).
 
-Ports (brain.py lines): 12790–12807, 13020–13070 (key sample, recipient key), 13289–13338 (lock, verify-key, repoint).
+Brain tests to cover: test_fast_encryption (the modes' refusals), test_slow_encryption (lock, repoint, verify-key, the unlock with gpg).
 
-Brain tests to cover: test_fast_encryption (key resolution), test_slow_encryption (lock, repoint, verify-key).
-
-- **Size**: M
+- **Size**: M: three modes and the unlock's gpg key over one encryption state, each small; the epic bundles them so a revert takes them whole.
 - **Risk**: high: it locks and re-points a store's encryption and parses gpg's keys, where a wrong step leaves a store unreadable or encrypting to the wrong key.
 - **Status**: open
 - **Depends on**: ST22
@@ -76,7 +74,7 @@ Brain tests to cover: test_slow_encryption (deep).
 
 ### ST24: Lifecycle II: the manual and init
 
-embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. (`pinax clone` is ST44.)
+embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit (K, else git's user.signingkey, passed as given: pinax resolves and checks no key, ST23; a key git-crypt refuses is its failure, reported, and the store rolled back), filters (absolute, required), normalize, stamp, hooks, roll back on failure. (`pinax clone` is ST44.)
 
 Config's registry implements ManualTable for the config keys; lifecycle builds the field and status tables itself from pages' schema (it reads kernel::manual_table and pages::schema), and the root only registers the contributors. The templates are embedded with `include_dir` (or `include_str!`) (D-003). The new store's pinax.toml is `config::scaffold::text()` (ST05), the text `config --defaults` prints, never a template kept beside it. The Encryption context's GitCrypt port gains init and add-gpg-user, and the harness gains an initialised store.
 

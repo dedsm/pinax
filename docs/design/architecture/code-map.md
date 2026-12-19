@@ -84,7 +84,7 @@ Line ranges are brain.py (15,656 lines). The mapping is by behaviour, not struct
 | commit messages | 12184–12300 | Kernel | pinax-kernel/src/message.rs |
 | cmd_commit 12301, _reindex_staged 12375 | 12301–12416 | Commits | commits/{commit,reindex_staged}.rs |
 | hooks (_hooks_problems 12483, cmd_hooks 12541, cmd_hook 12722) | 12417–12731 | Commits, git | commits/{hooks,post_commit}.rs, pinax-git/src/{hooks_dir,remote}.rs |
-| init (_set_filter, _gc_run, _resolve_gpg_key, cmd_init 12808) | 12732–12898 | Lifecycle, Encryption, gpg, gitcrypt | lifecycle/init.rs, encryption/{filters,keys}.rs, pinax-gpg/src/colons.rs, pinax-gitcrypt/src/cli.rs |
+| init (_set_filter, _gc_run, cmd_init 12808; _resolve_gpg_key is not ported: git-crypt checks the key, ST23) | 12732–12898 | Lifecycle, Encryption, gitcrypt | lifecycle/init.rs, encryption/{filters,keys}.rs, pinax-gitcrypt/src/cli.rs |
 | clone | 12899–12917 | Lifecycle | lifecycle/clone.rs |
 | _resmudge 12918, key sample, recipient, unlock lock, _encrypt_unlock 13171, deep/lock/verify/repoint, cmd_encrypt 13339 | 12918–13358 | Encryption | encryption/{unlock,lock,repoint,keys}.rs, gitcrypt/cli.rs |
 | workspaces | 13359–13762 | Workspaces, git | pinax-workspaces/src/*, pinax-git/src/probe.rs |
