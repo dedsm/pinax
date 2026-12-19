@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, perf/nix-cache]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
             fallback = true
       - &cachix
         name: what this job builds goes to the cache (pushes to main only)
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/perf/nix-cache')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: cachix/cachix-action@v17
         continue-on-error: true
         with:
