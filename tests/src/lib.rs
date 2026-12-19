@@ -289,3 +289,29 @@ impl Sandbox {
         fs::read_to_string(self.store().join(rel)).unwrap_or_else(|e| panic!("reading {rel}: {e}"))
     }
 }
+
+impl Sandbox {
+    /// Every file under the store but those in `.git`, by its path from the store's root, with its bytes: what a test
+    /// compares before and after a run to see exactly which files it wrote. A store that does not exist holds none.
+    pub fn tree(&self) -> std::collections::BTreeMap<String, Vec<u8>> {
+        fn walk(dir: &Path, rel: &str, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+            let Ok(entries) = fs::read_dir(dir) else { return };
+            for entry in entries {
+                let entry = entry.expect("a directory entry");
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+                if path == ".git" {
+                    continue;
+                }
+                if entry.file_type().expect("a file type").is_dir() {
+                    walk(&entry.path(), &path, out);
+                } else {
+                    out.insert(path, fs::read(entry.path()).expect("a file read"));
+                }
+            }
+        }
+        let mut out = std::collections::BTreeMap::new();
+        walk(&self.store(), "", &mut out);
+        out
+    }
+}
