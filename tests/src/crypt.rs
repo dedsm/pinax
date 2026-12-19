@@ -63,6 +63,18 @@ impl Sandbox {
         self.crypt_store_at(&self.store());
     }
 
+    /// Makes the store's path an unlocked store that opts in to fixed-clock commits (`git config
+    /// pinax.fixedClockCommits true`), so the commit gate runs under the harness's fixed clock: the crypt store,
+    /// made clean (`clean_store`, and its page given frontmatter), all committed.
+    #[track_caller]
+    pub fn opted_in_store(&self) {
+        self.crypt_store();
+        self.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+        self.clean_store();
+        self.write(PAGE, &crate::fm("P", "project", "active", &[], ""));
+        self.commit_all("store: 2 files");
+    }
+
     /// Makes the store's path a locked store: a clone of an unlocked one (made beside it, at `origin` under the
     /// sandbox's root), which has neither the key nor the filter, so its working files are ciphertext.
     #[track_caller]

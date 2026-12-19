@@ -38,4 +38,11 @@ impl Sandbox {
     pub fn commit_all(&self, message: &str) {
         self.commit_all_at(&self.store(), message);
     }
+
+    /// Writes `text` at `rel` under the store and stages it.
+    #[track_caller]
+    pub fn stage(&self, rel: &str, text: &str) {
+        self.write(rel, text);
+        self.git(&["add", "--", rel]).ok();
+    }
 }

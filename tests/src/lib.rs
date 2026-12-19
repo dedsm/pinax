@@ -15,7 +15,8 @@
 //! cargo) with the sandbox's environment and the Rust toolchain's.
 //!
 //! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
-//! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked and locked (`crypt`).
+//! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked, locked and opted in to
+//! fixed-clock commits (`crypt`).
 
 mod contract;
 mod crypt;
