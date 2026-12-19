@@ -785,6 +785,7 @@ version = "0.1.0"
 dependencies = [
  "pinax-kernel",
  "pinax-pages",
+ "regex",
  "sha1_smol",
  "shlex",
 ]

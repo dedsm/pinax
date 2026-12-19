@@ -12,10 +12,12 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::LazyLock;
 
 use pinax_kernel::message::Mechanical;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
+use regex::Regex;
 
 use crate::log::{ARCHIVE_DIR, LOG, path as log_path};
 
@@ -85,11 +87,12 @@ struct Groups<'a> {
     tail: Vec<&'a str>,
 }
 
-/// Whether `line` opens a dated entry: `- ` and a date's shape, `YYYY-MM-DD`.
+/// Whether `line` opens a dated entry: `- ` and a date's shape, `YYYY-MM-DD` (brain's `^- \d{4}-\d{2}-\d{2}`, its
+/// digits ASCII ones, so an entry's year is the four bytes after the dash).
 fn is_entry(line: &str) -> bool {
-    let Some(rest) = line.strip_prefix("- ") else { return false };
-    let b = rest.as_bytes();
-    b.len() >= 10 && b[4] == b'-' && b[7] == b'-' && [0, 1, 2, 3, 5, 6, 8, 9].iter().all(|&i| b[i].is_ascii_digit())
+    static ENTRY: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^- [0-9]{4}-[0-9]{2}-[0-9]{2}").expect("a valid pattern"));
+    ENTRY.is_match(line)
 }
 
 impl<'a> Groups<'a> {

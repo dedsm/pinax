@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-pages = { path = "../pinax-pages" }
+regex.workspace = true
 sha1_smol.workspace = true
 shlex.workspace = true
 
