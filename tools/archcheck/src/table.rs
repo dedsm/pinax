@@ -51,11 +51,11 @@ struct Entry<'a> {
     published: Vec<Row<'a>>,
 }
 
-/// A port of a context, and the context whose crate defines it.
+/// A port of a context, and the context whose crate defines it; null when its entry places it outside every context.
 #[derive(Serialize)]
 struct PortRow<'a> {
     name: &'a str,
-    defined_in: &'a str,
+    defined_in: Option<&'a str>,
 }
 
 #[derive(Serialize)]

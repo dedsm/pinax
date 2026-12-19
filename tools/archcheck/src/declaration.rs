@@ -180,6 +180,19 @@ impl Declaration {
                 }
             }
         }
+        // A port is declared once, and a context lists only declared ones: the loop's table says where each is
+        // defined, and a misspelt name must not become a false fact there.
+        let mut names = BTreeSet::new();
+        for p in &declaration.ports {
+            if !names.insert(p.name.as_str()) {
+                problems.push(format!("the port {} is declared twice", p.name));
+            }
+        }
+        for c in &declaration.contexts {
+            for name in c.ports.iter().filter(|n| !names.contains(n.as_str())) {
+                problems.push(format!("{} lists the port {name}, which no [[port]] entry declares", c.id));
+            }
+        }
         if problems.is_empty() { Ok(declaration) } else { Err(format!("{PATH}: {}", problems.join("; "))) }
     }
 
@@ -188,14 +201,21 @@ impl Declaration {
     }
 
     /// The ports of a context: those its `ports` key lists, then those a `[[port]]` entry defines in it, each once, with
-    /// the id of the context that defines it (its own when no entry places it elsewhere).
-    pub fn ports_of<'a>(&'a self, context: &'a Context) -> Vec<(&'a str, &'a str)> {
-        let defined = |name: &str| self.ports.iter().find(|p| p.name == name).map(|p| p.defined_in.as_str());
-        let mut out: Vec<(&str, &str)> =
-            context.ports.iter().map(|name| (name.as_str(), defined(name).unwrap_or(context.id.as_str()))).collect();
+    /// the id of the context that defines it: none when its entry places it outside every context (`outside the
+    /// binary`). `parse` has refused a listed port no entry declares.
+    pub fn ports_of<'a>(&'a self, context: &'a Context) -> Vec<(&'a str, Option<&'a str>)> {
+        let defined = |name: &str| {
+            self.ports
+                .iter()
+                .find(|p| p.name == name)
+                .map(|p| p.defined_in.as_str())
+                .filter(|id| self.context(id).is_some())
+        };
+        let mut out: Vec<(&str, Option<&str>)> =
+            context.ports.iter().map(|name| (name.as_str(), defined(name))).collect();
         for p in self.ports.iter().filter(|p| p.defined_in == context.id) {
             if !out.iter().any(|(name, _)| *name == p.name) {
-                out.push((p.name.as_str(), p.defined_in.as_str()));
+                out.push((p.name.as_str(), Some(p.defined_in.as_str())));
             }
         }
         out

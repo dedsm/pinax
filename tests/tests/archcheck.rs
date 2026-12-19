@@ -379,6 +379,36 @@ fn the_loops_table_gives_each_contexts_crate_and_its_ports() {
 }
 
 #[test]
+fn a_port_a_context_lists_that_no_entry_declares_is_refused() {
+    // A misspelt port name would otherwise reach the loop's table as a false fact.
+    let t = Tree::plant("passing");
+    t.edit(DECLARATION, PAGES_OWNS, &format!("{PAGES_OWNS}\nports = [\"StoreFile\"]"));
+    t.track();
+    refuses(t.check(), &["StoreFile"]);
+}
+
+#[test]
+fn a_port_declared_twice_is_refused() {
+    let t = Tree::plant("passing");
+    t.append(DECLARATION, "[[port]]\nname = \"StoreFiles\"\ndefined_in = \"pages\"\nadapters = []\n");
+    t.track();
+    refuses(t.check(), &["StoreFiles"]);
+}
+
+#[test]
+fn a_port_defined_outside_every_context_has_no_context_in_the_table() {
+    // A port the binary only reaches outside itself (a notifier) is listed with no context that defines it.
+    let t = Tree::plant("passing");
+    t.edit(DECLARATION, PAGES_OWNS, &format!("{PAGES_OWNS}\nports = [\"Notifier\"]"));
+    t.append(DECLARATION, "[[port]]\nname = \"Notifier\"\ndefined_in = \"outside the binary\"\nadapters = []\n");
+    t.track();
+    t.generate();
+    let table = t.json(TABLE);
+    assert_eq!(context(&table, "pages")["ports"], serde_json::json!([{ "name": "Notifier", "defined_in": null }]));
+    passes(t.check());
+}
+
+#[test]
 fn a_loop_table_stale_against_the_declarations_ports_is_drift() {
     // The kernel comes to define a second port: the table, derived before, has drifted.
     let t = Tree::plant("passing");

@@ -491,8 +491,9 @@ const readListOf = (root, cfg, at, held, table, epic, declaredContexts, section)
       if (crateRoot) add(crateRoot, `the crate root of ${c.name}`)
     }
     for (const port of c.ports || []) {
-      const owner = (table?.contexts || []).find((x) => x.id === port.defined_in) || c
-      if (!owner.crate) continue
+      // A port defined outside every context (null) or in a context with no crate has no file to read here.
+      const owner = (table?.contexts || []).find((x) => x.id === port.defined_in)
+      if (!owner?.crate) continue
       const file = declaringPort(root, at, port.name, owner.crate)
       if (file) add(file, `declares the port ${port.name}${owner.id === c.id ? '' : `, which ${owner.name} defines`}, a port of ${c.name}`)
     }
