@@ -202,7 +202,20 @@ fn load_all() -> Result<Vec<Epic>> {
         .collect();
     paths.sort();
     let names = context_names();
-    paths.iter().map(|p| parse(p, &names)).collect()
+    let mut epics: Vec<Epic> = paths.iter().map(|p| parse(p, &names)).collect::<Result<_>>()?;
+    // Story ids are unique across every epic (index.md): a story id two epics hold is a problem of each.
+    let held: Vec<(String, String)> =
+        epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.clone(), s.id.clone()))).collect();
+    for epic in &mut epics {
+        for story in &epic.stories {
+            for (id, other) in &held {
+                if *id == story.id && *other != epic.id {
+                    epic.problems.push(format!("story {id} is also held by {other}"));
+                }
+            }
+        }
+    }
+    Ok(epics)
 }
 
 fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Epic> {

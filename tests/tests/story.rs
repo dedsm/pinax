@@ -45,8 +45,15 @@ const PLANTED_TABLE: &str = r#"{
 /// `cargo run -p xtask -- epic <args>`, from the sandbox's tree, which holds `epic` (an epic's Markdown) as its
 /// only epic, and the planted table of the declaration.
 fn epic(epic: &str, args: &[&str]) -> Run {
+    epics(&[("ep9-planted.md", epic)], args)
+}
+
+/// `cargo run -p xtask -- epic <args>` over several planted epics, each a file name and its Markdown.
+fn epics(files: &[(&str, &str)], args: &[&str]) -> Run {
     let s = Sandbox::new();
-    s.write(&format!("{EPICS}/ep9-planted.md"), epic);
+    for (name, text) in files {
+        s.write(&format!("{EPICS}/{name}"), text);
+    }
     s.write(TABLE, PLANTED_TABLE);
     let manifest = checkout().join("Cargo.toml");
     let target = checkout().join("target").join("epic-reader");
@@ -306,6 +313,21 @@ fn a_story_the_epic_does_not_hold_is_named_as_a_story_of_the_epic() {
     assert!(why.iter().any(|w| w == "EP9: no story ST7"), "expected the missing story named: {why:?}");
     let none = not_ready(&epic_text, &["EP4"]);
     assert!(none.iter().any(|w| w == "no epic EP4 in docs/design/epics"), "expected the missing epic named: {none:?}");
+}
+
+#[test]
+fn a_story_id_two_epics_hold_is_a_problem_of_each() {
+    let nine = planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}{ONE_CONTEXT}"));
+    let ten = nine.replace("# EP9: A planted epic", "# EP10: Another planted epic");
+    let run = epics(&[("ep9-planted.md", &nine), ("ep10-another.md", &ten)], &["EP9", "--story", "ST1"]).code(1);
+    let why: Vec<String> = run.json()["not_ready"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_owned))
+        .collect();
+    assert!(why.iter().any(|w| w == "EP9: story ST1 is also held by EP10"), "expected the shared id named: {why:?}");
 }
 
 #[test]
