@@ -462,7 +462,15 @@
           "defined_in": "promises"
         }
       ],
-      "published": []
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-promises/src/retag.rs"
+          ]
+        }
+      ]
     },
     {
       "id": "lifecycle",
@@ -674,7 +682,15 @@
         "crates/pinax-dstask/**"
       ],
       "ports": [],
-      "published": []
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-dstask/src/parse.rs"
+          ]
+        }
+      ]
     },
     {
       "id": "clock",

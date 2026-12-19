@@ -350,6 +350,7 @@ reads = [
   { context = "links", surface = ["graph", "inherit"] },
   { context = "config", surface = ["resolved"] },
 ]
+published = [{ part = "output", paths = ["crates/pinax-promises/src/retag.rs"] }]
 uses = []
 ports = ["Tasks"]
 
@@ -543,6 +544,7 @@ crate = "crates/pinax-dstask"
 paths = ["crates/pinax-dstask/**"]
 surface = ["parse"]
 implements = ["promises::Tasks"]
+published = [{ part = "output", paths = ["crates/pinax-dstask/src/parse.rs"] }]
 reads = [{ context = "promises", surface = ["ports", "task"] }, { context = "exec", surface = ["run", "tool"] }]
 uses = ["dstask", "processes", "DSTASK_GIT_REPO",
         "file system (whether dstask's repository is a directory, before dstask runs without PINAX_DSTASK, D-016)"]
