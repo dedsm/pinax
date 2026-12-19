@@ -332,6 +332,9 @@ fn the_repeat_policy_over_a_sequence_of_runs() {
     assert_eq!(sent(&s, "2026-12-09T09:32"), (1, vec!["new: 1 overdue".to_owned()]));
     let text = fs::read_to_string(ledger(&s)).expect("the ledger");
     assert!(!text.contains("overdue"), "the ledger holds no token text: {text}");
+    let doc: serde_json::Value = serde_json::from_str(&text).expect("the ledger is JSON");
+    // the token's id: the first 16 hex digits of sha256("overdue\01")
+    assert_eq!(doc["stores"][key(&s)]["sent"], serde_json::json!(["de89374cf43907e2"]));
     assert!(text.contains(&format!("\"{}\"", key(&s))), "{text}");
     // an identical run sends nothing
     assert_eq!(sent(&s, "2026-12-09T09:33"), (0, vec![]));
@@ -385,4 +388,16 @@ fn a_bad_ledger_under_change_is_healths_internal_error() {
     s.write("pinax.toml", "");
     assert_eq!(sent(&s, "2026-12-09T09:31"), (1, vec!["1 overdue".to_owned()]));
     assert_eq!(fs::read_to_string(ledger(&s)).expect("the ledger"), "{");
+}
+
+#[test]
+fn a_locked_store_is_sent_once_per_change() {
+    // a locked store's configuration is ciphertext, so its repeat policy is unknown: its notification goes as under
+    // `change`, whatever the default
+    let s = Sandbox::new().at("2026-12-09T09:00:00Z").with_dstask();
+    s.locked_store();
+    let locked =
+        "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)";
+    assert_eq!(sent(&s, "2026-12-09T09:30"), (1, vec![format!("new: {locked}")]));
+    assert_eq!(sent(&s, "2026-12-09T09:31"), (0, vec![]));
 }
