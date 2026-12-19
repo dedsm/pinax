@@ -38,6 +38,20 @@ fn a_recipient_that_holds_another_stores_key_is_named() {
 }
 
 #[test]
+fn every_recipient_is_compared_not_only_the_first() {
+    let s = Sandbox::new();
+    let main = gpg_store(&s);
+    let second = s.gpg_key("second");
+    s.add_recipient_at(&s.store(), &second);
+    let (first, last) = if main < second { (main, second) } else { (second, main) };
+    // The recipient that sorts last holds another store's key.
+    s.write_bytes(&format!("{RECIPIENTS}/{last}.gpg"), &s.foreign_recipient(&last));
+    let run = s.pinax(&["encrypt", "--verify-key"]).code(1);
+    assert_eq!(run.stdout, opens(&first));
+    assert_eq!(run.said(), [format!("pinax: {last}.gpg: decrypts to a different key than this checkout's")]);
+}
+
+#[test]
 fn a_recipient_gpg_cannot_decrypt_is_named_with_gpgs_reason() {
     let s = Sandbox::new();
     let fpr = gpg_store(&s);
