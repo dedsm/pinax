@@ -495,7 +495,7 @@ fn done_refuses_a_page_already_invalid_saying_the_problems_pre_date_it() {
     assert_eq!(
         refused(&s, &["done", "bad"]),
         "pinax: refusing to write invalid page — these problems pre-date `done`; fix the listed fields (or run \
-         `pinax sync`) and retry:\n  projects/bad.md: due 'soon' is not an ISO YYYY-MM-DD date"
+         /pinax --sync) and retry:\n  projects/bad.md: due 'soon' is not an ISO YYYY-MM-DD date"
     );
     s.write("projects/bare.md", "# bare\n");
     assert_eq!(refused(&s, &["done", "bare"]), "pinax: projects/bare.md has no frontmatter");
