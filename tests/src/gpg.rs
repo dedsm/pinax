@@ -81,4 +81,14 @@ impl Sandbox {
         self.git_in(self.root(), &["clone", "-q", origin, store.to_str().expect("UTF-8")]).set_up();
         fpr
     }
+
+    /// The recipient file of another store (`other` under the sandbox's root, made unlocked) for the GnuPG key `fpr`:
+    /// that store's key, encrypted to the same GnuPG key, which gpg decrypts but which decrypts no file of this store.
+    #[track_caller]
+    pub fn foreign_recipient(&self, fpr: &str) -> Vec<u8> {
+        let other = self.root().join("other");
+        self.crypt_store_at(&other);
+        let rel = self.add_recipient_at(&other, fpr);
+        std::fs::read(other.join(rel)).unwrap_or_else(|e| panic!("{SETUP}the other store's recipient file: {e}"))
+    }
 }

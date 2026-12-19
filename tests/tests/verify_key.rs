@@ -31,11 +31,7 @@ fn a_recipient_that_holds_another_stores_key_is_named() {
     let s = Sandbox::new();
     let fpr = gpg_store(&s);
     // Another store's key, encrypted to the same GnuPG key, in this store's recipient file.
-    let other = s.root().join("other");
-    s.crypt_store_at(&other);
-    let rel = s.add_recipient_at(&other, &fpr);
-    let bytes = std::fs::read(other.join(&rel)).expect("setting up the test: the other recipient file");
-    s.write_bytes(&rel, &bytes);
+    s.write_bytes(&format!("{RECIPIENTS}/{fpr}.gpg"), &s.foreign_recipient(&fpr));
     let run = s.pinax(&["encrypt", "--verify-key"]).code(1);
     assert_eq!(run.stdout, "");
     assert_eq!(run.said(), [format!("pinax: {fpr}.gpg: decrypts to a different key than this checkout's")]);

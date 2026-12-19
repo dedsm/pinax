@@ -4,8 +4,10 @@
 //! git sees them unchanged; the hooks installed. Two commands never unlock one checkout at once (the unlock lock,
 //! `pinax/unlock.lock` in its git directory), and every command waits for an unlock that is still decrypting rather
 //! than read ciphertext (brain.py's `_encrypt_unlock`, `_resmudge`, `_unlock_lock`, `_await_unlock_in_progress` and
-//! `cmd_encrypt`; brain's test_slow_encryption Unlock cases and test_fast_encryption's mode refusals). GPG's recipient
-//! key is ST23's: a store with no key to be had here says to unlock with --key-file.
+//! `cmd_encrypt`; brain's test_slow_encryption Unlock cases and test_fast_encryption's mode refusals). With no key to
+//! be had here, the store's key is decrypted by gpg from the first of its GPG recipients a key of the sandbox's opens,
+//! and tried like any other key before it is installed (brain.py's `_recipient_key`; brain's
+//! test_clone_then_unlock_with_gpg); a store with no recipient says to unlock with --key-file.
 
 use std::path::{Path, PathBuf};
 
@@ -406,6 +408,43 @@ fn a_store_key_gpg_cannot_decrypt_is_never_installed() {
         ") — is your GPG key available?",
     );
     assert!(said.len() == 1 && said[0].starts_with(&head) && said[0].ends_with(tail), "{said:?}");
+    assert!(!s.installed_key(&s.store()).exists());
+    assert_eq!(s.tree(), before);
+}
+
+#[test]
+fn each_recipient_is_tried_in_turn_until_gpg_opens_one() {
+    let s = Sandbox::new();
+    let origin = origin(&s);
+    let main = s.gpg_store_at(&origin);
+    let second = s.gpg_key("second");
+    s.add_recipient_at(&origin, &second);
+    let (to, from) = (s.store(), origin.to_str().expect("UTF-8").to_owned());
+    s.git_in(s.root(), &["clone", "-q", &from, to.to_str().expect("UTF-8")]).set_up();
+    s.install_hooks();
+    // The recipient that sorts first is one gpg cannot decrypt here.
+    let first = if main < second { &main } else { &second };
+    s.write_bytes(&format!("{}/{first}.gpg", pinax_spec::RECIPIENTS), b"not an OpenPGP message\n");
+    let run = s.pinax(&["encrypt", "--unlock"]).ok();
+    assert!(run.stdout.ends_with("unlocked\n"), "{}", run.stdout);
+    assert_eq!(s.read(PAGE), "# p\n");
+    assert_eq!(state(&s, &s.store()), "unlocked");
+}
+
+#[test]
+fn a_key_gpg_gives_that_decrypts_nothing_here_is_never_installed() {
+    let s = Sandbox::new();
+    let fpr = s.gpg_locked_clone();
+    s.install_hooks();
+    s.write_bytes(&format!("{}/{fpr}.gpg", pinax_spec::RECIPIENTS), &s.foreign_recipient(&fpr));
+    let before = s.tree();
+    let run = s.pinax(&["encrypt", "--unlock"]).code(1);
+    assert_eq!(run.stdout, "");
+    assert_eq!(
+        run.said(),
+        ["pinax: that key does not decrypt this store (it belongs to another store, or the file is damaged) — \
+             nothing was installed; the checkout stays locked"]
+    );
     assert!(!s.installed_key(&s.store()).exists());
     assert_eq!(s.tree(), before);
 }
