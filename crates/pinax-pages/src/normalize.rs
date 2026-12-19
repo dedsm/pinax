@@ -89,11 +89,6 @@ fn is_empty(value: Option<&Value>) -> bool {
     value.is_none_or(Value::is_falsy)
 }
 
-/// `value` as a reference, unless it already holds one.
-fn referenced(value: &str) -> String {
-    if PageRef::is_written(value) { value.to_owned() } else { PageRef::to(value).into() }
-}
-
 /// The normalize pass over `page`'s fields, today being `today`.
 pub fn normalize_page(page: &mut Page, today: Date) {
     let status = as_text(page.get("status")).to_lowercase();
@@ -127,7 +122,7 @@ pub fn normalize_page(page: &mut Page, today: Date) {
         _ => None,
     };
     if let Some(with) = with {
-        page.set("with", Value::List(with.iter().map(|x| referenced(x)).collect()));
+        page.set("with", Value::List(with.iter().map(|x| PageRef::written(x)).collect()));
     }
     if let Some(Value::Text(subject)) = page.get("subject") {
         let bare = py::strip(subject);

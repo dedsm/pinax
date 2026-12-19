@@ -165,6 +165,12 @@ impl PageRef {
         value.contains("[[")
     }
 
+    /// `value` as a field writes a reference: as it is when it already holds one, else made one (a bare `parent: hub`
+    /// is `[[hub]]`, so the gate sees it).
+    pub fn written(value: &str) -> String {
+        if PageRef::is_written(value) { value.to_owned() } else { PageRef::to(value).into() }
+    }
+
     /// The reference as written.
     pub fn as_str(&self) -> &str {
         &self.0

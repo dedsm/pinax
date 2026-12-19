@@ -383,9 +383,7 @@ pub fn new(
         fields.push(("due", text(due)));
     }
     if let Some(parent) = given(request.parent.as_ref()) {
-        // A parent is a reference: the gate must see it.
-        let parent = if parent.contains("[[") { parent.to_owned() } else { PageRef::to(parent).into() };
-        fields.push(("parent", Value::Text(parent)));
+        fields.push(("parent", Value::Text(PageRef::written(parent))));
     }
     let mut tags: Vec<String> = request
         .tags
