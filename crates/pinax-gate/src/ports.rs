@@ -3,8 +3,9 @@
 //! `_staged_added_lines`; 3438–3450 `_staged_raw_modifications`, `_staged_pages`), its raw blobs and their decrypting
 //! reads (7257–7330 `_raw_blobs`, `_decrypt`), and the repository's attribute sources (2798–2855). The pushed range
 //! (PushRange): the history a push would send, or each local ref reaches (2957–3049 `_object_types`,
-//! `_range_objects`, `_introducing_commits`, `_message_findings`, `_has_object`; 3084–3106 `_deep_findings`). Every read fails closed: what cannot be read is an error, never an empty
-//! answer (an empty list would judge nothing and pass).
+//! `_range_objects`, `_introducing_commits`, `_message_findings`, `_has_object`; 3084–3106 `_deep_findings`). Every
+//! read fails closed: what cannot be read is an error, never an empty answer (an empty list would judge nothing and
+//! pass).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

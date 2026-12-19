@@ -4,13 +4,13 @@
 //! attribute sources (G5), and the history a push would send or each local ref reaches (the Gate's PushRange).
 //!
 //! A blob is decrypted through git's own smudge route (`cat-file --filters --path`), up to `DECRYPT_WORKERS` at a
-//! time. The pushed range is `<tip> --not [<remote id>] --remotes=<remote>`: its blobs from `rev-list --objects`, typed
-//! by one `cat-file --batch-check`; the commit that brought each blob from one `log --reverse --raw` over the range,
-//! as brain reads it; the messages from `log --format`. The deep check's range is `<ref> [--not <refs walked before>…]`,
-//! over the refs `for-each-ref` lists; a blob a ref names directly, which no tree holds, is an error (brain passed it
-//! over). git's pre-push lines are parsed here too (`push_lines`). The
-//! working tree's attribute files are the ones `ls-files --others` lists (every file git does not track, ignored ones included):
-//! git's listing stands in for brain's walk of the store, and the tracked ones are the index's (D-014).
+//! time. The pushed range is `<tip> --not [<remote id>] --remotes=<remote>`: its blobs from `rev-list --objects`,
+//! typed by one `cat-file --batch-check`; the commit that brought each blob from one `log --reverse --raw` over the
+//! range, as brain reads it; the messages from `log --format`. The deep check's range is `<ref> [--not <refs walked
+//! before>…]`, over the refs `for-each-ref` lists; a blob a ref names directly, which no tree holds, is an error
+//! (brain passed it over). git's pre-push lines are parsed here too (`push_lines`). The working tree's attribute files
+//! are the ones `ls-files --others` lists (every file git does not track, ignored ones included): git's listing stands
+//! in for brain's walk of the store, and the tracked ones are the index's (D-014).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;

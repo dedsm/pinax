@@ -37,7 +37,7 @@ struct Status {
 /// The line a deep check with no finding prints.
 const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed file, every message is generated";
 
-/// Runs `encrypt` in its mode: `--unlock`, `--lock`, `--verify-key`, `--repoint`, or `--status`.
+/// Runs `encrypt` in its mode: `--unlock`, `--lock`, `--verify-key`, `--repoint`, `--deep`, or `--status`.
 pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     if args.unlock {
         // After another command's unlock, never during it.
