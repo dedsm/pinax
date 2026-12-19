@@ -326,9 +326,9 @@ what a binary cache holds, trusted by its key alone and written from `main` alon
   Cachix failure or outage never fails a job, which then builds what it cannot fetch. David reads it in the run's logs.
 - **AC79** `person`: (ST70) `CACHIX_AUTH_TOKEN` is held only by a GitHub environment that only `main` may deploy to,
   and the repository holds no secret of that name, so no pull request's job, from this repository or a fork, can read
-  it. David sets this before the build pushes, and the build checks it (the environment's branch rule and the
-  repository's secrets, through `gh api`) before its push, and stops if it does not hold. David reads the repository's
-  environment settings.
+  it. The writer job names that environment; until David moves the token into it, the job reads the repository
+  secret as every job does today, so the build neither waits for the move nor checks it, and the move needs no change
+  to the code. David reads the repository's environment settings once he has moved it.
 - **AC80** `doc`: (ST70) AGENTS.md, the loop's README and CI's workflow header say what the cache holds, who writes
   it, the key CI trusts, that nothing outside CI uses it, and what a run does when it is down or cold.
 - **AC81** `check`: (ST71) `.github/tools.env` names the bash the flake pins (`GNU_BASH`), and the SHA-256 of each
@@ -1118,7 +1118,8 @@ and the repository's settings, the `ci` step's record giving the jobs' times alo
 - Trust: Nix takes a path from the cache only signed with the pinned key; the token can write any path to it, so it is
   held by an environment only `main` may use. GitHub creates an environment a workflow names, unrestricted, if it does
   not exist, and gives a repository secret to a pull request from this repository, so the environment's rule and the
-  secret's removal come first (AC79): David sets them, and the build checks them before it pushes. A poisoned path
+  secret's removal close the gap (AC79): David makes them when he chooses, the writer job already naming the
+  environment, and until then the token is as exposed as it is today, no more. A poisoned path
   would reach CI's builds alone (the patched git-crypt, the dependencies, Pinax), never a developer's machine.
 
 - **Size**: S: one capability, CI's Nix jobs taking the dependencies' build from a cache, with the split of the
