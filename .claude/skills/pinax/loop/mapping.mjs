@@ -11,7 +11,8 @@ const BEFORE = { [TRAILERS.story]: 'Epic', [TRAILERS.fixes]: 'Fixes-epic' }
 
 // Where the specs are, now and before the rename, and how an epic's file is named: `epNN-<name>.md`, `sNN-<name>.md`
 // before.
-export const SPECS = { now: 'docs/design/epics', before: 'docs/design/stories' }
+// Where the specs were before D-012; where they are now is the loop's config's `epics`, held there alone.
+export const SPECS = { before: 'docs/design/stories' }
 export const epicFile = (name) => name.replace(/^s(\d+)-/, 'ep$1-')
 
 // A story's id in the new words: an old `Enn` is `STnn`; any other id (a new one, a change to the specs' `spec-…`) is
@@ -96,6 +97,6 @@ export const idsIn = (text) =>
   String(text ?? '')
     .replace(/\bE(\d+|<nn?>)(?![\w-])/g, 'ST$1')
     .replace(/\bS(\d+|<nn?>)(?![\w-])/g, 'EP$1')
-// Paths: the specs' folder and an epic's file.
-export const pathsIn = (text) =>
-  text.replaceAll(`${SPECS.before}`, SPECS.now).replace(/\bs(\d+|<n>)-([a-z0-9<>-]+\.md)\b/g, 'ep$1-$2')
+// Paths: the specs' folder, moved to `epics` (the config's), and an epic's file.
+export const pathsIn = (text, epics) =>
+  text.replaceAll(`${SPECS.before}`, epics).replace(/\bs(\d+|<n>)-([a-z0-9<>-]+\.md)\b/g, 'ep$1-$2')

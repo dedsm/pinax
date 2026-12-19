@@ -14,6 +14,8 @@ import { SPECS, epicFile, idsIn, pathsIn, renameWords } from '../.claude/skills/
 
 const root = path.resolve(process.argv[2] || process.cwd())
 const at = (rel) => path.join(root, rel)
+// Where the specs go: the loop's config holds it (`epics`), as brief and gate read it.
+const EPICS = JSON.parse(fs.readFileSync(new URL('../.claude/skills/pinax/loop/config.json', import.meta.url), 'utf8')).epics
 
 // The rename's own story, whose prose stays as written.
 const OWN = 'E67'
@@ -55,7 +57,7 @@ const keeping = (swap) => (text) => {
   paths.forEach((p, i) => { out = out.replaceAll(`\u0000${i}\u0000`, p) })
   return out
 }
-const whole = keeping((text) => pathsIn(idsIn(renameWords(text))))
+const whole = keeping((text) => pathsIn(idsIn(renameWords(text)), EPICS))
 
 // The template's slice placeholders from before the slices had E ids (`S<n>.1`, `S<m>.<k>`) are a story's.
 const placeholders = (text) => text.replace(/\bS<n>\.\d+\b/g, 'E<nn>').replace(/\bS<m>\.<k>/g, 'E<nn>')
@@ -100,10 +102,10 @@ const spec = (text) => {
 }
 
 const before = at(SPECS.before)
-const now = at(SPECS.now)
+const now = at(EPICS)
 if (fs.existsSync(now) || !fs.existsSync(before)) {
   process.stderr.write(
-    `d012-rename: ${root} is already renamed (${fs.existsSync(now) ? `${SPECS.now} exists` : `no ${SPECS.before}`}): a swap run twice would swap back, so nothing is changed\n`,
+    `d012-rename: ${root} is already renamed (${fs.existsSync(now) ? `${EPICS} exists` : `no ${SPECS.before}`}): a swap run twice would swap back, so nothing is changed\n`,
   )
   process.exit(2)
 }

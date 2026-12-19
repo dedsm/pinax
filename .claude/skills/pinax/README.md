@@ -155,7 +155,7 @@ slice one build delivers, an epic until then (E01 to E67), is a story (ST01 to S
 never used before. History stays as it was written: commit messages carry `Epic: E12` and `Fixes-epic: E12`, run
 records sit under `tmp/loop/E12/`, reports and shared reports name the story under `epic` and its epic under `story`,
 and accepted proposals name their story under `epic`. `loop/mapping.mjs` holds the mapping once (`Sn` → `EPn`,
-`Enn` → `STnn`, `Epic:` → `Story:`, `Fixes-epic:` → `Fixes-story:`, `docs/design/stories/` → `docs/design/epics/`),
+`Enn` → `STnn`, `Epic:` → `Story:`, `Fixes-epic:` → `Fixes-story:`, `docs/design/stories/`, moved to the config's `epics`),
 and every reader of an id or a trailer reads through it: the commits and the records folder a story's steps find
 (lib.mjs), the brief's section at the base and its saved brief, the gate's check that the story is marked done, the
 span's first brief, the report's earlier copies, and the tally's reports, trailers, defects and proposals; so a run
