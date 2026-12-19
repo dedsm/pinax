@@ -758,17 +758,22 @@ export const offText = (briefed, split) => {
   const off = offOf(split, briefed)
   return off.model || off.effort ? `the builder ran off its brief (${briefed.model} at ${briefed.effort}): ${splitText(split)}` : null
 }
-// A transcript's requests from `since` on, each once (a transcript writes one line per content block), with its time,
-// model and effort; a request Claude Code made up itself (model <synthetic>) is none.
+// A transcript line's request, the one reading of it the report, the tally and `next` share: null unless the line is
+// a request of a real model (a request Claude Code made up itself, model <synthetic>, is none); its key, one request
+// per key though a transcript writes one line per content block; its time, its model, the effort Claude Code records
+// on the line, and its message.
+export const requestOfLine = (line) => {
+  const m = line && line.type === 'assistant' && line.message && line.message.usage ? line.message : null
+  if (!m || m.model === '<synthetic>') return null
+  return { key: m.id || line.requestId || line.uuid, at: Date.parse(line.timestamp), model: m.model || null, effort: line.effort || null, message: m }
+}
+// A transcript's requests from `since` on, each once, with its time, model, effort and usage.
 export const requestsOf = (file, since = NaN) => {
   const seen = new Map()
   for (const line of readLines(file)) {
-    const t = Date.parse(line.timestamp)
-    if (Number.isFinite(since) && !(t >= since)) continue
-    const m = line.type === 'assistant' && line.message && line.message.usage ? line.message : null
-    if (!m || m.model === '<synthetic>') continue
-    const key = m.id || line.requestId || line.uuid
-    if (!seen.has(key)) seen.set(key, { at: t, model: m.model || null, effort: line.effort || null, usage: m.usage })
+    const r = requestOfLine(line)
+    if (!r || (Number.isFinite(since) && !(r.at >= since))) continue
+    if (!seen.has(r.key)) seen.set(r.key, { at: r.at, model: r.model, effort: r.effort, usage: r.message.usage })
   }
   return [...seen.values()]
 }

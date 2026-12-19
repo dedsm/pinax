@@ -41,6 +41,7 @@ import {
   readLines,
   recordsOf,
   refuse,
+  requestOfLine,
   riskNow,
   sessionId,
   sharedDir,
@@ -81,14 +82,14 @@ const measure = (transcript, since, prices, unpriced) => {
     if (Number.isFinite(since) && !(t >= since)) continue
     if (line.type !== 'assistant' && line.type !== 'user') continue
     if (Number.isFinite(t)) times.push(t)
-    const m = line.type === 'assistant' && line.message && line.message.usage ? line.message : null
-    if (!m || m.model === '<synthetic>') continue
+    const r = requestOfLine(line)
+    if (!r) continue
+    const m = r.message
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (b && b.type === 'tool_use') tools[b.name || '?'] = (tools[b.name || '?'] || 0) + 1
     }
-    const key = m.id || line.requestId || line.uuid
     // The effort the request ran at, as Claude Code records it on the line, beside its model.
-    if (!requests.has(key)) requests.set(key, { ...m, at: t, effort: line.effort || null })
+    if (!requests.has(r.key)) requests.set(r.key, { ...m, at: t, effort: r.effort })
   }
   const tokens = zero()
   let dollars = 0

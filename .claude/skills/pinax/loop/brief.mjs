@@ -48,7 +48,7 @@ import {
   touchedAll,
   writeJson,
 } from './lib.mjs'
-import { reports, trialBuilds } from './tally.mjs'
+import { builds, reports, trialBuilds } from './tally.mjs'
 
 const ENTRY = `node ${config().home}/loop.mjs`
 
@@ -296,13 +296,13 @@ const reviewersFor = (cfg, level, paths) => {
 
 // The builder's model and effort: the risk's effort, but an epic of a size in the effort trial runs at the trial's
 // effort whatever its risk, while fewer of the trial's builds than it counts have their reports, a build counted only
-// when every builder request of its transcript ran at the trial's effort on the configured model (S16's AC33; an epic
-// briefed in the trial stays in it when briefed again).
-const builderFor = (cfg, level, epic, past, saved) => {
+// when it landed and every builder request of its transcript ran at the trial's effort on the configured model, as
+// the tally counts it (S16's AC33; an epic briefed in the trial stays in it when briefed again).
+const builderFor = (root, cfg, level, epic, past, saved) => {
   const builder = { model: cfg.models.builder.model, effort: cfg.models.builder.effort[level] }
   const trial = cfg.models.builder.trial
   if (!trial || !(trial.sizes || []).includes(epic.size)) return builder
-  const ran = trialBuilds(cfg, past).length
+  const ran = trialBuilds(cfg, builds(root, cfg, past).all).length
   if (ran >= trial.builds && !saved?.models?.builder?.trial) return builder
   return { ...builder, effort: trial.effort, trial: true }
 }
@@ -593,7 +593,7 @@ export const brief = async (args) => {
     declared: { size: declared.size, size_reason: declared.size_reason, risk: declared.risk, risk_reason: declared.risk_reason },
     risk: { level, declared: declared.risk, reason: declared.risk_reason, diff: fromDiff.level, spec, triggers, touches: fromTouches.level, files: fromTouches.triggers },
     models: {
-      builder: builderFor(cfg, level, epic, past, saved),
+      builder: builderFor(root, cfg, level, epic, past, saved),
       reviewers: reviewersFor(cfg, level, [...new Set([...(listed.length ? listed : list.filter((f) => named.some((d) => matches(d.paths, f)))), ...changed.map((f) => f.path)])]),
     },
     loop: loopInfo(),

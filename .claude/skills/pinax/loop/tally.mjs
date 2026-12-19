@@ -38,6 +38,7 @@ import {
   readJson,
   readLines,
   refuse,
+  requestOfLine,
   sessionId,
   sharedDir,
   splitOf,
@@ -207,11 +208,12 @@ const callsOf = (file, start, end) => {
     if (Number.isFinite(to) && !(t <= to)) continue
     const m = line.message
     if (!m || !Array.isArray(m.content)) continue
-    if (line.type === 'assistant' && m.usage && m.model !== '<synthetic>') {
-      const key = m.id || line.requestId || line.uuid
+    const r = requestOfLine(line)
+    if (r) {
+      const key = r.key
       if (!order.has(key)) {
         order.set(key, order.size)
-        requests.push({ at: t, model: m.model, effort: line.effort || null, usage: m.usage })
+        requests.push({ at: t, model: r.model, effort: r.effort, usage: m.usage })
       }
       for (const b of m.content) {
         if (b && b.type === 'tool_use') uses.set(b.id, { name: b.name || '?', command: b.name === 'Bash' ? String(b.input?.command || '') : null, at: order.get(key) })
