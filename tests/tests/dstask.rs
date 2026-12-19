@@ -193,13 +193,29 @@ fn an_absent_or_switched_off_dstask_says_nothing() {
     let run = s.pinax_with_env(&["mv", "pat-doe", "resources/pat-roe"], "PINAX_DSTASK", nowhere.to_str().unwrap()).ok();
     assert_eq!((retags(&run), dstask_notes(&run)), (vec![], vec![]), "a missing binary");
 
-    // With no PINAX_DSTASK, a missing repository is absent: dstask is not looked for.
-    let s = Sandbox::new().at(NOW).without("PINAX_DSTASK").with_env("DSTASK_GIT_REPO", "/nonexistent/dstask");
+    // With no PINAX_DSTASK, a missing repository is absent: the dstask on PATH is never run.
+    let s = Sandbox::new().at(NOW).with_dstask_on_path().with_env("DSTASK_GIT_REPO", "/nonexistent/dstask");
     s.clean_store();
     s.write("now.md", "# Now\n");
     person(&s, "pat-doe", "");
+    s.tasks(&json!([task("u1", 4, &["pat-doe"], "")]));
     let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
     assert_eq!((retags(&run), dstask_notes(&run)), (vec![], vec![]), "no repository");
+    assert_eq!(s.dstask_calls(), Vec::<String>::new(), "no repository: dstask is never run");
+}
+
+#[test]
+fn without_pinax_dstask_the_dstask_on_path_reads_the_repository_dstask_git_repo_names() {
+    // The lookup's last step: no PINAX_DSTASK (and no path baked into a dev build), so dstask is found on PATH, and
+    // the repository DSTASK_GIT_REPO names (the sandbox's own, which exists) lets it run.
+    let s = Sandbox::new().at(NOW).with_dstask_on_path();
+    s.clean_store();
+    s.write("now.md", "# Now\n");
+    person(&s, "pat-doe", "");
+    s.tasks(&json!([task("u1", 4, &["pat-doe"], "")]));
+    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
+    assert_eq!(retags(&run), ["dstask 4 modify -pat-doe +pat-roe"]);
+    assert_eq!(s.dstask_calls(), ["show-open --"]);
 }
 
 // ------------------------------------------------------------------ capture --item

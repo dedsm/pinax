@@ -1,5 +1,5 @@
 //! A stand-in for dstask (brain's `tests/fake_dstask.py`), for tests that must not depend on dstask: a shell script
-//! the sandbox installs (`Sandbox::with_dstask`) and names in PINAX_DSTASK. It appends each call's arguments, one line
+//! the sandbox installs and names in PINAX_DSTASK (`Sandbox::with_dstask`) or puts on PATH (`Sandbox::with_dstask_on_path`). It appends each call's arguments, one line
 //! each, to a log (`Sandbox::dstask_calls`), and answers as its mode says (`Sandbox::dstask_mode`): `json` (the
 //! default) prints the tasks `Sandbox::tasks` wrote, `exit1` fails with `dstask: simulated failure` on stderr,
 //! `badjson` prints something that is not JSON, `timeout` sleeps far past any timeout pinax allows, and
@@ -48,6 +48,27 @@ impl Sandbox {
     /// The same sandbox, with the stub installed (in `json` mode, holding no task) and named in PINAX_DSTASK.
     #[track_caller]
     pub fn with_dstask(self) -> Sandbox {
+        let stub = self.install_dstask();
+        let program = stub.to_str().set_up("the stub's path is UTF-8").to_owned();
+        self.with_env("PINAX_DSTASK", &program)
+    }
+
+    /// The same sandbox, with the stub installed (in `json` mode, holding no task) as `dstask` on PATH, ahead of the
+    /// caller's PATH, and PINAX_DSTASK unset.
+    #[track_caller]
+    pub fn with_dstask_on_path(self) -> Sandbox {
+        let stub = self.install_dstask();
+        let dir = stub.parent().set_up("the stub's directory").to_str().set_up("the stub's path is UTF-8").to_owned();
+        let path = match std::env::var("PATH") {
+            Ok(rest) if !rest.is_empty() => format!("{dir}:{rest}"),
+            _ => dir,
+        };
+        self.without("PINAX_DSTASK").with_env("PATH", &path)
+    }
+
+    /// Installs the stub, in `json` mode and holding no task; its path.
+    #[track_caller]
+    fn install_dstask(&self) -> PathBuf {
         let dir = self.dstask_dir();
         fs::create_dir_all(&dir).set_up("the dstask stub's directory");
         let stub = dir.join("dstask");
@@ -57,8 +78,7 @@ impl Sandbox {
             fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).set_up("the dstask stub's mode");
         }
         fs::write(dir.join("tasks.json"), "[]").set_up("the dstask stub's tasks");
-        let program = stub.to_str().set_up("the stub's path is UTF-8").to_owned();
-        self.with_env("PINAX_DSTASK", &program)
+        stub
     }
 
     /// The stub's tasks, as it prints them: `json`, any JSON (a list of tasks, or not).
