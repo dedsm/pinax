@@ -141,7 +141,8 @@ cache lifetime from.
 A report counts each build as it ran. For every role it records the requests its transcripts show at each model and
 effort, request by request (`usage.roles.<role>.ran`), beside the model and effort the brief set the builder
 (`models.builder`) and the builder's requests off either (`models.off`). Nothing in the loop sets a session's effort:
-the brief only says it, so the report's line and `next` name a builder that ran off its brief, with its split. A build
+the brief only says it, so the report's line and `next` name a builder that ran off its brief, with its split (`next`
+in a `note:` line, and in its JSON as `off_brief`, counting this session's requests since the epic was first briefed). A build
 any of whose builder requests ran a model other than the configured one is kept out of health, the size baselines, the
 effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart with
 its split (`apart`); a report written before reports kept the split is read from its transcripts while they remain.
