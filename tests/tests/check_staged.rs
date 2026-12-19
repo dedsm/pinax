@@ -465,13 +465,16 @@ fn a_page_git_shows_as_binary_is_an_error() {
     s.write(PAGE, &project("P", "\nfirst\n"));
     s.commit_all("projects: 1 file");
     s.stage(PAGE, &project("P", "\nmore\n"));
-    fs::write(s.store().join(".git/info/attributes"), "*.md -diff\n").expect("info/attributes");
+    let info = s.store().join(".git/info/attributes");
+    fs::write(&info, "*.md -diff\n").expect("info/attributes");
+    // G5 refuses the attribute line that switches the textconv off (ST18), before the staged diff is read; the
+    // diff's own refusal of a page git shows as binary is the git adapter's unit test.
     let run = gate(&s).code(1);
     assert_eq!(
         run.errors(),
         [format!(
-            "cannot read the staged tree: cannot read the staged diff of {PAGE}: git shows a page as binary (the \
-             git-crypt textconv did not run)"
+            "{}: info/attributes holds an attribute line — it can switch encryption off; empty it (comments only)",
+            info.display()
         )]
     );
 }
@@ -515,11 +518,9 @@ fn a_staged_page_that_does_not_decrypt_is_an_error_never_skipped() {
     fs::write(&fail, "#!/bin/sh\nexit 1\n").expect("a script");
     fs::set_permissions(&fail, fs::Permissions::from_mode(0o755)).expect("its mode");
     s.git(&["config", "filter.git-crypt.smudge", &format!("{} smudge", fail.display())]).ok();
+    // G3 reads it first (ST18): the gate stops at its refusal, before the content rules would read nothing.
     let run = gate(&s).code(1);
-    let errors = run.errors();
-    assert_eq!(errors.len(), 1, "{errors:?}");
-    assert!(errors[0].starts_with("cannot read the staged tree: "), "{errors:?}");
-    assert!(errors[0].contains("projects/q.md"), "{errors:?}");
+    assert_eq!(run.errors(), ["projects/q.md: does not decrypt (tampered, or written by a locked checkout)"]);
 }
 
 #[test]
