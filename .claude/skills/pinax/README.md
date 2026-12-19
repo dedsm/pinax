@@ -155,8 +155,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
 - `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop"),
-  and those of them generated from elsewhere (the config's top-level `generated`: the declaration's table, which
-  archcheck regenerates for a product story, so such a story is no loop change);
+  and those of them generated from elsewhere (the config's top-level `generated`, which also names every
+  `clippy.toml` for the facts file: the declaration's table, which archcheck regenerates for a product story, so such
+  a story is no loop change);
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
   many builds before a change it compares, the `least` each side of a window must hold, and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high

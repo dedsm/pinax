@@ -116,7 +116,7 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    once the general review is in and the risk is high: the highest re-rating, never below what the diff triggers or the
    spec's `Risk: high.`; architecture, on Opus, when the change touches the declaration, its check or a decision record:
    `architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`), `node .claude/skills/pinax/loop/loop.mjs review brief <kind>` writes the reviewer's brief from the story, the
-   criteria, the facts and the diff (inlined, bounded as the facts file is), never from your notes. Start a fresh reviewer with the Agent tool, as
+   criteria, the facts and the diff (inlined, each file's diff up to 32 KB and 96 KB in all), never from your notes. Start a fresh reviewer with the Agent tool, as
    `subagent_type: pinax-reader` (it reads and changes nothing), on the model the brief names, its description
    `review: <kind>`, its prompt only `Read <the brief's absolute path> and do what it says.`; start the reviewers
    `next` names in parallel. When each ends, `node .claude/skills/pinax/loop/loop.mjs review record <kind> <agent id>`

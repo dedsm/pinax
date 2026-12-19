@@ -314,9 +314,9 @@ const builderFor = (root, cfg, level, story, past, saved) => {
   return { ...builder, effort: trial.effort, trial: true }
 }
 
-// What the builder reads first, and the diff each reviewer reads, bounded so each stays one read (P16): a file, a
-// cited range or a file's diff is given whole up to the config's bounds.file bytes, cut at a line's end past it, and
-// none past bounds.total in all, each one past it named with its size and line count alone.
+// The diff each reviewer reads, bounded so it stays one read (P16): a file's diff is given whole up to the config's
+// bounds.file bytes, cut at a line's end past it, and none past bounds.total in all, each one past it named with its
+// size and line count alone. The builder's facts file has its own bound, facts.bound (builderFacts).
 const boundsOf = (cfg) => ({ file: cfg.bounds?.file ?? 32768, total: cfg.bounds?.total ?? 98304, used: 0 })
 
 // The first lines of a text that fit what is left of the bounds: all of them, the first few (cut), or none (shown
@@ -771,7 +771,7 @@ const builderFacts = (root, cfg, record, at) => {
   return { file: path.relative(root, file), whole }
 }
 
-// The diff of a reviewer's range, inlined under the same bounds as the builder's facts: each file's diff whole, cut at
+// The diff of a reviewer's range, inlined under the config's bounds: each file's diff whole, cut at
 // a line's end, or left out, each one cut or left out named with the git diff that shows the rest; the brief's text
 // before it counts toward the whole. The paths the gate
 // does not measure (lock files, generated files, the docs) come after the code and the tests.
