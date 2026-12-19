@@ -147,7 +147,11 @@ jobs:
         run: command -v gpg >/dev/null || brew install gnupg
       - name: bash at the version the flake pins (macOS ships 3.2)
         uses: ./.github/actions/bash
+      # Both shares restore one key (rust-cache's names the job, never its matrix), and the first to save it wins: only
+      # share 1, whose clippy and build compile every dependency share 2 needs and more, saves it.
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ matrix.share == '1/2' }}
       - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop jobs
         run: scripts/dev check --without loop --tests-share ${{ matrix.share }}
 
