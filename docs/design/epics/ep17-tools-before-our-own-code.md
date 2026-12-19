@@ -10,23 +10,23 @@ type, three `repr`s). Pinax is not in use, so none of it is owed compatibility; 
 language as it is, or says in the glossary what changes.
 
 The stories run in order, the riskiest last (the unlock, ST85), each after ST78, which gives the loop its path for
-a refactor. Beside EP11 to EP15's open stories they conflict where both touch the same adapter or module; each
-conflict is a rebase, as every pair of lanes has had, never a wrong result:
+a refactor. Beside the open stories of EP11 to EP15, each conflicts where both change the same crate's modules; each
+conflict is a rebase, as every pair of lanes has had, never a wrong result. By crate, with the open stories that
+touch each when this was written (any later story that touches the crate conflicts the same way):
 
-- ST81 conflicts with ST31 (`pinax new --series` and `mv --neutral` reach `stem_unique` in pinax-pages and
-  `destination` in pinax-links' relocate), ST32 (the kernel's Date gains months) and ST34 (`reviews.anchor`, a
-  config date, which ST81 makes the kernel's): build it before ST34, and beside ST31 or ST32 only with a rebase. It
-  runs beside ST27, ST28, ST29, ST30, ST33 and ST35.
-- ST82 touches every verb module in pinax-cli and the harness's runners, which every open story adds to, and the
-  clock's zone, which ST27 (`fetched_at`) and ST29 (local slots) read: run it in a lane alone, between other stories.
-- ST83 conflicts with ST27 (the remote's state, in `remote.rs`, whose path splitter ST83 merges, and `FETCH_HEAD`
-  found through the git directory), ST30 (Workspaces' `DirProbe`, which the git adapter implements), ST33 (HEAD's
-  texts through `objects.rs`), ST35 (sync's status, `rm --cached` and `restore`), ST24 (`RepoSetup`, the git
-  adapter's) and ST55 (the deep findings walk `objects.rs`'s ranges). It runs beside ST28, ST29, ST31, ST32 and ST34.
-- ST84 conflicts with ST55 (the gate's deep findings) and ST33 (check --staged's evidence successors read the staged
-  renames in `staged.rs`); it runs beside EP12 to EP14's other stories.
-- ST85 conflicts with ST44 (a clone, then its unlock) and ST24 (init, through the git adapter); it runs beside EP12 to
-  EP14's stories.
+- ST81: pinax-kernel's dates (ST32 adds months), pinax-pages' `new.rs` and pinax-links' `relocate.rs` (ST31's
+  `new --series` and `mv --neutral`), pinax-config's dates (ST34 reads `reviews.anchor`; build ST81 before it),
+  pinax-lifecycle's `version.rs` (ST35 and ST37 read the stamp), pinax-capture. It runs beside a story that changes
+  none of them (ST27, ST28, ST29, ST30, ST33).
+- ST82: pinax-cli's `cmd/` and the harness (`tests/src/`), which every story adding a verb or a test helper changes,
+  pinax-clock (ST27's `fetched_at`, ST29's local slots) and pinax-dstask: run it in a lane alone, between stories.
+- ST83: pinax-git's probes, listings and `objects.rs` (ST27's remote state, ST30's `DirProbe`, ST33's HEAD texts,
+  ST35's sync, ST24's `RepoSetup`), pinax-encryption's `state.rs`, and the kernel and pinax-pages for `repr`. It
+  runs beside ST28, ST29, ST31, ST32 and ST34.
+- ST84: pinax-git's `staged.rs` and pinax-gate (ST33's prepend-only successors in check --staged). It runs beside
+  the other open stories.
+- ST85: pinax-encryption's `unlock.rs` and pinax-git's `repo.rs` (ST44's clone and unlock, ST24's init). It runs
+  beside EP12 to EP14's stories.
 
 ## When it is done
 
@@ -38,30 +38,26 @@ rewrites, and a store whose `filter.git-crypt.required` is set with no value rea
 
 ## Acceptance criteria
 
-- **AC1** `check`: (ST81) The content contexts' swaps: refusal codes, the config's switches and `PerPage` named by
-  strum; the pattern caches fail loudly on a bad constant; the verbatim blanking walks the spans once; parent cycles
-  are found once a check; the dead `ratio` is gone; one stem lookup and one slug rule; the config's dates are the
-  kernel's Date; the version stamp is matched by one pattern and valued by std's integer parse; capture lists a
-  folder's pages once. Every black-box test passes unchanged.
+- **AC1** `check`: (ST81) Every black-box test passes, unchanged, after the content contexts' swaps; what each swap
+  deletes is ST81's Refactor field, which the general reviewer judges against the diff.
 - **AC2** `test`: (ST81) A config date the kernel's Date cannot hold (year 0, which Python's `date` cannot hold
   either) gets brain's verdict on it.
-- **AC3** `check`: (ST82) The verbs return their refusal and `cmd::run` prints it once; the config is loaded and a
-  named path read against the store by one helper each; the harness runs every program through one builder and walks
-  trees with walkdir; the clock finds the local zone through jiff; dstask's tasks are a serde type. Every black-box
-  test passes unchanged.
-- **AC4** `check`: (ST83) The git adapter asks for the git directory, the index file and the common directory once a
-  run; splits `-z` listings, reads ls-files/ls-tree records and `--raw` records each in one place; runs its decrypts
-  through one worker pool; lists a push's blobs with one `rev-list --filter=object:type=blob`; and the kernel holds the
-  one Python `repr`. Every black-box test passes unchanged.
+- **AC3** `check`: (ST82) Every black-box test passes, unchanged, no file under `tests/tests/` edited, after the
+  command line's, the harness's, the clock's and dstask's swaps; what each deletes is ST82's Refactor field, which the
+  general reviewer judges against the diff.
+- **AC4** `check`: (ST83) Every black-box test passes, unchanged but for the filter's new case (AC5), after the git
+  adapter's swaps; what each deletes is ST83's Refactor field, which the general reviewer judges against the diff.
 - **AC5** `test`: (ST83) `filter.git-crypt.required` reads as git reads it: set with no value it is true, so the store
   is not refused for it; `false` and unset still refuse with `filter.git-crypt.required is not true`.
-- **AC6** `test`: (ST84) The gate's added lines come from HEAD's text and the index's: a textconv or diff setting the
-  person has configured never changes `pinax check --staged`'s verdict; a modified page's added lines and a page HEAD
-  lacks (every line added) are judged as before. The glossary's check paragraph says so.
-- **AC7** `check`: (ST85) The unlock's decrypted files whose ciphertext is their index entry's are written and their
-  index entries refreshed by `git checkout-index`; the re-add, its comparison, `restore_entries` and the refusals of a
-  moved entry are gone, and the glossary's unlock paragraph says so. Every black-box test of the unlock passes
-  unchanged.
+- **AC6** `test`: (ST84) The gate's added lines come from HEAD's text and the index's, so reading them no longer
+  depends on the textconv: a textconv that fails leaves `pinax check --staged`'s verdict as it was, and a modified
+  page's added lines and a page HEAD lacks (every line added) are judged as before. A `diff.git-crypt.textconv`
+  that names no git-crypt still makes the store Locked, and G1 still refuses it (`tests/tests/encrypt_status.rs`
+  273–274). The glossary's check paragraph says so.
+- **AC7** `check`: (ST85) Every black-box test of the unlock passes, unchanged, after its refresh is left to
+  `git checkout-index`; what it deletes is ST85's Refactor field, which the general reviewer judges against the diff.
+- **AC8** `doc`: (ST85) The glossary's unlock paragraph says the decrypted files are refreshed by
+  `git checkout-index` and no longer lists the two refusals of a moved entry.
 
 ## Reference
 
@@ -85,7 +81,7 @@ because each is too small for a build of its own and all keep every behaviour:
   (kernel `refusal.rs` 7–28) by `VariantArray`, `IntoStaticStr` and `Display`; `Switch`'s three copies of
   auto/on/off and the test comparing them (config `switches.rs` 19–41, 88–97, rule 4) by `EnumString`,
   `IntoStaticStr` and `VariantNames`, lowercase, and `ContextSwitch::ALL` by `VariantArray`; `PerPage::name` (links
-  `inherit.rs` 33–44) by `IntoStaticStr`, snake case. Kernel and config gain strum, already the workspace's.
+  `inherit.rs` 33–44) by `IntoStaticStr`, snake case. Kernel, config and links gain strum, already the workspace's.
 - The pattern caches that silently turn a check off when a constant pattern fails to compile (pages
   `field_findings.rs` 29–41 and `validate.rs` 86–93, `.ok()`): config's `registry::Pattern`, which panics on a bad
   pattern, or `expect`.
@@ -112,12 +108,12 @@ Left out on purpose: `LocalDateTime` over jiff's civil type (little gain, and it
 gate's page loop written twice (`worktree.rs` against `staged.rs`), a refactor of the Gate's logic that belongs with a
 change to it.
 
-- **Size**: M: a bundle of small swaps in six contexts, none changing a rule, each a few lines; one build because each
-  alone would pay a build's fixed cost for a few minutes' work, and one reviewer holds them all since none changes
-  what a context decides.
-- **Risk**: medium: no path of it is a trigger, and it is raised, judged, by the stamp, which the commit gate's skew
-  guard and `pinax version`'s exit read, and by the pattern caches, which decide two checks; the general reviewer reads
-  that each keeps its verdicts.
+- **Size**: M: a bundle of small swaps in six contexts, each a few lines; two move a verdict, the year-0 config date
+  (to brain's) and the pattern caches (a broken constant pattern fails loudly where it turned its check off), and the
+  rest move none; one build because each alone would pay a build's fixed cost for a few minutes' work.
+- **Risk**: medium: no path of it is a trigger, and it is raised, judged, by the verdicts it moves (the year-0 date, the
+  pattern caches, which decide two checks) and by the stamp, which the commit gate's skew guard and `pinax version`'s
+  exit read; the general reviewer reads that each other swap keeps its verdicts.
 - **Status**: open
 - **Depends on**: ST78
 - **Open decisions**: none
@@ -148,7 +144,8 @@ A refactor bundle of the composition root and the adapters it starts, with the h
 - The harness: ten entry points over `Sandbox::command`, the stdin writer copied (`tests/src/lib.rs` `pinax` 360,
   `pinax_in` 365, `pinax_with_env` 371, `pinax_env` 382, `start` 392, `pinax_with_input` 419; `hooks.rs` `hook_in`
   111; `git.rs` `git_in` 13, `git_env` 45, `git_with_input` 97, `git_bytes_in` 121): one runner builder
-  (program, cwd, environment, stdin), the old names one-line wrappers where callers are many. `copy_tree` (lib.rs 251)
+  (program, cwd, environment, stdin), every old name kept as a one-line wrapper over it, so no file under
+  `tests/tests/` changes (the gate refuses a refactor that edits one). `copy_tree` (lib.rs 251)
   and `Sandbox::tree` (501) walk by hand, their comment saying no crate is worth adding: walkdir is already the
   workspace's. `assert_cmd` was weighed and left: the harness's worth is its sandbox, which it does not give.
 - The clock: `LocalZone::from_tz` and `tzif` (`crates/pinax-clock/src/system.rs` 16–20, 48–82) port how the C
@@ -197,14 +194,14 @@ A refactor bundle of the git adapter, with the one fix its config swap makes:
   `checkout` (repo.rs 135–149) and `list` (staged.rs 207–212) too, and one `common_dir()` (`--path-format=absolute`,
   repo.rs 193–197); `hooks_dir.rs`'s own relative `common_dir` (21–27), which shadows the trait's, goes.
 - One parser per format: git's NUL-separated path lists are split in seven places (`repo.rs` 177 and 237,
-  `universe.rs` 41–47, `index.rs` 31–34, `remote.rs` 77–80, `objects.rs` 151–154, `staged.rs` 218 and 254): one.
+  `universe.rs` 41–47, `index.rs` 31–34, `remote.rs` 77–80, `objects.rs` 176–179, `staged.rs` 218 and 254): one.
   `entries` (repo.rs 104–111) and `records` (staged.rs 108–115) are the same ls-files/ls-tree record parser: one.
-  `added_blobs` (objects.rs 68–80) reads `--raw -z` apart from `raw_changes` (history.rs 41–62), taking any field
+  `added_blobs` (objects.rs 93–105) reads `--raw -z` apart from `raw_changes` (history.rs 41–62), taking any field
   that starts with `:` as a record: it reads through `raw_changes`.
-- One worker pool: `decrypt_all_by` (staged.rs 351–384) and `judge_all` (objects.rs 115–133) each split their work
+- One worker pool: `decrypt_all_by` (staged.rs 351–384) and `judge_all` (objects.rs 140–158) each split their work
   into eight and scope threads: one `parallel_map` (rayon is not worth a dependency for two callers), and `judge`
-  (objects.rs 105–112) classifies what `plaintext_by` (staged.rs 314–338) reads. ST84 removes the third pool.
-- A push's blobs (`PushRange::blobs`, objects.rs 184–219) are listed with every object, then typed by a second
+  (objects.rs 130–137) classifies what `plaintext_by` (staged.rs 314–338) reads. ST84 removes the third pool.
+- A push's blobs (`PushRange::blobs`, objects.rs 216–255) are listed with every object, then typed by a second
   process, `cat-file --batch-check`, whose answers are parsed and checked for gaps:
   `git rev-list --objects --filter=object:type=blob --filter-provided-objects <range>` (git 2.32 on; the flake ships
   2.56) lists the blobs alone with their paths, and the second process, its parse and its `no answer for` error go.
@@ -249,7 +246,7 @@ text (the snapshot decrypts it), and HEAD's plaintext comes through the decrypt 
 (`plaintext`, `decrypt_all`, as `at_head` reads). The added lines are `similar`'s, already the workspace's through the
 kernel's `difflib::changes` (29): its insertions and replacements between HEAD's text and the index's, a page HEAD
 lacks all added, as now. The rule moves into the Gate (its `StagedTree::added_lines` port, `crates/pinax-gate/src/
-ports.rs` 92–94, gives HEAD's texts instead), testable in memory, and the third worker pool goes with the diff waves.
+ports.rs` 93–95, gives HEAD's texts instead), testable in memory, and the third worker pool goes with the diff waves.
 
 - The verdicts are brain's (glossary, `pinax check --staged`) except where git's indent heuristic and similar's Myers
   diff place a run of identical inserted lines differently: the finding is the same, its `path:N:` may move by a line,
@@ -260,9 +257,10 @@ ports.rs` 92–94, gives HEAD's texts instead), testable in memory, and the thir
   read the staged diff of <path>: …` and `… git shows a page as binary (the git-crypt textconv did not run)`), keeping
   `<path>: does not decrypt (…)`; the staged tree's entry (line 24, "decrypted through textconv") says how it is read.
 - The black-box test of a textconv that fails (`tests/tests/check_staged.rs` 446–460) is rewritten in the tests commit
-  to the new behaviour, a textconv set to fail leaving the verdict as it was, and is red until the swap; the adapter's
-  unit tests of the diff's sections and of a page git shows as binary (staged.rs 643–660) go with the code. G5's
-  refusal of an attribute that switches the filter off (check_staged.rs 462–483) stays as it is.
+  to the new behaviour, a textconv set to fail leaving the verdict as it was (one that names no git-crypt still
+  makes the store Locked, which G1 refuses before any read, `encrypt_status.rs` 273–274), and is red until the swap;
+  the adapter's unit tests of the diff's sections and of a page git shows as binary (staged.rs 643–660) go with the
+  code. G5's refusal of an attribute that switches the filter off (check_staged.rs 462–483) stays as it is.
 
 - **Size**: S: one behaviour, the lines the gate counts as added, in the Gate and the adapter that feeds it, with its
   glossary lines.
