@@ -212,4 +212,18 @@ impl Sandbox {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).set_up("its mode");
         path
     }
+
+    /// A git that runs the git on PATH, but hangs (sleeps a minute) on a run one of whose arguments is `word`: the
+    /// program to name in PINAX_GIT.
+    #[track_caller]
+    pub fn hanging_git(&self, word: &str) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let path = self.root().join(format!("git-hanging-{word}"));
+        let script = format!(
+            "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in {word}) exec sleep 60;; esac; done\nexec git \"$@\"\n"
+        );
+        fs::write(&path, script).set_up("a hanging git");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).set_up("its mode");
+        path.display().to_string()
+    }
 }

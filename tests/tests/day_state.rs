@@ -5,9 +5,6 @@
 //! day (brain's BRAIN_TEST_CLOCK_BUDGET case of test_slow_activity). And the contract: every enum of pinax.day/1 is
 //! in its schema (test_fast_day's). The remote's ahead, behind and last fetch, and the store tokens, are ST27's.
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
-
 use pinax_spec::Sandbox;
 use pinax_spec::workload::{page, project};
 use serde_json::{Value, json};
@@ -101,24 +98,13 @@ fn the_dstask_read_as_the_day_names_it() {
     assert_eq!(s.day(&[])["sources"]["dstask"], json!({"state": "off", "detail": "local.toml"}));
 }
 
-/// A git that runs the git on PATH, but hangs (sleeps a minute) on a run naming `word`: the program to name in
-/// PINAX_GIT.
-fn hanging_git(s: &Sandbox, word: &str) -> String {
-    let path = s.root().join(format!("git-hanging-{word}"));
-    let script =
-        format!("#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in {word}) exec sleep 60;; esac; done\nexec git \"$@\"\n");
-    fs::write(&path, script).expect("setting up the test: a hanging git");
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("setting up the test: its mode");
-    path.display().to_string()
-}
-
 #[test]
 fn a_git_slower_than_the_time_budget_degrades_the_clock_not_the_day() {
     let s = repository();
     s.write("projects/q1.md", &page("Q1", "project", "active", "2026-10-01", &[]));
     s.commit_on("2026-12-08", "q1");
     s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 1\n", s.store().display()));
-    let git = hanging_git(&s, "log");
+    let git = s.hanging_git("log");
     let s = s.with_env("PINAX_GIT", &git);
     let doc = s.day(&[]);
     assert_eq!(

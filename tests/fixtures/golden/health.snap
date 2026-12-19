@@ -1,0 +1,117 @@
+---
+source: tests/tests/health.rs
+expression: actual
+---
+{
+  "schema": "pinax.health/1",
+  "date": "2026-12-09",
+  "ok": false,
+  "tokens": [
+    {
+      "key": "overdue",
+      "class": "workload",
+      "count": 1,
+      "detail": "1 overdue",
+      "remedy": "re-date it or finish it: pinax day"
+    },
+    {
+      "key": "quiet",
+      "class": "workload",
+      "count": 1,
+      "detail": "1 gone quiet",
+      "remedy": "touch it or park it: pinax set <page> status planned"
+    },
+    {
+      "key": "goals",
+      "class": "workload",
+      "count": 1,
+      "detail": "1 goal(s) orphaned",
+      "remedy": "give the goal live work or re-plan it: pinax review"
+    },
+    {
+      "key": "owed",
+      "class": "workload",
+      "count": 1,
+      "detail": "1 owed, oldest 8d",
+      "remedy": "answer or renegotiate it: pinax day"
+    },
+    {
+      "key": "due_soon",
+      "class": "workload",
+      "count": 1,
+      "detail": "1 due soon",
+      "remedy": "plan it: pinax day"
+    },
+    {
+      "key": "limit",
+      "class": "workload",
+      "count": 1,
+      "detail": "active 3>1",
+      "remedy": "park one: pinax set <page> status planned"
+    },
+    {
+      "key": "dstask_unmatched",
+      "class": "store",
+      "count": 1,
+      "detail": "1 open task(s) carry no person tag: follow up",
+      "remedy": "add the person's tag: dstask <id> modify +<tag>"
+    }
+  ],
+  "issues": [
+    {
+      "key": "overdue",
+      "detail": "1 overdue"
+    },
+    {
+      "key": "quiet",
+      "detail": "1 gone quiet"
+    },
+    {
+      "key": "goals",
+      "detail": "1 goal(s) orphaned"
+    },
+    {
+      "key": "owed",
+      "detail": "1 owed, oldest 8d"
+    },
+    {
+      "key": "due_soon",
+      "detail": "1 due soon"
+    },
+    {
+      "key": "limit",
+      "detail": "active 3>1"
+    },
+    {
+      "key": "dstask_unmatched",
+      "detail": "1 open task(s) carry no person tag: follow up"
+    }
+  ],
+  "sources": {
+    "dstask": {
+      "state": "ok",
+      "detail": null
+    },
+    "git": {
+      "state": "ok",
+      "detail": null
+    },
+    "clock": {
+      "state": "ok",
+      "kind": "activity",
+      "detail": null
+    },
+    "encryption": {
+      "state": "ok",
+      "detail": "unlocked"
+    },
+    "remote": {
+      "state": "off",
+      "detail": null,
+      "fetched_at": null,
+      "behind": null,
+      "ahead": null
+    }
+  },
+  "hook": "1 open task(s) carry no person tag: follow up \u2014 add the person's tag: dstask <id> modify +<tag>\nWorkload: 1 overdue \u00b7 1 quiet \u00b7 1 goal(s) orphaned \u00b7 1 owed past 3d \u00b7 1 due soon \u00b7 active 3/1 \u2014 run pinax day"
+}
