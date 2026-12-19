@@ -46,9 +46,29 @@ pub const RAW_IMMUTABLE: Rule = Rule::new("gate.raw-immutable");
 /// The directory of captured inputs.
 const RAW_DIR: &str = "raw";
 
+/// A store version that refuses the commit (the Store lifecycle context's verdict, which the caller gives worded).
+pub const VERSION_SKEW: Rule = Rule::new("gate.version-skew");
+
 /// The error for a staged tree that could not be read as `error` says.
-pub fn unreadable(error: &StagedTreeError) -> Finding {
+fn unreadable_tree(error: &StagedTreeError) -> Finding {
     Finding::bare(Severity::Error, UNREADABLE_TREE, format!("cannot read the staged tree: {error}"))
+}
+
+/// The errors of the store version's verdicts on the commit, each as its owner words it.
+fn version_errors(version: &[String]) -> impl Iterator<Item = Finding> + '_ {
+    version.iter().map(|why| Finding::bare(Severity::Error, VERSION_SKEW, why.clone()))
+}
+
+/// The verdict of the gate on a store in `state` whose staged tree could not be read as `error` says: G1's, or the
+/// error where the configuration's findings would be, then the store version's verdicts (`version`, worded).
+pub fn unreadable(state: &CryptState, error: &StagedTreeError, version: &[String]) -> Verdict {
+    if let Some(stopped) = stopped(state) {
+        return stopped;
+    }
+    let mut verdict = Verdict::default();
+    verdict.extend([unreadable_tree(error)]);
+    verdict.extend(version_errors(version));
+    verdict
 }
 
 /// The staged tree as the commit records it, read once.
@@ -103,8 +123,8 @@ pub struct Staged<'a> {
     pub working: Store<'a>,
     /// The configuration's findings, from the index.
     pub config: &'a dyn FindingSource,
-    /// The store version's verdicts on the commit, as findings.
-    pub version: &'a [Finding],
+    /// The store version's verdicts on the commit (the Store lifecycle context's), each worded.
+    pub version: &'a [String],
     /// The fields the index's configuration declares.
     pub extra: &'a BTreeSet<String>,
     /// Whether the store is stamped at the CLI's format.
@@ -122,7 +142,7 @@ pub fn check(staged: &Staged<'_>, store_pass: bool) -> Verdict {
     let snap = staged.snapshot;
     let mut verdict = Verdict::default();
     verdict.extend(staged.config.findings());
-    verdict.extend(staged.version.iter().cloned());
+    verdict.extend(version_errors(staged.version));
     let no_lines = Added::new();
     for path in &snap.written {
         let Some(required) = judged(path) else { continue };
@@ -284,6 +304,7 @@ mod tests {
         assert!(errors[0].contains("(git -C /s restore --staged --worktree raw/a.md)"), "{errors:?}");
         tree.fail = Some("git diff: boom");
         let error = Snapshot::read(&tree).expect_err("no snapshot");
-        assert_eq!(unreadable(&error).to_string(), "cannot read the staged tree: git diff: boom");
+        let v = unreadable(&CryptState::Off, &error, &["store v99 is newer".to_owned()]);
+        assert_eq!(said(v.errors()), ["cannot read the staged tree: git diff: boom", "store v99 is newer"]);
     }
 }

@@ -21,7 +21,7 @@ use pinax_gate::ports::StagedTree;
 use pinax_gate::staged::{self, Snapshot, Staged};
 use pinax_gate::verdict::Verdict;
 use pinax_gate::worktree::{Target, Worktree, check, stopped};
-use pinax_kernel::finding::{Finding, FindingSource, Rule, Severity};
+use pinax_kernel::finding::FindingSource;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::skew::{self, Stamps};
 use pinax_lifecycle::stamp;
@@ -32,9 +32,6 @@ use pinax_pages::validate::Store;
 use super::Context;
 use crate::args::CheckArgs;
 use crate::root::fixed_clock_commit;
-
-/// The store version's verdict on a commit, as the gate reports it.
-const VERSION_SKEW: Rule = Rule::new("lifecycle.skew");
 
 /// Runs `check` with `args`, reporting on `err`; its exit status.
 pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> io::Result<u8> {
@@ -94,10 +91,7 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
     };
     let head = tree.at_head(&STAMP).ok().flatten().as_deref().and_then(Stamp::parse);
     let stamps = Stamps { head, staged: staged_version.clone(), working };
-    let version: Vec<Finding> = skew::verdicts(&stamps, &store)
-        .iter()
-        .map(|v| Finding::bare(Severity::Error, VERSION_SKEW, v.to_string()))
-        .collect();
+    let version: Vec<String> = skew::verdicts(&stamps, &store).iter().map(ToString::to_string).collect();
     let note = stamp::note(&staged_version.map_or(StoreVersion::Unstamped, StoreVersion::Stamped));
     let verdict = match Snapshot::read(tree) {
         Ok(snapshot) => {
@@ -121,12 +115,7 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
             };
             staged::check(&staged, args.paths.is_empty())
         }
-        Err(error) => {
-            let mut verdict = Verdict::default();
-            verdict.extend([staged::unreadable(&error)]);
-            verdict.extend(version);
-            verdict
-        }
+        Err(error) => staged::unreadable(state, &error, &version),
     };
     report(&verdict, note, args.strict, err)
 }
