@@ -47,11 +47,11 @@ impl Sandbox {
     pub fn passing_hooks_store(&self) {
         self.hooked_store();
         let pass = self.root().join("pass");
-        fs::write(&pass, "#!/bin/sh\nexit 0\n").expect("a program");
-        fs::set_permissions(&pass, fs::Permissions::from_mode(0o755)).expect("executable");
+        fs::write(&pass, "#!/bin/sh\nexit 0\n").set_up("a program");
+        fs::set_permissions(&pass, fs::Permissions::from_mode(0o755)).set_up("executable");
         for name in HOOKS {
             let shim = format!("#!/bin/sh\n# pinax-hook {name} v1\nexec {} hook {name} \"$@\"\n", pass.display());
-            fs::write(self.hooks_dir().join(name), shim).expect("a shim");
+            fs::write(self.hooks_dir().join(name), shim).set_up("a shim");
         }
         self.pinax(&["hooks", "--check"]).ok();
     }
