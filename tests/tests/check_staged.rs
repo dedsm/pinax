@@ -319,6 +319,52 @@ fn personal_md_is_read_from_the_index() {
     assert_eq!(holding(&run.warnings(), "PERSONAL.md: missing"), 1, "{:?}", run.said());
 }
 
+#[test]
+fn a_reading_the_commit_adds_to_a_committed_page_is_named_at_its_line_in_the_new_text() {
+    let s = store();
+    let old = project("P", "\nSTO-1 is In Progress\nmore\n");
+    s.write(PAGE, &old);
+    s.commit_all("projects: p");
+    let new = format!("{}PR #9 merged too\n", old.replace("\nSTO-1", "\nPR #7 merged today\nSTO-1"));
+    s.stage(PAGE, &new);
+    let run = gate(&s).code(1);
+    let reading = |n: &str| {
+        format!(
+            "{PAGE}:{}: state reading [pr-ledger] — a PR number next to a PR state: '#{n} … merged'. {REMEDY}",
+            line_of(&new, &format!("PR #{n}"))
+        )
+    };
+    assert_eq!(run.errors(), [reading("7"), reading("9")], "the moved line STO-1 is not one the commit adds");
+}
+
+#[test]
+fn a_renamed_page_is_not_judged_again() {
+    let s = store();
+    s.write("projects/u.md", &fm("T", "project", "active", &[], "mood: fine\n"));
+    s.commit_all("projects: u");
+    s.git(&["mv", "projects/u.md", "projects/v.md"]).ok();
+    let run = gate(&s).ok();
+    assert_eq!(run.said(), Vec::<&str>::new(), "a move adds no line of its own (brain lists renames apart)");
+}
+
+// ------------------------------------------------------------------ the inbox
+
+#[test]
+fn a_malformed_capture_the_commit_adds_is_an_error() {
+    let s = store();
+    let path = "raw/inbox/2026-12-10-0800-e-00000001.md";
+    s.stage(path, "no frontmatter\n");
+    let run = gate(&s).code(1);
+    let errors = run.errors();
+    assert_eq!(
+        holding(&errors, &format!("{path}: no frontmatter: a capture opens with `---` and `captured: …`")),
+        1,
+        "{errors:?}"
+    );
+    assert_eq!(run.warnings(), Vec::<&str>::new());
+    s.pinax(&["check", "--staged", PAGE]).ok();
+}
+
 // ------------------------------------------------------------------ raw/ is immutable
 
 #[test]
