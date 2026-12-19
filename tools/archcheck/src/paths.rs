@@ -122,7 +122,7 @@ fn unwritten(c: &Context, pattern: &str, files: &[String]) -> Option<String> {
 }
 
 /// A1 for the glossary: the published language's document the declaration names is a file of the tree, so the
-/// glossary gap names a file an epic can list.
+/// glossary gap names a file a story can list.
 pub fn check_glossary(declaration: &Declaration, files: &[String], report: &mut Report) {
     let glossary = &declaration.project.glossary;
     if !files.contains(glossary) {

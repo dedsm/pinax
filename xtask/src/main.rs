@@ -1,12 +1,12 @@
-//! The build loop's story reader: `cargo run -q -p xtask -- story <story id | path | next> [--epic <id>]`.
+//! The build loop's epic reader: `cargo run -q -p xtask -- epic <epic id | path | next> [--story <id>]`.
 //!
-//! Prints the story and the epic to build as JSON, or, with exit status 1, why nothing is ready. Stories live in
-//! docs/design/stories/*.md (all but index.md and _template.md), in the format docs/design/stories/index.md describes.
-//! Epic ids are unique across every story, so an epic may depend on one in another story.
+//! Prints the epic and the story to build as JSON, or, with exit status 1, why nothing is ready. Epics live in
+//! docs/design/epics/*.md (all but index.md and _template.md), in the format docs/design/epics/index.md describes.
+//! Story ids are unique across every epic, so a story may depend on one in another epic.
 //!
-//! An open epic declares the contexts it works in (D-010), by the names the loop's table of the architecture
+//! An open story declares the contexts it works in (D-010), by the names the loop's table of the architecture
 //! declaration gives them (`.claude/skills/pinax/loop/declaration.json`, which archcheck derives), and may name the
-//! commands it adds or extends and the files worth reading first; a done epic's Files are history, never read.
+//! commands it adds or extends and the files worth reading first; a done story's Files are history, never read.
 
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
@@ -15,17 +15,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const STORIES: &str = "docs/design/stories";
+const EPICS: &str = "docs/design/epics";
 
 /// The loop's table of the architecture declaration, from the tree's root: where the context names come from.
 const TABLE: &str = ".claude/skills/pinax/loop/declaration.json";
 
 #[derive(Serialize, Clone, Debug, Default)]
-struct Epic {
+struct Story {
     id: String,
     title: String,
     size: String,
-    /// Why the epic has its size, written after it on its line (`M: <reason>`, D-007); none when only the size is.
+    /// Why the story has its size, written after it on its line (`M: <reason>`, D-007); none when only the size is.
     size_reason: Option<String>,
     status: String,
     depends_on: Vec<String>,
@@ -37,7 +37,7 @@ struct Epic {
     commands: Vec<String>,
     /// The existing files worth reading as context, each with its reason (its optional Read line).
     read: Vec<ReadEntry>,
-    /// Whether it carries a Files list: history on a done epic, a problem on an open one.
+    /// Whether it carries a Files list: history on a done story, a problem on an open one.
     #[serde(skip)]
     has_files: bool,
 }
@@ -56,22 +56,22 @@ struct Criterion {
 }
 
 #[derive(Debug)]
-struct Story {
+struct Epic {
     path: String,
     id: String,
     title: String,
     has_done: bool,
     criteria: Vec<Criterion>,
-    epics: Vec<Epic>,
+    stories: Vec<Story>,
     problems: Vec<String>,
 }
 
 #[derive(Serialize)]
 struct Ready<'a> {
     path: &'a str,
-    story: &'a str,
+    epic: &'a str,
     title: &'a str,
-    epic: &'a Epic,
+    story: &'a Story,
     criteria: &'a [Criterion],
 }
 
@@ -88,64 +88,64 @@ fn main() -> ExitCode {
 fn run() -> Result<ExitCode> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("story") => {}
-        _ => bail!("usage: xtask story <story id | path | next> [--epic <id>]"),
+        Some("epic") => {}
+        _ => bail!("usage: xtask epic <epic id | path | next> [--story <id>]"),
     }
-    let target = args.get(1).context("usage: xtask story <story id | path | next> [--epic <id>]")?;
-    let epic_id = match args.get(2).map(String::as_str) {
-        Some("--epic") => Some(args.get(3).context("--epic needs an id")?.clone()),
+    let target = args.get(1).context("usage: xtask epic <epic id | path | next> [--story <id>]")?;
+    let story_id = match args.get(2).map(String::as_str) {
+        Some("--story") => Some(args.get(3).context("--story needs an id")?.clone()),
         Some(other) => bail!("unexpected argument {other}"),
         None => None,
     };
-    let stories = load_all()?;
+    let epics = load_all()?;
     let done: HashMap<&str, bool> =
-        stories.iter().flat_map(|s| s.epics.iter().map(|e| (e.id.as_str(), e.status == "done"))).collect();
+        epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.as_str(), e.status == "done"))).collect();
 
-    let chosen: Vec<&Story> = if target == "next" {
-        stories.iter().collect()
+    let chosen: Vec<&Epic> = if target == "next" {
+        epics.iter().collect()
     } else {
-        let found: Vec<&Story> = stories
+        let found: Vec<&Epic> = epics
             .iter()
             .filter(|s| s.id == *target || s.path == *target || s.path.ends_with(target.as_str()))
             .collect();
         if found.is_empty() {
-            return not_ready(&[format!("no story {target} in {STORIES}")]);
+            return not_ready(&[format!("no epic {target} in {EPICS}")]);
         }
         found
     };
 
     let mut reasons = Vec::new();
-    for story in chosen {
-        if !story.problems.is_empty() {
-            reasons.extend(story.problems.iter().map(|p| format!("{}: {p}", story.id)));
+    for epic in chosen {
+        if !epic.problems.is_empty() {
+            reasons.extend(epic.problems.iter().map(|p| format!("{}: {p}", epic.id)));
             continue;
         }
-        let candidates: Vec<&Epic> = match &epic_id {
-            Some(id) => story.epics.iter().filter(|e| e.id == *id).collect(),
-            None => story.epics.iter().filter(|e| e.status == "open").collect(),
+        let candidates: Vec<&Story> = match &story_id {
+            Some(id) => epic.stories.iter().filter(|e| e.id == *id).collect(),
+            None => epic.stories.iter().filter(|e| e.status == "open").collect(),
         };
-        for epic in candidates {
-            let why = blockers(epic, &done);
+        for story in candidates {
+            let why = blockers(story, &done);
             if why.is_empty() {
                 let ready =
-                    Ready { path: &story.path, story: &story.id, title: &story.title, epic, criteria: &story.criteria };
+                    Ready { path: &epic.path, epic: &epic.id, title: &epic.title, story, criteria: &epic.criteria };
                 println!("{}", serde_json::to_string_pretty(&ready)?);
                 return Ok(ExitCode::SUCCESS);
             }
-            reasons.extend(why.into_iter().map(|w| format!("{}: {w}", epic.id)));
-            if epic_id.is_none() && target != "next" {
-                // A story builds its epics in order: the first open one that is not ready blocks the rest.
+            reasons.extend(why.into_iter().map(|w| format!("{}: {w}", story.id)));
+            if story_id.is_none() && target != "next" {
+                // An epic builds its stories in order: the first open one that is not ready blocks the rest.
                 break;
             }
         }
-        if let Some(id) = &epic_id
-            && !story.epics.iter().any(|e| e.id == *id)
+        if let Some(id) = &story_id
+            && !epic.stories.iter().any(|e| e.id == *id)
         {
-            reasons.push(format!("{}: no epic {id}", story.id));
+            reasons.push(format!("{}: no story {id}", epic.id));
         }
     }
     if reasons.is_empty() {
-        reasons.push("every epic is done".into());
+        reasons.push("every story is done".into());
     }
     not_ready(&reasons)
 }
@@ -155,28 +155,28 @@ fn not_ready(reasons: &[String]) -> Result<ExitCode> {
     Ok(ExitCode::from(1))
 }
 
-/// Why an epic cannot be built now; empty when it can.
-fn blockers(epic: &Epic, done: &HashMap<&str, bool>) -> Vec<String> {
+/// Why a story cannot be built now; empty when it can.
+fn blockers(story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
     let mut why = Vec::new();
-    if epic.status != "open" {
-        why.push(format!("status is {}, not open", epic.status));
+    if story.status != "open" {
+        why.push(format!("status is {}, not open", story.status));
     }
-    for dep in &epic.depends_on {
+    for dep in &story.depends_on {
         match done.get(dep.as_str()) {
             Some(true) => {}
             Some(false) => why.push(format!("depends on {dep}, which is not done")),
-            None => why.push(format!("depends on {dep}, which no story holds")),
+            None => why.push(format!("depends on {dep}, which no epic holds")),
         }
     }
-    if !matches!(epic.open_decisions.to_lowercase().as_str(), "none" | "") {
-        why.push(format!("waits on open decisions: {}", epic.open_decisions));
+    if !matches!(story.open_decisions.to_lowercase().as_str(), "none" | "") {
+        why.push(format!("waits on open decisions: {}", story.open_decisions));
     }
-    // A size is a judgement of what the epic risks and holds (stories/index.md), so no count bounds it.
-    if !matches!(epic.size.as_str(), "XS" | "S" | "M") {
-        why.push(format!("size must be XS, S or M, not {:?}: split it", epic.size));
+    // A size is a judgement of what the story risks and holds (epics/index.md), so no count bounds it.
+    if !matches!(story.size.as_str(), "XS" | "S" | "M") {
+        why.push(format!("size must be XS, S or M, not {:?}: split it", story.size));
         return why;
     }
-    if epic.done_when.trim().is_empty() {
+    if story.done_when.trim().is_empty() {
         why.push("no done check".into());
     }
     why
@@ -191,9 +191,9 @@ fn context_names() -> Result<Vec<String>, String> {
     Ok(all.iter().filter_map(|c| c["name"].as_str().map(str::to_string)).collect())
 }
 
-fn load_all() -> Result<Vec<Story>> {
-    let mut paths: Vec<PathBuf> = fs::read_dir(STORIES)
-        .with_context(|| format!("reading {STORIES} (run from the checkout's root)"))?
+fn load_all() -> Result<Vec<Epic>> {
+    let mut paths: Vec<PathBuf> = fs::read_dir(EPICS)
+        .with_context(|| format!("reading {EPICS} (run from the checkout's root)"))?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| {
             p.extension().is_some_and(|x| x == "md")
@@ -205,16 +205,16 @@ fn load_all() -> Result<Vec<Story>> {
     paths.iter().map(|p| parse(p, &names)).collect()
 }
 
-fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Story> {
+fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Epic> {
     let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     let rel = path.to_string_lossy().into_owned();
-    let mut story = Story {
+    let mut epic = Epic {
         path: rel,
         id: String::new(),
         title: String::new(),
         has_done: false,
         criteria: Vec::new(),
-        epics: Vec::new(),
+        stories: Vec::new(),
         problems: Vec::new(),
     };
     let body = strip_frontmatter(&text);
@@ -223,25 +223,25 @@ fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Story> {
     while let Some(line) = lines.next() {
         if let Some(h) = line.strip_prefix("# ") {
             let (id, title) = h.split_once(": ").unwrap_or((h, ""));
-            story.id = id.trim().to_string();
-            story.title = title.trim().to_string();
+            epic.id = id.trim().to_string();
+            epic.title = title.trim().to_string();
         } else if let Some(h) = line.strip_prefix("## ") {
             section = match h.trim() {
                 "When it is done" => {
-                    story.has_done = true;
+                    epic.has_done = true;
                     "done"
                 }
                 "Acceptance criteria" => "criteria",
-                "Epics" => "epics",
+                "Stories" => "stories",
                 _ => "",
             };
         } else if let Some(h) = line.strip_prefix("### ") {
-            if section == "epics" {
+            if section == "stories" {
                 let (id, title) = h.split_once(": ").unwrap_or((h, ""));
-                story.epics.push(Epic { id: id.trim().into(), title: title.trim().into(), ..Epic::default() });
+                epic.stories.push(Story { id: id.trim().into(), title: title.trim().into(), ..Story::default() });
             }
         } else if line.starts_with("- **") {
-            // A field or a criterion, with its continuation lines: indented under it (the stories wrap by two
+            // A field or a criterion, with its continuation lines: indented under it (the epics wrap by two
             // spaces), never a nested list item.
             let mut item = line.to_string();
             while let Some(next) = lines.peek() {
@@ -257,28 +257,28 @@ fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Story> {
             match section {
                 "criteria" => {
                     if let Some(c) = criterion(&item) {
-                        story.criteria.push(c);
+                        epic.criteria.push(c);
                     }
                 }
-                "epics" => {
-                    let Some(epic) = story.epics.last_mut() else { continue };
+                "stories" => {
+                    let Some(story) = epic.stories.last_mut() else { continue };
                     let (name, value) = field(&item);
                     match name.as_str() {
                         "Size" => {
                             let (size, reason) = value.split_once(':').unwrap_or((&value, ""));
-                            epic.size = size.trim().to_string();
-                            epic.size_reason = Some(reason.trim()).filter(|r| !r.is_empty()).map(str::to_string);
+                            story.size = size.trim().to_string();
+                            story.size_reason = Some(reason.trim()).filter(|r| !r.is_empty()).map(str::to_string);
                         }
-                        "Status" => epic.status = value.to_lowercase(),
-                        "Depends on" => epic.depends_on = ids(&value),
-                        "Open decisions" => epic.open_decisions = value,
-                        "Done when" => epic.done_when = value,
-                        "Contexts" => epic.contexts = contexts(&value),
-                        "Commands" => epic.commands = commands(&value),
-                        "Read" => epic.read = reads(&value),
-                        // A done epic's Files are history: noted, never read (D-010). Its entries are nested list
+                        "Status" => story.status = value.to_lowercase(),
+                        "Depends on" => story.depends_on = ids(&value),
+                        "Open decisions" => story.open_decisions = value,
+                        "Done when" => story.done_when = value,
+                        "Contexts" => story.contexts = contexts(&value),
+                        "Commands" => story.commands = commands(&value),
+                        "Read" => story.read = reads(&value),
+                        // A done story's Files are history: noted, never read (D-010). Its entries are nested list
                         // items, which no field takes.
-                        "Files" => epic.has_files = true,
+                        "Files" => story.has_files = true,
                         _ => {}
                     }
                 }
@@ -286,55 +286,55 @@ fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Story> {
             }
         }
     }
-    if story.id.is_empty() {
-        story.problems.push("no `# <id>: <title>` heading".into());
+    if epic.id.is_empty() {
+        epic.problems.push("no `# <id>: <title>` heading".into());
     }
-    if !story.has_done {
-        story.problems.push("no `## When it is done` section".into());
+    if !epic.has_done {
+        epic.problems.push("no `## When it is done` section".into());
     }
-    if story.criteria.is_empty() {
-        story.problems.push("no acceptance criteria".into());
+    if epic.criteria.is_empty() {
+        epic.problems.push("no acceptance criteria".into());
     }
-    for e in &story.epics {
+    for e in &epic.stories {
         for (name, empty) in
             [("Size", e.size.is_empty()), ("Status", e.status.is_empty()), ("Done when", e.done_when.is_empty())]
         {
             if empty {
-                story.problems.push(format!("epic {} has no {name}", e.id));
+                epic.problems.push(format!("story {} has no {name}", e.id));
             }
         }
         if e.status != "done" {
-            story.problems.extend(declared(e, names));
+            epic.problems.extend(declared(e, names));
         }
     }
-    Ok(story)
+    Ok(epic)
 }
 
-/// What an epic that is not done declares wrongly (D-010): no Contexts, a name the declaration does not hold (named
-/// beside those it holds), or a Files list, which only a done epic keeps, as history.
-fn declared(e: &Epic, names: &Result<Vec<String>, String>) -> Vec<String> {
+/// What a story that is not done declares wrongly (D-010): no Contexts, a name the declaration does not hold (named
+/// beside those it holds), or a Files list, which only a done story keeps, as history.
+fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<String> {
     let mut out = Vec::new();
     if e.has_files {
         out.push(format!(
-            "epic {} still lists Files: an open epic declares its Contexts (and, if it likes, Commands and Read) \
-             in their place (docs/design/stories/index.md, Format; D-010)",
+            "story {} still lists Files: an open story declares its Contexts (and, if it likes, Commands and Read) \
+             in their place (docs/design/epics/index.md, Format; D-010)",
             e.id
         ));
     }
     if e.contexts.is_empty() {
         out.push(format!(
-            "epic {} has no Contexts: `- **Contexts**: <name>; <name>…`, the declaration's names of the contexts it \
+            "story {} has no Contexts: `- **Contexts**: <name>; <name>…`, the declaration's names of the contexts it \
              works in",
             e.id
         ));
         return out;
     }
     match names {
-        Err(why) => out.push(format!("epic {}'s Contexts cannot be checked: {why}", e.id)),
+        Err(why) => out.push(format!("story {}'s Contexts cannot be checked: {why}", e.id)),
         Ok(names) => {
             for name in e.contexts.iter().filter(|n| !names.contains(n)) {
                 out.push(format!(
-                    "epic {} names the context {name:?}, which the declaration does not hold: it holds {}",
+                    "story {} names the context {name:?}, which the declaration does not hold: it holds {}",
                     e.id,
                     names.join("; ")
                 ));
@@ -423,7 +423,7 @@ fn criterion(item: &str) -> Option<Criterion> {
     Some(Criterion { label: label.trim().into(), tag: tag.trim().into(), text: text.into() })
 }
 
-/// Epic ids from a "Depends on" value: none for "nothing" or "none".
+/// Story ids from a "Depends on" value: none for "nothing" or "none".
 fn ids(value: &str) -> Vec<String> {
     let v = value.trim().trim_end_matches('.');
     if matches!(v.to_lowercase().as_str(), "nothing" | "none" | "") {

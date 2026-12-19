@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # scripts/dev: the build loop's commands. Run from the checkout's root, inside the project's dev shell (direnv).
 #
-#   scripts/dev story <story id | path | next> [--epic <id>]
-#       The story and the epic to build, as JSON; exit 1 with the reasons when nothing is ready.
+#   scripts/dev epic <epic id | path | next> [--story <id>]
+#       The epic and the story to build, as JSON; exit 1 with the reasons when nothing is ready.
 #   scripts/dev test [--junit <file>] <path>…
 #       The tests at each path, in the sandbox, in one cargo-nextest run: a black-box test file
 #       (tests/tests/<name>.rs), one test in it (tests/tests/<name>.rs::<test name>), a crate's integration test file
@@ -215,9 +215,9 @@ sandboxed() {
 
 (($#)) || usage
 case $1 in
-    story)
+    epic)
         shift
-        exec cargo run --offline -q -p xtask -- story "$@"
+        exec cargo run --offline -q -p xtask -- epic "$@"
         ;;
     test)
         shift

@@ -5,8 +5,8 @@
 // check's copy, which git does not know; the folders named are left out as the runner's {ignored} are.
 //
 // `loop.mjs domains --touches <file>` judges Touches entries instead (AC36): the file a JSON list of them, it prints
-// each that names no domain of the map, as brief would find it a gap, and exits 1 when there is one. The story tests
-// hand it every open epic's entries, so a gap is found when the story is written, not when its epic is briefed.
+// each that names no domain of the map, as brief would find it a gap, and exits 1 when there is one. The epic tests
+// hand it every open story's entries, so a gap is found when the epic is written, not when its story is briefed.
 import fs from 'node:fs'
 import path from 'node:path'
 import { config, domains as mapOf, files, inNoDomain, options, refuse, touchedAll } from './lib.mjs'

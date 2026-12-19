@@ -1,4 +1,4 @@
-# S<n>: <title, what a person can do once it is done>
+# EP<n>: <title, what a person can do once it is done>
 
 <Why: one paragraph. What changes for the person or the agent using pinax.>
 
@@ -16,16 +16,16 @@
 <Which part of brain this matches (command, section of brain.py, contract, manual file), and anything brain does that
 pinax deliberately does differently, with why.>
 
-## Epics
+## Stories
 
-### S<n>.1: <title: the capability a person or an agent gets>
+### ST<nn>: <title: the capability a person or an agent gets>
 
 <What the slice delivers through `pinax`, and the plumbing that arrives with it (index.md, "Slicing").>
 
 - **Size**: XS | S | M: <why, in a sentence, when it shows a sign of holding too much> (index.md: what it risks and holds, not lines)
 - **Risk**: low | medium | high: <why, in a sentence, the risk table's triggers weighed>
 - **Status**: open
-- **Depends on**: nothing | S<m>.<k>, …
+- **Depends on**: nothing | ST<nn>, …
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/<name>.rs` passes
 - **Contexts**: <the declaration's names of the contexts it works in, separated by semicolons> (index.md, D-010)

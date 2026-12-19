@@ -7,7 +7,7 @@
 // the commit and its digest in every record. PINAX_LOOP=branch runs the branch's own copy instead, for a change
 // built while origin/main has no loop, and every record says so. `domains` runs as the tree has it: it is a check.
 //
-//   brief <story> [<epic>]       the epic, its criteria, its done check, its facts, its risk, and the next step
+//   brief <epic> [<story>]       the story, its criteria, its done check, its facts, its risk, and the next step
 //   next                         the one next step, from the branch's state
 //   red                          the tests commit, proven failing on an assertion
 //   gate                         the formatter, the full check, the done check's commands, the size: a record per commit
@@ -25,16 +25,16 @@
 //   retro brief                  the proposer's brief, the tally beside it, with each loop file's guarantees first
 //   retro facts <path>...        whether each path is in the loop, and the guarantees it enforces
 //   retro record <agent>         the retro's proposals, read from its proposer's transcript, into the project's list
-//   retro decide <id> --accept <epic> | --drop <reason>   David's decision on a proposal, in that list
+//   retro decide <id> --accept <story> | --drop <reason>   David's decision on a proposal, in that list
 //   domains [--walk] [ignored…]  each file in no domain; exits 1 when there is one
 //   domains --touches <file>     each Touches entry of the file's JSON list that names no domain; exits 1 when one does
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { HERE, Stop, config, currentEpic, event, git, now, refuse, run, top } from './lib.mjs'
+import { HERE, Stop, config, currentStory, event, git, now, refuse, run, top } from './lib.mjs'
 
 const NO_REEXEC = new Set(['domains'])
-// The steps whose every run is an event in the epic's record, however it ends: the report reads them.
+// The steps whose every run is an event in the story's record, however it ends: the report reads them.
 const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'report'])
 
 const reexec = (args) => {
@@ -112,12 +112,12 @@ const main = async () => {
     } else return reexec(argv)
   }
   const at = now()
-  const record = (status, epic, fields = {}) => {
+  const record = (status, story, fields = {}) => {
     if (!EVENTS.has(step)) return
     try {
       const root = top()
       const cfg = config()
-      const which = epic || currentEpic(root, cfg, null)
+      const which = story || currentStory(root, cfg, null)
       event(root, cfg, which, step === 'review' ? `review ${rest[0] || ''}`.trim() : step, {
         at,
         end: now(),
@@ -125,13 +125,13 @@ const main = async () => {
         ...fields,
       })
     } catch {
-      // No epic to record against (a refused brief): nothing to record.
+      // No story to record against (a refused brief): nothing to record.
     }
   }
   try {
     const fn = await STEPS[step]()
-    const { status = 0, data, text, epic, fields } = await fn(rest)
-    record(status, epic, fields)
+    const { status = 0, data, text, story, fields } = await fn(rest)
+    record(status, story, fields)
     if (text) (asJson ? process.stderr : process.stdout).write(`${text.replace(/\n?$/, '\n')}`)
     if (asJson && data !== undefined) process.stdout.write(`${JSON.stringify(data, null, 2)}\n`)
     process.exit(status)

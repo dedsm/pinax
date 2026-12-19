@@ -1,4 +1,4 @@
-// red.mjs: the proof that an epic's tests failed before its code. At the tests commit, which holds test paths alone,
+// red.mjs: the proof that a story's tests failed before its code. At the tests commit, which holds test paths alone,
 // the tests it adds or changes run once, through the launcher: from pytest's own JUnit report, at least one fails on
 // an assertion, none errors (a collection or setup error is not red) and none fails while it is set up (red.setup);
 // one already passing is listed, never
@@ -6,7 +6,7 @@
 // A check's fixture case is red when the check's fixtures fail. The record names the commit and its tree, so anyone
 // can run the proof again from the history, and a tests commit reworded, or rebased as it was, keeps it. Before any test runs, the fast checks
 // the config names (precheck.red: the commit messages, the lint) run on the tests commit: what they refuse is named,
-// no test runs, and it is not red, so a message is fixed before red proves the commit it would rewrite. An epic that reshapes the tests alone (lib.mjs testsOnly) has no red: it is refused.
+// no test runs, and it is not red, so a message is fixed before red proves the commit it would rewrite. A story that reshapes the tests alone (lib.mjs testsOnly) has no red: it is refused.
 //
 // It runs where HEAD is the tests commit; when the branch has moved on, in a worktree of that commit of its own beside
 // the checkout, removed after.
@@ -17,7 +17,7 @@ import {
   base,
   commits,
   config,
-  currentEpic,
+  currentStory,
   dirty,
   fault,
   git,
@@ -26,6 +26,7 @@ import {
   now,
   patchOf,
   precheck,
+  readBrief,
   readJson,
   recordsOf,
   refuse,
@@ -163,13 +164,13 @@ const prove = (where, cfg, paths) => {
 export const red = async () => {
   const root = top()
   const cfg = config()
-  const epic = currentEpic(root, cfg, null)
+  const story = currentStory(root, cfg, null)
   const from = base(root, cfg)
-  const mine = commits(root, from).filter((c) => c.epic === epic)
-  if (!mine.length) refuse(`no commit of ${epic} yet: commit its tests alone, with the Epic: trailer`)
-  const said = readJson(path.join(recordsOf(root, cfg, epic), 'brief.json'))
-  if (testsOnly(cfg, mine, said?.story_path)) {
-    refuse(`${epic} changes the tests alone, its story aside: it has no red, since no test should fail: run gate`)
+  const mine = commits(root, from).filter((c) => c.story === story)
+  if (!mine.length) refuse(`no commit of ${story} yet: commit its tests alone, with the Story: trailer`)
+  const said = readBrief(recordsOf(root, cfg, story))
+  if (testsOnly(cfg, mine, said?.epic_path)) {
+    refuse(`${story} changes the tests alone, its epic aside: it has no red, since no test should fail: run gate`)
   }
   const testsCommit = testsCommitOf(cfg, mine)
   const testPaths = new RegExp(cfg.testPaths)
@@ -233,14 +234,14 @@ export const red = async () => {
     // Its base and its patch-id from there: a rebase that leaves the tests as they were keeps this proof (P11).
     base: from,
     patch: patchOf(root, from, testsCommit.sha),
-    epic,
+    story,
     ok,
     why,
     precheck: fast,
     ...proof,
     at: now(),
   }
-  writeJson(path.join(recordsOf(root, cfg, epic), `red-${testsCommit.sha}.json`), record)
+  writeJson(path.join(recordsOf(root, cfg, story), `red-${testsCommit.sha}.json`), record)
   const text = [
     `red at ${testsCommit.sha.slice(0, 12)}: ${ok ? 'red' : 'not red'}: ${refused ? 'the fast checks refused it before any test ran' : why}`,
     ...fast.failures.flatMap((f) => [`  ${f.check} failed:`, ...f.findings.map((l) => `    ${l}`)]),
@@ -250,5 +251,5 @@ export const red = async () => {
     ...proof.setup.map((f) => `  failed in its setup (${f.what}): ${f.test}: ${f.message}`),
     ...(proof.passed.length ? [`  already passing: ${proof.passed.length} (${proof.passed.slice(0, 5).join(', ')}${proof.passed.length > 5 ? ', …' : ''})`] : []),
   ].join('\n')
-  return { status: ok ? 0 : 1, data: record, text, epic, fields: { commit: testsCommit.sha, ok } }
+  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: testsCommit.sha, ok } }
 }

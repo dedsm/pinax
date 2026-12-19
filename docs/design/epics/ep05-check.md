@@ -1,4 +1,4 @@
-# S5: Checking a store
+# EP5: Checking a store
 
 ## When it is done
 
@@ -6,22 +6,22 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E09) `pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules.
-- **AC2** `test`: (E10) in `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings, parent cycles.
-- **AC3** `test`: (E53) in `check`: the version note (a store whose stamp differs from the format the binary writes, behind, newer or unstamped, gets a note, never an error). `pinax version --stamp` (a writer).
-- **AC4** `test`: (E11, E43) `pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. `pinax q` with every filter except --stale (E19), and `--json`.
+- **AC1** `test`: (ST09) `pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules.
+- **AC2** `test`: (ST10) in `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings, parent cycles.
+- **AC3** `test`: (ST53) in `check`: the version note (a store whose stamp differs from the format the binary writes, behind, newer or unstamped, gets a note, never an error). `pinax version --stamp` (a writer).
+- **AC4** `test`: (ST11, ST43) `pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. `pinax q` with every filter except --stale (ST19), and `--json`.
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each epic names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Epics plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
-## Epics
+## Stories
 
-### E09: Page validation and check (working tree)
+### ST09: Page validation and check (working tree)
 
 `pinax check [paths] [--strict]`: G1 (locked/plain fails), config errors, per-page validation (required fields, enums, dates, refs; with/subject must name person pages; field-name near-miss at cutoff 0.8; unknown keys), link lint, PERSONAL.md rules.
 
-Parent cycles arrive with the horizon rules that walk the same parents (E10). Judging added lines only arrives with the staged tree that has them (E16), not as a parameter ahead of it.
+Parent cycles arrive with the horizon rules that walk the same parents (ST10). Judging added lines only arrives with the staged tree that has them (ST16), not as a parameter ahead of it.
 
 Ports (brain.py lines): 2445–2486 (field values), 2487–2724, 3109–3342 (working-tree path).
 
@@ -30,7 +30,7 @@ Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tre
 - **Size**: M
 - **Risk**: high: it opens the Gate context, its verdict and G1 (a locked or plain store fails), on which the commit gate AGENTS.md rule 8 protects is built.
 - **Status**: done
-- **Depends on**: E08
+- **Depends on**: ST08
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check.rs && scripts/dev test tests/tests/fields.rs && scripts/dev check`
 - **Files**:
@@ -57,15 +57,15 @@ Brain tests to cover: test_fast_fields (validation), test_fast_gate (working-tre
     - `tests/tests/fields.rs`
     - `docs/design/architecture/glossary.md` — `check`'s findings, output and exit status
 
-### E10: Page state in check: state lint, milestones, horizon and parent cycles
+### ST10: Page state in check: state lint, milestones, horizon and parent cycles
 
 In `check`: state lint (key-near-status gap 60, pr-ledger gap 40, issue-tally, ratio, project-status; exempt sections; `~~` and `<!-- state-ok -->`), milestone findings, horizon findings (a goal's horizon against the goal it sits under), and parent cycles. The gate runs pages' state lint.
 
 The reference graph (a page's parent, its ancestors and descendants) arrives here, with the first rules that walk it.
 
-Open from the architecture review of its map change (D-008), with no epic that needs them yet (E16 takes the two its staged rules need): `py.rs`, which formats pinned text, is not in Pages' published output; milestones compares Config's work kinds as strings rather than Pages' typed kinds, and Config's owns do not name them; the Gate reads the whole of Links' region module, where E11 adds reindex's rewriter. For David to place.
+Open from the architecture review of its map change (D-008), with no story that needs them yet (ST16 takes the two its staged rules need): `py.rs`, which formats pinned text, is not in Pages' published output; milestones compares Config's work kinds as strings rather than Pages' typed kinds, and Config's owns do not name them; the Gate reads the whole of Links' region module, where ST11 adds reindex's rewriter. For David to place.
 
-The version note and `pinax version --stamp` are E53, and the skew and stamp-drop errors E16's, in the staged gate where brain raises them: Lifecycle's rules, apart from the Pages and Links rules here.
+The version note and `pinax version --stamp` are ST53, and the skew and stamp-drop errors ST16's, in the staged gate where brain raises them: Lifecycle's rules, apart from the Pages and Links rules here.
 
 Ports (brain.py lines): 1946–2162, 2301–2373 (the reference graph and parent cycles), 6689–6892 (a page's lines with generated sections blanked, milestones).
 
@@ -74,7 +74,7 @@ Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_
 - **Size**: M: four rules over the same pages in one check, which share the reference graph and the text the lints read; split, each would wire the same Gate seam alone.
 - **Risk**: high: it changes what the gate runs (`crates/pinax-gate/src/worktree.rs`, a high trigger), adding the pages' state lint's errors to the verdict every commit will meet, the logic of Gate (AGENTS.md rule 8).
 - **Status**: done
-- **Depends on**: E09
+- **Depends on**: ST09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/state_lint.rs && scripts/dev test tests/tests/milestones.rs && scripts/dev test tests/tests/horizon.rs && scripts/dev test tests/tests/parent_cycles.rs && scripts/dev check`
 - **Files**:
@@ -105,23 +105,23 @@ Brain tests to cover: test_fast_horizon, test_fast_gate (state lint), test_fast_
     - `.claude/skills/pinax/loop/declaration.json`
     - `docs/design/architecture/glossary.md` — check's state readings, milestones, parent cycles and horizon nesting
 
-### E53: The version note in check, and version --stamp
+### ST53: The version note in check, and version --stamp
 
 Two outcomes, bundled for the store's stamp they share; the reviewers judge each, and a revert takes both:
 
-- In `check`: the version note, whenever the store's stamp differs from the format the binary writes (behind, newer: "rebuild this machine", or unstamped), a note and never an error (brain.py 3327–3335). E16 gives the same note from the staged stamp.
+- In `check`: the version note, whenever the store's stamp differs from the format the binary writes (behind, newer: "rebuild this machine", or unstamped), a note and never an error (brain.py 3327–3335). ST16 gives the same note from the staged stamp.
 - `pinax version --stamp` (a writer) stamps `.pinax-version` with the format the binary writes.
 
-Lifecycle's verdict on the stamp carries its own message, severity and remedy (lifecycle owns that rule); lifecycle does not read kernel::finding, so the root only wraps the verdict as a finding, with no logic of its own. The skew and stamp-drop errors are not here: brain raises them only in the staged gate and in commit (3166–3172, 12316), so they arrive with E16.
+Lifecycle's verdict on the stamp carries its own message, severity and remedy (lifecycle owns that rule); lifecycle does not read kernel::finding, so the root only wraps the verdict as a finding, with no logic of its own. The skew and stamp-drop errors are not here: brain raises them only in the staged gate and in commit (3166–3172, 12316), so they arrive with ST16.
 
 Ports (brain.py lines): 3327–3335, and the stamp parts of 3345–3436.
 
 Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (line 33) and test_slow_encryption (line 661); the note's cases in a working-tree check.
 
 - **Size**: S
-- **Risk**: low: a note that never changes check's verdict, and a new verb that writes the one stamp file; the errors that read the stamp come with E16.
+- **Risk**: low: a note that never changes check's verdict, and a new verb that writes the one stamp file; the errors that read the stamp come with ST16.
 - **Status**: done
-- **Depends on**: E09
+- **Depends on**: ST09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/version_stamp.rs && scripts/dev check`
 - **Files**:
@@ -134,9 +134,9 @@ Brain tests to cover: the `version --stamp` refusals in test_fast_encryption (li
     - `tests/tests/version_stamp.rs`
     - `docs/design/architecture/glossary.md` — `version --stamp` and check's version note
 
-### E11: Links II: reindex [--check]
+### ST11: Links II: reindex [--check]
 
-`pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. (`pinax q` is E43.)
+`pinax reindex [--check]`: index.md generated region (Goals by quarter, Horizon, Areas, Projects, MOCs, Resources, Archive), people.md and orgs.md "Where they appear". Both region markers recognised, pinax marker written. GeneratedFile provider point. (`pinax q` is ST43.)
 
 Ports (brain.py lines): 3455–3633, 3634–3731.
 
@@ -145,7 +145,7 @@ Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_
 - **Size**: M: the index's region and the directories' column are one pass over one parsed store, which the provider point serves; split, each would rebuild that pass and the verb alone.
 - **Risk**: medium: it rewrites a generated region inside the store's own index.md, people.md and orgs.md, where a wrong marker match would overwrite a person's text.
 - **Status**: done
-- **Depends on**: E10
+- **Depends on**: ST10
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/reindex.rs && scripts/dev check`
 - **Files**:
@@ -164,20 +164,20 @@ Brain tests to cover: reindex cases in test_fast_horizon, test_fast_dates, test_
     - `tests/tests/reindex.rs`
     - `docs/design/architecture/glossary.md` — `reindex [--check]`: the region, the directories' column, its output and exit status
 
-### E43: Pages: q
+### ST43: Pages: q
 
-`pinax q` with every filter except --stale (E19), and --json in brain's page-JSON shape.
+`pinax q` with every filter except --stale (ST19), and --json in brain's page-JSON shape.
 
-`--due-within` is the first filter that adds to a date (brain.py 3829), so the kernel's date arithmetic arrives here, on jiff::civil (no clock), as D-003 weighed: a refactor this epic needs, which changes neither the date grammar nor the PINAX_NOW handling E01 pinned. E19, E45, E28 and E32 use it.
+`--due-within` is the first filter that adds to a date (brain.py 3829), so the kernel's date arithmetic arrives here, on jiff::civil (no clock), as D-003 weighed: a refactor this story needs, which changes neither the date grammar nor the PINAX_NOW handling ST01 pinned. ST19, ST45, ST28 and ST32 use it.
 
 Ports (brain.py lines): 3771–3904.
 
 Brain tests to cover: q cases of test_fast_horizon, test_fast_dates, test_fast_series, test_slow_encryption.
 
 - **Size**: S
-- **Risk**: low: a new read-only command; the date arithmetic it adds keeps the date grammar and PINAX_NOW handling E01's tests pin.
+- **Risk**: low: a new read-only command; the date arithmetic it adds keeps the date grammar and PINAX_NOW handling ST01's tests pin.
 - **Status**: done
-- **Depends on**: E11
+- **Depends on**: ST11
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/query.rs && scripts/dev check`
 - **Files**:

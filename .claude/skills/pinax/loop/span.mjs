@@ -1,5 +1,5 @@
 // span.mjs: a run's span, and what the session and its agents spent in it (P32): the one reading the report writes and
-// the tally reads again for a report written before it, so the two never count a run two ways (S16's AC48 to AC50).
+// the tally reads again for a report written before it, so the two never count a run two ways (EP16's AC48 to AC50).
 //
 // A feat build starts at its first brief in the session (else its first step there, else its first `loop.mjs brief`
 // in the transcript); a change to the specs alone at its own first event, its first edit of a path it changes or its
@@ -15,6 +15,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { priceOf, readJson, readLines, requestOfLine, splitOf } from './lib.mjs'
+import { reportRecord, storyIds } from './mapping.mjs'
 
 export const KINDS = ['input', 'output', 'cache_read', 'cache_write']
 export const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]))
@@ -115,9 +116,11 @@ const firstWrite = (transcript, paths, others) => {
   return NaN
 }
 
-// The first `loop.mjs brief` of the epic the transcript ran, outside the spans given: NaN when none.
-const firstBrief = (transcript, epic, others) => {
-  const word = new RegExp(`(^|\\s)${String(epic).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`)
+// The first `loop.mjs brief` of the story the transcript ran, outside the spans given: NaN when none.
+const firstBrief = (transcript, story, others) => {
+  // Its id as the command gave it: its ST id, or its E id in a brief run before D-012 (mapping.mjs).
+  const ids = storyIds(story).map((id) => String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const word = new RegExp(`(^|\\s)(?:${ids.join('|')})(\\s|$)`)
   for (const line of readLines(transcript)) {
     const t = ms(line.timestamp)
     if (line.type !== 'assistant' || !Array.isArray(line.message?.content) || within(others, t)) continue
@@ -139,14 +142,14 @@ export const spanOfReport = (r) => {
 
 // The session's other runs, each with its span: every report given of the session, but this run's, the latest report of
 // each run.
-export const othersOf = (reports, epic, session) => {
+export const othersOf = (reports, story, session) => {
   const latest = new Map()
   for (const r of reports) {
-    if (!r || r.session !== session || r.epic === epic) continue
-    const was = latest.get(r.epic)
-    if (!was || String(r.at || '') >= String(was.at || '')) latest.set(r.epic, r)
+    if (!r || r.session !== session || r.story === story) continue
+    const was = latest.get(r.story)
+    if (!was || String(r.at || '') >= String(was.at || '')) latest.set(r.story, r)
   }
-  return [...latest.values()].map((r) => ({ epic: r.epic, ...spanOfReport(r) })).filter((o) => o.start && o.end)
+  return [...latest.values()].map((r) => ({ story: r.story, ...spanOfReport(r) })).filter((o) => o.start && o.end)
 }
 
 // Every report of the session a report can see: those this worktree's records hold, and the copies kept in the clone's
@@ -160,21 +163,21 @@ export const sessionReports = (records, shared, session) => {
       return []
     }
   })()
-  for (const d of dirs) out.push(readJson(path.join(records, d, 'report.json')))
+  for (const d of dirs) out.push(reportRecord(readJson(path.join(records, d, 'report.json'))))
   let kept = []
   try {
     kept = fs.readdirSync(shared).filter((n) => n.endsWith(`--${session}.json`))
   } catch {
     kept = []
   }
-  for (const n of kept) out.push(readJson(path.join(shared, n)))
+  for (const n of kept) out.push(reportRecord(readJson(path.join(shared, n))))
   return out.filter((r) => r && r.session === session)
 }
 
 // Where a run starts, in milliseconds: -Infinity (the session's start) when nothing says, null when `strict` asks for a
-// known start and none is found. `events` are the epic's own (each with its session); a change to the specs gives its
+// known start and none is found. `events` are the story's own (each with its session); a change to the specs gives its
 // `paths` and its first commit's time (`committed`); `earlier` is an earlier report of the run.
-export const startOf = ({ kind, epic, session, events = [], transcript, paths = [], committed = NaN, others = [], earlier = null, strict = false }) => {
+export const startOf = ({ kind, story, session, events = [], transcript, paths = [], committed = NaN, others = [], earlier = null, strict = false }) => {
   const outside = others.map(bounds)
   let start = NaN
   if (kind === 'specs') {
@@ -184,7 +187,7 @@ export const startOf = ({ kind, epic, session, events = [], transcript, paths = 
     const mine = events.filter((e) => e.session === session && Number.isFinite(ms(e.at)))
     const briefs = mine.filter((e) => e.step === 'brief')
     const from = (briefs.length ? briefs : mine).map((e) => ms(e.at))
-    start = from.length ? Math.min(...from) : transcript ? firstBrief(transcript, epic, outside) : NaN
+    start = from.length ? Math.min(...from) : transcript ? firstBrief(transcript, story, outside) : NaN
   }
   const before = ms(earlier?.span?.start)
   if (Number.isFinite(before)) start = Number.isFinite(start) ? Math.min(start, before) : before
@@ -203,7 +206,7 @@ export const spanOf = (start, end, others) => {
 export const spanRecord = (span) => ({
   start: stamp(span.start),
   end: stamp(span.end),
-  nested: span.nested.map((n) => ({ epic: n.epic, start: n.start, end: n.end })),
+  nested: span.nested.map((n) => ({ story: n.story, start: n.start, end: n.end })),
 })
 const insideOf = (span) => (t) => Number.isFinite(t) && t >= span.start && t <= span.end && !within(span.nested, t)
 
@@ -255,7 +258,7 @@ const minutesOf = (entries, span) => {
 }
 
 // The entries' spending, whole and by role: each role's model, effort, tokens, dollars, requests, tools and its
-// requests by model and effort (S16's AC32).
+// requests by model and effort (EP16's AC32).
 export const usageOf = (entries, span) => {
   const tokens = zero()
   let dollars = 0

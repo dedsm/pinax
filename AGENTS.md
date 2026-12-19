@@ -9,13 +9,13 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 |---|---|
 | `docs/design/architecture/architecture.toml` | The architecture declaration: every context, its paths, the facts it owns, what it reads and the outside systems it uses. The single source of truth for boundaries |
 | `docs/design/architecture/glossary.md` | The published language: every term that crosses a boundary or reaches a user (commands, flags, exit and refusal codes, store files, contracts), and the brain → pinax rename table |
-| `docs/design/stories/` | The stories and their epics (`index.md` says the format); `scripts/dev story` reads them |
+| `docs/design/epics/` | The epics and their stories (`index.md` says the format); `scripts/dev epic` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
 | `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
-| `xtask/` | The story reader |
+| `xtask/` | The epic reader |
 | `tools/archcheck/` | The declaration's check: A1-A5 on the tree (paths and published parts, reads, surfaces, adapters, generated files), and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005). After changing the declaration, regenerate them with `scripts/dev cargo run -q -p archcheck -- --write` |
-| `scripts/dev` | Every command the build loop runs: `story`, `test`, `check` |
+| `scripts/dev` | Every command the build loop runs: `epic`, `test`, `check` |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the freshness of the files it generates), `loop` (the build loop's own tests), `tools` (`.github/tools.env`, the versions the flake pins that CI's macOS job installs without Nix, generated with `nix develop -c scripts/check.d/tools --write`) |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
@@ -32,8 +32,8 @@ brain's own wording, messages and line numbers from it rather than guessing them
 flags, exit codes, text and `--json` output, store files and format, gate verdicts, hook behaviour, renamed by the
 glossary's table (`brain` → `pinax`, `BRAIN_*` → `PINAX_*`, `brain.<view>/N` → `pinax.<view>/N`, `~/brain` → `~/pinax`,
 format v22 → v23). Brain does **not** define how Pinax is built: it is one 15,000-line file with I/O, the clock and
-test switches everywhere, and none of its structure carries over. When a story is silent on a behaviour, brain's
-behaviour is the answer; when brain's behaviour is a bug, the story says so.
+test switches everywhere, and none of its structure carries over. When an epic is silent on a behaviour, brain's
+behaviour is the answer; when brain's behaviour is a bug, the epic says so.
 
 Brain is the reference for the function, not a byte-for-byte specification of its internals. What other programs and
 agents read stays exact: commands, flags, exit and refusal codes, store files and their format, the `--json`
@@ -52,7 +52,7 @@ Never read or write `~/brain` or any real store, and never run brain against one
    `pub(crate)`, a lint or a check to make a change pass: changing the map (all the declaration says: the contexts,
    their paths, `owns`, `reads` and `uses`, their surfaces, kinds and ports, all but which files a published part
    names) is a decision record, in the same change, and a second reviewer. Naming a file in its context's published
-   part, in a row for a part the glossary lists, is no map change but rule 7's bookkeeping, fixed in the epic whose
+   part, in a row for a part the glossary lists, is no map change but rule 7's bookkeeping, fixed in the story whose
    finding asks for it (D-005).
 2. **The domain is pure.** Domain code takes values and returns values. The clock, randomness, the file system,
    environment variables, processes (git, git-crypt, gpg, dstask) and the terminal are reached only through ports
@@ -80,9 +80,9 @@ Never read or write `~/brain` or any real store, and never run brain against one
 8. **Tactical patterns only where invariants need protecting**: the commit gate, the encryption state and the write
    set of a commit. Elsewhere, plain functions over plain types.
 9. **Tests are black-box first.** Behaviour is specified by `tests/tests/*.rs`, driving the binary through the harness
-   (`pinax_spec::Sandbox`: its own home, GnuPG home, git identity, store path and fixed clock). An epic is a vertical
+   (`pinax_spec::Sandbox`: its own home, GnuPG home, git identity, store path and fixed clock). A story is a vertical
    slice whose done check is black-box tests: they specify behaviour, never structure, which comes from the
-   declaration (`docs/design/stories/index.md`, "Slicing"). Unit tests inside a crate cover its domain with
+   declaration (`docs/design/epics/index.md`, "Slicing"). Unit tests inside a crate cover its domain with
    in-memory adapters, and what the binary cannot show. No test sleeps, reads the real clock, or touches anything outside
    its sandbox. A helper several tests need goes into the harness once.
 10. **Established libraries and tools before our own code.** Before writing a parser, a format, a matcher, a scanner,
@@ -105,7 +105,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   through cargo-nextest, then its doctests), and `scripts/check.d/*`; `--junit` writes the JUnit reports of the tests
   it runs into `<dir>` (nextest's as `cargo.xml`, the loop's tests' as `loop.xml`), which the loop's gate reads; `--nix`
   then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
-- `scripts/dev story <story | next> [--epic <id>]`: the next ready epic, as JSON.
+- `scripts/dev epic <epic | next> [--story <id>]`: the next ready story, as JSON.
 - `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox. Never run a bare
   `cargo`: it runs outside the sandbox. An agent's shell may have the dev shell's tools on its PATH (a
   checkout can pin direnv's PATH in its ignored `.claude/settings.local.json`) or none; `scripts/dev` enters the dev
@@ -121,11 +121,11 @@ Scratch files go in the checkout's `tmp/` (ignored), never `/tmp`.
 ## Commits
 
 Conventional Commits: `<type>(<crate without its pinax- prefix | build | nix>): <what>`, a body that says why, and
-`Epic: <id>` as a trailer when the change builds an epic. A fix of code an earlier epic landed names that epic in a
-second trailer beside its own, `Fixes-epic: <that epic>` (`-m "Epic: <id>" --trailer "Fixes-epic: <that epic>"`): the
+`Story: <id>` as a trailer when the change builds a story. A fix of code an earlier story landed names that story in a
+second trailer beside its own, `Fixes-story: <that story>` (`-m "Story: <id>" --trailer "Fixes-story: <that story>"`): the
 loop's tally counts it as a defect against the build that landed the code. No attribution lines. `git add` named
 paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `main`). Every push to `main` runs CI on
-Linux and macOS; a red run is fixed before the next epic starts.
+Linux and macOS; a red run is fixed before the next story starts.
 
 ## Never
 

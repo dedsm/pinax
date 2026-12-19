@@ -1,4 +1,4 @@
-# S13: Workspaces
+# EP13: Workspaces
 
 ## When it is done
 
@@ -6,15 +6,15 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E30) `pinax where [--dir --json --hook --session --all]`, `track P [--dir --subdir]`, `ignore`, `snooze [--days]`. Identity, claims, workspaces.md, suggestions, the where --hook text (with store lines). Claim field rule and claim-uniqueness finding. Off-switch refusals (ContextOff).
+- **AC1** `test`: (ST30) `pinax where [--dir --json --hook --session --all]`, `track P [--dir --subdir]`, `ignore`, `snooze [--days]`. Identity, claims, workspaces.md, suggestions, the where --hook text (with store lines). Claim field rule and claim-uniqueness finding. Off-switch refusals (ContextOff).
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each epic names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Epics plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
-## Epics
+## Stories
 
-### E30: Workspaces: where, track, ignore, snooze and where --hook
+### ST30: Workspaces: where, track, ignore, snooze and where --hook
 
 One capability, a family of commands over one store file: a session learns which page its folder belongs to, and the answer is recorded.
 
@@ -32,7 +32,7 @@ Brain tests to cover: track cases of test_slow_encryption (on a locked store), t
 - **Size**: M
 - **Risk**: medium: track writes claims into pages and workspaces.md, and where --hook is the text every session start is told; its git adapter file (`probe.rs`, under a high trigger) only probes a workspace's repository, read-only.
 - **Status**: open
-- **Depends on**: E27, E09
+- **Depends on**: ST27, ST09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/workspaces.rs && scripts/dev test tests/tests/where.rs && scripts/dev check`
 - **Contexts**: Workspaces; git adapter; Command line (composition root)

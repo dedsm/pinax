@@ -11,13 +11,14 @@ import {
   base,
   commits,
   config,
-  currentEpic,
+  currentStory,
   finalJson,
   git,
   head,
   now,
   options,
   patchOf,
+  readBrief,
   readJson,
   readLines,
   recordsOf,
@@ -52,19 +53,19 @@ const settle = (record) => {
   return record
 }
 
-const brief = (root, cfg, epic, rest) => {
+const brief = (root, cfg, story, rest) => {
   const [kind] = rest
   if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec|architecture>')
-  const made = reviewBrief(root, cfg, epic, kind)
+  const made = reviewBrief(root, cfg, story, kind)
   const rel = path.relative(root, made.file)
   return {
-    data: { epic, kind, ...made, file: rel },
+    data: { story, kind, ...made, file: rel },
     text: `Start a fresh reviewer with the Agent tool, as subagent_type pinax-reader on ${made.model}, its description "review: ${kind}", its prompt only: Read ${rel} and do what it says.`,
-    epic,
+    story,
   }
 }
 
-const record = (root, cfg, epic, rest, opts) => {
+const record = (root, cfg, story, rest, opts) => {
   const [kind, agentId] = rest
   if (!kind || !agentId) refuse('usage: review record <kind> <agent id> [--session <id>]')
   const agent = agentOf(root, sessionId(opts.session), agentId)
@@ -79,21 +80,21 @@ const record = (root, cfg, epic, rest, opts) => {
   if (!told) {
     refuse(`the agent ${agent.id} was not told only to read a ${kind} brief the script wrote ("Read <brief> and do what it says."): its brief is the script's alone`)
   }
-  const briefed = readJson(path.join(recordsOf(root, cfg, epic), `${told[1]}.json`))
+  const briefed = readJson(path.join(recordsOf(root, cfg, story), `${told[1]}.json`))
   if (!briefed) refuse(`no record of the brief ${told[1]}: run review brief ${kind}, and start the reviewer on it`)
   const { data, model, error } = finalJson(agent.transcript)
   if (error) {
     return {
       status: 1,
       text: `the reviewer ${agent.id}'s findings block does not parse: ${error}: ask it again for one valid JSON block, or start another`,
-      epic,
+      story,
     }
   }
   if (!data || !Array.isArray(data.findings)) {
     return {
       status: 1,
       text: `the reviewer ${agent.id} ended with no findings block (a fenced JSON {"findings": [...]}): ask it again, or start another`,
-      epic,
+      story,
     }
   }
   // A finding with no title, or with a severity outside the four, is the reviewer's to say again: none of its block is
@@ -111,7 +112,7 @@ const record = (root, cfg, epic, rest, opts) => {
     return {
       status: 1,
       text: `the reviewer ${agent.id}'s findings are not recorded: ${malformed.join('; ')}: ask it for the review again, or start another`,
-      epic,
+      story,
     }
   }
   // The general reviewer re-rates the size and the risk from the code; a review without it is not recorded.
@@ -120,13 +121,13 @@ const record = (root, cfg, epic, rest, opts) => {
     return {
       status: 1,
       text: `the general reviewer ${agent.id}'s review is not recorded: it ended with no re-rating of the size and the risk, each with its reason ("size": "${SIZES.join('|')}|past ${SIZES[SIZES.length - 1]}", "size_reason", "risk": "${LEVELS.join('|')}", "risk_reason", flat beside its findings): ask it for the review again, or start another`,
-      epic,
+      story,
     }
   }
   // The findings are the commit's the reviewer was briefed on, not whatever HEAD is now.
   const tip = briefed.head
-  const dir = recordsOf(root, cfg, epic)
-  const records = reviewRecords(root, cfg, epic)
+  const dir = recordsOf(root, cfg, story)
+  const records = reviewRecords(root, cfg, story)
   let n = findingsOf(records).length
   const findings = data.findings.map((f) => ({
     id: `R${++n}`,
@@ -154,9 +155,9 @@ const record = (root, cfg, epic, rest, opts) => {
     : [`the ${kind} reviewer found nothing`]
   if (rerating) {
     // The risk the reviewers now follow: the highest re-rating, held at its floors.
-    const said = readJson(path.join(dir, 'brief.json'), {})
-    const mine = commits(root, from).filter((c) => c.epic === epic)
-    const applied = riskNow(root, cfg, said, mine, reratingOf(reviewRecords(root, cfg, epic)))
+    const said = readBrief(dir, {})
+    const mine = commits(root, from).filter((c) => c.story === story)
+    const applied = riskNow(root, cfg, said, mine, reratingOf(reviewRecords(root, cfg, story)))
     lines.push(
       `re-rated: size ${rerating.size} (${rerating.size_reason}); risk ${rerating.risk} (${rerating.risk_reason})`,
       [
@@ -167,21 +168,21 @@ const record = (root, cfg, epic, rest, opts) => {
     )
   }
   return {
-    data: { epic, head: tip, kind, agent: agent.id, findings, ...(rerating ? { rerating } : {}) },
+    data: { story, head: tip, kind, agent: agent.id, findings, ...(rerating ? { rerating } : {}) },
     text: lines.join('\n'),
-    epic,
+    story,
     fields: { findings: findings.length },
   }
 }
 
-const answer = (root, cfg, epic, rest, opts) => {
+const answer = (root, cfg, story, rest, opts) => {
   const [id] = rest
   if (!id || (!opts.fixed && !opts.reject) || (opts.fixed && opts.reject)) {
     refuse('usage: review answer <id> --fixed <commit> | --reject <why>')
   }
-  const records = reviewRecords(root, cfg, epic)
+  const records = reviewRecords(root, cfg, story)
   const holder = records.find((r) => findingsOf([r]).some((f) => f.id === id))
-  if (!holder) refuse(`no finding ${id} in ${epic}'s reviews`)
+  if (!holder) refuse(`no finding ${id} in ${story}'s reviews`)
   const finding = findingsOf([holder]).find((f) => f.id === id)
   if (opts.fixed) {
     const sha = git(['rev-parse', '--verify', '-q', `${opts.fixed}^{commit}`], { cwd: root, allow: true })
@@ -199,11 +200,11 @@ const answer = (root, cfg, epic, rest, opts) => {
   const out = { ...holder }
   const name = out.file
   delete out.file
-  writeJson(path.join(recordsOf(root, cfg, epic), name), settle(out))
+  writeJson(path.join(recordsOf(root, cfg, story), name), settle(out))
   const text = finding.answer.stopped
     ? `${id} is ${finding.severity} and rejected: the build stops here for David; message him with the finding and your reason`
     : `${id} answered`
-  return { data: { epic, finding }, text, epic }
+  return { data: { story, finding }, text, story }
 }
 
 export const review = async (args) => {
@@ -211,9 +212,9 @@ export const review = async (args) => {
   const { positional: rest, opts } = options(rest0)
   const root = top()
   const cfg = config()
-  const epic = currentEpic(root, cfg, opts.epic)
-  if (sub === 'brief') return brief(root, cfg, epic, rest)
-  if (sub === 'record') return record(root, cfg, epic, rest, opts)
-  if (sub === 'answer') return answer(root, cfg, epic, rest, opts)
+  const story = currentStory(root, cfg, opts.story)
+  if (sub === 'brief') return brief(root, cfg, story, rest)
+  if (sub === 'record') return record(root, cfg, story, rest, opts)
+  if (sub === 'answer') return answer(root, cfg, story, rest, opts)
   refuse('usage: review <brief|record|answer> …')
 }

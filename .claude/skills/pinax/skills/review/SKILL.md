@@ -1,11 +1,11 @@
 ---
-description: Review an epic's change with fresh read-only reviewers the loop's script briefs, and record their findings
-argument-hint: '--story=<story id or path> --epic=<epic id> [--kind=general|docs|security|tests|fix|architecture]'
+description: Review a story's change with fresh read-only reviewers the loop's script briefs, and record their findings
+argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs|security|tests|fix|architecture]'
 ---
 
-Reviews the change an epic's commits make ahead of `origin/main` (each with its `Epic: <id>` trailer), as
+Reviews the change a story's commits make ahead of `origin/main` (each with its `Story: <id>` trailer), as
 `/pinax:feat`'s review step does, run on its own: each reviewer is a fresh agent the session did not brief, read-only,
-whose brief a script writes from the epic, the criteria naming it, the scripts' facts and the diff, and whose findings
+whose brief a script writes from the story, the criteria naming it, the scripts' facts and the diff, and whose findings
 a script reads from the reviewer's own transcript. This skill starts the reviewers and records what they found; it
 never reviews, retells or re-judges anything itself. The scripts are the build loop's
 (`.claude/skills/pinax/loop/loop.mjs`, run with `node`, as `origin/main` has them).
@@ -15,7 +15,7 @@ docs, and a re-rating of the size and the risk from the code, each with a reason
 recorded); the docs one when the change touches the docs; the security one once the general review is in and the
 risk is high (the highest re-rating, never below what the diff triggers or a spec's `Risk: high.`), on the paths that
 raised it, or, when the re-rating alone made it high, on the whole diff by the re-rating's reason; the
-architecture one (Opus) when the change, an epic's or the specs', touches the declaration, its check or a decision
+architecture one (Opus) when the change, a story's or the specs', touches the declaration, its check or a decision
 record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`): AGENTS.md rules 1 to
 5, the declaration against the code, the generated files and a decision record in the same change; a fix after its
 review that touches those paths calls the architecture reviewer again, on the fixes since. A `tests` reviewer reads a
@@ -39,18 +39,18 @@ $ARGUMENTS
 
 ## Sequence
 
-1. **The epic**: `node .claude/skills/pinax/loop/loop.mjs brief <story> <epic id>` keeps the epic, the criteria
-   naming it, its done check, the facts and the risk in the epic's records (it also takes an epic its story marks
+1. **The story**: `node .claude/skills/pinax/loop/loop.mjs brief <epic> <story id>` keeps the story, the criteria
+   naming it, its done check, the facts and the risk in the story's records (it also takes a story its epic marks
    done, from the brief it was built from).
-2. **Who reviews**: `--kind` when given; else `node .claude/skills/pinax/loop/loop.mjs next --epic <epic id>` names
+2. **Who reviews**: `--kind` when given; else `node .claude/skills/pinax/loop/loop.mjs next --story <story id>` names
    the reviewers still due.
-3. **Briefs**: for each kind, `node .claude/skills/pinax/loop/loop.mjs review brief <kind> --epic <epic id>` writes the
+3. **Briefs**: for each kind, `node .claude/skills/pinax/loop/loop.mjs review brief <kind> --story <story id>` writes the
    brief and names its model.
 4. **Reviewers**: start each with the Agent tool, in parallel, as `subagent_type: pinax-reader` (it reads and changes
    nothing), on the model its brief names, its description `review: <kind>`, its prompt only
    `Read <the brief's absolute path> and do what it says.`
 5. **Record**: as each ends,
-   `node .claude/skills/pinax/loop/loop.mjs review record <kind> <agent id> --epic <epic id>`: the findings, in the
+   `node .claude/skills/pinax/loop/loop.mjs review record <kind> <agent id> --story <story id>`: the findings, in the
    reviewer's own words, numbered R1, R2, …
 
 ## Report

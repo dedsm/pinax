@@ -3,7 +3,7 @@
 // one fails, what it found is named and nothing slower runs), the full check passes, each failed check named with what
 // it found, read from its own report, and what it spent recorded (its CPU seconds and wall time, with the machine's
 // load), each command of the done check exits 0 (the full check run once, and a test command whose every file the
-// check's own JUnit reports name counted from it, P35), the size is measured, the epic is marked done in its story, and every test path changed since the red commit is listed, fixtures and the harness named as such. A
+// check's own JUnit reports name counted from it, P35), the size is measured, the story is marked done in its epic, and every test path changed since the red commit is listed, fixtures and the harness named as such. A
 // record per commit, which `ready` reads with the review records: `push` sends only a HEAD whose ready record names
 // its gate record and a settled review, and `ci` watches what CI makes of it.
 import fs from 'node:fs'
@@ -13,7 +13,7 @@ import {
   base,
   commits,
   config,
-  currentEpic,
+  currentStory,
   dirty,
   fault,
   fetchBase,
@@ -31,6 +31,7 @@ import {
   now,
   patchOf,
   precheck,
+  readBrief,
   readJson,
   testsCommitOf,
   testsOnly,
@@ -43,21 +44,22 @@ import {
   top,
   writeJson,
 } from './lib.mjs'
+import { SPECS, storyIds } from './mapping.mjs'
 
 export const gate = async () => {
   const root = top()
   const cfg = config()
-  const epic = currentEpic(root, cfg, null)
-  const dir = recordsOf(root, cfg, epic)
-  // A change to the specs alone has no brief: no done check, no red, no epic to mark done.
-  const spec = isSpec(epic)
-  const said = spec ? { done_commands: [], epic: { size: null } } : readJson(path.join(dir, 'brief.json'))
-  if (!said) refuse(`no brief of ${epic}: run brief first`)
+  const story = currentStory(root, cfg, null)
+  const dir = recordsOf(root, cfg, story)
+  // A change to the specs alone has no brief: no done check, no red, no story to mark done.
+  const spec = isSpec(story)
+  const said = spec ? { done_commands: [], story: { size: null } } : readBrief(dir)
+  if (!said) refuse(`no brief of ${story}: run brief first`)
   const changed = dirty(root)
   if (changed.length) refuse(`the tree is not clean, so nothing is gated: commit or remove ${changed.join(', ')}`)
   const tip = head(root)
   const from = base(root, cfg)
-  const mine = commits(root, from).filter((c) => c.epic === epic)
+  const mine = commits(root, from).filter((c) => c.story === story)
   const why = []
 
   const fmt = launch(root, cfg, cfg.commands.fmt)
@@ -105,9 +107,9 @@ export const gate = async () => {
     if (ran.status !== 0) why.push(`the done check's \`${command}\` exited ${ran.status}`)
   }
 
-  // An epic that reshapes the tests alone has no red: the full suite passing here is its proof.
-  const only = !spec && testsOnly(cfg, mine, said.story_path)
-  const size = measure(root, cfg, from, said.epic.size, { testsOnly: only })
+  // A story that reshapes the tests alone has no red: the full suite passing here is its proof.
+  const only = !spec && testsOnly(cfg, mine, said.epic_path)
+  const size = measure(root, cfg, from, said.story.size, { testsOnly: only })
   const testsCommit = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
   const red = testsCommit && !only ? testsCommit.red : null
   if (!spec && !only && (!red || !red.ok)) why.push('the tests commit is not proven red')
@@ -133,13 +135,13 @@ export const gate = async () => {
   // The glossary gap on the diff (AGENTS.md rule 7, D-010): each changed file in a published part while the change
   // leaves the glossary unchanged, a fact the reviewer weighs, never a refusal.
   const glossary_gap = glossaryGap(declarationTable(), [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))])
-  const storyDone = spec ? null : storyStatus(root, cfg, said)
-  if (storyDone === false) why.push(`${epic} is not marked done in its story`)
+  const epicDone = spec ? null : epicStatus(root, cfg, said)
+  if (epicDone === false) why.push(`${story} is not marked done in its epic`)
 
   const ok = why.length === 0
   const record = {
     commit: tip,
-    epic,
+    story,
     ok,
     why,
     fmt: { exit: fmt.status, changed: touched },
@@ -159,14 +161,14 @@ export const gate = async () => {
   const text = [
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
     ...why.map((w) => `  - ${w}`),
-    ...(only ? ['  the epic changes the tests alone: no red, its test lines measured as its code'] : []),
+    ...(only ? ['  the story changes the tests alone: no red, its test lines measured as its code'] : []),
     `  size: ${size.lines} lines, code and tests together (${size.deleted} deleted)`,
     `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     ...(suite ? [`  the full check: ${suite.wall_seconds} s wall, ${suite.cpu_seconds} CPU s on ${suite.cpus} CPUs, load ${suite.load.start} at its start and ${suite.load.end} at its end`] : []),
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
-  return { status: ok ? 0 : 1, data: record, text, epic, fields: { commit: tip, ok, full_check: !skip, suite } }
+  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, ok, full_check: !skip, suite } }
 }
 
 // The test files a `scripts/dev test` command's paths hold, as scripts/dev reads them: a loop test file, every loop
@@ -204,23 +206,27 @@ const namedIn = (root, ran, file) => {
   return Boolean(pkg) && ran.suites.has(`${pkg}::${path.basename(file, '.rs')}`)
 }
 
-// Whether the story at HEAD marks the epic done: true, false, or null when the story cannot be read.
-const storyStatus = (root, cfg, said) => {
-  const folder = path.join(root, cfg.stories)
-  let names = []
-  try {
-    names = fs.readdirSync(folder).filter((n) => n.endsWith('.md'))
-  } catch {
-    return null
-  }
-  const id = said.epic.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  for (const n of names) {
-    const text = fs.readFileSync(path.join(folder, n), 'utf8')
-    const at = text.search(new RegExp(`^### ${id}:`, 'm'))
-    if (at < 0) continue
-    const section = text.slice(at).split(/\n### /)[0]
-    const m = section.match(/^- \*\*Status\*\*: (\w+)/m)
-    return m ? m[1] === 'done' : null
+// Whether the epic at HEAD marks the story done: true, false, or null when the epic cannot be read. The story is found
+// by its ST id in the epics folder, or by its E id in the stories folder of a tree still in the layout from before
+// D-012 (mapping.mjs).
+const epicStatus = (root, cfg, said) => {
+  for (const dir of [cfg.epics, SPECS.before]) {
+    let names = []
+    try {
+      names = fs.readdirSync(path.join(root, dir)).filter((n) => n.endsWith('.md'))
+    } catch {
+      continue
+    }
+    for (const n of names) {
+      const text = fs.readFileSync(path.join(root, dir, n), 'utf8')
+      for (const spelt of storyIds(said.story.id)) {
+        const at = text.search(new RegExp(`^### ${spelt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:`, 'm'))
+        if (at < 0) continue
+        const section = text.slice(at).split(/\n### /)[0]
+        const m = section.match(/^- \*\*Status\*\*: (\w+)/m)
+        return m ? m[1] === 'done' : null
+      }
+    }
   }
   return null
 }
@@ -230,15 +236,15 @@ const storyStatus = (root, cfg, said) => {
 export const ready = async () => {
   const root = top()
   const cfg = config()
-  const epic = currentEpic(root, cfg, null)
-  const dir = recordsOf(root, cfg, epic)
+  const story = currentStory(root, cfg, null)
+  const dir = recordsOf(root, cfg, story)
   const tip = head(root)
   const gated = readJson(path.join(dir, `gate-${tip}.json`))
   const why = []
   if (!gated) why.push(`no gate record for HEAD ${tip.slice(0, 12)}: run gate`)
   else if (!gated.ok) why.push(`the gate failed at HEAD: ${gated.why.join('; ')}`)
-  const s = state(root, cfg, epic)
-  const records = reviewRecords(root, cfg, epic).filter((r) => r.settled !== undefined)
+  const s = state(root, cfg, story)
+  const records = reviewRecords(root, cfg, story).filter((r) => r.settled !== undefined)
   const latest = records[records.length - 1]
   if (!['push', 'ci', 'report', 'done'].includes(s.step)) why.push(`not ready for review's sake: the next step is ${s.step}: ${s.why}`)
   if (!latest) why.push('no review record')
@@ -247,10 +253,10 @@ export const ready = async () => {
   const byBranch = [gated?.loop?.source, loopInfo().source].includes('branch')
   if (mainHasLoop && byBranch) why.push(`the branch's own loop ran this: ${cfg.base} has a loop, so run without PINAX_LOOP=branch`)
   for (const r of records.filter((x) => !x.settled)) why.push(`the review of ${r.head.slice(0, 12)} is not settled`)
-  if (why.length) return { status: 1, data: { epic, ready: false, why }, text: `not ready:\n${why.map((w) => `  - ${w}`).join('\n')}`, epic }
-  const record = { commit: tip, epic, gate: `gate-${tip}.json`, review: latest.file, at: now() }
+  if (why.length) return { status: 1, data: { story, ready: false, why }, text: `not ready:\n${why.map((w) => `  - ${w}`).join('\n')}`, story }
+  const record = { commit: tip, story, gate: `gate-${tip}.json`, review: latest.file, at: now() }
   writeJson(path.join(dir, `ready-${tip}.json`), record)
-  return { data: { ...record, ready: true }, text: `ready at ${tip.slice(0, 12)}: push it`, epic }
+  return { data: { ...record, ready: true }, text: `ready at ${tip.slice(0, 12)}: push it`, story }
 }
 
 // Pinax has no pull requests: a change reaches main by a push, and only a HEAD with its ready record goes, never forced
@@ -259,11 +265,11 @@ export const ready = async () => {
 export const push = async () => {
   const root = top()
   const cfg = config()
-  const epic = currentEpic(root, cfg, null)
-  const dir = recordsOf(root, cfg, epic)
+  const story = currentStory(root, cfg, null)
+  const dir = recordsOf(root, cfg, story)
   const tip = head(root)
   if (!readJson(path.join(dir, `ready-${tip}.json`))) {
-    return { status: 1, text: `not ready: no ready record for HEAD ${tip.slice(0, 12)}: run ready`, epic }
+    return { status: 1, text: `not ready: no ready record for HEAD ${tip.slice(0, 12)}: run ready`, story }
   }
   const changed = dirty(root)
   if (changed.length) refuse(`the tree is not clean, so nothing is pushed: ${changed.join(', ')}`)
@@ -277,42 +283,42 @@ export const push = async () => {
   })
   if (done.status === null) fault(`git push could not run: ${done.error || done.stderr}`)
   if (done.status !== 0) {
-    return { status: 1, text: `the push of ${tip.slice(0, 12)} to ${cfg.base} was refused:\n${done.stderr.trim()}`, epic }
+    return { status: 1, text: `the push of ${tip.slice(0, 12)} to ${cfg.base} was refused:\n${done.stderr.trim()}`, story }
   }
   // The remote-tracking branch follows the push, so the base is HEAD from here on.
   git(['fetch', '--quiet', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`], { cwd: root, allow: true })
   const record = { head: tip, base: from, remote, branch, at: now() }
   writeJson(path.join(dir, 'push.json'), record)
-  return { data: record, text: `pushed ${tip.slice(0, 12)} to ${cfg.base}`, epic, fields: { commit: tip } }
+  return { data: record, text: `pushed ${tip.slice(0, 12)} to ${cfg.base}`, story, fields: { commit: tip } }
 }
 
 // CI on the pushed HEAD, from GitHub's own records through gh: every run made for the commit, followed for the
-// config's ci.timeout seconds at most (240: no builder's wait outlives a 5-minute cache, S16's AC7), and passed only
+// config's ci.timeout seconds at most (240: no builder's wait outlives a 5-minute cache, EP16's AC7), and passed only
 // when each concluded success. A run still going then is reported as still running, and `next` names ci again. Each
 // run's jobs are read and shown, queued, running or done (P12); a job cancelled before any step ran had no runner
 // (GitHub's "not acquired by Runner": capacity, never the change), so its run is rerun once (`gh run rerun --failed`)
-// and the verdict stays open, never "CI failed". A red run stops the next epic until a commit of its own fixes it.
+// and the verdict stays open, never "CI failed". A red run stops the next story until a commit of its own fixes it.
 // The head followed is HEAD as `push` sent it, or the change's commit in the base once it landed, pushed by the loop
 // or by hand (lib.mjs landing).
 export const ci = async () => {
   const root = top()
   const cfg = config()
   if (!cfg.ci) refuse('the config names no CI')
-  const epic = currentEpic(root, cfg, null)
-  const dir = recordsOf(root, cfg, epic)
+  const story = currentStory(root, cfg, null)
+  const dir = recordsOf(root, cfg, story)
   const at = head(root)
   const pushed = readJson(path.join(dir, 'push.json'))
   const tip = (() => {
     if (pushed?.head === at) return at
     const from = base(root, cfg)
-    const here = isSpec(epic) ? specChange(root, cfg)?.id === epic : commits(root, from).some((c) => c.epic === epic)
+    const here = isSpec(story) ? specChange(root, cfg)?.id === story : commits(root, from).some((c) => c.story === story)
     // The change is still on the branch: in the base only if pushed by hand, as it is or as the same patches.
     if (here) {
       fetchBase(root, cfg)
       return landedAs(root, cfg, at)
     }
-    // None of it left since the base: the epic landed, its CI followed at the head that landed.
-    return landing(root, cfg, epic)?.head || null
+    // None of it left since the base: the story landed, its CI followed at the head that landed.
+    return landing(root, cfg, story)?.head || null
   })()
   if (!tip) refuse(`HEAD ${at.slice(0, 12)} is not pushed: run push`)
   const before = readJson(path.join(dir, 'ci.json'))
@@ -404,7 +410,7 @@ export const ci = async () => {
     `CI at ${tip.slice(0, 12)}: ${verdict}`,
     ...runs.flatMap((r) => [`  ${r.name}: ${r.conclusion || r.status} ${r.url}`, ...r.jobs.map((j) => `    ${j.name}: ${j.state}`)]),
   ].join('\n')
-  return { status: ok === false ? 1 : 0, data: record, text, epic, fields: { commit: tip, ok, running: record.running } }
+  return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
 }
 
 // A job's state as the ci step shows it: queued (waiting for a runner), running, done with its conclusion, or not run

@@ -1,10 +1,10 @@
 ---
-description: Tally every landed epic's run with a script, and have one agent propose what to change in the loop next
+description: Tally every landed story's run with a script, and have one agent propose what to change in the loop next
 argument-hint: ''
 ---
 
-Looks back over every landed epic's `/pinax:feat` report in every worktree of this clone (each epic's
-`tmp/loop/<epic>/report.json`; a stopped run and a change to the specs alone count not), and proposes the loop's
+Looks back over every landed story's `/pinax:feat` report in every worktree of this clone (each story's
+`tmp/loop/<story>/report.json`; a stopped run and a change to the specs alone count not), and proposes the loop's
 next move. The tally is a script's,
 `node .claude/skills/pinax/loop/loop.mjs tally`, the same every time: health by size against each size's baseline
 (provisional, from Proofhouse's builds, until each size has five Pinax runs) and the measures that crossed their
@@ -12,11 +12,11 @@ threshold; where each role's work went, ranked by dollars and split by kind of t
 input, output), with its turns, its tool calls and the share of them that read facts a script could give, the shell's
 reads included; the builder's shell commands by kind, with the tokens each output carries into later turns; each
 role's model and effort judged on the builds before and after the last change of either ("too early" until enough
-builds ran); each epic's size measured again with today's rule; the moves, each priced by the requests it would remove (their cache
+builds ran); each story's size measured again with today's rule; the moves, each priced by the requests it would remove (their cache
 reads and output, less the cache write of the facts added), with its arithmetic; each build's cache lifetime (the
 builder's longest wait between two requests, and its cache writes as billed against the 5-minute rate), summed over the
 last few builds; the misses, from each report's forecast, named once they repeat in two builds: a declared size or
-risk the general reviewer's re-rating from the code set lower or higher (D-007), and, in reports from before epics
+risk the general reviewer's re-rating from the code set lower or higher (D-007), and, in reports from before stories
 declared their calls, a risk trigger the brief predicted over or under its diff; each landed loop change judged once five builds of a size ran on it (below); and
 every past proposal with its state. It reads each run's own transcripts for what a report does not keep. No reader
 agents read the reports. Each build counts as it ran: one any of whose builder requests ran off the configured model
@@ -28,20 +28,20 @@ One agent judges what the tally cannot: it proposes what to change, each proposa
 it from the tally, its expectations and its advice, after a script has given it the loop's facts (which file enforces
 which guarantee). Its proposals, read from its own transcript, go into the project's list,
 `docs/design/proposals.json`, each with an id and the state open; the list is committed and pushed as a change to the
-specs alone, and David accepts each one, naming the epic that builds it, or drops it with his reason
+specs alone, and David accepts each one, naming the story that builds it, or drops it with his reason
 (`loop.mjs retro decide`). Every proposal waits for David, whatever its advice: nothing in the loop is built or lands
-without him. An accepted proposal is built through `/pinax:feat`, as any epic is.
+without him. An accepted proposal is built through `/pinax:feat`, as any story is.
 
-Each landed loop change (an epic whose commits change a file of the loop) is judged by the tally once five builds of a
+Each landed loop change (a story whose commits change a file of the loop) is judged by the tally once five builds of a
 size have run on the loop it brought, against that size's builds before it: dollars and minutes by their medians, a
 ratio past the health threshold a regression; and quality, each signal a mean per build (critical and high findings,
 all findings, CI runs red on the pushed head, and defects found later in its builds' landed code, which a fix names with
-its `Fixes-epic:` trailer), a rise past its own threshold a regression whatever cost and time did: a single critical
+its `Fixes-story:` trailer), a rise past its own threshold a regression whatever cost and time did: a single critical
 or high finding, red run or later defect in a window of builds is one, while findings rise past 1 a build. Each accepted
 proposal's expectations are set against what was measured, and changes that share a window of builds are named as a
 set. The tally reverts nothing: David decides any revert.
-`node .claude/skills/pinax/loop/loop.mjs health`, which runs after each landed epic, says when a retro is due: every
-few landed epics, or at once when a measure crosses its threshold.
+`node .claude/skills/pinax/loop/loop.mjs health`, which runs after each landed story, says when a retro is due: every
+few landed stories, or at once when a measure crosses its threshold.
 
 ## Current state
 
@@ -70,7 +70,7 @@ $ARGUMENTS
 5. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
    through the spec path `next` names: the gate, a spec reviewer, ready, push.
 6. **Decide**: when David decides on a proposal, record it with
-   `node .claude/skills/pinax/loop/loop.mjs retro decide <id> --accept <epic>` or `--drop "<his reason>"`, and send
+   `node .claude/skills/pinax/loop/loop.mjs retro decide <id> --accept <story>` or `--drop "<his reason>"`, and send
    the list out the same way.
 
 ## Report

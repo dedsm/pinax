@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { briefRecord, storyId, storyIds, storyIn } from './mapping.mjs'
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url))
 const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
@@ -59,7 +60,7 @@ export const blobAt = (root, rev, rel) => {
 
 export const top = (cwd = process.cwd()) => {
   const root = git(['rev-parse', '--show-toplevel'], { cwd, allow: true })
-  if (!root) refuse(`${cwd} is not in a git work tree: run the loop from the worktree that builds the epic`)
+  if (!root) refuse(`${cwd} is not in a git work tree: run the loop from the worktree that builds the story`)
   return root
 }
 
@@ -180,13 +181,13 @@ export const spentSince = (start) => {
 }
 
 // The branch against its base: the base's commit, where the branch left it, and each commit since, oldest first,
-// with its Epic: trailer, its tree and the paths it changed (D for a deletion). Once the change has landed and the
+// with its Story: trailer, its tree and the paths it changed (D for a deletion). Once the change has landed and the
 // base was fetched, HEAD is in the base: where the branch left it is then the base its push's record names,
 // so the change's commits, and its report, are the same after the landing as before it. Pinax has no pull requests:
-// the record is push.json, which `push` writes. A brief written since that record starts the next epic: the landed
-// change is history, and the base is where HEAD is. Given the epic asking, one with no brief of its own yet (its brief
-// being written) is the next epic already: another epic's push record is not its base.
-export const base = (root, cfg, epic = null) => {
+// the record is push.json, which `push` writes. A brief written since that record starts the next story: the landed
+// change is history, and the base is where HEAD is. Given the story asking, one with no brief of its own yet (its brief
+// being written) is the next story already: another story's push record is not its base.
+export const base = (root, cfg, story = null) => {
   const tip = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
   if (!tip) refuse(`no ${cfg.base} here: fetch it (git fetch origin) before the loop runs`)
   const from = git(['merge-base', 'HEAD', tip], { cwd: root })
@@ -195,9 +196,9 @@ export const base = (root, cfg, epic = null) => {
   const folders = listDirs(allRecords(root, cfg)).map((d) => path.join(allRecords(root, cfg), d))
   const mtime = (file) => (fs.existsSync(file) ? fs.statSync(file).mtimeMs : -Infinity)
   const lastBrief = Math.max(-Infinity, ...folders.map((d) => mtime(path.join(d, 'brief.json'))))
-  const fresh = epic && !fs.existsSync(path.join(recordsOf(root, cfg, epic), 'brief.json'))
+  const fresh = story && !fs.existsSync(path.join(recordsOf(root, cfg, story), 'brief.json'))
   for (const dir of folders) {
-    if (fresh && path.basename(dir) !== epic) continue
+    if (fresh && storyId(path.basename(dir)) !== storyId(story)) continue
     const file = path.join(dir, 'push.json')
     const pull = readJson(file)
     if (pull && pull.head === at && pull.base && lastBrief <= mtime(file)) return pull.base
@@ -275,12 +276,12 @@ export const landedAs = (root, cfg, sha) => {
   return null
 }
 
-// Where an epic's change landed, once it is in the base: its push record, when its head is there; else, pushed by
+// Where a story's change landed, once it is in the base: its push record, when its head is there; else, pushed by
 // hand (a git push of its own, or the same patches taken into the base another way), the base's commit that holds its
-// newest gated head (P11). Null while it is not pushed or not landed. A landed epic is history: `next` points at the
-// next ready epic, never at building it again.
-export const landing = (root, cfg, epic) => {
-  const dir = recordsOf(root, cfg, epic)
+// newest gated head (P11). Null while it is not pushed or not landed. A landed story is history: `next` points at the
+// next ready story, never at building it again.
+export const landing = (root, cfg, story) => {
+  const dir = recordsOf(root, cfg, story)
   const pushed = readJson(path.join(dir, 'push.json'))
   if (pushed?.head) return landed(root, cfg, pushed.head) ? pushed : null
   let names = []
@@ -304,7 +305,8 @@ export const commits = (root, from) => {
     .filter((s) => s.trim())
     .map((chunk) => {
       const [sha, tree, body, rest] = chunk.split('\x1f')
-      const trailer = body.match(/^Epic:\s*(\S+)\s*$/m)
+      // Its Story: trailer, or the one it carried before D-012, as its ST id (mapping.mjs).
+      const trailer = storyIn(body)
       const files = (rest || '')
         .split('\n')
         .map((l) => l.trim())
@@ -313,7 +315,7 @@ export const commits = (root, from) => {
           const [status, ...p] = l.split('\t')
           return { status: status[0], path: p.join('\t') }
         })
-      return { sha: sha.trim(), tree, subject: body.split('\n')[0], epic: trailer ? trailer[1] : null, files }
+      return { sha: sha.trim(), tree, subject: body.split('\n')[0], story: trailer, files }
     })
 }
 export const dirty = (root) =>
@@ -322,23 +324,29 @@ export const dirty = (root) =>
     .filter(Boolean)
     .map((l) => l.slice(3))
 
-// The records of an epic, in the worktree's records folder (git ignores it).
-export const recordsOf = (root, cfg, epic) => path.join(root, cfg.records, epic)
+// The records of a story, in the worktree's records folder (git ignores it).
+// A run begun before D-012 keeps its records under its old id (tmp/loop/E67/): they are found there, never moved.
+export const recordsOf = (root, cfg, story) => {
+  const all = storyIds(story).map((id) => path.join(root, cfg.records, id))
+  return all.find((dir) => fs.existsSync(dir)) || all[0]
+}
 export const allRecords = (root, cfg) => path.join(root, cfg.records)
+// A run's brief record, one written before D-012 read in the new words (mapping.mjs); `fallback` when it has none.
+export const readBrief = (dir, fallback = null) => briefRecord(readJson(path.join(dir, 'brief.json'), fallback))
 // The clone's shared git directory, where the loop keeps what every worktree shares and outlives any of them: when the
 // retro was last done, and a copy of every run's report (P10).
 export const sharedDir = (root) => path.join(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root }), 'pinax-loop')
 
-// A change to the specs alone: commits since the base, every path they change a story or a docs page (the config's
-// specPaths). It goes out with no epic, under records of its own named after its first commit's patch-id, so a rebase
+// A change to the specs alone: commits since the base, every path they change an epic or a docs page (the config's
+// specPaths). It goes out with no story, under records of its own named after its first commit's patch-id, so a rebase
 // that leaves it as it was keeps them (P11); `others` are the paths that keep a change off that path.
 export const SPEC = 'spec-'
-export const isSpec = (epic) => String(epic).startsWith(SPEC)
-// What a run is: a feat build of an epic, or a change to the specs alone (a retro's proposals, a story edit). A landed
-// epic is a feat run that landed: health, the tally's builds and the retro's rhythm count those alone, never a stopped
-// run or a specs-only one. A report from before the kind was written is known by its epic's name.
-export const runKind = (r) => r.kind || (isSpec(r.epic) ? 'specs' : 'feat')
-export const landedEpic = (r) => r.status === 'landed' && runKind(r) === 'feat'
+export const isSpec = (story) => String(story).startsWith(SPEC)
+// What a run is: a feat build of a story, or a change to the specs alone (a retro's proposals, an epic edit). A landed
+// story is a feat run that landed: health, the tally's builds and the retro's rhythm count those alone, never a stopped
+// run or a specs-only one. A report from before the kind was written is known by its story's name.
+export const runKind = (r) => r.kind || (isSpec(r.story) ? 'specs' : 'feat')
+export const landedStory = (r) => r.status === 'landed' && runKind(r) === 'feat'
 export const specChange = (root, cfg) => {
   const mine = commits(root, base(root, cfg))
   if (!mine.length) return null
@@ -349,16 +357,16 @@ export const specChange = (root, cfg) => {
   return { id: `${SPEC}${id.slice(0, 12)}`, commits: mine, paths, others }
 }
 
-// The epic the branch builds: a change to the specs alone, by its paths; else the Epic: trailer of its last commit
+// The story the branch builds: a change to the specs alone, by its paths; else the Story: trailer of its last commit
 // since the base that has one, else, before any commit, a change to the specs alone gated at HEAD since the latest
-// brief (pushed by hand, so no push record names its base), else the epic of the latest brief in the records. Commits
-// with no epic that touch more than the specs are refused, their paths named, whatever brief the records still hold.
-export const currentEpic = (root, cfg, given) => {
-  if (given) return given
+// brief (pushed by hand, so no push record names its base), else the story of the latest brief in the records. Commits
+// with no story that touch more than the specs are refused, their paths named, whatever brief the records still hold.
+export const currentStory = (root, cfg, given) => {
+  if (given) return storyId(given)
   const spec = specChange(root, cfg)
   if (spec && !spec.others.length) return spec.id
-  const trailed = (spec ? spec.commits : []).filter((c) => c.epic)
-  if (trailed.length) return trailed[trailed.length - 1].epic
+  const trailed = (spec ? spec.commits : []).filter((c) => c.story)
+  if (trailed.length) return trailed[trailed.length - 1].story
   const mtime = (f) => fs.statSync(f).mtimeMs
   const briefs = listDirs(allRecords(root, cfg))
     .map((d) => path.join(allRecords(root, cfg), d, 'brief.json'))
@@ -374,14 +382,14 @@ export const currentEpic = (root, cfg, given) => {
       .sort((a, b) => mtime(a) - mtime(b))
     if (gated.length) return path.basename(path.dirname(gated[gated.length - 1]))
   }
-  if (briefs.length && !spec) return path.basename(path.dirname(briefs[briefs.length - 1]))
+  if (briefs.length && !spec) return storyId(path.basename(path.dirname(briefs[briefs.length - 1])))
   if (spec) {
     refuse(
-      `no epic, and no change to the specs alone: ${spec.others.join(', ')} ${spec.others.length > 1 ? 'are' : 'is'} ` +
-        'beyond the stories and docs a change with no epic may touch: brief its epic, or send the specs on their own',
+      `no story, and no change to the specs alone: ${spec.others.join(', ')} ${spec.others.length > 1 ? 'are' : 'is'} ` +
+        'beyond the epics and docs a change with no story may touch: brief its story, or send the specs on their own',
     )
   }
-  refuse('no epic: run brief <story> <epic> first')
+  refuse('no story: run brief <epic> <story> first')
 }
 export const listDirs = (dir) => {
   try {
@@ -394,9 +402,9 @@ export const listDirs = (dir) => {
   }
 }
 
-// One line per run of a step in the epic's events, which the report reads: when it ran, how it ended, the session.
-export const event = (root, cfg, epic, step, fields) => {
-  const file = path.join(recordsOf(root, cfg, epic), 'events.jsonl')
+// One line per run of a step in the story's events, which the report reads: when it ran, how it ended, the session.
+export const event = (root, cfg, story, step, fields) => {
+  const file = path.join(recordsOf(root, cfg, story), 'events.jsonl')
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const entry = { step, ...fields, session: process.env.CLAUDE_CODE_SESSION_ID || null, loop: loopInfo() }
   fs.appendFileSync(file, `${JSON.stringify(entry)}\n`)
@@ -488,8 +496,8 @@ export const saidOf = (failures) =>
 
 // The size of base..HEAD (or ..`to`): hand-written lines of code and of tests, added and changed, and the lines
 // deleted, each path the config skips left out (the loop's own scripts and tests are measured). Its one number is
-// `lines`, code and tests together; no line count refuses or flags an epic, whose size is what it risks and holds
-// (S16's AC9). An epic that reshapes the tests alone has its test lines measured as its code.
+// `lines`, code and tests together; no line count refuses or flags a story, whose size is what it risks and holds
+// (EP16's AC9). A story that reshapes the tests alone has its test lines measured as its code.
 export const measure = (root, cfg, from, size, { testsOnly: only = false, to = 'HEAD' } = {}) => {
   const tests = new RegExp(cfg.measure.tests)
   const skip = new RegExp(cfg.measure.skip)
@@ -530,13 +538,13 @@ export const riskOf = (cfg, paths0, deleted0 = []) => {
   return { level: triggers.reduce((l, t) => higher(l, t.level), 'low'), triggers }
 }
 
-// The epic's tests commit: the last of the commits it opens with that hold test paths alone (a commit of tests that
+// The story's tests commit: the last of the commits it opens with that hold test paths alone (a commit of tests that
 // were not red is followed by another, and red proves that one), with every test path they hold; null before any.
-// Given the epic's records folder, it is instead the last of them red has a record of, found by its commit, by its
+// Given the story's records folder, it is instead the last of them red has a record of, found by its commit, by its
 // tree (a tests commit reworded holds the same tests), or, given `patch` (a commit's patch-id from the base), by its
 // patch-id (a rebase that leaves the tests as they were): a test fixed in a later tests commit leaves that proof
 // standing, and the gate lists the test among those changed since. `count` is always every leading tests commit;
-// `index` is where the tests commit is among the epic's commits.
+// `index` is where the tests commit is among the story's commits.
 export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
   if (!mine.length) return null
   const testPaths = new RegExp(cfg.testPaths)
@@ -583,28 +591,28 @@ export const redRecord = (dir, commit, patch = null) => {
   return (want && all.filter((r) => r.patch === want).sort(byTime).pop()) || null
 }
 
-// An epic that reshapes the tests alone: past the tests commits it opens with, every path its commits change is a test
-// or a fixture, its own story aside (where it is marked done, the brief's story_path). It has no red, since no test
-// should fail, and its test lines are measured as its code; a commit that changes any other path, another story's
+// A story that reshapes the tests alone: past the tests commits it opens with, every path its commits change is a test
+// or a fixture, its own epic aside (where it is marked done, the brief's epic_path). It has no red, since no test
+// should fail, and its test lines are measured as its code; a commit that changes any other path, another epic's
 // included, makes it a build again, which red proves.
-export const testsOnly = (cfg, mine, storyPath = null) => {
+export const testsOnly = (cfg, mine, epicPath = null) => {
   const leading = testsCommitOf(cfg, mine)
   if (!leading || mine.length <= leading.count) return false
   const testPaths = new RegExp(cfg.testPaths)
-  return mine.every((c) => c.files.every((f) => testPaths.test(f.path) || (storyPath && f.path === storyPath)))
+  return mine.every((c) => c.files.every((f) => testPaths.test(f.path) || (epicPath && f.path === epicPath)))
 }
 
-// The risk the epic's commits raise as git reports their diff, nothing predicted in it.
+// The risk the story's commits raise as git reports their diff, nothing predicted in it.
 export const diffRisk = (cfg, mine) => {
   const changed = mine.flatMap((c) => c.files)
   const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
   return riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
 }
 
-// The risk now (D-007): the one the epic declared, or, once the general reviewer has re-rated it from the code, the
+// The risk now (D-007): the one the story declared, or, once the general reviewer has re-rated it from the code, the
 // highest re-rating, lower as well as higher; never below its floors, which a script reads and no one's word moves:
 // what the branch's diff triggers as git reports it, and a spec's own `Risk:` sentence in its done check. A brief
-// written before epics declared their risk has its own level in the declared one's place.
+// written before stories declared their risk has its own level in the declared one's place.
 export const riskNow = (root, cfg, said, mine, rerating = null) => {
   const fromDiff = diffRisk(cfg, mine)
   const spec = said?.risk?.spec || null
@@ -613,7 +621,7 @@ export const riskNow = (root, cfg, said, mine, rerating = null) => {
   return { ...(said?.risk || {}), level: higher(judged, floor), diff: fromDiff.level, floor, rerated: rerating?.risk || null, triggers: fromDiff.triggers }
 }
 
-// The sizes an epic may have, smallest first, as the stories index gives them; past the largest it should have split.
+// The sizes a story may have, smallest first, as the epics index gives them; past the largest it should have split.
 export const SIZES = ['XS', 'S', 'M']
 
 // The project's files: git's list where git is there, else a walk of the tree (a check's copy) that leaves out what
@@ -669,7 +677,7 @@ export const domains = (cfg, list) => {
   for (const d of cfg.domains?.declared || []) out.push({ aliases: [], refs: [], ...d })
   return out
 }
-// The loop's own files, as globs: the paths of the domain the retro's config names (S16's AC20), so the loop is mapped
+// The loop's own files, as globs: the paths of the domain the retro's config names (EP16's AC20), so the loop is mapped
 // once, in the domain map, never in a list of its own.
 export const loopGlobs = (cfg) => (cfg.domains?.declared || []).find((d) => d.name === cfg.retro?.domain)?.paths || []
 export const inNoDomain = (map, list) => list.filter((f) => !map.some((d) => matches(d.paths, f)))
@@ -728,7 +736,7 @@ export const lineCount = (root, file) => {
   }
 }
 
-// Whether a run ran as configured, for the brief, the report and the tally (S16's AC32, AC33). A model the config
+// Whether a run ran as configured, for the brief, the report and the tally (EP16's AC32, AC33). A model the config
 // names by its family (opus) is any id of that family (claude-opus-5-5, dated or not); a full id is itself.
 export const sameModel = (configured, ran) => {
   const want = String(configured || '')
@@ -764,7 +772,7 @@ export const offText = (briefed, split) => {
   const off = offOf(split, briefed)
   return off.model || off.effort ? `the builder ran off its brief (${briefed.model} at ${briefed.effort}): ${splitText(split)}` : null
 }
-// The findings of an epic's review records by reviewer kind, each kind's count and severities, the kinds in order: what
+// The findings of a story's review records by reviewer kind, each kind's count and severities, the kinds in order: what
 // a report records, and what the tally reads from the records for a report written before it did (P33).
 export const findingsByKind = (records) => {
   const out = {}
@@ -871,7 +879,7 @@ export const projectDir = (root) => {
 }
 export const sessionId = (given) => {
   const id = given || process.env.CLAUDE_CODE_SESSION_ID
-  if (!id) refuse('no session: run it in the Claude Code session that built the epic, or give --session <id>')
+  if (!id) refuse('no session: run it in the Claude Code session that built the story, or give --session <id>')
   return id
 }
 

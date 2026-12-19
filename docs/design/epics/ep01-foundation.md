@@ -1,4 +1,4 @@
-# S1: The binary, the clock, enforced boundaries and the store files
+# EP1: The binary, the clock, enforced boundaries and the store files
 
 ## When it is done
 
@@ -6,17 +6,17 @@ The pinax binary runs with a controllable clock and picks its store; the archite
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E01, E38) `pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). FixedClock from PINAX_NOW (date-only = 12:00 local; an offset is converted to local time; `pinax: clock overridden` on stderr). Real-store guard (fixed clock + default store path → RealStoreGuard). Usage errors exit 2. `scripts/dev test|check`. Nix package and flake checks. The tests crate with a minimal support library.
-- **AC2** `test`: (E02) tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (a crate's Pinax deps are among its `reads`, and equal them once every declared crate exists: D-004), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test, unused-read-while-building (passes with a note), unused-read-at-parity (fails); and a passing tree.
-- **AC3** `test`: (E03) `pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping.
+- **AC1** `test`: (ST01, ST38) `pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). FixedClock from PINAX_NOW (date-only = 12:00 local; an offset is converted to local time; `pinax: clock overridden` on stderr). Real-store guard (fixed clock + default store path → RealStoreGuard). Usage errors exit 2. `scripts/dev test|check`. Nix package and flake checks. The tests crate with a minimal support library.
+- **AC2** `test`: (ST02) tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (a crate's Pinax deps are among its `reads`, and equal them once every declared crate exists: D-004), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test, unused-read-while-building (passes with a note), unused-read-at-parity (fails); and a passing tree.
+- **AC3** `test`: (ST03) `pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping.
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each epic names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Epics plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
-## Epics
+## Stories
 
-### E01: Dates and the clock
+### ST01: Dates and the clock
 
 The kernel's date types and its Clock port; the clock adapter crate with SystemClock (the local time zone) and FixedClock, parsed from a PINAX_NOW value: `YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]`, a date alone meaning 12:00 local, an offset or `Z` converted to local time, anything else refused with what was expected. Brain parses BRAIN_NOW with Python's `fromisoformat`, which accepts `Z`, so Pinax does too (the harness's DEFAULT_NOW ends in `Z`), and the glossary's grammar says so. Pick the date-time library here and prove TZ/TZDIR handling, a fixed time in a DST gap included (notes.md §1.3). The seam is the two crates' public API: no binary yet, so their tests live under each crate's `tests/`.
 
@@ -44,11 +44,11 @@ Brain tests to cover: test_fast_clock (the parsing and local-time cases).
     - `crates/pinax-clock/src/fixed.rs`
     - `crates/pinax-clock/tests/fixed.rs`
 
-### E38: today, --store, the real-store guard, and the flake's checks
+### ST38: today, --store, the real-store guard, and the flake's checks
 
-`pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). The composition root picks FixedClock when PINAX_NOW is set (E01's parser; `pinax: clock overridden` on stderr) and SystemClock otherwise. Real-store guard (fixed clock + default store path → RealStoreGuard, exit 1; the RefusalCode enum arrives in E03, so this epic's refusal is a local type the root maps). Usage errors exit 2. The tests crate's minimal support library: a way to run with PINAX_DIR unset (the default path and the guard), and the time zone each run sees.
+`pinax today`. Store selection --store > PINAX_DIR > ~/pinax (a warning when --store overrides PINAX_DIR). The composition root picks FixedClock when PINAX_NOW is set (ST01's parser; `pinax: clock overridden` on stderr) and SystemClock otherwise. Real-store guard (fixed clock + default store path → RealStoreGuard, exit 1; the RefusalCode enum arrives in ST03, so this story's refusal is a local type the root maps). Usage errors exit 2. The tests crate's minimal support library: a way to run with PINAX_DIR unset (the default path and the guard), and the time zone each run sees.
 
-The flake gains a check that runs the packaged binary (`pinax today` under PINAX_NOW, with --store pointing into the build directory) besides building it, and CI runs `nix flake check` (today it runs only `nix build`), so CI proves the package runs. Brain's "no sleeps in tests" rule is E02's: clippy's disallowed-methods, generated for every non-adapter crate (the tests crate included), bans `std::thread::sleep` with the real clock.
+The flake gains a check that runs the packaged binary (`pinax today` under PINAX_NOW, with --store pointing into the build directory) besides building it, and CI runs `nix flake check` (today it runs only `nix build`), so CI proves the package runs. Brain's "no sleeps in tests" rule is ST02's: clippy's disallowed-methods, generated for every non-adapter crate (the tests crate included), bans `std::thread::sleep` with the real clock.
 
 Ports (brain.py lines): 365–389, 9361–9366, 15094–15156, 15639–15656.
 
@@ -56,7 +56,7 @@ Brain tests to cover: test_fast_clock (the binary's cases), test_fast_store_flag
 
 - **Size**: M
 - **Status**: done
-- **Depends on**: E01
+- **Depends on**: ST01
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/clock.rs && scripts/dev test tests/tests/store_flag.rs && scripts/dev check`
 - **Files**:
@@ -78,7 +78,7 @@ Brain tests to cover: test_fast_clock (the binary's cases), test_fast_store_flag
     - `tests/tests/clock.rs`
     - `tests/tests/store_flag.rs`
 
-### E02: Architecture enforcement
+### ST02: Architecture enforcement
 
 tools/archcheck reads docs/design/architecture/architecture.toml and checks A1 (every path in exactly one context), A2 (a crate's Pinax deps are among its `reads`, and equal them once every declared crate exists: D-004), A3 (imports only through declared `surface` modules, using syn), A4 (no domain crate depends on an adapter). It generates every non-adapter crate's clippy.toml (disallowed-methods/types: std::fs, std::process, std::net, std::env, SystemTime::now, Instant::now, third-party now(), and std::thread::sleep in every one: brain's "no sleeps in tests" rule, the tests crate included), and `scripts/dev check` fails on drift (A5). Planted-crossing fixtures prove each rule: undeclared-read, past-the-public-surface, domain-depends-on-adapter, io-outside-an-adapter, code-outside-every-context, sleep-in-a-test, unused-read-while-building (passes with a note), unused-read-at-parity (fails); and a passing tree.
 
@@ -86,7 +86,7 @@ A2 (D-004): while a context that declares a `crate` has no crate directory yet, 
 
 clippy.toml is generated for each non-adapter context crate and for the tests crate; tooling crates (xtask, tools/*) get none. Bans follow `uses` and name specific paths (std::process::Command, never ExitCode). The tests crate keeps std::fs, std::process and std::env (the harness spawns processes and writes temp dirs) and is banned only std::thread::sleep and the real clock. cli keeps std::env.
 
-The cli's one file-system call moves behind the fs adapter, as the declaration has it (cli `uses` no file system): the real-store guard's symlink-resolving store comparison (`store_key`, brain.py:1134, today `std::fs::canonicalize` in crates/pinax-cli/src/root.rs) becomes `pinax_fs::store::store_key`, in a new pinax-fs crate holding only that; E03 adds the rest of pinax-fs. tests/tests/store_flag.rs keeps passing unchanged.
+The cli's one file-system call moves behind the fs adapter, as the declaration has it (cli `uses` no file system): the real-store guard's symlink-resolving store comparison (`store_key`, brain.py:1134, today `std::fs::canonicalize` in crates/pinax-cli/src/root.rs) becomes `pinax_fs::store::store_key`, in a new pinax-fs crate holding only that; ST03 adds the rest of pinax-fs. tests/tests/store_flag.rs keeps passing unchanged.
 
 scripts/dev builds archcheck with pinax-cli and exports PINAX_ARCHCHECK for tests/tests/archcheck.rs.
 
@@ -100,7 +100,7 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
 
 - **Size**: M
 - **Status**: done
-- **Depends on**: E38
+- **Depends on**: ST38
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/archcheck.rs && scripts/dev check`
 - **Files**:
@@ -130,9 +130,9 @@ Also: fixtures: tests/fixtures/archcheck/{passing,undeclared-read,past-the-publi
     - `tests/src/lib.rs`
     - `tests/tests/archcheck.rs`
 
-### E03: Store files, typed refusals, version
+### ST03: Store files, typed refusals, version
 
-`pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping. The in-memory store lives in store.rs behind `testing`. pinax-fs exists from E02 (holding `store_key`); E03 adds the disk StoreFiles to it.
+`pinax version` prints `cli v23, store vN`, `unstamped`, or `unknown (locked)`, and exits 0 only when equal. StoreFiles port with an in-memory store. Disk adapter with ciphertext detection (\0GITCRYPT\0 → Locked). RelPath. RefusalCode and its exit mapping. The in-memory store lives in store.rs behind `testing`. pinax-fs exists from ST02 (holding `store_key`); ST03 adds the disk StoreFiles to it.
 
 Ports (brain.py lines): 3345–3420 (worktree read), 3421–3436 (read path), 7433–7466.
 
@@ -140,7 +140,7 @@ Brain tests to cover: test_fast_encryption (locked-read cases), version cases of
 
 - **Size**: M
 - **Status**: done
-- **Depends on**: E02
+- **Depends on**: ST02
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/version.rs && scripts/dev check`
 - **Files**:

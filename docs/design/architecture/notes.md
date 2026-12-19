@@ -3,7 +3,7 @@
 ## 1. Hard parts (brain.py lines)
 
 ### 1.1 Frontmatter codec, byte parity (1436–1561)
-The quirks below are the format specification. Write them down as grammar tests in E41.
+The quirks below are the format specification. Write them down as grammar tests in ST41.
 - A page must start with `---\n`. The end is `find("\n---", 3)`, which also matches `\n----`.
 - Key regex `^([A-Za-z0-9_-]+):\s?(.*)$`. `#` comment lines are skipped. Rejected lines are recorded with line number +2.
 - Block lists use `^\s*-\s+` and split on the first `-`. Inline `[a, b]` splits on commas with no quote awareness. `_unquote` strips only matching outer quotes and does no escapes.
@@ -26,7 +26,7 @@ The quirks below are the format specification. Write them down as grammar tests 
 - `_fetched_at` is the FETCH_HEAD mtime in local time with an offset (8495).
 - dstask dates keep their own offset (`s[:10]`, 6650).
 - notify slots must hold across DST changes (9712–9959).
-- Tests run with TZ=Europe/Amsterdam and need TZDIR. In E01, pick the date-time library and prove TZ/TZDIR handling, including a fixed time that falls in a DST gap.
+- Tests run with TZ=Europe/Amsterdam and need TZDIR. In ST01, pick the date-time library and prove TZ/TZDIR handling, including a fixed time that falls in a DST gap.
 
 ### 1.4 Staged reads fail closed (1161–1357, 2163–2267)
 - Every staged text is read through textconv (git-crypt diff), so a missing filter must fail. StagedTreeError → the verdict fails.
@@ -74,7 +74,7 @@ The quirks below are the format specification. Write them down as grammar tests 
 - The warm runs detached.
 - Under git, the hooks run with GIT_EXEC_PATH set, and GIT_DIR/GIT_INDEX_FILE may leak into child processes. The git adapter clears inherited GIT_* variables for invocations aimed at the store.
 
-### 1.11 Adoption (E37)
+### 1.11 Adoption (ST37)
 These old forms must be read as well as the new ones:
 - GEN_BEGIN marker
 - mechanical subject and trailer

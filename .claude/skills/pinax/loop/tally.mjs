@@ -1,5 +1,5 @@
 // tally.mjs: the retro's tally, a script over every run's report in every worktree of the clone (AC16, AC25), the
-// health line that follows each landed epic with no agent, and when the retro is due (AC26): every few landed epics,
+// health line that follows each landed story with no agent, and when the retro is due (AC26): every few landed stories,
 // or on a threshold newly crossed. It reads each run's own transcripts too, found by the report's session under
 // Claude Code's projects folder, for what a report does not keep: every read a role made, the shell's included, and
 // each shell command's kind and the tokens its output carries into later turns (AC32, AC37). The retro's one proposing
@@ -12,7 +12,7 @@
 // five builds of a size ran on it, against that size's builds before it, on cost, time and quality (findings by
 // severity, CI runs red on the pushed head, defects found later in landed code), and its proposals' expectations; it
 // names the changes that share a window of builds as a set, and the risk triggers the briefs keep predicting over or
-// under their diffs. Nothing here reverts or changes anything: David decides (S16's AC20 to AC22, Proofhouse's M0.01u,
+// under their diffs. Nothing here reverts or changes anything: David decides (EP16's AC20 to AC22, Proofhouse's M0.01u,
 // M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,7 +28,7 @@ import {
   finalJson,
   findingsByKind,
   git,
-  landedEpic,
+  landedStory,
   loopGlobs,
   matches,
   measure,
@@ -49,6 +49,7 @@ import {
   top,
   writeJson,
 } from './lib.mjs'
+import { proposalRecord, reportRecord, storyId, storyIds, trailerGrep, trailerKeys } from './mapping.mjs'
 import { entriesOf, othersOf, spanOf, spanRecord, startOf, usageOf } from './span.mjs'
 
 const round = (n, places = 2) => Math.round(n * 10 ** places) / 10 ** places
@@ -77,8 +78,8 @@ const KINDS = ['input', 'output', 'cache_read', 'cache_write']
 // A tool's output in tokens, at about four characters a token: a transcript keeps the text, not its count.
 const CHARS_PER_TOKEN = 4
 
-// Every report in every worktree of the clone, oldest first: each epic's report.json, and the workflow loop's
-// result.json from before (feat-<epic>-<date>/), read for what both give; then each report kept in the shared git
+// Every report in every worktree of the clone, oldest first: each story's report.json, and the workflow loop's
+// result.json from before (feat-<story>-<date>/), read for what both give; then each report kept in the shared git
 // directory (P10), so a build whose worktree is gone is still tallied. A report found twice (a worktree's and its
 // copy) counts once, the worktree's.
 export const reports = (root, cfg) => {
@@ -106,14 +107,15 @@ export const reports = (root, cfg) => {
   } catch {
     copies = []
   }
-  found.push(...copies.map((n) => ({ tree: kept, name: n.replace(/(--.*)?\.json$/, ''), file: path.join(kept, n), copy: true })))
+  found.push(...copies.map((n) => ({ tree: kept, name: storyId(n.replace(/(--.*)?\.json$/, '')), file: path.join(kept, n), copy: true })))
   const runs = new Set()
   for (const { tree, name, file, copy } of found) {
     if (!file || seen.has(fs.realpathSync(file))) continue
     seen.add(fs.realpathSync(file))
-    const r = readJson(file)
+    // A report written before D-012 (its story an E id under `epic`), read in the new words (mapping.mjs).
+    const r = reportRecord(readJson(file))
     if (!r || typeof r !== 'object') continue
-    const key = `${typeof r.epic === 'object' && r.epic ? r.epic.id : r.epic || name}\0${r.session || ''}\0${r.at || ''}`
+    const key = `${r.story || storyId(name)}\0${r.session || ''}\0${r.at || ''}`
     if (copy && runs.has(key)) continue
     runs.add(key)
     const old = path.basename(file) === 'result.json'
@@ -121,8 +123,9 @@ export const reports = (root, cfg) => {
     out.push({
       ...r,
       // The records the run left in a worktree, while one still holds them: its events and its review records.
-      dir: [...new Set([root, ...trees])].map((t) => path.join(t, cfg.records, typeof r.epic === 'object' && r.epic ? r.epic.id : r.epic || name)).find((d) => fs.existsSync(d)) || null,
-      epic: typeof r.epic === 'object' && r.epic ? r.epic.id : r.epic || name,
+      // Under its ST id, or the E id a run begun before D-012 keeps.
+      dir: [...new Set([root, ...trees])].flatMap((t) => storyIds(r.story || name).map((id) => path.join(t, cfg.records, id))).find((d) => fs.existsSync(d)) || null,
+      story: r.story || storyId(name),
       at: r.at || (dated ? `${dated[1].slice(0, 4)}-${dated[1].slice(4, 6)}-${dated[1].slice(6)}T${dated[2].slice(0, 2)}:${dated[2].slice(2, 4)}:${dated[2].slice(4)}Z` : null),
       status: old && r.status === 'done' ? 'landed' : r.status,
       size: typeof r.size === 'object' && r.size ? r.size : { declared: r.size || null },
@@ -135,14 +138,14 @@ export const reports = (root, cfg) => {
 }
 
 // A report written before the span (span.mjs, P32) read again from its run's transcripts while they remain, by the same
-// span the report now computes, oldest first, so a run nested in a later one is counted before it (S16's AC50). Its
+// span the report now computes, oldest first, so a run nested in a later one is counted before it (EP16's AC50). Its
 // usage is replaced here, in what the tally counts, and never on disk: the report stays as it was written. One whose
 // session's transcript is gone is counted as written (`as_written`: its transcripts gone), and so is one whose start
 // nothing records (its brief's event and its transcript's brief both gone, or a change to the specs whose commits this
 // clone does not hold).
 const recount = (root, cfg, list) => {
   const spans = new Map()
-  const keyOf = (r) => `${r.epic}\0${r.session}`
+  const keyOf = (r) => `${r.story}\0${r.session}`
   for (const r of list) {
     if (r.span || r.old || !r.session) continue
     const file = sessionFile(r.session)
@@ -152,14 +155,14 @@ const recount = (root, cfg, list) => {
     }
     const others = othersOf(
       list.filter((x) => x.session === r.session && x !== r && byTime(x, r) < 0).map((x) => (spans.has(keyOf(x)) ? { ...x, span: spans.get(keyOf(x)) } : x)),
-      r.epic,
+      r.story,
       r.session,
     )
     const kind = runKind(r)
     const spec = kind === 'specs' ? specOf(root, cfg, r) : null
     const start = startOf({
       kind,
-      epic: r.epic,
+      story: r.story,
       session: r.session,
       events: r.dir ? readLines(path.join(r.dir, 'events.jsonl')) : [],
       transcript: file,
@@ -205,7 +208,7 @@ const recount = (root, cfg, list) => {
 // one whose patch-id names it (its id, lib.mjs specChange), the paths they change and its first commit's time; null when
 // this clone does not hold them.
 const specOf = (root, cfg, r) => {
-  const id = String(r.epic).replace(/^spec-/, '')
+  const id = String(r.story).replace(/^spec-/, '')
   const tip = r.head && git(['rev-parse', '--verify', '-q', `${r.head}^{commit}`], { cwd: root, allow: true })
   if (!tip || !id) return null
   const chain = (git(['rev-list', '--first-parent', '--max-count=50', tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
@@ -251,7 +254,7 @@ const ranOn = (dir, r) => {
 
 // A shell command's kind: its program, past any `cd …`, variables and wrappers, with its subcommand for git and the
 // launchers, and the script (and the loop's step) for node and python. rtk wraps a command, but `rtk read <file>` is
-// rtk's own file reader: its kind is `rtk read`, a read (S16's AC10), never the shell's `read`.
+// rtk's own file reader: its kind is `rtk read`, a read (EP16's AC10), never the shell's `read`.
 export const shellKind = (command) => {
   const segments = String(command || '')
     .replace(/\\\n/g, ' ')
@@ -340,7 +343,7 @@ const callsOf = (file, start, end) => {
   return { calls, requests }
 }
 
-// How a build's builder ran, request by request (S16's AC32): the split its report keeps; for a report written before
+// How a build's builder ran, request by request (EP16's AC32): the split its report keeps; for a report written before
 // reports kept it, the split its transcript shows while it remains; else the one model its report names, at an effort
 // not known. Set against the model the config sets the builder and the effort its brief set.
 export const ranOf = (cfg, r) => {
@@ -362,11 +365,11 @@ export const ranOf = (cfg, r) => {
   return r.ran_as
 }
 
-// The builds the numbers count: landed epics alone, never a stopped run or a change to the specs alone. A build any of
+// The builds the numbers count: landed stories alone, never a stopped run or a change to the specs alone. A build any of
 // whose builder requests ran off the configured model is kept apart: out of health, the size baselines, the effort
 // trial, the judge's verdicts on loop changes and the verdict on a role's model, and listed with its split (AC32).
 export const builds = (root, cfg, found = reports(root, cfg)) => {
-  const landed = found.filter(landedEpic)
+  const landed = found.filter(landedStory)
   const apart = landed.filter((r) => ranOf(cfg, r).off.model > 0)
   return { landed, all: landed.filter((r) => !apart.includes(r)), apart }
 }
@@ -445,7 +448,7 @@ const byKindOf = (cfg, role) => {
   return out
 }
 
-// An epic's size measured again with the config's rule today, from its branch as its report left it: from where the
+// A story's size measured again with the config's rule today, from its branch as its report left it: from where the
 // branch left the base (the merge that brought its head in, or its first commit's parent while it is not merged) to
 // its head. Null when its head is not in this clone.
 const remeasure = (root, cfg, r) => {
@@ -454,8 +457,7 @@ const remeasure = (root, cfg, r) => {
   const merges = (git(['rev-list', '--ancestry-path', '--first-parent', `${tip}..${cfg.base}`], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
   let from = merges.length ? git(['merge-base', tip, `${merges[merges.length - 1]}^1`], { cwd: root, allow: true }) : null
   if (!from) {
-    const id = String(r.epic).replace(/[.[\]()*+?^$\\|{}]/g, '\\$&')
-    const shas = (git(['log', '--format=%H', '-E', `--grep=^Epic:[[:space:]]*${id}[[:space:]]*$`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+    const shas = (git(['log', '--format=%H', '-E', `--grep=${trailerGrep(r.story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
     from = shas.length ? git(['rev-parse', '--verify', '-q', `${shas[shas.length - 1]}^`], { cwd: root, allow: true }) : null
   }
   if (!from || from === tip) return null
@@ -474,7 +476,7 @@ export const baselineOf = (cfg, size, all) => {
     dollars: round(median(first.map((r) => r.usage.dollars))),
     minutes: round(median(first.map((r) => r.usage.minutes)), 1),
     provisional: false,
-    from: `its first ${settle} runs: ${first.map((r) => r.epic).join(', ')}`,
+    from: `its first ${settle} runs: ${first.map((r) => r.story).join(', ')}`,
   }
 }
 
@@ -503,7 +505,7 @@ const trialOf = (cfg, all, landed) => {
     builds: inTrial.length,
     of: trial.builds,
     briefed: briefed.length,
-    off_effort: off.map((r) => ({ epic: r.epic, split: ranOf(cfg, r).split })),
+    off_effort: off.map((r) => ({ story: r.story, split: ranOf(cfg, r).split })),
     findings_per_build: actual === null ? null : round(actual),
     earlier: expected === null ? null : round(expected),
     by_size: bySize,
@@ -543,7 +545,7 @@ const mergedList = (root, cfg) => {
 }
 const maxId = (proposals) => Math.max(0, ...proposals.map((p) => Number(String(p.id).replace(/^P/, '')) || 0))
 const ABOUT =
-  "The retro's proposals, each with its id and its state: open, accepted (naming its epic) or dropped (with David's reason). " +
+  "The retro's proposals, each with its id and its state: open, accepted (naming its story) or dropped (with David's reason). " +
   '`loop.mjs retro record` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.'
 
 // The loop's files, and the guarantees each enforces: a path is in the loop when its domain's globs match it, and it
@@ -585,64 +587,66 @@ const QUALITY = {
   severe: { name: 'critical and high findings', of: (r) => (generalOf(r)?.severities ? (generalOf(r).severities.critical || 0) + (generalOf(r).severities.high || 0) : null) },
   findings: { name: 'findings', of: (r) => finite(generalOf(r)?.findings) },
   ci_red: { name: 'CI runs red on the pushed head', of: (r) => finite(r.ci?.red) },
-  defects: { name: 'defects found later', of: (r, defects) => defects.filter((d) => d.fixes === r.epic).length },
+  defects: { name: 'defects found later', of: (r, defects) => defects.filter((d) => d.fixes === r.story).length },
 }
 // Each other reviewer kind's findings a build, shown apart and never a regression: none for a build that knows no kinds.
 const otherKinds = (rs) => [...new Set(rs.flatMap((r) => Object.keys(kindsOf(r) || {})))].filter((k) => k !== 'general').sort()
 
-// Each defect a later epic or its review found in code that had already landed: a commit on the base carrying, beside
-// its own Epic:, the fix trailer naming the epic whose landed code it fixes. A fix's commits (its tests, then its code)
-// may each carry both trailers: an epic's fix of another counts once, at its first commit.
+// Each defect a later story or its review found in code that had already landed: a commit on the base carrying, beside
+// its own Story:, the fix trailer naming the story whose landed code it fixes. A fix's commits (its tests, then its code)
+// may each carry both trailers: a story's fix of another counts once, at its first commit.
 export const defectsOf = (root, cfg) => {
-  const key = cfg.retro.judge.fixes || 'Fixes-epic'
-  const log = git(['log', `--format=%H%x00%(trailers:key=Epic,valueonly,separator=%x2C)%x00%(trailers:key=${key},valueonly,separator=%x2C)%x01`, cfg.base], { cwd: root, allow: true })
+  // Each trailer by its name now or before D-012, each id read as its ST id (mapping.mjs).
+  const keys = (kind) => trailerKeys(kind).map((k) => `key=${k}`).join(',')
+  const log = git(['log', `--format=%H%x00%(trailers:${keys('story')},valueonly,separator=%x2C)%x00%(trailers:${keys('fixes')},valueonly,separator=%x2C)%x01`, cfg.base], { cwd: root, allow: true })
   const out = []
   for (const chunk of String(log || '').split('\x01')) {
-    const [sha, epic = '', fixes] = chunk.trim().split('\0')
+    const [sha, story = '', fixes] = chunk.trim().split('\0')
     if (!sha || !fixes) continue
-    const own = epic.split(',').map((e) => e.trim()).filter(Boolean)
-    for (const fixed of new Set(fixes.split(',').map((e) => e.trim()).filter(Boolean))) out.push({ commit: sha, epic: own[0] || null, fixes: fixed })
+    const own = story.split(',').map((e) => storyId(e.trim())).filter(Boolean)
+    for (const fixed of new Set(fixes.split(',').map((e) => storyId(e.trim())).filter(Boolean))) out.push({ commit: sha, story: own[0] || null, fixes: fixed })
   }
   const seen = new Set()
   return out.reverse().filter((d) => {
-    const k = `${d.epic}\0${d.fixes}`
+    const k = `${d.story}\0${d.fixes}`
     if (seen.has(k)) return false
     seen.add(k)
     return true
   })
 }
 
-// Each landed loop change on the base: an epic whose commits change a file of the loop (or a commit with no epic that
+// Each landed loop change on the base: a story whose commits change a file of the loop (or a commit with no story that
 // does), landed at its last commit on the base's first-parent chain. A build ran on it when the loop its brief ran has
 // that commit (by the chain), or, when its loop is not on the chain, when it ran after the change landed. Each window, a
 // size and a declared risk, with builds on it is judged once each side holds `least` of them (P33): the change, whole,
 // against the last `before` builds of the window that did not run on it, by the median of dollars and minutes (a ratio past the health threshold a regression) and the mean
 // of each quality signal (a rise past its own threshold a regression); and each accepted proposal naming one of its
-// epics has its expectations checked on the measure each names, those of one size and measure added. Changes whose
+// stories has its expectations checked on the measure each names, those of one size and measure added. Changes whose
 // windows of builds share one are a set. A file of the loop generated from elsewhere (the declaration's table, which
-// archcheck regenerates for a product epic that changes the declaration) makes no change of the loop. Nothing here
+// archcheck regenerates for a product story that changes the declaration) makes no change of the loop. Nothing here
 // reverts anything: David decides.
 const loopChanges = (root, cfg, all, proposals, defects) => {
   const globs = loopGlobs(cfg)
   const generated = cfg.retro.generated || []
   // Each commit's time, written as the reports write theirs (UTC, toISOString), so the two compare as text.
-  const log = git(['log', '--first-parent', '-m', '--name-only', '--format=%x00%H %ct %(trailers:key=Epic,valueonly,separator=%x2C)', cfg.base], { cwd: root, allow: true })
+  const keys = trailerKeys('story').map((k) => `key=${k}`).join(',')
+  const log = git(['log', '--first-parent', '-m', '--name-only', `--format=%x00%H %ct %(trailers:${keys},valueonly,separator=%x2C)`, cfg.base], { cwd: root, allow: true })
   if (!log) return []
   const chain = log
     .split('\0')
     .filter((chunk) => chunk.trim())
     .map((chunk) => {
       const [head, ...names] = chunk.split('\n').filter(Boolean)
-      const [sha, seconds, epics = ''] = head.split(' ')
-      return { sha, at: new Date(Number(seconds) * 1000).toISOString(), epic: epics.split(',')[0].trim() || null, files: names }
+      const [sha, seconds, stories = ''] = head.split(' ')
+      return { sha, at: new Date(Number(seconds) * 1000).toISOString(), story: storyId(stories.split(',')[0].trim()) || null, files: names }
     })
     .reverse()
   const index = new Map(chain.map((c, i) => [c.sha, i]))
-  // The changes: each epic's commits together, landed at its last; a commit with no epic, alone.
+  // The changes: each story's commits together, landed at its last; a commit with no story, alone.
   const byKey = new Map()
   chain.forEach((c, j) => {
-    const key = c.epic || c.sha
-    const x = byKey.get(key) || { epic: c.epic, files: new Set(), at: j }
+    const key = c.story || c.sha
+    const x = byKey.get(key) || { story: c.story, files: new Set(), at: j }
     for (const f of c.files) if (matches(globs, f) && !matches(generated, f)) x.files.add(f)
     x.at = j
     byKey.set(key, x)
@@ -663,8 +667,8 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
       const i = index.get(r.ran_on)
       return i !== undefined ? i >= j : Boolean(r.at && r.at >= c.at)
     }
-    const epics = x.epic ? [x.epic] : []
-    const theirs = proposals.filter((p) => p.state === 'accepted' && epics.includes(p.epic))
+    const stories = x.story ? [x.story] : []
+    const theirs = proposals.filter((p) => p.state === 'accepted' && stories.includes(p.story))
     const sizes = {}
     // A window per size and declared risk: like judged with like (P33), never a window that mixes risks.
     for (const key of [...new Set(builds.map(windowOf))].sort()) {
@@ -674,7 +678,7 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
       const before = builds.filter((r) => windowOf(r) === key && !on(r)).slice(-judge.before)
       const side = (rs) => ({
         builds: rs.length,
-        epics: rs.map((r) => r.epic),
+        stories: rs.map((r) => r.story),
         dollars: rs.length ? round(median(rs.map((r) => r.usage.dollars))) : null,
         minutes: rs.length ? round(median(rs.map((r) => r.usage.minutes)), 1) : null,
       })
@@ -719,16 +723,16 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
     out.push({
       commit: c.sha,
       at: c.at,
-      epics,
+      stories,
       files: [...x.files].sort(),
       proposals: theirs.map((p) => p.id),
       sizes,
-      recent: Object.keys(sizes).length > 0 && Object.values(sizes).some((y) => y.verdict === 'too early' || !recentFrom || y.after.epics.some((e) => (builds.find((r) => r.epic === e)?.at || '') >= recentFrom)),
+      recent: Object.keys(sizes).length > 0 && Object.values(sizes).some((y) => y.verdict === 'too early' || !recentFrom || y.after.stories.some((e) => (builds.find((r) => r.story === e)?.at || '') >= recentFrom)),
     })
   }
   // Changes that landed close together share builds: each names the others whose window (the builds of a size judged on
   // it) holds a build of its own, so its verdict is read as shared by that set.
-  const windows = out.map((c) => new Set(Object.values(c.sizes).flatMap((y) => y.after.epics)))
+  const windows = out.map((c) => new Set(Object.values(c.sizes).flatMap((y) => y.after.stories)))
   out.forEach((c, i) => {
     c.shared = out.filter((d, k) => k !== i && [...windows[k]].some((e) => windows[i].has(e))).map((d) => d.commit)
   })
@@ -743,7 +747,7 @@ const othersText = (x) => {
 }
 const changesText = (changes, shown, least) => {
   const lines = []
-  const nameOf = (c) => `loop change ${c.commit.slice(0, 12)} (${c.epics.join(', ') || 'no epic'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
+  const nameOf = (c) => `loop change ${c.commit.slice(0, 12)} (${c.stories.join(', ') || 'no story'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
   for (const c of changes.filter((x) => shown.includes(x.commit))) {
     const name = nameOf(c)
     const set = changes.filter((d) => d.commit === c.commit || c.shared.includes(d.commit))
@@ -751,14 +755,14 @@ const changesText = (changes, shown, least) => {
     for (const [size, x] of Object.entries(c.sizes)) {
       const head = `${name}: ${size} ${x.after.builds} build${x.after.builds === 1 ? '' : 's'} on it, ${x.before.builds} before`
       if (x.verdict === 'too early') {
-        lines.push(`${head}: too early, each side needs ${least} (on it: ${x.after.epics.join(', ')}; before: ${x.before.epics.join(', ') || 'none'})`)
+        lines.push(`${head}: too early, each side needs ${least} (on it: ${x.after.stories.join(', ')}; before: ${x.before.stories.join(', ') || 'none'})`)
         continue
       }
       const both = (m) =>
         Object.hasOwn(QUALITY, m)
           ? `${QUALITY[m].name} ${x.quality[m].before ?? 'unknown'} a build before, ${x.quality[m].after ?? 'unknown'} after`
           : `${m} ${m === 'dollars' ? money(x.before[m]) : `${x.before[m]} min`} before, ${m === 'dollars' ? money(x.after[m]) : `${x.after[m]} min`} after`
-      const at = c.shared.length ? `: it points at the set ${set.flatMap((d) => d.epics).join(', ')}` : ''
+      const at = c.shared.length ? `: it points at the set ${set.flatMap((d) => d.stories).join(', ')}` : ''
       lines.push(
         x.regressions.length
           ? `${head}: regression in ${x.regressions.map(both).join('; ')}${at}; David decides any revert, the loop reverts nothing`
@@ -771,7 +775,7 @@ const changesText = (changes, shown, least) => {
 }
 
 // The misses that repeat, from each report's forecast, named once one repeats in the config's number of builds. The
-// risk triggers the briefs predicted, in the reports that predicted some (those from before epics declared their
+// risk triggers the briefs predicted, in the reports that predicted some (those from before stories declared their
 // calls; none since D-010): a trigger a brief predicted that its diff did not raise (over), or one its diff raised
 // unpredicted (under). And since they declare them (D-007),
 // each declared risk and size the general reviewer's re-rating from the code set lower (over) or higher (under).
@@ -779,36 +783,36 @@ const changesText = (changes, shown, least) => {
 const missesOf = (cfg, builds) => {
   const repeat = cfg.retro.misses?.repeat || 2
   const risk = new Map()
-  const note = (name, way, epic) => {
+  const note = (name, way, story) => {
     const m = risk.get(name) || { name, over: [], under: [] }
-    m[way].push(epic)
+    m[way].push(story)
     risk.set(name, m)
   }
   const declared = new Map()
-  const moved = (call, value, way, epic) => {
+  const moved = (call, value, way, story) => {
     const key = `${call}\0${value}`
     const m = declared.get(key) || { call, declared: value, over: [], under: [] }
-    m[way].push(epic)
+    m[way].push(story)
     declared.set(key, m)
   }
   const rank = (size) => (SIZES.includes(size) ? SIZES.indexOf(size) : SIZES.length)
   for (const r of builds) {
     const s = r.forecast?.size
     if (s?.declared && s.rerated?.size && s.rerated.size !== s.declared) {
-      moved('size', s.declared, rank(s.declared) > rank(s.rerated.size) ? 'over' : 'under', r.epic)
+      moved('size', s.declared, rank(s.declared) > rank(s.rerated.size) ? 'over' : 'under', r.story)
     }
     const f = r.forecast?.risk
     // A declared call names no trigger: it is set against its re-rating, never read as triggers.
     if (f?.predicted && 'declared' in f.predicted) {
       const by = f.predicted.declared && f.rerated?.level ? LEVELS.indexOf(f.predicted.declared) - LEVELS.indexOf(f.rerated.level) : 0
-      if (by) moved('risk', f.predicted.declared, by > 0 ? 'over' : 'under', r.epic)
+      if (by) moved('risk', f.predicted.declared, by > 0 ? 'over' : 'under', r.story)
       continue
     }
     if (!f?.predicted || !f?.actual || !Array.isArray(f.predicted.triggers)) continue
     const predicted = new Set((f.predicted.triggers || []).map((t) => t.trigger))
     const actual = new Set((f.actual.triggers || []).map((t) => t.trigger))
-    for (const t of predicted) if (!actual.has(t)) note(t, 'over', r.epic)
-    for (const t of actual) if (!predicted.has(t)) note(t, 'under', r.epic)
+    for (const t of predicted) if (!actual.has(t)) note(t, 'over', r.story)
+    for (const t of actual) if (!predicted.has(t)) note(t, 'under', r.story)
   }
   const repeats = (m) => m.over.length >= repeat || m.under.length >= repeat
   return { repeat, risk: [...risk.values()].filter(repeats), declared: [...declared.values()].filter(repeats) }
@@ -831,7 +835,7 @@ const missesText = (m) => {
 }
 
 export const tallyOf = (root, cfg) => {
-  // The builds: landed epics alone, never a stopped run or a change to the specs alone; health, the baselines, the
+  // The builds: landed stories alone, never a stopped run or a change to the specs alone; health, the baselines, the
   // trial, the judge and the models' verdict count those that ran on the configured model (all, last), and where the
   // work went counts every landed build (lastLanded).
   const { landed: every, all, apart } = builds(root, cfg)
@@ -887,7 +891,7 @@ export const tallyOf = (root, cfg) => {
   for (const r of lastLanded) {
     const seen = transcriptsOf(r)
     const lifetime = cacheOf(cfg, r, seen.builder)
-    if (lifetime) cache.push({ epic: r.epic, ...lifetime, over: lifetime.longest_wait_seconds > cfg.cache.wait })
+    if (lifetime) cache.push({ story: r.story, ...lifetime, over: lifetime.longest_wait_seconds > cfg.cache.wait })
     for (const [role, v] of Object.entries(r.usage?.roles || {})) {
       const x = roles.get(role) || {
         role,
@@ -1029,17 +1033,17 @@ export const tallyOf = (root, cfg) => {
     })
   }
 
-  // Each epic's spec weight: its done check's length, its tests against its code, its estimate against what it
+  // Each story's spec weight: its done check's length, its tests against its code, its estimate against what it
   // measures with today's rule (the report's stored number when its commits are not in this clone).
   const specs = lastLanded
     .filter((r) => !r.old)
     .map((r) => {
       const today = remeasure(root, cfg, r)
       const measured = today ? { code: today.code, tests: today.tests } : r.size?.code !== undefined ? { code: r.size.code, tests: r.size.tests } : null
-      // An epic that reshapes the tests alone has its test lines measured as its code: it has no ratio, not one of 0.
+      // A story that reshapes the tests alone has its test lines measured as its code: it has no ratio, not one of 0.
       const reshaped = Boolean(today ? today.tests_only : r.size?.tests_only)
       return {
-        epic: r.epic,
+        story: r.story,
         done_check_chars: r.spec?.done_check_chars ?? null,
         tests_per_code: measured?.code && !reshaped ? round(measured.tests / measured.code, 3) : null,
         estimate: r.spec?.estimate_lines || null,
@@ -1053,12 +1057,13 @@ export const tallyOf = (root, cfg) => {
   // Every proposal with its state, so the next retro never proposes again what David dropped or took.
   const list = listOf(root, cfg).proposals
   const defects = defectsOf(root, cfg)
-  const changes = loopChanges(root, cfg, all, list, defects)
+  // A proposal accepted before D-012 named its story by its E id (mapping.mjs); the list itself stays as written.
+  const changes = loopChanges(root, cfg, all, list.map(proposalRecord), defects)
   const misses = missesOf(cfg, every)
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
-  // When the retro is due: every few landed epics since the last retro, or a threshold newly crossed.
+  // When the retro is due: every few landed stories since the last retro, or a threshold newly crossed.
   const retros = readLines(path.join(sharedDir(root), 'retros.jsonl'))
   const lastRetro = retros[retros.length - 1] || { landed: 0, crossed: [] }
   const landed = every.length
@@ -1080,9 +1085,9 @@ export const tallyOf = (root, cfg) => {
     crossed,
     line,
     baselines,
-    as_written: asWritten.filter((r) => r.as_written === 'its transcripts gone').map((r) => r.epic),
-    start_not_found: asWritten.filter((r) => r.as_written === 'its start not found').map((r) => r.epic),
-    apart: apart.map((r) => ({ epic: r.epic, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from })),
+    as_written: asWritten.filter((r) => r.as_written === 'its transcripts gone').map((r) => r.story),
+    start_not_found: asWritten.filter((r) => r.as_written === 'its start not found').map((r) => r.story),
+    apart: apart.map((r) => ({ story: r.story, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from })),
     roles: ranked,
     shell: shellKinds,
     moves,
@@ -1122,7 +1127,7 @@ export const tally = async () => {
     ...missesText(t.misses),
     ...t.moves.map((m) => `move: ${m.what}: ${m.arithmetic}`),
     ...changesText(t.changes, t.shown, config().retro.judge.least),
-    ...(t.defects.length ? [`defects found in landed code: ${t.defects.slice(-10).map((d) => `${d.fixes} (fixed by ${d.commit.slice(0, 12)}${d.epic ? ` in ${d.epic}` : ''})`).join(', ')}`] : []),
+    ...(t.defects.length ? [`defects found in landed code: ${t.defects.slice(-10).map((d) => `${d.fixes} (fixed by ${d.commit.slice(0, 12)}${d.story ? ` in ${d.story}` : ''})`).join(', ')}`] : []),
     t.cache.last
       ? `cache lifetime over the last ${t.cache.last} build${t.cache.last === 1 ? '' : 's'}: ${t.cache.over} waited over ${t.cache.wait} s (longest ${t.cache.longest} s); builder cache writes ${money(t.cache.dollars)}, ${money(t.cache.at_5m)} at the 5-minute rate`
       : 'cache lifetime: no build measured yet',
@@ -1134,9 +1139,9 @@ export const tally = async () => {
 
 // The builds kept apart, each with its split, and the trial's briefed builds that ran off its effort.
 const apartText = (apart, cfg) =>
-  `kept apart, off the builder's configured model (${cfg.models.builder.model}): ${apart.map((a) => `${a.epic} (${splitText(a.split)})`).join('; ')}`
+  `kept apart, off the builder's configured model (${cfg.models.builder.model}): ${apart.map((a) => `${a.story} (${splitText(a.split)})`).join('; ')}`
 const offEffortText = (trial) =>
-  `effort trial: ${trial.off_effort.length} of ${trial.briefed} builds briefed into it ran off its effort${trial.off_effort.length ? ` (${trial.off_effort.map((x) => `${x.epic}: ${splitText(x.split)}`).join('; ')})` : ''}`
+  `effort trial: ${trial.off_effort.length} of ${trial.briefed} builds briefed into it ran off its effort${trial.off_effort.length ? ` (${trial.off_effort.map((x) => `${x.story}: ${splitText(x.split)}`).join('; ')})` : ''}`
 
 // The builds counted as their reports were written, named (AC50).
 const asWrittenText = (t) => [
@@ -1190,9 +1195,9 @@ const proposerBrief = (root, cfg) => {
     '',
     `You propose the build loop's next changes for David. Read the tally, \`${tallyFile}\`, the rules, \`${path.join(root, 'AGENTS.md')}\`, and the loop's README, \`${path.join(root, '.claude/skills/pinax/README.md')}\`.`,
     "The tally's `proposals` hold every past proposal with its state: never propose again one David dropped (its `reason` says why) or one he accepted.",
-    "Its `changes` judge each landed loop change against the builds before it, its quality (findings by severity, CI runs red on the pushed head, defects found later) beside its cost and time, and its proposals' expectations; a change that shares its window of builds with others is judged as that set. Its `misses` name the declared sizes and risks the general reviewers keep re-rating lower or higher from the code, and, in builds from before epics declared them, the risk triggers the briefs kept predicting over or under their diffs. Weigh them before you expect anything again.",
+    "Its `changes` judge each landed loop change against the builds before it, its quality (findings by severity, CI runs red on the pushed head, defects found later) beside its cost and time, and its proposals' expectations; a change that shares its window of builds with others is judged as that set. Its `misses` name the declared sizes and risks the general reviewers keep re-rating lower or higher from the code, and, in builds from before stories declared them, the risk triggers the briefs kept predicting over or under their diffs. Weigh them before you expect anything again.",
     "A proposal that adds or splits agents prices the cache writes and re-reads it causes, from each role's dollars by kind of token.",
-    'Propose at most five changes to the loop (a script that gives a role the facts it reads, a model, an effort, a story rule, a check), each with the arithmetic from the tally that justifies it.',
+    'Propose at most five changes to the loop (a script that gives a role the facts it reads, a model, an effort, an epic rule, a check), each with the arithmetic from the tally that justifies it.',
     '',
     '## The guarantees, and the files that enforce them',
     '',
@@ -1269,18 +1274,19 @@ const record = (root, cfg, rest) => {
 const decide = (root, cfg, rest) => {
   const [id, ...more] = rest
   const { opts } = options(more)
-  const usage = 'usage: retro decide <id> --accept <epic> | --drop <reason>'
+  const usage = 'usage: retro decide <id> --accept <story> | --drop <reason>'
   if (!id || Boolean(opts.accept) === Boolean(opts.drop)) refuse(usage)
   const list = mergedList(root, cfg)
   const p = list.proposals.find((x) => x.id === id)
   if (!p) refuse(`no proposal ${id} in ${cfg.proposals}`)
+  delete p.story
   delete p.epic
   delete p.reason
-  if (opts.accept) Object.assign(p, { state: 'accepted', epic: opts.accept })
+  if (opts.accept) Object.assign(p, { state: 'accepted', story: storyId(opts.accept) })
   else Object.assign(p, { state: 'dropped', reason: opts.drop })
   p.decided = now()
   writeJson(proposalsFile(root, cfg), list)
-  return { data: p, text: `${id} ${p.state}${p.epic ? `, into ${p.epic}` : `: ${p.reason}`}: commit ${cfg.proposals} and send it through the spec path` }
+  return { data: p, text: `${id} ${p.state}${p.story ? `, into ${p.story}` : `: ${p.reason}`}: commit ${cfg.proposals} and send it through the spec path` }
 }
 
 export const retro = async (args) => {
@@ -1295,5 +1301,5 @@ export const retro = async (args) => {
   }
   if (sub === 'record') return record(root, cfg, rest)
   if (sub === 'decide') return decide(root, cfg, rest)
-  return refuse('usage: retro brief | retro facts <path>... | retro record <agent id> [--session <id>] | retro decide <id> --accept <epic> | --drop <reason>')
+  return refuse('usage: retro brief | retro facts <path>... | retro record <agent id> [--session <id>] | retro decide <id> --accept <story> | --drop <reason>')
 }

@@ -5,15 +5,15 @@ skills `/pinax:<name>`. No marketplace and no install step.
 
 | Skill           | Runs            | What it does                                                                                        |
 | --------------- | --------------- | --------------------------------------------------------------------------------------------------- |
-| `/pinax:feat`   | `loop/loop.mjs` | builds a story's next ready epic in one session: brief, tests, red, code, gate, review, push, CI, report |
-| `/pinax:review` | `loop/loop.mjs` | reviews an epic's change with fresh read-only reviewers the script briefs, and records their findings |
+| `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, tests, red, code, gate, review, push, CI, report |
+| `/pinax:review` | `loop/loop.mjs` | reviews a story's change with fresh read-only reviewers the script briefs, and records their findings |
 | `/pinax:retro`  | `loop/loop.mjs` | tallies every run's report with a script; one agent proposes the loop's next move, with its arithmetic |
 
 ## The shape
 
 One Claude Code session, in the checkout, is both the builder and the driver: it writes the tests and the code, runs
 every command itself, and fixes its own review findings while it still has the context. Order is held by scripts, not
-by the session's good behaviour: each step reads git and the records of the steps before it (`tmp/loop/<epic>/`),
+by the session's good behaviour: each step reads git and the records of the steps before it (`tmp/loop/<story>/`),
 refuses out of turn, and writes its own record. Judgment stays with models; every fact a script can give is given by
 one. Reviewers are fresh read-only agents (`.claude/agents/pinax-reader.md`), each told only to read the brief the
 script wrote, and a script reads their findings from their own transcripts.
@@ -23,7 +23,7 @@ brief → tests commit → red → code commit → gate → review → fixes (�
 ```
 
 `node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
-change to the stories and docs alone takes a shorter path: the gate and one spec reviewer (and the architecture
+change to the epics and docs alone takes a shorter path: the gate and one spec reviewer (and the architecture
 reviewer when it touches the declaration), with no red.
 
 Records survive a rebase that leaves the change as it was: a red proof and a review are found by their commit, and
@@ -37,8 +37,8 @@ The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured
 `docs/platform/development/index.md`), taken whole and adapted: Pinax has no pull requests, so `push` sends a HEAD with
 its ready record to `origin/main` and `ci` follows GitHub's runs for it, returning within its bound with a run still
 going reported as still running; red reads nextest's JUnit report
-(`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; an epic declares the contexts it works in (`story.contexts`, D-010) where Proofhouse's names its Touches; the criteria naming an epic are those whose text
-opens with its id. It replaced a Workflow-tool loop of 13 to 41 agents an epic (relays, a triage, a test author, an
+(`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; a story declares the contexts it works in (`epic.contexts`, D-010) where Proofhouse's names its Touches; the criteria naming a story are those whose text
+opens with its id. It replaced a Workflow-tool loop of 13 to 41 agents a story (relays, a triage, a test author, an
 implementer, review lenses and an arbiter), whose harness and relays cost more than the builds.
 
 ## The steps run as origin/main has them
@@ -52,7 +52,7 @@ refuses that once `main` has a loop.
 
 Everything that is Pinax's own is in `loop/config.json`:
 
-- `base`, `launcher`, `records`, `stories`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
+- `base`, `launcher`, `records`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check and test argument lists; `precheck`: fast checks before red and the gate (none: `scripts/dev check` stops at
   its first failure itself).
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
@@ -71,23 +71,23 @@ Everything that is Pinax's own is in `loop/config.json`:
   what counts as a failure on an assertion (`assertion`), and what a failure raised while a test was being set up
   looks like (`setup`: what was being set up, its sandbox, git identity, GnuPG home or the binary, and the harness's
   panic text; such a failure is named, and the run is not red).
-- `story`: how Pinax's story reader maps onto the loop (`contexts`: the epic's field that names the contexts it
+- `epic`: how Pinax's epic reader maps onto the loop (`contexts`: the story's field that names the contexts it
   declares, D-010;
-  `criteria`: the pattern of the epic ids a criterion opens with; `done`: the reason the reader gives for a done epic;
-  `estimates`: false, the stories state none).
-- `measure`: what the size counts: the lines of code and of tests an epic adds, the loop's own scripts and tests
-  among them, which the gate and the review brief report as one number. No line count refuses or flags an epic: its
-  size is what it risks and holds (S16's AC9). `specs`: the done check's word cap.
-- `facts`: the builder's facts file the brief writes beside its record (`file`, `tmp/loop/<epic>/facts.md`): the epic's
-  own section of its story, then the Read list the brief computes at `origin/main` (D-010), the same for the same epic
+  `criteria`: the pattern of the story ids a criterion opens with; `done`: the reason the reader gives for a done story;
+  `estimates`: false, the epics state none).
+- `measure`: what the size counts: the lines of code and of tests a story adds, the loop's own scripts and tests
+  among them, which the gate and the review brief report as one number. No line count refuses or flags a story: its
+  size is what it risks and holds (EP16's AC9). `specs`: the done check's word cap.
+- `facts`: the builder's facts file the brief writes beside its record (`file`, `tmp/loop/<story>/facts.md`): the story's
+  own section of its epic, then the Read list the brief computes at `origin/main` (D-010), the same for the same story
   on the same base, each entry with why and each file once, only one the base holds: for each command its Commands
   line names, its module (`commands`, the forms of a verb's module path: `{verb}` as written, `{module}` with its
   hyphens as underscores; a file in such a place a published part holds is given only as the module of a command the
-  epic names) and the glossary's text of it (the verb's
+  story names) and the glossary's text of it (the verb's
   entry in the Command-line surface and the paragraphs naming it as `pinax <verb>`); the lines of the reference its
   `Ports (brain.py lines):` cite (`ports`, the pattern of that line; `reference`, where brain.py is, `~/` under the
   home: a brain.py not there is named and the brief goes on); the files its Read line names (a directory and a binary
-  file named, never printed; a path the base does not hold makes the epic not ready); then, for each context it
+  file named, never printed; a path the base does not hold makes the story not ready); then, for each context it
   declares, in the declaration's order, its crate root, the file declaring each of its ports in the crate of the
   context that defines it, and the files of its published parts. Each is given as the base has it, numbered as the
   Read tool numbers lines. `bounds`: what it and each reviewer's brief print, in
@@ -98,13 +98,13 @@ Everything that is Pinax's own is in `loop/config.json`:
   change, the tests commit, the fixes from where they begin or since the last review of their own kind, or, for a
   reviewer the paths call again, the fixes since its last review; a change to the specs' alike), the code and the tests
   before the paths `measure` skips, each file cut or left out named with the `git diff` that shows the rest.
-- `blackBox`: what an epic's done check may run, its full check (`check`) and the black-box tests (`tests`: the
+- `blackBox`: what a story's done check may run, its full check (`check`) and the black-box tests (`tests`: the
   harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
-  (the stories index's "Slicing"). The spec reviewer judges slicing by the same section.
-- `risk`, `deletions`: the path table of known risk factors: the floor under an epic's risk from the paths its diff
-  changes, never a prediction from a list of paths: before the code the risk the epic declares is the call (D-007,
+  (the epics index's "Slicing"). The spec reviewer judges slicing by the same section.
+- `risk`, `deletions`: the path table of known risk factors: the floor under a story's risk from the paths its diff
+  changes, never a prediction from a list of paths: before the code the risk the story declares is the call (D-007,
   D-010); a row's `reviewer` the reviewer its
-  paths call whatever the risk, an epic's or a specs-only change's (`architecture`, on the declaration, its check and
+  paths call whatever the risk, a story's or a specs-only change's (`architecture`, on the declaration, its check and
   the decision records, which as docs raise no risk), and call again on a fix after its review that touches them, on
   the fixes since (P27); `domains`: each crate derived from
   `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
@@ -119,11 +119,10 @@ Everything that is Pinax's own is in `loop/config.json`:
   (`retro`).
 - `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop"),
   and those of them generated from elsewhere (`generated`: the declaration's table, which archcheck regenerates for a
-  product epic, so such an epic is no loop change);
+  product story, so such a story is no loop change);
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
-  many builds before a change it compares, the `least` each side of a window must hold, the fix trailer it reads, `fixes`,
-  and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high
+  many builds before a change it compares, the `least` each side of a window must hold, and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high
   findings, red runs and later defects, so a single one in a window of builds is a regression, and 1 for findings);
   and how often a miss
   (a declared call re-rated, a risk trigger) must repeat before the tally names it (`misses.repeat`).
@@ -133,8 +132,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   the step waits (`timeout`, 240 s: no builder's wait outlives a 5-minute cache). A run still going then is reported as
   still running, and `next` names `ci` again. Each run's jobs are shown, queued, running or done; a job cancelled
   before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
-  never "CI failed". Once an epic's pushed head is in the base and the base has moved past
-  it, `next` says the epic landed and points at `scripts/dev story next`.
+  never "CI failed". Once a story's pushed head is in the base and the base has moved past
+  it, `next` says the story landed and points at `scripts/dev epic next`.
 
 ## declaration.json
 
@@ -143,21 +142,36 @@ The architecture declaration as the loop reads it: `loop/declaration.json`, whic
 the loop keeps no copy of the declaration and no TOML reader of its own (D-005). It holds the glossary's path, every
 part of the published language with its words (`parts`), and each context's id, name, crate, paths, ports (each with
 the context that defines it) and the parts the context owns, each with its paths.
-The story reader holds an epic's Contexts line to its names; the brief names the contexts an epic declares, beside its
+The epic reader holds a story's Contexts line to its names; the brief names the contexts a story declares, beside its
 size, and computes from their crates, ports and published files what the builder reads first; and the gate and the
 general reviewer's brief name each file a change touches in a published part while it leaves the glossary unchanged,
 a fact for the reviewer, never a refusal (AGENTS.md rule 7, D-010). Like `config.json`, it is read as the loop that
 runs has it: `origin/main`'s.
 
+## mapping.mjs
+
+D-012 renamed the units on 2026-12-19: the large one, a story until then (S1 to S16), is an epic (EP1 to EP16), and the
+slice one build delivers, an epic until then (E01 to E67), is a story (ST01 to ST67), the numbers kept under letters
+never used before. History stays as it was written: commit messages carry `Epic: E12` and `Fixes-epic: E12`, run
+records sit under `tmp/loop/E12/`, reports and shared reports name the story under `epic` and its epic under `story`,
+and accepted proposals name their story under `epic`. `loop/mapping.mjs` holds the mapping once (`Sn` → `EPn`,
+`Enn` → `STnn`, `Epic:` → `Story:`, `Fixes-epic:` → `Fixes-story:`, `docs/design/stories/` → `docs/design/epics/`),
+and every reader of an id or a trailer reads through it: the commits and the records folder a story's steps find
+(lib.mjs), the brief's section at the base and its saved brief, the gate's check that the story is marked done, the
+span's first brief, the report's earlier copies, and the tally's reports, trailers, defects and proposals; so a run
+begun in the old words is carried to its landing by the renamed loop, and the tally counts the same history the same
+way after the rename as before it. The rename script, `scripts/d012-rename.mjs`, takes its words from it too. The loop
+writes and asks for the new trailers alone.
+
 ## What the report and the tally measure
 
-A run's report says what the run is (`kind`: `feat` for an epic's build, `specs` for a change to the specs alone, the
+A run's report says what the run is (`kind`: `feat` for a story's build, `specs` for a change to the specs alone, the
 line's first word too); a specs-only run counts the session's work from its first edit of a path it changes or its
 first commit, whichever came first, never from a shell command that only names the path, nor the retro or the task
-before it. Each report is also kept in the clone's shared git directory (`pinax-loop/reports/<epic>--<session>.json`,
+before it. Each report is also kept in the clone's shared git directory (`pinax-loop/reports/<story>--<session>.json`,
 one per run, beside the retros' dates), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose
 worktree is gone is still tallied. For the builder it records the longest wait between two requests and its cache writes as billed
-against the 5-minute rate. The tally, `health` and the retro's rhythm count landed epics alone, never a stopped run or
+against the 5-minute rate. The tally, `health` and the retro's rhythm count landed stories alone, never a stopped run or
 a specs-only one. The tally prices a move that would give a role its facts from a script by the requests it would
 remove (those whose every tool call reads facts, a file read through `rtk read` among them: their cache reads and
 output at the role's prices, less the cache write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
@@ -177,17 +191,17 @@ A report counts each build as it ran. For every role it records the requests its
 effort, request by request (`usage.roles.<role>.ran`), beside the model and effort the brief set the builder
 (`models.builder`) and the builder's requests off either (`models.off`). Nothing in the loop sets a session's effort:
 the brief only says it, so the report's line and `next` name a builder that ran off its brief, with its split (`next`
-in a `note:` line, and in its JSON as `off_brief`, counting this session's requests since the epic was first briefed). A build
+in a `note:` line, and in its JSON as `off_brief`, counting this session's requests since the story was first briefed). A build
 any of whose builder requests ran a model other than the configured one is kept out of health, the size baselines, the
 effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart with
 its split (`apart`); a report written before reports kept the split is read from its transcripts while they remain.
 The effort trial counts a build only when every builder request ran at the trial's effort, the brief keeps briefing XS
-and S epics into it until that many have, and `health` says how many of the builds briefed into it ran off its effort.
+and S stories into it until that many have, and `health` says how many of the builds briefed into it ran off its effort.
 `report --status landed` refuses (exit 2), naming the step the change is at, a run whose CI on its pushed head has not
 passed: still running, rerun for want of a runner, failed, or not yet seen.
 
-An epic's size and risk are judged, each with a reason, by the agent that writes it, and re-rated from its code
-(D-007): the brief reads both as `origin/main`'s story has them and refuses an epic with no risk or a risk with no
+A story's size and risk are judged, each with a reason, by the agent that writes it, and re-rated from its code
+(D-007): the brief reads both as `origin/main`'s epic has them and refuses a story with no risk or a risk with no
 reason; what runs before the code (the builder's effort, a reviewer of the tests at high risk) follows the declared
 risk, never below its floors (what the diff's paths trigger, a spec's own `Risk: high.`); the general reviewer
 re-rates both from the facts its brief gives (the calls with their reasons, the diff's triggers, the lines measured,
@@ -199,22 +213,22 @@ of the fixes is due at high risk, or once a critical or high finding of any reco
 included, and only a review of its own kind closes it: one first due after the fixes never stands in for it (P27).
 
 Each report also sets what was predicted beside what happened (`forecast`): the risk the brief took, with the level
-and reason the epic declared, beside the general reviewer's re-rating with its reason and the level the epic's diff
+and reason the story declared, beside the general reviewer's re-rating with its reason and the level the story's diff
 raises, and whether the prediction ran over or under; the declared size and its reason beside its re-rating and the
 lines the gate measured; and the declared size's baseline beside what the build cost. It names the loop its brief ran
 on (`ran_on`), where the tally places the build, and the pushed heads whose CI went red (`ci.red`). The tally names a
-declared size or risk its re-ratings set lower or higher in two builds or more, and, in reports from before epics
+declared size or risk its re-ratings set lower or higher in two builds or more, and, in reports from before stories
 declared their calls, a risk trigger predicted over or under its diff.
 
 ## Loop changes are judged, and wait for David
 
-Loop changes are judged: each landed loop change (an epic whose commits change a file of the loop's domain) is set by
+Loop changes are judged: each landed loop change (a story whose commits change a file of the loop's domain) is set by
 the tally against the builds before it, like with like (P33): each size and declared risk is a window of its own (a
 build from before risks were declared by the risk its brief ran at), judged once each side holds five builds, and a
 thinner one reads too early, naming the builds each side holds. It compares dollars and minutes, and quality
 (critical and high findings and all findings, the general reviewer's alone, every other kind's shown apart and never a
 regression; CI runs red on the pushed head; and defects later found in their landed code, which a fix names with its
-`Fixes-epic:` trailer, AGENTS.md's Commits). A cost or time past
+`Fixes-story:` trailer, AGENTS.md's Commits). A cost or time past
 the health threshold, or a quality signal past its own, is a regression named with both sides; each accepted
 proposal's expectations are set against what was measured; changes that share a window of builds are named as a set.
 Before the retro's proposer proposes, `retro brief` gives it each file of the loop with the guarantees it enforces;

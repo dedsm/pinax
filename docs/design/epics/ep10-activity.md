@@ -1,4 +1,4 @@
-# S10: The activity clock
+# EP10: The activity clock
 
 ## When it is done
 
@@ -6,19 +6,19 @@ Pinax knows when each page last had substantive activity, from git history, with
 
 ## Acceptance criteria
 
-- **AC1** `test`: (E19) last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: E20.)
-- **AC2** `test`: (E20) rename pairing (similarity ratio ≥ 0.5). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
-- **AC3** `test`: (E51) `pinax config --page P [--json]`: each per-page setting the page takes, the layer that sets it and the chain of layers that could (inheritance through its ancestors), its dates, and its activity date with the clock's state.
+- **AC1** `test`: (ST19) last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: ST20.)
+- **AC2** `test`: (ST20) rename pairing (similarity ratio ≥ 0.5). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
+- **AC3** `test`: (ST51) `pinax config --page P [--json]`: each per-page setting the page takes, the layer that sets it and the chain of layers that could (inheritance through its ancestors), its dates, and its activity date with the clock's state.
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each epic names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Epics plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story names the brain.py lines it ports and the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
 
-## Epics
+## Stories
 
-### E19: Activity I: the activity clock, activity [--json], q --stale
+### ST19: Activity I: the activity clock, activity [--json], q --stale
 
-last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: E20.)
+last substantive change per page from `git log --raw`. Frontmatter churn folded away. Mechanical commits ignored (both forms). Uncommitted changes count today. Areas include descendants. `pinax activity [--json]`. `q --stale N`. (Renames: ST20.)
 
 History comes from git's `-z` output (`log --raw -z`) instead of a port of `_git_unquote` (D-003).
 
@@ -31,13 +31,13 @@ Brain tests to cover: test_fast_activity, test_slow_activity (non-cache, non-ren
 - **Size**: M
 - **Risk**: low: a read of git history into a new command and a new q filter, writing nothing; its git adapter files (`crates/pinax-git/**`, a high trigger) add a read of the log, not the write set or the gate.
 - **Status**: open
-- **Depends on**: E17, E43
+- **Depends on**: ST17, ST43
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity.rs && scripts/dev check`
 - **Contexts**: Activity; git adapter; Command line (composition root)
 - **Commands**: `pinax activity`, `pinax q`
 
-### E20: Activity II: renames, cache, budget, activity --warm
+### ST20: Activity II: renames, cache, budget, activity --warm
 
 rename pairing (similarity ratio ≥ 0.5 by kernel::difflib's ratio (D-003)). Cache .git/pinax/activity-v2.json (paths, dates, ids only). Time budget from the Clock port's elapsed time. Partial/stale clock state. Machine key activity.budget_seconds. `pinax activity --warm`.
 
@@ -50,17 +50,17 @@ Brain tests to cover: test_slow_activity (cache, renames, budget), test_fast_act
 - **Size**: M
 - **Risk**: medium: it extends the Clock port and the fixed clock that every command and test reads (the PINAX_NOW seam), and writes a cache under .git/pinax/; its git adapter file (`activity_cache.rs`, under a high trigger) holds that cache outside the store's commits, not their write set.
 - **Status**: open
-- **Depends on**: E19
+- **Depends on**: ST19
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/activity_renames.rs && scripts/dev test tests/tests/activity_cache.rs && scripts/dev check`
 - **Contexts**: Kernel; Activity; git adapter; clock adapter; Command line (composition root)
 - **Commands**: `pinax activity`
 
-### E51: config --page P: a page's settings, their chain, and its activity
+### ST51: config --page P: a page's settings, their chain, and its activity
 
 `pinax config --page P [--json]`: for one page with frontmatter, each per-page setting it takes (quiet_days and lead_days for a work kind, lead_days for a page with a due date, owed_alert_days, review_cycle and review_anchor for a person, grace_days for a series), the value that applies and the layer it comes from, and the chain of layers that could set it, the one that applies marked (field inheritance through the page's ancestors, with brain's quiet_days rule). Beside them: the page's kind, status, attention and dates, its activity date and the evidence for it with the clock's state when that is not ok, and a person's or series' dstask tag (its own, else the filename stem). A page without frontmatter is refused.
 
-Field inheritance arrives here, with the first command that shows it; the day's quiet thresholds (E45) and the owed alerts (E52) read it. The page is resolved as E08 resolves it; the activity is E19's clock, unbounded by the time budget (E20).
+Field inheritance arrives here, with the first command that shows it; the day's quiet thresholds (ST45) and the owed alerts (ST52) read it. The page is resolved as ST08 resolves it; the activity is ST19's clock, unbounded by the time budget (ST20).
 
 Ports (brain.py lines): 2374–2444 (resolved fields and inheritance), cmd_config --page branch (11910–11968).
 
@@ -69,7 +69,7 @@ Brain tests to cover: config --page cases of test_fast_config.
 - **Size**: S
 - **Risk**: low: a new read-only command; the field inheritance it adds is read by the day only later.
 - **Status**: open
-- **Depends on**: E20, E10
+- **Depends on**: ST20, ST10
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/config_page.rs && scripts/dev check`
 - **Contexts**: Links; Command line (composition root)
