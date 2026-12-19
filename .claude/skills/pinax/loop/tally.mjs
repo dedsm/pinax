@@ -24,33 +24,26 @@ import {
   byTime,
   cacheLifetime,
   config,
-  files,
   finalJson,
-  findingsByKind,
   git,
   landedStory,
-  loopGlobs,
   matches,
   measure,
   now,
   offOf,
   options,
-  patchOf,
   priceOf,
   readJson,
   readLines,
   refuse,
   requestOfLine,
-  runKind,
   sessionId,
   sharedDir,
-  splitOf,
   splitText,
   top,
   writeJson,
 } from './lib.mjs'
-import { proposalRecord, reportRecord, storyId, storyIds, trailerGrep, trailerKeys } from './mapping.mjs'
-import { entriesOf, othersOf, spanOf, spanRecord, startOf, usageOf } from './span.mjs'
+
 
 const round = (n, places = 2) => Math.round(n * 10 ** places) / 10 ** places
 const median = (xs) => {
@@ -78,11 +71,11 @@ const KINDS = ['input', 'output', 'cache_read', 'cache_write']
 // A tool's output in tokens, at about four characters a token: a transcript keeps the text, not its count.
 const CHARS_PER_TOKEN = 4
 
-// Every report in every worktree of the clone, oldest first: each story's report.json, and the workflow loop's
-// result.json from before (feat-<story>-<date>/), read for what both give; then each report kept in the shared git
-// directory (P10), so a build whose worktree is gone is still tallied. A report found twice (a worktree's and its
-// copy) counts once, the worktree's.
-export const reports = (root, cfg) => {
+// Every report in every worktree of the clone, oldest first: each story's report.json, then each report kept in the
+// shared git directory (P10), so a build whose worktree is gone is still tallied. A report found twice (a worktree's and
+// its copy) counts once, the worktree's. Each is read as it is written (EP16's AC109): one in a shape from before D-012,
+// the span (P32) or the kind is never mapped or read again, but named in `passedOver`, with why, and passed over.
+export const reports = (root, cfg, passedOver = []) => {
   const trees = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '')
     .split('\n')
     .filter((l) => l.startsWith('worktree '))
@@ -95,8 +88,8 @@ export const reports = (root, cfg) => {
     try {
       return fs
         .readdirSync(folder, { withFileTypes: true })
-        .filter((e) => e.isDirectory())
-        .map((e) => ({ tree, name: e.name, file: [path.join(folder, e.name, 'report.json'), path.join(folder, e.name, 'result.json')].find((f) => fs.existsSync(f)) }))
+        .filter((e) => e.isDirectory() && fs.existsSync(path.join(folder, e.name, 'report.json')))
+        .map((e) => ({ tree, file: path.join(folder, e.name, 'report.json') }))
     } catch {
       return []
     }
@@ -107,150 +100,39 @@ export const reports = (root, cfg) => {
   } catch {
     copies = []
   }
-  found.push(...copies.map((n) => ({ tree: kept, name: storyId(n.replace(/(--.*)?\.json$/, '')), file: path.join(kept, n), copy: true })))
+  found.push(...copies.map((n) => ({ tree: kept, file: path.join(kept, n), copy: true })))
   const runs = new Set()
-  for (const { tree, name, file, copy } of found) {
-    if (!file || seen.has(fs.realpathSync(file))) continue
+  for (const { tree, file, copy } of found) {
+    if (seen.has(fs.realpathSync(file))) continue
     seen.add(fs.realpathSync(file))
-    // A report written before D-012 (its story an E id under `epic`), read in the new words (mapping.mjs).
-    const r = reportRecord(readJson(file))
+    const r = readJson(file)
     if (!r || typeof r !== 'object') continue
-    const key = `${r.story || storyId(name)}\0${r.session || ''}\0${r.at || ''}`
+    const why = oldShape(r)
+    if (why) {
+      passedOver.push({ file, why })
+      continue
+    }
+    const key = `${r.story}\0${r.session || ''}\0${r.at || ''}`
     if (copy && runs.has(key)) continue
     runs.add(key)
-    const old = path.basename(file) === 'result.json'
-    const dated = name.match(/(\d{8})-(\d{6})$/)
-    out.push({
-      ...r,
-      // The records the run left in a worktree, while one still holds them: its events and its review records.
-      // Under its ST id, or the E id a run begun before D-012 keeps.
-      dir: [...new Set([root, ...trees])].flatMap((t) => storyIds(r.story || name).map((id) => path.join(t, cfg.records, id))).find((d) => fs.existsSync(d)) || null,
-      story: r.story || storyId(name),
-      at: r.at || (dated ? `${dated[1].slice(0, 4)}-${dated[1].slice(4, 6)}-${dated[1].slice(6)}T${dated[2].slice(0, 2)}:${dated[2].slice(2, 4)}:${dated[2].slice(4)}Z` : null),
-      status: old && r.status === 'done' ? 'landed' : r.status,
-      size: typeof r.size === 'object' && r.size ? r.size : { declared: r.size || null },
-      where: tree,
-      old,
-      ran_on: r.ran_on || (copy ? null : ranOn(path.join(tree, cfg.records, name), r)) || r.loop?.commit || null,
-    })
+    out.push({ ...r, where: tree })
   }
-  return recount(root, cfg, out.sort(byTime))
+  return out.sort(byTime)
 }
 
-// A report written before the span (span.mjs, P32) read again from its run's transcripts while they remain, by the same
-// span the report now computes, oldest first, so a run nested in a later one is counted before it (EP16's AC50). Its
-// usage is replaced here, in what the tally counts, and never on disk: the report stays as it was written. One whose
-// session's transcript is gone is counted as written (`as_written`: its transcripts gone), and so is one whose start
-// nothing records (its brief's event and its transcript's brief both gone, or a change to the specs whose commits this
-// clone does not hold).
-const recount = (root, cfg, list) => {
-  const spans = new Map()
-  const keyOf = (r) => `${r.story}\0${r.session}`
-  for (const r of list) {
-    if (r.span || r.old || !r.session) continue
-    const file = sessionFile(r.session)
-    if (!file) {
-      r.as_written = 'its transcripts gone'
-      continue
-    }
-    const others = othersOf(
-      list.filter((x) => x.session === r.session && x !== r && byTime(x, r) < 0).map((x) => (spans.has(keyOf(x)) ? { ...x, span: spans.get(keyOf(x)) } : x)),
-      r.story,
-      r.session,
-    )
-    const kind = runKind(r)
-    const spec = kind === 'specs' ? specOf(root, cfg, r) : null
-    const start = startOf({
-      kind,
-      story: r.story,
-      session: r.session,
-      events: r.dir ? readLines(path.join(r.dir, 'events.jsonl')) : [],
-      transcript: file,
-      paths: spec?.paths || [],
-      committed: spec ? spec.committed : NaN,
-      others,
-      strict: true,
-    })
-    const end = Date.parse(r.at)
-    if (start === null || !Number.isFinite(end)) {
-      r.as_written = 'its start not found'
-      continue
-    }
-    const span = spanOf(start, end, others)
-    const unpriced = new Set()
-    const reviewers = new Map()
-    for (const v of reviewsOf(r).flatMap((x) => x.reviews || [])) reviewers.set(v.agent, `reviewer:${v.kind}`)
-    const { entries } = entriesOf({ project: path.dirname(file), session: r.session, span, prices: cfg.prices, unpriced, reviewers })
-    const { tokens, dollars, roles, minutes } = usageOf(entries, span)
-    const builder = entries.find((e) => e.role === 'builder')
-    if (roles.builder) {
-      roles.builder.failures = r.usage?.roles?.builder?.failures || 0
-      Object.assign(roles.builder, cacheLifetime(builder.list, cfg.prices))
-      roles.builder.effort = roles.builder.effort || r.models?.builder?.effort || null
-    }
-    r.written = { dollars: r.usage?.dollars ?? null, minutes: r.usage?.minutes ?? null }
-    r.usage = {
-      ...r.usage,
-      agents: entries.map(({ list: _, ...e }) => e),
-      roles: Object.fromEntries(Object.keys(roles).sort().map((k) => [k, roles[k]])),
-      tokens,
-      dollars: Math.round(dollars * 100) / 100,
-      unpriced: [...unpriced].sort(),
-      minutes: Math.round(minutes * 10) / 10,
-    }
-    r.recounted = spanRecord(span)
-    spans.set(keyOf(r), r.recounted)
-  }
-  return list
-}
-
-// A change to the specs alone, for a report written before its span: its commits up to the head it reported, from the
-// one whose patch-id names it (its id, lib.mjs specChange), the paths they change and its first commit's time; null when
-// this clone does not hold them.
-const specOf = (root, cfg, r) => {
-  const id = String(r.story).replace(/^spec-/, '')
-  const tip = r.head && git(['rev-parse', '--verify', '-q', `${r.head}^{commit}`], { cwd: root, allow: true })
-  if (!tip || !id) return null
-  const chain = (git(['rev-list', '--first-parent', '--max-count=50', tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
-  const at = chain.findIndex((sha) => String(patchOf(root, `${sha}^`, sha) || sha).startsWith(id))
-  if (at < 0) return null
-  const mine = chain.slice(0, at + 1)
-  const paths = [...new Set(mine.flatMap((sha) => (git(['diff-tree', '--no-commit-id', '--name-only', '-r', sha], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)))].sort()
-  return { paths, committed: Date.parse(git(['log', '-1', '--format=%aI', mine[mine.length - 1]], { cwd: root, allow: true })) }
-}
-
-// A run's review records, from the records a worktree still holds: none once they are gone.
-const reviewsOf = (r) => {
-  if (!r.dir) return []
-  let names = []
-  try {
-    names = fs.readdirSync(r.dir).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n))
-  } catch {
-    return []
-  }
-  return names.map((n) => readJson(path.join(r.dir, n), {})).sort(byTime)
+// Why a report is in a shape the tally no longer reads, or null when it is in today's.
+const oldShape = (r) => {
+  const epic = r.epic === undefined || r.epic === null || (typeof r.epic === 'string' && /^EP\d+$/.test(r.epic))
+  if (typeof r.story !== 'string' || /^E\d+$/.test(r.story) || !epic) return 'its story and its epic in the words from before D-012'
+  if (!r.kind) return 'no kind: written before a report said what its run was'
+  if (!r.span?.start || !r.span?.end) return 'no span: written before the span (P32)'
+  return null
 }
 
 const sizeOf = (r) => r.size?.declared || r.size?.size || null
-// The risk a build declared, or, from before risks were declared, the one its brief ran at: its forecast's, else its
-// last passing brief's in the records a worktree still holds, else the risk its report says the reviews ran at (the
-// brief's, at its floors); null when none says. A judge's window is a size and that risk.
-const riskOf = (r) => {
-  if (!('brief_risk' in r)) {
-    const briefs = r.dir ? readLines(path.join(r.dir, 'events.jsonl')).filter((e) => e && e.step === 'brief' && e.exit === 0 && e.risk && (!r.at || !e.at || e.at <= r.at)) : []
-    r.brief_risk = briefs.length ? briefs[briefs.length - 1].risk : null
-  }
-  return r.forecast?.risk?.predicted?.declared || r.forecast?.risk?.predicted?.level || r.brief_risk || r.risk || null
-}
+// The risk a build declared, its forecast's: a judge's window is a size and that risk.
+const riskOf = (r) => r.forecast?.risk?.predicted?.declared || null
 const windowOf = (r) => [sizeOf(r), riskOf(r)].filter(Boolean).join(' ')
-
-// The loop a build ran on, for a report written before the report named it: the one its brief ran (the last brief that
-// passed before its report), since every step runs as origin/main has it then; else its first step's.
-const ranOn = (dir, r) => {
-  const events = readLines(path.join(dir, 'events.jsonl')).filter((e) => e && e.loop?.commit && (!r.at || !e.at || e.at <= r.at))
-  const briefs = events.filter((e) => e.step === 'brief' && e.exit === 0)
-  return (briefs.length ? briefs[briefs.length - 1] : events[0])?.loop?.commit || null
-}
 
 // A shell command's kind: its program, past any `cd …`, variables and wrappers, with its subcommand for git and the
 // launchers, and the script (and the loop's step) for node and python. rtk wraps a command, but `rtk read <file>` is
@@ -343,25 +225,13 @@ const callsOf = (file, start, end) => {
   return { calls, requests }
 }
 
-// How a build's builder ran, request by request (EP16's AC32): the split its report keeps; for a report written before
-// reports kept it, the split its transcript shows while it remains; else the one model its report names, at an effort
-// not known. Set against the model the config sets the builder and the effort its brief set.
+// How a build's builder ran, request by request (EP16's AC32): the split its report keeps, set against the model the
+// config sets the builder and the effort its brief set.
 export const ranOf = (cfg, r) => {
   if (r.ran_as) return r.ran_as
-  const own = r.usage?.roles?.builder
-  let split = Array.isArray(own?.ran) ? own.ran : null
-  let from = 'report'
-  if (!split) {
-    const file = sessionFile(r.session)
-    const a = (r.usage?.agents || []).find((x) => x.role === 'builder')
-    const requests = file && a ? callsOf(file, a.start, a.end).requests : []
-    if (requests.length) {
-      split = splitOf(requests)
-      from = 'transcript'
-    } else split = own?.model ? [{ model: own.model, effort: null, requests: own.requests || 0 }] : []
-  }
+  const split = r.usage?.roles?.builder?.ran || []
   const briefed = { model: r.models?.builder?.model || cfg.models.builder.model, effort: r.models?.builder?.effort || null }
-  r.ran_as = { split, from, off: offOf(split, briefed) }
+  r.ran_as = { split, from: 'report', off: offOf(split, briefed) }
   return r.ran_as
 }
 
@@ -488,22 +358,6 @@ const byKindOf = (cfg, role) => {
   return out
 }
 
-// A story's size measured again with the config's rule today, from its branch as its report left it: from where the
-// branch left the base (the merge that brought its head in, or its first commit's parent while it is not merged) to
-// its head. Null when its head is not in this clone.
-const remeasure = (root, cfg, r) => {
-  const tip = r.head && git(['rev-parse', '--verify', '-q', `${r.head}^{commit}`], { cwd: root, allow: true })
-  if (!tip) return null
-  const merges = (git(['rev-list', '--ancestry-path', '--first-parent', `${tip}..${cfg.base}`], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
-  let from = merges.length ? git(['merge-base', tip, `${merges[merges.length - 1]}^1`], { cwd: root, allow: true }) : null
-  if (!from) {
-    const shas = (git(['log', '--format=%H', '-E', `--grep=${trailerGrep(r.story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
-    from = shas.length ? git(['rev-parse', '--verify', '-q', `${shas[shas.length - 1]}^`], { cwd: root, allow: true }) : null
-  }
-  if (!from || from === tip) return null
-  return measure(root, cfg, from, sizeOf(r), { testsOnly: Boolean(r.size?.tests_only), to: tip })
-}
-
 // A size's baseline: the config's, but a provisional one is set from the size's first runs once it has enough.
 export const baselineOf = (cfg, size, all) => {
   const given = cfg.health.baseline[size] || null
@@ -530,7 +384,7 @@ const trialOf = (cfg, all, landed) => {
   const briefed = landed.filter((r) => r.models?.builder?.trial)
   const off = briefed.filter((r) => ranOf(cfg, r).split.some((x) => x.effort && x.effort !== trial.effort))
   const firstAt = briefed.length ? briefed[0] : null
-  const earlier = all.filter((r) => !r.old && r.review && !r.models?.builder?.trial && trial.sizes.includes(sizeOf(r)) && (!firstAt || byTime(r, firstAt) < 0))
+  const earlier = all.filter((r) => r.review && !r.models?.builder?.trial && trial.sizes.includes(sizeOf(r)) && (!firstAt || byTime(r, firstAt) < 0))
   const bySize = {}
   for (const size of trial.sizes) {
     const theirs = earlier.filter((r) => sizeOf(r) === size)
@@ -663,15 +517,16 @@ const ABOUT =
   "The retro's proposals, each with its id and its state: open, accepted (naming its story) or dropped (with David's reason). " +
   '`loop.mjs retro record` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.'
 
-// The loop's files, and the guarantees each enforces: a path is in the loop when its domain's globs match it, and it
-// enforces each guarantee whose files the config's retro.guarantees names it among.
+// The loop's files, and the guarantees each enforces: a path is in the loop when the config's loop paths match it
+// (loopPaths, the one list of them), and it enforces each guarantee whose files the config's retro.guarantees names it
+// among.
 export const factsOf = (cfg, paths) =>
   paths.map((file) => {
     const p = String(file).replace(/^\.\//, '')
     const guarantees = Object.entries(cfg.retro.guarantees || {})
       .filter(([, globs]) => matches(globs, p))
       .map(([g]) => g)
-    return { path: String(file), loop: matches(loopGlobs(cfg), p), guarantees }
+    return { path: String(file), loop: matches(cfg.loopPaths || [], p), guarantees }
   })
 
 // The measures an expectation may name, each a median per build the tally gives, and how a change in it is written.
@@ -682,21 +537,13 @@ const signed = (measure, n) => (n === null ? 'not yet' : MEASURES[measure](n))
 // written before a signal was recorded knows nothing of it), worse when it rises: the critical and high findings, all
 // findings, the pushed heads whose CI went red, and the defects later found in the build's landed code. The findings are
 // the general reviewer's alone, the one every build has (P33): a build that calls more reviewers finds more without
-// being worse. A report's findings by kind are its own, else read from its review records while they remain, else its
-// findings as written, every kind together.
+// being worse. A report's findings by kind are its own; one that keeps none knows nothing of them.
 const SEVERITIES = ['critical', 'high', 'medium', 'low']
 const finite = (n) => (Number.isFinite(n) ? n : null)
-const kindsOf = (r) => {
-  if (!('kinds' in r)) {
-    const records = reviewsOf(r)
-    r.kinds = r.review?.by_kind || (records.length ? findingsByKind(records) : null)
-  }
-  return r.kinds
-}
+const kindsOf = (r) => r.review?.by_kind || null
 const generalOf = (r) => {
   const kinds = kindsOf(r)
-  if (kinds) return kinds.general || { findings: 0, severities: {} }
-  return r.review ? { findings: finite(r.review.findings), severities: r.review.severities || null } : null
+  return kinds ? kinds.general || { findings: 0, severities: {} } : null
 }
 const QUALITY = {
   severe: { name: 'critical and high findings', of: (r) => (generalOf(r)?.severities ? (generalOf(r).severities.critical || 0) + (generalOf(r).severities.high || 0) : null) },
@@ -711,15 +558,13 @@ const otherKinds = (rs) => [...new Set(rs.flatMap((r) => Object.keys(kindsOf(r) 
 // its own Story:, the fix trailer naming the story whose landed code it fixes. A fix's commits (its tests, then its code)
 // may each carry both trailers: a story's fix of another counts once, at its first commit.
 export const defectsOf = (root, cfg) => {
-  // Each trailer by its name now or before D-012, each id read as its ST id (mapping.mjs).
-  const keys = (kind) => trailerKeys(kind).map((k) => `key=${k}`).join(',')
-  const log = git(['log', `--format=%H%x00%(trailers:${keys('story')},valueonly,separator=%x2C)%x00%(trailers:${keys('fixes')},valueonly,separator=%x2C)%x01`, cfg.base], { cwd: root, allow: true })
+  const log = git(['log', '--format=%H%x00%(trailers:key=Story,valueonly,separator=%x2C)%x00%(trailers:key=Fixes-story,valueonly,separator=%x2C)%x01', cfg.base], { cwd: root, allow: true })
   const out = []
   for (const chunk of String(log || '').split('\x01')) {
     const [sha, story = '', fixes] = chunk.trim().split('\0')
     if (!sha || !fixes) continue
-    const own = story.split(',').map((e) => storyId(e.trim())).filter(Boolean)
-    for (const fixed of new Set(fixes.split(',').map((e) => storyId(e.trim())).filter(Boolean))) out.push({ commit: sha, story: own[0] || null, fixes: fixed })
+    const own = story.split(',').map((e) => e.trim()).filter(Boolean)
+    for (const fixed of new Set(fixes.split(',').map((e) => e.trim()).filter(Boolean))) out.push({ commit: sha, story: own[0] || null, fixes: fixed })
   }
   const seen = new Set()
   return out.reverse().filter((d) => {
@@ -754,11 +599,10 @@ const readingText = (x) =>
 // archcheck regenerates for a product story that changes the declaration) makes no change of the loop. Nothing here
 // reverts anything: David decides.
 const loopChanges = (root, cfg, all, proposals, defects) => {
-  const globs = loopGlobs(cfg)
+  const globs = cfg.loopPaths || []
   const generated = cfg.generated || []
   // Each commit's time, written as the reports write theirs (UTC, toISOString), so the two compare as text.
-  const keys = trailerKeys('story').map((k) => `key=${k}`).join(',')
-  const log = git(['log', '--first-parent', '-m', '--name-only', `--format=%x00%H %ct %(trailers:${keys},valueonly,separator=%x2C)`, cfg.base], { cwd: root, allow: true })
+  const log = git(['log', '--first-parent', '-m', '--name-only', '--format=%x00%H %ct %(trailers:key=Story,valueonly,separator=%x2C)', cfg.base], { cwd: root, allow: true })
   if (!log) return []
   const chain = log
     .split('\0')
@@ -766,7 +610,7 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
     .map((chunk) => {
       const [head, ...names] = chunk.split('\n').filter(Boolean)
       const [sha, seconds, stories = ''] = head.split(' ')
-      return { sha, at: new Date(Number(seconds) * 1000).toISOString(), story: storyId(stories.split(',')[0].trim()) || null, files: names }
+      return { sha, at: new Date(Number(seconds) * 1000).toISOString(), story: stories.split(',')[0].trim() || null, files: names }
     })
     .reverse()
   const index = new Map(chain.map((c, i) => [c.sha, i]))
@@ -972,7 +816,8 @@ export const tallyOf = (root, cfg) => {
   // The builds: landed stories alone, never a stopped run or a change to the specs alone; health, the baselines, the
   // trial, the judge and the models' verdict count those that ran on the configured model (all, last), and where the
   // work went counts every landed build (lastLanded).
-  const { landed: every, all, apart } = builds(root, cfg)
+  const passedOver = []
+  const { landed: every, all, apart } = builds(root, cfg, reports(root, cfg, passedOver))
   const last = all.slice(-(cfg.health.last || 20))
   const lastLanded = every.slice(-(cfg.health.last || 20))
   // Health by size against the baseline.
@@ -1017,8 +862,6 @@ export const tallyOf = (root, cfg) => {
   // CI and the full check beside each landed build, and CI's health (AC73).
   const ciBuilds = every.map(ciBuildOf)
   const ci = { builds: ciBuilds.slice(-(cfg.health.last || 20)), ...ciHealthOf(cfg, ciBuilds) }
-  // The landed builds counted as their reports were written: their transcripts gone, or their start not found (AC50).
-  const asWritten = every.filter((r) => r.as_written)
 
   // Where each role's work went, by dollars and by kind of token, and how much of it read facts a script could give:
   // every read, the shell's included where the run's transcripts are still there.
@@ -1177,32 +1020,23 @@ export const tallyOf = (root, cfg) => {
     })
   }
 
-  // Each story's spec weight: its done check's length, its tests against its code, its estimate against what it
-  // measures with today's rule (the report's stored number when its commits are not in this clone).
-  const specs = lastLanded
-    .filter((r) => !r.old)
-    .map((r) => {
-      const today = remeasure(root, cfg, r)
-      const measured = today ? { code: today.code, tests: today.tests } : r.size?.code !== undefined ? { code: r.size.code, tests: r.size.tests } : null
-      // A story that reshapes the tests alone has its test lines measured as its code: it has no ratio, not one of 0.
-      const reshaped = Boolean(today ? today.tests_only : r.size?.tests_only)
-      return {
-        story: r.story,
-        done_check_chars: r.spec?.done_check_chars ?? null,
-        tests_per_code: measured?.code && !reshaped ? round(measured.tests / measured.code, 3) : null,
-        estimate: r.spec?.estimate_lines || null,
-        measured,
-        stored: r.size?.code !== undefined ? { code: r.size.code, tests: r.size.tests } : null,
-        remeasured: Boolean(today),
-        gaps: (r.spec?.gaps || []).length,
-      }
-    })
+  // Each story's spec weight: its done check's length and its tests against its code, as its report measured them.
+  const specs = lastLanded.map((r) => {
+    const measured = r.size?.code !== undefined ? { code: r.size.code, tests: r.size.tests } : null
+    // A story that reshapes the tests alone has its test lines measured as its code: it has no ratio, not one of 0.
+    return {
+      story: r.story,
+      done_check_chars: r.spec?.done_check_chars ?? null,
+      tests_per_code: measured?.code && !r.size?.tests_only ? round(measured.tests / measured.code, 3) : null,
+      measured,
+      gaps: (r.spec?.gaps || []).length,
+    }
+  })
 
   // Every proposal with its state, so the next retro never proposes again what David dropped or took.
   const list = listOf(root, cfg).proposals
   const defects = defectsOf(root, cfg)
-  // A proposal accepted before D-012 named its story by its E id (mapping.mjs); the list itself stays as written.
-  const changes = loopChanges(root, cfg, all, list.map(proposalRecord), defects)
+  const changes = loopChanges(root, cfg, all, list, defects)
   const misses = missesOf(cfg, every)
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
@@ -1230,8 +1064,7 @@ export const tallyOf = (root, cfg) => {
     line,
     baselines,
     ci,
-    as_written: asWritten.filter((r) => r.as_written === 'its transcripts gone').map((r) => r.story),
-    start_not_found: asWritten.filter((r) => r.as_written === 'its start not found').map((r) => r.story),
+    passed_over: passedOver.map((p) => ({ file: p.file, why: p.why })),
     apart: apart.map((r) => ({ story: r.story, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from })),
     roles: ranked,
     // Each recent build's read requests by role, and those right after another (AC90).
@@ -1261,7 +1094,7 @@ export const tally = async () => {
     t.ci.line,
     t.ci.baseline_text,
     ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText),
-    ...asWrittenText(t),
+    ...passedOverText(t),
     ...t.roles.map(
       (r) =>
         `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
@@ -1299,11 +1132,8 @@ const apartText = (apart, cfg) =>
 const offEffortText = (trial) =>
   `effort trial: ${trial.off_effort.length} of ${trial.briefed} builds briefed into it ran off its effort${trial.off_effort.length ? ` (${trial.off_effort.map((x) => `${x.story}: ${splitText(x.split)}`).join('; ')})` : ''}`
 
-// The builds counted as their reports were written, named (AC50).
-const asWrittenText = (t) => [
-  ...(t.as_written.length ? [`counted as written, their transcripts gone: ${t.as_written.join(', ')}`] : []),
-  ...(t.start_not_found.length ? [`counted as written, their start not found: ${t.start_not_found.join(', ')}`] : []),
-]
+// The reports in a shape the tally no longer reads, each named with why (EP16's AC109).
+const passedOverText = (t) => (t.passed_over.length ? [`passed over, in a shape from before: ${t.passed_over.map((p) => `${p.file} (${p.why})`).join('; ')}`] : [])
 
 export const health = async () => {
   const root = top()
@@ -1346,7 +1176,7 @@ const proposerBrief = (root, cfg) => {
   fs.mkdirSync(dir, { recursive: true })
   const tallyFile = path.join(dir, 'tally.json')
   writeJson(tallyFile, tallyOf(root, cfg))
-  const facts = factsOf(cfg, files(root, cfg)).filter((f) => f.loop)
+  const facts = factsOf(cfg, (git(['ls-files'], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)).filter((f) => f.loop)
   const guarded = Object.keys(cfg.retro.guarantees || {}).map((g) => `- ${g}: ${facts.filter((f) => f.guarantees.includes(g)).map((f) => `\`${f.path}\``).join(', ') || 'no file of this checkout'}`)
   const sizes = Object.keys(cfg.health.baseline)
   const lines = [
@@ -1441,7 +1271,7 @@ const decide = (root, cfg, rest) => {
   delete p.story
   delete p.epic
   delete p.reason
-  if (opts.accept) Object.assign(p, { state: 'accepted', story: storyId(opts.accept) })
+  if (opts.accept) Object.assign(p, { state: 'accepted', story: opts.accept })
   else Object.assign(p, { state: 'dropped', reason: opts.drop })
   p.decided = now()
   writeJson(proposalsFile(root, cfg), list)

@@ -56,9 +56,8 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
 1. **Brief**: `node .claude/skills/pinax/loop/loop.mjs brief <epic> [story]`. It refuses a story that is not ready
    (an open decision, a dependency not done, a story already done, a story `origin/main`'s epic does not hold or
    whose risk it does not declare with a reason): stop and say why. Otherwise it prints, and keeps in its record, the
-   story, the criteria naming it, its done check's commands, a fact sheet per domain the paths of its declared contexts
-   reach (each crate, the loop, the docs…: paths, files, lines, seams, tests, who depends on it, past stories), the size
-   and the risk the story declares with their reasons, as `origin/main`'s epic has them (D-007), the risk never below
+   story, the criteria naming it, its done check's commands, the size and the risk the story declares with their
+   reasons, as the epic reader gives them at `origin/main` (D-007), the risk never below
    what its diff already triggers or a spec's own `Risk: high.` (no list of paths predicts a trigger or calls a
    reviewer before the code: the diff's paths do, D-010), the contexts its Contexts line declares, and the models:
    yours (Opus, at the risk's effort, or the effort trial's for an XS or S story) and each reviewer's. A size declared
@@ -75,7 +74,7 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    it gives as an outline: its path, size and why, and its public items each with its line number, never its text; a
    generated file by its path and size alone. It stays within 32 KB: a cited range past it is cut at a line's end,
    a Read file past it outlined and named so. It says what to read, never what to change. Read the facts file
-   before any other, then the fact sheet; open an outlined file at the ranges you need, never whole, and explore
+   before any other; open an outlined file at the ranges you need, never whole, and explore
    (grep, ls, find) as you need. Brain is the
    reference for what the story does (AGENTS.md, "The reference behaviour"): read it read-only, for what a command
    prints, refuses, writes and exits with, never for how. A refactor (its `refactor:` line, the story's Refactor field)

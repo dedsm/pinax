@@ -1,8 +1,12 @@
-//! The build loop's epic reader: `cargo run -q -p xtask -- epic <epic id | path | next> [--story <id>]`.
+//! The build loop's epic reader, the one reader of the epics:
+//! `cargo run -q -p xtask -- epic <epic id | path | next> [--story <id>] [--at <rev>]`.
 //!
-//! Prints the epic and the story to build as JSON, or, with exit status 1, why nothing is ready. Epics live in
-//! docs/design/epics/*.md (all but index.md and _template.md), in the format docs/design/epics/index.md describes.
-//! Story ids are unique across every epic, so a story may depend on one in another epic.
+//! Prints the epic and the story to build as JSON, or, with exit status 1, why nothing is ready; a story named by
+//! `--story` that is not ready is printed all the same, beside why. Epics live in docs/design/epics/*.md (all but
+//! index.md and _template.md), in the format docs/design/epics/index.md describes, as the tree has them, or, with
+//! `--at`, as that commit holds them (read through git). Story ids are unique across every epic, so a story may depend
+//! on one in another epic. For a story it gives what the loop takes from it alone: its size and its risk each with its
+//! reason, its done check's commands, its status and its Refactor field.
 //!
 //! An open story declares the contexts it works in (D-010), by the names the loop's table of the architecture
 //! declaration gives them (`.claude/skills/pinax/loop/declaration.json`, which archcheck derives), and may name the
@@ -13,8 +17,8 @@ use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::path::PathBuf;
+use std::process::{Command, ExitCode};
 
 const EPICS: &str = "docs/design/epics";
 
@@ -28,10 +32,20 @@ struct Story {
     size: String,
     /// Why the story has its size, written after it on its line (`M: <reason>`, D-007); none when only the size is.
     size_reason: Option<String>,
+    /// Its declared risk: what its Risk line says before the first colon (`low`, `medium` or `high` when declared
+    /// well, which the loop judges); none with no Risk line.
+    risk: Option<String>,
+    /// Why it has that risk: what its Risk line says after the first colon; none when nothing does.
+    risk_reason: Option<String>,
     status: String,
     depends_on: Vec<String>,
     open_decisions: String,
     done_when: String,
+    /// The commands of its done check: each code span of its Done when line, split at `&&`.
+    done_commands: Vec<String>,
+    /// The risk its done check names in a sentence of its own outside a code span (`Risk: high.`), which raises the
+    /// story's risk and never lowers it; none when it names none.
+    spec_risk: Option<String>,
     /// The runtime contexts of the declaration it works in, by their names (its Contexts line).
     contexts: Vec<String>,
     /// The verbs of the commands it adds or extends (its optional Commands line: `pinax <verb>`, …).
@@ -40,9 +54,18 @@ struct Story {
     read: Vec<ReadEntry>,
     /// What a story that changes no behaviour keeps and deletes (its optional Refactor line); none for any other.
     refactor: Option<String>,
+    /// Where its section is in its epic's file: from its heading's line to its last line before the next heading, each
+    /// counted from 1, so the loop prints it without reading the Markdown.
+    section: Option<Section>,
     /// Whether it carries a Files list: history on a done story, a problem on an open one.
     #[serde(skip)]
     has_files: bool,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, Default)]
+struct Section {
+    start: usize,
+    end: usize,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -76,6 +99,56 @@ struct Ready<'a> {
     title: &'a str,
     story: &'a Story,
     criteria: &'a [Criterion],
+    /// Why the story named by `--story` is not ready; absent when it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    not_ready: Option<Vec<String>>,
+}
+
+/// Where the epics are read from: the tree, or a commit, through git.
+enum Source {
+    Tree,
+    At(String),
+}
+
+impl Source {
+    /// A file's text, by its path from the tree's root.
+    fn read(&self, rel: &str) -> Result<String> {
+        match self {
+            Source::Tree => {
+                fs::read_to_string(rel).with_context(|| format!("reading {rel} (run from the checkout's root)"))
+            }
+            Source::At(rev) => git(&["show", &format!("{rev}:{rel}")]),
+        }
+    }
+
+    /// The epics' files, sorted: every `.md` of the epics folder but the index and the template.
+    fn epics(&self) -> Result<Vec<String>> {
+        let mut paths: Vec<String> = match self {
+            Source::Tree => fs::read_dir(EPICS)
+                .with_context(|| format!("reading {EPICS} (run from the checkout's root)"))?
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .map(|p: PathBuf| p.to_string_lossy().into_owned())
+                .collect(),
+            Source::At(rev) => {
+                git(&["ls-tree", "--name-only", rev, "--", &format!("{EPICS}/")])?.lines().map(str::to_string).collect()
+            }
+        };
+        paths.retain(|p| {
+            let name = p.rsplit('/').next().unwrap_or(p);
+            p.ends_with(".md") && !matches!(name, "index.md" | "_template.md")
+        });
+        paths.sort();
+        Ok(paths)
+    }
+}
+
+/// Git's output for `args`, run in the current directory; an error naming the command and what git said, when it fails.
+fn git(args: &[&str]) -> Result<String> {
+    let out = Command::new("git").args(args).output().context("running git")?;
+    if !out.status.success() {
+        bail!("git {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
+    }
+    String::from_utf8(out.stdout).context("git's output is not UTF-8")
 }
 
 fn main() -> ExitCode {
@@ -89,18 +162,27 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode> {
+    const USAGE: &str = "usage: xtask epic <epic id | path | next> [--story <id>] [--at <rev>]";
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("epic") => {}
-        _ => bail!("usage: xtask epic <epic id | path | next> [--story <id>]"),
+        _ => bail!(USAGE),
     }
-    let target = args.get(1).context("usage: xtask epic <epic id | path | next> [--story <id>]")?;
-    let story_id = match args.get(2).map(String::as_str) {
-        Some("--story") => Some(args.get(3).context("--story needs an id")?.clone()),
-        Some(other) => bail!("unexpected argument {other}"),
-        None => None,
-    };
-    let epics = load_all()?;
+    let target = args.get(1).context(USAGE)?;
+    let (mut story_id, mut source) = (None, Source::Tree);
+    let mut rest = args[2..].iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--story" => story_id = Some(rest.next().context("--story needs an id")?.clone()),
+            "--at" => source = Source::At(rest.next().context("--at needs a revision")?.clone()),
+            other => bail!("unexpected argument {other}: {USAGE}"),
+        }
+    }
+    if let Source::At(rev) = &source {
+        git(&["rev-parse", "--verify", "--quiet", &format!("{rev}^{{commit}}")])
+            .with_context(|| format!("--at {rev}: no commit git can read by that name"))?;
+    }
+    let epics = load_all(&source)?;
     let done: HashMap<&str, bool> =
         epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.as_str(), e.status == "done"))).collect();
 
@@ -128,14 +210,23 @@ fn run() -> Result<ExitCode> {
             None => epic.stories.iter().filter(|e| e.status == "open").collect(),
         };
         for story in candidates {
-            let why = blockers(story, &done);
-            if why.is_empty() {
-                let ready =
-                    Ready { path: &epic.path, epic: &epic.id, title: &epic.title, story, criteria: &epic.criteria };
+            let why: Vec<String> = blockers(story, &done).into_iter().map(|w| format!("{}: {w}", story.id)).collect();
+            let named = story_id.is_some();
+            if why.is_empty() || named {
+                let blocked = !why.is_empty();
+                let not_ready = blocked.then_some(why);
+                let ready = Ready {
+                    path: &epic.path,
+                    epic: &epic.id,
+                    title: &epic.title,
+                    story,
+                    criteria: &epic.criteria,
+                    not_ready,
+                };
                 println!("{}", serde_json::to_string_pretty(&ready)?);
-                return Ok(ExitCode::SUCCESS);
+                return Ok(if blocked { ExitCode::from(1) } else { ExitCode::SUCCESS });
             }
-            reasons.extend(why.into_iter().map(|w| format!("{}: {w}", story.id)));
+            reasons.extend(why);
             if story_id.is_none() && target != "next" {
                 // An epic builds its stories in order: the first open one that is not ready blocks the rest.
                 break;
@@ -185,27 +276,19 @@ fn blockers(story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
     why
 }
 
-/// The context names the declaration holds, in its order, from the loop's table of it; why not, when it cannot be
-/// read.
-fn context_names() -> Result<Vec<String>, String> {
-    let text = fs::read_to_string(TABLE).map_err(|e| format!("{TABLE} cannot be read ({e})"))?;
+/// The context names the declaration holds, in its order, from the loop's table of it as the source has it; why not,
+/// when it cannot be read.
+fn context_names(source: &Source) -> Result<Vec<String>, String> {
+    let text = source.read(TABLE).map_err(|e| format!("{TABLE} cannot be read ({e:#})"))?;
     let table: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{TABLE} is not JSON ({e})"))?;
     let all = table["contexts"].as_array().ok_or_else(|| format!("{TABLE} holds no contexts"))?;
     Ok(all.iter().filter_map(|c| c["name"].as_str().map(str::to_string)).collect())
 }
 
-fn load_all() -> Result<Vec<Epic>> {
-    let mut paths: Vec<PathBuf> = fs::read_dir(EPICS)
-        .with_context(|| format!("reading {EPICS} (run from the checkout's root)"))?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| {
-            p.extension().is_some_and(|x| x == "md")
-                && !matches!(p.file_name().and_then(|n| n.to_str()), Some("index.md" | "_template.md"))
-        })
-        .collect();
-    paths.sort();
-    let names = context_names();
-    let mut epics: Vec<Epic> = paths.iter().map(|p| parse(p, &names)).collect::<Result<_>>()?;
+fn load_all(source: &Source) -> Result<Vec<Epic>> {
+    let names = context_names(source);
+    let mut epics: Vec<Epic> =
+        source.epics()?.into_iter().map(|p| Ok(parse(&source.read(&p)?, p, &names))).collect::<Result<_>>()?;
     // Story ids are unique across every epic (index.md): a story id two epics hold is a problem of each.
     let held: Vec<(String, String)> =
         epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.clone(), s.id.clone()))).collect();
@@ -221,11 +304,9 @@ fn load_all() -> Result<Vec<Epic>> {
     Ok(epics)
 }
 
-fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Epic> {
-    let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    let rel = path.to_string_lossy().into_owned();
+fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic {
     let mut epic = Epic {
-        path: rel,
+        path,
         id: String::new(),
         title: String::new(),
         has_done: false,
@@ -233,7 +314,7 @@ fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Epic> {
         stories: Vec::new(),
         problems: Vec::new(),
     };
-    let body = strip_frontmatter(&text);
+    let body = strip_frontmatter(text);
     let mut section = "";
     let mut lines = body.lines().peekable();
     while let Some(line) = lines.next() {
@@ -285,10 +366,20 @@ fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Epic> {
                             story.size = size.trim().to_string();
                             story.size_reason = Some(reason.trim()).filter(|r| !r.is_empty()).map(str::to_string);
                         }
+                        "Risk" => {
+                            let (risk, reason) = value.split_once(':').unwrap_or((&value, ""));
+                            let risk = risk.trim().trim_end_matches('.').trim();
+                            story.risk = Some(risk).filter(|r| !r.is_empty()).map(str::to_string);
+                            story.risk_reason = Some(reason.trim()).filter(|r| !r.is_empty()).map(str::to_string);
+                        }
                         "Status" => story.status = value.to_lowercase(),
                         "Depends on" => story.depends_on = ids(&value),
                         "Open decisions" => story.open_decisions = value,
-                        "Done when" => story.done_when = value,
+                        "Done when" => {
+                            story.done_commands = done_commands(&value);
+                            story.spec_risk = spec_risk(&value);
+                            story.done_when = value;
+                        }
                         "Contexts" => story.contexts = contexts(&value),
                         "Commands" => story.commands = commands(&value),
                         "Read" => story.read = reads(&value),
@@ -302,6 +393,9 @@ fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Epic> {
                 _ => {}
             }
         }
+    }
+    for (story, section) in epic.stories.iter_mut().zip(sections(text)) {
+        story.section = Some(section);
     }
     if epic.id.is_empty() {
         epic.problems.push("no `# <id>: <title>` heading".into());
@@ -324,7 +418,7 @@ fn parse(path: &Path, names: &Result<Vec<String>, String>) -> Result<Epic> {
             epic.problems.extend(declared(e, names));
         }
     }
-    Ok(epic)
+    epic
 }
 
 /// What a story that is not done declares wrongly (D-010): no Contexts, a name the declaration does not hold (named
@@ -380,6 +474,60 @@ fn commands(value: &str) -> Vec<String> {
     out
 }
 
+/// Where each story's section is in an epic's text, in their order: from its `### ` heading under `## Stories` to its
+/// last line that is not blank before the next heading of the levels the epic uses (`#`, `##`, `###`), counted from 1.
+fn sections(text: &str) -> Vec<Section> {
+    let lines: Vec<&str> = text.lines().collect();
+    let heading = |l: &str| l.starts_with("# ") || l.starts_with("## ") || l.starts_with("### ");
+    let mut out = Vec::new();
+    let mut stories = false;
+    for (i, line) in lines.iter().enumerate() {
+        if let Some(h) = line.strip_prefix("## ") {
+            stories = h.trim() == "Stories";
+        } else if line.starts_with("# ") {
+            stories = false;
+        } else if stories && line.starts_with("### ") {
+            let next = lines[i + 1..].iter().position(|l| heading(l)).map_or(lines.len(), |at| i + 1 + at);
+            let end = (i..next).rev().find(|&j| !lines[j].trim().is_empty()).unwrap_or(i);
+            out.push(Section { start: i + 1, end: end + 1 });
+        }
+    }
+    out
+}
+
+/// The commands of a Done when line: each of its code spans, split at `&&`, each trimmed.
+fn done_commands(value: &str) -> Vec<String> {
+    value
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .flat_map(|span| span.split("&&"))
+        .map(str::trim)
+        .filter(|c| !c.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// The risk a done check names in a sentence of its own, `Risk: <level>.`, outside a code span: a span that quotes
+/// the rule (`` `Risk: high.` ``) rates nothing, and a span stands as a word, so a sentence that ends on one still ends.
+fn spec_risk(value: &str) -> Option<String> {
+    let prose: String = value
+        .split('`')
+        .enumerate()
+        .map(|(i, part)| if i % 2 == 1 { "code" } else { part })
+        .collect::<Vec<_>>()
+        .concat();
+    prose.match_indices("Risk:").find_map(|(at, word)| {
+        let before = &prose[..at];
+        let starts = before.is_empty()
+            || (before.ends_with(char::is_whitespace) && before.trim_end().ends_with(['.', '!', '?']));
+        let after = prose[at + word.len()..].trim_start();
+        let level = ["low", "medium", "high"].into_iter().find(|l| after.starts_with(&format!("{l}.")))?;
+        let rest = &after[level.len() + 1..];
+        (starts && (rest.is_empty() || rest.starts_with(char::is_whitespace))).then(|| level.to_string())
+    })
+}
+
 /// The entries of a Read line, `` `path` — why; `path` — why ``: each path its code span, each reason the words after
 /// it, an entry ending where a `;` is followed by the next entry's code span.
 fn reads(value: &str) -> Vec<ReadEntry> {
@@ -398,12 +546,14 @@ fn reads(value: &str) -> Vec<ReadEntry> {
     out
 }
 
-/// Whether a line, its indent trimmed, starts a list item: a bullet (`-`, `*`, `+`) or a number and `.` or `)`,
-/// then a space.
+/// Whether a line, its indent trimmed, starts a list item that interrupts the lines it follows: a bullet (`-`, `*`,
+/// `+`) or the number 1 and `.` or `)`, then a space. CommonMark lets an ordered list interrupt a paragraph only when it
+/// starts at 1, so a wrapped line that opens with another number (`642) and the reviewers' lenses`) goes on its field.
 fn list_item(t: &str) -> bool {
     let numbered = t.trim_start_matches(|c: char| c.is_ascii_digit());
+    let number = &t[..t.len() - numbered.len()];
     ["- ", "* ", "+ "].iter().any(|m| t.starts_with(m))
-        || (numbered.len() < t.len() && (numbered.starts_with(". ") || numbered.starts_with(") ")))
+        || (number.parse::<u64>() == Ok(1) && (numbered.starts_with(". ") || numbered.starts_with(") ")))
 }
 
 /// How far a line is indented: its leading spaces and tabs.

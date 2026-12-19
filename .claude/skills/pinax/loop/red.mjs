@@ -1,12 +1,10 @@
 // red.mjs: the proof that a story's tests failed before its code. At the tests commit, which holds test paths alone,
-// the tests it adds or changes run once, through the launcher: from pytest's own JUnit report, at least one fails on
-// an assertion, none errors (a collection or setup error is not red) and none fails while it is set up (red.setup);
-// one already passing is listed, never
-// refused. A run that fails while its report shows no failure or error is the loop's fault (exit 3), never a verdict.
-// A check's fixture case is red when the check's fixtures fail. The record names the commit and its tree, so anyone
-// can run the proof again from the history, and a tests commit reworded, or rebased as it was, keeps it. Before any test runs, the fast checks
-// the config names (precheck.red: the commit messages, the lint) run on the tests commit: what they refuse is named,
-// no test runs, and it is not red, so a message is fixed before red proves the commit it would rewrite. A story that reshapes the tests alone (lib.mjs testsOnly) has no red: it is refused.
+// the tests it adds or changes run once, through the launcher: from the JUnit report it writes (nextest's, and node's
+// for the loop's own tests), at least one fails on an assertion, none errors and none fails while it is set up
+// (red.setup); one already passing is listed, never refused. A run that fails while its report shows no failure or
+// error is the loop's fault (exit 3), never a verdict. The record names the commit and its tree, so anyone can run the
+// proof again from the history, and a tests commit reworded, or rebased as it was, keeps it. A story that reshapes the
+// tests alone (lib.mjs testsOnly) has no red: it is refused.
 // A refactor (its Refactor field, index.md) whose tests all pass on the code as it is has no red, and red says so
 // rather than failing it (exit 0, its record's `refactor` true); one whose tests commit holds a failing test is red as
 // any story; one with no tests commit is refused, its gate next.
@@ -28,13 +26,9 @@ import {
   launch,
   now,
   patchOf,
-  precheck,
   readBrief,
-  readJson,
   recordsOf,
   refuse,
-  run,
-  saidOf,
   testsCommitOf,
   testsOnly,
   top,
@@ -43,28 +37,21 @@ import {
 
 const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
 
-// pytest's JUnit report, read with a real XML parser (sax, vendored beside this file: node has none of its own), never
-// pytest's printed text, so a test is counted whatever its name holds. Each testcase gives its failures and errors,
-// each with the exception's first line; one with neither, and not skipped, passed. A failure on an assertion shows
-// `assert …`, AssertionError or pytest's own Failed. Each test is named by its node id where its module is one of the
-// paths run, so the proof can be run again from the record.
+// The run's JUnit report (nextest's, node's), read with a real XML parser (sax, vendored beside this file: node has
+// none of its own), never the runner's printed text, so a test is counted whatever its name holds. Each testcase gives
+// its failures and errors, each with its first line; one with neither, and not skipped, passed. Each test is named by
+// its class and its name (`pinax-spec::story::<test>`, `test::<test>`).
 //
 // What counts as a failure on an assertion is the config's (red.assertion, a regular expression over the failure's
-// type, message and text): for Rust under nextest, a test that compiled, ran and panicked. By default, pytest's: `assert …`, AssertionError or Failed.
+// type, message and text): a Rust test that compiled, ran and panicked; a loop test's AssertionError.
 //
 // A failure raised while the test was being set up (red.setup: what was being set up, and a regular expression over
 // the failure's text, Pinax's harness's own panics: its sandbox, git identity, GnuPG home, the binary) is neither: it
 // proves nothing of the code, so it is kept apart, named by what it was setting up, and the run is not red.
-const report = (file, paths, cfg) => {
-  const assertionRe = cfg.red.assertion ? new RegExp(cfg.red.assertion, 'm') : null
+const report = (file, cfg) => {
+  const assertionRe = new RegExp(cfg.red.assertion, 'm')
   const setupRules = (cfg.red.setup || []).map((r) => ({ what: r.what, re: new RegExp(r.match, 'm') }))
-  const modules = paths.map((p) => [p.replace(/\.py$/, '').replaceAll('/', '.'), p])
-  const nodeId = (classname, name) => {
-    const found = modules.find(([m]) => classname === m || classname.startsWith(`${m}.`))
-    if (!found) return classname ? `${classname}::${name}` : name
-    const inner = classname.slice(found[0].length + 1)
-    return [found[1], ...(inner ? inner.split('.') : []), name].join('::')
-  }
+  const nameOf = (classname, name) => (classname ? `${classname}::${name}` : name)
   const firstLine = (outcome) => (outcome.message || outcome.text).trim().split('\n')[0]
   const out = { failed: [], errors: [], setup: [], passed: [] }
   const parser = sax.parser(true)
@@ -72,7 +59,7 @@ const report = (file, paths, cfg) => {
   let inside = null
   parser.onopentag = ({ name, attributes }) => {
     if (name === 'testcase') {
-      current = { test: nodeId(attributes.classname || '', attributes.name || ''), outcomes: [] }
+      current = { test: nameOf(attributes.classname || '', attributes.name || ''), outcomes: [] }
     } else if (current && ['failure', 'error', 'skipped'].includes(name)) {
       inside = { kind: name, type: attributes.type || '', message: attributes.message || '', text: '' }
       current.outcomes.push(inside)
@@ -95,10 +82,7 @@ const report = (file, paths, cfg) => {
           out.setup.push({ test: current.test, what: setup.what, message: line.trim() })
           continue
         }
-        const assertion = assertionRe
-          ? assertionRe.test(whole)
-          : /^(assert\b|AssertionError\b|Failed\b|Failed:)/.test(message)
-        out.failed.push({ test: current.test, assertion, message })
+        out.failed.push({ test: current.test, assertion: assertionRe.test(whole), message })
       }
     }
     if (!current.outcomes.length) out.passed.push(current.test)
@@ -110,57 +94,39 @@ const report = (file, paths, cfg) => {
 
 const prove = (where, cfg, paths) => {
   const tests = new RegExp(cfg.red.tests)
-  const pyTests = paths.filter((p) => tests.test(p) && fs.existsSync(path.join(where, p)))
-  // The arguments that ask the test runner for its JUnit report (pytest's --junitxml=<file>, scripts/dev's --junit
-  // <file>), and the exit statuses that say the tests did not build: a verdict (not red), never the loop's fault.
-  const junitArgs = (file) => (cfg.red.junit || ['--junitxml={file}']).map((a) => a.replaceAll('{file}', file))
+  const files = paths.filter((p) => tests.test(p) && fs.existsSync(path.join(where, p)))
+  // The arguments that ask the launcher's test step for its JUnit report (`--junit <file>`), and the exit statuses
+  // that say the tests did not build: a verdict (not red), never the loop's fault.
+  const junitArgs = (file) => cfg.red.junit.map((a) => a.replaceAll('{file}', file))
   const buildFailed = new Set(cfg.red.buildFailed || [])
-  const checks = []
-  for (const p of paths) {
-    for (const rule of cfg.red.fixtures || []) {
-      const m = p.match(new RegExp(rule.match))
-      if (m) checks.push(rule.check.replace(/\{(\d)\}/g, (_, i) => m[Number(i)]))
-    }
-  }
   const out = { commands: [], failed: [], errors: [], setup: [], passed: [] }
-  if (pyTests.length) {
-    // The report goes under .run/, which the launcher keeps writable; a stale one is never read.
-    const junit = cfg.red.report || path.join('.run', 'red', 'junit.xml')
-    fs.rmSync(path.join(where, junit), { force: true })
-    const args = [...cfg.commands.test, ...junitArgs(junit), ...pyTests]
-    const done = launch(where, cfg, args)
-    out.commands.push({ command: args.join(' '), exit: done.status })
-    const tail = `${done.stdout}\n${done.stderr}`.trim().slice(-500)
-    let s
-    if (buildFailed.has(done.status) && !fs.existsSync(path.join(where, junit))) {
-      out.errors.push({ test: 'the build', message: `the tests did not build (exit ${done.status}): ${tail.split('\n').filter((l) => /^error/.test(l)).slice(0, 3).join(' | ') || tail.slice(-200)}` })
-      return out
-    }
-    try {
-      s = report(path.join(where, junit), pyTests, cfg)
-    } catch (e) {
-      const why = e.message.split('\n')[0]
-      fault(`the test run (exit ${done.status}) left no report red can read at ${junit}: ${why}\n${tail}`)
-    }
-    // A run that fails with nothing failing in its report broke outside the tests: the loop's fault, never a verdict.
-    if (done.status !== 0 && !s.failed.length && !s.errors.length && !s.setup.length) {
-      fault(`the test run exited ${done.status} while its report shows no failure or error:\n${tail}`)
-    }
-    out.failed.push(...s.failed)
-    out.errors.push(...s.errors)
-    out.setup.push(...s.setup)
-    out.passed.push(...s.passed)
+  if (!files.length) return out
+  // A stale report is never read.
+  const junit = cfg.red.report
+  fs.rmSync(path.join(where, junit), { force: true })
+  const args = [...cfg.commands.test, ...junitArgs(junit), ...files]
+  const done = launch(where, cfg, args)
+  out.commands.push({ command: args.join(' '), exit: done.status })
+  const tail = `${done.stdout}\n${done.stderr}`.trim().slice(-500)
+  if (buildFailed.has(done.status) && !fs.existsSync(path.join(where, junit))) {
+    out.errors.push({ test: 'the build', message: `the tests did not build (exit ${done.status}): ${tail.split('\n').filter((l) => /^error/.test(l)).slice(0, 3).join(' | ') || tail.slice(-200)}` })
+    return out
   }
-  for (const id of [...new Set(checks)]) {
-    const args = ['check', id, '--fixtures']
-    const done = launch(where, cfg, args)
-    const text = `${done.stdout}\n${done.stderr}`
-    out.commands.push({ command: args.join(' '), exit: done.status })
-    if (done.status !== 0 && /^(FAIL\b|no such check\b)/m.test(text)) {
-      out.failed.push({ test: `${id} fixtures`, assertion: true, message: (text.match(/^(FAIL.*|no such check.*)$/m) || [''])[0] })
-    } else if (done.status === 0) out.passed.push(`${id} fixtures`)
-    else out.errors.push({ test: `${id} fixtures`, message: text.trim().slice(-300) })
+  let s
+  try {
+    s = report(path.join(where, junit), cfg)
+  } catch (e) {
+    const why = e.message.split('\n')[0]
+    fault(`the test run (exit ${done.status}) left no report red can read at ${junit}: ${why}\n${tail}`)
   }
+  // A run that fails with nothing failing in its report broke outside the tests: the loop's fault, never a verdict.
+  if (done.status !== 0 && !s.failed.length && !s.errors.length && !s.setup.length) {
+    fault(`the test run exited ${done.status} while its report shows no failure or error:\n${tail}`)
+  }
+  out.failed.push(...s.failed)
+  out.errors.push(...s.errors)
+  out.setup.push(...s.setup)
+  out.passed.push(...s.passed)
   return out
 }
 
@@ -189,8 +155,7 @@ export const red = async () => {
   let where = root
   let tree = null
   if (head(root) !== testsCommit.sha) {
-    // Beside the checkout, as a worktree of its own: its launcher finds what a worktree's finds there (the install
-    // config, its own compose project).
+    // Beside the checkout, as a worktree of its own.
     tree = `${root}-red-${testsCommit.sha.slice(0, 8)}`
     // Only a copy of its own goes: a folder there that git does not list as a worktree is someone else's.
     const listed = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '').split('\n')
@@ -204,27 +169,13 @@ export const red = async () => {
     if (changed.length) refuse(`the tree is not clean: ${changed.join(', ')}`)
   }
   let proof
-  let fast
   try {
-    fast = precheck(where, cfg, 'red')
-    proof = fast.failures.length ? { commands: [], failed: [], errors: [], setup: [], passed: [] } : prove(where, cfg, paths)
+    proof = prove(where, cfg, paths)
   } finally {
-    if (tree) {
-      git(['worktree', 'remove', '--force', tree], { cwd: root, allow: true })
-      // The copy's own compose project (its containers, network and volumes) goes with it.
-      if (cfg.copyCleanup) {
-        const name = path.basename(tree).toLowerCase().replace(/[^a-z0-9_-]/g, '-')
-        run(cfg.copyCleanup.map((a) => a.replace('{name}', name)), { cwd: root })
-      }
-    }
+    if (tree) git(['worktree', 'remove', '--force', tree], { cwd: root, allow: true })
   }
   const onAssertion = proof.failed.filter((f) => f.assertion)
-  const refused = fast.failures.length
-    ? `the fast checks refused the tests commit before any test ran: ${saidOf(fast.failures).join('; ')}`
-    : null
-  const why = refused
-    ? refused
-    : proof.errors.length
+  const why = proof.errors.length
     ? `${proof.errors.length} errored: ${proof.errors.map((e) => e.test).join(', ')}`
     : proof.setup.length
     ? `${proof.setup.length} failed in ${proof.setup.length === 1 ? 'its' : 'their'} setup: ${[...new Set(proof.setup.map((f) => f.what))].join(', ')}`
@@ -233,9 +184,9 @@ export const red = async () => {
       : proof.failed.length
         ? 'none failed on an assertion'
         : 'none failed'
-  const ok = !refused && onAssertion.length > 0 && proof.errors.length === 0 && proof.setup.length === 0
+  const ok = onAssertion.length > 0 && proof.errors.length === 0 && proof.setup.length === 0
   // A refactor's tests that all pass on the code as it is prove what it must keep: no red, and no verdict against it.
-  const kept = Boolean(refactor) && !ok && !refused && !proof.failed.length && !proof.errors.length && !proof.setup.length && proof.passed.length > 0
+  const kept = Boolean(refactor) && !ok && !proof.failed.length && !proof.errors.length && !proof.setup.length && proof.passed.length > 0
   const record = {
     commit: testsCommit.sha,
     tree: testsCommit.tree || null,
@@ -246,7 +197,6 @@ export const red = async () => {
     ok,
     why: kept ? `a refactor: its ${proof.passed.length} ${proof.passed.length === 1 ? 'test passes' : 'tests pass'} on the code as it is, so it has no red` : why,
     refactor: kept,
-    precheck: fast,
     ...proof,
     at: now(),
   }
@@ -254,8 +204,7 @@ export const red = async () => {
   const text = [
     kept
       ? `red at ${testsCommit.sha.slice(0, 12)}: a refactor with no red: ${record.why.replace(/^a refactor: /, '')}, as a refactor's should (the gate holds it to the black-box tests and goldens already there)`
-      : `red at ${testsCommit.sha.slice(0, 12)}: ${ok ? 'red' : 'not red'}: ${refused ? 'the fast checks refused it before any test ran' : why}`,
-    ...fast.failures.flatMap((f) => [`  ${f.check} failed:`, ...f.findings.map((l) => `    ${l}`)]),
+      : `red at ${testsCommit.sha.slice(0, 12)}: ${ok ? 'red' : 'not red'}: ${why}`,
     ...onAssertion.map((f) => `  failed: ${f.test}`),
     ...proof.failed.filter((f) => !f.assertion).map((f) => `  failed, not on an assertion: ${f.test}: ${f.message}`),
     ...proof.errors.map((e) => `  errored: ${e.test}: ${e.message}`),

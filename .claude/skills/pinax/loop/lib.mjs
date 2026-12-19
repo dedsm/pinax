@@ -8,7 +8,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { briefRecord, fixesIn, storyId, storyIds, storyIn } from './mapping.mjs'
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url))
 const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
@@ -150,8 +149,7 @@ export const now = () => {
   lastStamp = Math.max(Date.now(), lastStamp + 1)
   return new Date(lastStamp).toISOString()
 }
-// Records oldest first by their `at`, read as times, so a stamp from before the loop kept milliseconds
-// ("…:00Z") sorts before one of the same second that keeps them ("…:00.500Z"); a record with no time sorts last.
+// Records oldest first by their `at`, read as times; a record with no time sorts last.
 const timeOf = (r) => {
   const t = Date.parse(r && r.at)
   return Number.isFinite(t) ? t : Infinity
@@ -159,13 +157,6 @@ const timeOf = (r) => {
 export const byTime = (a, b) => {
   const [x, y] = [timeOf(a), timeOf(b)]
   return x === y ? 0 : x < y ? -1 : 1
-}
-
-// An estimate as the lines of code and of tests it adds ("about 20 lines of code and 30 of tests", "added" after it
-// or not), as the gate measures them; null when it states them otherwise, which the brief names as a gap.
-export const estimateOf = (text) => {
-  const m = String(text || '').match(/\babout ([\d,]+) lines of code and ([\d,]+) (?:lines )?of tests\b/)
-  return m ? { code: Number(m[1].replaceAll(',', '')), tests: Number(m[2].replaceAll(',', '')) } : null
 }
 
 // The machine as a run starts: its CPUs' busy and idle time, and its load. `spentSince` gives the run's wall time,
@@ -206,7 +197,7 @@ export const base = (root, cfg, story = null) => {
   const lastBrief = Math.max(-Infinity, ...folders.map((d) => mtime(path.join(d, 'brief.json'))))
   const fresh = story && !fs.existsSync(path.join(recordsOf(root, cfg, story), 'brief.json'))
   for (const dir of folders) {
-    if (fresh && storyId(path.basename(dir)) !== storyId(story)) continue
+    if (fresh && path.basename(dir) !== story) continue
     const file = path.join(dir, 'push.json')
     const pull = readJson(file)
     if (!pull?.base || lastBrief > mtime(file)) continue
@@ -333,17 +324,24 @@ export const fixNow = (root, list, answer) => {
   const want = answer.patch || commitPatch(root, answer.fixed)
   return (want && list.find((c) => commitPatch(root, c.sha) === want)?.sha) || null
 }
+// A commit's trailers, as git reads them: its Story: (the story it builds, its last) and its Fixes-story: (the stories
+// whose landed code it fixes), each a log format of its own.
+export const TRAILERS = '%(trailers:key=Story,valueonly,separator=%x2C)%x1f%(trailers:key=Fixes-story,valueonly,separator=%x2C)'
+const idsOf = (values) => [...new Set(String(values || '').split(',').map((v) => v.trim()).filter(Boolean))]
+// The story a commit builds, by its last Story: trailer; null with none.
+export const storyOf = (root, rev) => idsOf(git(['log', '-1', '--format=%(trailers:key=Story,valueonly,separator=%x2C)', rev], { cwd: root, allow: true })).pop() ?? null
+// An extended regular expression for `git log -E --grep` that finds a story's commits by its Story: trailer.
+export const storyGrep = (id) => `^Story:[[:space:]]*${String(id).replace(/[.[\]()*+?^$\\|{}]/g, '\\$&')}[[:space:]]*$`
 export const commits = (root, from) => {
-  const out = git(['log', '--reverse', '--format=%x1e%H%x1f%T%x1f%B%x1f', '--name-status', '--no-renames', `${from}..HEAD`], {
+  const out = git(['log', '--reverse', `--format=%x1e%H%x1f%T%x1f%B%x1f${TRAILERS}%x1f`, '--name-status', '--no-renames', `${from}..HEAD`], {
     cwd: root,
   })
   return out
     .split('\x1e')
     .filter((s) => s.trim())
     .map((chunk) => {
-      const [sha, tree, body, rest] = chunk.split('\x1f')
-      // Its Story: trailer, or the one it carried before D-012, as its ST id (mapping.mjs).
-      const trailer = storyIn(body)
+      const [sha, tree, body, story, fixes, rest] = chunk.split('\x1f')
+      const trailer = idsOf(story).pop() ?? null
       const files = (rest || '')
         .split('\n')
         .map((l) => l.trim())
@@ -352,7 +350,7 @@ export const commits = (root, from) => {
           const [status, ...p] = l.split('\t')
           return { status: status[0], path: p.join('\t') }
         })
-      return { sha: sha.trim(), tree, subject: body.split('\n')[0], story: trailer, fixes: fixesIn(body), files }
+      return { sha: sha.trim(), tree, subject: body.split('\n')[0], story: trailer, fixes: idsOf(fixes), files }
     })
 }
 export const dirty = (root) =>
@@ -362,14 +360,10 @@ export const dirty = (root) =>
     .map((l) => l.slice(3))
 
 // The records of a story, in the worktree's records folder (git ignores it).
-// A run begun before D-012 keeps its records under its old id (tmp/loop/E67/): they are found there, never moved.
-export const recordsOf = (root, cfg, story) => {
-  const all = storyIds(story).map((id) => path.join(root, cfg.records, id))
-  return all.find((dir) => fs.existsSync(dir)) || all[0]
-}
+export const recordsOf = (root, cfg, story) => path.join(root, cfg.records, story)
 export const allRecords = (root, cfg) => path.join(root, cfg.records)
-// A run's brief record, one written before D-012 read in the new words (mapping.mjs); `fallback` when it has none.
-export const readBrief = (dir, fallback = null) => briefRecord(readJson(path.join(dir, 'brief.json'), fallback))
+// A run's brief record; `fallback` when it has none.
+export const readBrief = (dir, fallback = null) => readJson(path.join(dir, 'brief.json'), fallback)
 // The clone's shared git directory, where the loop keeps what every worktree shares and outlives any of them: when the
 // retro was last done, and a copy of every run's report (P10).
 export const sharedDir = (root) => path.join(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root }), 'pinax-loop')
@@ -381,8 +375,8 @@ export const SPEC = 'spec-'
 export const isSpec = (story) => String(story).startsWith(SPEC)
 // What a run is: a feat build of a story, or a change to the specs alone (a retro's proposals, an epic edit). A landed
 // story is a feat run that landed: health, the tally's builds and the retro's rhythm count those alone, never a stopped
-// run or a specs-only one. A report from before the kind was written is known by its story's name.
-export const runKind = (r) => r.kind || (isSpec(r.story) ? 'specs' : 'feat')
+// run or a specs-only one.
+export const runKind = (r) => r.kind
 export const landedStory = (r) => r.status === 'landed' && runKind(r) === 'feat'
 export const specChange = (root, cfg) => {
   const mine = commits(root, base(root, cfg))
@@ -399,7 +393,7 @@ export const specChange = (root, cfg) => {
 // brief (pushed by hand, so no push record names its base), else the story of the latest brief in the records. Commits
 // with no story that touch more than the specs are refused, their paths named, whatever brief the records still hold.
 export const currentStory = (root, cfg, given) => {
-  if (given) return storyId(given)
+  if (given) return given
   const spec = specChange(root, cfg)
   if (spec && !spec.others.length) return spec.id
   const trailed = (spec ? spec.commits : []).filter((c) => c.story)
@@ -419,7 +413,7 @@ export const currentStory = (root, cfg, given) => {
       .sort((a, b) => mtime(a) - mtime(b))
     if (gated.length) return path.basename(path.dirname(gated[gated.length - 1]))
   }
-  if (briefs.length && !spec) return storyId(path.basename(path.dirname(briefs[briefs.length - 1])))
+  if (briefs.length && !spec) return path.basename(path.dirname(briefs[briefs.length - 1]))
   if (spec) {
     refuse(
       `no story, and no change to the specs alone: ${spec.others.join(', ')} ${spec.others.length > 1 ? 'are' : 'is'} ` +
@@ -458,11 +452,10 @@ export const launch = (root, cfg, args) => {
 }
 
 // The failures in the JUnit reports a run of the checks left in a folder (the config's checkReports.dir), written
-// since `since` (milliseconds): each failed check, named by its report's file as the runner names it, never by the
-// tool's own suite (ruff's names each file, pytest's is `pytest`), with the first lines of what it found, read with a
-// real XML parser. A failure the tool reported says where (its testcase's file or class) and what (its name: a test,
-// a rule code) before its text; one the runner wrote for the whole check (its classname the check's id) is its text
-// alone. An advisory check's failures fail nothing, and are left out.
+// since `since` (milliseconds): each failed check, named by its report's file, with the first lines of what it found,
+// read with a real XML parser. A failure the tool reported says where (its testcase's file or class) and what (its
+// name, a test's) before its text; one the runner wrote for the whole check (its classname the check's id) is its text
+// alone.
 export const junitFailures = (dir, since = 0, { lines = 12 } = {}) => {
   let names = []
   try {
@@ -476,12 +469,10 @@ export const junitFailures = (dir, since = 0, { lines = 12 } = {}) => {
     if (fs.statSync(file).mtimeMs + 1000 < since) continue
     const check = name.replace(/\.xml$/, '')
     const found = []
-    let advisory = false
     let testcase = null
     let inside = null
     const parser = sax.parser(true)
     parser.onopentag = ({ name: tag, attributes }) => {
-      if (tag === 'property' && attributes.name === 'advisory' && attributes.value === 'true') advisory = true
       if (tag === 'testcase') testcase = attributes
       if (tag === 'failure' || tag === 'error') {
         const where = (testcase && (testcase.file || testcase.classname)) || ''
@@ -503,7 +494,7 @@ export const junitFailures = (dir, since = 0, { lines = 12 } = {}) => {
       out.push({ check, findings: [`its report ${name} could not be read`], more: 0 })
       continue
     }
-    if (advisory || !found.length) continue
+    if (!found.length) continue
     const findings = found
       .flatMap((f) => {
         const body = (f.text.trim() || f.message).split('\n').map((l) => l.trimEnd()).filter((l) => l.trim())
@@ -513,20 +504,6 @@ export const junitFailures = (dir, since = 0, { lines = 12 } = {}) => {
     out.push({ check, findings: findings.slice(0, lines), more: Math.max(0, findings.length - lines) })
   }
   return out
-}
-// The fast checks the config names for a step (precheck.red, precheck.gate), run once through the launcher in `where`
-// before the slow work: what each that failed found, from its own report, so a commit message or a lint finding the
-// full check would refuse is named in seconds. Empty when they pass, or when the config names none.
-export const precheck = (where, cfg, step) => {
-  const ids = cfg.precheck?.[step] || []
-  if (!ids.length) return { command: null, failures: [] }
-  const since = Date.now()
-  const args = ['check', ...ids]
-  const done = launch(where, cfg, args)
-  if (done.status === 0) return { command: args.join(' '), exit: 0, failures: [] }
-  const failures = junitFailures(path.join(where, '.run', 'junit'), since)
-  const tail = `${done.stdout}\n${done.stderr}`.trim().split('\n').slice(-12)
-  return { command: args.join(' '), exit: done.status, failures: failures.length ? failures : [{ check: ids.join(', '), findings: tail, more: 0 }] }
 }
 export const saidOf = (failures) =>
   failures.map((f) => `${f.check} failed: ${f.findings.join(' | ')}${f.more ? ` (and ${f.more} more lines)` : ''}`)
@@ -663,118 +640,6 @@ export const riskNow = (root, cfg, said, mine, rerating = null) => {
 
 // The sizes a story may have, smallest first, as the epics index gives them; past the largest it should have split.
 export const SIZES = ['XS', 'S', 'M']
-
-// The project's files: git's list where git is there, else a walk of the tree (a check's copy) that leaves out what
-// the config ignores and the folders named.
-export const files = (root, cfg, { walk = false, ignored = [] } = {}) => {
-  const ignore = [...(cfg.domains?.ignore || []), ...ignored.flatMap((d) => [`${d}/**`, `**/${d}/**`])]
-  let list = null
-  if (!walk) {
-    const out = git(['ls-files', '-z'], { cwd: root, allow: true })
-    if (out !== null) list = out.split('\0').filter(Boolean)
-  }
-  if (list === null) {
-    list = []
-    const visit = (dir, rel) => {
-      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        const r = rel ? `${rel}/${e.name}` : e.name
-        if (matches(ignore, r) || matches(ignore, `${r}/`)) continue
-        if (e.isDirectory()) {
-          if (ignored.includes(e.name) || e.name === '.git') continue
-          visit(path.join(dir, e.name), r)
-        } else if (e.isFile()) list.push(r)
-      }
-    }
-    visit(root, '')
-  }
-  return list.filter((f) => fs.existsSync(path.join(root, f)) && !matches(ignore, f)).sort()
-}
-
-// The domain map: each derived domain once per directory its `each` glob finds, then each declared one. A domain is
-// its name, the names Touches may call it by, its path globs and the strings that show another domain depends on it.
-export const domains = (cfg, list) => {
-  const out = []
-  const dirs = new Set()
-  for (const f of list) {
-    const parts = f.split('/')
-    for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'))
-  }
-  for (const rule of cfg.domains?.derived || []) {
-    const re = globRe(rule.each)
-    for (const dir of [...dirs].sort()) {
-      if (!re.test(dir)) continue
-      const name = dir.split('/').pop()
-      // {ident}: the name as a Rust path segment (pinax-fs → pinax_fs), for the refs that show a crate in use.
-      const fill = (s) => s.replaceAll('{name}', name).replaceAll('{ident}', name.replaceAll('-', '_'))
-      out.push({
-        name: fill(rule.name),
-        aliases: (rule.aliases || []).map(fill),
-        paths: rule.paths.map(fill),
-        refs: (rule.refs || []).map(fill),
-      })
-    }
-  }
-  for (const d of cfg.domains?.declared || []) out.push({ aliases: [], refs: [], ...d })
-  return out
-}
-// The loop's own files, as globs: the paths of the domain the retro's config names (EP16's AC20), so the loop is mapped
-// once, in the domain map, never in a list of its own.
-export const loopGlobs = (cfg) => (cfg.domains?.declared || []).find((d) => d.name === cfg.retro?.domain)?.paths || []
-export const inNoDomain = (map, list) => list.filter((f) => !map.some((d) => matches(d.paths, f)))
-
-// The domains a Touches entry names, by its head (what comes before the first colon outside a code span or a
-// parenthesis): each name in it (joined by commas or "and") a domain's name or one of its aliases, case and a leading
-// "the" aside; a name that carries its path in a parenthesis or a code span is the domain the path is in. Empty when
-// the head names none, or names one no domain answers to.
-const plain = (s) =>
-  String(s)
-    .toLowerCase()
-    .replace(/^the\s+/, '')
-    .replace(/`/g, '')
-    .trim()
-const headOf = (entry) => {
-  let depth = 0
-  let code = false
-  const text = String(entry)
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (c === '`') code = !code
-    else if (!code && c === '(') depth++
-    else if (!code && c === ')') depth = Math.max(0, depth - 1)
-    else if (!code && !depth && c === ':') return text.slice(0, i)
-  }
-  return text
-}
-const byName = (map, name) => map.find((d) => [d.name, ...d.aliases].some((n) => plain(n) === plain(name))) || null
-const byPath = (map, named) => {
-  const file = named.replace(/^\.\//, '').replace(/\/$/, '')
-  return map.find((d) => matches(d.paths, file) || matches(d.paths, `${file}/x`)) || null
-}
-const bare = (part) => part.replace(/\([^()]*\)|`[^`]*`/g, ' ').replace(/\s+/g, ' ').trim()
-export const touchedAll = (map, entry) => {
-  // A name that itself holds "and" (the docs and AGENTS.md) is taken whole first.
-  const whole = byName(map, bare(headOf(entry)))
-  if (whole) return [whole]
-  const found = []
-  for (const part of headOf(entry).split(/,\s*|\s+and\s+/)) {
-    const paths = [...part.matchAll(/\(([^()]*)\)|`([^`]*)`/g)].map((m) => (m[1] ?? m[2]).replace(/`/g, '').trim())
-    const d = byName(map, bare(part)) || paths.map((p) => byPath(map, p)).find(Boolean) || null
-    if (!d) return []
-    if (!found.includes(d)) found.push(d)
-  }
-  return found
-}
-export const touched = (map, entry) => touchedAll(map, entry)[0] || null
-
-// Each line of a file's text, for a domain's size.
-export const lineCount = (root, file) => {
-  try {
-    const text = fs.readFileSync(path.join(root, file), 'utf8')
-    return text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0
-  } catch {
-    return 0
-  }
-}
 
 // Whether a run ran as configured, for the brief, the report and the tally (EP16's AC32, AC33). A model the config
 // names by its family (opus) is any id of that family (claude-opus-5-5, dated or not); a full id is itself.

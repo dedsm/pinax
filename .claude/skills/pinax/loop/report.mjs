@@ -24,7 +24,6 @@ import {
   config,
   currentStory,
   diffRisk,
-  estimateOf,
   findingsByKind,
   git,
   head,
@@ -51,7 +50,6 @@ import {
   top,
   writeJson,
 } from './lib.mjs'
-import { reportRecord, storyIds } from './mapping.mjs'
 
 const ms = (s) => (s ? Date.parse(s) : NaN)
 
@@ -203,9 +201,8 @@ export const report = async (args) => {
   const transcript = path.join(project, `${session}.jsonl`)
   const shared = path.join(sharedDir(root), 'reports')
   const others = othersOf(sessionReports(allRecords(root, cfg), shared, session), story, session)
-  // A report written before D-012, under its old id or in its old fields, is this run's all the same (mapping.mjs).
-  const earlier = [...storyIds(story).map((id) => path.join(shared, `${id}--${session}.json`)), path.join(dir, 'report.json')]
-    .map((f) => reportRecord(readJson(f)))
+  const earlier = [path.join(shared, `${story}--${session}.json`), path.join(dir, 'report.json')]
+    .map((f) => readJson(f))
     .filter((r) => r && r.session === session && r.span)
   const start = startOf({
     kind,
@@ -285,9 +282,7 @@ export const report = async (args) => {
   const spec = said.story
     ? {
         done_check_chars: String(said.story.done_when || '').length,
-        estimate_lines: estimateOf(said.story.estimate),
         gaps: said.gaps || [],
-        touches: (said.story.touches || []).length,
       }
     : null
   const agents = entries.filter((e) => e.role !== 'builder').length
@@ -309,9 +304,9 @@ export const report = async (args) => {
     // The span the run counted over: its start, its end and the session's runs nested in it, left out (P32).
     span: spanRecord({ ...span, end: Math.max(Date.now(), ...entries.map((e) => ms(e.end)).filter(Number.isFinite)) }),
     size: lastGate ? lastGate.size : null,
-    estimate: said.story ? said.story.estimate || null : null,
     spec,
-    domains: (said.domains || []).map((d) => d.name),
+    // The contexts the story declared: a later reviewer's brief counts the stories built in each.
+    contexts: said.contexts || [],
     // The builder's model and effort as the brief set them, whether the build was in the effort trial, and the
     // requests its transcript shows off that model and off that effort, of all of them.
     models: briefed ? { builder: briefed, off: roles.builder ? offOf(roles.builder.ran, briefed) : null } : null,

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The build loop's own tests (.claude/skills/pinax/test), offline: throwaway clones under tmp/loop-test/, a stand-in
-# for scripts/dev and gh, and the check that every file of the checkout is in a domain of the loop's map.
+# The build loop's own tests (.claude/skills/pinax/test), offline: throwaway clones under tmp/loop-test/ and a stand-in
+# for scripts/dev and gh.
 # They run only when the change touches the loop's paths, one list in the loop's config (loopPaths, which the risk
 # table's loop row reads too), as .claude/skills/pinax/loop/touches.mjs answers: against origin/main with the working
 # tree's changes, or the range a push made with --since; otherwise this says it skipped them and why, and writes no

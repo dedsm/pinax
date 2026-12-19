@@ -1,10 +1,9 @@
 // gate.mjs: the gate, once per commit, and what a pull request and a landing ask of it. On a clean tree: the formatter
-// changes nothing, the fast checks the config names pass (precheck.gate: the commit messages, the lint, the types; when
-// one fails, what it found is named and nothing slower runs), the full check passes, each failed check named with what
+// changes nothing, the full check passes, each failed check named with what
 // it found, read from its own report, and what it spent recorded (its CPU seconds and wall time, with the machine's
 // load, and each phase's wall, set against the same phase in the base's last gated build measured alike: in this
 // checkout, warm, under a load within the config's bound), each command of the done check exits 0 (the full check run once, and a test command whose every file the
-// check's own JUnit reports name counted from it, P35), the size is measured, the story is marked done in its epic, and every test path changed since the red commit is listed, fixtures and the harness named as such. A
+// check's own JUnit reports name counted from it, P35), the size is measured, the story is marked done in its epic (as the epic reader gives it at HEAD), and every test path changed since the red commit is listed, fixtures and the harness named as such. A
 // record per commit, which `ready` reads with the review records: `push` sends only a HEAD whose ready record names
 // its gate record and a settled review, and `ci` watches what CI makes of it.
 import fs from 'node:fs'
@@ -33,7 +32,6 @@ import {
   junitNames,
   now,
   patchOf,
-  precheck,
   readBrief,
   readJson,
   redHeadIn,
@@ -45,11 +43,12 @@ import {
   saidOf,
   sharedDir,
   specChange,
+  storyGrep,
+  storyOf,
   spentSince,
   top,
   writeJson,
 } from './lib.mjs'
-import { SPECS, reportRecord, storyId, storyIds, storyIn, trailerGrep } from './mapping.mjs'
 
 export const gate = async () => {
   const root = top()
@@ -72,10 +71,6 @@ export const gate = async () => {
   if (fmt.status !== 0) why.push(`the formatter exited ${fmt.status}`)
   if (touched.length) why.push(`the formatter changed ${touched.join(', ')}: commit what it wrote, then gate again`)
 
-  // The fast checks first: one that fails is named in seconds, and the full check and the done check wait for its fix.
-  const fast = precheck(root, cfg, 'gate')
-  if (fast.failures.length) why.push(...saidOf(fast.failures))
-  const skip = fast.failures.length > 0
   const since = Date.now()
   // What the full check spent, measured as it runs, so no one times the suite by hand: null when it did not run.
   const start = machine()
@@ -83,10 +78,10 @@ export const gate = async () => {
   // failures are named from and the done check reads what it ran.
   const reports = path.join(root, cfg.checkReports.dir)
   const checkArgs = [...cfg.commands.check, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))]
-  const check = skip ? { status: null, stdout: '', stderr: '' } : launch(root, cfg, checkArgs)
-  const spent = skip ? null : spentSince(start)
-  const suite = skip ? null : { ...spent, ...phasesAgainst(root, cfg, story, from, reports, since, spent.cpus) }
-  if (!skip && check.status !== 0) {
+  const check = launch(root, cfg, checkArgs)
+  const spent = spentSince(start)
+  const suite = { ...spent, ...phasesAgainst(root, cfg, story, from, reports, since, spent.cpus) }
+  if (check.status !== 0) {
     const failed = junitFailures(reports, since)
     why.push(...(failed.length ? saidOf(failed) : [`the full check failed (exit ${check.status})`]))
   }
@@ -95,9 +90,9 @@ export const gate = async () => {
   const tests = `${cfg.launcher} ${cfg.commands.test.join(' ')} `
   // What the check's own reports of this run name, read once: a done command whose every test file they name was run
   // and passed by the check at this commit, and is counted from it (P35).
-  const checked = !skip && check.status === 0 ? junitNames(reports, since) : null
+  const checked = check.status === 0 ? junitNames(reports, since) : null
   const done = []
-  for (const command of skip ? [] : said.done_commands || []) {
+  for (const command of said.done_commands || []) {
     if (command === full) {
       done.push({ command, exit: check.status, reused: true })
       continue
@@ -156,7 +151,7 @@ export const gate = async () => {
 
   // A change to the loop's paths runs the loop's tests in the check (scripts/check.d/loop): a passing check that wrote no
   // loop.xml skipped them, which stands only when no loop path changed.
-  if (!skip && check.status === 0) {
+  if (check.status === 0) {
     const touched = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(cfg.loopPaths || [], p)).sort()
     const loopXml = path.join(reports, 'loop.xml')
     const wrote = fs.existsSync(loopXml) && fs.statSync(loopXml).mtimeMs >= since - 1000
@@ -172,8 +167,7 @@ export const gate = async () => {
     ok,
     why,
     fmt: { exit: fmt.status, changed: touched },
-    precheck: fast,
-    check: { exit: check.status, skipped: skip, tail: `${check.stdout}\n${check.stderr}`.trim().split('\n').slice(-15) },
+    check: { exit: check.status, tail: `${check.stdout}\n${check.stderr}`.trim().split('\n').slice(-15) },
     suite,
     done,
     size,
@@ -199,9 +193,8 @@ export const gate = async () => {
     ...(suite ? [`  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s`).join(', ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`] : []),
     ...(suite?.phases ? measuredText(cfg, suite) : []),
     ...(suite?.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s: ${suite.grew.map((g) => `${g.name} ${g.seconds} s (was ${g.before} s)`).join(', ')}`] : []),
-    ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
-  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, ok, full_check: !skip, suite } }
+  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, ok, full_check: true, suite } }
 }
 
 // What a refactor may not change (the config's refactor.kept: the black-box tests and the goldens), judged on the net
@@ -306,8 +299,8 @@ export const lastGated = (root, cfg, story, from) => {
   } catch {}
   return (
     files
-      .map((f) => reportRecord(readJson(f)))
-      .filter((r) => r && r.status === 'landed' && r.story && storyId(r.story) !== storyId(story) && comparable(r, root) && Number.isFinite(Date.parse(r.at)))
+      .map((f) => readJson(f))
+      .filter((r) => r && r.status === 'landed' && r.story && r.story !== story && comparable(r, root) && Number.isFinite(Date.parse(r.at)))
       .filter((r) => /^[0-9a-f]{40}$/.test(String(r.head)) && git(['merge-base', '--is-ancestor', r.head, from], { cwd: root, allow: true }) !== null)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
       .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, root).phases, cpus: comparable(r, root).cpus ?? null }))
@@ -392,29 +385,17 @@ const namedIn = (root, ran, file) => {
   return Boolean(pkg) && ran.suites.has(`${pkg}::${path.basename(file, '.rs')}`)
 }
 
-// Whether the epic at HEAD marks the story done: true, false, or null when the epic cannot be read. The story is found
-// by its ST id in the epics folder, or by its E id in the stories folder of a tree still in the layout from before
-// D-012 (mapping.mjs).
+// Whether the epic at HEAD marks the story done, as the epic reader gives it: true, false, or null when the reader
+// gives no story (EP16's AC112: the loop parses no epic's Markdown).
 const epicStatus = (root, cfg, said) => {
-  for (const dir of [cfg.epics, SPECS.before]) {
-    let names = []
-    try {
-      names = fs.readdirSync(path.join(root, dir)).filter((n) => n.endsWith('.md'))
-    } catch {
-      continue
-    }
-    for (const n of names) {
-      const text = fs.readFileSync(path.join(root, dir, n), 'utf8')
-      for (const spelt of storyIds(said.story.id)) {
-        const at = text.search(new RegExp(`^### ${spelt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:`, 'm'))
-        if (at < 0) continue
-        const section = text.slice(at).split(/\n### /)[0]
-        const m = section.match(/^- \*\*Status\*\*: (\w+)/m)
-        return m ? m[1] === 'done' : null
-      }
-    }
+  const done = launch(root, cfg, ['epic', said.epic || '', '--story', said.story.id])
+  let out
+  try {
+    out = JSON.parse(done.stdout)
+  } catch {
+    return null
   }
-  return null
+  return out.story ? out.story.status === 'done' : null
 }
 
 // What the push asks: the gate's record for HEAD, passed, and a settled review the state accepts. Written as the
@@ -653,7 +634,7 @@ const secondsBetween = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b)
 
 // The base a change left, `tip` holding it: the parent of the story's first commit `tip` holds. Null when none is.
 const leftOf = (root, story, tip) => {
-  const shas = (git(['log', '--format=%H', '-E', `--grep=${trailerGrep(story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+  const shas = (git(['log', '--format=%H', '-E', `--grep=${storyGrep(story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
   return shas.length ? git(['rev-parse', '--verify', '-q', `${shas[shas.length - 1]}^`], { cwd: root, allow: true }) : null
 }
 
@@ -666,15 +647,15 @@ const failingJobs = (r, jobs) => {
   return bad.length ? bad : [r.name]
 }
 const inheritedRed = (root, story, left, failed, list, jobsOf) => {
-  const by = storyIn(git(['log', '-1', '--format=%B', left], { cwd: root, allow: true }) || '')
-  if (!by || storyId(by) === storyId(story)) return null
+  const by = storyOf(root, left)
+  if (!by || by === story) return null
   const ours = [...new Set(failed.flatMap((r) => failingJobs(r, r.jobs)))]
   const theirs = new Set(
     list(left)
       .filter((r) => r.status === 'completed' && r.conclusion !== 'success')
       .flatMap((r) => failingJobs(r, jobsOf(r.databaseId))),
   )
-  return ours.length && ours.every((n) => theirs.has(n)) ? { head: left, by: storyId(by), jobs: ours } : null
+  return ours.length && ours.every((n) => theirs.has(n)) ? { head: left, by, jobs: ours } : null
 }
 
 // A run's cache as the ci step shows it: warm, cold in the jobs named, or nothing when no job's is known.

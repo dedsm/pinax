@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/dev: the build loop's commands. Run from the checkout's root, inside the project's dev shell (direnv).
 #
-#   scripts/dev epic <epic id | path | next> [--story <id>]
+#   scripts/dev epic <epic id | path | next> [--story <id>] [--at <rev>]
 #       The epic and the story to build, as JSON; exit 1 with the reasons when nothing is ready.
 #   scripts/dev test [--junit <file>] <path>…
 #       The tests at each path, in the sandbox, in one cargo-nextest run: a black-box test file

@@ -11,7 +11,6 @@
     "test": ["test"]
   },
   "checkReports": { "args": ["--junit", "{dir}"], "dir": "tmp/check/junit" },
-  "precheck": {},
   "doneCommand": "^scripts/dev (?:test|check)(?: [A-Za-z0-9_./:=-]+)*$",
   "home": ".claude/skills/pinax/loop",
   "docsPaths": ["docs/**", "AGENTS.md", "CLAUDE.md", "**/README.md"],
@@ -21,13 +20,10 @@
   "testsChanged": { "fixture": "(^|/)fixtures/", "harness": "^tests/src/|^\\.claude/skills/pinax/test/harness\\.mjs$" },
   "epic": {
     "contexts": "contexts",
-    "criteria": "^\\(([^)]*)\\)",
-    "done": "status is done, not open$",
-    "estimates": false
+    "criteria": "^\\(([^)]*)\\)"
   },
   "red": {
     "tests": "^tests/tests/[^/]+\\.rs$|^crates/[^/]+/tests/[^/]+\\.rs$|^\\.claude/skills/pinax/test/[^/]+\\.test\\.mjs$",
-    "fixtures": [],
     "junit": ["--junit", "{file}"],
     "report": "tmp/red/junit.xml",
     "buildFailed": [101],
@@ -74,7 +70,6 @@
     "scripts/dev",
     "scripts/conformance",
     "scripts/check.d/loop",
-    "scripts/d012-rename.mjs",
     ".github/workflows/ci.yml",
     ".github/actions/**",
     ".github/tools.env",
@@ -85,26 +80,6 @@
     "docs/design/decisions/**"
   ],
   "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/", "grows": "^tests/tests/[^/]+\\.rs$" },
-  "domains": {
-    "derived": [
-      { "each": "crates/*", "name": "the {name} crate", "aliases": ["{name}"], "paths": ["crates/{name}/**"], "refs": ["{ident}::", "{name} = "] }
-    ],
-    "declared": [
-      { "name": "the tests crate", "aliases": ["the harness", "the black-box tests", "pinax-spec"], "paths": ["tests/**"], "refs": ["pinax_spec"] },
-      { "name": "archcheck", "aliases": ["the declaration's check", "tools/archcheck"], "paths": ["tools/archcheck/**"], "refs": ["PINAX_ARCHCHECK", "-p archcheck"] },
-      { "name": "the epic reader", "aliases": ["xtask"], "paths": ["xtask/**"], "refs": ["-p xtask"] },
-      { "name": "the architecture declaration", "aliases": ["the declaration", "the glossary"], "paths": ["docs/design/architecture/**"], "refs": ["architecture.toml"] },
-      { "name": "the epics", "paths": ["docs/design/epics/**"], "refs": [] },
-      { "name": "the docs", "aliases": ["the docs and AGENTS.md"], "paths": ["docs/**", "AGENTS.md", "CLAUDE.md", "README.md", "LICENSE"], "refs": [] },
-      { "name": "the dev commands", "aliases": ["scripts/dev", "the sandbox"], "paths": ["scripts/**"], "refs": ["scripts/dev"] },
-      { "name": "nix", "aliases": ["the flake", "the package", "the dev shell"], "paths": ["nix/**", "flake.nix", "flake.lock", ".envrc"], "refs": [] },
-      { "name": "the loop", "aliases": ["the build loop", "the skills"], "paths": [".claude/**"], "refs": [".claude/skills/pinax/"] },
-      { "name": "CI", "paths": [".github/**"], "refs": [] },
-      { "name": "the workspace", "aliases": ["the workspace's config"], "paths": ["Cargo.toml", "Cargo.lock", "rustfmt.toml", ".gitignore"], "refs": [] }
-    ],
-    "seams": ["crates/*/src/lib.rs", "tests/src/lib.rs", "crates/pinax-cli/src/args.rs", "docs/design/architecture/glossary.md", "docs/design/architecture/architecture.toml", "scripts/dev", "**/SKILL.md", ".claude/skills/pinax/loop/loop.mjs"],
-    "ignore": [".git/**", ".git", "tmp/**", "target/**", "result", ".direnv/**", ".claude/settings.local.json", "**/node_modules/**"]
-  },
   "models": {
     "builder": {
       "model": "opus",
@@ -154,7 +129,6 @@
   },
   "retro": {
     "every": 5,
-    "domain": "the loop",
     "misses": { "repeat": 2 },
     "judge": {
       "before": 10,

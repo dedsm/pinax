@@ -5,7 +5,7 @@
 // The steps run as origin/main has them, never as the branch changes them (AC17): this file, as the branch has it,
 // takes origin/main's copy of its own folder into the records (<records>/loop/<commit>/) and runs that, which names
 // the commit and its digest in every record. PINAX_LOOP=branch runs the branch's own copy instead, for a change
-// built while origin/main has no loop, and every record says so. `domains` runs as the tree has it: it is a check.
+// built while origin/main has no loop, and every record says so.
 //
 //   brief <epic> [<story>]       the story, its criteria, its done check, its facts, its risk, and the next step
 //   start <epic> <story>         the command line that starts the story's build session, at its brief's model and effort
@@ -27,15 +27,12 @@
 //   retro facts <path>...        whether each path is in the loop, and the guarantees it enforces
 //   retro record <agent>         the retro's proposals, read from its proposer's transcript, into the project's list
 //   retro decide <id> --accept <story> | --drop <reason>   David's decision on a proposal, in that list
-//   domains [--walk] [ignored…]  each file in no domain; exits 1 when there is one
-//   domains --touches <file>     each Touches entry of the file's JSON list that names no domain; exits 1 when one does
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { HERE, Stop, config, currentStory, event, fault, git, now, refuse, top } from './lib.mjs'
 
-const NO_REEXEC = new Set(['domains'])
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
 const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'report'])
 
@@ -122,7 +119,6 @@ const STEPS = {
   tally: () => import('./tally.mjs').then((m) => m.tally),
   health: () => import('./tally.mjs').then((m) => m.health),
   retro: () => import('./tally.mjs').then((m) => m.retro),
-  domains: () => import('./domains.mjs').then((m) => m.domains),
 }
 
 const main = async () => {
@@ -135,11 +131,11 @@ const main = async () => {
     process.exit(2)
   }
   // A run that says it is origin/main's copy is that copy, where reexec put it, or it is refused.
-  if (process.env.LOOP_RUNNING && process.env.LOOP_SOURCE !== 'branch' && !NO_REEXEC.has(step)) {
+  if (process.env.LOOP_RUNNING && process.env.LOOP_SOURCE !== 'branch') {
     const want = path.join(top(), config().records, 'loop', String(process.env.LOOP_COMMIT || ''))
     if (path.resolve(HERE) !== path.resolve(want)) refuse(`this loop at ${HERE} is not ${config().base}'s copy at ${want}`)
   }
-  if (!NO_REEXEC.has(step) && !process.env.LOOP_RUNNING) {
+  if (!process.env.LOOP_RUNNING) {
     if (process.env.PINAX_LOOP === 'branch') {
       process.env.LOOP_RUNNING = '1'
       process.env.LOOP_SOURCE = 'branch'

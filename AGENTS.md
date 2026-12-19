@@ -110,7 +110,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests (nextest's partition), the build in each,
   formatting, clippy and the conformance checks in the first, the doctests in the last (CI's macOS check, in two);
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
-- `scripts/dev epic <epic | next> [--story <id>]`: the next ready story, as JSON.
+- `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that commit holds them).
 - `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>`: the command line that starts a story's build
   session, `claude` at the model and the effort the story's brief sets the builder (its declared risk's, or the effort
   trial's for an XS or S story while the trial runs) with `/pinax:feat <epic> <story>` as its first message. A build

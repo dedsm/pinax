@@ -33,12 +33,8 @@ import {
 const SEVERITIES = ['critical', 'high', 'medium', 'low']
 
 // The general reviewer's re-rating as it gave it (D-007): one of the sizes or past the largest, a risk level, each with
-// its reason; null when any of it is missing. Given flat beside its findings, as its brief asks (P29), or nested under
-// `rerating`, as briefs asked before; a field the nested form lacks is read flat.
-const RERATED = ['size', 'size_reason', 'risk', 'risk_reason']
-const reratingIn = (data) => {
-  const nested = data.rerating && typeof data.rerating === 'object' ? data.rerating : {}
-  const given = Object.fromEntries(RERATED.map((k) => [k, nested[k] ?? data[k]]))
+// its reason, flat beside its findings, as its brief asks (P29); null when any of it is missing.
+const reratingIn = (given) => {
   const text = (x) => (typeof x === 'string' && x.trim() ? x.replace(/\s+/g, ' ').trim() : null)
   const size = text(given.size)
   const risk = text(given.risk)?.toLowerCase()

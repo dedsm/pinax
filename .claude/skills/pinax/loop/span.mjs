@@ -1,5 +1,5 @@
-// span.mjs: a run's span, and what the session and its agents spent in it (P32): the one reading the report writes and
-// the tally reads again for a report written before it, so the two never count a run two ways (EP16's AC48 to AC50).
+// span.mjs: a run's span, and what the session and its agents spent in it (P32): the one reading the report writes, so
+// a run is never counted two ways (EP16's AC48 to AC50).
 //
 // A feat build starts at its first brief in the session (else its first step there, else its first `loop.mjs brief`
 // in the transcript); a change to the specs alone at its own first event, its first edit of a path it changes or its
@@ -15,7 +15,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { priceOf, readJson, readLines, requestOfLine, splitOf } from './lib.mjs'
-import { reportRecord, storyIds } from './mapping.mjs'
 
 export const KINDS = ['input', 'output', 'cache_read', 'cache_write']
 export const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]))
@@ -118,9 +117,7 @@ const firstWrite = (transcript, paths, others) => {
 
 // The first `loop.mjs brief` of the story the transcript ran, outside the spans given: NaN when none.
 const firstBrief = (transcript, story, others) => {
-  // Its id as the command gave it: its ST id, or its E id in a brief run before D-012 (mapping.mjs).
-  const ids = storyIds(story).map((id) => String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const word = new RegExp(`(^|\\s)(?:${ids.join('|')})(\\s|$)`)
+  const word = new RegExp(`(^|\\s)${String(story).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`)
   for (const line of readLines(transcript)) {
     const t = ms(line.timestamp)
     if (line.type !== 'assistant' || !Array.isArray(line.message?.content) || within(others, t)) continue
@@ -132,13 +129,8 @@ const firstBrief = (transcript, story, others) => {
   return NaN
 }
 
-// A report's span: the one it recorded, or, for a report written before spans, its builder's start and end as it charged
-// them; null with neither.
-export const spanOfReport = (r) => {
-  if (r?.span?.start && r?.span?.end) return { start: r.span.start, end: r.span.end }
-  const b = (r?.usage?.agents || []).find((a) => a.role === 'builder')
-  return b?.start && b?.end ? { start: b.start, end: b.end } : null
-}
+// A report's span, the one it recorded; null with none.
+export const spanOfReport = (r) => (r?.span?.start && r?.span?.end ? { start: r.span.start, end: r.span.end } : null)
 
 // The session's other runs, each with its span: every report given of the session, but this run's, the latest report of
 // each run.
@@ -163,14 +155,14 @@ export const sessionReports = (records, shared, session) => {
       return []
     }
   })()
-  for (const d of dirs) out.push(reportRecord(readJson(path.join(records, d, 'report.json'))))
+  for (const d of dirs) out.push(readJson(path.join(records, d, 'report.json')))
   let kept = []
   try {
     kept = fs.readdirSync(shared).filter((n) => n.endsWith(`--${session}.json`))
   } catch {
     kept = []
   }
-  for (const n of kept) out.push(reportRecord(readJson(path.join(shared, n))))
+  for (const n of kept) out.push(readJson(path.join(shared, n)))
   return out.filter((r) => r && r.session === session)
 }
 

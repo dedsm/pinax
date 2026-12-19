@@ -1584,7 +1584,7 @@ reads, so they go, with one throwaway rewrite of the kept records. Built by name
   brief reads the size, the risk and the done check (which set the builder's effort and the gate's commands) and what
   the tally counts, so the general reviewer reads that a brief and a gate on a planted epic take the same calls as
   before, and the before-and-after tallies (AC113); nothing raises it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST78
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/story.rs .claude/skills/pinax/test && scripts/dev check`

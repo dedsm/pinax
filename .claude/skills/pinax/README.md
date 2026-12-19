@@ -84,7 +84,7 @@ guard runs as the checkout has it: it judges no change.
 
 ## The steps run as origin/main has them
 
-Every step but `domains` takes the loop's folder from `origin/main` into `tmp/loop/loop/<commit>/` and runs that copy,
+Every step takes the loop's folder from `origin/main` into `tmp/loop/loop/<commit>/` and runs that copy,
 so a change that edits the loop is never graded by its own edit. `PINAX_LOOP=branch` runs the checkout's own copy
 instead, for the change that first brings a loop to `main`; the records then name the source `branch`, and `ready`
 refuses that once `main` has a loop.
@@ -94,8 +94,8 @@ refuses that once `main` has a loop.
 Everything that is Pinax's own is in `loop/config.json`:
 
 - `base`, `launcher`, `records`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
-  check and test argument lists; `precheck`: fast checks before red and the gate (none: `scripts/dev check` stops at
-  its first failure itself).
+  check and test argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
+  checks of its own).
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
   The gate runs the full check once and counts a done command equal to it from that run; a `scripts/dev test <paths>`
   command whose every test file (a loop test file, each of a folder's, a black-box or crate test file) the full check's
@@ -116,9 +116,12 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `decisions`: the path of a decision record, its first group the number; the gate refuses a record the change adds or
   changes whose number `origin/main`, fetched, holds in another file, naming both (AC97).
 - `epic`: how Pinax's epic reader maps onto the loop (`contexts`: the story's field that names the contexts it
-  declares, D-010;
-  `criteria`: the pattern of the story ids a criterion opens with; `done`: the reason the reader gives for a done story;
-  `estimates`: false, the epics state none).
+  declares, D-010; `criteria`: the pattern of the story ids a criterion opens with). The reader (`scripts/dev epic`,
+  `xtask/`) is the one parser of an epic's Markdown: it gives a story's status, its size and its risk each with its
+  reason, its done check's commands (each code span split at `&&`), the risk its done check's own `Risk:` sentence
+  states, its Refactor field and the lines of its section, as the tree has them or, with `--at <rev>`, as a commit
+  does; the brief asks it at `origin/main` for the declared calls and the done check, the gate at HEAD for the
+  status, and neither reads an epic itself (EP16's AC112).
 - `measure`: what the size counts: the lines of code and of tests a story adds, the loop's own scripts and tests
   among them, which the gate and the review brief report as one number. No line count refuses or flags a story: its
   size is what it risks and holds (EP16's AC9). `specs`: the done check's word cap.
@@ -168,8 +171,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   tests run, in the check and in CI, only when a change touches the loop's paths; `refactor`: what a refactor keeps
   (`kept`, a pattern of the black-box tests and the goldens), which the gate refuses its change to delete or edit when
   it did not add them, judged on the net change from the base, save lines added to a test file (`grows`, a pattern of
-  those that may gain lines and lose none: a test of the fix the swap makes), which it names for the reviewer; `domains`: each crate derived from
-  `crates/*`, the rest declared, the seams, the paths ignored. The loop tests check every tracked file is in a domain.
+  those that may gain lines and lose none: a test of the fix the swap makes), which it names for the reviewer. The loop keeps no map of the tree
+  of its own: the declaration's contexts and their paths are the one map (D-010), and `loopPaths` the loop's files.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
   builds, which the tally judges by review findings, a build counted only when every builder request ran at the
   trial's effort on the configured model), each reviewer's model; `prices`: dollars per million tokens,
@@ -188,8 +191,7 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `costs`: the unit costs of CI and check time the general reviewer is given (a loop step, a test world, a black-box
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
-- `retro`: its rhythm (`every`); the domain whose paths are the loop's files (`domain`, the domain map's "the loop"),
-  and those of them generated from elsewhere (the config's top-level `generated`, which also names every
+- `retro`: its rhythm (`every`); of the loop's files (`loopPaths`), those generated from elsewhere (the config's top-level `generated`, which also names every
   `clippy.toml` for the facts file: the declaration's table, which archcheck regenerates for a product story, so such
   a story is no loop change);
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
@@ -251,21 +253,6 @@ general reviewer's brief name each file a change touches in a published part whi
 a fact for the reviewer, never a refusal (AGENTS.md rule 7, D-010). Like `config.json`, it is read as the loop that
 runs has it: `origin/main`'s.
 
-## mapping.mjs
-
-D-012 renamed the units on 2026-12-19: the large one, a story until then (S1 to S16), is an epic (EP1 to EP16), and the
-slice one build delivers, an epic until then (E01 to E67), is a story (ST01 to ST67), the numbers kept under letters
-never used before. History stays as it was written: commit messages carry `Epic: E12` and `Fixes-epic: E12`, run
-records sit under `tmp/loop/E12/`, reports and shared reports name the story under `epic` and its epic under `story`,
-and accepted proposals name their story under `epic`. `loop/mapping.mjs` holds the mapping once (`Sn` → `EPn`,
-`Enn` → `STnn`, `Epic:` → `Story:`, `Fixes-epic:` → `Fixes-story:`, `docs/design/stories/`, moved to the config's `epics`),
-and every reader of an id or a trailer reads through it: the commits and the records folder a story's steps find
-(lib.mjs), the brief's section at the base and its saved brief, the gate's check that the story is marked done, the
-span's first brief, the report's earlier copies, and the tally's reports, trailers, defects and proposals; so a run
-begun in the old words is carried to its landing by the renamed loop, and the tally counts the same history the same
-way after the rename as before it. The rename script, `scripts/d012-rename.mjs`, takes its words from it too. The loop
-writes and asks for the new trailers alone.
-
 ## What the report and the tally measure
 
 A run's report says what the run is (`kind`: `feat` for a story's build, `specs` for a change to the specs alone, the
@@ -289,10 +276,11 @@ alone from its own first event (its first edit of a path it changes or its first
 session nested in it, which the report reads from every report of the session the clone keeps, the shared copies
 among them; an agent counts when its first request falls in the span, never by its transcript's first line, which
 carries the parent session's start. The report records its span (`span`, with the runs nested in it), and a later
-report of a run never starts later. A report written before the span is read again by the tally from its
-transcripts while they remain, by the same span, and never rewritten; one whose transcripts are gone, or whose start
-nothing records, is counted as written, and the tally names it. Each report records its findings by reviewer kind
-and severity (`review.by_kind`).
+report of a run never starts later. Each report records its findings by reviewer kind and severity
+(`review.by_kind`). The tally reads every report as it is written, in one shape (EP16's AC109): one from before D-012
+(its story an E id), the span or the kind is never mapped or read again from transcripts, but named with why
+(`passed_over`) and passed over. The records of the builds before were rewritten once into today's shape (ST79,
+by a throwaway script whose before and after tallies the story's records keep).
 
 A report counts each build as it ran. For every role it records the requests its transcripts show at each model and
 effort, request by request (`usage.roles.<role>.ran`), beside the model and effort the brief set the builder
@@ -329,9 +317,9 @@ declared their calls, a risk trigger predicted over or under its diff.
 
 ## Loop changes are judged, and wait for David
 
-Loop changes are judged: each landed loop change (a story whose commits change a file of the loop's domain) is set by
-the tally against the builds before it, like with like (P33): each size and declared risk is a window of its own (a
-build from before risks were declared by the risk its brief ran at), judged once each side holds five builds, and a
+Loop changes are judged: each landed loop change (a story whose commits change a file of the loop's paths, `loopPaths`) is set by
+the tally against the builds before it, like with like (P33): each size and declared risk is a window of its own (the risk
+its forecast declared), judged once each side holds five builds, and a
 thinner one reads too early, naming the builds each side holds. It compares dollars and minutes, and quality
 (critical and high findings and all findings, the general reviewer's alone, every other kind's shown apart and never a
 regression; CI runs red on the pushed head; and defects later found in their landed code, which a fix names with its
