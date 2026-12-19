@@ -26,6 +26,9 @@ use crate::item::{Item, ItemType, NextMilestone};
 /// A page longer than this many lines wants splitting (brain's `OVERSIZE_LINES`).
 pub const OVERSIZE_LINES: usize = 300;
 
+/// A raw file is heavy, and the review lists it undigested, from this many KiB.
+pub const DIGEST_MIN_KIB: u64 = DIGEST_MIN_BYTES / 1024;
+
 /// The page column is never wider than this.
 const WIDTH_MAX: usize = 34;
 

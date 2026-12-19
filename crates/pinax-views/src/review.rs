@@ -7,16 +7,15 @@ use std::fmt::Write as _;
 
 use pinax_attention::briefing::Source;
 use pinax_attention::item::ItemType;
-use pinax_attention::review::{GoalLine, HorizonLine, Line, OVERSIZE_LINES, Overdue, ReviewView, Window};
+use pinax_attention::review::{
+    DIGEST_MIN_KIB, GoalLine, HorizonLine, Line, OVERSIZE_LINES, Overdue, ReviewView, Window,
+};
 use pinax_pages::page::{Page, Value, reference};
 use pinax_pages::query::PageJson;
 use serde::Serialize;
 
 use crate::day::{ItemJson, TaskJson};
 use crate::day_text::item_line;
-
-/// A raw file is heavy from this many KiB.
-const DIGEST_MIN_KIB: u64 = pinax_attention::hygiene::DIGEST_MIN_BYTES / 1024;
 
 /// How many open tasks the text lists.
 const TASKS_SHOWN: usize = 10;
