@@ -9,7 +9,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_activity::ports::{BlobId, Change, ChangeKind, Commit, History, HistoryError, Repository};
 use pinax_exec::run::RunOutcome;
-use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 
 use crate::repo::Repo;
@@ -70,7 +69,7 @@ fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
         let mut next = || parts.next().ok_or_else(unreadable);
         let (id, date, trailers, subject, rest) = (next()?, next()?, next()?, next()?, next()?);
         let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
-        let date: Date = text(date).parse().map_err(|_| unreadable())?;
+        let date = text(date).parse().map_err(|_| unreadable())?;
         found.push(Commit {
             id: text(id),
             date,
