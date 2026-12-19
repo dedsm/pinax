@@ -121,7 +121,9 @@
           "paths": [
             "crates/pinax-pages/src/frontmatter.rs",
             "crates/pinax-pages/src/schema.rs",
-            "crates/pinax-pages/src/new.rs"
+            "crates/pinax-pages/src/new.rs",
+            "crates/pinax-pages/src/slug.rs",
+            "crates/pinax-pages/src/shapes.rs"
           ]
         },
         {
@@ -130,6 +132,9 @@
           "paths": [
             "crates/pinax-pages/src/query.rs",
             "crates/pinax-pages/src/validate.rs",
+            "crates/pinax-pages/src/new.rs",
+            "crates/pinax-pages/src/slug.rs",
+            "crates/pinax-pages/src/shapes.rs",
             "crates/pinax-pages/src/field_findings.rs",
             "crates/pinax-pages/src/personal.rs",
             "crates/pinax-pages/src/statelint.rs",
