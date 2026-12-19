@@ -300,6 +300,12 @@ fn a_date_time_is_not_a_date() {
 }
 
 #[test]
+fn a_date_in_year_0_is_no_date() {
+    // TOML reads year 0; Python's `date` cannot hold it, so brain's tomllib refuses it: "Invalid date or datetime".
+    refused_value("[reviews]\ncycle = \"6m\"\nanchor = 0000-01-05\n", "reviews.anchor", "Invalid date or datetime");
+}
+
+#[test]
 fn a_list_is_an_array_of_strings() {
     refused_value("[notify]\ndays = \"mon\"\n", "notify.days", "expected array, got string");
     refused_value("[notify]\ndays = [\"mon\", 2]\n", "notify.days", "item 2: expected string, got integer");
