@@ -49,9 +49,10 @@ Never read or write `~/brain` or any real store, and never run brain against one
 1. **Contexts own facts.** Each crate under `crates/` belongs to one context of the declaration. Only the owning
    context writes a fact; another reads it through the owner's public API (`pub` items of its crate root), never its
    internals. A dependency between context crates must be declared in `reads`. Never weaken the declaration, a
-   `pub(crate)`, a lint or a check to make a change pass: changing the map (the contexts, their paths, `owns`, `reads`
-   and `uses`) is a decision record, in the same change, and a second reviewer. Naming a file in its context's
-   published part is no map change but rule 7's bookkeeping, fixed in the epic whose finding asks for it (D-005).
+   `pub(crate)`, a lint or a check to make a change pass: changing the map (all the declaration says: the contexts,
+   their paths, `owns`, `reads` and `uses`, their surfaces, kinds and ports, all but which files a published part
+   names) is a decision record, in the same change, and a second reviewer. Naming a file in its context's published
+   part is no map change but rule 7's bookkeeping, fixed in the epic whose finding asks for it (D-005).
 2. **The domain is pure.** Domain code takes values and returns values. The clock, randomness, the file system,
    environment variables, processes (git, git-crypt, gpg, dstask) and the terminal are reached only through ports
    (traits in the domain crate) implemented in adapter crates. Domain tests use in-memory adapters: no temp
