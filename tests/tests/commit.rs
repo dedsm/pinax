@@ -26,10 +26,10 @@ const NEWER: &str = "store v99 is newer than this CLI (v23): rebuild before comm
 /// The harness's date, as a log entry carries it.
 const TODAY: &str = "2026-01-15";
 
-/// A store opted in to fixed-clock commits, everything committed.
+/// A store opted in to fixed-clock commits, everything committed, its hooks installed.
 fn store() -> Sandbox {
     let s = Sandbox::new();
-    s.opted_in_store();
+    s.hooked_store();
     s
 }
 
@@ -279,11 +279,13 @@ fn the_fixed_clock_refuses_a_commit_unless_the_store_opts_in() {
     let s = Sandbox::new();
     s.crypt_store();
     s.clean_store();
-    s.commit_all("store: 2 files");
+    s.write("index.md", "# Index\n");
+    s.commit_all("store: 3 files");
     s.write("projects/mine.md", &project("Mine"));
     let run = refused(&s, &["projects/mine.md"], FIXED_CLOCK);
     assert_eq!(run.said(), [FIXED_CLOCK]);
     s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    s.install_hooks();
     commit(&s, &["projects/mine.md"]).ok();
     assert!(tracked(&s, "projects/mine.md"));
 }

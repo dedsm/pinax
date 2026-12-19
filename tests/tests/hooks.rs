@@ -120,7 +120,7 @@ fn install_again_changes_nothing_and_check_says_installed() {
 }
 
 #[test]
-fn install_mends_what_check_names() {
+fn a_broken_hook_blocks_pinax_commit_until_install_mends_it() {
     let s = hooked();
     let pre = s.hooks_dir().join("pre-commit");
     fs::write(&pre, "#!/bin/sh\nexit 0\n").expect("written");
@@ -128,9 +128,42 @@ fn install_mends_what_check_names() {
     let said = problems(&s);
     assert!(said.contains(&"  pre-commit: not executable".to_owned()), "{said:?}");
     assert!(said.contains(&"  pre-commit: no `# pinax-hook pre-commit v1` marker".to_owned()), "{said:?}");
+
+    // `pinax commit` refuses: the commit would skip its gate.
+    s.pinax(&["new", "project", "p0", "--status", "active"]).ok();
+    let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
+    let run = s.pinax(&["commit", "projects/p0.md"]).code(1);
+    assert_eq!(
+        run.said(),
+        [
+            "pinax: commit gate not installed: run `pinax hooks --install`",
+            "  pre-commit: not executable",
+            "  pre-commit: no `# pinax-hook pre-commit v1` marker",
+        ]
+    );
+    assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head);
+    assert_eq!(s.git(&["diff", "--cached", "--name-only"]).ok().stdout, "", "nothing staged");
+
     s.install_hooks();
     s.pinax(&["hooks", "--check"]).ok();
     assert!(fs::read_to_string(&pre).expect("the shim").contains("# pinax-hook pre-commit v1"));
+    s.pinax(&["commit", "projects/p0.md"]).ok();
+    let index = s.git(&["show", "--textconv", "HEAD:index.md"]).ok().stdout;
+    assert!(index.contains("[[p0]]"), "the mended pre-commit regenerated the index: {index}");
+}
+
+#[test]
+fn a_store_without_hooks_refuses_pinax_commit() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.write("projects/p0.md", &fm("P0", "project", "active", &[], ""));
+    let run = s.pinax(&["commit", "projects/p0.md"]).code(1);
+    let said = run.said();
+    assert_eq!(said[0], "pinax: commit gate not installed: run `pinax hooks --install`");
+    assert_eq!(
+        said[1..5],
+        ["  pre-commit: missing", "  commit-msg: missing", "  pre-push: missing", "  post-commit: missing"]
+    );
 }
 
 #[test]
@@ -262,13 +295,14 @@ fn the_hooks_run_under_git_and_pre_commit_regenerates_the_index_from_the_staged_
     assert!(index.contains("[[p0]]"), "{index}");
 }
 
-/// `pinax hook pre-commit` from the store, PINAX_DIR naming another directory: the hook judges its own repository.
+/// `pinax hook pre-commit` from a directory inside the store (`projects/`), PINAX_DIR naming another directory: the
+/// hook judges the repository it runs in, from its top level.
 fn pre_commit(s: &Sandbox, env: &[(&str, &str)]) -> Run {
     let other = s.root().join("other");
     fs::create_dir_all(&other).expect("another directory");
     let mut all = vec![("PINAX_DIR", other.to_str().expect("UTF-8"))];
     all.extend_from_slice(env);
-    s.hook(&["pre-commit"], &all)
+    s.hook_in(&s.store().join("projects"), &["pre-commit"], &all)
 }
 
 #[test]
@@ -282,11 +316,14 @@ fn pre_commit_judges_the_repository_it_runs_in() {
     fs::remove_file(s.store().join("projects/bad.md")).expect("removed");
 
     s.stage("projects/p1.md", &fm("P1", "project", "active", &[], ""));
+    // Another session's page, written and not staged: no part of this commit's catalog.
+    s.write("projects/unstaged.md", &fm("Unstaged", "project", "active", &[], ""));
     let run = pre_commit(&s, &[]).ok();
     assert_eq!((run.stdout.as_str(), run.said()), ("", Vec::<&str>::new()), "the reindex is silent");
     assert_eq!(s.git(&["diff", "--cached", "--name-only"]).ok().stdout, "index.md\nprojects/p1.md\n");
     let index = s.git(&["show", "--textconv", ":index.md"]).ok().stdout;
     assert!(index.contains("[[p1]]"), "the staged index lists the staged page: {index}");
+    assert!(!index.contains("[[unstaged]]"), "and not the page no one staged: {index}");
 }
 
 #[test]

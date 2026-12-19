@@ -112,6 +112,8 @@ fn a_push_the_pre_push_gate_refuses_is_not_rebased() {
     commit_quietly(&s, "p6", "my own words");
     let remote = s.remote_head();
     let before = head(&s);
+    // Another session's uncommitted edit: a refusal taken for a moved remote would say the tree is not clean.
+    s.write(PAGE, &format!("{}\nanother session's edit\n", fm("P", "project", "active", &[], "")));
     let run = s.hook(&["post-commit"], &[]).ok();
     let said = run.said();
     assert!(said.iter().any(|l| l.starts_with("pinax-gate: ")), "{said:?}");
@@ -185,6 +187,26 @@ fn a_rebase_that_conflicts_is_aborted() {
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
 }
 
+#[test]
+fn a_remote_that_cannot_be_reached_keeps_the_commit() {
+    let s = store();
+    commit_quietly(&s, "p7", "projects: 1 file");
+    let gone = s.root().join("gone.git");
+    s.git(&["remote", "set-url", "origin", gone.to_str().expect("UTF-8")]).ok();
+    let before = head(&s);
+    let run = s.hook(&["post-commit"], &[]).ok();
+    let said = run.said().join("\n");
+    assert!(
+        said.starts_with(
+            "pinax: not pushed — could not rebase on the remote (unreachable?); the commit is kept, and the next \
+             commit pushes it (never force).\n  "
+        ),
+        "{said}"
+    );
+    assert_eq!(head(&s), before);
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
+}
+
 // ------------------------------------------------------------------ the activity warm
 
 #[test]
@@ -197,4 +219,21 @@ fn the_warm_runs_inline_when_hooks_warm_says_so() {
     s.warm("inline");
     commit_page(&s, "p2");
     assert!(cache.is_file(), "inline: the cache is warm when the commit returns");
+}
+
+#[test]
+fn the_warm_runs_whether_the_hook_pushed_or_not_but_not_inside_its_own_push() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    s.warm("inline");
+    let cache = s.store().join(".git/pinax/activity-v2.json");
+    commit_quietly(&s, "p1", "projects: 1 file");
+    s.hook(&["post-commit"], &[("PINAX_AUTOPUSH", "1")]).ok();
+    assert!(!cache.exists(), "inside the push's own git runs: no warm");
+    s.hook(&["post-commit"], &[("PINAX_HOOK_PUSH", "defer")]).ok();
+    assert!(cache.is_file(), "a deferred push still warms");
+    std::fs::remove_file(&cache).expect("removed");
+    s.git(&["checkout", "-q", "--detach"]).ok();
+    s.hook(&["post-commit"], &[]).ok();
+    assert!(cache.is_file(), "a detached HEAD pushes nothing and still warms");
 }

@@ -28,10 +28,13 @@ impl Sandbox {
         self.write_local(&format!("[stores.\"{}\".hooks]\nwarm = \"{mode}\"\n", self.store().display()));
     }
 
-    /// Makes the store's path an opted-in store (`opted_in_store`) whose hooks are installed, the activity warm off.
+    /// Makes the store's path an opted-in store (`opted_in_store`) with an index.md of its own (the default one links
+    /// to a `now` page this store lacks), whose hooks are installed, the activity warm off.
     #[track_caller]
     pub fn hooked_store(&self) {
         self.opted_in_store();
+        self.write("index.md", "# Index\n");
+        self.commit_all("store: 1 file");
         self.warm("off");
         self.install_hooks();
     }
@@ -84,7 +87,12 @@ impl Sandbox {
 
     /// `pinax hook <args>` from the store, as git runs a hook, with `env` set beside the sandbox's environment.
     pub fn hook(&self, args: &[&str], env: &[(&str, &str)]) -> Run {
-        let mut c = self.command(&crate::bin(), &self.store());
+        self.hook_in(&self.store(), args, env)
+    }
+
+    /// `pinax hook <args>` from `cwd`, with `env` set beside the sandbox's environment.
+    pub fn hook_in(&self, cwd: &Path, args: &[&str], env: &[(&str, &str)]) -> Run {
+        let mut c = self.command(&crate::bin(), cwd);
         for (k, v) in env {
             c.env(k, v);
         }
