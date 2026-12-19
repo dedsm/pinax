@@ -48,6 +48,10 @@ David's decision of 2026-12-19: both words are renamed at once, each to the othe
 - **Trailers.** `Epic: E12` becomes `Story: ST12`, and `Fixes-epic: E12` becomes `Fixes-story: ST12`. The loop writes
   and asks for the new trailers only, and reads an old one as its ST id, so the tally, the judge and the defects keep
   counting the whole history as one.
+- **One mapping, held once.** One module of the loop holds the mapping: `Sn` → `EPn`, `Enn` → `STnn`, `Epic:` →
+  `Story:` and `Fixes-epic:` → `Fixes-story:`. Every reader of an id or a trailer (the tally, the judge, the defect
+  count, the proposals, the records, the reports, the brief, red) derives from it and keeps no copy of its own
+  (AGENTS.md rule 4).
 - **The loop's records.** A new run's records are under its ST id (`tmp/loop/ST67/`), and its records' fields name
   the story it builds and the epic that holds it in the new words. A record written before the rename (a run directory
   named by an E id, a report whose ids carry the old letters) is read through the mapping, never rewritten. A change
@@ -56,13 +60,15 @@ David's decision of 2026-12-19: both words are renamed at once, each to the othe
   names its story by ST id (`retro decide <id> --accept ST67`), and an accepted one naming an E id is read as its ST id.
 - **What stays as written.** Commit messages, run records and shared reports, accepted decision records (this one
   among them: it states the mapping in both words) and the proposals' past text. Every living document is renamed:
-  the specs, their index and template, the glossary's ids, AGENTS.md, the loop's README and skills. Every id in them
+  the specs, their index and template, the glossary's ids, AGENTS.md, the loop's README and skills, and archcheck's
+  comments and table text. Every id in them
   is renamed, every criterion's tag among them, the rename's own story included (its criteria are tagged `(ST67)`, so
   the loop finds them); only that story's prose, which describes the mapping in both words, stays as written.
 
 The rename is S16's E67 (EP16's ST67 once it lands), built through the loop like any epic. Its prose is renamed by a
-deterministic script committed with the change, beside this record, so its reviewers read it and a rebuild on a new
-base reruns it in place of resolving conflicts by hand; its code is the builder's, held by tests.
+deterministic script committed with the change as a tool of the build, `scripts/d012-rename.mjs` (Build and
+verification's), so its reviewers read it and a rebuild on a new base reruns it in place of resolving conflicts by
+hand; its code is the builder's, held by tests.
 
 ## Rejected
 
@@ -90,8 +96,9 @@ hand. The script stays in the tree after the rename, a record of how it was carr
 build that renames runs across its own rename: it starts from a brief, records and a tests commit in the old words and
 ends in the new ones, so the loop must find a run's records, trailer and section in either form while that build runs.
 
-The mapping is kept forever: the tally, the judge, the defect count, the proposals and the records' readers read the
-old letters as the new ones, a little code that cannot go. Product code and its tests whose comments cite an old id
+The mapping is kept forever: one module of the loop, from which the tally, the judge, the defect count, the proposals
+and the readers of records and reports read the old letters as the new ones, a little code that cannot go. Product
+code and its tests whose comments cite an old id
 (`(from E21)` and the like) keep it, read through the mapping as a commit message is, so the rename touches no
 product crate; a later story that touches such a comment may update it. Pinax's loop is Proofhouse's port, and
 Proofhouse names its units in its own words: each change ported from it now also renames its words, until Proofhouse

@@ -251,19 +251,23 @@ used before, and every past record stays readable through one mapping (D-012).
   `EPn`), never rewritten: a commit's `Epic: E12` as `Story: ST12` and `Fixes-epic: E12` as `Fixes-story: ST12`, a run
   directory named by an E id and a report or shared report carrying old ids as that ST id's, a proposal accepted into
   an E id as accepted into its ST id. The tally over the same history counts the same builds, costs, defects and
-  verdicts before the rename and after it, each keyed by its ST id.
+  verdicts before the rename and after it, each keyed by its ST id. One module of the loop holds the mapping (`Sn` →
+  `EPn`, `Enn` → `STnn`, `Epic:` → `Story:`, `Fixes-epic:` → `Fixes-story:`), and every reader of an id or a trailer
+  (the tally, the judge, the defect count, the proposals, the records, the reports, the brief, red) derives from it,
+  keeping no copy of its own (AGENTS.md rule 4, D-012).
 - **AC62** `check`: (E67) A build that crosses the rename completes: a run whose brief, records and tests commit the
   loop wrote in the old words (`tmp/loop/E67/`, `Epic: E67`, its section in `docs/design/stories/` at `origin/main`)
   is found, gated, reviewed, pushed and reported as ST67's by the renamed loop for as long as `origin/main` still
   holds the old layout.
 - **AC63** `doc`: (E67) Every living document speaks the new words and ids: the epics, their index and template, the
   glossary's ids, AGENTS.md (its table, Commands and Commits: `Story: <id>`, `Fixes-story: <that story>`), the loop's
-  README, skills and plugin description, and archcheck's table text. Decision records, the proposals' past text, and
-  the prose of E67's section and of its criteria, which describe the rename in the words before it, stay as written,
-  while E67's heading, the ids of its fields and its criteria's tags are renamed like every other; product crates,
-  their tests and the harness keep the old ids their comments cite, read through the mapping. The prose is renamed by
-  a deterministic script committed with the change beside D-012, which, run again on the renamed tree, refuses and
-  changes nothing (D-012).
+  README, skills and plugin description, and `tools/archcheck` (its comments and its table text). Decision records, the
+  proposals' past text, and the prose of E67's section and of its criteria, which describe the rename in the words
+  before it, stay as written, while E67's heading, the ids of its fields and its criteria's tags are renamed like
+  every other; only product crates, their tests and the harness keep the old ids their comments cite, read through
+  the mapping. The prose is renamed by a deterministic script committed with the change as a tool of the build,
+  `scripts/d012-rename.mjs`, cited from D-012, which, run again on the renamed tree, refuses and changes nothing
+  (D-012).
 - **AC64** `person`: (E67) David reads the renamed specs, the index and AGENTS.md's Commits after the build and finds
   no swapped word that reads wrong (a quotation, a word the script should not have touched), and runs the next
   `/pinax:feat` and `/pinax:retro` in the new words.
@@ -877,11 +881,13 @@ other, so the loop finds ST67's criteria (AC59, AC63).
 - The loop in the new words: its commands, its records, the trailers it asks for and reads, and the proposals it
   accepts (AC60).
 - History read through the mapping, never rewritten: old trailers, run records, shared reports and accepted proposals
-  read as their ST or EP ids, and the tally's numbers the same before and after the rename (AC61).
+  read as their ST or EP ids, and the tally's numbers the same before and after the rename; the mapping is held once,
+  in one module of the loop every reader derives from (AC61).
 - The build crosses its own rename: it starts from the loop and the layout `origin/main` holds and ends in the new
   ones, so the renamed loop takes up a run begun in the old words and carries it to landing (AC62).
-- The living documents in the new words, renamed by a deterministic script committed with the change beside D-012, so
-  its reviewers read it and a rebuild on a new base reruns it in place of resolving conflicts by hand; run on a tree it
+- The living documents in the new words, renamed by a deterministic script committed with the change as a tool of
+  the build, `scripts/d012-rename.mjs`, which D-012 cites, so its reviewers read it and a rebuild on a new base
+  reruns it in place of resolving conflicts by hand; run on a tree it
   has already renamed, it refuses and changes nothing, since a swap run twice would swap back. A draft prepared for an
   earlier plan (stories to milestones) exists; nothing depends on it. Decision records stay whole, and the proposals'
   past text as written (AC63).
@@ -896,12 +902,14 @@ answer in the other words, stops every build, and each would be reverted with th
 
 - **Size**: M: one change of names across the specs, the reader and the loop's scripts, config, skills and tests, with
   history read through a mapping and a build that crosses its own rename; a loop epic split only by what it risks, and
-  it changes no declaration (archcheck's table changes its text, no context, path or read), so nothing goes apart.
+  it changes no declaration (archcheck changes its comments and its table's text, no context, path or read), so
+  nothing goes apart.
 - **Risk**: medium: `.claude/**` (the loop's scripts, config, skills and generated table), `scripts/**`
-  (`scripts/dev`'s command), `tools/archcheck/**` (the table's text) and `docs/design/decisions/**` (the rename script
-  beside D-012, no record changed) are medium triggers, the last two calling the architecture reviewer, and
-  `xtask/**`, the specs, AGENTS.md and the glossary trigger none. It changes what every build writes and reads (the reader, the trailers, the
-  records) and crosses its own rename, so not low; nothing raises it: no product code changes, AGENTS.md's commit
+  (`scripts/dev`'s command and the rename script) and `tools/archcheck/**` (its comments and the table's text, which
+  calls the architecture reviewer) are medium triggers; `xtask/**`, the specs, AGENTS.md and the glossary trigger
+  none, and `docs/design/decisions/**` fired only for D-012 itself, in the change to the specs before the build, since
+  the build changes no record. It changes what every build writes and reads (the reader, the trailers, the records)
+  and crosses its own rename, so not low; nothing raises it: no product code changes, AGENTS.md's commit
   rules keep every rule and change their trailers' words, the glossary changes the epic ids its prose cites and no
   published word of `pinax`, and history is read, never rewritten, with the tally's numbers pinned equal before and
   after.
