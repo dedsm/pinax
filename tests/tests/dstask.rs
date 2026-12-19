@@ -298,22 +298,22 @@ fn item_refusals() {
         let before = s.tree();
         let run = s.pinax(&argv).code(1);
         assert_eq!(s.tree(), before, "{args:?} wrote nothing");
-        run.stderr
+        run.said().join("\n")
     };
     assert_eq!(
         refused(&["--title", "t2", "--item", "x", "x"]),
-        "pinax: --item and --from go with an inbox capture, not a named raw file\n"
+        "pinax: --item and --from go with an inbox capture, not a named raw file"
     );
     for item in [" padded ", "two\nlines", ""] {
         assert_eq!(
             refused(&["--item", item, "x"]),
-            format!("pinax: --item '{item}' is not a valid value\n"),
+            format!("pinax: --item '{item}' is not a valid value"),
             "{item:?}"
         );
     }
     assert_eq!(
         refused(&["--item", " padded ", "--from", "a b", "x"]),
-        "pinax: --item ' padded ' is not a valid value\n",
+        "pinax: --item ' padded ' is not a valid value",
         "--item is checked before --from"
     );
     assert_eq!(s.dstask_calls(), Vec::<String>::new());
