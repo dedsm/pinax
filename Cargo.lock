@@ -837,6 +837,7 @@ dependencies = [
  "pinax-gate",
  "pinax-git",
  "pinax-gitcrypt",
+ "pinax-gpg",
  "pinax-kernel",
  "pinax-lifecycle",
  "pinax-links",
@@ -948,6 +949,14 @@ dependencies = [
  "pinax-encryption",
  "pinax-exec",
  "tempfile",
+]
+
+[[package]]
+name = "pinax-gpg"
+version = "0.1.0"
+dependencies = [
+ "pinax-encryption",
+ "pinax-exec",
 ]
 
 [[package]]

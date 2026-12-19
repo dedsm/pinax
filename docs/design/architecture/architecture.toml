@@ -184,7 +184,8 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-encryption/src/fixed.rs"] },
   { part = "output", paths = ["crates/pinax-encryption/src/state.rs", "crates/pinax-encryption/src/unlock.rs",
-                              "crates/pinax-encryption/src/auto_unlock.rs"] },
+                              "crates/pinax-encryption/src/auto_unlock.rs", "crates/pinax-encryption/src/lock.rs",
+                              "crates/pinax-encryption/src/repoint.rs", "crates/pinax-encryption/src/keys.rs"] },
   { part = "refusal-codes", paths = ["crates/pinax-encryption/src/refusal.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["relpath", "store", "refusal"] }]
@@ -544,7 +545,7 @@ kind = "adapter"
 pattern = "adapter"
 crate = "crates/pinax-gpg"
 paths = ["crates/pinax-gpg/**"]
-surface = ["colons"]
+surface = ["cli"]
 implements = ["encryption::Keyring"]
 reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
 uses = ["gpg", "processes"]

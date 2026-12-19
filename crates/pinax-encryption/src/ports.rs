@@ -1,5 +1,6 @@
-//! The encryption context's ports: what it asks of the repository (RepoProbe, which the git adapter implements) and
-//! of git-crypt (GitCrypt, the git-crypt adapter's). It reads a path at HEAD through the kernel's Revisions and a
+//! The encryption context's ports: what it asks of the repository (RepoProbe, which the git adapter implements), of
+//! git-crypt (GitCrypt, the git-crypt adapter's) and of gpg (Keyring, the gpg adapter's: decrypting a recipient file,
+//! and nothing else). It reads a path at HEAD through the kernel's Revisions and a
 //! working file through the kernel's StoreFiles.
 
 use std::any::Any;
@@ -85,6 +86,10 @@ pub trait RepoProbe {
     /// Sets `key` to `value` in the repository's own configuration; why not, when git refuses.
     fn set_config(&self, key: &str, value: &str) -> Result<(), String>;
 
+    /// Whether git reads `key` as true, from every scope it reads (`config --type=bool --get`): false when it is
+    /// unset, not a boolean, or git cannot say.
+    fn is_true(&self, key: &str) -> bool;
+
     /// Checks out every path of HEAD into the index and the working tree, through the filters (`checkout -f HEAD --
     /// .`): a linked worktree made without a checkout; why not, when git refuses.
     fn check_out_head(&self) -> Result<(), String>;
@@ -129,6 +134,10 @@ pub trait GitCrypt {
     /// The bytes of a key file (never a page); why it cannot be read.
     fn read_key(&self, path: &Path) -> Result<Vec<u8>, String>;
 
+    /// Locks the checkout (`git-crypt lock`, in the store): the key removed from its git directory, the filter
+    /// unset and the encrypted files checked out as ciphertext; what git-crypt said, when it refused.
+    fn lock_checkout(&self) -> Result<(), String>;
+
     /// Whether a file is at `path`.
     fn has_key(&self, path: &Path) -> bool;
 
@@ -151,6 +160,13 @@ pub trait GitCrypt {
         busy: &mut dyn FnMut() -> bool,
         on_wait: &mut dyn FnMut(),
     ) -> Result<(), Busy>;
+}
+
+/// gpg, as the store's GPG recipients are read: the one thing asked of it.
+pub trait Keyring {
+    /// `ciphertext` (a recipient file's bytes) decrypted by gpg (`gpg --quiet --decrypt`, `--batch` when `batch`),
+    /// with whatever key of the person's it takes, a PIN asked by their pinentry; why not, in a line.
+    fn decrypt(&self, ciphertext: &[u8], batch: bool) -> Result<Vec<u8>, String>;
 }
 
 /// A key written beside where it would be installed, not installed yet.
@@ -181,7 +197,7 @@ impl Held {
 pub struct Busy;
 
 #[cfg(any(test, feature = "testing"))]
-pub use memory::{MemoryGitCrypt, MemoryRepo};
+pub use memory::{MemoryGitCrypt, MemoryKeyring, MemoryRepo};
 
 #[cfg(any(test, feature = "testing"))]
 mod memory {
@@ -191,7 +207,7 @@ mod memory {
 
     use pinax_kernel::relpath::RelPath;
 
-    use super::{Busy, Checkout, Entry, GitCrypt, Held, ObjectId, RepoProbe, StagedKey};
+    use super::{Busy, Checkout, Entry, GitCrypt, Held, Keyring, ObjectId, RepoProbe, StagedKey};
 
     /// A repository in memory: the RepoProbe the context's domain tests hold.
     #[derive(Clone, Debug)]
@@ -314,6 +330,10 @@ mod memory {
         fn check_out_head(&self) -> Result<(), String> {
             Ok(())
         }
+
+        fn is_true(&self, key: &str) -> bool {
+            self.config.get(&key.to_lowercase()).is_some_and(|v| v == "true")
+        }
     }
 
     /// git-crypt in memory: a lock another command holds or not, and nothing else it can do (the unlock itself is
@@ -339,6 +359,10 @@ mod memory {
 
         fn has_key(&self, _path: &Path) -> bool {
             false
+        }
+
+        fn lock_checkout(&self) -> Result<(), String> {
+            Err("no git-crypt".to_owned())
         }
 
         fn stage_key(&self, _dir: &Path, _data: &[u8]) -> Result<Box<dyn StagedKey>, String> {
@@ -370,6 +394,18 @@ mod memory {
                     if lets_go { Ok(()) } else { Err(Busy) }
                 }
             }
+        }
+    }
+
+    /// gpg in memory: the plaintext each ciphertext it can decrypt gives.
+    #[derive(Clone, Debug, Default)]
+    pub struct MemoryKeyring {
+        pub opens: BTreeMap<Vec<u8>, Vec<u8>>,
+    }
+
+    impl Keyring for MemoryKeyring {
+        fn decrypt(&self, ciphertext: &[u8], _batch: bool) -> Result<Vec<u8>, String> {
+            self.opens.get(ciphertext).cloned().ok_or_else(|| "gpg: decryption failed: No secret key".to_owned())
         }
     }
 }

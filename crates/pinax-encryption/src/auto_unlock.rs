@@ -94,7 +94,7 @@ mod tests {
     use pinax_kernel::store::{MemoryRevisions, MemoryStore};
 
     use super::*;
-    use crate::ports::{Checkout, MemoryGitCrypt, MemoryRepo};
+    use crate::ports::{Checkout, MemoryGitCrypt, MemoryKeyring, MemoryRepo};
     use crate::state::{Cause, Locked};
 
     #[test]
@@ -142,6 +142,7 @@ mod tests {
             files: &files,
             writer: &files,
             gitcrypt,
+            keyring: &MemoryKeyring::default(),
         };
         let mut notes = Vec::new();
         let state = auto_unlock(&unlock, &mut || Ok(()), &mut notes);
@@ -190,6 +191,7 @@ mod tests {
             files: &files,
             writer: &files,
             gitcrypt: &gitcrypt,
+            keyring: &MemoryKeyring::default(),
         };
         let mut notes = Vec::new();
         assert!(unlock.await_in_progress(&mut notes).is_ok(), "still asking for the key: no wait");

@@ -35,7 +35,7 @@ use pinax_config::ports::MachineConfig;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::validate::BuiltinFields;
 use pinax_encryption::fixed::is_plaintext_path;
-use pinax_encryption::ports::{GitCrypt, RepoProbe};
+use pinax_encryption::ports::{GitCrypt, Keyring, RepoProbe};
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_encryption::unlock::Unlock;
@@ -82,6 +82,8 @@ pub struct Context<'a> {
     pub tasks: &'a dyn Tasks,
     /// git-crypt, which an unlock runs, and the unlock lock.
     pub gitcrypt: &'a dyn GitCrypt,
+    /// gpg, which decrypts the store's GPG recipient files.
+    pub keyring: &'a dyn Keyring,
     /// The home directory, which `~` names in a path an argument gives.
     pub home: Option<&'a Path>,
     /// Whether the clock is fixed (PINAX_NOW): a commit verb is then refused unless the store opts in.
@@ -157,6 +159,7 @@ impl Context<'_> {
             files: self.files,
             writer: self.writer,
             gitcrypt: self.gitcrypt,
+            keyring: self.keyring,
         }
     }
 

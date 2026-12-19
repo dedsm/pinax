@@ -48,7 +48,7 @@ Brain tests to cover: test_fast_encryption (the modes' refusals), test_slow_encr
 
 - **Size**: M: three modes and the unlock's gpg key over one encryption state, each small; the epic bundles them so a revert takes them whole.
 - **Risk**: high: it locks and re-points a store's encryption and installs the key gpg decrypts, where a wrong step leaves a store unreadable or a checkout holding a key that decrypts nothing.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST22
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt.rs && scripts/dev test tests/tests/verify_key.rs && scripts/dev check`

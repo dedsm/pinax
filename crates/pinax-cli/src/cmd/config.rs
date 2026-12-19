@@ -201,6 +201,7 @@ mod tests {
             git: &git,
             tasks: &NoTasks,
             gitcrypt: &MemoryGitCrypt::default(),
+            keyring: &pinax_encryption::ports::MemoryKeyring::default(),
             home: None,
             fixed_clock: true,
             attr_source_set: false,

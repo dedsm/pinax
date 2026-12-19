@@ -101,6 +101,17 @@ impl GitCrypt for GitCryptCli<'_> {
         path.is_file()
     }
 
+    fn lock_checkout(&self) -> Result<(), String> {
+        let program = self.program()?;
+        match self.run(&program, &[OsString::from("lock")], &[]) {
+            RunOutcome::Ok(_) => Ok(()),
+            RunOutcome::Unavailable(failure) if !failure.stderr.trim().is_empty() => {
+                Err(failure.stderr.trim().to_owned())
+            }
+            other => Err(other.detail().unwrap_or("git-crypt failed").to_owned()),
+        }
+    }
+
     fn stage_key(&self, dir: &Path, data: &[u8]) -> Result<Box<dyn StagedKey>, String> {
         let why = |e: std::io::Error| e.to_string();
         std::fs::create_dir_all(dir).map_err(why)?;

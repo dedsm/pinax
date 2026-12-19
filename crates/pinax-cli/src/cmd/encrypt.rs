@@ -1,12 +1,16 @@
 //! `pinax encrypt --status [--json]`: the store's crypt state, what it rests on and its remedy (brain.py's
 //! `_encrypt_status`, less `--deep`, which is ST55's). It exits 0 whatever the state: the state is its answer.
 //! `pinax encrypt --unlock [--key-file F]`: the unlock, under the unlock lock (brain.py's `cmd_encrypt`); the
-//! procedure is the Encryption context's (`unlock`), the hooks it installs first the Commits context's. `--lock`,
-//! `--repoint` and `--verify-key` are ST23's.
+//! procedure is the Encryption context's (`unlock`), the hooks it installs first the Commits context's.
+//! `pinax encrypt --lock`, `--verify-key` and `--repoint`: the Encryption context's `lock`, `keys::verify_key` and
+//! `repoint`, each line they say printed here.
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use pinax_encryption::keys::verify_key;
+use pinax_encryption::lock::lock;
+use pinax_encryption::repoint::repoint;
 use pinax_encryption::state::CryptState;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use serde::Serialize;
@@ -24,7 +28,7 @@ struct Status {
     hooks: bool,
 }
 
-/// Runs `encrypt` in its mode: `--unlock`, or `--status`.
+/// Runs `encrypt` in its mode: `--unlock`, `--lock`, `--verify-key`, `--repoint`, or `--status`.
 pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     if args.unlock {
         // After another command's unlock, never during it.
@@ -40,12 +44,39 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
             }
         };
     }
-    if args.key_file.is_some() {
-        let refused = Refusal::new(RefusalCode::BadValue, "--key-file goes with --unlock");
-        writeln!(err, "pinax: {refused}")?;
-        return Ok(refused.exit_status());
+    let modifier = if args.key_file.is_some() {
+        Some("--key-file goes with --unlock")
+    } else if args.json && !args.status {
+        Some("--json goes with --status")
+    } else {
+        None
+    };
+    let ran = match modifier {
+        Some(why) => Err(Refusal::new(RefusalCode::BadValue, why)),
+        None if args.lock => {
+            lock(&cx.crypt_state_without_hooks(), cx.repo, cx.gitcrypt).map(|locked| writeln!(out, "{locked}"))
+        }
+        None if args.verify_key => {
+            let mut written = Ok(());
+            verify_key(cx.repo, cx.files, cx.gitcrypt, cx.keyring, &mut |verified| {
+                if written.is_ok() {
+                    written = writeln!(out, "{verified}");
+                }
+            })
+            .map(|()| written)
+        }
+        None if args.repoint => {
+            repoint(cx.repo, cx.gitcrypt).map(|repointed| repointed.map_or(Ok(()), |r| writeln!(out, "{r}")))
+        }
+        None => return status(args, &cx.crypt_state(), out),
+    };
+    match ran {
+        Ok(written) => written.map(|()| 0),
+        Err(refused) => {
+            writeln!(err, "pinax: {refused}")?;
+            Ok(refused.exit_status())
+        }
     }
-    status(args, &cx.crypt_state(), out)
 }
 
 /// The key file `--key-file` names: `~` expanded, read from the working directory.
@@ -98,7 +129,15 @@ mod tests {
 
     fn status(state: &CryptState, json: bool) -> String {
         let mut out = Vec::new();
-        let args = EncryptArgs { status: true, unlock: false, json, key_file: None };
+        let args = EncryptArgs {
+            status: true,
+            unlock: false,
+            lock: false,
+            verify_key: false,
+            repoint: false,
+            json,
+            key_file: None,
+        };
         let code = super::status(&args, state, &mut out).expect("written");
         assert_eq!(code, 0);
         String::from_utf8(out).expect("text")

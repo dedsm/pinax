@@ -274,6 +274,11 @@ impl RepoProbe for Repo {
         changed(self.git.run(["config", "--local", key, value]))
     }
 
+    fn is_true(&self, key: &str) -> bool {
+        // git reads the boolean (true, yes, on, 1, a key without a value…), in every scope it reads.
+        self.git.run(["config", "--type=bool", "--get", key]).ok().is_some_and(|out| out.trim_ascii() == b"true")
+    }
+
     fn check_out_head(&self) -> Result<(), String> {
         changed(self.git.run(["checkout", "-q", "-f", "HEAD", "--", "."]))
     }

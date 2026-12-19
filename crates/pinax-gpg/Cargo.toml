@@ -1,0 +1,14 @@
+[package]
+name = "pinax-gpg"
+description = "Pinax's gpg adapter: the one place gpg runs, to decrypt a store's GPG recipient file, behind the encryption context's Keyring port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-encryption = { path = "../pinax-encryption" }
+pinax-exec = { path = "../pinax-exec" }
+
+[lints]
+workspace = true

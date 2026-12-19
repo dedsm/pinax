@@ -4,8 +4,8 @@
 //! nothing is never installed); the filter pointed at git-crypt by its absolute path and required; a linked worktree
 //! made without a checkout checked out; every working file still ciphertext decrypted from its own bytes (not
 //! `git-crypt unlock`, which refuses a tree with changes and checks files out from HEAD, replacing a working file
-//! whose ciphertext is not HEAD's), and git's index refreshed so the decrypted files are unchanged to git. GPG's
-//! recipient key is the gpg adapter's (ST23).
+//! whose ciphertext is not HEAD's), and git's index refreshed so the decrypted files are unchanged to git. With no key
+//! to be had here, the store's key is decrypted by gpg from its GPG recipients (`keys::recipient_key`).
 //!
 //! Two commands never unlock one checkout at once: each takes the unlock lock first, waiting at most `UNLOCK_WAIT`
 //! for another's (most likely a PIN prompt nobody answers past it). Every other command waits the same while an
@@ -21,10 +21,11 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{CRYPT_HEADER, Revisions, StoreFiles, StoreWriter, is_ciphertext};
 
+use crate::filters::{quoted, set_filter};
 use crate::fixed::is_plaintext_path;
-use crate::keys::{RECIPIENTS, has_recipients, is_key, key_path, sample};
-use crate::ports::{Entry, GitCrypt, Held, RepoProbe};
-use crate::state::{CryptState, FILTER_KEYS, REQUIRED_KEY, UNLOCK_COMMAND, crypt_state};
+use crate::keys::{is_key, key_path, recipient_key, sample};
+use crate::ports::{Entry, GitCrypt, Held, Keyring, RepoProbe};
+use crate::state::{CryptState, UNLOCK_COMMAND, crypt_state};
 
 /// How long a command waits on another command's unlock (its PIN prompt, or the decryption after it) before it
 /// refuses.
@@ -67,12 +68,8 @@ pub struct Unlock<'a> {
     /// The working files' writer, which replaces each decrypted file (D-006: never through a link out of the store).
     pub writer: &'a dyn StoreWriter,
     pub gitcrypt: &'a dyn GitCrypt,
-}
-
-/// A path as a shell reads it (Python's `shlex.quote`), for a remedy to copy.
-fn quoted(path: &Path) -> String {
-    let text = path.to_string_lossy();
-    shlex::try_quote(&text).map_or_else(|_| text.to_string(), |q| q.into_owned())
+    /// gpg, which decrypts the store's key from its GPG recipients when no key is to be had here.
+    pub keyring: &'a dyn Keyring,
 }
 
 fn locked(message: String) -> Refusal {
@@ -167,7 +164,7 @@ impl Unlock<'_> {
             None => Some(self.main_checkouts_key(&key, said)?),
         };
         self.install(&key, data, said)?;
-        self.set_filter(&program)?;
+        set_filter(self.repo, &program)?;
         // A linked worktree made with --no-checkout has an empty index: check it out now that it can decrypt.
         if self.repo.has_head() && self.repo.tracked_files().is_empty() {
             self.repo.check_out_head().map_err(|why| locked(format!("checkout failed: {why}")))?;
@@ -179,8 +176,8 @@ impl Unlock<'_> {
         }
     }
 
-    /// A linked worktree's main checkout's key, when it has one and this checkout is not it; else the refusal that
-    /// no key is to be had here.
+    /// A linked worktree's main checkout's key, when it has one and this checkout is not it; else the store's key
+    /// from its GPG recipients.
     fn main_checkouts_key(&self, key: &Path, said: &mut dyn FnMut(Said)) -> Result<Vec<u8>, Refusal> {
         if let Some(common) = self.repo.common_dir() {
             let main = key_path(&common);
@@ -193,14 +190,7 @@ impl Unlock<'_> {
                 return Ok(data);
             }
         }
-        Err(key_unavailable(if has_recipients(self.repo) {
-            format!(
-                "this store's key is encrypted to its GPG recipients ({RECIPIENTS}), which this CLI cannot decrypt \
-                 yet: unlock with --key-file"
-            )
-        } else {
-            format!("no GPG recipient in this store ({RECIPIENTS} is empty): unlock with --key-file")
-        }))
+        recipient_key(self.repo, self.files, self.keyring)
     }
 
     /// Installs `data` at `key` (none: the key already there stays), each key first tried on one of the store's
@@ -259,19 +249,6 @@ impl Unlock<'_> {
             }
         }
         staged.install(key).map_err(|why| locked(format!("cannot install the key at {shown}: {why}")))
-    }
-
-    /// Points the filter and diff keys at git-crypt by absolute path (git-crypt writes the bare name, which a hook
-    /// started elsewhere cannot find), and makes the filter required, so a missing key fails `git add` instead of
-    /// staging plaintext.
-    fn set_filter(&self, program: &Path) -> Result<(), Refusal> {
-        let program = quoted(program);
-        for (key, verb) in FILTER_KEYS {
-            self.repo
-                .set_config(key, &format!("{program} {verb}"))
-                .map_err(|why| locked(format!("could not set {key}: {why}")))?;
-        }
-        self.repo.set_config(REQUIRED_KEY, "true").map_err(|why| locked(format!("could not set {REQUIRED_KEY}: {why}")))
     }
 
     /// Decrypts in place every tracked working file that still starts with the header, each from its own bytes, then
@@ -426,6 +403,7 @@ mod tests {
                 files: &files,
                 writer: &files,
                 gitcrypt: &gitcrypt,
+                keyring: &crate::ports::MemoryKeyring::default(),
             };
             unlock.refresh(std::slice::from_ref(&path), &index).expect_err("moved")
         };

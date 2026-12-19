@@ -25,6 +25,7 @@ use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
 use pinax_gitcrypt::cli::GitCryptCli;
+use pinax_gpg::cli::GpgCli;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -55,6 +56,8 @@ const DSTASK_REPO: &str = ".dstask";
 
 /// The variable that names the git-crypt to run.
 const GITCRYPT_VAR: &str = "PINAX_GITCRYPT";
+/// The variable naming the gpg to run.
+const GPG_VAR: &str = "PINAX_GPG";
 
 /// The variable git sets for everything it runs (a hook, an alias): such a run never waits on an unlock, nor asks for
 /// a PIN.
@@ -79,6 +82,8 @@ const BAKED_DSTASK: Option<&str> = option_env!("PINAX_BAKED_DSTASK");
 /// The git-crypt the build baked in, `PINAX_BAKED_GITCRYPT` at compile time: none in a dev build, which finds
 /// git-crypt on PATH.
 const BAKED_GITCRYPT: Option<&str> = option_env!("PINAX_BAKED_GITCRYPT");
+/// The gpg the build baked in, `PINAX_BAKED_GPG` at compile time: none in a dev build, which finds gpg on PATH.
+const BAKED_GPG: Option<&str> = option_env!("PINAX_BAKED_GPG");
 
 /// What the process was started with, read once: everything below is computed from these values.
 #[derive(Debug)]
@@ -101,6 +106,8 @@ struct Environment {
     dstask_repo: Option<PathBuf>,
     /// PINAX_GITCRYPT, unset or empty meaning none: the git-crypt to run.
     gitcrypt_var: Option<OsString>,
+    /// PINAX_GPG, unset or empty meaning none: the gpg to run.
+    gpg_var: Option<OsString>,
     /// PATH's value, which git-crypt is looked up on (to name it by its absolute path) and runs with.
     path_var: Option<OsString>,
     /// Whether git runs this command (GIT_EXEC_PATH set, not empty): a hook or an alias.
@@ -270,6 +277,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         env.cwd.clone(),
         Box::new(|| repo.local_vars()),
     );
+    let gpg = GpgCli::new(Tool::find("gpg", GPG_VAR, env.gpg_var.as_deref(), BAKED_GPG));
     let dstask = Dstask::new(
         Tool::find("dstask", DSTASK_VAR, env.dstask_var.as_deref(), BAKED_DSTASK),
         env.dstask_repo.clone().or_else(|| env.home.as_ref().map(|home| home.join(DSTASK_REPO))),
@@ -287,6 +295,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         git: &repo,
         tasks: &dstask,
         gitcrypt: &gitcrypt,
+        keyring: &gpg,
         home: env.home.as_deref(),
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
@@ -356,6 +365,7 @@ impl Environment {
             dstask_var: nonempty(DSTASK_VAR),
             dstask_repo: nonempty(DSTASK_REPO_VAR).map(PathBuf::from),
             gitcrypt_var: nonempty(GITCRYPT_VAR),
+            gpg_var: nonempty(GPG_VAR),
             path_var: nonempty("PATH"),
             under_git: nonempty(GIT_EXEC_PATH_VAR).is_some(),
             pinentry: Pinentry {
@@ -462,6 +472,7 @@ mod tests {
             dstask_var: None,
             dstask_repo: None,
             gitcrypt_var: None,
+            gpg_var: None,
             path_var: None,
             under_git: false,
             pinentry: Pinentry::default(),

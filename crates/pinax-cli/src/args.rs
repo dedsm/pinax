@@ -155,17 +155,27 @@ pub struct VersionArgs {
     pub stamp: bool,
 }
 
-/// `encrypt`'s flags: exactly one mode (`--status` or `--unlock`), and what goes with it.
+/// `encrypt`'s flags: exactly one mode (`--status`, `--unlock`, `--lock`, `--verify-key` or `--repoint`), and what
+/// goes with it.
 #[derive(Debug, clap::Args)]
-#[command(group(ArgGroup::new("mode").required(true).args(["status", "unlock"])))]
+#[command(group(ArgGroup::new("mode").required(true).args(["status", "unlock", "lock", "verify_key", "repoint"])))]
 pub struct EncryptArgs {
     /// Unlocked, locked or plain, why, and the remedy.
     #[arg(long)]
     pub status: bool,
-    /// Install the key (from --key-file, the one here, or a linked worktree's main checkout) and decrypt the working
-    /// files.
+    /// Install the key (from --key-file, the one here, a linked worktree's main checkout, or the store's GPG
+    /// recipients through gpg) and decrypt the working files.
     #[arg(long)]
     pub unlock: bool,
+    /// Make the working tree ciphertext again and remove the key from this checkout.
+    #[arg(long)]
+    pub lock: bool,
+    /// Check that each GPG recipient of the store decrypts to this checkout's key.
+    #[arg(long)]
+    pub verify_key: bool,
+    /// Point the git-crypt filter at git-crypt by its absolute path again, and require it.
+    #[arg(long)]
+    pub repoint: bool,
     /// With --status: the state as JSON.
     #[arg(long)]
     pub json: bool,
