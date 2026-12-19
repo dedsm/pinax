@@ -28,9 +28,11 @@ use crate::wikilink::{is_external, markdown_targets, page_targets};
 /// The sources linted beside the pages, in order.
 const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), PERSONAL_FILE];
 
-/// Files never linted: the manual and README carry example links, log.md is history whose links may outlive their
-/// targets.
-const EXEMPT_FILES: [&str; 4] = ["AGENTS.md", "CLAUDE.md", "README.md", "log.md"];
+/// The root's files that carry example links (the manual and the README): never linted, never rewritten by `mv`.
+pub(crate) const EXAMPLE_FILES: [&str; 3] = ["AGENTS.md", "CLAUDE.md", "README.md"];
+
+/// History whose links may outlive their targets: never linted.
+const LOG_FILE: &str = "log.md";
 
 /// Directories never linted: raw/ is immutable, log-archive/ is history.
 const EXEMPT_DIRS: [&str; 2] = ["raw", "log-archive"];
@@ -129,7 +131,9 @@ impl Source {
 /// Whether the lint never reads the file at `path`.
 fn is_exempt(path: &RelPath) -> bool {
     let p = path.as_str();
-    EXEMPT_FILES.contains(&p) || EXEMPT_DIRS.iter().any(|d| p.strip_prefix(d).is_some_and(|rest| rest.starts_with('/')))
+    EXAMPLE_FILES.contains(&p)
+        || p == LOG_FILE
+        || EXEMPT_DIRS.iter().any(|d| p.strip_prefix(d).is_some_and(|rest| rest.starts_with('/')))
 }
 
 /// The pages among `listed` that can be read, in discovery's order.

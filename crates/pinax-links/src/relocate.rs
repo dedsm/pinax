@@ -31,10 +31,8 @@ use regex::{Captures, Regex};
 
 use crate::generated::Unreadable;
 use crate::hooks::RelocationHook;
+use crate::lint::EXAMPLE_FILES;
 use crate::verbatim::spans;
-
-/// The root's files that carry example links: never rewritten.
-const EXAMPLES: [&str; 3] = ["AGENTS.md", "CLAUDE.md", "README.md"];
 
 /// The buckets' names, sorted, as brain lists them.
 static BUCKETS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
@@ -265,7 +263,7 @@ fn link_to(target: &str) -> Regex {
 /// (what git sees, hidden directories and `tmp/` out), by path, but raw/ and the root's example files.
 fn rewritable(listed: &[RelPath]) -> Vec<&RelPath> {
     let mut files: Vec<&RelPath> =
-        discover::markdown(listed).filter(|p| !EXAMPLES.contains(&p.as_str()) && !event::is_raw(p)).collect();
+        discover::markdown(listed).filter(|p| !EXAMPLE_FILES.contains(&p.as_str()) && !event::is_raw(p)).collect();
     files.sort_unstable_by(|a, b| a.as_str().cmp(b.as_str()));
     files.dedup();
     files
