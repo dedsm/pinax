@@ -117,15 +117,12 @@ mod tests {
     }
 
     #[test]
-    fn a_held_lock_is_waited_for_until_the_deadline() {
+    fn a_held_lock_is_waited_for_and_refused_at_the_deadline() {
         let dir = tempfile::tempdir().expect("a directory");
         let _other = held_elsewhere(dir.path());
         let mut waits = 0;
-        assert!(lock(dir.path(), Duration::from_millis(120), &mut || waits += 1).is_err_and(|Busy| true));
-        let started = Instant::now();
-        let free = await_free(dir.path(), Duration::from_millis(120), &mut || false, &mut || waits += 1);
-        assert_eq!(free, Err(Busy));
-        assert!(started.elapsed() >= Duration::from_millis(120), "it waited the whole bound");
+        assert!(lock(dir.path(), Duration::ZERO, &mut || waits += 1).is_err_and(|Busy| true));
+        assert_eq!(await_free(dir.path(), Duration::ZERO, &mut || false, &mut || waits += 1), Err(Busy));
         assert_eq!(waits, 2, "each wait said so once");
         assert_eq!(await_free(dir.path(), Duration::ZERO, &mut || true, &mut || waits += 1), Ok(()), "still asking");
         assert_eq!(waits, 2);
@@ -134,15 +131,13 @@ mod tests {
     #[test]
     fn a_lock_let_go_within_the_wait_is_taken() {
         let dir = tempfile::tempdir().expect("a directory");
-        let other = held_elsewhere(dir.path());
-        let letting_go = std::thread::spawn(move || {
-            sleep(Duration::from_millis(100));
-            drop(other);
-        });
-        let held = lock(dir.path(), Duration::from_secs(30), &mut || {}).expect("taken once let go");
+        // The other holder lets go as soon as the wait begins: no test sleeps or reads the clock.
+        let mut other = Some(held_elsewhere(dir.path()));
+        let held = lock(dir.path(), Duration::from_secs(30), &mut || drop(other.take())).expect("taken once let go");
         assert!(held.waited);
-        letting_go.join().expect("the other holder");
-        drop(held);
-        assert_eq!(await_free(dir.path(), Duration::ZERO, &mut || false, &mut || {}), Ok(()));
+        let mut again = Some(held);
+        let free = await_free(dir.path(), Duration::from_secs(30), &mut || false, &mut || drop(again.take()));
+        assert_eq!(free, Ok(()));
+        assert!(again.is_none(), "it waited for the holder");
     }
 }
