@@ -6,7 +6,7 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (ST22, ST23) git-crypt is found here, by PINAX_GITCRYPT > baked path > PATH (ST40 found git the same way). unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + update-index --refresh), --lock (refused with cachetextconv), --repoint, --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
+- **AC1** `test`: (ST22, ST23) git-crypt is found here, by PINAX_GITCRYPT > baked path > PATH (ST40 found git the same way). unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s; every command waits for an unlock in progress), re-smudge (temp file + replace + re-adding the files whose ciphertext was their index blob: git takes a size change as a change without reading the file, so `update-index --refresh` would not do), --lock (refused with cachetextconv), --repoint, --key-file. Auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY).
 - **AC2** `test`: (ST23) gpg colon-listing parsing in one place. Recipient key resolution. `--verify-key` (the key opens the store key).
 - **AC3** `test`: (ST24, ST44) embedded templates with generated tables (fields, statuses, config keys, verbs; contributors register ManualTable). `pinax init [DIR] [--gpg-key K|--no-gpg]`: templates minus examples, git init -b main, git-crypt init, add-gpg-user --no-commit, filters (absolute, required), normalize, stamp, hooks, roll back on failure. `pinax clone URL [DIR] [--key-file F]`.
 - **AC4** `test`: (ST55) `pinax encrypt --deep`: the gate's deep findings over every ref (P1's blob check over every local ref, refs/stash and refs/notes/* included, its message check over branches and remote-tracking refs, G5), each naming its ref; a locked store or a missing repository is a finding of its own, never a clean check.
@@ -21,7 +21,7 @@ Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): eac
 
 `pinax encrypt --unlock [--key-file F]`: unlock (the adapter holds .git/pinax/unlock.lock for up to 120 s with std File::lock/try_lock; every command waits for an unlock in progress), re-smudge through the git adapter, --key-file, auto-unlock for writers and page readers when a pinentry can ask (GPG_TTY/DISPLAY/WAYLAND_DISPLAY). --lock, --repoint and --deep move to ST23; procedures to ST44.
 
-The git-crypt adapter's crate begins here; the re-smudge is the git adapter's `update-index --refresh`. The harness gains a passphrase-less GnuPG key and a locked clone.
+The git-crypt adapter's crate begins here; the re-smudge's index work is the git adapter's (`update-index --stdin` of the files whose ciphertext was their index blob; `--refresh` would take each size change as a change). The harness gains a passphrase-less GnuPG key and a locked clone.
 
 Ports (brain.py lines): 12918–13019 (re-smudge), 13071–13170 (the unlock lock), 13171–13248 (unlock), 14262–14296 (auto-unlock).
 
