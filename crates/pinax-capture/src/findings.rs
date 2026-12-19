@@ -103,15 +103,15 @@ fn judge(texts: &[(&RelPath, String)], pages: &dyn Fn() -> Vec<(RelPath, Page)>,
 }
 
 /// What a capture's name says: its date, its time and its id.
-struct Name<'a> {
-    date: &'a str,
+pub(crate) struct Name<'a> {
+    pub(crate) date: &'a str,
     time: &'a str,
     id: &'a str,
 }
 
 impl<'a> Name<'a> {
     /// The parts of `name` when it is `<YYYY-MM-DD>-<HHMM>-e-<8 hex>.md`.
-    fn of(name: &'a str) -> Option<Name<'a>> {
+    pub(crate) fn of(name: &'a str) -> Option<Name<'a>> {
         let stem = name.strip_suffix(".md")?;
         let b = stem.as_bytes();
         let digits = |r: std::ops::Range<usize>| b.get(r).is_some_and(|d| d.iter().all(u8::is_ascii_digit));

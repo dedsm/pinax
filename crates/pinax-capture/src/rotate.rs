@@ -89,7 +89,7 @@ struct Groups<'a> {
 
 /// Whether `line` opens a dated entry: `- ` and a date's shape, `YYYY-MM-DD` (brain's `^- \d{4}-\d{2}-\d{2}`, its
 /// digits ASCII ones, so an entry's year is the four bytes after the dash).
-fn is_entry(line: &str) -> bool {
+pub(crate) fn is_entry(line: &str) -> bool {
     static ENTRY: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^- [0-9]{4}-[0-9]{2}-[0-9]{2}").expect("a valid pattern"));
     ENTRY.is_match(line)

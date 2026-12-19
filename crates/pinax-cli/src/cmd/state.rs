@@ -18,14 +18,14 @@ use pinax_commits::hooks::problems;
 use pinax_commits::remote::state as remote_state;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::validate::BuiltinFields;
-use pinax_encryption::fixed::{FIXED_FILES, current, is_plaintext_path};
+use pinax_encryption::fixed::{moved, still_ciphertext};
 use pinax_encryption::ports::Checkout;
 use pinax_encryption::state::CryptState;
 use pinax_fs::store::{has_store, store_key};
 use pinax_gate::crypt_rules::attribute_sources;
 use pinax_gate::ports::StagedTree;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{CRYPT_HEADER, ReadError};
+use pinax_kernel::store::ReadError;
 use pinax_lifecycle::version::{CLI_VERSION, StoreVersion, store_version};
 use pinax_links::blanking::texts;
 use pinax_links::generated::Entry;
@@ -198,7 +198,19 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         StoreVersion::Stamped(stamp) => stamp.to_i64(),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
-    let encryption = if *of.crypt == CryptState::Unlocked { encryption(cx, &of.listed) } else { Vec::new() };
+    // An unlocked store's encryption findings: the attribute sources G5 refuses, the fixed files moved, the files
+    // still ciphertext.
+    let unlocked = *of.crypt == CryptState::Unlocked;
+    let attribute_sources = if unlocked {
+        attribute_sources(&StagedTree::attribute_sources(cx.git), cx.attr_source_set)
+            .into_iter()
+            .map(|f| f.message)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let fixed_moved = if unlocked { moved(files) } else { Vec::new() };
+    let ciphertext = if unlocked { still_ciphertext(&of.listed, files) } else { Vec::new() };
     let repository = *of.git == Git::Repository;
     let log = files.read_text(&log::path()).ok();
     let found = digests(of.nodes.iter().map(|(p, page)| (p, page)), Store { files, listed: &of.listed });
@@ -218,7 +230,9 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     let resolved = resolved.to_string_lossy();
     Upkeep {
         version,
-        encryption,
+        attribute_sources,
+        fixed_moved,
+        ciphertext,
         hooks_missing: repository && !problems(cx.git).is_empty(),
         config: of.config,
         log_to_rotate: log.as_deref().and_then(due),
@@ -232,31 +246,4 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         store_arg: shlex::try_quote(&resolved).map_or_else(|_| resolved.to_string(), |q| q.into_owned()),
         files: of.listed,
     }
-}
-
-/// An unlocked store's encryption findings, each its detail and remedy (brain's `_encryption_findings`): an attribute
-/// source the gate refuses (G5), a fixed file that is not the bytes Pinax writes, working files still ciphertext.
-fn encryption(cx: &Context<'_>, listed: &[RelPath]) -> Vec<(String, String)> {
-    let mut found: Vec<(String, String)> =
-        attribute_sources(&StagedTree::attribute_sources(cx.git), cx.attr_source_set)
-            .into_iter()
-            .map(|f| (f.message, "remove the source (pinax check names it)".to_owned()))
-            .collect();
-    for path in &FIXED_FILES {
-        let want = current(path).unwrap_or_default();
-        if cx.files.read_bytes(path).ok().as_deref() != Some(want.as_bytes()) {
-            found.push((format!("{path} is not the fixed bytes pinax writes"), "run `pinax sync`".to_owned()));
-        }
-    }
-    let cipher: Vec<&RelPath> = listed
-        .iter()
-        .filter(|p| !is_plaintext_path(p))
-        .filter(|p| cx.files.read_prefix(p, CRYPT_HEADER.len()).is_ok_and(|bytes| bytes == CRYPT_HEADER))
-        .collect();
-    if !cipher.is_empty() {
-        let named: Vec<&str> = cipher.iter().take(3).map(|p| p.as_str()).collect();
-        let detail = format!("{} working file(s) still ciphertext: {}", cipher.len(), named.join(", "));
-        found.push((detail, "run `pinax encrypt --unlock`".to_owned()));
-    }
-    found
 }

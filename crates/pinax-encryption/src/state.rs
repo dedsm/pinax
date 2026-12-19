@@ -221,11 +221,8 @@ impl CryptState {
         let remedy = self.remedy()?;
         match self {
             CryptState::Plain => Some(format!("this store is not encrypted: {remedy}")),
-            CryptState::Locked(locked) => Some(match (&locked.cause, remedy.command()) {
-                (_, Some((command, note, hooks_first))) => {
-                    let first = if hooks_first { format!("`{HOOKS_INSTALL}` first, then ") } else { String::new() };
-                    format!("store is locked (git-crypt): run {first}`{command}`{note}")
-                }
+            CryptState::Locked(locked) => Some(match (&locked.cause, remedy.run()) {
+                (_, Some(run)) => format!("store is locked (git-crypt): run {run}"),
                 (Cause::NoGitDir { .. } | Cause::GitDoesNotRun { .. }, None) => {
                     format!("cannot tell whether the store is locked ({}): {remedy}", self.detail())
                 }
@@ -260,10 +257,18 @@ impl CryptState {
 
 impl Remedy {
     /// The pinax command it runs, when it is one, and whether the hooks go in first.
+    /// What to run, as a locked store's message names it after `run `: the hooks' install first when it must come
+    /// first, then the command, each quoted, then its note. None for a remedy that runs no command of Pinax's.
+    pub fn run(&self) -> Option<String> {
+        let (command, note, hooks_first) = self.command()?;
+        let first = if hooks_first { format!("`{HOOKS_INSTALL}` first, then ") } else { String::new() };
+        Some(format!("{first}`{command}`{note}"))
+    }
+
     pub(crate) fn command(&self) -> Option<(&'static str, &'static str, bool)> {
         match self {
             Remedy::Unlock { hooks_first } => Some((UNLOCK_COMMAND, " (needs your GPG key)", *hooks_first)),
-            Remedy::Repoint { hooks_first } => Some(("pinax encrypt --repoint", "", *hooks_first)),
+            Remedy::Repoint { hooks_first } => Some((REPOINT_COMMAND, "", *hooks_first)),
             _ => None,
         }
     }
@@ -271,6 +276,9 @@ impl Remedy {
 
 /// The command that unlocks a store: what a file still ciphertext names (the gate's findings, its refusals).
 pub const UNLOCK_COMMAND: &str = "pinax encrypt --unlock";
+
+/// The command that points a store's filters back at Pinax: what a locked store whose filters moved names.
+pub const REPOINT_COMMAND: &str = "pinax encrypt --repoint";
 
 /// The command that installs the hooks, which a remedy runs first when the hooks check failed.
 pub(crate) const HOOKS_INSTALL: &str = "pinax hooks --install";

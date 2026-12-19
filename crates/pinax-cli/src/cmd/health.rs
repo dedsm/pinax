@@ -7,14 +7,13 @@
 use std::io::{self, Write};
 
 use pinax_attention::health::{hook_text, notify_lines, of_class, pointer, status, store_lines};
-use pinax_attention::token::Class;
 use pinax_fs::store::store_key;
 use pinax_views::head::Made;
 use pinax_views::health::HealthDoc;
 
 use super::state::{Ask, briefed};
 use super::{Context, json};
-use crate::args::{HealthArgs, HealthClass};
+use crate::args::HealthArgs;
 
 /// Runs `health` with `args`: what it prints, and its exit status.
 pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write) -> io::Result<u8> {
@@ -29,10 +28,7 @@ pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write) -> io::Resu
         }
         return Ok(0);
     }
-    let class = args.class.map(|c| match c {
-        HealthClass::Store => Class::Store,
-        HealthClass::Workload => Class::Workload,
-    });
+    let class = args.class;
     let tokens = of_class(&read.briefing.tokens, class);
     let pointer = if class.is_none() && !read.locked { pointer(cx.store, read.personal.as_deref()) } else { None };
     let hook = hook_text(&tokens, pointer.as_deref());

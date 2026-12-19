@@ -3,6 +3,7 @@
 //! `RELEASED_FIXED`). Nothing about the scope is configurable.
 
 use pinax_kernel::relpath::RelPath;
+use pinax_kernel::store::{CRYPT_HEADER, StoreFiles, is_ciphertext};
 
 /// The fixed `.gitattributes`: every file encrypted but the three below. Written by `pinax init` and `sync`, compared
 /// byte for byte by the gate (G4). Its comment names pinax; brain's form (which named brain) stays a released one.
@@ -82,6 +83,27 @@ pub fn current(path: &RelPath) -> Option<&'static str> {
     CURRENT.iter().find(|(p, _)| p == path).map(|(_, bytes)| *bytes)
 }
 
+/// The fixed files whose bytes in the store `files` are not the ones Pinax writes today (an unlocked store's
+/// `encryption` finding, brain's `_encryption_findings`): a file missing, changed or unreadable alike.
+pub fn moved(files: &dyn StoreFiles) -> Vec<RelPath> {
+    FIXED_FILES
+        .iter()
+        .filter(|path| files.read_bytes(path).ok().as_deref() != current(path).map(str::as_bytes))
+        .cloned()
+        .collect()
+}
+
+/// The files among `listed` (the store's) still ciphertext in its working tree, its plaintext paths aside: in an
+/// unlocked store, files the unlock left encrypted.
+pub fn still_ciphertext(listed: &[RelPath], files: &dyn StoreFiles) -> Vec<RelPath> {
+    listed
+        .iter()
+        .filter(|path| !is_plaintext_path(path))
+        .filter(|path| files.read_prefix(path, CRYPT_HEADER.len()).is_ok_and(|bytes| is_ciphertext(&bytes)))
+        .cloned()
+        .collect()
+}
+
 /// Whether `path` is a key file git-crypt writes: `.git-crypt/keys/default/0/<40 hex>.gpg`. A literal prefix, 40
 /// hexadecimal digits and a suffix: no pattern crate is worth it for that (D-003).
 pub fn is_key_file(path: &RelPath) -> bool {
@@ -100,7 +122,25 @@ pub fn is_plaintext_path(path: &RelPath) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use pinax_kernel::store::MemoryStore;
+
     use super::*;
+
+    #[test]
+    fn the_fixed_files_moved_and_the_files_still_ciphertext() {
+        let attributes = current(&FIXED_FILES[0]).expect("fixed bytes");
+        let mut sealed = CRYPT_HEADER.to_vec();
+        sealed.extend_from_slice(b"sealed");
+        let store = MemoryStore::new()
+            .with(FIXED_FILES[0].clone(), attributes)
+            .with(FIXED_FILES[1].clone(), "changed\n")
+            .with(path("notes/a.md"), sealed.clone())
+            .with(path("notes/b.md"), "plain\n");
+        assert_eq!(moved(&store), std::slice::from_ref(&FIXED_FILES[1]));
+        let listed = [path("notes/a.md"), path("notes/b.md"), FIXED_FILES[0].clone()];
+        assert_eq!(still_ciphertext(&listed, &store), [path("notes/a.md")]);
+        assert_eq!(moved(&MemoryStore::new()), FIXED_FILES.to_vec());
+    }
 
     /// The id git gives a blob of `data`: SHA-1 over `blob <length>\0<data>`.
     fn blob_id(data: &[u8]) -> String {

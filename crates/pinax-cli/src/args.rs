@@ -9,6 +9,7 @@ use std::str::FromStr;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{ArgGroup, CommandFactory, FromArgMatches, Parser, Subcommand};
+use pinax_attention::token::Class;
 use pinax_capture::rotate::{KEEP_ENTRIES, MAX_LINES};
 use pinax_encryption::refusal::CommandClass;
 use pinax_pages::new::Request;
@@ -478,21 +479,14 @@ pub struct HealthArgs {
     #[arg(long)]
     pub json: bool,
     /// Only tokens of this class.
-    #[arg(long, value_enum)]
-    pub class: Option<HealthClass>,
+    #[arg(long, value_parser = token_class())]
+    pub class: Option<Class>,
     /// The SessionStart text: store lines, one Workload line, the PERSONAL.md pointer.
     #[arg(long, group = "out_mode")]
     pub hook: bool,
     /// Every token, workload first, for a notification.
     #[arg(long, group = "out_mode")]
     pub notify: bool,
-}
-
-/// A class of tokens `health --class` keeps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
-pub enum HealthClass {
-    Store,
-    Workload,
 }
 
 /// `new`'s arguments: the kind, the slug, the fields, and one shape at most.
@@ -582,6 +576,12 @@ where
     T::Err: fmt::Debug,
 {
     PossibleValuesParser::new(names).map(|name| name.parse().expect("a name the schema lists"))
+}
+
+/// A class of tokens, by its name: clap offers the Attention context's names as the choices.
+fn token_class() -> impl TypedValueParser<Value = Class> {
+    PossibleValuesParser::new(Class::all().iter().map(|c| c.name()))
+        .map(|name| Class::all().iter().copied().find(|c| c.name() == name).expect("a name the classes list"))
 }
 
 /// A count of days: a whole number, 0 or more (brain's `_days_arg`: a negative one is a usage error, never an empty

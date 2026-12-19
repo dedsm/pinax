@@ -21,7 +21,7 @@ use crate::repo::Repo;
 const ORIGIN: &str = "origin";
 
 impl Repo {
-    /// The same repository, its pushes and rebases (and their abort) run with each of `vars` set.
+    /// The same repository, its fetches, pushes and rebases (and their abort) run with each of `vars` set.
     pub fn with_remote_env(mut self, vars: Vec<(OsString, OsString)>) -> Repo {
         self.remote_env = vars;
         self

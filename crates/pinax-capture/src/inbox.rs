@@ -1,9 +1,18 @@
 //! The inbox's captures: the `.md` files directly in `raw/inbox/` (brain.py 6678–6687, `_inbox_names` and
 //! `_inbox_count`).
 
+use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 
 use crate::capture::INBOX_DIR;
+use crate::findings::Name;
+
+/// The date a capture at `path` was taken, as its name says when it is a capture's
+/// (`<YYYY-MM-DD>-<HHMM>-e-<8 hex>.md`); none for a file added by hand under another name.
+pub fn captured_on(path: &RelPath) -> Option<Date> {
+    let name = path.as_str().rsplit('/').next().unwrap_or_default();
+    Name::of(name).and_then(|n| n.date.parse().ok())
+}
 
 /// The inbox's captures among `files` (the store's files): each `.md` file directly in `raw/inbox/`, once, by path.
 pub fn captures(files: &[RelPath]) -> Vec<&RelPath> {
@@ -32,6 +41,14 @@ mod tests {
 
     fn path(text: &str) -> RelPath {
         RelPath::new(text).expect("a path")
+    }
+
+    #[test]
+    fn a_capture_s_name_dates_it() {
+        let on = |p: &str| captured_on(&path(p)).map(|d| d.to_string());
+        assert_eq!(on("raw/inbox/2026-12-01-1000-e-0000abcd.md").as_deref(), Some("2026-12-01"));
+        assert_eq!(on("raw/inbox/2026-12-01-1000-e-0000ABCD.md"), None);
+        assert_eq!(on("raw/inbox/by-hand.md"), None);
     }
 
     #[test]

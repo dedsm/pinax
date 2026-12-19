@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pinax_activity::clock::{Activity, State};
 use pinax_activity::effective::{effective, live_children};
 use pinax_config::resolved::Resolved;
-use pinax_encryption::state::CryptState;
+use pinax_encryption::state::{CryptState, REPOINT_COMMAND, Remedy, UNLOCK_COMMAND};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::Node;
@@ -955,20 +955,23 @@ pub fn empty() -> Briefing {
 /// git would not run the commit gate.
 pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
     use SourceState as S;
-    let remedy = crypt.remedy().map(|r| r.to_string()).unwrap_or_default();
-    let message = crypt.message().unwrap_or_default();
-    let detail = match message.split_once(": run ") {
-        Some((_, run)) => format!("store is locked (git-crypt): pages are ciphertext here — run {run}"),
-        None => message,
+    let fix = crypt.remedy();
+    let remedy = fix.as_ref().map(ToString::to_string).unwrap_or_default();
+    let detail = match fix.as_ref().and_then(Remedy::run) {
+        Some(run) => format!("store is locked (git-crypt): pages are ciphertext here — run {run}"),
+        None => crypt.message().unwrap_or_default(),
     };
     let mut tokens = Vec::new();
     if !crypt.hooks() {
-        tokens.push(Token::new(Key::Hooks, 1, "commit gate not installed — run pinax hooks --install".to_owned()));
+        tokens.push(hygiene::hooks_token());
     }
     let mut token = Token::new(Key::Locked, 1, detail);
     token.remedy.clone_from(&remedy);
     tokens.push(token);
-    let command = if remedy.contains("--repoint") { "pinax encrypt --repoint" } else { "pinax encrypt --unlock" };
+    let command = match fix {
+        Some(Remedy::Repoint { .. }) => REPOINT_COMMAND,
+        _ => UNLOCK_COMMAND,
+    };
     let sources = Sources {
         dstask: Source::new(S::Skipped, Some("store locked".to_owned())),
         git: git_source(git),

@@ -15,6 +15,8 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
 use pinax_pages::page::stem;
 
+use crate::rotate::is_entry;
+
 /// The log's file.
 pub const LOG: &str = "log.md";
 
@@ -24,7 +26,7 @@ pub const ARCHIVE_DIR: &str = "log-archive";
 /// The header of a log.md `log` writes when there is none.
 const HEADER: &str = "# Log\n\nAppend-only activity log. Newest first.\n";
 
-/// The most lines of log.md a slice reads (brain's `_recent_log(10_000)`).
+/// The most `- ` lines of log.md a slice and the entries' dates read (brain's `_recent_log(10_000)`).
 const RECENT: usize = 10_000;
 
 /// The log's path.
@@ -69,6 +71,17 @@ pub fn insert(text: Option<&str>, entry: &str) -> String {
         }
     }
     format!("{}\n", lines.join("\n"))
+}
+
+/// The dates of log.md's recent entries, as `text` holds them, newest first: each line among its first 10,000 that
+/// start with `- ` which opens `- YYYY-MM-DD ` (brain's `_log_dates`).
+pub fn entry_dates(text: &str) -> Vec<Date> {
+    text.lines()
+        .filter(|l| l.starts_with("- "))
+        .take(RECENT)
+        .filter(|l| is_entry(l) && l.as_bytes().get(12) == Some(&b' '))
+        .filter_map(|l| l[2..12].parse().ok())
+        .collect()
 }
 
 /// The page at `page`'s slice of the log, read from `store`, whose files are `files`: newest first, each line once.
@@ -124,6 +137,12 @@ mod tests {
 
     fn path(text: &str) -> RelPath {
         RelPath::new(text).expect("a path")
+    }
+
+    #[test]
+    fn the_recent_entries_dates_newest_first() {
+        let dates = entry_dates("# Log\n\n- 2026-12-08 a\n  more\n- 2026-12-01 b\n- 2026-11-xx c\n- 2026-11-01x\n");
+        assert_eq!(dates.iter().map(ToString::to_string).collect::<Vec<_>>(), ["2026-12-08", "2026-12-01"]);
     }
 
     #[test]

@@ -13,6 +13,11 @@ pub enum Class {
 }
 
 impl Class {
+    /// Every class, in its order.
+    pub fn all() -> &'static [Class] {
+        Class::VARIANTS
+    }
+
     /// As the contracts name it.
     pub fn name(self) -> &'static str {
         self.into()

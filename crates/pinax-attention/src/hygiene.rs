@@ -6,9 +6,10 @@
 //! cannot be read, broken links, a `now` page that holds too much or fell behind the log, and how the store stands
 //! against its remote. Each token's detail is brain's, renamed by the glossary.
 
-use pinax_capture::inbox::captures;
+use pinax_capture::inbox::{captured_on, captures};
+use pinax_capture::log::entry_dates;
 use pinax_commits::remote::RemoteState;
-use pinax_encryption::state::CryptState;
+use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::version::CLI_VERSION;
@@ -57,8 +58,12 @@ pub struct NowPage {
 pub struct Upkeep {
     /// The stamp's format; none when the store is unstamped.
     pub version: Option<i64>,
-    /// An unlocked store's encryption findings, each its detail and its remedy.
-    pub encryption: Vec<(String, String)>,
+    /// An unlocked store's attribute sources the gate refuses (G5), each its finding's message.
+    pub attribute_sources: Vec<String>,
+    /// An unlocked store's fixed files that are not the bytes Pinax writes (Encryption's `fixed::moved`).
+    pub fixed_moved: Vec<RelPath>,
+    /// An unlocked store's working files still ciphertext (Encryption's `fixed::still_ciphertext`).
+    pub ciphertext: Vec<RelPath>,
     /// A repository whose commit gate git would not run.
     pub hooks_missing: bool,
     pub config: ConfigRead,
@@ -89,38 +94,6 @@ fn days_since(date: &str, today: Date) -> Option<i64> {
     date.parse::<Date>().ok().map(|d| today.days_since(d))
 }
 
-/// The date a capture's file name opens with, when its name is a capture's (`<date>-<HHMM>-e-<8 hex>.md`).
-fn capture_date(name: &str) -> Option<&str> {
-    let b = name.as_bytes();
-    let digits = |r: std::ops::Range<usize>| b.get(r).is_some_and(|s| s.iter().all(u8::is_ascii_digit));
-    let shaped = b.len() == 29
-        && digits(0..4)
-        && b[4] == b'-'
-        && digits(5..7)
-        && b[7] == b'-'
-        && digits(8..10)
-        && b[10] == b'-'
-        && digits(11..15)
-        && name[15..].starts_with("-e-")
-        && name[18..26].bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-        && name.ends_with(".md");
-    shaped.then(|| &name[..10])
-}
-
-/// The dated entries of log.md's `text`, newest first as it keeps them: the date of each line opening `- <date> `.
-pub(crate) fn log_dates(text: &str) -> Vec<&str> {
-    text.lines()
-        .filter(|l| l.starts_with("- "))
-        .take(10_000)
-        .filter_map(|l| {
-            let date = l.get(2..12)?;
-            let shaped =
-                date.bytes().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == b'-' } else { c.is_ascii_digit() });
-            (shaped && l[12..].starts_with(' ')).then_some(date)
-        })
-        .collect()
-}
-
 /// The lines a `now` page's body says: its HTML comments and blank lines left out (an unterminated comment hides the
 /// rest), so the template's own instructions never count against it (brain's `_now_content_lines`).
 fn content_lines(body: &str) -> usize {
@@ -142,8 +115,8 @@ fn content_lines(body: &str) -> usize {
 
 /// What is wrong with the `now` page, when something is (brain's `_now_health`): it says too much, it fell behind the
 /// newest log entry, or both, each wanting other advice.
-fn now_fault(now: &NowPage, newest_log: Option<&str>) -> Option<String> {
-    let behind = match (now.updated, newest_log.and_then(|d| d.parse::<Date>().ok())) {
+fn now_fault(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
+    let behind = match (now.updated, newest_log) {
         (Some(updated), Some(newest)) => Some(newest.days_since(updated)),
         _ => None,
     };
@@ -158,14 +131,38 @@ fn now_fault(now: &NowPage, newest_log: Option<&str>) -> Option<String> {
     }
 }
 
+/// The token of a repository whose commit gate git would not run.
+pub fn hooks_token() -> Token {
+    Token::new(Key::Hooks, 1, "commit gate not installed — run pinax hooks --install".to_owned())
+}
+
+/// An unlocked store's encryption findings, each its detail and its remedy (brain's `_encryption_findings`).
+fn encryption_findings(upkeep: &Upkeep) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = upkeep
+        .attribute_sources
+        .iter()
+        .map(|message| (message.clone(), "remove the source (pinax check names it)".to_owned()))
+        .collect();
+    for path in &upkeep.fixed_moved {
+        found.push((format!("{path} is not the fixed bytes pinax writes"), "run `pinax sync`".to_owned()));
+    }
+    if !upkeep.ciphertext.is_empty() {
+        let named: Vec<&str> = upkeep.ciphertext.iter().take(3).map(RelPath::as_str).collect();
+        let detail = format!("{} working file(s) still ciphertext: {}", upkeep.ciphertext.len(), named.join(", "));
+        found.push((detail, format!("run `{UNLOCK_COMMAND}`")));
+    }
+    found
+}
+
 /// The store tokens `upkeep` raises in a store in `crypt` on `today`, the clock, the tasks and the pages' own aside.
 pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
     let mut tokens = Vec::new();
-    let mut encryption = upkeep.encryption.clone();
-    if *crypt == CryptState::Plain {
+    let encryption = if *crypt == CryptState::Plain {
         let remedy = crypt.remedy().map(|r| r.to_string()).unwrap_or_default();
-        encryption = vec![("store is not encrypted (plain)".to_owned(), remedy)];
-    }
+        vec![("store is not encrypted (plain)".to_owned(), remedy)]
+    } else {
+        encryption_findings(upkeep)
+    };
     if !encryption.is_empty() {
         let detail: Vec<&str> = encryption.iter().map(|(d, _)| d.as_str()).collect();
         let mut remedies: Vec<&str> = Vec::new();
@@ -184,7 +181,7 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
         tokens.push(Token::new(Key::VersionDrift, 1, format!("store {seen} < cli v{CLI_VERSION} — run pinax sync")));
     }
     if upkeep.hooks_missing {
-        tokens.push(Token::new(Key::Hooks, 1, "commit gate not installed — run pinax hooks --install".to_owned()));
+        tokens.push(hooks_token());
     }
     match &upkeep.config {
         ConfigRead::Ok => {}
@@ -197,18 +194,14 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
     }
 
     let pending = captures(&upkeep.files);
-    let oldest = pending
-        .iter()
-        .filter_map(|p| capture_date(p.as_str().rsplit('/').next().unwrap_or_default()))
-        .filter_map(|d| days_since(d, today))
-        .max();
+    let oldest = pending.iter().filter_map(|p| captured_on(p)).map(|d| today.days_since(d)).max();
     // An undated capture (added by hand) cannot age: it is flagged rather than left to hide.
     if !pending.is_empty() && oldest.is_none_or(|d| d >= INBOX_AGE_DAYS) {
         let age = oldest.map_or_else(|| "age unknown".to_owned(), |d| format!("oldest {d}d"));
         tokens.push(Token::new(Key::Inbox, pending.len(), format!("inbox {} pending ({age})", pending.len())));
     }
-    let dates = upkeep.log.as_deref().map(log_dates).unwrap_or_default();
-    if let Some(last) = dates.first().and_then(|d| days_since(d, today)).filter(|&d| d > LOG_QUIET_DAYS) {
+    let dates = upkeep.log.as_deref().map(entry_dates).unwrap_or_default();
+    if let Some(last) = dates.first().map(|&d| today.days_since(d)).filter(|&d| d > LOG_QUIET_DAYS) {
         tokens.push(Token::new(Key::LogQuiet, 1, format!("last log entry {last}d ago")));
     }
     if let Some(lines) = upkeep.log_to_rotate {
@@ -287,18 +280,7 @@ mod tests {
     }
 
     #[test]
-    fn a_capture_s_name_and_its_date() {
-        assert_eq!(capture_date("2026-12-01-1000-e-0000abcd.md"), Some("2026-12-01"));
-        assert_eq!(capture_date("2026-12-01-1000-e-0000ABCD.md"), None);
-        assert_eq!(capture_date("by-hand.md"), None);
-    }
-
-    #[test]
-    fn the_log_s_dates_and_the_now_page_s_content() {
-        assert_eq!(
-            log_dates("# Log\n\n- 2026-12-08 a\n  more\n- 2026-12-01 b\n- 2026-11-xx c\n- 2026-11-01x\n"),
-            ["2026-12-08", "2026-12-01"]
-        );
+    fn the_now_page_s_content() {
         assert_eq!(content_lines("<!-- a\nb -->\n\n# Now\nsaid\n<!-- open\nhidden\n"), 2);
     }
 
