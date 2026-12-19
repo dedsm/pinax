@@ -512,7 +512,8 @@ implements = ["kernel::Revisions", "pages::PageUniverse", "encryption::RepoProbe
               "activity::History", "activity::ActivityCache", "workspaces::DirProbe", "lifecycle::RepoSetup"]
 published = [
   { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs"] },
-  { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/history.rs"] },
+  { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/history.rs",
+                              "crates/pinax-git/src/objects.rs"] },
   { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs", "crates/pinax-git/src/cmd.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"] }, { context = "pages", surface = ["ports"] },
