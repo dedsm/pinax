@@ -756,7 +756,10 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("clock", "test-seam", "crates/pinax-clock/src/fixed.rs");
     // Each context's crate and its ports (S16 AC43): the gate lists History, which the activity context defines.
     assert_eq!(context(&table, "kernel")["crate"], "crates/pinax-kernel");
-    assert!(ports(context(&table, "kernel")).contains(&port("Clock", "kernel")), "the kernel's ports come from [[port]]");
+    assert!(
+        ports(context(&table, "kernel")).contains(&port("Clock", "kernel")),
+        "the kernel's ports come from [[port]]"
+    );
     assert!(ports(context(&table, "gate")).contains(&port("History", "activity")), "a port defined in another context");
     assert!(ports(context(&table, "pages")).contains(&port("PageUniverse", "pages")));
     // The contexts whose crates are still to come own store files the glossary pins too (Store format v23): the

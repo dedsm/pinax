@@ -189,8 +189,11 @@ fn an_open_epic_with_no_contexts_is_a_problem_of_its_story() {
 fn an_open_epic_naming_a_context_the_declaration_does_not_hold_is_a_problem_naming_those_it_holds() {
     let fields = format!("{READY}- **Contexts**: Pages; Gardening\n");
     let why = not_ready(&planted("- **AC1** `check`: (E1) One line.\n", &fields), &["S9", "--epic", "E1"]);
-    let said = why.iter().find(|w| w.contains("Gardening")).unwrap_or_else(|| panic!("expected Gardening named: {why:?}"));
-    for held in ["Pages", "Attention (day, health, review)", "Command line (composition root)", "Build and verification"] {
+    let said =
+        why.iter().find(|w| w.contains("Gardening")).unwrap_or_else(|| panic!("expected Gardening named: {why:?}"));
+    for held in
+        ["Pages", "Attention (day, health, review)", "Command line (composition root)", "Build and verification"]
+    {
         assert!(said.contains(held), "expected the names the declaration holds beside it ({held}): {said}");
     }
 }
