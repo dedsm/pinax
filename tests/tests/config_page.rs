@@ -134,11 +134,14 @@ fn a_project_shows_its_settings_their_chain_and_its_activity() {
     "#);
 }
 
+/// A row of the worked table: the page's attention, its own `quiet_days` and its status, then the value in force,
+/// its source and the chain's labels when the row checks them.
+type Row<'a> = (&'a str, &'a str, &'a str, i64, &'a str, &'a [&'a str]);
+
 /// brain's worked `quiet_days` table (`PageChain.TABLE`, less the flag's rows: no command here takes one).
 #[test]
 fn quiet_days_follows_brains_worked_table() {
-    // (attention, own quiet_days, status, value, source, the chain's labels when the row checks them)
-    let table: &[(&str, &str, &str, i64, &str, &[&str])] = &[
+    let table: &[Row<'_>] = &[
         ("focus", "", "active", 5, "pinax.toml quiet.focus", &[]),
         (
             "",
