@@ -388,6 +388,15 @@ fn a_port_a_context_lists_that_no_entry_declares_is_refused() {
 }
 
 #[test]
+fn a_port_defined_in_a_context_the_declaration_does_not_hold_is_refused() {
+    // A misspelt context would otherwise publish the port as defined outside every context.
+    let t = Tree::plant("passing");
+    t.edit(DECLARATION, "defined_in = \"kernel\"", "defined_in = \"kernal\"");
+    t.track();
+    refuses(t.check(), &["kernal"]);
+}
+
+#[test]
 fn a_port_declared_twice_is_refused() {
     let t = Tree::plant("passing");
     t.append(DECLARATION, "[[port]]\nname = \"StoreFiles\"\ndefined_in = \"pages\"\nadapters = []\n");

@@ -37,6 +37,10 @@ pub struct Port {
     pub defined_in: String,
 }
 
+/// The values of a port's `defined_in` that name no context: a port the binary reaches outside itself, and one no
+/// code defines yet. Any other value must be a declared context's id.
+const DEFINED_OUTSIDE: [&str; 2] = ["outside the binary", "none"];
+
 /// The `[project]` keys archcheck reads.
 #[derive(Debug, Deserialize)]
 pub struct Project {
@@ -186,6 +190,14 @@ impl Declaration {
         for p in &declaration.ports {
             if !names.insert(p.name.as_str()) {
                 problems.push(format!("the port {} is declared twice", p.name));
+            }
+        }
+        for p in &declaration.ports {
+            if declaration.context(&p.defined_in).is_none() && !DEFINED_OUTSIDE.contains(&p.defined_in.as_str()) {
+                problems.push(format!(
+                    "the port {} is defined in {:?}, which is neither a declared context nor one of {DEFINED_OUTSIDE:?}",
+                    p.name, p.defined_in
+                ));
             }
         }
         for c in &declaration.contexts {
