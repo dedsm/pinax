@@ -544,7 +544,8 @@ paths = ["crates/pinax-dstask/**"]
 surface = ["parse"]
 implements = ["promises::Tasks"]
 reads = [{ context = "promises", surface = ["ports", "task"] }, { context = "exec", surface = ["run", "tool"] }]
-uses = ["dstask", "processes", "DSTASK_GIT_REPO"]
+uses = ["dstask", "processes", "DSTASK_GIT_REPO",
+        "file system (whether dstask's repository is a directory, before dstask runs without PINAX_DSTASK, D-016)"]
 
 [[context]]
 id = "clock"
