@@ -162,7 +162,7 @@ export const world = (name, { config: tweak, declaration, epic = EPIC } = {}) =>
   answers({ 'epic.json': epicJson(), 'runs.json': [{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }] })
   const loop = (...args) => {
     const done = spawnSync(process.execPath, [path.join(work, '.claude/skills/pinax/loop/loop.mjs'), ...args], { cwd: work, env, encoding: 'utf8' })
-    return { status: done.status, out: done.stdout, err: done.stderr }
+    return { status: done.status, out: done.stdout, err: done.stderr, pid: done.pid }
   }
   const commit = (files, subject) => {
     for (const [rel, text] of Object.entries(files)) write(rel, text)
