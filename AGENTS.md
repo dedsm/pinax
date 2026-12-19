@@ -101,11 +101,13 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it), in one cargo-nextest run (doctests run in
   `check`); `--junit` writes its JUnit report (nextest's, node's for the loop's own tests, or both in one), which the loop's
   red step reads.
-- `scripts/dev check [--junit <dir>] [--without <check>]… [--nix]`: formatting, clippy with warnings denied, every
-  test (the workspace through cargo-nextest, then its doctests), and `scripts/check.d/*` (the loop's tests beside the
+- `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--nix]`: formatting, clippy with
+  warnings denied, every test (the workspace through cargo-nextest, then its doctests), and `scripts/check.d/*` (the loop's tests beside the
   Rust phases); `--junit` writes the JUnit reports of the tests it runs into `<dir>` (nextest's as `cargo.xml`, the
   loop's tests' as `loop.xml`, whole or not at all), which the loop's gate reads; `--without <check>` leaves that
   conformance check out and says so (CI's check jobs leave out `loop`, which its loop jobs run; the gate never does);
+  `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests (nextest's partition), the build in each,
+  formatting, clippy and the conformance checks in the first, the doctests in the last (CI's macOS check, in two);
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
 - `scripts/dev epic <epic | next> [--story <id>]`: the next ready story, as JSON.
 - `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>`: the command line that starts a story's build
@@ -119,12 +121,14 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   shell and the sandbox either way.
 
 CI and check time are measures every change answers to, as its dollars and minutes are. The gate records the full
-check's wall per phase (from `phases.tsv`, which the check writes beside its JUnit reports) and names a phase grown
-past the loop config's `checkTime` threshold against the base's last gated build; the `ci` step records each run's
-and each job's wall and whether the compile cache was cold (`tmp/loop/<story>/ci.json`, kept in the report); health
-flags a run past its CI baseline by the threshold, a job past the ceiling, and a loop share longer than every other
-job (`health.ci`), a cold-cache run named and never flagged; and the general reviewer asks whether a change adds time,
-added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
+check's wall per phase (from `phases.tsv`, which the check writes beside its JUnit reports, with the load at each
+phase's start and the dependencies clippy and the build compiled) and names a phase grown past the loop config's
+`checkTime` threshold against the base's last gated build measured alike (in the same checkout, warm), a phase
+measured cold or under a load past `checkTime.load` named and never flagged; the `ci` step records each run's and each
+job's wall and whether each job's own compile cache was cold (`tmp/loop/<story>/ci.json`, kept in the report); health
+flags a run past its CI baseline by the threshold, a warm job past the ceiling, and a loop share longer than every
+other job (`health.ci`), a run with a cold job named and left out of the baseline; and the general reviewer asks
+whether a change adds time, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
 
 `test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
 network, no agents, no display. Crates are fetched before the sandbox starts. A test that needs the network is wrong.
@@ -140,8 +144,8 @@ Conventional Commits: `<type>(<crate without its pinax- prefix | build | nix>): 
 second trailer beside its own, `Fixes-story: <that story>` (`-m "Story: <id>" --trailer "Fixes-story: <that story>"`): the
 loop's tally counts it as a defect against the build that landed the code. No attribution lines. `git add` named
 paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `main`). Every push to `main` runs CI on
-Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop` in one job and the
-loop's tests in jobs of their own, one on Linux and two shares on macOS, and the flake's checks in a package job per
+Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop`, on Linux in one job
+and on macOS in two, each a share of the workspace's tests (`--tests-share`), and the loop's tests in jobs of their own, one on Linux and two shares on macOS, and the flake's checks in a package job per
 platform); a red run is fixed before the next story starts. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
 which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
 which nothing outside CI uses: Nix trusts only the public key the workflow pins, only a push to `main` writes it (the

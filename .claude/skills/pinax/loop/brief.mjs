@@ -1262,22 +1262,25 @@ const gapLine = (root, from, tip) => {
 }
 
 // What the general reviewer is asked of CI's and the check's time (AC75): the full check's phases at HEAD against the
-// same phases in the base's last gated build, as the gate recorded them, and the unit costs the config records, each
+// same phases in the base's last gated build measured alike (AC100), as the gate recorded them, a phase measured under
+// load or a check measured cold said so, and the unit costs the config records, each
 // with the platform it was measured on, when and by what: a unit measured again keeps its own date (ST71). Added time
 // is a finding like any other.
 const timeLines = (cfg, gate) => {
   const suite = gate?.suite || null
   const before = new Map((suite?.before || []).map((p) => [p.name, p.seconds]))
   const grew = new Set((suite?.grew || []).map((g) => g.name))
+  const loaded = new Map((suite?.loaded || []).map((l) => [l.name, l]))
   const threshold = Math.round(((cfg.checkTime || {}).threshold || 1.25) * 100)
   const delta = (p) => {
     if (!suite?.against) return `${p.name} ${p.seconds} s`
     if (!before.has(p.name)) return `${p.name} ${p.seconds} s, new`
+    if (loaded.has(p.name)) return `${p.name} ${p.seconds} s, begun under a load past the bound (${loaded.get(p.name).load ?? 'unknown'}), not set against ${suite.against}'s`
     const d = Math.round((p.seconds - before.get(p.name)) * 10) / 10
     return `${p.name} ${p.seconds} s, was ${before.get(p.name)} s in ${suite.against} (${d >= 0 ? '+' : ''}${d} s)${grew.has(p.name) ? `, grown past ${threshold}%` : ''}`
   }
   const phases = suite?.phases
-    ? `- The full check's phases at HEAD${suite.against ? `, against the base's last gated build, ${suite.against}` : ', with no gated build before to set them against'}: ${suite.phases.map(delta).join('; ')}.`
+    ? `- The full check's phases at HEAD${suite.against ? `, against the base's last gated build measured alike, ${suite.against}` : suite.warm === false ? ', measured cold (dependencies compiled), so set against none' : ', with no gated build measured warm in this checkout to set them against'}: ${suite.phases.map(delta).join('; ')}.`
     : "- The full check's phases at HEAD: not recorded (no gate measured them)."
   const costs = cfg.costs || {}
   return [

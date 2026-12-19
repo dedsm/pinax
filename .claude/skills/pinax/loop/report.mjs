@@ -55,7 +55,7 @@ import { reportRecord, storyIds } from './mapping.mjs'
 const ms = (s) => (s ? Date.parse(s) : NaN)
 
 // What CI spent, from the ci step's record: its head, whether the cache was cold (and what changed its key), each run's
-// wall and each job's; nothing when the record is from before CI's time was recorded.
+// wall and each job's, with whether its own cache was cold and what made it so; nothing when the record is from before CI's time was recorded.
 const ciTimeOf = (record) => {
   if (!record || !Array.isArray(record.runs) || !record.runs.some((r) => 'wall_seconds' in r)) return {}
   return {
@@ -66,7 +66,7 @@ const ciTimeOf = (record) => {
       name: r.name,
       conclusion: r.conclusion || null,
       wall_seconds: r.wall_seconds ?? null,
-      jobs: (r.jobs || []).map((j) => ({ name: j.name, started: j.started ?? null, ended: j.ended ?? null, wall_seconds: j.wall_seconds ?? null })),
+      jobs: (r.jobs || []).map((j) => ({ name: j.name, started: j.started ?? null, ended: j.ended ?? null, wall_seconds: j.wall_seconds ?? null, cold: j.cold ?? null, cache_changed: j.cache_changed || [] })),
     })),
   }
 }

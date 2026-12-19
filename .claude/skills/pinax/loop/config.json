@@ -125,7 +125,7 @@
       "ceiling": 180
     }
   },
-  "checkTime": { "threshold": 1.25, "least": 5 },
+  "checkTime": { "threshold": 1.25, "least": 5, "load": 0.5 },
   "costs": {
     "units": [
       { "what": "a loop step (one run of loop.mjs)", "cost": "about 130 ms of CPU", "platform": "Linux", "at": "2026-12-19", "from": "ST68's measures of the loop's tests and of CI" },
@@ -160,7 +160,11 @@
     "appear": 180,
     "timeout": 240,
     "poll": 15,
-    "cacheKey": ["Cargo.lock", "Cargo.toml", "crates/*/Cargo.toml", "tests/Cargo.toml", "tools/*/Cargo.toml", "xtask/Cargo.toml", "flake.lock", "flake.nix", "nix/package.nix", ".github/tools.env", "rust-toolchain", "rust-toolchain.toml", ".cargo/config.toml"],
+    "cache": [
+      { "jobs": "^check \\(linux\\b", "about": "rust-cache, keyed by the dev shell's rustc (the flake's pins) and the lockfile; a changed key restores the job's previous cache", "paths": ["flake.lock", "rust-toolchain", "rust-toolchain.toml", ".cargo/config.toml"], "lockfile": "Cargo.lock" },
+      { "jobs": "^check \\(macos\\b", "about": "rust-cache, keyed by the Rust tools.env pins and the lockfile; a changed key restores the job's previous cache", "paths": ["rust-toolchain", "rust-toolchain.toml", ".cargo/config.toml"], "pins": { ".github/tools.env": "^RUST=" }, "lockfile": "Cargo.lock" },
+      { "jobs": "^package \\(", "about": "CI's Nix binary cache: the dependencies' derivation (nix/package.nix) reads the flake, the lockfile and the manifests", "paths": ["Cargo.lock", "Cargo.toml", "crates/*/Cargo.toml", "tests/Cargo.toml", "tools/*/Cargo.toml", "xtask/Cargo.toml", "flake.lock", "flake.nix", "nix/package.nix"] }
+    ],
     "loopJob": "^loop tests\\b"
   }
 }

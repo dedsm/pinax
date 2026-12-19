@@ -562,16 +562,24 @@ const ciBuildOf = (r) => {
   const phases = phasesOfReport(r)
   if (!runs.length) return { story: r.story, at: r.at, recorded: false, phases }
   const walls = runs.map((x) => x.wall_seconds).filter(Number.isFinite)
-  const jobs = runs.flatMap((x) => (x.jobs || []).filter((j) => Number.isFinite(j.wall_seconds)).map((j) => ({ name: j.name, seconds: j.wall_seconds })))
+  // Each job's cache as the ci step named it (AC99), when it did: a report from before named the run's alone.
+  const jobs = runs.flatMap((x) =>
+    (x.jobs || []).filter((j) => Number.isFinite(j.wall_seconds)).map((j) => ({ name: j.name, seconds: j.wall_seconds, ...(typeof j.cold === 'boolean' ? { cold: j.cold } : {}) })),
+  )
   const longest = jobs.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
   return { story: r.story, at: r.at, recorded: true, run: walls.length ? Math.max(...walls) : null, longest, jobs, cold: r.ci.cold ?? null, phases }
 }
+
+// The jobs of a build whose cache the ci step named cold.
+const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 
 // CI's health (AC73): the baseline, the config's (a decision taken at a date) until `settle` warm runs are recorded,
 // then the median run wall of the last `last` landed warm runs before the latest; and the latest build flagged when its
 // run passes the baseline by the threshold, a job passes the ceiling, or a loop share (a job the config's ci.loopJob
 // names) runs longer than the longest other job: add a share, within GitHub's macOS runners, or make the tests
-// cheaper. A cold-cache run is named, and left out of the baseline and the flags.
+// cheaper. A cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still
+// flagged past the ceiling, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci
+// step named each job's cache is cold when its run was.
 const ciHealthOf = (cfg, builds) => {
   const h = { threshold: 1.25, ceiling: 180, settle: 5, last: 10, ...(cfg.health.ci || {}) }
   const recorded = builds.filter((b) => b.recorded && Number.isFinite(b.run))
@@ -588,16 +596,17 @@ const ciHealthOf = (cfg, builds) => {
         }
       : h.baseline || null
   const flags = []
-  if (latest && latest.cold !== true) {
-    if (baseline && latest.run > baseline.seconds * h.threshold) {
+  if (latest) {
+    if (latest.cold !== true && baseline && latest.run > baseline.seconds * h.threshold) {
       flags.push({ kind: 'run', story: latest.story, seconds: latest.run, baseline: baseline.seconds, threshold: h.threshold })
     }
+    const warmJobs = latest.jobs.filter((j) => (typeof j.cold === 'boolean' ? !j.cold : latest.cold !== true))
     // A loop share longer than every other job is flagged as that, with its remedy, and not again past the ceiling.
     const loop = new RegExp(cfg.ci?.loopJob || '^loop tests\\b')
-    const others = latest.jobs.filter((x) => !loop.test(x.name))
+    const others = warmJobs.filter((x) => !loop.test(x.name))
     const top = others.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
-    const shares = latest.jobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds)
-    for (const j of latest.jobs.filter((x) => x.seconds > h.ceiling && !shares.includes(x))) flags.push({ kind: 'job', story: latest.story, name: j.name, seconds: j.seconds, ceiling: h.ceiling })
+    const shares = warmJobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds)
+    for (const j of warmJobs.filter((x) => x.seconds > h.ceiling && !shares.includes(x))) flags.push({ kind: 'job', story: latest.story, name: j.name, seconds: j.seconds, ceiling: h.ceiling })
     for (const j of shares) flags.push({ kind: 'loop', story: latest.story, name: j.name, seconds: j.seconds, longest: top })
   }
   const pctOf = (b) => (baseline ? `, ${pct(b.run / baseline.seconds)}` : '')
@@ -610,7 +619,7 @@ const ciHealthOf = (cfg, builds) => {
   const line = !latest
     ? 'CI: no landed build records its CI yet'
     : latest.cold === true
-      ? `CI of ${latest.story}: run ${latest.run} s, a cold cache: named, and left out of the baseline and the flags`
+      ? `CI of ${latest.story}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}`
       : `CI of ${latest.story}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}`
   const where = baseline?.provisional !== false && baseline?.at ? `, recorded ${baseline.at}` : baseline?.at ? `, as of ${baseline.at}` : ''
   const baselineText = baseline

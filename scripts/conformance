@@ -10,7 +10,8 @@
 #     --without <check> leaves scripts/check.d/<check> out, and says so in its turn (CI runs the loop's tests in jobs of
 #     their own); a name that is no check is a usage error (exit 2).
 #     CHECK_TIMES, when set, names a file each check that ran is appended to as it ends, one line of tab-separated
-#     fields: its path, its start and its end in seconds since the epoch (the gate's record of the check's phases).
+#     fields: its path, its start and its end in seconds since the epoch, and the machine's one-minute load at its
+#     start (the gate's record of the check's phases; the phase writes its own lines, with load_now, exported to it).
 set -euo pipefail
 
 usage() {
@@ -49,14 +50,27 @@ left_out() {
 beside() { grep -qx '# check\.d: beside the build' "$1"; }
 # The time now in seconds, its decimal point a point whatever the locale.
 clock() { echo "${EPOCHREALTIME/,/.}"; }
-# timed <name> <start> <end>: one line of CHECK_TIMES, when it is set.
-timed() { [[ -z ${CHECK_TIMES:-} ]] || printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$CHECK_TIMES"; }
+# The machine's one-minute load average now (Linux's /proc/loadavg, macOS's sysctl), or nothing where neither says:
+# the gate names a phase begun under a load past its bound rather than set its time against another's. Exported, so
+# the phase (scripts/dev's) writes its own the same way.
+load_now() {
+    local l=
+    if [[ -r /proc/loadavg ]]; then
+        read -r l _ </proc/loadavg
+    else
+        l=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{ print $1 }') || l=
+    fi
+    echo "$l"
+}
+export -f load_now
+# timed <name> <start> <end> <load>: one line of CHECK_TIMES, when it is set.
+timed() { [[ -z ${CHECK_TIMES:-} ]] || printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >>"$CHECK_TIMES"; }
 
 # What runs in a group of its own, by its leader's pid: the phase, and each check started beside the build (its
 # output in a file of its own until its turn). Whatever ends the runner (a failure, a signal, the end) ends every
 # group still there, a leader's children left behind too, and waits until it is gone: no process outlives the check.
 logs=$(mktemp -d)
-declare -A pid_of=() log_of=() status_of=() name_of=() start_of=() end_of=()
+declare -A pid_of=() log_of=() status_of=() name_of=() start_of=() end_of=() load_of=()
 running=()
 groups=()
 end_all() {
@@ -82,6 +96,7 @@ start() {
     local name=$1
     shift
     start_of[$name]=$(clock)
+    load_of[$name]=$(load_now)
     set -m
     if [[ $name == phase ]]; then
         "$@" </dev/null &
@@ -136,13 +151,14 @@ for c in scripts/check.d/*; do
     elif [[ -n ${pid_of[$c]-} ]]; then
         until_done "$c"
         show "$c"
-        timed "$c" "${start_of[$c]}" "$(cat "${log_of[$c]}.end" 2>/dev/null || echo "${end_of[$c]}")"
+        timed "$c" "${start_of[$c]}" "$(cat "${log_of[$c]}.end" 2>/dev/null || echo "${end_of[$c]}")" "${load_of[$c]}"
     else
         echo "== $c"
         status=0
         began=$(clock)
+        load=$(load_now)
         "$c" || status=$?
         ((status == 0)) || exit "$status"
-        timed "$c" "$began" "$(clock)"
+        timed "$c" "$began" "$(clock)" "$load"
     fi
 done

@@ -2,7 +2,8 @@
 // changes nothing, the fast checks the config names pass (precheck.gate: the commit messages, the lint, the types; when
 // one fails, what it found is named and nothing slower runs), the full check passes, each failed check named with what
 // it found, read from its own report, and what it spent recorded (its CPU seconds and wall time, with the machine's
-// load, and each phase's wall, set against the same phase in the base's last gated build), each command of the done check exits 0 (the full check run once, and a test command whose every file the
+// load, and each phase's wall, set against the same phase in the base's last gated build measured alike: in this
+// checkout, warm, under a load within the config's bound), each command of the done check exits 0 (the full check run once, and a test command whose every file the
 // check's own JUnit reports name counted from it, P35), the size is measured, the story is marked done in its epic, and every test path changed since the red commit is listed, fixtures and the harness named as such. A
 // record per commit, which `ready` reads with the review records: `push` sends only a HEAD whose ready record names
 // its gate record and a settled review, and `ci` watches what CI makes of it.
@@ -82,7 +83,8 @@ export const gate = async () => {
   const reports = path.join(root, cfg.checkReports.dir)
   const checkArgs = [...cfg.commands.check, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))]
   const check = skip ? { status: null, stdout: '', stderr: '' } : launch(root, cfg, checkArgs)
-  const suite = skip ? null : { ...spentSince(start), ...phasesAgainst(root, cfg, story, from, reports, since) }
+  const spent = skip ? null : spentSince(start)
+  const suite = skip ? null : { ...spent, ...phasesAgainst(root, cfg, story, from, reports, since, spent.cpus) }
   if (!skip && check.status !== 0) {
     const failed = junitFailures(reports, since)
     why.push(...(failed.length ? saidOf(failed) : [`the full check failed (exit ${check.status})`]))
@@ -170,6 +172,7 @@ export const gate = async () => {
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     ...(suite ? [`  the full check: ${suite.wall_seconds} s wall, ${suite.cpu_seconds} CPU s on ${suite.cpus} CPUs, load ${suite.load.start} at its start and ${suite.load.end} at its end`] : []),
     ...(suite ? [`  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s`).join(', ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`] : []),
+    ...(suite?.phases ? measuredText(cfg, suite) : []),
     ...(suite?.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s: ${suite.grew.map((g) => `${g.name} ${g.seconds} s (was ${g.before} s)`).join(', ')}`] : []),
     ...(skip ? ['  the full check and the done check did not run: fix what the fast checks found first'] : []),
   ].join('\n')
@@ -177,13 +180,18 @@ export const gate = async () => {
 }
 
 // What a phase must grow by to be named: past `threshold` times its time in the base's last gated build, and by `least`
-// seconds at least, so a phase of a second that takes two is no signal (the config's checkTime).
-const timeCfg = (cfg) => ({ threshold: 1.25, least: 5, ...(cfg.checkTime || {}) })
+// seconds at least, so a phase of a second that takes two is no signal; and the load (the one-minute average at a
+// phase's start, a CPU's share) past which a phase's time is named measured under load and set against nothing (the
+// config's checkTime).
+const timeCfg = (cfg) => ({ threshold: 1.25, least: 5, load: 0.5, ...(cfg.checkTime || {}) })
 const round1 = (n) => Math.round(n * 10) / 10
+const round2 = (n) => Math.round(n * 100) / 100
+const numberOf = (s) => (s === undefined || String(s).trim() === '' || !Number.isFinite(Number(s)) ? null : Number(s))
 
-// The full check's phases as it wrote their times beside its reports in this run (phases.tsv: a phase or a conformance
-// check, its start and its end in seconds, one a line; scripts/dev and scripts/conformance), each with its wall, in the
-// order written; null when it wrote none.
+// The full check's phases as it wrote their times beside its reports in this run (phases.tsv, one a line: a phase or a
+// conformance check, its start and its end in seconds, the machine's load at its start, and for clippy and the build
+// the dependencies they compiled; scripts/dev and scripts/conformance), each with its wall and its load, in the order
+// written; and the dependencies compiled, by phase (null when no phase counted them). Null when it wrote none.
 const phasesOf = (dir, since) => {
   const file = path.join(dir, 'phases.tsv')
   let text = ''
@@ -196,15 +204,22 @@ const phasesOf = (dir, since) => {
   const rows = text
     .split('\n')
     .map((l) => l.split('\t'))
-    .filter((r) => r.length === 3 && r[0])
-    .map(([name, a, b]) => ({ name, seconds: round1(Number(b) - Number(a)) }))
+    .filter((r) => r.length >= 3 && r[0])
+  const phases = rows
+    .map(([name, a, b, load]) => ({ name, seconds: round1(Number(b) - Number(a)), load: numberOf(load) === null ? null : round2(Number(load)) }))
     .filter((r) => Number.isFinite(r.seconds))
-  return rows.length ? rows : null
+  const counted = rows.filter((r) => numberOf(r[4]) !== null).map((r) => [r[0], Number(r[4])])
+  return phases.length ? { phases, compiled: counted.length ? Object.fromEntries(counted) : null } : null
 }
 
-// The base's last gated build: the latest landed story but this one whose report keeps its full check's phases and
-// whose head the base this change left holds (a build another checkout landed after it is not its base's), from the
-// reports the clone keeps (P10) and this worktree's records. Null when none does.
+// The suite of a landed build's report set against: the last of its gates' that measured its phases warm in `checkout`.
+const comparable = (r, checkout) =>
+  [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => Array.isArray(x?.phases) && x.checkout === checkout && x.warm === true) || null
+
+// The base's last gated build: the latest landed story but this one whose report keeps its full check's phases
+// measured warm in this checkout (a build measured cold, or in another checkout under its own load and build cache,
+// is no measure of this one, AC100) and whose head the base this change left holds (a build another checkout landed
+// after it is not its base's), from the reports the clone keeps (P10) and this worktree's records. Null when none does.
 export const lastGated = (root, cfg, story, from) => {
   const files = []
   const kept = path.join(sharedDir(root), 'reports')
@@ -215,31 +230,56 @@ export const lastGated = (root, cfg, story, from) => {
   try {
     files.push(...fs.readdirSync(own).map((n) => path.join(own, n, 'report.json')))
   } catch {}
-  const phasesIn = (r) => [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => Array.isArray(x?.phases))?.phases || null
   return (
     files
       .map((f) => reportRecord(readJson(f)))
-      .filter((r) => r && r.status === 'landed' && r.story && storyId(r.story) !== storyId(story) && phasesIn(r) && Number.isFinite(Date.parse(r.at)))
+      .filter((r) => r && r.status === 'landed' && r.story && storyId(r.story) !== storyId(story) && comparable(r, root) && Number.isFinite(Date.parse(r.at)))
       .filter((r) => /^[0-9a-f]{40}$/.test(String(r.head)) && git(['merge-base', '--is-ancestor', r.head, from], { cwd: root, allow: true }) !== null)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-      .map((r) => ({ story: r.story, at: r.at, phases: phasesIn(r) }))
+      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, root).phases, cpus: comparable(r, root).cpus ?? null }))
       .pop() || null
   )
 }
 
-// The phases of this run set against the same phases in the base's last gated build (AC74): the phases, the build they
-// are set against with its phases, and those grown past the config's threshold.
-const phasesAgainst = (root, cfg, story, from, reports, since) => {
-  const phases = phasesOf(reports, since)
-  if (!phases) return { phases: null }
+// The phases of this run, where and how they were measured (this checkout; warm when clippy and the build compiled no
+// dependency), set against the same phases in the base's last gated build measured alike (AC74, AC100): the build they
+// are set against with its phases, those grown past the config's threshold, and those either run began under a load
+// past the config's bound, named and never flagged. A run measured cold is set against nothing.
+const phasesAgainst = (root, cfg, story, from, reports, since, cpus) => {
+  const read = phasesOf(reports, since)
+  if (!read) return { phases: null }
+  const { phases, compiled } = read
+  const warm = compiled ? Object.values(compiled).every((n) => n === 0) : null
+  const own = { phases, checkout: root, warm, compiled }
+  const none = { ...own, against: null, before: null, grew: [], loaded: [] }
+  if (warm !== true) return none
   const last = lastGated(root, cfg, story, from)
-  if (!last) return { phases, against: null, before: null, grew: [] }
-  const { threshold, least } = timeCfg(cfg)
-  const grew = phases.flatMap((p) => {
+  if (!last) return none
+  const { threshold, least, load } = timeCfg(cfg)
+  const over = (l, n) => Number.isFinite(l) && Number.isFinite(n) && n > 0 && l / n > load
+  const grew = []
+  const loaded = []
+  for (const p of phases) {
     const was = last.phases.find((x) => x.name === p.name)
-    return was && p.seconds > was.seconds * threshold && p.seconds - was.seconds >= least ? [{ name: p.name, seconds: p.seconds, before: was.seconds }] : []
-  })
-  return { phases, against: last.story, before: last.phases, grew }
+    if (!was) continue
+    if (over(p.load, cpus) || over(was.load, last.cpus)) loaded.push({ name: p.name, load: p.load, before_load: was.load ?? null })
+    else if (p.seconds > was.seconds * threshold && p.seconds - was.seconds >= least) grew.push({ name: p.name, seconds: p.seconds, before: was.seconds })
+  }
+  return { ...own, against: last.story, before: last.phases, grew, loaded }
+}
+
+// How the gate says its phases were measured: cold (and what compiled), with nothing alike to set them against, or
+// under a load past the bound.
+const measuredText = (cfg, suite) => {
+  if (suite.warm === false) {
+    const what = Object.entries(suite.compiled || {}).map(([name, n]) => `${name} ${n}`).join(', ')
+    return [`  measured cold (dependencies compiled: ${what}): set against none, never flagged as grown`]
+  }
+  if (suite.warm !== true) return ['  measured with no count of the dependencies compiled: set against none, never flagged as grown']
+  if (!suite.against) return ['  set against: none: no landed build in the base measured its phases warm in this checkout']
+  if (!suite.loaded?.length) return []
+  const load = timeCfg(cfg).load
+  return [`  measured under a load past ${load} a CPU, not set against ${suite.against}'s: ${suite.loaded.map((l) => `${l.name} (load ${l.load ?? 'unknown'}${l.before_load !== null && l.load !== null && l.load / (suite.cpus || 1) <= load ? `, ${suite.against}'s ${l.before_load}` : ''})`).join(', ')}`]
 }
 
 // The test files a `scripts/dev test` command's paths hold, as scripts/dev reads them: a loop test file, every loop
@@ -371,9 +411,9 @@ export const push = async () => {
 // and the verdict stays open, never "CI failed". A red run stops the next story until a commit of its own fixes it.
 // The head followed is HEAD as `push` sent it, or the change's commit in the base once it landed, pushed by the loop
 // or by hand (lib.mjs landing). What CI spent is recorded too (AC72): each run's wall, from its start to its last job's
-// end, each job's start, end and wall, and whether the compile cache was cold: a file its key reads (the config's
-// ci.cacheKey: the lockfile, the manifests, the toolchain, and the Nix files that make the dependencies' derivation
-// CI's binary cache keeps) changed since the base the change left.
+// end, each job's start, end and wall, and whether its compile cache was cold, by its own cache alone (AC99, the
+// config's ci.cache): a check job's when its toolchain changed or the lockfile changed a package it held, a package
+// job's when its Nix inputs changed, since the base the change left; a run is cold when any of its jobs was.
 export const ci = async () => {
   const root = top()
   const cfg = config()
@@ -482,15 +522,17 @@ export const ci = async () => {
           ? `${noRunners.join(', ')} had no runner; its run was rerun once, its new attempt not shown yet: run ci again`
           : `${noRunners.join(', ')} had no runner, so its run was rerun once: run ci again`
       : `still running after ${Math.round((Date.now() - started) / 1000)} s: run ci again`
-  const cache = coldOf(root, cfg, story, tip, pushed?.head === tip ? pushed.base : null)
+  const cache = coldOf(root, cfg, story, tip, pushed?.head === tip ? pushed.base : null, runs.flatMap((r) => r.jobs.map((j) => j.name)))
+  for (const j of runs.flatMap((r) => r.jobs)) Object.assign(j, cache.jobs.get(j.name))
+  delete cache.jobs
   const record = { head: tip, ok, running: running.length > 0 || starved.length > 0, open, starved: noRunners, reran, why, cache, runs, at: now() }
   writeJson(path.join(dir, 'ci.json'), record)
   const verdict = ok === true ? 'passed' : ok === false ? 'failed' : open
   const text = [
     `CI at ${tip.slice(0, 12)}: ${verdict}`,
     ...runs.flatMap((r) => [
-      `  ${r.name}: ${r.conclusion || r.status} ${r.url}${r.wall_seconds !== null ? `, ${r.wall_seconds} s` : ''}${cache.cold === null ? '' : cache.cold ? `, cache cold (${cache.changed.join(', ')} changed)` : ', cache warm'}`,
-      ...r.jobs.map((j) => `    ${j.name}: ${j.state}${j.wall_seconds !== null ? `, ${j.wall_seconds} s` : ''}`),
+      `  ${r.name}: ${r.conclusion || r.status} ${r.url}${r.wall_seconds !== null ? `, ${r.wall_seconds} s` : ''}${runCacheText(r)}`,
+      ...r.jobs.map((j) => `    ${j.name}: ${j.state}${j.wall_seconds !== null ? `, ${j.wall_seconds} s` : ''}${j.cold === null ? '' : j.cold ? `, cache cold (${j.cache_changed.join(', ')})` : ', cache warm'}`),
     ]),
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
@@ -503,20 +545,85 @@ const stamp = (s) => {
 }
 const secondsBetween = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 100) / 10) : null)
 
-// Whether the compile cache was cold for `tip`: the files its key reads (the config's ci.cacheKey) changed since
-// the base the change left: the push's, else the parent of the story's first commit `tip` holds. Null when neither is
-// known.
-const coldOf = (root, cfg, story, tip, from) => {
+// A run's cache as the ci step shows it: warm, cold in the jobs named, or nothing when no job's is known.
+const runCacheText = (r) => {
+  const known = r.jobs.filter((j) => j.cold !== null)
+  if (!known.length) return ''
+  const cold = known.filter((j) => j.cold)
+  return cold.length ? `, cache cold in ${cold.map((j) => j.name).join(', ')}` : ', cache warm'
+}
+
+// Whether each job's compile cache was cold for `tip`, by its own cache alone (AC99), since the base the change left:
+// the push's, else the parent of the story's first commit `tip` holds. The config's ci.cache names, per job, the paths
+// its cache's key reads, the pins it reads from a file of several (the lines a pattern matches: tools.env's RUST, never
+// its node or bash), and the lockfile whose held packages it keeps: a path changed, a pin changed, or a package the
+// lockfile held changed (an added package or crate is compiled beside the cache restored, which stays warm). A job no rule names has
+// no compile cache, and is warm. Each job's `cold` and `cache_changed` (null and none when the base is not known), and
+// the run's: cold when any job was, with every change.
+const coldOf = (root, cfg, story, tip, from, names) => {
   const left =
     from ||
     (() => {
       const shas = (git(['log', '--format=%H', '-E', `--grep=${trailerGrep(story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
       return shas.length ? git(['rev-parse', '--verify', '-q', `${shas[shas.length - 1]}^`], { cwd: root, allow: true }) : null
     })()
-  if (!left) return { cold: null, changed: [] }
+  if (!left) return { cold: null, changed: [], jobs: new Map(names.map((n) => [n, { cold: null, cache_changed: [] }])) }
   const paths = (git(['diff', '--no-renames', '--name-only', '-z', left, tip], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
-  const changed = paths.filter((p) => matches(cfg.ci.cacheKey || [], p)).sort()
-  return { cold: changed.length > 0, changed }
+  const updates = new Map()
+  const updatedIn = (file) => {
+    if (!updates.has(file)) updates.set(file, paths.includes(file) ? lockUpdates(root, left, tip, file) : [])
+    return updates.get(file)
+  }
+  const jobs = new Map(
+    names.map((name) => {
+      const rule = (cfg.ci.cache || []).find((r) => new RegExp(r.jobs).test(name))
+      const pins = Object.entries(rule?.pins || {}).flatMap(([file, re]) => {
+        const keys = paths.includes(file) ? pinsChanged(root, left, tip, file, new RegExp(re, 'm')) : []
+        return keys.length ? [`${file}: ${keys.join(', ')}`] : []
+      })
+      const changed = rule ? [...paths.filter((p) => matches(rule.paths || [], p)), ...pins, ...(rule.lockfile ? updatedIn(rule.lockfile).map((u) => `${rule.lockfile}: ${u}`) : [])].sort() : []
+      return [name, { cold: changed.length > 0, cache_changed: changed }]
+    }),
+  )
+  const all = [...jobs.values()]
+  return { cold: all.some((j) => j.cold), changed: [...new Set(all.flatMap((j) => j.cache_changed))].sort(), jobs }
+}
+
+// The pins of `file` the pattern `re` matches whose lines changed from `left` to `tip`, each named by its key (the text
+// before its `=`), sorted.
+const pinsChanged = (root, left, tip, file, re) => {
+  const at = (rev) =>
+    new Set(
+      String(git(['show', `${rev}:${file}`], { cwd: root, allow: true }) || '')
+        .split('\n')
+        .filter((l) => re.test(l)),
+    )
+  const [before, after] = [at(left), at(tip)]
+  const moved = [...before].filter((l) => !after.has(l)).concat([...after].filter((l) => !before.has(l)))
+  return [...new Set(moved.map((l) => l.split('=')[0]))].sort()
+}
+
+// The packages from a registry or git a Cargo.lock holds, their versions by name; the workspace's own crates, which no
+// cache holds, left out. Cargo.lock's [[package]] tables are flat `key = "value"` lines: read by line, no TOML parser
+// added to the loop for three keys.
+const lockPackages = (text) => {
+  const out = new Map()
+  for (const table of String(text || '').split(/^\[\[package\]\]$/m).slice(1)) {
+    const field = (key) => (table.match(new RegExp(`^${key} = "([^"]*)"$`, 'm')) || [])[1]
+    const [name, version] = [field('name'), field('version')]
+    if (name && version && field('source')) out.set(name, [...(out.get(name) || []), version])
+  }
+  return out
+}
+// The packages the lockfile `file` held at `left` whose version it changed by `tip`: each name both hold with a version
+// gone, as `name old → new`. A package added, or one removed, changes none the cache held.
+const lockUpdates = (root, left, tip, file) => {
+  const at = (rev) => lockPackages(git(['show', `${rev}:${file}`], { cwd: root, allow: true }))
+  const [before, after] = [at(left), at(tip)]
+  return [...before]
+    .filter(([name, versions]) => after.has(name) && versions.some((v) => !after.get(name).includes(v)))
+    .map(([name, versions]) => `${name} ${versions.filter((v) => !after.get(name).includes(v)).join(', ')} → ${after.get(name).filter((v) => !versions.includes(v)).join(', ')}`)
+    .sort()
 }
 
 // A job's state as the ci step shows it: queued (waiting for a runner), running, done with its conclusion, or not run

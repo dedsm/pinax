@@ -1378,7 +1378,7 @@ stories keep coming (P47).
   real-store guard (`crates/pinax-cli/src/root.rs`, `crates/pinax-fs/src/store.rs`, a medium trigger if a fix must
   touch it) resolves links, so a sandbox whose link resolved outside it would reach a real home; the security reviewer reads
   the guard under the link.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST73
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/sandbox_link.rs .claude/skills/pinax/test && scripts/dev check`

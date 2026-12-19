@@ -25,11 +25,13 @@ env:
   CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=
 
 # Jobs side by side, so a run takes as long as the slowest. On each platform the check's Rust phases and its other
-# conformance checks run in one job (`scripts/dev check --without loop`) and the build loop's own tests in jobs of their
-# own, which need only node and git: on macOS, whose runners start processes slowly, in two shares
-# (scripts/check.d/loop --shard), so every test still runs on both platforms. Two, not more: a run then holds four of
-# the five macOS runners a free account may hold at once, and no job waits for one (with three, the package job
-# waited 79 s). Linux runs the check in the flake's dev shell and builds the package in a job of its own. macOS runs
+# conformance checks run (`scripts/dev check --without loop`), on Linux in one job and on macOS, whose runners start
+# processes slowly and which set the run's wall (EP16's ST76), in two, each a share of the workspace's tests
+# (`--tests-share`, nextest's partition: the build in each, formatting, clippy and the conformance checks in the first,
+# the doctests in the last); and the build loop's own tests in jobs of their own, which need only node and git: on
+# macOS in two shares (scripts/check.d/loop --shard), so every test still runs on both platforms. A run then holds
+# five macOS jobs, as many as the runners a free account may hold at once; when five ran before (three loop shares
+# then), the package job waited 79 s for one, so the ci step's record of each job's start shows whether one waits. Linux runs the check in the flake's dev shell and builds the package in a job of its own. macOS runs
 # the check with the tools the flake pins installed
 # without Nix (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this
 # job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
@@ -95,8 +97,12 @@ jobs:
         run: nix flake check --print-build-logs
 
   macos:
-    name: check (macos)
+    name: check (macos, ${{ matrix.share }})
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1/2, 2/2]
     steps:
       - uses: actions/checkout@v4
       - name: the tool versions the flake pins
@@ -142,8 +148,8 @@ jobs:
       - name: bash at the version the flake pins (macOS ships 3.2)
         uses: ./.github/actions/bash
       - uses: Swatinem/rust-cache@v2
-      - name: scripts/dev check, its loop tests in the loop jobs
-        run: scripts/dev check --without loop
+      - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop jobs
+        run: scripts/dev check --without loop --tests-share ${{ matrix.share }}
 
   # The build loop's own tests (scripts/check.d/loop), every share of them on each platform: node at the version the
   # flake pins (.github/actions/node), the runner's git, and on macOS the flake's bash (.github/actions/bash), as the

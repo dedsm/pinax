@@ -171,10 +171,11 @@ Everything that is Pinax's own is in `loop/config.json`:
   still running, and `next` names `ci` again. Each run's jobs are shown, queued, running or done; a job cancelled
   before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
   never "CI failed". Once a story's pushed head is in the base and the base has moved past
-  it, `next` says the story landed and points at `scripts/dev epic next`. The files the compile cache's key reads
-  (`cacheKey`: the lockfile, the workspace members' manifests, the toolchain, and `nix/package.nix` and
-  `flake.nix`, which make the dependencies' derivation CI's Nix jobs take from the binary cache), which tell a cold run; and the jobs that run the loop's
-  tests (`loopJob`, a pattern of their names).
+  it, `next` says the story landed and points at `scripts/dev epic next`. Each job's compile cache, which tells a
+  job cold by its own cache alone (`cache`: per pattern of job names, the paths its key reads, the pins it reads from
+  a file of several, such as tools.env's `RUST`, and the lockfile whose held packages it keeps; the check jobs'
+  rust-cache, the package jobs' Nix inputs, which make the dependencies' derivation CI's Nix jobs take from the
+  binary cache); and the jobs that run the loop's tests (`loopJob`, a pattern of their names).
 
 ## CI and check time
 
@@ -183,12 +184,18 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
 
 - The full check writes when each of its phases (formatting, clippy, the build, the tests, the doctests, each
   conformance check) started and ended to `phases.tsv` beside its JUnit reports (`CHECK_TIMES`, `scripts/dev` and
-  `scripts/conformance`); the gate records each phase's wall per phase in its record (`suite.phases`), sets it against
-  the same phase in the base's last gated build (the latest landed report that keeps them), and names a phase grown
-  past `checkTime`'s threshold, so a slow test or a new dependency shows in the build that added it.
+  `scripts/conformance`), with the machine's one-minute load at each one's start and, for clippy and the build, the
+  dependencies they compiled; the gate records each phase's wall and load in its record (`suite.phases`), with its
+  checkout and whether the build was warm (`suite.warm`: no dependency compiled), sets it against the same phase in the
+  base's last gated build measured alike (the latest landed report that keeps them measured warm in this checkout),
+  and names a phase grown past `checkTime`'s threshold, so a slow test or a new dependency shows in the build that
+  added it. A check measured cold is set against nothing, and a phase either measurement began under a load past
+  `checkTime.load` (a CPU's share) is named (`suite.loaded`) and never flagged: neither is a measure of the change.
 - The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
-  job's start, end and wall, and whether the compile cache was cold (a file of `ci.cacheKey` changed since the base);
-  the report keeps them (`ci.runs`, `ci.cold`), and a report written before records none and is read so.
+  job's start, end and wall, and whether each job's own compile cache was cold (`ci.cache`: a check job's when its
+  toolchain changed or the lockfile changed a package it held, a package job's when its Nix inputs changed, since the
+  base; an added package or crate keeps a check job warm); the report keeps them (`ci.runs`, each job's `cold`, and
+  `ci.cold`, when any job was), and a report written before records none and is read so.
 - The tally sets beside each build its run's wall, its longest job, each job's wall and the check's wall per phase;
   `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a job passes the
   `ceiling`, or a loop share runs longer than every other job (add a share, within GitHub's macOS runners, or make the
@@ -317,7 +324,9 @@ phases, keeps its output and prints it in its turn; a failure anywhere, formatti
 still running, no process left behind, and its JUnit report (`loop.xml`, which the gate reads) is written whole or not
 at all. `scripts/check.d/loop --shard <i>/<n> [files…]` runs the i-th of n shares of the test files (of those given, or
 all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs `scripts/dev check --without loop` on
-Linux and on macOS, which leaves the loop's tests out and says so, and the loop's tests in jobs of their own beside it:
+Linux and on macOS, which leaves the loop's tests out and says so, on macOS in two jobs, each a share of the
+workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each, formatting, clippy and the
+conformance checks in the first, the doctests in the last), and the loop's tests in jobs of their own beside it:
 one on Linux, two shares on macOS (two keep a run within the macOS runners a free account holds at once); the flake's
 checks run in a package job per platform. Compiled dependencies are cached by `Swatinem/rust-cache`, keyed by the
 lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of their own, the Cachix cache
@@ -328,6 +337,6 @@ pins; only the package jobs write it, on a push to `main` alone, naming the envi
 deploy to, the token given to their push step alone. A cache that is down or slow fails no job: Nix builds what it
 cannot fetch, giving up on a cache it cannot reach after 5 s and on a download that stalls after its own timeout, and a
 failed push is not the job's failure. A cold cache (empty, or after a
-change to `flake.lock`, `flake.nix` or `nix/package.nix`, which `cacheKey` names) costs one run its dependencies' build,
+change to `flake.lock`, `flake.nix`, `nix/package.nix`, the lockfile or a manifest, which `cache` names for the package jobs) costs one run its dependencies' build,
 about 220 s. A loop step runs `origin/main`'s copy in its own process (one node, one
 `git cat-file --batch`); a copy that fails to load ends the step with exit status 3, naming the file that failed.

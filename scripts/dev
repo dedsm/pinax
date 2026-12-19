@@ -13,7 +13,7 @@
 #       Doctests run in check, not here.
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
-#   scripts/dev check [--junit <dir>] [--without <check>]… [--nix]
+#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests), and each executable under scripts/check.d/ (the conformance checks), run by
 #       scripts/conformance: a check whose header says `# check.d: beside the build` (the loop's tests) starts with
@@ -21,10 +21,14 @@
 #       --junit writes the JUnit reports of the tests it runs into <dir> (inside the checkout), as test --junit
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
 #       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
-#       each phase (formatting, clippy, build, tests, doctests) and each conformance check started and ended, the
-#       gate's record of what each phase spent.
+#       each phase (formatting, clippy, build, tests, doctests) and each conformance check started and ended, with
+#       the machine's one-minute load at its start, and for clippy and the build the dependencies they compiled
+#       (none: a warm build), the gate's record of what each phase spent and how it was measured.
 #       --without <check> leaves out scripts/check.d/<check> and says so, for a CI job whose others run it (the
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
+#       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests (nextest's --partition count:<i>/<n>,
+#       every test in exactly one share), each share in a CI job of its own: the build in each, formatting, clippy and
+#       the conformance checks in the first share, the doctests in the last, so no share pays for them twice.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks.
 #
@@ -49,7 +53,14 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
 fi
 
 usage() {
-    sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+}
+
+# A share's i/n, 1 <= i <= n, or a usage error naming it.
+share_ok() {
+    [[ $1 =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && ((BASH_REMATCH[1] <= BASH_REMATCH[2])) && return
+    echo "scripts/dev: --tests-share takes <i>/<n>, 1 <= i <= n, not '$1'" >&2
     exit 2
 }
 
@@ -151,15 +162,21 @@ inside_test() {
 }
 
 inside_check() {
-    local junit='' without=()
+    local junit='' without=() share=1/1
     while (($#)); do
         case $1 in
             --junit) (($# >= 2)) || usage; junit=$2; shift 2 ;;
             --without) (($# >= 2)) || usage; without+=(--without "$2"); shift 2 ;;
+            --tests-share) (($# >= 2)) || usage; share_ok "$2"; share=$2; shift 2 ;;
             *) usage ;;
         esac
     done
-    local phases=("$here/scripts/dev" __inside phases)
+    local phases=("$here/scripts/dev" __inside phases --share "$share")
+    # The conformance checks run in the first share alone: every other leaves each out, and says so.
+    if [[ ${share%/*} != 1 ]]; then
+        local c
+        for c in scripts/check.d/*; do [[ -f $c && -x $c ]] && without+=(--without "${c#scripts/check.d/}"); done
+    fi
     if [[ -n $junit ]]; then
         mkdir -p "$junit"
         rm -f "$junit"/*.xml "$junit"/*.xml.part "$junit"/phases.tsv
@@ -174,44 +191,84 @@ inside_check() {
     "$here/scripts/conformance" "${without[@]}" -- "${phases[@]}"
 }
 
-# timed <phase> <command>…: the command, its start and end appended to CHECK_TIMES when it is set (as
-# scripts/conformance writes each check's), its status kept.
+# timed <phase> <command>…: the command, and one line appended to CHECK_TIMES when it is set (as scripts/conformance
+# writes each check's): the phase, its start and end, the machine's load at its start (load_now, which
+# scripts/conformance, this phase's runner, defines and exports), and the dependencies it compiled when it set
+# `compiled`; its status kept.
 timed() {
-    local name=$1 began status=0
+    local name=$1 began load= status=0
     shift
     began=${EPOCHREALTIME/,/.}
+    ! declare -F load_now >/dev/null || load=$(load_now)
+    compiled=
     "$@" || status=$?
-    [[ -z ${CHECK_TIMES:-} ]] || printf '%s\t%s\t%s\n' "$name" "$began" "${EPOCHREALTIME/,/.}" >>"$CHECK_TIMES"
+    [[ -z ${CHECK_TIMES:-} ]] ||
+        printf '%s\t%s\t%s\t%s%s\n' "$name" "$began" "${EPOCHREALTIME/,/.}" "$load" "${compiled:+$'\t'$compiled}" >>"$CHECK_TIMES"
+    return "$status"
+}
+# The dependencies (packages from a registry or git, never the workspace's) a cargo run compiled rather than found
+# fresh, from its JSON messages on stdin: none is a warm build, the only one whose phases the gate compares.
+dependencies_compiled() {
+    grep '"reason":"compiler-artifact"' | grep '"fresh":false' | grep -cE '"package_id":"[^"]*(registry|git|sparse)\+' || true
+}
+# cargo <args>…, its JSON messages read for the dependencies it compiled (into `compiled`), its diagnostics rendered
+# on stderr as cargo renders them.
+counted() {
+    local out status=0
+    out=$(mktemp)
+    cargo "$@" --message-format=json-render-diagnostics >"$out" || status=$?
+    compiled=$(dependencies_compiled <"$out")
+    rm -f "$out"
     return "$status"
 }
 # A phase runs where set -e does not reach (timed's `||`): each step's failure is returned by hand.
+clippy_phase() {
+    counted clippy --offline --workspace --all-targets -q -- -D warnings
+}
 build_phase() {
-    cargo build --offline -q -p pinax-cli -p archcheck || return
+    counted build --offline -q -p pinax-cli -p archcheck || return
     export_binaries
 }
 tests_phase() {
-    local junit=$1
-    # Every test through nextest, whose junit profile writes the report; the report is kept even when a test failed, so
-    # the gate names the failure from it.
+    local junit=$1 share=$2 partition=()
+    [[ $share == 1/1 ]] || partition=(--partition "count:$share")
+    # Every test (of the share) through nextest, whose junit profile writes the report; the report is kept even when a
+    # test failed, so the gate names the failure from it.
     rm -f target/nextest/junit/junit.xml
     local ran=0
-    cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit || ran=$?
+    cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${partition[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit/cargo.xml"
     fi
     return "$ran"
 }
 
-# The check's Rust phases, which scripts/conformance runs beside the checks that need no build, each timed.
+# The check's Rust phases, which scripts/conformance runs beside the checks that need no build, each timed: of a
+# share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last.
 inside_phases() {
-    local junit=
-    [[ ${1-} == --junit ]] && junit=$2
-    timed formatting cargo fmt --all --check
-    timed clippy cargo clippy --offline --workspace --all-targets -q -- -D warnings
+    local junit= share=1/1
+    while (($#)); do
+        case $1 in
+            --junit) junit=$2; shift 2 ;;
+            --share) share=$2; shift 2 ;;
+            *) usage ;;
+        esac
+    done
+    local i=${share%/*} n=${share#*/}
+    if ((i == 1)); then
+        timed formatting cargo fmt --all --check
+        timed clippy clippy_phase
+    else
+        echo "scripts/dev check: share $share: formatting, clippy and the conformance checks run in share 1/$n"
+    fi
     timed build build_phase
-    timed tests tests_phase "$junit"
+    timed tests tests_phase "$junit" "$share"
     # The doctests, which nextest does not run, after it.
-    timed doctests cargo test --offline --workspace --doc
+    if ((i == n)); then
+        timed doctests cargo test --offline --workspace --doc
+    else
+        echo "scripts/dev check: share $share: the doctests run in share $n/$n"
+    fi
 }
 
 sandboxed() {
@@ -273,6 +330,7 @@ case $1 in
             case $1 in
                 --nix) nix=1; shift ;;
                 --junit | --without) (($# >= 2)) || usage; opts+=("$1" "$2"); shift 2 ;;
+                --tests-share) (($# >= 2)) || usage; share_ok "$2"; opts+=("$1" "$2"); shift 2 ;;
                 *) usage ;;
             esac
         done
