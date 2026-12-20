@@ -365,3 +365,19 @@ test('the tally sets the read requests that follow another by loop change, besid
   lineOf(text, 'ST07', 'dollars $12.00 before')
   lineOf(text, 'ST07', 'reads after reads 3 a build before, 1 after')
 })
+
+test('the trial retires once it has counted its builds, and the cache measure once it has measured the cache rule\'s builds', () => {
+  const dueOf = (w, key) => (JSON.parse(w.loop('tally', '--json').out).measures || []).find((m) => m.key === key)?.due
+  // The trial counts five builds and none ran: not due. One that counts none has counted them all.
+  assert.equal(dueOf(world('trial-running'), 'trial'), false)
+  assert.equal(dueOf(world('trial-counted', { config: (c) => (c.models.builder.trial.builds = 0) }), 'trial'), true)
+  // The cache rule asks for one build here: none measured, not due; one measured, due.
+  const w = world('cache-counted', { config: (c) => (c.cache.builds = 1) })
+  assert.equal(dueOf(w, 'cache'), false)
+  const t0 = Date.parse('2026-12-01T10:00:00Z')
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  w.transcript(buildLines(at))
+  w.report('ST01', reportOf('ST01', { start: at(0), end: at(460), at: at(470) }))
+  assert.equal(dueOf(w, 'cache'), true)
+  lineOf(w.loop('tally').out, 'due for deletion', 'the cache measure')
+})
