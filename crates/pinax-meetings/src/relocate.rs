@@ -44,9 +44,14 @@ fn page_at<'a>(pages: &'a [(RelPath, Page)], path: &RelPath) -> Option<&'a Page>
     pages.iter().find(|(p, _)| p == path).map(|(_, page)| page)
 }
 
+/// Whether a page claims a workspace, as the Workspaces context judges it (the composition root hands it over:
+/// Meetings reads no Workspaces).
+pub type Claims<'a> = &'a dyn Fn(&RelPath, &Page) -> bool;
+
 /// Meetings' part of an ordinary move, over the store's pages with frontmatter as they are before it.
 pub struct Guard<'a> {
     pub pages: &'a [(RelPath, Page)],
+    pub claims: Claims<'a>,
 }
 
 impl RelocationHook for Guard<'_> {
@@ -71,7 +76,7 @@ impl RelocationHook for Guard<'_> {
         let Some(page) = page_at(self.pages, moving.from) else { return Ok(Said::default()) };
         let renames = [(moving.from.clone(), moving.to.clone())];
         let again = format!("pinax mv {} {}", stem(moving.from.as_str()), without_md(moving.to));
-        let out = commit_plan(self.pages, (moving.from, page), &renames, moving.rewritten, &again)?;
+        let out = commit_plan(self.pages, (moving.from, page), &renames, moving.rewritten, &again, self.claims)?;
         Ok(Said { out, err: Vec::new() })
     }
 }
@@ -83,14 +88,15 @@ fn without_md(path: &RelPath) -> &str {
 
 /// N2's commit order for renaming `page` (and the others of `renames`, each an old path and its new one), the files
 /// `rewritten` (by their new paths) rewritten, over `pages` as they are before it: its lines, none when no commit
-/// would stage a sensitive page with a person it names; refused when `page` cannot stand beside its renamed copy,
-/// `again` being the command that renames it.
+/// would stage a sensitive page with a person it names; refused when `page` cannot stand beside its renamed copy (an
+/// evidence page, a meeting page, a page that `claims` a workspace), `again` being the command that renames it.
 fn commit_plan(
     pages: &[(RelPath, Page)],
     (from, page): (&RelPath, &Page),
     renames: &[(RelPath, RelPath)],
     rewritten: &[RelPath],
     again: &str,
+    claims: Claims<'_>,
 ) -> Result<Vec<String>, Refusal> {
     let old = |path: &RelPath| renames.iter().find(|(_, new)| new == path).map_or(path, |(old, _)| old).clone();
     let hits: BTreeSet<RelPath> = rewritten.iter().map(old).collect();
@@ -107,7 +113,7 @@ fn commit_plan(
         Some("one evidence page per subject")
     } else if kind == Some(Sensitive::Meeting) {
         Some("one meeting page per series and date")
-    } else if page.get("repos").is_some_and(|r| !r.is_falsy()) {
+    } else if claims(from, page) {
         Some("one page per workspace claim")
     } else {
         None
@@ -174,6 +180,7 @@ pub fn neutral(
     pages: &[(RelPath, Page)],
     at: LocalDateTime,
     today: Date,
+    claims: Claims<'_>,
 ) -> Result<Neutral, RelocateError> {
     let index = RefIndex::of(pages);
     let page = page_at(pages, from);
@@ -239,7 +246,7 @@ pub fn neutral(
     }
     let renaming = rename(&renames, store, today)?;
     let again = format!("pinax mv {old} --neutral");
-    let plan = commit_plan(pages, (from, page), &renames, &renaming.rewritten, &again)?;
+    let plan = commit_plan(pages, (from, page), &renames, &renaming.rewritten, &again, claims)?;
     let mut said: Vec<String> = renames.iter().map(|(s, d)| format!("renamed {s} → {d}")).collect();
     let names: Vec<&str> = renaming.rewritten.iter().map(RelPath::as_str).collect();
     let listed = if names.is_empty() { String::new() } else { format!(": {}", names.join(", ")) };
@@ -295,7 +302,7 @@ mod tests {
         let store = Store { files: &store, listed: &listed, extra: &extra };
         let pages = store_pages(&listed, store.files);
         let at = LocalDateTime::new(today(), 9, 0, 0).expect("a time");
-        let done = neutral(&path("resources/sync.md"), &store, &pages, at, today()).expect("renamed");
+        let done = neutral(&path("resources/sync.md"), &store, &pages, at, today(), &|_, _| false).expect("renamed");
         let (old, id) = done.stems.clone().expect("a new stem");
         assert_eq!(old, "sync");
         assert!(is_neutral(&id));

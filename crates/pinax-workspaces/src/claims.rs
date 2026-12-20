@@ -89,6 +89,12 @@ pub fn finished(path: &RelPath, page: &Page) -> bool {
         || path.as_str().strip_prefix(Bucket::Archive.dir()).is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// Whether the page at `path` claims a workspace: a live page (not finished) with `repos` entries (brain.py 13478
+/// `_claims` of the one page).
+pub fn claims_one(path: &RelPath, page: &Page) -> bool {
+    !finished(path, page) && !repos(page).is_empty()
+}
+
 /// Each claimed identity, a trailing `/` dropped, with the live pages that claim it in the store's order.
 pub fn claims(pages: &Pages) -> BTreeMap<String, Vec<&(RelPath, Page)>> {
     let mut out: BTreeMap<String, Vec<&(RelPath, Page)>> = BTreeMap::new();

@@ -17,6 +17,7 @@ use pinax_pages::page::{Page, stem};
 use pinax_pages::plan::Store;
 use pinax_pages::resolve::store_pages;
 use pinax_promises::retag::hints;
+use pinax_workspaces::claims::claims_one;
 
 use super::{Context, Ran, Stop, apply, reindex, unreadable};
 use crate::args::MvArgs;
@@ -39,7 +40,7 @@ pub fn run(args: &MvArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn W
     let listed = cx.universe.files();
     // The contexts' hooks: Meetings' (while switched on) over the pages as they are before the move, then Promises'.
     let pages = if cx.meetings().is_ok() { store_pages(&listed, cx.files) } else { Vec::new() };
-    let guard = Guard { pages: &pages };
+    let guard = Guard { pages: &pages, claims: &claims_one };
     let retag = Retag(cx);
     let hooks: [&dyn RelocationHook; 2] = [&guard, &retag];
     let extra = cx.extra_fields();
@@ -80,7 +81,7 @@ fn neutral(args: &MvArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn W
     let extra = cx.extra_fields();
     let store = Store { files: cx.files, listed: &listed, extra: &extra };
     let pages = store_pages(&listed, cx.files);
-    let done = rename_neutral(&from, &store, &pages, cx.clock.now(), cx.clock.today()).map_err(refusal)?;
+    let done = rename_neutral(&from, &store, &pages, cx.clock.now(), cx.clock.today(), &claims_one).map_err(refusal)?;
     apply(cx, done.renaming.writes.iter().map(|(path, text)| (path, text.as_str())))?;
     for old in &done.renaming.removes {
         cx.writer.remove(old).map_err(|why| Stop::unwritten(old, "removed", &why))?;
