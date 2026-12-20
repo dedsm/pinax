@@ -271,3 +271,36 @@ test("the risk table's loop row raises nothing for a file generated from elsewhe
   const loop = riskOf(cfg, ['.claude/skills/pinax/loop/brief.mjs'])
   assert.ok(loop.triggers.some((t) => t.trigger === loopRow.trigger), JSON.stringify(loop))
 })
+
+test("ac97c: the documents are declared once beside loopPaths and hold no loop path, no file the loop or its tests read, and no path of a context but the documentation's", async () => {
+  const { isDocument } = await import(path.join(LOOP, 'lib.mjs'))
+  const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
+  const keys = Object.keys(cfg)
+  assert.ok(Array.isArray(cfg.documents) && cfg.documents.length, 'the config declares the documents, a list of globs')
+  assert.equal(keys.indexOf('documents'), keys.indexOf('loopPaths') + 1, 'beside loopPaths')
+  const toRe = (g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`)
+  const inGlobs = (globs, p) => globs.some((g) => toRe(g).test(p))
+  const files = spawnSync('git', ['ls-files', '-z'], { cwd: CHECKOUT, encoding: 'utf8' }).stdout.split('\0').filter(Boolean)
+  const documents = files.filter((f) => isDocument(cfg, f))
+  // What the class is for: the specs' epics, the decision records.
+  assert.ok(documents.some((f) => /^docs\/design\/epics\/ep0\d-[^/]+\.md$/.test(f)), `an epic is a document: ${documents}`)
+  assert.ok(documents.some((f) => /^docs\/design\/decisions\/d-\d+-[^/]+\.md$/.test(f)), `a decision record is a document: ${documents}`)
+
+  // No path of loopPaths, whether the checkout holds it or not.
+  for (const f of documents) assert.ok(!inGlobs(cfg.loopPaths, f), `${f} is one of the loop's paths`)
+  for (const p of cfg.loopPaths.filter((g) => !g.includes('*'))) assert.equal(isDocument(cfg, p), false, `${p}, a loop path, is no document`)
+  // No file the loop or its tests read: the epics' index and template, the proposals, each file a loop test reads by name
+  // (the decision records they cite among them).
+  const read = [`${cfg.epics}/index.md`, `${cfg.epics}/_template.md`, cfg.proposals, ...readByTests()]
+  assert.ok(read.some((f) => /^docs\/design\/decisions\//.test(f)), `the decision records the loop's tests cite: ${read}`)
+  for (const f of read) assert.equal(isDocument(cfg, f), false, `${f}, which the loop or its tests read, is no document`)
+  // No path of a context the declaration names but the documentation's own, and neither the declaration, its glossary
+  // nor a file a published part names.
+  const table = JSON.parse(fs.readFileSync(path.join(LOOP, 'declaration.json'), 'utf8'))
+  assert.ok(table.contexts.some((c) => c.id === 'docs'), "the declaration's documentation context")
+  for (const c of table.contexts.filter((c) => c.id !== 'docs')) {
+    for (const f of documents) assert.ok(!inGlobs(c.paths, f), `${f} is a path of the ${c.id} context`)
+  }
+  const named = [table.declaration, table.glossary, ...table.contexts.flatMap((c) => (c.published || []).flatMap((p) => p.paths))]
+  for (const f of named) assert.ok(!isDocument(cfg, f) && !documents.some((d) => toRe(f).test(d)), `${f}, which the declaration names, is no document`)
+})

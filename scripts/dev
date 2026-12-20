@@ -13,11 +13,16 @@
 #       Doctests run in check, not here.
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
-#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--nix]
+#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests), and each executable under scripts/check.d/ (the conformance checks), run by
 #       scripts/conformance: a check whose header says `# check.d: beside the build` (the loop's tests) starts with
 #       the Rust phases and prints its output in its turn, and a failure anywhere ends every part still running.
+#       A change of documents alone (the loop config's `documents`, as .claude/skills/pinax/loop/touches.mjs
+#       --documents answers: from where HEAD left origin/main with the working tree's changes, or the range since
+#       <rev> with --since, as CI asks) runs only the conformance checks whose header says `# check.d: reads
+#       documents` (prose, archcheck), archcheck built alone for its own, and says what it left out and why; any other
+#       change, one of no file, or one it cannot tell runs every check.
 #       --junit writes the JUnit reports of the tests it runs into <dir> (inside the checkout), as test --junit
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
 #       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
@@ -30,6 +35,9 @@
 #       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests (nextest's --partition count:<i>/<n>,
 #       every test in exactly one share), each share in a CI job of its own: the build in each, formatting, clippy and
 #       the conformance checks in the first share, the doctests in the last, so no share pays for them twice.
+#       --no-run builds what the tests need and runs none of them, nor the doctests: CI's run of a merge to main whose
+#       tree its pull request already passed, when its compile cache's key is new, so the cache it saves holds what
+#       pull requests then restore.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks.
 #
@@ -54,7 +62,7 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
 fi
 
 usage() {
-    sed -n '2,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -163,19 +171,46 @@ inside_test() {
 }
 
 inside_check() {
-    local junit='' without=() share=1/1
+    local junit='' without=() share=1/1 since=() no_run=0
     while (($#)); do
         case $1 in
             --junit) (($# >= 2)) || usage; junit=$2; shift 2 ;;
             --without) (($# >= 2)) || usage; without+=(--without "$2"); shift 2 ;;
             --tests-share) (($# >= 2)) || usage; share_ok "$2"; share=$2; shift 2 ;;
+            --since) [[ -n ${2-} ]] || usage; since=(--since "$2"); shift 2 ;;
+            --no-run) no_run=1; shift ;;
             *) usage ;;
         esac
     done
-    local phases=("$here/scripts/dev" __inside phases --share "$share")
-    # The conformance checks run in the first share alone: every other leaves each out, and says so.
-    if [[ ${share%/*} != 1 ]]; then
-        local c
+    local phases=("$here/scripts/dev" __inside phases --share "$share") c
+    ((no_run)) && phases+=(--no-run)
+    # What the change touches, or why every check runs: node's answer, its first line run: or skip:, a failure a run.
+    local touches=
+    if ((!no_run)); then
+        touches=$(node .claude/skills/pinax/loop/touches.mjs --documents ${since[@]+"${since[@]}"} 2>&1) ||
+            touches="run: what the change touches could not be read: $touches"
+    fi
+    if [[ $touches == skip:* ]]; then
+        local left=()
+        for c in scripts/check.d/*; do
+            [[ -f $c && -x $c ]] || continue
+            if [[ ${share%/*} != 1 ]] || ! grep -qx '# check\.d: reads documents' "$c"; then
+                without+=(--without "${c#scripts/check.d/}")
+                left+=("$c")
+            fi
+        done
+        echo "scripts/dev check: ${touches#skip: }"
+        if [[ ${share%/*} != 1 ]]; then
+            echo "scripts/dev check: share $share: formatting, clippy, the build, the tests, the doctests and every" \
+                "conformance check left out: the change touches documents alone, whose checks run in share 1/${share#*/}"
+        else
+            echo "scripts/dev check: formatting, clippy, the build, the tests and the doctests left out, and the" \
+                "conformance checks that read no documents (${left[*]:-none}): the change touches documents alone, which" \
+                "only the checks whose header says '# check.d: reads documents' read"
+        fi
+        phases+=(--documents)
+    elif [[ ${share%/*} != 1 ]]; then
+        # The conformance checks run in the first share alone: every other leaves each out, and says so.
         for c in scripts/check.d/*; do [[ -f $c && -x $c ]] && without+=(--without "${c#scripts/check.d/}"); done
     fi
     if [[ -n $junit ]]; then
@@ -256,15 +291,22 @@ tests_phase() {
 # The check's Rust phases, which scripts/conformance runs beside the checks that need no build, each timed: of a
 # share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last.
 inside_phases() {
-    local junit= share=1/1
+    local junit= share=1/1 documents=0 no_run=0
     while (($#)); do
         case $1 in
             --junit) junit=$2; shift 2 ;;
             --share) share=$2; shift 2 ;;
+            --documents) documents=1; shift ;;
+            --no-run) no_run=1; shift ;;
             *) usage ;;
         esac
     done
     local i=${share%/*} n=${share#*/}
+    if ((documents)); then
+        # archcheck alone, which its check runs (PINAX_ARCHCHECK); a share but the first runs nothing.
+        if ((i == 1)); then timed "build (archcheck)" counted build --offline -q -p archcheck; fi
+        return
+    fi
     if ((i == 1)); then
         timed formatting cargo fmt --all --check
         timed clippy clippy_phase
@@ -272,6 +314,11 @@ inside_phases() {
         echo "scripts/dev check: share $share: formatting, clippy and the conformance checks run in share 1/$n"
     fi
     timed build build_phase
+    if ((no_run)); then
+        echo "scripts/dev check: --no-run: the tests built, none run, nor the doctests"
+        timed "tests (built)" cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-run
+        return
+    fi
     timed tests tests_phase "$junit" "$share"
     # The doctests, which nextest does not run, after it.
     if ((i == n)); then
@@ -341,6 +388,8 @@ case $1 in
                 --nix) nix=1; shift ;;
                 --junit | --without) (($# >= 2)) || usage; opts+=("$1" "$2"); shift 2 ;;
                 --tests-share) (($# >= 2)) || usage; share_ok "$2"; opts+=("$1" "$2"); shift 2 ;;
+                --since) [[ -n ${2-} ]] || usage; opts+=("$1" "$2"); shift 2 ;;
+                --no-run) opts+=("$1"); shift ;;
                 *) usage ;;
             esac
         done

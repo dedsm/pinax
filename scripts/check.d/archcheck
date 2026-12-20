@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# check.d: reads documents
 # The architecture declaration enforced (tools/archcheck): A1-A4 on the checkout, and A5, every generated file as the
 # declaration generates it: the clippy.toml files and the build loop's table of the declaration
 # (.claude/skills/pinax/loop/declaration.json, which the loop's brief reads instead of a copy of its own; D-005). A
