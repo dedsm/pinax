@@ -73,12 +73,9 @@ pub trait RepoProbe {
     /// the clean filter would store it (`cleaned` true); none when git cannot say.
     fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<ObjectId>>;
 
-    /// Adds the working files at `paths` to the index again (`update-index --stdin`), through the clean filter; why
-    /// not, when git refuses.
-    fn re_add(&self, paths: &[RelPath]) -> Result<(), String>;
-
-    /// Puts `entries` back in the index as they were (`update-index --index-info`).
-    fn restore_entries(&self, entries: &[Entry]) -> Result<(), String>;
+    /// Writes the working files at `paths` again from their index entries' blobs, through the smudge filter, and
+    /// refreshes their stat data (`checkout-index -f -u`); why not, when git refuses.
+    fn check_out_from_index(&self, paths: &[RelPath]) -> Result<(), String>;
 
     /// A blob's bytes as git stores them (ciphertext stays ciphertext), by its id; none when git cannot read it.
     fn blob(&self, id: &ObjectId) -> Option<Vec<u8>>;
@@ -224,19 +221,12 @@ mod memory {
         config: BTreeMap<String, String>,
         executables: BTreeSet<PathBuf>,
         tracked: Vec<RelPath>,
-        restore_fails: Option<String>,
     }
 
     impl MemoryRepo {
         /// A checkout as `checkout` says, with no configuration, no executable and nothing tracked.
         pub fn new(checkout: Checkout) -> MemoryRepo {
-            MemoryRepo {
-                checkout,
-                config: BTreeMap::new(),
-                executables: BTreeSet::new(),
-                tracked: Vec::new(),
-                restore_fails: None,
-            }
+            MemoryRepo { checkout, config: BTreeMap::new(), executables: BTreeSet::new(), tracked: Vec::new() }
         }
 
         /// The same repository, with `key` set to `value`.
@@ -260,12 +250,6 @@ mod memory {
         /// The same repository, tracking `path`.
         pub fn tracking(mut self, path: RelPath) -> MemoryRepo {
             self.tracked.push(path);
-            self
-        }
-
-        /// The same repository, where putting index entries back fails as `why` says.
-        pub fn failing_restore(mut self, why: &str) -> MemoryRepo {
-            self.restore_fails = Some(why.to_owned());
             self
         }
     }
@@ -319,12 +303,8 @@ mod memory {
             None
         }
 
-        fn re_add(&self, _paths: &[RelPath]) -> Result<(), String> {
+        fn check_out_from_index(&self, _paths: &[RelPath]) -> Result<(), String> {
             Ok(())
-        }
-
-        fn restore_entries(&self, _entries: &[Entry]) -> Result<(), String> {
-            self.restore_fails.clone().map_or(Ok(()), Err)
         }
 
         fn blob(&self, _id: &ObjectId) -> Option<Vec<u8>> {

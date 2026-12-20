@@ -304,7 +304,7 @@ finds its files by `hash_files(…, true)` and refreshes them the same way.
   adapter.
 - **Risk**: high: `crates/pinax-encryption/**` and `crates/pinax-git/**` are high triggers, and it changes how every
   unlock writes the plaintext and the index of a person's encrypted store.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST84
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/unlock.rs tests/tests/auto_unlock.rs tests/tests/encrypt.rs && scripts/dev check`

@@ -252,12 +252,12 @@ impl Unlock<'_> {
     }
 
     /// Decrypts in place every tracked working file that still starts with the header, each from its own bytes, then
-    /// re-adds to the index each one whose ciphertext was its index entry's blob: the clean filter is deterministic,
-    /// so the entry keeps its id and only its stat data changes (git takes a size change as a change without reading
-    /// the file, so a refresh would not do). A file whose ciphertext differed from the index stays a change. The
-    /// re-add runs even when a file fails (the files already decrypted are re-added before the refusal), and it also
-    /// takes the plaintext files an earlier, interrupted unlock decrypted, so running the unlock again heals the
-    /// checkout.
+    /// has git check out again each one whose ciphertext was its index entry's blob: git writes it from that blob
+    /// through its own smudge and refreshes the entry's stat data, so nothing is cleaned again and the entry keeps
+    /// its id (git takes a size change as a change without reading the file, so `--refresh` would not do). A file
+    /// whose ciphertext differed from the index stays a change. The refresh runs even when a file fails (the files
+    /// already decrypted are refreshed before the refusal), and it also takes the plaintext files an earlier,
+    /// interrupted unlock decrypted, so running the unlock again heals the checkout.
     fn resmudge(&self, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
         let index: BTreeMap<RelPath, Entry> =
             self.repo.blobs_in_index().into_iter().map(|e| (e.path.clone(), e)).collect();
@@ -293,7 +293,7 @@ impl Unlock<'_> {
                 same.push(path.clone());
             }
         }
-        match (stopped, self.refresh(&same, &index)) {
+        match (stopped, self.refresh(&same)) {
             (Ok(()), Ok(())) => Ok(()),
             (Ok(()), Err(problem)) => Err(locked(problem)),
             (Err(refused), Ok(())) => Err(refused),
@@ -321,40 +321,15 @@ impl Unlock<'_> {
         plain.into_iter().zip(ids).filter(|(p, id)| index.get(p).is_some_and(|e| e.id == *id)).map(|(p, _)| p).collect()
     }
 
-    /// Re-adds `paths` (decrypted files whose clean id is their index entry's), so only their stat data changes; the
-    /// refusal's text when git cannot. An entry whose id moved (which git-crypt's deterministic clean never gives) is
-    /// put back rather than left a staged change.
-    fn refresh(&self, paths: &[RelPath], index: &BTreeMap<RelPath, Entry>) -> Result<(), String> {
+    /// Checks `paths` (decrypted files whose clean id is their index entry's) out of the index again, so only their
+    /// stat data changes; the refusal's text when git cannot.
+    fn refresh(&self, paths: &[RelPath]) -> Result<(), String> {
         if paths.is_empty() {
             return Ok(());
         }
         self.repo
-            .re_add(paths)
-            .map_err(|why| format!("the files are decrypted, but git's index could not be refreshed: {why}"))?;
-        let after: BTreeMap<RelPath, Entry> =
-            self.repo.blobs_in_index().into_iter().map(|e| (e.path.clone(), e)).collect();
-        let moved: Vec<Entry> =
-            paths.iter().filter(|p| after.get(*p) != index.get(*p)).filter_map(|p| index.get(p).cloned()).collect();
-        let Some(first) = moved.first() else {
-            return Ok(());
-        };
-        // The re-add may have staged what is not the committed ciphertext (plaintext, when the filter did not
-        // apply): the refusal says whether the entries went back, and how to unstage them when they did not.
-        match self.repo.restore_entries(&moved) {
-            Ok(()) => Err(format!(
-                "{}: re-encrypting the decrypted file did not give the committed blob back — the index entry was \
-                 restored; report this",
-                first.path
-            )),
-            Err(why) => Err(format!(
-                "{}: re-encrypting the decrypted file did not give the committed blob back, and the index entry could \
-                 not be restored ({why}) — it may hold the plaintext: unstage it before any commit (`git -C {} \
-                 restore --staged -- {}`), and report this",
-                first.path,
-                quoted(self.store),
-                quoted(Path::new(first.path.as_str()))
-            )),
-        }
+            .check_out_from_index(paths)
+            .map_err(|why| format!("the files are decrypted, but git's index could not be refreshed: {why}"))
     }
 
     /// The refusal of a working file that could not be decrypted, and how to get past it.
@@ -381,45 +356,6 @@ mod tests {
         assert_eq!(replacing.to_string(), "replacing /s/.git/git-crypt/keys/default: it does not decrypt this store");
         assert!(replacing.on_stderr());
         assert!(!Said::UsingKeyOf("/s".into()).on_stderr());
-    }
-
-    #[test]
-    fn a_re_add_that_moved_an_entry_says_whether_it_went_back() {
-        use pinax_kernel::store::{MemoryRevisions, MemoryStore};
-
-        use crate::ports::{Checkout, FileMode, MemoryGitCrypt, MemoryRepo, ObjectId};
-        let path = RelPath::new("projects/p.md").expect("a path");
-        let id = ObjectId::parse(&"a".repeat(40)).expect("an id");
-        let mode = FileMode::parse("100644").expect("a mode");
-        let index = BTreeMap::from([(path.clone(), Entry { path: path.clone(), mode, id })]);
-        let (files, revisions, gitcrypt) =
-            (MemoryStore::new(), MemoryRevisions::without_head(), MemoryGitCrypt::default());
-        // The memory repository's index is empty after the re-add: the entry moved.
-        let refresh = |repo: &MemoryRepo| {
-            let unlock = Unlock {
-                store: Path::new("/s"),
-                repo,
-                revisions: &revisions,
-                files: &files,
-                writer: &files,
-                gitcrypt: &gitcrypt,
-                keyring: &crate::ports::MemoryKeyring::default(),
-            };
-            unlock.refresh(std::slice::from_ref(&path), &index).expect_err("moved")
-        };
-        let repo = MemoryRepo::new(Checkout::Repository { has_key: true });
-        assert_eq!(
-            refresh(&repo),
-            "projects/p.md: re-encrypting the decrypted file did not give the committed blob back — the index entry \
-             was restored; report this"
-        );
-        let repo = repo.failing_restore("index.lock exists");
-        assert_eq!(
-            refresh(&repo),
-            "projects/p.md: re-encrypting the decrypted file did not give the committed blob back, and the index \
-             entry could not be restored (index.lock exists) — it may hold the plaintext: unstage it before any \
-             commit (`git -C /s restore --staged -- projects/p.md`), and report this"
-        );
     }
 
     #[test]

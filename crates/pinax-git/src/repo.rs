@@ -252,16 +252,11 @@ impl RepoProbe for Repo {
         ids.filter(|ids| ids.len() == paths.len())
     }
 
-    fn re_add(&self, paths: &[RelPath]) -> Result<(), String> {
+    fn check_out_from_index(&self, paths: &[RelPath]) -> Result<(), String> {
         let input: Vec<u8> = paths.iter().flat_map(|p| p.as_str().bytes().chain([0])).collect();
-        changed(self.git.run_with_input(&["update-index", "-q", "-z", "--stdin"], input))
+        changed(self.git.run_with_input(&["checkout-index", "-f", "-u", "-z", "--stdin"], input))
     }
 
-    fn restore_entries(&self, entries: &[Entry]) -> Result<(), String> {
-        let input: Vec<u8> =
-            entries.iter().flat_map(|e| format!("{} {}\t{}\0", e.mode, e.id, e.path).into_bytes()).collect();
-        changed(self.git.run_with_input(&["update-index", "-z", "--index-info"], input))
-    }
     fn blob(&self, id: &ObjectId) -> Option<Vec<u8>> {
         Repo::blob(self, id.as_str()).ok()
     }
