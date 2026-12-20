@@ -31,7 +31,8 @@ story cites brain's lines as the behaviour to match, the builder and the reviewe
 refactor that swaps our own code for one is built through the loop, and the loop's tests run only when the loop
 changes. The loop reads one shape of its records, the epics through one reader and the tree through the declaration
 alone; every measure names the decision it serves or goes, the check's phases are timed by their own CPU and CI's
-cold caches read from the caches.
+cold caches read from the caches. The builder's reading before its tests goes to a scout on Haiku that hands it where each
+thing is, tried on a few M builds and judged against the builds before it.
 
 ## Acceptance criteria
 
@@ -495,6 +496,29 @@ cold caches read from the caches.
   AGENTS.md's paragraph on CI and check time says the gate flags a phase by its own CPU and CI's cold job is read from
   its cache.
 
+- **AC121** `check`: (ST86) A scout agent, `.claude/agents/pinax-scout.md`, runs on Haiku with the read tools
+  and the loop's read guard. For a build the trial covers (the loop config's `models.scout`: its model, the sizes it
+  covers, M alone, and the builds it counts, 3), `next` names a scout step between the brief and the tests, and its
+  brief (`tmp/loop/<story>/scout-brief.md`) gives the facts file and asks for a digest of where things are: for each
+  thing the story's code will call, extend or follow (the harness's helpers, the closest command of the same kind, each
+  declared context's ports and published parts, where each refusal code and config key it touches is declared, a tool
+  or crate that already does a job the story needs), its path, its line range and its signature or first line, any
+  code quoted only as a command printed it, never paraphrased; brain's behaviour and the glossary's text are not
+  restated (the facts file prints them); about 20,000 tokens at most. The loop's tests show the step named and its
+  brief written for an M build, and neither for an S build or after the trial has counted its builds.
+- **AC122** `check`: (ST86) The report counts the scout as a role of its own (its dollars by kind of token, its
+  requests, its model) and, for a build the trial covers, the builder's requests before its tests commit and the bytes
+  it read before that commit of files the digest named. The loop's tests show both on planted transcripts.
+- **AC123** `check`: (ST86) The scout's measure is declared in the loop config's measures with the decision it serves
+  (keeping the scout on Haiku, moving it to Sonnet, or dropping it) and retires at the retro after the trial has counted
+  its builds; the tally sets the trial's builds against the M builds before ST86 on dollars, the builder's requests
+  before its tests commit and the general reviewer's findings.
+- **AC124** `doc`: (ST86) The feat skill's first step says to start the scout when `next` names it and to write the
+  tests from its digest, opening only the ranges it will edit; the loop's README names the scout's role, its trial
+  and its measure; AGENTS.md's table names the agent's file.
+- **AC125** `person`: (ST86) After the first build the trial covers, David reads its digest beside the builder's
+  reads before its tests commit, and the report's line for them.
+
 ## Reference
 
 The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the EP1 retro; P5 to P9, from the EP2
@@ -519,7 +543,9 @@ epics and its second map of the tree go (ST79); every measure names the decision
 which was the whole machine's, and CI's cold-cache guess are replaced by what was measured, and four faults found
 since ST74 are closed (ST80). They are three stories, not more, by David's question of 2026-12-19 on why the last
 round had so many: the loop is one capability, split only by what it risks (index.md, "Slicing"), and each holds one
-concern. ST75 and ST77 were merged away; their numbers are not reused.
+concern. ST75 and ST77 were merged away; their numbers are not reused. ST86 builds P51, which David accepted on
+2026-12-20 as a trial with the reader on Haiku, after ST30's builder made about 30 reading requests before its tests
+although P43 asks for known reads together.
 
 ## Stories
 
@@ -1669,3 +1695,33 @@ The four faults (loop-problems, ST74 to ST25):
   `riskNow` (643–652); `.claude/skills/pinax/loop/review.mjs` — how findings are numbered (132); `scripts/dev` —
   `timed` (194–208); `scripts/conformance` — `load_now` and its `timed` (53–67); `.github/workflows/ci.yml` — the
   rust-cache steps (67, 152); `.claude/skills/pinax/README.md` — "What the report and the tally measure"
+
+### ST86: Loop XXVII: a scout on Haiku reads before the builder's tests (P51's trial)
+
+David's decision of 2026-12-20. The builder reads before its tests one request at a time: ST30's made about 30 reading
+requests before its first write, joining commands with `;` in half of them but rarely issuing calls together, because
+each read decides the next. P43 (read what you know together) had no measured effect (69% of reads still follow a
+read), and P37's outline moved reads from the facts file into requests (21 to 29 before the first write). Every token
+read stays in the builder's context for its ~80 later requests, and cache reads are 71% of its dollars (P51). A scout
+on Haiku does that exploring in a context of its own and hands the builder where each thing is; what must be exact,
+brain's behaviour and the glossary's text, the facts file already prints whole, and the builder still opens the ranges
+it edits. P51's arithmetic, with the scout at Haiku's price ($1 in, $5 out, $0.10 cache read, the config's `prices`):
+the builder's 102k of reading becomes a 20k digest over ~80 requests (−$3.28 of cache reads), the scout's ~25 requests
+and digest cost about a fifth of an Opus reader's ($1.9 → about $0.4): about −$3.5 a M build net of the builder's
+ranged re-reads, against −$2.0 with the reader on Opus. A trial, not a rule: three M builds, judged by the retro after
+them; if the builder re-reads most of what the digest named, the scout moves to Sonnet before it is dropped. Only the
+reading before the tests: the builder's later reads are of exact ranges it edits, fixes or a finding names.
+
+- **Size**: M: one concern, a role added to the builder's first step and measured, in the brief, the report, the
+  tally, the config and an agent file.
+- **Risk**: medium: `.claude/**` is a medium trigger; it changes what every M builder reads before its tests, and a
+  digest that misleads gives tests aimed wrong, which red and review still catch; it touches no product code and no
+  published language.
+- **Status**: open
+- **Depends on**: ST80
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+- **Read**: `.claude/skills/pinax/loop/config.json` — `models` (its `trial`), `prices`, `measures`;
+  `.claude/agents/pinax-reader.md` — the agent file the scout's follows; `.claude/skills/pinax/loop/span.mjs` — how a
+  role is named (206–240); `.claude/skills/pinax/skills/feat/SKILL.md` — step 1

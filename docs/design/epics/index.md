@@ -144,5 +144,5 @@ only by what it risks: a change to the declaration goes apart, with its decision
 | [EP13](ep13-workspaces.md) | Workspaces | ST30 |
 | [EP14](ep14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | ST31, ST32, ST33, ST34 |
 | [EP15](ep15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module | ST35, ST37, ST36 |
-| [EP16](ep16-build-loop.md) | The build loop | ST48, ST49, ST50, ST57, ST54, ST60, ST61, ST58, ST59, ST62, ST63, ST64, ST65, ST66, ST67, ST68, ST69, ST70, ST71, ST72, ST73, ST74, ST76, ST78, ST79, ST80 |
+| [EP16](ep16-build-loop.md) | The build loop | ST48, ST49, ST50, ST57, ST54, ST60, ST61, ST58, ST59, ST62, ST63, ST64, ST65, ST66, ST67, ST68, ST69, ST70, ST71, ST72, ST73, ST74, ST76, ST78, ST79, ST80, ST86 |
 | [EP17](ep17-tools-before-our-own-code.md) | Tools before our own code: the landed code's swaps | ST81, ST82, ST83, ST84, ST85 |
