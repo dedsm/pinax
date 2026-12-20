@@ -14,6 +14,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, log_path};
 
+use crate::adopt::{Adoption, convert};
 use crate::init::cannot_be;
 use crate::ports::{Commit, SyncRepo};
 use crate::stamp;
@@ -21,7 +22,7 @@ use crate::sync_plan::{Action, Plan};
 use crate::version::{CLI_VERSION, STAMP};
 
 /// The steps of a sync that other contexts own; the composition root wires each.
-pub struct Owners<'a> {
+pub struct Owners<'a, 'o> {
     /// The commit gate is installed, or the refusal that says it is not (the Commits context's).
     pub hooks: &'a dyn Fn() -> Result<(), Refusal>,
     /// The pages among these files normalized from the clock and their empty `.gitkeep`s filled, as the Pages
@@ -34,6 +35,25 @@ pub struct Owners<'a> {
     pub generated: &'a [RelPath],
     /// The activity cache's full build; its failure is health's to report.
     pub warm: &'a dyn Fn(),
+    /// What an adoption changes outside the working tree, which other contexts own; none outside an adoption.
+    pub adopt: Option<Adopt<'o>>,
+}
+
+/// A change outside the working tree an adoption makes: what it says once the adoption is committed, and how to put
+/// it back when the adoption stops.
+pub struct Outside<'a> {
+    /// Its line on stdout, none when it changed nothing.
+    pub said: Option<String>,
+    /// Puts back what it changed.
+    pub undo: Box<dyn FnOnce() -> Result<(), Refusal> + 'a>,
+}
+
+/// The changes outside the working tree an adoption makes, each put back by itself when it fails part way.
+pub struct Adopt<'a> {
+    /// Brain's hook shims replaced by Pinax's and checked (the Commits context's).
+    pub hooks: &'a dyn Fn() -> Result<Outside<'a>, Refusal>,
+    /// The git-crypt filter re-pointed at this machine's git-crypt (the Encryption context's).
+    pub filter: &'a dyn Fn() -> Result<Outside<'a>, Refusal>,
 }
 
 /// How a sync that ran ended.
@@ -95,7 +115,7 @@ pub fn sync(
     plan: &Plan,
     store: &Store<'_>,
     repo: &dyn SyncRepo,
-    owners: &Owners<'_>,
+    owners: &Owners<'_, '_>,
     out: &mut dyn Write,
     notes: &mut dyn Write,
 ) -> Result<Synced, Stopped> {
@@ -106,8 +126,33 @@ pub fn sync(
         )
         .into());
     }
-    (owners.hooks)()?;
+    // brain's shims are the adoption's to replace, which checks Pinax's once they are there; without its owners
+    // nothing replaces them, so the hooks are checked first
+    if plan.adoption.is_none() || owners.adopt.is_none() {
+        (owners.hooks)()?;
+    }
     plan.check_clean(&repo.changes().map_err(git)?, &|path, bytes| repo.head_holds(path, bytes))?;
+    if let Some(adoption) = &plan.adoption {
+        let Some(adopt) = &owners.adopt else {
+            return Err(Refusal::new(
+                RefusalCode::BadValue,
+                "a brain store is adopted only with the adoption's owners",
+            )
+            .into());
+        };
+        let said = guarded(Phase::Refresh, store, repo, |journal| {
+            apply(plan, store, repo, owners, journal, out, Some((adoption, adopt)))
+        })?;
+        for line in said {
+            writeln!(out, "{line}")?;
+        }
+        writeln!(out, "stamped v{CLI_VERSION} — store is current")?;
+        for moved in &adoption.moves {
+            writeln!(out, "move by hand: {moved}")?;
+        }
+        (owners.warm)();
+        return Ok(Synced::Current);
+    }
     refresh(plan, store, repo, owners, out)?;
     let synced = stamp(plan, store, repo, out, notes)?;
     (owners.warm)();
@@ -124,16 +169,18 @@ fn rel(target: &str) -> RelPath {
 }
 
 // What a phase wrote or removed in the working tree, each file as it was before the phase first touched it (none:
-// not there), and the folders it made, so the phase can be put back.
-struct Journal<'s> {
+// not there), the folders it made, and how to put back what it changed outside the working tree, so the phase can be
+// put back.
+struct Journal<'s, 'o> {
     store: &'s Store<'s>,
     before: BTreeMap<RelPath, Option<Vec<u8>>>,
     made: BTreeSet<RelPath>,
+    outside: Vec<Box<dyn FnOnce() -> Result<(), Refusal> + 'o>>,
 }
 
-impl<'s> Journal<'s> {
-    fn new(store: &'s Store<'s>) -> Journal<'s> {
-        Journal { store, before: BTreeMap::new(), made: BTreeSet::new() }
+impl<'s, 'o> Journal<'s, 'o> {
+    fn new(store: &'s Store<'s>) -> Journal<'s, 'o> {
+        Journal { store, before: BTreeMap::new(), made: BTreeSet::new(), outside: Vec::new() }
     }
 
     fn now(&self, path: &RelPath) -> Result<Option<Vec<u8>>, Refusal> {
@@ -191,8 +238,21 @@ impl<'s> Journal<'s> {
     }
 
     // A file still as it was is left alone (a write refused before it began changed nothing); the folders go deepest
-    // first, each only once empty.
-    fn put_back(&self) -> Result<(), Refusal> {
+    // first, each only once empty. What changed outside the working tree goes back first, last change first, each
+    // tried whatever the one before it did: the files are put back even when one of them fails, and the first
+    // failure is said.
+    fn put_back(&mut self) -> Result<(), Refusal> {
+        let mut first = None;
+        while let Some(undo) = self.outside.pop() {
+            if let Err(why) = undo() {
+                first.get_or_insert(why);
+            }
+        }
+        let files = self.put_files_back();
+        first.map_or(files, Err)
+    }
+
+    fn put_files_back(&self) -> Result<(), Refusal> {
         let writer = self.store.writer;
         for (path, before) in &self.before {
             let now = self.now(path)?;
@@ -241,11 +301,11 @@ enum Phase {
 
 // Runs a phase from the index as it is now; when it fails, the index and each file it touched are put back, and the
 // refusal says whether they were.
-fn guarded<T>(
+fn guarded<'o, T>(
     phase: Phase,
     store: &Store<'_>,
     repo: &dyn SyncRepo,
-    run: impl FnOnce(&mut Journal<'_>) -> Result<T, Failed>,
+    run: impl FnOnce(&mut Journal<'_, 'o>) -> Result<T, Failed>,
 ) -> Result<T, Stopped> {
     let tree = repo.index_tree().map_err(git)?;
     let mut journal = Journal::new(store);
@@ -288,25 +348,59 @@ fn refresh(
     plan: &Plan,
     store: &Store<'_>,
     repo: &dyn SyncRepo,
-    owners: &Owners<'_>,
+    owners: &Owners<'_, '_>,
     out: &mut dyn Write,
 ) -> Result<(), Stopped> {
-    guarded(Phase::Refresh, store, repo, |journal| apply(plan, store, repo, owners, journal, out))
+    guarded(Phase::Refresh, store, repo, |journal| apply(plan, store, repo, owners, journal, out, None)).map(drop)
 }
 
-fn apply(
+// Runs the plan's steps, then the normalize, the staging, the reindex, the log entry and the commit: an adoption's
+// with the stamp written last in the same commit. What an adoption changed outside the working tree is said once it
+// is committed: the lines, the filter's first.
+fn apply<'o>(
     plan: &Plan,
     store: &Store<'_>,
     repo: &dyn SyncRepo,
-    owners: &Owners<'_>,
-    journal: &mut Journal<'_>,
+    owners: &Owners<'_, '_>,
+    journal: &mut Journal<'_, 'o>,
     out: &mut dyn Write,
-) -> Result<(), Failed> {
+    adopting: Option<(&Adoption, &Adopt<'o>)>,
+) -> Result<Vec<String>, Failed> {
     let mut changed: Vec<RelPath> = Vec::new();
+    let (mut hooks_said, mut filter_said) = (None, None);
+    for (from, to) in adopting.iter().flat_map(|(adoption, _)| adoption.renames()) {
+        // the stamp is written last
+        if to != STAMP {
+            let bytes = journal.now(&from)?.ok_or_else(|| cannot_be(&from, "read", &ReadError::Missing))?;
+            journal.put(&to, &bytes)?;
+            changed.push(to);
+        }
+        journal.remove(&from)?;
+        changed.push(from);
+    }
     for step in &plan.steps {
         match step.action {
-            // A folder is made with the first file written in it.
-            Action::Mkdir => {}
+            // A folder is made with the first file written in it; the cache is rebuilt once the store is synced.
+            // the renames, the plan's first steps, are done above from the adoption's own paths
+            Action::Mkdir | Action::Cache | Action::Rename => {}
+            Action::Convert => {
+                let path = rel(&step.target);
+                let text = store.files.read_text(&path).map_err(|why| cannot_be(&path, "read", &why))?;
+                if let Some(text) = convert(&text) {
+                    journal.put(&path, text.as_bytes())?;
+                    changed.push(path);
+                }
+            }
+            Action::Hooks | Action::Filter => {
+                let Some((_, adopt)) = adopting else { continue };
+                let outside = if step.action == Action::Hooks { (adopt.hooks)()? } else { (adopt.filter)()? };
+                journal.outside.push(outside.undo);
+                if step.action == Action::Hooks {
+                    hooks_said = outside.said;
+                } else {
+                    filter_said = outside.said;
+                }
+            }
             Action::Exclude => {
                 let file = repo.exclude(&step.target).map_err(git)?;
                 writeln!(out, "moved to {}: {}", file.display(), step.target)?;
@@ -354,10 +448,13 @@ fn apply(
     (owners.reindex)()?;
     if plan.steps.is_empty() && changed.is_empty() && untracked == 0 && !repo.has_staged().map_err(git)? {
         writeln!(out, "mechanical phase: nothing to do")?;
-        return Ok(());
+        return Ok(Vec::new());
     }
-    let entry =
-        log::entry(store.clock.today(), &log::Message::new(&format!("pinax sync: mechanical refresh, {}", plan.gap))?);
+    let what = match adopting {
+        Some((adoption, _)) => format!("pinax sync: adopt brain v{}, {}", adoption.from, plan.gap),
+        None => format!("pinax sync: mechanical refresh, {}", plan.gap),
+    };
+    let entry = log::entry(store.clock.today(), &log::Message::new(&what)?);
     let log_path = log_path();
     let text = match store.files.read_text(&log_path) {
         Ok(text) => Some(text),
@@ -366,17 +463,33 @@ fn apply(
     };
     journal.put(&log_path, log::insert(text.as_deref(), &entry).as_bytes())?;
     repo.stage(std::slice::from_ref(&log_path)).map_err(git)?;
-    let message = mechanical(&Mechanical::SyncRefresh { old: plan.gap.from, new: CLI_VERSION }.to_string());
-    if let Commit::Refused(said) = repo.commit(&message).map_err(git)? {
+    let subject = match adopting {
+        Some((adoption, _)) => {
+            journal.put(&STAMP, stamp::text().as_bytes())?;
+            repo.stage(std::slice::from_ref(&STAMP)).map_err(git)?;
+            changed.push(STAMP);
+            Mechanical::SyncAdopt { old: adoption.from, new: CLI_VERSION }
+        }
+        None => Mechanical::SyncRefresh { old: plan.gap.from, new: CLI_VERSION },
+    };
+    if let Commit::Refused(said) = repo.commit(&mechanical(&subject.to_string())).map_err(git)? {
         return Err(Failed::Commit(said));
     }
-    writeln!(
-        out,
-        "committed mechanical refresh: {} template action(s), {} file(s), {untracked} untracked",
-        plan.steps.len(),
-        changed.len()
-    )?;
-    Ok(())
+    let files = changed.len();
+    match adopting {
+        Some((adoption, _)) => writeln!(
+            out,
+            "committed adoption of brain v{}: {} step(s), {files} file(s), {untracked} untracked",
+            adoption.from,
+            plan.steps.len()
+        )?,
+        None => writeln!(
+            out,
+            "committed mechanical refresh: {} template action(s), {files} file(s), {untracked} untracked",
+            plan.steps.len()
+        )?,
+    }
+    Ok(filter_said.into_iter().chain(hooks_said).collect())
 }
 
 // Stamped only when the CLI can vouch for the whole gap: an unstamped store's provenance is unknown.
@@ -504,6 +617,15 @@ mod tests {
     }
 
     fn run(repo: &Repo, plan: &Plan, files: &MemoryStore) -> (Result<Synced, String>, String, String) {
+        run_adopting(repo, plan, files, None)
+    }
+
+    fn run_adopting(
+        repo: &Repo,
+        plan: &Plan,
+        files: &MemoryStore,
+        adopt: Option<Adopt<'_>>,
+    ) -> (Result<Synced, String>, String, String) {
         let owners = Owners {
             hooks: &|| Ok(()),
             normalize: &|paths| {
@@ -513,6 +635,7 @@ mod tests {
             reindex: &|| Ok(()),
             generated: &[],
             warm: &|| repo.did("warm"),
+            adopt,
         };
         let clock = StoppedClock::on("2026-01-15", 9);
         let store = Store { files, writer: files, clock: &clock, is_dir: &|_| false };
@@ -527,7 +650,7 @@ mod tests {
     fn plan(from: Option<i64>, steps: &[(Action, &str)]) -> Plan {
         let template =
             vec![(path("goals/.gitkeep"), GITKEEP.as_bytes().to_vec()), (path("AGENTS.md"), b"a\n".to_vec())];
-        let mut plan = Plan::make(Gap { from }, template, &MemoryStore::new(), &[], &|_| false);
+        let mut plan = Plan::make(Gap { from }, template, &MemoryStore::new(), &[], &|_| false, None);
         plan.steps =
             steps.iter().map(|(action, target)| Step { action: *action, target: (*target).to_owned() }).collect();
         plan
@@ -641,6 +764,90 @@ mod tests {
         );
         assert_eq!(files.read_raw(&STAMP), Err(ReadError::Missing));
         assert_eq!(*repo.did.borrow(), ["normalize ", "warm"]);
+    }
+
+    fn adoption_plan(files: &MemoryStore) -> Plan {
+        let adoption = crate::adopt::Adoption::read(Gap { from: Some(22) }, files, &[], Vec::new()).expect("brain's");
+        Plan::make(Gap { from: Some(22) }, Vec::new(), files, &[], &|_| false, Some(adoption))
+    }
+
+    #[test]
+    fn an_adoption_is_one_commit_with_the_stamp_and_says_what_it_changed_outside_the_tree() {
+        let repo = Repo { head: RefCell::new(vec!["brain.toml".into(), ".brain-version".into()]), ..Repo::default() };
+        let files = MemoryStore::new()
+            .with(path("brain.toml"), "# mine\n")
+            .with(crate::version::BRAIN_STAMP, "22\n")
+            .with(path("log.md"), "# Log\n");
+        let said = |line: &'static str| move || Ok(Outside { said: Some(line.to_owned()), undo: Box::new(|| Ok(())) });
+        let (hooks, filter) = (said("hooks installed"), said("filter re-pointed"));
+        let (synced, out, _) =
+            run_adopting(&repo, &adoption_plan(&files), &files, Some(Adopt { hooks: &hooks, filter: &filter }));
+        assert_eq!(synced, Ok(Synced::Current));
+        assert!(
+            out.ends_with(
+                " step(s), 6 file(s), 0 untracked\nfilter re-pointed\nhooks installed\nstamped v23 — store is current\n"
+            ),
+            "{out}"
+        );
+        assert_eq!(files.read_text(&path("pinax.toml")).as_deref(), Ok("# mine\n"));
+        assert_eq!(files.read_raw(&path("brain.toml")), Err(ReadError::Missing));
+        assert_eq!(files.read_text(&STAMP).as_deref(), Ok("23\n"));
+        assert_eq!(
+            *repo.did.borrow(),
+            ["normalize brain.toml,.brain-version", "commit pinax sync: adopt brain v22 (v22 → v23)", "warm"]
+        );
+        assert_eq!(repo.staged.borrow().last().map(String::as_str), Some(".pinax-version"), "the stamp is staged last");
+    }
+
+    #[test]
+    fn an_adoption_without_its_owners_checks_the_hooks_as_any_sync_does() {
+        let repo = Repo::default();
+        let files = MemoryStore::new().with(crate::version::BRAIN_STAMP, "22\n").with(path("log.md"), "# Log\n");
+        let owners = Owners {
+            hooks: &|| Err(Refusal::new(RefusalCode::BadValue, "brain's hooks")),
+            normalize: &|_| Ok(Vec::new()),
+            reindex: &|| Ok(()),
+            generated: &[],
+            warm: &|| {},
+            adopt: None,
+        };
+        let clock = StoppedClock::on("2026-01-15", 9);
+        let store = Store { files: &files, writer: &files, clock: &clock, is_dir: &|_| false };
+        let synced = sync(&adoption_plan(&files), &store, &repo, &owners, &mut Vec::new(), &mut Vec::new());
+        assert!(matches!(synced, Err(Stopped::Refused(refusal)) if refusal.to_string().contains("brain's hooks")));
+        assert!(repo.did.borrow().is_empty());
+        let owners = Owners { hooks: &|| Ok(()), ..owners };
+        let synced = sync(&adoption_plan(&files), &store, &repo, &owners, &mut Vec::new(), &mut Vec::new());
+        assert!(matches!(synced, Err(Stopped::Refused(refusal)) if refusal.to_string().contains("adoption's owners")));
+        assert!(repo.did.borrow().is_empty(), "never run as a refresh");
+    }
+
+    #[test]
+    fn a_refused_adoption_puts_back_what_it_changed_outside_the_tree_too() {
+        let repo = Repo { refuse: Some("no"), ..Repo::default() };
+        let files = MemoryStore::new().with(crate::version::BRAIN_STAMP, "22\n").with(path("log.md"), "# Log\n");
+        let undone = RefCell::new(Vec::new());
+        let changed = |what: &'static str| {
+            let undone = &undone;
+            move || {
+                Ok(Outside {
+                    said: None,
+                    undo: Box::new(move || {
+                        undone.borrow_mut().push(what);
+                        Ok(())
+                    }),
+                })
+            }
+        };
+        let (hooks, filter) = (changed("hooks"), changed("filter"));
+        let (synced, _, _) =
+            run_adopting(&repo, &adoption_plan(&files), &files, Some(Adopt { hooks: &hooks, filter: &filter }));
+        assert!(synced.is_err_and(|why| {
+            why.starts_with("mechanical commit failed (pre-commit gate?), and the store is as it was")
+        }));
+        assert_eq!(*undone.borrow(), ["filter", "hooks"], "last change first");
+        assert_eq!(files.read_text(&crate::version::BRAIN_STAMP).as_deref(), Ok("22\n"));
+        assert_eq!(files.read_raw(&STAMP), Err(ReadError::Missing));
     }
 
     #[test]

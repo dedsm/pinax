@@ -78,7 +78,7 @@ table.
   one adoption commit, which ships and is reverted whole.
 - **Risk**: high: it rewrites .gitattributes, re-points the git-crypt filters of a person's real, encrypted brain
   store, and commits.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST35, ST30
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/adopt.rs && scripts/dev check`

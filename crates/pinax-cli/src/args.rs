@@ -40,12 +40,14 @@ pub struct Cli {
 pub enum Command {
     /// Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store.
     Today,
-    /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal; with --stamp,
-    /// writes the stamp.
+    /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal (a brain store
+    /// not yet adopted is read by its .brain-version); with --stamp, writes the stamp.
     Version(VersionArgs),
     /// Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's
     /// templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit;
-    /// then the stamp in a second, unless the store was never stamped. --dry-run prints the plan.
+    /// then the stamp in a second, unless the store was never stamped. A brain v22 store is adopted instead: its files
+    /// renamed, its hooks and git-crypt filter made Pinax's, and the stamp in the same commit. --dry-run prints the
+    /// plan.
     Sync(SyncArgs),
     /// The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from.
     Config(ConfigArgs),

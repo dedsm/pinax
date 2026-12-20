@@ -2,6 +2,7 @@
 //! `_hooks_problems`, `_install_hooks`, `cmd_hooks`, `HOOKS`, `cmd_hook`).
 
 use std::fmt;
+use std::path::Path;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -70,6 +71,11 @@ impl fmt::Display for Hook {
 /// Every hook's name, `, `-joined.
 pub fn names() -> String {
     Hook::ALL.map(Hook::name).join(", ")
+}
+
+/// What is said once the hooks are installed in `location`: `installed <names> in <location>`.
+pub fn installed(location: &Path) -> String {
+    format!("installed {} in {}", names(), location.display())
 }
 
 /// The words a shim runs before `hook` (the binary's own command), or none when it has no `exec … hook …` line.
@@ -142,6 +148,30 @@ pub fn install(dir: &dyn HooksDir, program: &str) -> Result<(), Refusal> {
         .map_err(|why| Refusal::new(RefusalCode::BadValue, format!("could not pin core.hooksPath:\n{}", why.trim())))
 }
 
+/// The hook files as they were before an `install`, for `put_back`.
+pub struct Before(Vec<(Hook, HookFile)>);
+
+/// The hook files `dir` holds now.
+pub fn before(dir: &dyn HooksDir) -> Before {
+    Before(Hook::ALL.into_iter().map(|hook| (hook, dir.read(hook.name()))).collect())
+}
+
+/// Writes back each hook file `before` read, with its mode; the hook that cannot be written, and why.
+pub fn put_back(dir: &dyn HooksDir, before: Before) -> Result<(), Refusal> {
+    // a hook that was no file, or no text, is left as the install wrote it: the port writes, never removes
+    for (hook, file) in before.0 {
+        if let HookFile::Present { executable, text: Some(text) } = file {
+            let mode = if executable { MODE } else { PLAIN };
+            dir.write(hook.name(), &text, mode).map_err(|why| {
+                Refusal::new(RefusalCode::BadValue, format!("cannot put back the {hook} hook: {why}"))
+            })?;
+        }
+    }
+    Ok(())
+}
+
+const PLAIN: u32 = 0o644;
+
 /// Refuses a commit when git would not run the store's hooks: the commit would skip its gate (brain's
 /// `_require_hooks`). The refusal names the remedy, then each problem on a line of its own.
 pub fn require(dir: &dyn HooksDir) -> Result<(), Refusal> {
@@ -198,6 +228,20 @@ mod tests {
             *self.pinned.borrow_mut() = true;
             Ok(())
         }
+    }
+
+    #[test]
+    fn put_back_writes_each_hook_that_was_a_file_as_it_was() {
+        let dir = Dir::default();
+        dir.files.borrow_mut().insert("pre-commit".into(), (Some("brain's\n".into()), true));
+        dir.files.borrow_mut().insert("pre-push".into(), (Some("plain\n".into()), false));
+        let saved = before(&dir);
+        install(&dir, "pinax").expect("written");
+        put_back(&dir, saved).expect("put back");
+        let files = dir.files.borrow();
+        assert_eq!(files["pre-commit"], (Some("brain's\n".into()), true));
+        assert_eq!(files["pre-push"], (Some("plain\n".into()), false));
+        assert_eq!(files["commit-msg"].0, Some(Hook::CommitMsg.shim("pinax")), "no file before: the shim stays");
     }
 
     #[test]

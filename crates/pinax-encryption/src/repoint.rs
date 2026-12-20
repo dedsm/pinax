@@ -1,5 +1,6 @@
 //! `pinax encrypt --repoint` (brain.py `_encrypt_repoint`).
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
 
@@ -17,6 +18,23 @@ impl fmt::Display for Repointed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "git-crypt filter → {}", self.0.display())
     }
+}
+
+/// The filter's keys as they were before a `repoint`, for `put_back`.
+pub struct Before(BTreeMap<String, String>);
+
+/// The filter's keys the store's checkout holds now.
+pub fn before(repo: &dyn RepoProbe) -> Before {
+    Before(repo.crypt_config())
+}
+
+/// Sets each key `before` read back to its value; the key git refused, and why.
+pub fn put_back(repo: &dyn RepoProbe, before: Before) -> Result<(), Refusal> {
+    for (key, value) in &before.0 {
+        repo.set_config(key, value)
+            .map_err(|why| Refusal::new(RefusalCode::StoreLocked, format!("cannot put back {key}: {why}")))?;
+    }
+    Ok(())
 }
 
 /// Re-points the filter of the store's checkout at git-crypt's current path: `None` when it is no repository or holds

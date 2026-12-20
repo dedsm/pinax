@@ -252,6 +252,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         gitcrypt: &gitcrypt,
         keyring: &gpg,
         home: env.home.as_deref(),
+        config_home: env.config_home.as_deref(),
+        state_home: env.state_home.as_deref(),
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
         exe: env.exe.as_deref().map_err(String::as_str),

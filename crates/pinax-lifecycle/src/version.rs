@@ -15,6 +15,12 @@ pub const CLI_VERSION: i64 = 23;
 /// The store's stamp, at its root.
 pub const STAMP: RelPath = RelPath::from_static(".pinax-version");
 
+/// A brain store's stamp, which a store not yet adopted still holds (the glossary's rename table).
+pub const BRAIN_STAMP: RelPath = RelPath::from_static(".brain-version");
+
+/// The files a store is known by, Pinax's first: a folder holding either is a store's root.
+pub static STAMPS: [RelPath; 2] = [STAMP, BRAIN_STAMP];
+
 /// A stamp's whole number, of any size, as Python's `int` reads it: one too large for a machine integer is still a
 /// version, never "unstamped". Ordered as numbers.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -87,11 +93,15 @@ pub enum StoreVersion {
     Locked,
 }
 
-/// The store's version, from its working stamp: the whole number it writes (`Stamp::parse`, brain's
-/// `int(text.strip())`), `Locked` when the stamp is ciphertext, `Unstamped` for anything else (missing, unreadable,
-/// not UTF-8, not a number).
+/// The store's version, from its working stamp (`.pinax-version`, else a brain store's `.brain-version`): the whole
+/// number it writes (`Stamp::parse`, brain's `int(text.strip())`), `Locked` when the stamp is ciphertext, `Unstamped`
+/// for anything else (missing, unreadable, not UTF-8, not a number).
 pub fn store_version(files: &dyn StoreFiles) -> StoreVersion {
-    match files.read_text(&STAMP) {
+    let read = match files.read_text(&STAMP) {
+        Err(ReadError::Missing) => files.read_text(&BRAIN_STAMP),
+        read => read,
+    };
+    match read {
         Ok(text) => Stamp::parse(&text).map_or(StoreVersion::Unstamped, StoreVersion::Stamped),
         Err(ReadError::Locked) => StoreVersion::Locked,
         Err(ReadError::Missing | ReadError::NotText | ReadError::Unreadable(_)) => StoreVersion::Unstamped,
@@ -208,6 +218,15 @@ mod tests {
         assert_eq!(store_version(&MemoryStore::new()), StoreVersion::Unstamped);
         let unreadable = MemoryStore::new().with_unreadable(STAMP, "Is a directory");
         assert_eq!(store_version(&unreadable), StoreVersion::Unstamped);
+    }
+
+    #[test]
+    fn a_brain_store_is_read_by_its_own_stamp_and_pinax_s_wins() {
+        let brain = MemoryStore::new().with(BRAIN_STAMP, "22\n");
+        assert_eq!(store_version(&brain), StoreVersion::Stamped(Stamp::of(22)));
+        assert_eq!(store_version(&brain.with(STAMP, "23\n")), StoreVersion::Stamped(Stamp::of(23)));
+        let unreadable = MemoryStore::new().with_unreadable(STAMP, "Is a directory").with(BRAIN_STAMP, "22\n");
+        assert_eq!(store_version(&unreadable), StoreVersion::Unstamped, "only a missing stamp falls back");
     }
 
     #[test]

@@ -212,7 +212,7 @@ pub(crate) fn pinax_for(dest: &Path, bare: Option<&Path>) -> String {
 }
 
 // Python's `shlex.quote`.
-fn quote(path: &Path) -> String {
+pub(crate) fn quote(path: &Path) -> String {
     let text = path.to_string_lossy();
     shlex::try_quote(&text).map_or_else(|_| text.to_string(), |q| q.into_owned())
 }

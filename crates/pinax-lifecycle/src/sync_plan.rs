@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use pinax_commits::hooks::names;
 use pinax_config::scaffold::STORE_FILE;
 use pinax_encryption::fixed::{GITATTRIBUTES, GITIGNORE};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -12,6 +13,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::schema::PERSONAL_FILE;
 
+use crate::adopt::Adoption;
 use crate::ports::Change;
 use crate::version::{CLI_VERSION, STAMP, Stamp, StoreVersion};
 
@@ -84,6 +86,16 @@ pub enum Action {
     Replace,
     /// A manual rule file the template no longer has, removed.
     Remove,
+    /// A brain file renamed as Pinax names it (`<brain's> → <Pinax's>`).
+    Rename,
+    /// A file whose generated regions brain opened, opened as Pinax opens them.
+    Convert,
+    /// Brain's hook shims replaced by Pinax's.
+    Hooks,
+    /// The git-crypt filter re-pointed at this machine's git-crypt.
+    Filter,
+    /// The activity cache rebuilt where Pinax keeps it.
+    Cache,
 }
 
 impl Action {
@@ -96,6 +108,11 @@ impl Action {
             Action::Create => "create",
             Action::Replace => "replace",
             Action::Remove => "remove",
+            Action::Rename => "rename",
+            Action::Convert => "convert",
+            Action::Hooks => "hooks",
+            Action::Filter => "filter",
+            Action::Cache => "cache",
         }
     }
 }
@@ -110,13 +127,17 @@ pub struct Step {
 }
 
 /// What a sync does to bring the store's mechanical files up to the CLI's templates, in brain's order: the fixed
-/// files, the excluded lines, the template's folders and files by path, then the retired rule files.
+/// files, the excluded lines, the template's folders and files by path, then the retired rule files. An adoption
+/// renames brain's files first, and converts the regions brain opened, replaces the hooks, re-points the filter and
+/// rebuilds the cache last.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plan {
     /// The versions it goes between.
     pub gap: Gap,
     /// Its steps.
     pub steps: Vec<Step>,
+    /// The adoption of a brain store, when it is one.
+    pub adoption: Option<Adoption>,
     template: Vec<(RelPath, Vec<u8>)>,
 }
 
@@ -145,16 +166,24 @@ fn gitignore_extra(text: &str) -> Vec<String> {
 
 impl Plan {
     /// The plan for the store `files` holds, whose files git sees are `present` and whose folders on disk `is_dir`
-    /// says, against `template` (every file of a new store: `init::files`), going over `gap`.
+    /// says, against `template` (every file of a new store: `init::files`), going over `gap`, adopting the store when
+    /// `adoption` says it is brain's.
     pub fn make(
         gap: Gap,
         template: Vec<(RelPath, Vec<u8>)>,
         files: &dyn StoreFiles,
         present: &[RelPath],
         is_dir: &dyn Fn(&RelPath) -> bool,
+        adoption: Option<Adoption>,
     ) -> Plan {
         let mut steps = Vec::new();
         let step = |action, target: &str| Step { action, target: target.to_owned() };
+        let renamed_config = adoption.as_ref().is_some_and(|a| a.config);
+        if let Some(adoption) = &adoption {
+            for (from, to) in adoption.renames() {
+                steps.push(step(Action::Rename, &format!("{from} → {to}")));
+            }
+        }
         for (path, want) in fixed() {
             if files.read_raw(&path).ok().as_deref() != Some(want.as_bytes()) {
                 steps.push(step(Action::Fixed, path.as_str()));
@@ -183,6 +212,8 @@ impl Plan {
             };
             let rel = RelPath::new(&path).expect("a template's path is a store path");
             match files.read_raw(&rel) {
+                // brain's configuration becomes it
+                Err(ReadError::Missing) if renamed_config && rel == STORE_FILE => {}
                 Err(ReadError::Missing) => steps.push(step(Action::Create, &path)),
                 _ if is_manual(&path) && files.read_bytes(&rel).ok().as_deref() != Some(want) => {
                     steps.push(step(Action::Replace, &path));
@@ -196,7 +227,13 @@ impl Plan {
         retired.sort_by(|a, b| parts(a.as_str()).cmp(&parts(b.as_str())));
         retired.dedup();
         steps.extend(retired.into_iter().map(|path| step(Action::Remove, path.as_str())));
-        Plan { gap, steps, template }
+        if let Some(adoption) = &adoption {
+            steps.extend(adoption.converts.iter().map(|path| step(Action::Convert, path.as_str())));
+            steps.push(step(Action::Hooks, &format!("{} (pinax's shims in place of brain's)", names())));
+            steps.push(step(Action::Filter, "git-crypt (re-pointed at this machine's)"));
+            steps.push(step(Action::Cache, ".git/pinax/ (the activity cache, rebuilt; .git/brain/ left as it is)"));
+        }
+        Plan { gap, steps, adoption, template }
     }
 
     /// The template's bytes for `path`.
@@ -209,12 +246,24 @@ impl Plan {
 
     /// What `pinax sync --dry-run` prints.
     pub fn dry_run(&self) -> String {
-        let mut text = format!("pinax sync (dry run, {}):\n", self.gap);
+        let mut text = match &self.adoption {
+            Some(adoption) => format!("pinax sync (dry run, adopting brain v{}, {}):\n", adoption.from, self.gap),
+            None => format!("pinax sync (dry run, {}):\n", self.gap),
+        };
         if self.steps.is_empty() {
             text.push_str("  noop     template files all present and current\n");
         }
         for Step { action, target } in &self.steps {
             text.push_str(&format!("  {:8} {target}\n", action.name()));
+        }
+        if let Some(adoption) = &self.adoption {
+            for moved in &adoption.moves {
+                text.push_str(&format!("  machine  {moved}\n"));
+            }
+            text.push_str(
+                "  then: normalize, reindex, untrack newly-ignored, commit with the stamp as one adoption commit\n",
+            );
+            return text;
         }
         // brain's "unless a judgment migration is pending": every judgment migration is below v22, which sync refuses.
         text.push_str(
@@ -322,7 +371,7 @@ mod tests {
     #[test]
     fn a_current_store_plans_nothing() {
         let (store, present) = current();
-        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present), None);
         assert_eq!(said(&plan), Vec::<String>::new());
         assert!(plan.dry_run().contains("\n  noop     template files all present and current\n"));
     }
@@ -339,7 +388,7 @@ mod tests {
         store.remove(&path("goals/.gitkeep")).expect("removed");
         present.retain(|p| !["CLAUDE.md", "goals/.gitkeep"].contains(&p.as_str()));
         present.push(path(".agents/rules/old.md"));
-        let plan = Plan::make(Gap { from: Some(22) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(22) }, template(), &store, &present, &on_disk(&present), None);
         assert_eq!(
             said(&plan),
             [
@@ -375,7 +424,7 @@ mod tests {
         store.remove(&path("PERSONAL.md")).expect("removed");
         store.remove(&path("pinax.toml")).expect("removed");
         present.retain(|p| !["PERSONAL.md", "pinax.toml"].contains(&p.as_str()));
-        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present), None);
         let stub_in_head = |p: &RelPath, bytes: &[u8]| p.as_str() == "PERSONAL.md" && bytes == b"personal\n";
         let status = [change(" M", ".gitignore"), change("D ", "PERSONAL.md")];
         assert_eq!(plan.check_clean(&status, &stub_in_head), Ok(()));

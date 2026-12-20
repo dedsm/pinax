@@ -15,7 +15,7 @@ use pinax_fs::store::{enclosing, is_dir, store_key};
 use pinax_kernel::refusal::Refusal;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::manual::template;
-use pinax_lifecycle::version::STAMP;
+use pinax_lifecycle::version::STAMPS;
 use pinax_pages::new::Store;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::store_pages;
@@ -34,7 +34,8 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let store = store_key(cx.store);
     let mut lines = if args.hook { store_lines(cx.default_store, &store) } else { Vec::new() };
     if args.hook {
-        lines.extend(other_store(enclosing(&named, STAMP.as_str()).as_deref(), &store));
+        let stamps: Vec<&str> = STAMPS.iter().map(RelPath::as_str).collect();
+        lines.extend(other_store(enclosing(&named, &stamps).as_deref(), &store));
     }
     if !is_dir(cx.store) {
         // no store on this machine: say nothing else, fail nothing

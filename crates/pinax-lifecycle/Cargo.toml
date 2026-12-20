@@ -9,9 +9,11 @@ repository.workspace = true
 [dependencies]
 include_dir.workspace = true
 pinax-capture = { path = "../pinax-capture" }
+pinax-commits = { path = "../pinax-commits" }
 pinax-config = { path = "../pinax-config" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-kernel = { path = "../pinax-kernel" }
+pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
 # The stamp's grammar (Python's `int` of a base-10 string), one pattern.
 regex.workspace = true
