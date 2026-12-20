@@ -361,5 +361,7 @@ test('the tally sets the read requests that follow another by loop change, besid
   const m = changeOf(out, 'ST07').sizes.M
   assert.deepEqual([m.before.dollars, m.after.dollars], [12, 12])
   assert.deepEqual([m.before.reads_after_reads, m.after.reads_after_reads], [3, 1], JSON.stringify(m))
-  lineOf(text, 'ST07', 'dollars $12.00 before', 'reads after reads 3 a build before, 1 after')
+  // The verdict's line and the reading measure's, each under its own decision (ST80).
+  lineOf(text, 'ST07', 'dollars $12.00 before')
+  lineOf(text, 'ST07', 'reads after reads 3 a build before, 1 after')
 })
