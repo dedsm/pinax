@@ -161,7 +161,7 @@ A fix of ST52's context, which set every context page's flag false.
 
 - **Size**: XS: one flag carried to two page references.
 - **Risk**: medium: the sensitive flag is what keeps a person's page names out of what a consumer shows.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST52
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/day_tasks.rs && scripts/dev check`
