@@ -412,6 +412,16 @@ const readListOf = (root, cfg, at, held, table, story, declaredContexts, section
   return out
 }
 
+// The published parts of the declared contexts that hold no file at the base yet (a context the story creates, ST25's
+// case): each with its context, what it publishes, its paths and the glossary that lists it, so the builder learns of
+// them before the code, as the files of an existing context's parts tell it (ST80).
+const unbuiltOf = (held, table, declaredContexts) =>
+  declaredContexts.flatMap((c) =>
+    (c.published || [])
+      .filter((row) => !held.list.some((f) => matches(row.paths || [], f)))
+      .map((row) => ({ context: c.name, part: row.part || null, what: row.what, paths: row.paths || [], glossary: table?.glossary || null })),
+  )
+
 // A file's public items, each with its line number: a Rust file's `pub` items (never a `pub(crate)` one, a method in an
 // impl among them), a script's exports, a Markdown file's headings and a TOML file's tables; none for any other. Read
 // by a pattern a line, as no parser the loop may use (it takes no package) reads Rust, scripts, Markdown and TOML alike,
@@ -588,6 +598,13 @@ const builderFacts = (root, cfg, record, at) => {
     `Computed from ${cfg.base} when the brief ran, never written ahead (D-010): the module and the glossary's text of each command its Commands line names, the lines of brain.py its section cites, the files its Read line names, then each context it declares: its crate root, the files declaring its ports and its published files. It says what to read, never what to change; explore the rest yourself.`,
     '',
   )
+  if ((record.unbuilt || []).length) {
+    out.push(
+      `Published parts of a declared context whose files ${cfg.base} does not hold yet (a context the story creates): what the story writes there is published language, which the glossary pins (AGENTS.md rule 7):`,
+      ...record.unbuilt.map((u) => `- ${u.context}: ${u.what}, in ${u.paths.map((p) => `\`${p}\``).join(', ')}, listed in ${u.glossary ? `\`${u.glossary}\`` : 'the glossary'}`),
+      '',
+    )
+  }
   if (!record.read.length) out.push("Nothing: no command, no line citing brain's behaviour, no Read line, and no file its contexts name.", '')
   for (const e of record.read) {
     out.push(e.reference ? `- ${path.basename(e.path)} lines ${e.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}: ${e.why}` : `- \`${e.path}\`: ${e.why}${e.reference || e.glossary || e.named ? '' : ' (outlined)'}`)
@@ -776,6 +793,7 @@ export const brief = async (args) => {
   }
   record.flags = flagsOf(cfg, story, record.done_commands)
   record.read = readListOf(root, cfg, at, held, table, story, declaredContexts, sectionOf(root, record).text)
+  record.unbuilt = unbuiltOf(held, table, declaredContexts)
   const written = builderFacts(root, cfg, record, at)
   record.facts = written.file
   // The files it printed whole: the report counts the builder's reading them again before its first write (P38).
@@ -1226,26 +1244,25 @@ const gapLine = (root, from, tip) => {
   return `- Published files the change touches with the glossary (${table?.glossary || 'none named'}) unchanged: ${gap.map((g) => `\`${g.path}\` (${g.what}, ${g.context})`).join(', ') || 'none'}.${gap.length ? ' Each one whose change alters a published word (a command, flag, exit or refusal code, store file, contract, output, message or the hook protocol) is a finding: the glossary says what changes (AGENTS.md rule 7); a change behind the published words needs none.' : ''}`
 }
 
-// What the general reviewer is asked of CI's and the check's time (AC75): the full check's phases at HEAD against the
-// same phases in the base's last gated build measured alike (AC100), as the gate recorded them, a phase measured under
-// load or a check measured cold said so, and the unit costs the config records, each
-// with the platform it was measured on, when and by what: a unit measured again keeps its own date (ST71). Added time
-// is a finding like any other.
+// What the general reviewer is asked of CI's and the check's time (AC75): the full check's phases at HEAD, each its wall
+// and its own CPU, against the same phases' own CPU in the base's last gated build measured alike (AC100, ST80), as the
+// gate recorded them, a check measured cold said so, and the unit costs the config records, each with the platform it
+// was measured on, when and by what: a unit measured again keeps its own date (ST71). Added time is a finding like any
+// other.
 const timeLines = (cfg, gate) => {
   const suite = gate?.suite || null
-  const before = new Map((suite?.before || []).map((p) => [p.name, p.seconds]))
+  const before = new Map((suite?.before || []).map((p) => [p.name, p.cpu]))
   const grew = new Set((suite?.grew || []).map((g) => g.name))
-  const loaded = new Map((suite?.loaded || []).map((l) => [l.name, l]))
   const threshold = Math.round(((cfg.checkTime || {}).threshold || 1.25) * 100)
   const delta = (p) => {
-    if (!suite?.against) return `${p.name} ${p.seconds} s`
-    if (!before.has(p.name)) return `${p.name} ${p.seconds} s, new`
-    if (loaded.has(p.name)) return `${p.name} ${p.seconds} s, begun under a load past ${suite.against}'s (${loaded.get(p.name).load}, was ${loaded.get(p.name).before_load}), not set against it`
-    const d = Math.round((p.seconds - before.get(p.name)) * 10) / 10
-    return `${p.name} ${p.seconds} s, was ${before.get(p.name)} s in ${suite.against} (${d >= 0 ? '+' : ''}${d} s)${grew.has(p.name) ? `, grown past ${threshold}%` : ''}`
+    const own = `${p.name} ${p.seconds} s wall${Number.isFinite(p.cpu) ? `, ${p.cpu} CPU s` : ''}`
+    if (!suite?.against) return own
+    if (!Number.isFinite(before.get(p.name)) || !Number.isFinite(p.cpu)) return `${own}, new`
+    const d = Math.round((p.cpu - before.get(p.name)) * 10) / 10
+    return `${own}, was ${before.get(p.name)} CPU s in ${suite.against} (${d >= 0 ? '+' : ''}${d} CPU s)${grew.has(p.name) ? `, grown past ${threshold}%` : ''}`
   }
   const phases = suite?.phases
-    ? `- The full check's phases at HEAD${suite.against ? `, against the base's last gated build measured alike, ${suite.against}` : suite.warm === false ? ', measured cold (dependencies compiled), so set against none' : ', with no gated build measured warm in this checkout to set them against'}: ${suite.phases.map(delta).join('; ')}.`
+    ? `- The full check's phases at HEAD${suite.against ? `, against the base's last gated build measured alike, ${suite.against}` : suite.warm === false ? ', measured cold (dependencies compiled), so set against none' : ', with no gated build measured warm in this checkout doing the same work to set them against'}: ${suite.phases.map(delta).join('; ')}.`
     : "- The full check's phases at HEAD: not recorded (no gate measured them)."
   const costs = cfg.costs || {}
   return [

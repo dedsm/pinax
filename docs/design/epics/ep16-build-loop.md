@@ -1658,7 +1658,7 @@ The four faults (loop-problems, ST74 to ST25):
 - **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers and the deletions one too; it
   changes the reviewers a story gets (a declared raise held) and what health and the gate flag, so the general reviewer
   reads that no deleted measure feeds a kept one and that a declared raise holds; nothing raises it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST79
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

@@ -77,7 +77,8 @@
     "docs/design/epics/index.md",
     "docs/design/epics/_template.md",
     "docs/design/epics/ep16-build-loop.md",
-    "docs/design/decisions/**"
+    "docs/design/decisions/d-005-published-parts-in-the-declaration.md",
+    "docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md"
   ],
   "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/", "grows": "^tests/tests/[^/]+\\.rs$" },
   "models": {
@@ -119,7 +120,28 @@
       "ceiling": 180
     }
   },
-  "checkTime": { "threshold": 1.25, "least": 5, "load": 0.5 },
+  "checkTime": { "threshold": 1.25, "least": 5 },
+  "measures": {
+    "about": "Every measure the report and the tally keep of the loop, each with the decision David makes with it and, where it has one, the point at which it retires (ST80): the tally prints each under its decision and names one past that point as due for deletion; a measure that informs no decision is deleted. `retires.rule` is how the tally knows the point: `trial` once the effort trial has counted its builds, `cache` once the cache measure has measured the cache rule's builds, `retro` once a retro is held after the story `after` landed. `from` says whether ST80's table set it or its build found it beyond the table, for David to confirm.",
+    "list": [
+      {"key": "health", "measure": "a build's dollars, minutes and agents (the report, its span), health by size against its baselines, and the retro's rhythm", "decision": "when a retro is due", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "judge", "measure": "the judge: each loop change on cost, time and quality, defects and red CI among it", "decision": "keeping or reverting a landed loop change", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "trial", "measure": "the effort trial", "decision": "the effort XS and S builders run at", "retires": {"when": "the trial has counted its builds (models.builder.trial.builds)", "rule": "trial"}, "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "cache", "measure": "the cache measure: the builder's longest wait and its cache writes at the 5-minute rate (P4)", "decision": "the builder's cache lifetime", "retires": {"when": "it has measured the cache rule's builds (cache.builds), and David sets the rule", "rule": "cache"}, "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "reading", "measure": "the reading before the first write (P38) and the read requests right after another (P43)", "decision": "the verdicts on P37 and P43", "retires": {"when": "the retro after ST80 judges them", "rule": "retro", "after": "ST80"}, "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "forecast", "measure": "the forecast: declared size and risk beside their re-ratings, a miss named twice", "decision": "how stories declare size and risk", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "apart", "measure": "a build run off its model or effort (apart, off_brief)", "decision": "which builds the baselines and the trial count", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "phases", "measure": "the full check's phases, each its wall and its own CPU", "decision": "the general reviewer's added-time finding", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "ci", "measure": "CI's run and job walls, each check job's compile cache as its step read it, and health's CI flags", "decision": "a change to CI (a share, a cache)", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "costs", "measure": "the unit costs (costs.units)", "decision": "the general reviewer's added-time finding", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "roles", "measure": "each role's dollars by kind of token, its turns, its tool calls and its reads", "decision": "which role a retro's proposal works on", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "shell", "measure": "the builder's shell commands by kind, their output and what it carried into later turns", "decision": "which shell reads the read guard or a script takes over", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "models", "measure": "each role's model and effort judged on the builds before and after their last change", "decision": "keeping a role's model and effort", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "passed_over", "measure": "the reports kept in a shape from before, passed over", "decision": "whether a kept report is rewritten into the current shape", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "specs", "measure": "each story's spec weight: its done check's length and its tests against its code (the tally's JSON)", "decision": "how much a story's spec prescribes (index.md's Slicing)", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "proposals", "measure": "the proposals' states: open, accepted, dropped", "decision": "what the next retro proposes, never again what David dropped or took", "from": "found by ST80's build beyond its table: kept until David confirms its decision"}
+    ]
+  },
   "costs": {
     "units": [
       { "what": "a loop step (one run of loop.mjs)", "cost": "about 130 ms of CPU", "platform": "Linux", "at": "2026-12-19", "from": "ST68's measures of the loop's tests and of CI" },
@@ -153,11 +175,7 @@
     "appear": 180,
     "timeout": 240,
     "poll": 15,
-    "cache": [
-      { "jobs": "^check \\(linux\\b", "about": "rust-cache, keyed by the dev shell's rustc (the flake's pins) and the lockfile; a changed key restores the job's previous cache", "paths": ["flake.lock", "rust-toolchain", "rust-toolchain.toml", ".cargo/config.toml"], "lockfile": "Cargo.lock" },
-      { "jobs": "^check \\(macos\\b", "about": "rust-cache, keyed by the Rust tools.env pins and the lockfile; a changed key restores the job's previous cache", "paths": ["rust-toolchain", "rust-toolchain.toml", ".cargo/config.toml"], "pins": { ".github/tools.env": "^RUST=" }, "lockfile": "Cargo.lock" },
-      { "jobs": "^package \\(", "about": "CI's Nix binary cache: the dependencies' derivation (nix/package.nix) reads the flake, the lockfile and the manifests", "paths": ["Cargo.lock", "Cargo.toml", "crates/*/Cargo.toml", "tests/Cargo.toml", "tools/*/Cargo.toml", "xtask/Cargo.toml", "flake.lock", "flake.nix", "nix/package.nix"] }
-    ],
+    "cacheStep": "^compile cache: (warm|partial|cold)$",
     "loopJob": "^loop tests\\b"
   }
 }

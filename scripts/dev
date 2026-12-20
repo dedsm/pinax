@@ -22,8 +22,9 @@
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
 #       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
 #       each phase (formatting, clippy, build, tests, doctests) and each conformance check started and ended, with
-#       the machine's one-minute load at its start, and for clippy and the build the dependencies they compiled
-#       (none: a warm build), the gate's record of what each phase spent and how it was measured.
+#       its own CPU (its processes' user and system time, from bash's `time`), and for clippy and the build the
+#       dependencies (none: a warm build) and the workspace's crates they compiled, the gate's record of what each
+#       phase spent and how it was measured.
 #       --without <check> leaves out scripts/check.d/<check> and says so, for a CI job whose others run it (the
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
 #       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests (nextest's --partition count:<i>/<n>,
@@ -192,18 +193,20 @@ inside_check() {
 }
 
 # timed <phase> <command>…: the command, and one line appended to CHECK_TIMES when it is set (as scripts/conformance
-# writes each check's): the phase, its start and end, the machine's load at its start (load_now, which
-# scripts/conformance, this phase's runner, defines and exports), and the dependencies it compiled when it set
-# `compiled`; its status kept.
+# writes each check's): the phase, its start and end, its own CPU (the user and system seconds of the processes it
+# waited for, from bash's `time` keyword: another lane's work never counts), and the dependencies and the workspace's
+# crates it compiled when it set `compiled` and `crates`; its status kept.
 timed() {
-    local name=$1 began load= status=0
+    local name=$1 began cpu status=0 times TIMEFORMAT='%3U %3S'
     shift
     began=${EPOCHREALTIME/,/.}
-    ! declare -F load_now >/dev/null || load=$(load_now)
-    compiled=
-    "$@" || status=$?
+    compiled= crates=
+    times=$(mktemp)
+    { time "$@" 2>&3 || status=$?; } 3>&2 2>"$times"
+    cpu=$(awk '{ gsub(/,/, "."); printf "%.3f", $1 + $2 }' "$times")
+    rm -f "$times"
     [[ -z ${CHECK_TIMES:-} ]] ||
-        printf '%s\t%s\t%s\t%s%s\n' "$name" "$began" "${EPOCHREALTIME/,/.}" "$load" "${compiled:+$'\t'$compiled}" >>"$CHECK_TIMES"
+        printf '%s\t%s\t%s\t%s%s\n' "$name" "$began" "${EPOCHREALTIME/,/.}" "$cpu" "${compiled:+$'\t'$compiled$'\t'$crates}" >>"$CHECK_TIMES"
     return "$status"
 }
 # The dependencies (packages from a registry or git, never the workspace's) a cargo run compiled rather than found
@@ -211,13 +214,20 @@ timed() {
 dependencies_compiled() {
     grep '"reason":"compiler-artifact"' | grep '"fresh":false' | grep -cE '"package_id":"[^"]*(registry|git|sparse)\+' || true
 }
-# cargo <command> <args>…, its JSON messages read for the dependencies it compiled (into `compiled`), its diagnostics
+# The workspace's own crates a cargo run compiled rather than found fresh (Rust changed since the last check): the gate
+# sets a check that compiled some only against a base whose check did too.
+workspace_compiled() {
+    grep '"reason":"compiler-artifact"' | grep '"fresh":false' | grep -c '"package_id":"path+' || true
+}
+# cargo <command> <args>…, its JSON messages read for the dependencies and the workspace's crates it compiled (into
+# `compiled` and `crates`), its diagnostics
 # rendered on stderr as cargo renders them. The format follows the command, before any `--` that hands the rest to rustc.
 counted() {
     local out status=0
     out=$(mktemp)
     cargo "$1" --message-format=json-render-diagnostics "${@:2}" >"$out" || status=$?
     compiled=$(dependencies_compiled <"$out")
+    crates=$(workspace_compiled <"$out")
     rm -f "$out"
     return "$status"
 }

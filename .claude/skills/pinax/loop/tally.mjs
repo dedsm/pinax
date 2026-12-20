@@ -303,34 +303,6 @@ const afterReads = (r) => {
   return roles ? Object.values(roles).reduce((n, t) => n + t.after_read, 0) : null
 }
 
-// What giving a role its facts from a script would save in one build (the first retro's P2): the requests it would
-// remove, those whose every tool call reads facts, priced by their cache reads and output at the role's prices; less the
-// cache write of the facts added (what those reads returned, which still enters the context, at the cache rate the
-// role's requests were written at). The facts are re-read by later requests either way, so their re-reads are not
-// counted. Null with no price or no transcript.
-const removedOf = (cfg, model, seen) => {
-  const p = priceOf(cfg.prices, model)
-  if (!p || !seen || !seen.requests.length) return null
-  const byRequest = new Map()
-  for (const c of seen.calls) byRequest.set(c.at, [...(byRequest.get(c.at) || []), c])
-  const hour = seen.requests.some((r) => (r.usage?.cache_creation?.ephemeral_1h_input_tokens || 0) > 0)
-  const write = hour ? p.cache_write_1h : p.cache_write_5m
-  const out = { requests: 0, of: seen.requests.length, cache_read: 0, output: 0, facts: 0 }
-  for (const [i, calls] of byRequest) {
-    if (!calls.every(readsFacts)) continue
-    const u = seen.requests[i]?.usage || {}
-    out.requests += 1
-    out.cache_read += u.cache_read_input_tokens || 0
-    out.output += u.output_tokens || 0
-    out.facts += calls.reduce((n, c) => n + c.tokens, 0)
-  }
-  out.read_dollars = (out.cache_read * p.cache_read) / 1e6
-  out.output_dollars = (out.output * p.output) / 1e6
-  out.facts_dollars = (out.facts * write) / 1e6
-  out.dollars = out.read_dollars + out.output_dollars - out.facts_dollars
-  return out
-}
-
 // A build's cache lifetime: the builder's longest wait and its cache writes against the 5-minute rate, as its report
 // recorded them, else measured from its transcript; null with neither.
 const cacheOf = (cfg, r, seen) => {
@@ -712,18 +684,29 @@ const othersText = (x) => {
   const kinds = Object.entries(x.quality.others || {})
   return kinds.length ? `; other reviewers' findings, apart: ${kinds.map(([k, v]) => `${k} ${v.before ?? 'unknown'} a build before, ${v.after ?? 'unknown'} after`).join('; ')}` : ''
 }
-const readsText = (x) => `; reads after reads ${x.before.reads_after_reads ?? 'unknown'} a build before, ${x.after.reads_after_reads ?? 'unknown'} after`
+const nameOf = (c) => `loop change ${c.commit.slice(0, 12)} (${c.stories.join(', ') || 'no story'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
+// The reading measures of each recent loop change (P38, P43): the reading before the first write, shown even too early
+// (it tells the builder's reading apart from the stories), and the read requests right after another, beside its
+// verdict, never part of it.
+const readingChangesText = (changes, shown) =>
+  changes
+    .filter((x) => shown.includes(x.commit))
+    .flatMap((c) =>
+      Object.entries(c.sizes).flatMap(([size, x]) => [
+        ...(x.before.reading || x.after.reading
+          ? [`${nameOf(c)}: ${size} reading before the first write, the median of the builds that recorded it: before, ${readingText(x.before.reading)}; after, ${readingText(x.after.reading)}`]
+          : []),
+        ...(x.verdict === 'too early' ? [] : [`${nameOf(c)}: ${size} reads after reads ${x.before.reads_after_reads ?? 'unknown'} a build before, ${x.after.reads_after_reads ?? 'unknown'} after`]),
+      ]),
+    )
 const changesText = (changes, shown, least) => {
   const lines = []
-  const nameOf = (c) => `loop change ${c.commit.slice(0, 12)} (${c.stories.join(', ') || 'no story'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
   for (const c of changes.filter((x) => shown.includes(x.commit))) {
     const name = nameOf(c)
     const set = changes.filter((d) => d.commit === c.commit || c.shared.includes(d.commit))
     if (c.shared.length) lines.push(`${name} shares its window of builds with ${set.filter((d) => d !== c).map(nameOf).join(', ')}: its verdict is read as shared by the set`)
     for (const [size, x] of Object.entries(c.sizes)) {
       const head = `${name}: ${size} ${x.after.builds} build${x.after.builds === 1 ? '' : 's'} on it, ${x.before.builds} before`
-      // The reading before the first write, shown even too early: it tells the builder's reading apart from the stories.
-      if (x.before.reading || x.after.reading) lines.push(`${name}: ${size} reading before the first write, the median of the builds that recorded it: before, ${readingText(x.before.reading)}; after, ${readingText(x.after.reading)}`)
       if (x.verdict === 'too early') {
         lines.push(`${head}: too early, each side needs ${least} (on it: ${x.after.stories.join(', ')}; before: ${x.before.stories.join(', ') || 'none'})`)
         continue
@@ -735,8 +718,8 @@ const changesText = (changes, shown, least) => {
       const at = c.shared.length ? `: it points at the set ${set.flatMap((d) => d.stories).join(', ')}` : ''
       lines.push(
         x.regressions.length
-          ? `${head}: regression in ${x.regressions.map(both).join('; ')}${at}; David decides any revert, the loop reverts nothing${readsText(x)}`
-          : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})${readsText(x)}${othersText(x)}`,
+          ? `${head}: regression in ${x.regressions.map(both).join('; ')}${at}; David decides any revert, the loop reverts nothing`
+          : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})${othersText(x)}`,
       )
       for (const e of x.expectations) lines.push(`  ${size} ${e.measure}: expected ${signed(e.measure, e.expected)} (${e.proposals.join(', ')}), measured ${signed(e.measure, e.measured)}`)
     }
@@ -744,20 +727,12 @@ const changesText = (changes, shown, least) => {
   return lines
 }
 
-// The misses that repeat, from each report's forecast, named once one repeats in the config's number of builds. The
-// risk triggers the briefs predicted, in the reports that predicted some (those from before stories declared their
-// calls; none since D-010): a trigger a brief predicted that its diff did not raise (over), or one its diff raised
-// unpredicted (under). And since they declare them (D-007),
-// each declared risk and size the general reviewer's re-rating from the code set lower (over) or higher (under).
-// Naming them changes nothing in the loop: whatever they point at is a proposal.
+// The misses that repeat, from each report's forecast, named once one repeats in the config's number of builds: each
+// declared risk and size the general reviewer's re-rating from the code set lower (over) or higher (under) (D-007).
+// Naming them changes nothing in the loop: whatever they point at is a proposal. A risk trigger a brief predicted, in
+// the reports from before stories declared their calls, is no measure (ST80).
 const missesOf = (cfg, builds) => {
   const repeat = cfg.retro.misses?.repeat || 2
-  const risk = new Map()
-  const note = (name, way, story) => {
-    const m = risk.get(name) || { name, over: [], under: [] }
-    m[way].push(story)
-    risk.set(name, m)
-  }
   const declared = new Map()
   const moved = (call, value, way, story) => {
     const key = `${call}\0${value}`
@@ -772,28 +747,16 @@ const missesOf = (cfg, builds) => {
       moved('size', s.declared, rank(s.declared) > rank(s.rerated.size) ? 'over' : 'under', r.story)
     }
     const f = r.forecast?.risk
-    // A declared call names no trigger: it is set against its re-rating, never read as triggers.
     if (f?.predicted && 'declared' in f.predicted) {
       const by = f.predicted.declared && f.rerated?.level ? LEVELS.indexOf(f.predicted.declared) - LEVELS.indexOf(f.rerated.level) : 0
       if (by) moved('risk', f.predicted.declared, by > 0 ? 'over' : 'under', r.story)
-      continue
     }
-    if (!f?.predicted || !f?.actual || !Array.isArray(f.predicted.triggers)) continue
-    const predicted = new Set((f.predicted.triggers || []).map((t) => t.trigger))
-    const actual = new Set((f.actual.triggers || []).map((t) => t.trigger))
-    for (const t of predicted) if (!actual.has(t)) note(t, 'over', r.story)
-    for (const t of actual) if (!predicted.has(t)) note(t, 'under', r.story)
   }
   const repeats = (m) => m.over.length >= repeat || m.under.length >= repeat
-  return { repeat, risk: [...risk.values()].filter(repeats), declared: [...declared.values()].filter(repeats) }
+  return { repeat, declared: [...declared.values()].filter(repeats) }
 }
 const missesText = (m) => {
   const lines = []
-  for (const x of m.risk) {
-    for (const way of ['over', 'under']) {
-      if (x[way].length >= m.repeat) lines.push(`miss: the risk trigger "${x.name}" was predicted ${way} its diff in ${x[way].length} builds (${x[way].join(', ')})`)
-    }
-  }
   for (const x of m.declared || []) {
     for (const way of ['over', 'under']) {
       if (x[way].length >= m.repeat) {
@@ -874,7 +837,6 @@ export const tallyOf = (root, cfg) => {
         builds: 0,
         reads: { calls: 0, shell: 0, from_transcripts: 0 },
         together: { builds: 0, reads: 0, after_read: 0 },
-        removed: { builds: 0, requests: 0, of: 0, cache_read: 0, output: 0, facts: 0, read_dollars: 0, output_dollars: 0, facts_dollars: 0, dollars: 0 },
         by_kind: Object.fromEntries(KINDS.map((k) => [k, 0])),
       }
       x.dollars += v.dollars || 0
@@ -890,11 +852,6 @@ export const tallyOf = (root, cfg) => {
         x.together.builds += 1
         x.together.reads += together.reads
         x.together.after_read += together.after_read
-      }
-      const removed = removedOf(cfg, v.model, seen[role])
-      if (removed) {
-        x.removed.builds += 1
-        for (const k of Object.keys(x.removed).filter((k) => k !== 'builds')) x.removed[k] += removed[k]
       }
       if (calls) {
         const shellReads0 = calls.filter((c) => c.command !== null && shellReads(shellKind(c.command), c.command)).length
@@ -922,39 +879,12 @@ export const tallyOf = (root, cfg) => {
   const ranked = [...roles.values()]
     .map((x) => {
       const calls = Object.values(x.tools).reduce((a, b) => a + b, 0)
-      const share = calls ? Math.min(1, x.reads.calls / calls) : 0
-      return {
-        ...x,
-        dollars: round(x.dollars),
-        by_kind: Object.fromEntries(KINDS.map((k) => [k, round(x.by_kind[k], 4)])),
-        calls,
-        // Priced by the requests the move would remove, never by the share of calls times the role's dollars.
-        scriptable: { calls: x.reads.calls, share: round(share, 3), dollars: round(x.removed.dollars, 4) },
-      }
+      return { ...x, dollars: round(x.dollars), by_kind: Object.fromEntries(KINDS.map((k) => [k, round(x.by_kind[k], 4)])), calls }
     })
     .sort((a, b) => b.dollars - a.dollars)
   const shellKinds = [...shell.values()]
     .map((k) => ({ ...k, carried_dollars: round(k.carried_dollars, 4) }))
     .sort((a, b) => b.carried_tokens - a.carried_tokens || b.calls - a.calls)
-  const moves = ranked
-    .filter((x) => x.removed.dollars > 0)
-    .sort((a, b) => b.removed.dollars - a.removed.dollars)
-    .slice(0, 3)
-    .map((x) => {
-      const m = x.removed
-      return {
-        role: x.role,
-        what: `give the ${x.role} the facts it reads from a script (the brief's fact sheet, widened) instead of ${x.scriptable.calls} reads and searches`,
-        dollars: round(m.dollars, 4),
-        per_build: round(m.dollars / m.builds, 4),
-        arithmetic:
-          `${m.requests} of ${m.of} requests only read facts (${x.reads.calls} reads, ${x.reads.shell} through the shell); removing them saves ` +
-          `their ${grouped(m.cache_read)} cache-read tokens (${money(m.read_dollars)}) and ${grouped(m.output)} output tokens (${money(m.output_dollars)}), ` +
-          `less the cache write of the ${grouped(m.facts)} tokens of facts added (${money(m.facts_dollars)}): ${money(m.dollars)} over ${m.builds} ` +
-          `build${m.builds === 1 ? '' : 's'}, about ${money(m.dollars / m.builds)} a build`,
-      }
-    })
-
   // The cache lifetime the builder needs, measured on every build for the retro to choose from (the first retro's P4):
   // over the last few builds, how many waited longer than a 5-minute cache lives, and what their cache writes cost
   // against the 5-minute rate.
@@ -1002,14 +932,10 @@ export const tallyOf = (root, cfg) => {
     })
   }
 
-  // The builder's effort trial, and a move to end it when its builds' findings rose.
+  // The builder's effort trial, and what ends it when its builds' findings rose.
   const trial = trialOf(cfg, all, every)
   if (trial && trial.verdict === 'rose') {
-    moves.push({
-      role: 'builder',
-      what: `end the trial of ${trial.effort} builder effort on ${trial.sizes.join(' and ')} builds: their review findings rose`,
-      arithmetic: `${trial.findings_per_build} findings a build over ${trial.builds} trial builds, against ${trial.earlier} for the earlier builds of their size`,
-    })
+    trial.end = `end the trial of ${trial.effort} builder effort on ${trial.sizes.join(' and ')} builds: their review findings rose, ${trial.findings_per_build} findings a build over ${trial.builds} trial builds, against ${trial.earlier} for the earlier builds of their size`
   }
 
   // Each story's spec weight: its done check's length and its tests against its code, as its report measured them.
@@ -1048,7 +974,10 @@ export const tallyOf = (root, cfg) => {
     every: cfg.retro.every,
     proposals: cfg.proposals,
   }
+  const measures = measuresOf(cfg, { trial, waits, retros, every })
   return {
+    measures,
+    undeclared: PRINTED.filter((key) => !measures.some((m) => m.key === key)),
     runs: last.length,
     landed,
     health,
@@ -1062,7 +991,6 @@ export const tallyOf = (root, cfg) => {
     // Each recent build's read requests by role, and those right after another (AC90).
     reads_together: lastLanded.map((r) => ({ story: r.story, roles: buildTogether(r) })).filter((b) => b.roles),
     shell: shellKinds,
-    moves,
     cache: waits,
     models,
     trial,
@@ -1077,46 +1005,91 @@ export const tallyOf = (root, cfg) => {
   }
 }
 
-export const tally = async () => {
-  const root = top()
-  const t = tallyOf(root, config())
-  const text = [
-    t.line,
-    ...t.baselines.map((b) => b.text),
-    t.ci.line,
-    t.ci.baseline_text,
-    ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText),
-    ...passedOverText(t),
-    ...t.roles.map(
-      (r) =>
-        `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
-        `${r.turns} turns, ${r.calls} tool calls, ${Math.round(r.scriptable.share * 100)}% reading facts, ${r.reads.shell} through the shell (${money(r.scriptable.dollars)})` +
-        (r.together.builds ? `, ${r.together.after_read} of ${r.together.reads} read requests right after another, over ${r.together.builds} build${r.together.builds === 1 ? '' : 's'}` : ''),
-    ),
-    ...t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
-    ...t.models.map((m) => {
-      const at = (model, effort) => `${model}${effort ? ` at ${effort}` : ''}`
-      return `model of ${m.role}: ${at(m.from, m.effort.from)} -> ${at(m.to, m.effort.to)}: ${m.verdict} (${m.before.builds} before, ${m.after.builds} after)`
-    }),
-    ...(t.apart.length ? [apartText(t.apart, config())] : []),
-    ...(t.trial ? [`trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`, ...(t.trial.briefed ? [offEffortText(t.trial)] : [])] : []),
-    ...missesText(t.misses),
-    ...t.moves.map((m) => `move: ${m.what}: ${m.arithmetic}`),
-    ...changesText(t.changes, t.shown, config().retro.judge.least),
+// What the tally prints, a measure's lines under its key (the config's measures, ST80): the keys it can print, which the
+// loop's tests hold to the config, so a measure printed with no decision is refused there.
+export const PRINTED = ['health', 'judge', 'trial', 'cache', 'reading', 'forecast', 'apart', 'phases', 'ci', 'roles', 'shell', 'models', 'passed_over', 'proposals']
+const linesOf = (t, cfg) => ({
+  health: [t.line, ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
+  ci: [t.ci.line, t.ci.baseline_text, ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText)],
+  phases: t.ci.builds.filter((b) => b.recorded || b.phases).slice(-5).map((b) => `check ${b.story}: phases ${(b.phases || []).map((p) => `${p.name} ${p.seconds} s${Number.isFinite(p.cpu) ? ` (${p.cpu} CPU s)` : ''}`).join(', ') || 'not recorded'}`),
+  passed_over: passedOverText(t),
+  roles: t.roles.map(
+    (r) =>
+      `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
+      `${r.turns} turns, ${r.calls} tool calls, ${r.reads.calls} reads (${r.reads.shell} through the shell)`,
+  ),
+  reading: [
+    ...t.roles.filter((r) => r.together.builds).map((r) => `reads together, role ${r.role}: ${r.together.after_read} of ${r.together.reads} read requests right after another, over ${r.together.builds} build${r.together.builds === 1 ? '' : 's'}`),
+    ...readingChangesText(t.changes, t.shown),
+  ],
+  shell: t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
+  models: t.models.map((m) => {
+    const at = (model, effort) => `${model}${effort ? ` at ${effort}` : ''}`
+    return `model of ${m.role}: ${at(m.from, m.effort.from)} -> ${at(m.to, m.effort.to)}: ${m.verdict} (${m.before.builds} before, ${m.after.builds} after)`
+  }),
+  apart: t.apart.length ? [apartText(t.apart, cfg)] : [],
+  trial: t.trial
+    ? [
+        `trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`,
+        ...(t.trial.briefed ? [offEffortText(t.trial)] : []),
+        ...(t.trial.end ? [t.trial.end] : []),
+      ]
+    : [],
+  forecast: missesText(t.misses),
+  judge: [
+    ...changesText(t.changes, t.shown, cfg.retro.judge.least),
     ...(t.defects.length ? [`defects found in landed code: ${t.defects.slice(-10).map((d) => `${d.fixes} (fixed by ${d.commit.slice(0, 12)}${d.story ? ` in ${d.story}` : ''})`).join(', ')}`] : []),
+  ],
+  cache: [
     t.cache.last
       ? `cache lifetime over the last ${t.cache.last} build${t.cache.last === 1 ? '' : 's'}: ${t.cache.over} waited over ${t.cache.wait} s (longest ${t.cache.longest} s); builder cache writes ${money(t.cache.dollars)}, ${money(t.cache.at_5m)} at the 5-minute rate`
       : 'cache lifetime: no build measured yet',
-    `proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`,
-    `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`,
+  ],
+  proposals: [`proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`],
+})
+
+// Each measure the config declares, with whether it is past the point at which it retires (its `retires.rule`): the
+// trial once it has counted its builds, the cache measure once it has measured the cache rule's builds, a measure set to
+// retire at a retro once one is held after the story it names landed.
+const measuresOf = (cfg, { trial, waits, retros, every }) =>
+  (cfg.measures?.list || []).map((m) => {
+    const r = m.retires || null
+    const landedAt = r?.after ? every.find((b) => b.story === r.after)?.at : null
+    const due = !r
+      ? false
+      : r.rule === 'trial'
+        ? !trial || trial.builds >= trial.of
+        : r.rule === 'cache'
+          ? waits.last >= (cfg.cache?.builds || Infinity)
+          : r.rule === 'retro'
+            ? Boolean(landedAt) && retros.some((x) => Date.parse(x.at) > Date.parse(landedAt))
+            : false
+    return { key: m.key, measure: m.measure, decision: m.decision, retires: r?.when || null, due, from: m.from || null }
+  })
+
+export const tally = async () => {
+  const root = top()
+  const cfg = config()
+  const t = tallyOf(root, cfg)
+  const lines = linesOf(t, cfg)
+  // Each decision once, in the order the config first names it, its measures' lines under it; then what no entry
+  // declares a decision for.
+  const decisions = [...new Set(t.measures.map((m) => m.decision))]
+  const text = [
+    ...decisions.flatMap((decision) => {
+      const body = t.measures
+        .filter((m) => m.decision === decision)
+        .flatMap((m) => [...(lines[m.key] || []), ...(m.due ? [`due for deletion: ${m.measure}, past its retirement (${m.retires})`] : [])])
+      return body.length ? [`== ${decision}`, ...body] : []
+    }),
+    ...(t.undeclared.some((k) => (lines[k] || []).length) ? ['== no decision declared', ...t.undeclared.flatMap((k) => lines[k] || [])] : []),
   ].join('\n')
   return { data: t, text }
 }
 
-// A build's CI and full check, as the tally sets them beside its dollars and minutes.
+// A build's CI, as the tally sets it beside its dollars and minutes.
 const ciBuildText = (b) =>
-  `CI ${b.story}: run ${b.run} s${b.cold ? ' (cold cache)' : ''}${b.longest ? `, longest ${b.longest.name} ${b.longest.seconds} s` : ''}; jobs: ${b.jobs.map((j) => `${j.name} ${j.seconds} s`).join(', ') || 'none'}` +
-  `; check phases: ${(b.phases || []).map((p) => `${p.name} ${p.seconds} s`).join(', ') || 'not recorded'}`
+  `CI ${b.story}: run ${b.run} s${b.cold ? ' (cold cache)' : ''}${b.longest ? `, longest ${b.longest.name} ${b.longest.seconds} s` : ''}; jobs: ${b.jobs.map((j) => `${j.name} ${j.seconds} s`).join(', ') || 'none'}`
 
 // The builds kept apart, each with its split, and the trial's briefed builds that ran off its effort.
 const apartText = (apart, cfg) =>

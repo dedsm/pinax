@@ -185,9 +185,11 @@ Everything that is Pinax's own is in `loop/config.json`:
   `settle` warm runs are recorded, then the median run wall of the last `last` landed warm runs), the `threshold` a
   run's wall must pass it by to be flagged, and the `ceiling` no job may pass.
 - `checkTime`: how far a phase of the full check must grow against the same phase in the base's last gated build for
-  the gate to name it: past `threshold` times its time, and by `least` seconds at least; and `load`, the share of a
-  CPU by which a phase's one-minute load at its start may pass the same phase's in that build before the phase is
-  named measured under load and never flagged.
+  the gate to name it: its own CPU past `threshold` times the base's, and by `least` CPU seconds at least.
+- `measures`: every measure the report and the tally keep of the loop, each with the decision David makes with it
+  (`decision`), where it has one the point at which it retires (`retires`: `when`, in words, and `rule`, how the tally
+  knows it), and whether ST80's table set it or its build found it beyond the table (`from`). The table is below, in
+  "What the report and the tally measure".
 - `costs`: the unit costs of CI and check time the general reviewer is given (a loop step, a test world, a black-box
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
@@ -199,7 +201,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   many builds before a change it compares, the `least` each side of a window must hold, and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high
   findings, red runs and later defects, so a single one in a window of builds is a regression, and 1 for findings);
   and how often a miss
-  (a declared call re-rated, a risk trigger) must repeat before the tally names it (`misses.repeat`).
+  (a declared call re-rated) must repeat before the tally names it (`misses.repeat`).
 - `cache`: the cache-lifetime measure: over how many recent builds the tally sums it (`builds`), and the wait in
   seconds a 5-minute cache would not outlive (`wait`).
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
@@ -207,11 +209,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   still running, and `next` names `ci` again. Each run's jobs are shown, queued, running or done; a job cancelled
   before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
   never "CI failed". Once a story's pushed head is in the base and the base has moved past
-  it, `next` says the story landed and points at `scripts/dev epic next`. Each job's compile cache, which tells a
-  job cold by its own cache alone (`cache`: per pattern of job names, the paths its key reads, the pins it reads from
-  a file of several, such as tools.env's `RUST`, and the lockfile whose held packages it keeps; the check jobs'
-  rust-cache, the package jobs' Nix inputs, which make the dependencies' derivation CI's Nix jobs take from the
-  binary cache); and the jobs that run the loop's tests (`loopJob`, a pattern of their names).
+  it, `next` says the story landed and points at `scripts/dev epic next`. The step of a job that names what its
+  compile cache restored (`cacheStep`, a pattern whose group is `warm`, `partial` or `cold`); and the jobs that run the
+  loop's tests (`loopJob`, a pattern of their names).
 
 ## CI and check time
 
@@ -220,23 +220,29 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
 
 - The full check writes when each of its phases (formatting, clippy, the build, the tests, the doctests, each
   conformance check) started and ended to `phases.tsv` beside its JUnit reports (`CHECK_TIMES`, `scripts/dev` and
-  `scripts/conformance`), with the machine's one-minute load at each one's start and, for clippy and the build, the
-  dependencies they compiled; the gate records each phase's wall and load in its record (`suite.phases`), with its
-  checkout and whether the build was warm (`suite.warm`: no dependency compiled), sets it against the same phase in the
-  base's last gated build measured alike (the latest landed report that keeps them measured warm in this checkout),
-  and names a phase grown past `checkTime`'s threshold, so a slow test or a new dependency shows in the build that
-  added it. A check measured cold is set against nothing, and a phase begun under a load past the base's same phase
-  by more than `checkTime.load` (a CPU's share: the one-minute average carries the check's own earlier phases, which
-  raise both alike) is named (`suite.loaded`) and never flagged: neither is a measure of the change.
+  `scripts/conformance`), with each one's own CPU (the user and system seconds of its processes, from bash's `time`,
+  which counts the processes it waited for and so never another lane's work) and, for clippy and the build, the
+  dependencies and the workspace's crates they compiled; the gate records each phase's wall and own CPU in its record
+  (`suite.phases`), with its checkout, whether the build was warm (`suite.warm`: no dependency compiled) and whether
+  it compiled the workspace's crates (`suite.rust`), sets each phase against the same phase in the base's last gated
+  build measured alike (the latest landed report that keeps them measured warm in this checkout, its check compiling
+  the workspace's crates or none of them as this one did: a loop-only build's clippy is no measure of a product
+  build's), and names a phase whose own CPU grew past `checkTime`'s threshold, so a slow test or a new dependency shows
+  in the build that added it: the gate flags a phase by its own CPU, never by its wall, which another lane's load
+  stretches. A check measured cold is set against nothing.
 - The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
-  job's start, end and wall, and whether each job's own compile cache was cold (`ci.cache`: a check job's when its
-  toolchain changed or the lockfile changed a package it held, a package job's when its Nix inputs changed, since the
-  base; an added package or crate keeps a check job warm); the report keeps them (`ci.runs`, each job's `cold`, and
-  `ci.cold`, when any job was), and a report written before records none and is read so.
+  job's start, end and wall, and what each check job's compile cache restored, read from its cache, never predicted:
+  a step after rust-cache's restore in `ci.yml` runs for warm (an exact hit, its `cache-hit`), partial (a previous
+  cache under a new key: the target directory came back without it) or cold (nothing), the others skipped, and the
+  step reads which ran (`cacheStep`). A package job reads Cachix, which says nothing of the kind, and is never named
+  cold (a nixpkgs bump, its one cold case, shows once in health as a slow run). The report keeps them (`ci.runs`,
+  each job's `cache` and `cold`, and `ci.cold`, when any job was), and a report written before records none and is
+  read so.
 - The tally sets beside each build its run's wall, its longest job, each job's wall and the check's wall per phase;
   `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a job passes the
   `ceiling`, or a loop share runs longer than every other job (add a share, within GitHub's macOS runners, or make the
-  tests cheaper). A cold-cache run, about 110 s more once, is named, and left out of the baseline and the flags.
+  tests cheaper). A run with a cold job (not a partial one), about 110 s more once, is named, and left out of the
+  baseline and the flags.
 - The general reviewer's brief asks whether the change adds CI or check time, with the phases' deltas and the unit
   costs of `costs`; added time is a finding like any other, answered before `ready`.
 
@@ -266,10 +272,8 @@ through any tool (an Edit or Write, or a shell command that writes, as `sed -i`,
 to a file do), its context there less its opening context, in tokens, the requests before it, the bytes of the facts
 file its tools read and the bytes it read again of the files the facts file printed whole. The judge sets each
 window's median of them beside dollars, on each side of a loop change, even too early, and never as a regression. The tally, `health` and the retro's rhythm count landed stories alone, never a stopped run or
-a specs-only one. The tally prices a move that would give a role its facts from a script by the requests it would
-remove (those whose every tool call reads facts, a file read through `rtk read` among them: their cache reads and
-output at the role's prices, less the cache write of the facts added), and lists each build's cache measure, summed over the last few, for the retro to choose the
-cache lifetime from.
+a specs-only one. The tally counts each role's reads (a file read through `rtk read` among them), and lists each
+build's cache measure, summed over the last few, for David to set the cache lifetime from.
 
 A report counts its own run (P32, `span.mjs`): a feat build from its first brief in the session, a change to the specs
 alone from its own first event (its first edit of a path it changes or its first commit), less any other run of the
@@ -303,7 +307,8 @@ re-rates both from the facts its brief gives (the calls with their reasons, the 
 the contexts reached, and the changed files of a context with published parts that no part names, P31), giving the
 re-rating flat beside its findings (P29; the nested form of earlier briefs is still read), and `review record` refuses
 its review without them, and tells a findings block that does not parse, with the parser's message, from a missing
-one; the highest re-rating, at the same floors, sets the security reviewer and the reviewer of the fixes. The reviewer
+one; the highest re-rating, at the same floors and never below the risk the story declared (a raise declared so a
+reviewer reads the change holds, ST80), sets the security reviewer and the reviewer of the fixes. The reviewer
 of the fixes is due at high risk, or once a critical or high finding of any record was fixed, the tests reviewer's
 included, and only a review of its own kind closes it: one first due after the fixes never stands in for it (P27).
 
@@ -312,8 +317,39 @@ and reason the story declared, beside the general reviewer's re-rating with its 
 raises, and whether the prediction ran over or under; the declared size and its reason beside its re-rating and the
 lines the gate measured; and the declared size's baseline beside what the build cost. It names the loop its brief ran
 on (`ran_on`), where the tally places the build, and the pushed heads whose CI went red (`ci.red`). The tally names a
-declared size or risk its re-ratings set lower or higher in two builds or more, and, in reports from before stories
-declared their calls, a risk trigger predicted over or under its diff.
+declared size or risk its re-ratings set lower or higher in two builds or more.
+
+### Each measure and the decision it serves
+
+David's decision of 2026-12-19 (ST80): every measure the loop keeps of itself names the decision he makes with it, and
+one that informs no decision is deleted. The config's `measures` declares each once; the tally prints each measure's
+lines under its decision (`== <decision>`), names one past its retirement `due for deletion`, and prints a measure
+with no entry under `== no decision declared`, which the loop's tests refuse. The table as ST80 left it, for David to
+confirm (the rows its build found beyond the story's table are marked so):
+
+| Measure (`key`) | The decision it serves | Retires | Here |
+|---|---|---|---|
+| A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never | keep |
+| The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | keeping or reverting a landed loop change | never | keep |
+| The effort trial (`trial`) | the effort XS and S builders run at | once it has counted its builds | keep until then |
+| The cache measure: the builder's longest wait and its cache writes at the 5-minute rate, P4 (`cache`) | the builder's cache lifetime | once it has measured the cache rule's builds, and David sets the rule | keep until then |
+| The reading before the first write (P38) and the read requests right after another (P43) (`reading`) | the verdicts on P37 and P43 | at the retro after ST80 | keep until then |
+| The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never | keep |
+| A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines and the trial count | never | keep |
+| The check's phases, each its wall and its own CPU (`phases`) | the general reviewer's added-time finding | never | keep, by each phase's own CPU |
+| CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never | keep, its cold jobs read from the caches |
+| The unit costs, `costs.units` (`costs`) | the general reviewer's added-time finding | never | keep |
+| Each role's dollars by kind of token, turns, tool calls and reads (`roles`) | which role a retro's proposal works on | never | keep; found by ST80's build, for David to confirm |
+| The builder's shell commands by kind and what they carried into later turns (`shell`) | which shell reads the read guard or a script takes over | never | keep; found by ST80's build, for David to confirm |
+| Each role's model and effort judged before and after their last change (`models`) | keeping a role's model and effort | never | keep; found by ST80's build, for David to confirm |
+| The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never | keep; found by ST80's build, for David to confirm |
+| The proposals' states (`proposals`) | what the next retro proposes | never | keep; found by ST80's build, for David to confirm |
+| Each story's spec weight: its done check's length and its tests against its code, in the tally's JSON (`specs`) | how much a story's spec prescribes (index.md's Slicing) | never | keep; found by ST80's build, for David to confirm |
+| The price of a move that gives a role its facts from a script, P2 | none: the fact sheet is decided (P16 landed in ST62, P1 dropped) | — | deleted by ST80 |
+| A story's size measured again by lines (`remeasure`) | none: a size is judged, never counted (AC9) | — | deleted (ST79 removed it) |
+| A risk trigger predicted over or under its diff, in reports from before stories declared their calls | none: those reports' shape goes (ST79) | — | deleted by ST80 |
+| The machine's CPU and load (the gate's CPU seconds of the whole machine, the load column of `phases.tsv` and the check's load reader, the config's load bound, the gate's phases begun under load) | none: the machine's, not the change's | — | deleted by ST80 |
+| CI's cold cache predicted from the diff (`coldOf`, `pinsChanged`, `lockPackages`, `lockUpdates`, `ci.cache`) | none: the cache says what it restored | — | deleted by ST80, read from the caches instead |
 
 ## Loop changes are judged, and wait for David
 
@@ -369,6 +405,6 @@ pins; only the package jobs write it, on a push to `main` alone, naming the envi
 deploy to, the token given to their push step alone. A cache that is down or slow fails no job: Nix builds what it
 cannot fetch, giving up on a cache it cannot reach after 5 s and on a download that stalls after its own timeout, and a
 failed push is not the job's failure. A cold cache (empty, or after a
-change to `flake.lock`, `flake.nix`, `nix/package.nix`, the lockfile or a manifest, which `cache` names for the package jobs) costs one run its dependencies' build,
+change to `flake.lock`, `flake.nix`, `nix/package.nix`, the lockfile or a manifest; the loop never names a package job cold, as Cachix says nothing of what it served) costs one run its dependencies' build,
 about 220 s. A loop step runs `origin/main`'s copy in its own process (one node, one
 `git cat-file --batch`); a copy that fails to load ends the step with exit status 3, naming the file that failed.

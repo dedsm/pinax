@@ -122,11 +122,13 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   shell and the sandbox either way.
 
 CI and check time are measures every change answers to, as its dollars and minutes are. The gate records the full
-check's wall per phase (from `phases.tsv`, which the check writes beside its JUnit reports, with the load at each
-phase's start and the dependencies clippy and the build compiled) and names a phase grown past the loop config's
-`checkTime` threshold against the base's last gated build measured alike (in the same checkout, warm), a phase
-measured cold or under a load past the base's by more than `checkTime.load` named and never flagged; the `ci` step records each run's and each
-job's wall and whether each job's own compile cache was cold (`tmp/loop/<story>/ci.json`, kept in the report); health
+check's wall and own CPU per phase (from `phases.tsv`, which the check writes beside its JUnit reports: each phase's
+user and system time from bash's `time`, so another lane's work never counts, and the dependencies and the workspace's
+crates clippy and the build compiled) and flags a phase by its own CPU, grown past the loop config's `checkTime`
+threshold against the base's last gated build measured alike (in the same checkout, warm, compiling the workspace's
+crates or none of them as this check did), a check measured cold set against nothing; the `ci` step records each run's
+and each job's wall and what each check job's compile cache restored, read from its cache (a step after rust-cache's
+restore names it warm, partial or cold), never predicted (`tmp/loop/<story>/ci.json`, kept in the report); health
 flags a run past its CI baseline by the threshold, a warm job past the ceiling, and a loop share longer than every
 other job (`health.ci`), a run with a cold job named and left out of the baseline; and the general reviewer asks
 whether a change adds time, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").

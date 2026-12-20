@@ -4,7 +4,6 @@
 import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -159,25 +158,6 @@ export const byTime = (a, b) => {
   return x === y ? 0 : x < y ? -1 : 1
 }
 
-// The machine as a run starts: its CPUs' busy and idle time, and its load. `spentSince` gives the run's wall time,
-// the busy CPU seconds of every CPU over it (the run's own when nothing else ran, which the load at its start says),
-// and the one-minute load at its start and end.
-export const machine = () => {
-  const cpus = os.cpus()
-  const busy = cpus.reduce((n, c) => n + c.times.user + c.times.nice + c.times.sys + c.times.irq, 0)
-  return { at: Date.now(), busy, cpus: cpus.length, load: os.loadavg()[0] }
-}
-export const spentSince = (start) => {
-  const end = machine()
-  const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places
-  return {
-    wall_seconds: round((end.at - start.at) / 1000, 3),
-    cpu_seconds: round(Math.max(0, end.busy - start.busy) / 1000, 3),
-    load: { start: round(start.load, 2), end: round(end.load, 2) },
-    cpus: end.cpus,
-  }
-}
-
 // The branch against its base: the base's commit, where the branch left it, and each commit since, oldest first,
 // with its Story: trailer, its tree and the paths it changed (D for a deletion). Once the change has landed and the
 // base was fetched, HEAD is in the base: where the branch left it is then the base its push's record names,
@@ -186,7 +166,9 @@ export const spentSince = (start) => {
 // change is history, and the base is where HEAD is. Given the story asking, one with no brief of its own yet (its brief
 // being written) is the next story already: another story's push record is not its base. A story whose pushed head
 // went red in CI is not history: its fix is built on that head, HEAD ahead of the base, and the change is the story's
-// whole one, told from the base its push left, so its red proof, its gate and its reviews stand for it (AC93).
+// whole one, told from the base its push left, so its red proof, its gate and its reviews stand for it (AC93), until its
+// run has a report (stopped or landed) or a later CI run passed at a commit holding its red head: the red is then past,
+// and claims none of the commits after it (ST80).
 export const base = (root, cfg, story = null) => {
   const tip = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
   if (!tip) refuse(`no ${cfg.base} here: fetch it (git fetch origin) before the loop runs`)
@@ -201,9 +183,19 @@ export const base = (root, cfg, story = null) => {
     const file = path.join(dir, 'push.json')
     const pull = readJson(file)
     if (!pull?.base || lastBrief > mtime(file)) continue
-    if (from === at ? pull.head === at : redHeadsOf(dir).includes(pull.head) && isAncestor(root, pull.head, at)) return pull.base
+    if (from === at ? pull.head === at : redHeadsOf(dir).includes(pull.head) && isAncestor(root, pull.head, at) && !redPast(root, folders, dir, pull.head)) return pull.base
   }
   return from
+}
+// Whether a story's red head is past: its run has a report, or a CI run another folder recorded passed at a commit that
+// holds it. Its own CI passing at its fix is no such run: the fix is still its change (AC93).
+const redPast = (root, folders, dir, red) => {
+  if (fs.existsSync(path.join(dir, 'report.json'))) return true
+  return folders.some((d) => {
+    if (d === dir) return false
+    const ci = readJson(path.join(d, 'ci.json'))
+    return ci?.ok === true && /^[0-9a-f]{40}$/.test(String(ci.head)) && ci.head !== red && isAncestor(root, red, ci.head)
+  })
 }
 const isAncestor = (root, a, b) => run(['git', 'merge-base', '--is-ancestor', a, b], { cwd: root }).status === 0
 // The heads of a story CI ran red on, as its ci step recorded them: each earlier one it kept, and the one it follows
@@ -643,14 +635,16 @@ export const diffRisk = (cfg, mine) => {
 }
 
 // The risk now (D-007): the one the story declared, or, once the general reviewer has re-rated it from the code, the
-// highest re-rating, lower as well as higher; never below its floors, which a script reads and no one's word moves:
-// what the branch's diff triggers as git reports it, and a spec's own `Risk:` sentence in its done check. A brief
-// written before stories declared their risk has its own level in the declared one's place.
+// highest re-rating, higher; never below its floors, which a script reads and no one's word moves: what the branch's
+// diff triggers as git reports it, a spec's own `Risk:` sentence in its done check, and the risk the story declared
+// (ST80: a raise declared so a reviewer reads the change, ST76's security review, holds against a lower re-rating). A
+// brief written before stories declared their risk has its own level in the declared one's place.
 export const riskNow = (root, cfg, said, mine, rerating = null) => {
   const fromDiff = diffRisk(cfg, mine)
   const spec = said?.risk?.spec || null
-  const floor = higher(fromDiff.level, spec || 'low')
-  const judged = rerating?.risk || said?.risk?.declared || said?.risk?.level || 'low'
+  const declared = said?.risk?.declared || said?.risk?.level || 'low'
+  const floor = [fromDiff.level, spec || 'low', declared].reduce(higher)
+  const judged = rerating?.risk || declared
   return { ...(said?.risk || {}), level: higher(judged, floor), diff: fromDiff.level, floor, rerated: rerating?.risk || null, triggers: fromDiff.triggers }
 }
 

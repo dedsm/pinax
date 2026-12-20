@@ -44,7 +44,9 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     diff's paths do, once there is one (D-010).
     Once the code is in, the general reviewer re-rates the size and the risk, each with a reason, lower or higher;
     the highest re-rating, never below those floors, sets the security reviewer and the reviewer of the fixes, and
-    each build's report sets the declared calls beside the re-rated ones.
+    each build's report sets the declared calls beside the re-rated ones; a risk the story declares above them is a
+    floor too: a raise declared so a reviewer reads the change holds against a lower re-rating, and the re-rating
+    never calls fewer reviewers than it.
   - **Status**: `open` until `/pinax:feat` builds it, then `done`.
   - **Depends on**: story ids, from any epic, that must be done first, or `nothing`.
   - **Open decisions**: `none`, or what must be decided first (the story is not ready until then).

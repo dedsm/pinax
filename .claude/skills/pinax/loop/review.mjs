@@ -125,7 +125,9 @@ const record = (root, cfg, story, rest, opts) => {
   const tip = briefed.head
   const dir = recordsOf(root, cfg, story)
   const records = reviewRecords(root, cfg, story)
-  let n = findingsOf(records).length
+  // Numbered from the highest id recorded, never from the count: a review recorded again replaces its own findings, so
+  // a count would give a later finding an id one still holds, and its answer would reach the older copy (ST80).
+  let n = Math.max(0, ...findingsOf(records).map((f) => Number(String(f.id).replace(/^R/, '')) || 0))
   const findings = data.findings.map((f) => ({
     id: `R${++n}`,
     severity: String(f.severity).trim().toLowerCase(),
@@ -160,7 +162,7 @@ const record = (root, cfg, story, rest, opts) => {
       [
         `the risk now: ${applied.level}`,
         ...(applied.rerated !== rerating.risk ? [`the highest re-rating, ${applied.rerated}`] : []),
-        ...(applied.level !== applied.rerated ? [`held at its floor (the diff ${applied.diff}${applied.spec ? `, the spec ${applied.spec}` : ''})`] : []),
+        ...(applied.level !== applied.rerated ? [`held at its floor (the diff ${applied.diff}${applied.spec ? `, the spec ${applied.spec}` : ''}${applied.declared ? `, the declared ${applied.declared}` : ''})`] : []),
       ].join(', '),
     )
   }

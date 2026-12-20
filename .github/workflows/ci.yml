@@ -18,8 +18,8 @@ permissions:
 # commit. A pull request's jobs only read. A cache that is down or slow fails no job: Nix builds what it cannot fetch
 # (fallback), giving up on a cache it cannot reach after connect-timeout (5 s) and on a download that stalls after its
 # own timeout, and the push step's failure is not the job's. A cold cache (empty, or after a change to flake.lock,
-# flake.nix or nix/package.nix, which the loop's ci record names cold) costs one run its dependencies' build, about
-# 220 s.
+# flake.nix or nix/package.nix) costs one run its dependencies' build, about 220 s; Cachix says nothing of what it
+# served, so the loop's ci record names no package job cold, and a nixpkgs bump shows once in health as a slow run.
 env:
   CACHIX: dedsm-pinax
   CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=
@@ -37,7 +37,8 @@ env:
 # without Nix (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this
 # job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 # Compiled dependencies are cached by Swatinem/rust-cache: keyed by the toolchain, Cargo.lock and the manifests, saved
-# whenever that key is new, holding no workspace crate (they are rebuilt from the checkout every run anyway).
+# whenever that key is new, holding no workspace crate (they are rebuilt from the checkout every run anyway); a step
+# after each restore records what came back (warm, partial or cold), which the loop's ci step reads.
 # The Nix jobs fetch from CI's binary cache (above) what main built before, the package built again only when a crate
 # changed.
 # What the jobs without Nix download, each file checked against the SHA-256 .github/tools.env pins and refused on a
@@ -66,6 +67,22 @@ jobs:
       - name: the dev shell's cargo and rustc on PATH, for the cache's key
         run: nix develop -c which cargo rustc | xargs -n 1 dirname >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@v2
+        id: cache
+      # What the compile cache restored, which the loop's ci step reads from which of the three steps below ran, the
+      # others skipped (ST80): warm on an exact hit (rust-cache's cache-hit), partial when a previous cache came back
+      # under a new key (the target directory restored without it), cold when nothing did.
+      - name: whether the compile cache restored a target directory
+        id: restored
+        run: if [ -d target ]; then echo "target=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: "compile cache: warm"
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: "true"
+      - name: "compile cache: partial"
+        if: steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target == 'yes'
+        run: "true"
+      - name: "compile cache: cold"
+        if: steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target != 'yes'
+        run: "true"
       - name: scripts/dev check, its loop tests in the loop job
         run: nix develop -c scripts/dev check --without loop
 
@@ -151,8 +168,24 @@ jobs:
       # Both shares restore one key (rust-cache's names the job, never its matrix), and the first to save it wins: only
       # share 1, whose clippy and build compile every dependency share 2 needs and more, saves it.
       - uses: Swatinem/rust-cache@v2
+        id: cache
         with:
           save-if: ${{ matrix.share == '1/2' }}
+      # What the compile cache restored, which the loop's ci step reads from which of the three steps below ran, the
+      # others skipped (ST80): warm on an exact hit (rust-cache's cache-hit), partial when a previous cache came back
+      # under a new key (the target directory restored without it), cold when nothing did.
+      - name: whether the compile cache restored a target directory
+        id: restored
+        run: if [ -d target ]; then echo "target=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: "compile cache: warm"
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: "true"
+      - name: "compile cache: partial"
+        if: steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target == 'yes'
+        run: "true"
+      - name: "compile cache: cold"
+        if: steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target != 'yes'
+        run: "true"
       - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop jobs
         run: scripts/dev check --without loop --tests-share ${{ matrix.share }}
 
