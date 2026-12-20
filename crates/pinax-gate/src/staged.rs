@@ -16,7 +16,9 @@ use pinax_links::lint::{EXTRA_SOURCES, StillCiphertext, lint};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 use pinax_pages::statelint::readings;
-use pinax_pages::validate::{self, Added, RAW_DIR, Store, added_lines, judged, personal, refers_to, validate_page};
+use pinax_pages::validate::{
+    self, Added, RAW_DIR, Store, added_lines, fills_gitkeep, is_gitkeep, judged, personal, refers_to, validate_page,
+};
 use pinax_pages::{horizon, milestones};
 
 use crate::crypt_rules::{self, has_markers, marker_finding};
@@ -70,6 +72,18 @@ pub fn encryption(
     (!found.is_empty()).then(|| Verdict::stopped_with(found))
 }
 
+/// The raw/ files among `modified` whose edit the gate refuses: each but a `.gitkeep`'s fill. A copy that cannot be
+/// read is no fill, so it is refused as an edit, as before the fill passed.
+fn captures_edited(tree: &dyn StagedTree, modified: Vec<RelPath>) -> Vec<RelPath> {
+    let fill = |p: &RelPath| {
+        let one = std::slice::from_ref(p);
+        let before = tree.head_texts(one).ok().and_then(|mut t| t.remove(p));
+        let after = || tree.texts(one).ok().and_then(|mut t| t.remove(p));
+        before.is_some_and(|b| b.is_empty() && after().is_some_and(|a| fills_gitkeep(&b, &a)))
+    };
+    modified.into_iter().filter(|p| !(is_gitkeep(p) && fill(p))).collect()
+}
+
 /// The staged tree as the commit records it, read once.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Snapshot {
@@ -101,7 +115,7 @@ impl Snapshot {
         let heads = tree.head_texts(&held)?;
         let added =
             held.iter().map(|p| (p.clone(), added_lines(heads.get(p).map(String::as_str), &texts[p]))).collect();
-        let raw_modified = tree.changed(Change::Modified, Some(RAW_DIR))?;
+        let raw_modified = captures_edited(tree, tree.changed(Change::Modified, Some(RAW_DIR))?);
         let new_files = tree.changed(Change::Added, None)?;
         // What the commit writes and removes, read as brain reads it (ACMT, without renames): each path the index
         // holds as HEAD does not (a new path, a file moved whole, another object, another type), and each path HEAD
@@ -244,6 +258,8 @@ mod tests {
 
     use pinax_encryption::fixed::{GITATTRIBUTES, GITIGNORE};
 
+    use pinax_pages::validate::GITKEEP;
+
     use super::*;
     use crate::ports::{Entry, InfoAttributes, ObjectId, Undecryptable};
 
@@ -253,6 +269,7 @@ mod tests {
         written: Vec<RelPath>,
         head: BTreeMap<RelPath, String>,
         raw: Vec<RelPath>,
+        undecodable: Vec<RelPath>,
         fail: Option<&'static str>,
         listings: Cell<usize>,
         entries: BTreeMap<RelPath, Entry>,
@@ -284,6 +301,9 @@ mod tests {
         }
 
         fn texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, StagedTreeError> {
+            if let Some(p) = paths.iter().find(|p| self.undecodable.contains(p)) {
+                return Err(StagedTreeError(format!("{p}: not UTF-8")));
+            }
             Ok(paths.iter().filter_map(|p| self.index.get(p).map(|t| (p.clone(), t.clone()))).collect())
         }
 
@@ -383,6 +403,27 @@ mod tests {
         assert!(errors[1].starts_with("projects/p.md:12: state reading [key-near-status]"), "{errors:?}");
         assert!(errors[2].starts_with("projects/p.md:11: milestone line not understood"), "{errors:?}");
         assert_eq!(tree.listings.get(), 2, "one listing a snapshot");
+    }
+
+    #[test]
+    fn of_the_raw_files_modified_only_an_empty_gitkeep_given_its_text_passes() {
+        let mut tree = Memory::default();
+        for (at, head, now) in [
+            ("raw/.gitkeep", "", GITKEEP),
+            ("raw/a/.gitkeep", "", "mine\n"),
+            ("raw/b/.gitkeep", "mine\n", GITKEEP),
+            ("raw/c.gitkeep", "", GITKEEP),
+            ("raw/d.md", "", GITKEEP),
+            ("raw/e/.gitkeep", "", GITKEEP),
+        ] {
+            tree.raw.push(path(at));
+            tree.head.insert(path(at), head.to_owned());
+            tree.index.insert(path(at), now.to_owned());
+        }
+        tree.undecodable.push(path("raw/e/.gitkeep"));
+        let refused = Snapshot::read(&tree).expect("a copy that cannot be read is no failed snapshot").raw_modified;
+        let want = ["raw/a/.gitkeep", "raw/b/.gitkeep", "raw/c.gitkeep", "raw/d.md", "raw/e/.gitkeep"];
+        assert_eq!(refused, want.map(path));
     }
 
     #[test]

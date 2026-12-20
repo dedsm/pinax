@@ -4,7 +4,7 @@
 use pinax_kernel::relpath::RelPath;
 
 use crate::page::stem;
-use crate::schema::{Bucket, GITKEEP_NAME};
+use crate::schema::{Bucket, is_gitkeep};
 
 fn dirs(path: &RelPath) -> Vec<&str> {
     let mut parts: Vec<&str> = path.as_str().split('/').collect();
@@ -56,8 +56,7 @@ pub fn pages(files: &[RelPath]) -> Vec<RelPath> {
 
 /// The `.gitkeep` files among `files` that are not out, once each, by path.
 pub fn gitkeeps(files: &[RelPath]) -> Vec<RelPath> {
-    let mut found: Vec<&RelPath> =
-        files.iter().filter(|p| p.as_str().rsplit('/').next() == Some(GITKEEP_NAME) && !is_out(p)).collect();
+    let mut found: Vec<&RelPath> = files.iter().filter(|p| is_gitkeep(p) && !is_out(p)).collect();
     found.sort_by(|a, b| parts(a).cmp(&parts(b)));
     found.dedup();
     found.into_iter().cloned().collect()

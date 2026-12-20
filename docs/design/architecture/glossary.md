@@ -1222,7 +1222,9 @@ could read are errors on a line the commit adds (warnings elsewhere), its state 
 (and not read elsewhere), and a near-miss milestone is an error on a line it adds and a warning elsewhere; then G7,
 `<path>: unresolved conflict markers` for each markdown file the commit writes with a marker on a line it adds; then
 `<path>: raw/ is immutable — captured inputs are never edited. Restore it (git -C <store> restore --staged --worktree
-<path>) and record the correction on the page that compiles it` for each raw/ file it modifies; then, when no path is
+<path>) and record the correction on the page that compiles it` for each raw/ file it modifies, but a `.gitkeep` HEAD
+holds empty that the commit fills with the `.gitkeep` text (it keeps a folder and holds nothing captured, and sync fills
+it; brain refuses that fill too); then, when no path is
 named, the store's pass over the index (links resolving against the files it holds, parent cycles, horizon nesting,
 `with`/`subject`, PERSONAL.md), ending with the inbox findings on each capture the commit adds, read from the index: a
 malformed capture is an error there (`<path>: <why>`, as the working tree words its warning), an `about` naming no

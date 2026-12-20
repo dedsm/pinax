@@ -223,7 +223,7 @@ it and the gate's `raw/` rule leaves out the `.gitkeep` fill alone.
 - **Size**: XS: one exception in one gate rule, which sync's existing fill then passes.
 - **Risk**: high: it changes the commit gate's logic (rule 8), narrowing the rule that keeps captured inputs as they
   were received.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST37
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/adopt.rs tests/tests/sync.rs tests/tests/commit.rs && scripts/dev check`
