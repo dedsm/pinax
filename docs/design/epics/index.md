@@ -15,8 +15,8 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
   cites (`Brain's behaviour (brain.py lines): 390–512, 9361–9366.`), the brain.py lines whose behaviour it matches: what a command prints, refuses, writes and exits with, matched at the
   published language (the glossary), never code to translate; brain's loops, parsers and Python types carry over only
   where the published result depends on them (AGENTS.md, "The reference behaviour" and rule 10). The brief finds the
-  line by the loop config's `facts.ports` and prints the lines it cites in the builder's facts file under a heading
-  that says so; `— (new)` cites none. Then these fields:
+  line by the loop config's `reference.cited` and points the builder at the lines it cites, as the behaviour to
+  match, never printing them (D-024); `— (new)` cites none. Then these fields:
   - **Size**: XS, S or M, a judgement of what the story risks and holds, never its line count. The size picks the
     build's baseline in the loop's health and its effort trial; the guidelines below inform the call and set no limit.
     XS: one behaviour in one context, nothing published changing beyond a message. S: one behaviour or a small family
@@ -61,23 +61,17 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     the build needs that a path alone would hint at (a harness helper, a fixture, a new crate, a library, a crate's own
     tests, a Nix input) the story's prose says. The epic reader holds the names to the declaration's: an open story
     with no Contexts, with a name the declaration does not hold, or with a Files list is a problem of its epic. The
-    brief computes what the builder reads first from the Contexts, the Commands, the Read line and the cited brain.py
-    lines, at `origin/main` (D-010). A story that changes the published language (a command, flag, exit or refusal
-    code, store file, contract, output, message or the hook protocol) says so in the glossary, in the same change
-    (AGENTS.md rule 7): the gate and the general reviewer's brief name each published file the change touches while
-    it leaves the glossary unchanged, a fact for the reviewer, never a refusal. A done story keeps its Files list as
-    history, and the reader ignores it.
+    Contexts say which crates the story may touch and brief the architecture reviewer; they never choose the files the
+    builder reads, which is the builder's to find (D-024). A story that changes the published language (a command,
+    flag, exit or refusal code, store file, contract, output, message or the hook protocol) says so in the glossary,
+    in the same change (AGENTS.md rule 7): the gate and the general reviewer's brief name each published file the
+    change touches while it leaves the glossary unchanged, a fact for the reviewer, never a refusal. A done story
+    keeps its Files list and its Read line as history, and the reader ignores both (an open story names no files to
+    read: D-024).
   - **Commands** (optional): the commands the story adds or extends, `` `pinax <verb>`, `pinax <verb>` ``, each a verb
     the glossary's Command-line surface lists or one the story adds; left out when the story touches no command. A
     command a criterion or the prose only mentions (another story's, or one the story runs) is not on it. The brief
-    takes the commands it gives the builder to read from this line alone, never from the prose (D-010).
-  - **Read** (optional): existing files worth reading as context, each with its reason,
-    `` `path` — why; `path` — why ``, where the computed list gives too little (the loop's and the tools' stories, whose
-    context has no crate, ports or published parts) or a file outside the story's contexts explains it (a module a
-    command shares). It says what to read, never what to change: nothing holds the build to change a file it names or
-    to leave one alone, and it never names a file that does not exist yet. The brief prints each with the computed
-    list and refuses the story as not ready when a Read path does not exist at `origin/main`; the spec reviewer judges
-    that each entry is worth reading, not a prediction of what changes (D-010).
+    points the builder at the glossary's entries of the commands on this line alone, never from the prose (D-024).
   - **Refactor** (optional): for a story that changes no behaviour a person or an agent can see through `pinax` (see
     "Slicing"), what it keeps and what it deletes, in a sentence. Its done check is the black-box tests that already
     show what it keeps, then `scripts/dev check`. A test it adds pins what must not change and passes on the code as

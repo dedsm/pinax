@@ -97,6 +97,4 @@ Brain tests to cover: brain.nix hookTests and notifyTests.
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`
 - **Contexts**: Build and verification
-- **Read**: `flake.nix` — the flake's outputs and checks the module joins; `nix/package.nix` — the package the module
-  installs and where the tool paths are baked; `nix/git-crypt.nix` — the patched git-crypt it puts in `home.packages`
 

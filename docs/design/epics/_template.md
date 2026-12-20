@@ -33,7 +33,5 @@ Brain's behaviour (brain.py lines): <the ranges whose behaviour it matches, e.g.
 - **Done when**: `scripts/dev test tests/tests/<name>.rs` passes
 - **Contexts**: <the declaration's names of the contexts it works in, separated by semicolons> (index.md, D-010)
 - **Commands**: `pinax <verb>`, … (optional: the commands it adds or extends)
-- **Read**: `<an existing file>` — <why it is worth reading> (optional: a file worth reading, which holds the build
-  neither to change it nor to leave it alone)
 - **Refactor**: <what it keeps; what it deletes, and the tool in its place> (optional: a story that changes no
   behaviour, index.md)

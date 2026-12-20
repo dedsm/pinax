@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by D-024 (its computed Read list; its declared Contexts stand)
 date: 2026-12-19
 ---
 
