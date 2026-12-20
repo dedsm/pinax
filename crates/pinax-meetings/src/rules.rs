@@ -19,9 +19,14 @@ use pinax_pages::page::{Page, ref_values, stem, strip};
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
+use pinax_kernel::py::repr;
+use pinax_kernel::store::StoreFiles;
+
+use crate::evidence::{FORM, Subject, is_evidence, parse, section, subject_key};
 use crate::neutral::is_neutral;
 use crate::sensitive::{Sensitive, at_neutral_path, kind};
 use crate::state::{OpenFold, SeriesState, is_series};
+use crate::successors::Carried;
 use crate::topics::{Topic, topics_of};
 
 /// A sensitive page away from its neutral path.
@@ -30,6 +35,78 @@ pub const N1: Rule = Rule::new("meetings.n1");
 pub const N2: Rule = Rule::new("meetings.n2");
 /// A meeting page that does not carry an open topic of its series.
 pub const CARRY: Rule = Rule::new("meetings.carry");
+/// Two evidence pages for one subject.
+pub const ONE_PAGE: Rule = Rule::new("meetings.evidence-page");
+/// A line under `## Evidence` not of the evidence form.
+pub const EVIDENCE_FORM: Rule = Rule::new("meetings.evidence-form");
+/// A committed evidence line edited, removed or moved, or its page deleted or untagged.
+pub const PREPEND_ONLY: Rule = Rule::new("meetings.prepend-only");
+
+/// The evidence rules over `pages` (the store's pages with frontmatter, their texts in `files`), among those `judged`
+/// names (all when none does): two evidence pages for one subject, then `lost` (the gate's errors of committed lines
+/// with no successor, `successors`), then on each evidence page judged, in the pages' order, the committed lines it
+/// carries (`carried`, the gate's; empty in `check`) kept last, and each other line of the evidence form.
+pub fn evidence(
+    pages: &[(RelPath, Page)],
+    files: &dyn StoreFiles,
+    judged: Option<&BTreeSet<RelPath>>,
+    (carried, lost): (&Carried, Vec<Finding>),
+) -> Vec<Finding> {
+    let index = RefIndex::of(pages);
+    let is_judged = |path: &RelPath| judged.is_none_or(|j| j.contains(path));
+    let evidence: Vec<&(RelPath, Page)> = pages.iter().filter(|(_, p)| is_evidence(p)).collect();
+    let mut subjects: BTreeMap<Subject, Vec<&RelPath>> = BTreeMap::new();
+    for (path, page) in &evidence {
+        subjects.entry(subject_key(page, &index)).or_default().push(path);
+    }
+    let mut found = Vec::new();
+    for paths in subjects.values_mut().filter(|ps| ps.len() > 1 && ps.iter().any(|p| is_judged(p))) {
+        paths.sort();
+        let names: Vec<&str> = paths.iter().map(|p| p.as_str()).collect();
+        found.push(Finding::bare(
+            Severity::Error,
+            ONE_PAGE,
+            format!(
+                "two evidence pages for the same subject: {} — keep one and move the lines of the other into it",
+                names.join(", ")
+            ),
+        ));
+    }
+    found.extend(lost);
+    for (path, _) in evidence.into_iter().filter(|(p, _)| is_judged(p)) {
+        let Ok(text) = files.read_text(path) else { continue };
+        let lines = section(&text);
+        let mut checked: Vec<(usize, &str)> = lines.clone();
+        for (from, old) in carried.get(path).into_iter().flatten() {
+            let kept = lines
+                .len()
+                .checked_sub(old.len())
+                .is_some_and(|at| lines[at..].iter().map(|(_, l)| *l).eq(old.iter().map(String::as_str)));
+            if kept {
+                // a line already committed cannot be fixed in place: only what the commit adds is judged for its form
+                checked.truncate(checked.len().saturating_sub(old.len()));
+            } else {
+                let moved = if from == path { String::new() } else { format!(" (from {from})") };
+                found.push(Finding::error(
+                    PREPEND_ONLY,
+                    path,
+                    format!(
+                        "evidence is prepend-only — an existing line{moved} was edited, removed or moved; new lines go \
+                         on top (`pinax evidence \"…\"`)"
+                    ),
+                ));
+                checked.retain(|(_, l)| !old.iter().any(|o| o == l));
+            }
+        }
+        for (line, text) in checked {
+            if parse(text).is_none() {
+                let why = format!("evidence line is not `{FORM}`: {}", repr(strip(text)));
+                found.push(Finding::error(EVIDENCE_FORM, path, why).at_line(line));
+            }
+        }
+    }
+    found
+}
 
 /// The carry rule over `pages` (the store's pages with frontmatter): each meeting page among those `judged` names (all
 /// when none does) that lacks a topic still open after its series' meetings held before it; in the gate (`staged`)

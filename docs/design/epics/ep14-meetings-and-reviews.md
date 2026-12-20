@@ -108,7 +108,7 @@ Brain's behaviour (brain.py lines): 6225–6306 (evidence), 5827–5923 (the lin
 
 - **Size**: M: one command, its contract and the rules that keep its lines, which only make sense together.
 - **Risk**: low: a new command and its contract, with check findings on evidence pages alone.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST32
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/evidence.rs && scripts/dev check`

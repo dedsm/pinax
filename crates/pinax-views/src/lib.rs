@@ -5,6 +5,7 @@
 pub mod contract;
 pub mod day;
 pub mod day_text;
+pub mod evidence;
 pub mod head;
 pub mod health;
 pub mod links;

@@ -45,7 +45,8 @@ use pinax_kernel::store::StoreFiles;
 use pinax_lifecycle::skew::{self, Stamps};
 use pinax_lifecycle::stamp;
 use pinax_lifecycle::version::{STAMP, Stamp, StoreVersion, VersionReport, store_version};
-use pinax_meetings::rules::{carry, n1, n2};
+use pinax_meetings::rules::{carry, evidence, n1, n2};
+use pinax_meetings::successors::{Carried, successors, unreadable};
 use pinax_pages::discover::markdown;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::store_pages;
@@ -111,6 +112,7 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
         if meetings_in(&loaded).is_ok() {
             let pages = claims.unwrap_or_else(|| store_pages(&listed, cx.files));
             verdict.extend(n1(&pages, None));
+            verdict.extend(evidence(&pages, cx.files, None, (&Carried::new(), Vec::new())));
             verdict.extend(carry(&pages, None, false));
         }
     }
@@ -212,7 +214,7 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
                     verdict.extend(claimed_twice(&store_pages(snapshot.listed(), &snapshot)));
                 }
                 if meetings_in(&loaded).is_ok() {
-                    verdict.extend(neutral_rules(&snapshot));
+                    verdict.extend(neutral_rules(&snapshot, tree));
                 }
             }
             verdict
@@ -222,15 +224,31 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
     report(&verdict, note, args.strict, err)
 }
 
-/// N1 on the pages the commit writes and N2 on the commit, as the Gate's `snapshot` of the staged tree gives them:
-/// the pages it touches, and those with the paths it removes as what it changes. With no HEAD (a root commit) N2
-/// finds nothing.
-fn neutral_rules(snapshot: &Snapshot) -> Vec<Finding> {
+/// The Meetings context's rules on the commit, as the Gate's `snapshot` of the staged tree gives them: N1 on the
+/// pages it touches, N2 on them with the paths it removes as what it changes, the evidence rules on the pages it
+/// touches, their committed lines (as `tree`'s HEAD holds them at the paths it modifies or removes) carried, and the
+/// carry rule. With no HEAD (a root commit) N2 and prepend-only find nothing.
+fn neutral_rules(snapshot: &Snapshot, tree: &dyn StagedTree) -> Vec<Finding> {
     let pages = store_pages(snapshot.listed(), snapshot);
     let touched: BTreeSet<RelPath> = snapshot.touched().iter().cloned().collect();
     let changed: BTreeSet<RelPath> = touched.iter().chain(snapshot.removed()).cloned().collect();
     let mut found = n1(&pages, Some(&touched));
     found.extend(n2(&pages, &touched, &changed, snapshot.has_head()));
+    let mut carried = Carried::new();
+    let mut lost = Vec::new();
+    if snapshot.has_head() {
+        let candidates: Vec<RelPath> = changed.iter().filter(|p| p.as_str().ends_with(".md")).cloned().collect();
+        if !candidates.is_empty() {
+            match tree.head_texts(&candidates) {
+                Ok(head) => {
+                    let added: BTreeSet<RelPath> = touched.iter().filter(|p| !head.contains_key(*p)).cloned().collect();
+                    (carried, lost) = successors(&head, &pages, snapshot, &added);
+                }
+                Err(error) => lost.push(unreadable(&candidates, &error.to_string())),
+            }
+        }
+    }
+    found.extend(evidence(&pages, snapshot, Some(&touched), (&carried, lost)));
     found.extend(carry(&pages, Some(&touched), true));
     found
 }

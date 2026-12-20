@@ -13,6 +13,7 @@ use pinax_attention::token::Class;
 use pinax_capture::rotate::{KEEP_ENTRIES, MAX_LINES};
 use pinax_encryption::refusal::CommandClass;
 use pinax_kernel::manual_table::{ManualTable, Table};
+use pinax_meetings::evidence::Flags as EvidenceFlags;
 use pinax_meetings::series::Flags;
 use pinax_pages::new::Request;
 use pinax_pages::schema::{Attention, Horizon, Kind, Status};
@@ -119,6 +120,9 @@ pub enum Command {
     Snooze(SnoozeArgs),
     /// A meeting of a 1:1 or group series: create or refresh its page (open topics carried, promises listed).
     Meet(MeetArgs),
+    /// Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's
+    /// evidence (pinax.evidence/1).
+    Evidence(EvidenceArgs),
 }
 
 impl Command {
@@ -135,6 +139,7 @@ impl Command {
             Command::Encrypt(args) => args.json,
             Command::Links(args) => args.json,
             Command::Meet(args) => args.json,
+            Command::Evidence(args) => args.json,
             Command::Q(args) => args.json,
             Command::Review(args) => args.json,
             Command::Activity(args) => args.json || args.warm,
@@ -179,6 +184,10 @@ impl Command {
             Command::Meet(args) if args.reads() && args.json => CommandClass::ContractRead,
             Command::Meet(args) if args.reads() => CommandClass::PageReader,
             Command::Meet(_) => CommandClass::Writer,
+            // evidence's list: a document answers a locked store with its head; the text reads the pages.
+            Command::Evidence(args) if args.list && args.json => CommandClass::ContractRead,
+            Command::Evidence(args) if args.list => CommandClass::PageReader,
+            Command::Evidence(_) => CommandClass::Writer,
             Command::Reindex(args) if args.check && !args.staged => CommandClass::PageReader,
             Command::Reindex(_) => CommandClass::Writer,
             Command::Q(_) | Command::Activity(_) | Command::Review(_) => CommandClass::PageReader,
@@ -303,6 +312,28 @@ impl MeetArgs {
     pub fn named(&self) -> Option<&str> {
         self.reference.as_deref().filter(|r| !r.is_empty())
     }
+}
+
+/// `evidence`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct EvidenceArgs {
+    /// [<person>] "<what happened, impact>": a first word naming a person page is the subject, else it is you.
+    pub words: Vec<String>,
+    /// A page the line points at.
+    #[arg(long, value_name = "REF")]
+    pub page: Option<String>,
+    /// The person it came from.
+    #[arg(long = "from", value_name = "PERSON")]
+    pub from_: Option<String>,
+    /// The line's date (default: today).
+    #[arg(long, value_name = "YYYY-MM-DD|today")]
+    pub date: Option<String>,
+    /// Read only: the subject's evidence lines, newest first.
+    #[arg(long)]
+    pub list: bool,
+    /// With --list: the document (pinax.evidence/1).
+    #[arg(long)]
+    pub json: bool,
 }
 
 /// `check`'s arguments.
@@ -756,6 +787,13 @@ pub struct NewArgs {
     /// With --series: the dstask tag whose tasks belong to it.
     #[arg(long, value_name = "TAG")]
     pub dstask_tag: Option<String>,
+    /// The dated lines collected about you, or with --subject a person (resource + tags:[evidence]; a neutral ID for
+    /// a person's).
+    #[arg(long, group = "shape")]
+    pub evidence: bool,
+    /// With --evidence: who it is about, a person page or me (the default).
+    #[arg(long, value_name = "P")]
+    pub subject: Option<String>,
 }
 
 impl NewArgs {
@@ -785,6 +823,11 @@ impl NewArgs {
             grace_days: self.grace_days.as_deref(),
             dstask_tag: self.dstask_tag.as_deref(),
         }
+    }
+
+    /// The evidence flags, as given.
+    pub fn evidence(&self) -> EvidenceFlags<'_> {
+        EvidenceFlags { evidence: self.evidence, subject: self.subject.as_deref() }
     }
 
     /// The shape a flag asks for, when one does.

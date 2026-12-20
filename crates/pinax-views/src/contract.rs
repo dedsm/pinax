@@ -24,6 +24,7 @@ use serde_json::Value;
 use serde_json::ser::{Formatter, PrettyFormatter};
 
 use crate::day::DayDoc;
+use crate::evidence::EvidenceDoc;
 use crate::health::HealthDoc;
 use crate::links::LinksDoc;
 use crate::meet::{MeetingsDoc, PrepDoc, SeriesDoc};
@@ -102,6 +103,7 @@ fn schema_of<C: Contract>() -> Value {
 pub fn schemas() -> BTreeMap<String, Value> {
     BTreeMap::from([
         (DayDoc::id(), schema_of::<DayDoc>()),
+        (EvidenceDoc::id(), schema_of::<EvidenceDoc>()),
         (HealthDoc::id(), schema_of::<HealthDoc>()),
         (LinksDoc::id(), schema_of::<LinksDoc>()),
         (MeetingsDoc::id(), schema_of::<MeetingsDoc>()),
@@ -222,7 +224,15 @@ mod tests {
         let all = schemas();
         assert_eq!(
             all.keys().collect::<Vec<_>>(),
-            ["pinax.day/1", "pinax.health/1", "pinax.links/1", "pinax.meetings/1", "pinax.prep/1", "pinax.series/1"]
+            [
+                "pinax.day/1",
+                "pinax.evidence/1",
+                "pinax.health/1",
+                "pinax.links/1",
+                "pinax.meetings/1",
+                "pinax.prep/1",
+                "pinax.series/1"
+            ]
         );
         for (id, schema) in &all {
             assert_eq!(schema["title"], *id);

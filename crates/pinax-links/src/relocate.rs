@@ -26,9 +26,9 @@ use pinax_kernel::store::ReadError;
 use pinax_pages::discover;
 use pinax_pages::event;
 use pinax_pages::frontmatter::{parse, serialize};
-use pinax_pages::page::{Page, Value, reference, stem};
+use pinax_pages::page::{Page, Value, stem};
 use pinax_pages::plan::Store;
-use pinax_pages::resolve::shared_stems;
+use pinax_pages::resolve::{link_ref, shared_stems};
 use pinax_pages::schema::{Bucket, Kind, Status};
 use pinax_pages::slug::Slug;
 use regex::{Captures, Regex};
@@ -142,11 +142,7 @@ pub fn relocate(
     // The store as it is once the page has moved.
     let after: Vec<RelPath> = store.listed.iter().filter(|p| *p != from).cloned().chain([to.clone()]).collect();
     let old_ref = from.as_str().strip_suffix(".md").unwrap_or(from.as_str());
-    let new_ref = if shared_stems(&after).contains(new) {
-        to.as_str().strip_suffix(".md").unwrap_or(to.as_str())
-    } else {
-        reference(to.as_str())
-    };
+    let new_ref = link_ref(to.as_str(), &shared_stems(&after));
     let mut patterns = vec![link_to(old_ref)];
     if new != old {
         patterns.push(link_to(old));

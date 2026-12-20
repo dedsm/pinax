@@ -328,7 +328,7 @@ pub struct Meet {
 }
 
 /// The text of `page` with `body` in place of its own.
-fn with_body(page: &Page, body: &str) -> String {
+pub(crate) fn with_body(page: &Page, body: &str) -> String {
     let held = serialize(page);
     format!("{}{body}", &held[..held.len() - page.body().len()])
 }
