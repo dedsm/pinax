@@ -12,10 +12,12 @@ on:
 permissions:
   contents: read
 
-# One run at a time per ref: a pull request's newer head cancels its older run, whose verdict no longer counts; a push to
-# main is never cancelled, so each merge's package jobs write the cache.
+# One run at a time per pull request: its newer head cancels its older run, whose verdict no longer counts. Each push to
+# main (a merge) is a group of its own, its commit: a group cancels a run queued in it when a newer one queues, whatever
+# cancel-in-progress says, so a shared group for main would drop a merge's run, and its Cachix write, when three merges
+# came within one run.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # CI's Nix binary cache, the Cachix cache dedsm-pinax, used by CI alone: nothing configures it on a developer's machine,

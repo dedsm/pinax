@@ -392,7 +392,7 @@ the check says it skipped them and why and writes no `loop.xml`, which the gate 
 loop path changed (a change that touches the loop and whose check wrote none is refused), and where it cannot tell
 they run. Files given always run. `scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n
 shares of the test files (of those given, or all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a time
-per ref, a pull request's older run cancelled by its newer one; it runs `scripts/dev check --without loop` on
+per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs `scripts/dev check --without loop` on
 Linux and on macOS, which leaves the loop's tests out and says so, on macOS in two jobs, each a share of the
 workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each, formatting, clippy and the
 conformance checks in the first, the doctests in the last), and the loop's tests in jobs of their own beside it:
