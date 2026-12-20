@@ -11,8 +11,8 @@
 // own units and its advice, and waits for David whatever its advice. The tally judges each landed loop change once
 // five builds of a size ran on it, against that size's builds before it, on cost, time and quality (findings by
 // severity, CI runs red on the pushed head, defects found later in landed code), and its proposals' expectations; it
-// names the changes that share a window of builds as a set, and the risk triggers the briefs keep predicting over or
-// under their diffs. Nothing here reverts or changes anything: David decides (EP16's AC20 to AC22, Proofhouse's M0.01u,
+// names the changes that share a window of builds as a set, and the declared sizes and risks the re-ratings keep
+// setting lower or higher. Nothing here reverts or changes anything: David decides (EP16's AC20 to AC22, Proofhouse's M0.01u,
 // M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
@@ -1005,48 +1005,51 @@ export const tallyOf = (root, cfg) => {
   }
 }
 
-// What the tally prints, a measure's lines under its key (the config's measures, ST80): the keys it can print, which the
-// loop's tests hold to the config, so a measure printed with no decision is refused there.
-export const PRINTED = ['health', 'judge', 'trial', 'cache', 'reading', 'forecast', 'apart', 'phases', 'ci', 'roles', 'shell', 'models', 'passed_over', 'proposals']
-const linesOf = (t, cfg) => ({
-  health: [t.line, ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
-  ci: [t.ci.line, t.ci.baseline_text, ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText)],
-  phases: t.ci.builds.filter((b) => b.recorded || b.phases).slice(-5).map((b) => `check ${b.story}: phases ${(b.phases || []).map((p) => `${p.name} ${p.seconds} s${Number.isFinite(p.cpu) ? ` (${p.cpu} CPU s)` : ''}`).join(', ') || 'not recorded'}`),
-  passed_over: passedOverText(t),
-  roles: t.roles.map(
+// What the tally prints, a measure's lines under its key (the config's measures, ST80), each key's lines from the tally
+// and the config.
+const LINES = {
+  health: (t, cfg) => [t.line, ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
+  ci: (t, cfg) => [t.ci.line, t.ci.baseline_text, ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText)],
+  phases: (t, cfg) => t.ci.builds.filter((b) => b.recorded || b.phases).slice(-5).map((b) => `check ${b.story}: phases ${(b.phases || []).map((p) => `${p.name} ${p.seconds} s${Number.isFinite(p.cpu) ? ` (${p.cpu} CPU s)` : ''}`).join(', ') || 'not recorded'}`),
+  passed_over: (t, cfg) => passedOverText(t),
+  roles: (t, cfg) => t.roles.map(
     (r) =>
       `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
       `${r.turns} turns, ${r.calls} tool calls, ${r.reads.calls} reads (${r.reads.shell} through the shell)`,
   ),
-  reading: [
+  reading: (t, cfg) => [
     ...t.roles.filter((r) => r.together.builds).map((r) => `reads together, role ${r.role}: ${r.together.after_read} of ${r.together.reads} read requests right after another, over ${r.together.builds} build${r.together.builds === 1 ? '' : 's'}`),
     ...readingChangesText(t.changes, t.shown),
   ],
-  shell: t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
-  models: t.models.map((m) => {
+  shell: (t, cfg) => t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
+  models: (t, cfg) => t.models.map((m) => {
     const at = (model, effort) => `${model}${effort ? ` at ${effort}` : ''}`
     return `model of ${m.role}: ${at(m.from, m.effort.from)} -> ${at(m.to, m.effort.to)}: ${m.verdict} (${m.before.builds} before, ${m.after.builds} after)`
   }),
-  apart: t.apart.length ? [apartText(t.apart, cfg)] : [],
-  trial: t.trial
+  apart: (t, cfg) => t.apart.length ? [apartText(t.apart, cfg)] : [],
+  trial: (t, cfg) => t.trial
     ? [
         `trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`,
         ...(t.trial.briefed ? [offEffortText(t.trial)] : []),
         ...(t.trial.end ? [t.trial.end] : []),
       ]
     : [],
-  forecast: missesText(t.misses),
-  judge: [
+  forecast: (t, cfg) => missesText(t.misses),
+  judge: (t, cfg) => [
     ...changesText(t.changes, t.shown, cfg.retro.judge.least),
     ...(t.defects.length ? [`defects found in landed code: ${t.defects.slice(-10).map((d) => `${d.fixes} (fixed by ${d.commit.slice(0, 12)}${d.story ? ` in ${d.story}` : ''})`).join(', ')}`] : []),
   ],
-  cache: [
+  cache: (t, cfg) => [
     t.cache.last
       ? `cache lifetime over the last ${t.cache.last} build${t.cache.last === 1 ? '' : 's'}: ${t.cache.over} waited over ${t.cache.wait} s (longest ${t.cache.longest} s); builder cache writes ${money(t.cache.dollars)}, ${money(t.cache.at_5m)} at the 5-minute rate`
       : 'cache lifetime: no build measured yet',
   ],
-  proposals: [`proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`],
-})
+  proposals: (t, cfg) => [`proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`],
+}
+// The keys the tally can print, which the loop's tests hold to the config, so a measure printed with no decision is
+// refused there: derived from what prints, never a copy of it.
+export const PRINTED = Object.keys(LINES)
+const linesOf = (t, cfg) => Object.fromEntries(PRINTED.map((key) => [key, LINES[key](t, cfg)]))
 
 // Each measure the config declares, with whether it is past the point at which it retires (its `retires.rule`): the
 // trial once it has counted its builds, the cache measure once it has measured the cache rule's builds, a measure set to
@@ -1149,7 +1152,7 @@ const proposerBrief = (root, cfg) => {
     '',
     `You propose the build loop's next changes for David. Read the tally, \`${tallyFile}\`, the rules, \`${path.join(root, 'AGENTS.md')}\`, and the loop's README, \`${path.join(root, '.claude/skills/pinax/README.md')}\`.`,
     "The tally's `proposals` hold every past proposal with its state: never propose again one David dropped (its `reason` says why) or one he accepted.",
-    "Its `changes` judge each landed loop change against the builds before it, its quality (findings by severity, CI runs red on the pushed head, defects found later) beside its cost and time, and its proposals' expectations; a change that shares its window of builds with others is judged as that set. Its `misses` name the declared sizes and risks the general reviewers keep re-rating lower or higher from the code, and, in builds from before stories declared them, the risk triggers the briefs kept predicting over or under their diffs. Weigh them before you expect anything again.",
+    "Its `changes` judge each landed loop change against the builds before it, its quality (findings by severity, CI runs red on the pushed head, defects found later) beside its cost and time, and its proposals' expectations; a change that shares its window of builds with others is judged as that set. Its `misses` name the declared sizes and risks the general reviewers keep re-rating lower or higher from the code. Weigh them before you expect anything again.",
     "A proposal that adds or splits agents prices the cache writes and re-reads it causes, from each role's dollars by kind of token.",
     'Propose at most five changes to the loop (a script that gives a role the facts it reads, a model, an effort, an epic rule, a check), each with the arithmetic from the tally that justifies it.',
     '',
