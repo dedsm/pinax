@@ -5,7 +5,8 @@
 //! (the git adapter's probe), the pages and workspaces.md read, the claim written by the Pages context's plan, and the
 //! session hook's store lines put first: the store when it is not the default one (Attention's), a folder inside
 //! another store, and a plain store's encryption line (Attention's token). A locked store's hook is its store lines and
-//! the locked line. Every verb is refused with ContextOff when workspaces are switched off.
+//! the locked line. Every verb is refused with ContextOff when workspaces are switched off, but the hook, which says its
+//! store lines alone.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -52,6 +53,12 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         lines.extend(locked(&crypt, &state::git(cx)).tokens.iter().map(store_line));
         return said(&lines, out);
     }
+    let plain = args.hook && crypt == CryptState::Plain;
+    if args.hook && switched(cx).is_err() {
+        // switched off: the session still hears where its store is and how it is kept, never a refusal
+        lines.extend(plain.then(|| store_line(&plain_token())));
+        return said(&lines, out);
+    }
     switched(cx)?;
     if args.all {
         let file = file(cx)?;
@@ -74,9 +81,7 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         Err(e) => return Err(unreadable(&WORKSPACES, e).into()),
     };
     if args.hook {
-        if crypt == CryptState::Plain {
-            lines.push(store_line(&plain_token()));
-        }
+        lines.extend(plain.then(|| store_line(&plain_token())));
         lines.extend(advice(&found, &store, args.session.as_deref()));
         return said(&lines, out);
     }
