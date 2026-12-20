@@ -24,9 +24,9 @@ The person pages must exist first (`--person`). Series and meeting pages come ou
 
 git never encrypts a path, and every commit lists the paths it touched. So a **sensitive** page
 (a series and its meetings, and a perf review or evidence page about another person) has a
-neutral stem, `n-` and six random characters (`resources/n-7wq2mf.md`, its meetings at
-`resources/n-7wq2mf/<YYYY-MM-DD>-n-7wq2mf.md`), drawn by `pinax new`, which refuses a slug for
-these shapes. Two gate rules enforce it:
+neutral stem, `n-` and six characters derived from the page's shape and creation time
+(`resources/n-7wq2mf.md`, its meetings at `resources/n-7wq2mf/<YYYY-MM-DD>-n-7wq2mf.md`), given by
+`pinax new` (or `pinax mv --neutral`), which refuses a slug for these shapes. Two gate rules enforce it:
 
 - **N1**: every sensitive page has a neutral stem, and a meeting page sits at its series' path.
 - **N2**: a commit with a sensitive page does not also stage a person page it names (`with`,
