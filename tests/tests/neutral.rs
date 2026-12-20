@@ -271,7 +271,7 @@ fn switched_off_meetings_refuse_mv_neutral_and_check_says_nothing_of_n1() {
 fn switched_off_meetings_judge_no_n2_in_the_gate() {
     let s = git_store();
     s.write("pinax.toml", "[contexts]\nmeetings = \"off\"\n");
-    s.commit_all("pinax.toml: switched off");
+    s.commit_all("store: 1 file");
     s.write("resources/n-0000a2.md", &series_page("Second", &["pat-doe"], ""));
     touch_person(&s, "pat-doe");
     staged_check(&s).ok();
