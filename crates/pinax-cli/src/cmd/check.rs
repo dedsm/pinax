@@ -27,7 +27,6 @@ use std::path::Path;
 
 use pinax_capture::findings as inbox;
 use pinax_config::resolved::Resolved;
-use pinax_config::switches::{ContextSwitch, Switch};
 use pinax_config::validate::Unavailable;
 use pinax_encryption::state::CryptState;
 use pinax_fs::store::read_named;
@@ -113,8 +112,7 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
 /// Whether the Workspaces context's findings are judged: workspaces are on, as `contexts.workspaces` in `config` (its
 /// default when it cannot be read) and the store's `files` say.
 fn workspaces_on(config: &Result<Resolved, Unavailable>, files: &dyn StoreFiles) -> bool {
-    let setting = config.as_ref().map_or(Switch::Auto, |config| config.switch(ContextSwitch::Workspaces));
-    switched_on(setting, files).is_ok()
+    switched_on(super::workspaces::setting(config), files).is_ok()
 }
 
 /// The claims of `pages` that are no identity.
