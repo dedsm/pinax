@@ -1,12 +1,12 @@
 {
   description = "pinax: a local-first second brain that coding agents keep";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   # crane builds the package in two derivations, the crates' dependencies apart (nix/package.nix).
   inputs.crane.url = "github:ipetkov/crane";
   # Home Manager evaluates the module in its checks (nix/checks.nix); the module itself needs nothing from it.
   inputs.home-manager = {
-    url = "github:nix-community/home-manager";
+    url = "github:nix-community/home-manager/release-26.11";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 

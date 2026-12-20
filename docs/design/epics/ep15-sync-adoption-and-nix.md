@@ -142,7 +142,7 @@ Brain's behaviour (brain.py lines): — (no behaviour: the channel the package a
 - **Risk**: medium: every tool the package bakes in, the patched git-crypt among them, is rebuilt from another
   channel. The versions match but dstask's, which goes from 1.1.0 to 1.0.1 (the version brain baked in and the
   systems put on `PATH`), so the tests that drive dstask run on it for the first time.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST36
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`

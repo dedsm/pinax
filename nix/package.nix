@@ -70,7 +70,14 @@ craneLib.buildPackage (
       rm "$out/bin/pinax-schemas"
     '';
 
-    passthru = { inherit deps git-crypt nvim; };
+    passthru = {
+      inherit
+        deps
+        git-crypt
+        dstask
+        nvim
+        ;
+    };
 
     meta = {
       description = "A local-first second brain that coding agents keep";
