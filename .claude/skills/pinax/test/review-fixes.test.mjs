@@ -190,14 +190,16 @@ test("a critical or high finding fixed in any record, the tests reviewer's inclu
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': doneEpic() }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
-  // Re-rated low, above no floor: the general reviewer alone, and the tests reviewer's fixed finding still calls the
-  // reviewer of the fixes.
+  // Re-rated low, held at the declared high (ST80): the security reviewer too, and the tests reviewer's fixed finding
+  // still calls the reviewer of the fixes.
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   w.reviewer('g1', briefOf(w.records, 'general'), [])
   assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
+  reviewBy(w, w.records, 'security', 's1')
   const next = nextOf(w)
+  // The declared high holds the risk there, so the reviewer of the fixes is due on either ground.
   assert.equal(next.step, 'review-fix', next.why)
-  assert.match(next.why, /critical or high/)
+  assert.match(next.why, /critical or high|at high risk/)
 })
 
 test("after a rebase, next and the briefs name each fix by the commit that holds it now, and an answer the branch no longer holds is refused as stale before ready", () => {
