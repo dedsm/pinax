@@ -461,7 +461,7 @@ fn a_textconv_that_fails_leaves_the_verdict_as_it_was() {
 }
 
 #[test]
-fn a_page_git_shows_as_binary_is_an_error() {
+fn an_attribute_line_that_switches_the_diff_off_is_refused() {
     let s = store();
     s.write(PAGE, &project("P", "\nfirst\n"));
     s.commit_all("projects: 1 file");
