@@ -227,7 +227,8 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   it compiled the workspace's crates (`suite.rust`), sets each phase against the same phase in the base's last gated
   build measured alike (the latest landed report that keeps them measured warm in this checkout, its check compiling
   the workspace's crates or none of them as this one did: a loop-only build's clippy is no measure of a product
-  build's), and names a phase whose own CPU grew past `checkTime`'s threshold, so a slow test or a new dependency shows
+  build's; clippy and the build, whose CPU scales with the crates they compile, only against the same phase that
+  compiled as many, named apart otherwise, `suite.apart`), and names a phase whose own CPU grew past `checkTime`'s threshold, so a slow test or a new dependency shows
   in the build that added it: the gate flags a phase by its own CPU, never by its wall, which another lane's load
   stretches. A check measured cold is set against nothing.
 - The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
