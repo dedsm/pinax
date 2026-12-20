@@ -38,6 +38,15 @@ floors it cannot go below."
 - **Learning**: each report sets the declared calls beside the re-rated ones. The retro's tally names the calls that
   keep moving, and any change to the guidance it proposes waits for David.
 
+## Amended (ST80)
+
+A risk declared above the floors a script reads holds too. A story that declares high so a security reviewer reads
+the change once kept it only until the general reviewer re-rated it lower, which dropped the reviewer the declaration
+had called (the declared floor, EP16's AC118). The highest re-rating now counts never below the declared risk, the diff's
+triggers or a spec's own `Risk: high.`: the declared risk is a floor for the reviewers, so a re-rating never calls
+fewer of them than the declaration did. The forecast keeps comparing them as before: a declared risk that the
+re-rating puts lower is still recorded as a miss over, which only the diff's and the spec's floors can stop.
+
 ## Rejected
 
 - **The risk from the Files' paths, the higher of it and the diff's winning** (Pinax since 3a389c7): a script decides
