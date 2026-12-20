@@ -54,3 +54,26 @@ Brain tests to cover: test_fast_commit_msg (rotate line), rotate cases of test_s
 - **Done when**: `scripts/dev test tests/tests/log.rs && scripts/dev check`
 - **Contexts**: Kernel; Capture; Command line (composition root)
 - **Commands**: `pinax log`, `pinax rotate-log`
+
+### ST87: Capture V: the log's file names have one source
+
+The activity log's file name and its archive folder's name are declared once, in Kernel, which every context reads:
+the code that reads or matches the log's paths (Capture, the link lint, the commit message's buckets, activity's
+history read, the commit's log path) takes them from there instead of a copy of its own. The published text that names
+the log (messages, help, the scaffold's manual) stays as it is; nothing a person sees changes.
+
+- **AC1** `check`: every black-box test passes unchanged, and `scripts/dev check` passes with the declaration's reads
+  as the change leaves them (a decision record where a context's reads change).
+
+Brain's behaviour (brain.py lines): — (no behaviour changes)
+
+- **Size**: S: one fact read from its owner instead of its copies, across the contexts that name it; no behaviour.
+- **Risk**: high: the commit's log path changes where it reads its name, under the risk table's path floor for Commits;
+  Kernel, which every context reads, gains a published fact, and the declaration's reads may change.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/log.rs tests/tests/links.rs tests/tests/commit_messages.rs tests/tests/activity.rs tests/tests/commit.rs tests/tests/perf.rs && scripts/dev check`
+- **Contexts**: Kernel; Links; Commits; Activity; Capture
+- **Refactor**: every command's output, exit and files stay, their black-box tests unchanged; it deletes the copies of
+  the log's names outside Kernel. It answers ST56's rejected R1, with `Fixes-story: ST56`.
