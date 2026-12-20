@@ -7,7 +7,7 @@ import { SEVERE, findingsOf, reratingOf, reviewBrief, reviewRecords } from './br
 import {
   LEVELS,
   SIZES,
-  agentOf,
+  briefedAgent,
   base,
   commitPatch,
   commits,
@@ -21,7 +21,6 @@ import {
   patchOf,
   readBrief,
   readJson,
-  readLines,
   recordsOf,
   refuse,
   riskNow,
@@ -65,15 +64,10 @@ const brief = (root, cfg, story, rest) => {
 const record = (root, cfg, story, rest, opts) => {
   const [kind, agentId] = rest
   if (!kind || !agentId) refuse('usage: review record <kind> <agent id> [--session <id>]')
-  const agent = agentOf(root, sessionId(opts.session), agentId)
-  // A review is the script's: a read-only reviewer, told only to read the brief the script wrote for this kind.
-  if (agent.meta.agentType !== 'pinax-reader') {
-    refuse(`the agent ${agent.id} ran as ${agent.meta.agentType || 'an unknown type'}, not pinax-reader: start the reviewer as the read-only type`)
-  }
-  const first = readLines(agent.transcript).find((l) => l.type === 'user' && l.message)
-  const said = first ? (typeof first.message.content === 'string' ? first.message.content : JSON.stringify(first.message.content)) : ''
-  // Told that and nothing else: `Read <the brief> and do what it says.`, as review brief prints it.
-  const told = said.trim().match(new RegExp(`^Read (?:\\S*/)?(review-brief-${kind}-[0-9a-f]{12})\\.md and do what it says\\.$`))
+  // A review is the script's: a read-only reviewer, told only to read the brief the script wrote for this kind
+  // (`Read <the brief> and do what it says.`, as review brief prints it).
+  const { agent, told: named } = briefedAgent(root, sessionId(opts.session), agentId, 'pinax-reader', `review-brief-${kind}-[0-9a-f]{12}\\.md`, 'the reviewer')
+  const told = named && [named[0], named[1].replace(/\.md$/, '')]
   if (!told) {
     refuse(`the agent ${agent.id} was not told only to read a ${kind} brief the script wrote ("Read <brief> and do what it says."): its brief is the script's alone`)
   }

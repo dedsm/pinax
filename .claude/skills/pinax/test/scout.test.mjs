@@ -15,7 +15,8 @@ const retroHeld = (w, at, landed = 1) => {
 }
 // The scout of a build (ST86), as Claude Code records one: an agent of session-1 of the scout's type, told only to read
 // the brief given, its requests on Haiku from `at` on, a second apart, its last message the digest given.
-const scoutAgent = (w, id, briefFile, digest, { at = new Date().toISOString(), requests = 2, use = usage(100000, 1000, 10000), type = 'pinax-scout', description = 'scout' } = {}) => {
+// Given `handback`, its last message hands the digest back by the hand-back tool, with no text.
+const scoutAgent = (w, id, briefFile, digest, { at = new Date().toISOString(), requests = 2, use = usage(100000, 1000, 10000), type = 'pinax-scout', description = 'scout', handback = false } = {}) => {
   const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
   fs.mkdirSync(folder, { recursive: true })
   const t0 = Date.parse(at)
@@ -24,7 +25,7 @@ const scoutAgent = (w, id, briefFile, digest, { at = new Date().toISOString(), r
     ...Array.from({ length: requests }, (_, i) => ({
       type: 'assistant',
       timestamp: new Date(t0 + (i + 1) * 1000).toISOString(),
-      message: { id: `${id}-${i + 1}`, model: 'claude-haiku-5-5', content: [{ type: 'text', text: i === requests - 1 ? digest : 'Reading.' }], usage: use },
+      message: { id: `${id}-${i + 1}`, model: 'claude-haiku-5-5', content: i === requests - 1 && handback ? [{ type: 'tool_use', id: `${id}-h`, name: 'SubagentHandback', input: { message: digest } }] : [{ type: 'text', text: i === requests - 1 ? digest : 'Reading.' }], usage: use },
     })),
   ]
   fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
@@ -93,6 +94,16 @@ test('for an M build the trial covers, next names the scout between the brief an
   assert.deepEqual(record.paths, ['crates/pinax-kernel/src/lib.rs', 'tests/src/lib.rs'], 'the files it names that the checkout holds')
   assert.equal(record.agent, 's1')
   assert.equal(nextOf(w).step, 'tests')
+})
+
+test("the scout's digest handed back by the hand-back tool is the digest, never a message before it", () => {
+  const w = world('scout-handback', { story: M })
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  scoutAgent(w, 'h1', path.join(w.records, 'scout-brief.md'), DIGEST, { handback: true })
+  const recorded = w.loop('scout', 'record', 'h1')
+  assert.equal(recorded.status, 0, recorded.out + recorded.err)
+  assert.equal(fs.readFileSync(path.join(w.records, 'digest.md'), 'utf8').trim(), DIGEST, 'the hand-back, not "Reading."')
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.records, 'scout.json'), 'utf8')).paths, ['crates/pinax-kernel/src/lib.rs', 'tests/src/lib.rs'])
 })
 
 test("the scout's record refuses an agent not of the scout's type, or not told only to read its brief", () => {

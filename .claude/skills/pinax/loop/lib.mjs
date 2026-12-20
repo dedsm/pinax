@@ -807,6 +807,37 @@ export const agentOf = (root, session, agent) => {
   return { id, transcript, meta: readJson(path.join(folder, `agent-${id}.meta.json`), {}) }
 }
 
+// An agent that ran on a brief the script wrote: of the type given, and told only `Read <brief> and do what it says.`,
+// its brief's file name matching `brief` (a pattern of the name alone). It returns the agent and that file name's match.
+export const briefedAgent = (root, session, agentId, type, brief, what) => {
+  const agent = agentOf(root, session, agentId)
+  if (agent.meta.agentType !== type) refuse(`the agent ${agent.id} ran as ${agent.meta.agentType || 'an unknown type'}, not ${type}: start ${what} as that type`)
+  const first = readLines(agent.transcript).find((l) => l.type === 'user' && l.message)
+  const said = first ? (typeof first.message.content === 'string' ? first.message.content : JSON.stringify(first.message.content)) : ''
+  const told = said.trim().match(new RegExp(`^Read (?:\\S*/)?(${brief}) and do what it says\\.$`))
+  return { agent, told }
+}
+
+// A message's text, and what it handed back to its caller: a subagent may end by a hand-back tool, its report the
+// tool's input.
+const messageText = (m) =>
+  m.content
+    .map((b) => (b && b.type === 'text' ? b.text : b && b.type === 'tool_use' && /handback/i.test(b.name || '') ? String(b.input?.message || b.input?.report || '') : ''))
+    .filter(Boolean)
+    .join('\n')
+// What an agent's last message said, read from its own transcript, never retold: its text and its hand-back, the
+// last message that has either (ST86's scout keeps it as its digest).
+export const finalText = (transcript) => {
+  const lines = readLines(transcript)
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = lines[i].message
+    if (lines[i].type !== 'assistant' || !m || !Array.isArray(m.content)) continue
+    const text = messageText(m).trim()
+    if (text) return { text, model: m.model || null }
+  }
+  return { text: '', model: null }
+}
+
 // The JSON an agent's last message ends with, in a ```json fence: what the agent itself said, read from its own
 // transcript, never retold. A fence whose JSON does not parse gives no data and the parser's message, so a block that
 // is there but broken is told from one that is missing (P29).
@@ -815,11 +846,7 @@ export const finalJson = (transcript) => {
   for (let i = lines.length - 1; i >= 0; i--) {
     const m = lines[i].message
     if (lines[i].type !== 'assistant' || !m || !Array.isArray(m.content)) continue
-    // Its text, and what it handed back to its caller (a subagent may end by a hand-back tool, its report the input).
-    const text = m.content
-      .map((b) => (b && b.type === 'text' ? b.text : b && b.type === 'tool_use' && /handback/i.test(b.name || '') ? String(b.input?.message || b.input?.report || '') : ''))
-      .filter(Boolean)
-      .join('\n')
+    const text = messageText(m)
     const fences = [...text.matchAll(/```json\s*\n([\s\S]*?)\n```/g)]
     if (!fences.length) continue
     try {

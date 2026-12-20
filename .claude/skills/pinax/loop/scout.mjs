@@ -9,7 +9,7 @@
 //   scout record <agent> [--session <id>]   the scout's digest, read from its own transcript, and the files it names
 import fs from 'node:fs'
 import path from 'node:path'
-import { agentOf, config, currentStory, git, now, options, readJson, readLines, recordsOf, refuse, sessionId, top, writeJson } from './lib.mjs'
+import { briefedAgent, config, currentStory, finalText, git, now, options, readJson, recordsOf, refuse, sessionId, top, writeJson } from './lib.mjs'
 import { builds, scoutBuilds } from './tally.mjs'
 
 export const BRIEF = 'scout-brief.md'
@@ -83,22 +83,6 @@ export const writeScoutBrief = (root, cfg, record) => {
   return path.relative(root, file)
 }
 
-// The text of an agent's last message: what it said, read from its own transcript.
-const lastText = (transcript) => {
-  const lines = readLines(transcript)
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = lines[i].message
-    if (lines[i].type !== 'assistant' || !m || !Array.isArray(m.content)) continue
-    const text = m.content
-      .filter((b) => b && b.type === 'text')
-      .map((b) => b.text)
-      .join('\n')
-      .trim()
-    if (text) return { text, model: m.model || null }
-  }
-  return { text: '', model: null }
-}
-
 // The files a digest names that the checkout tracks, in the order it names them: each run of path characters, a
 // line range after it (`:12-30`) and a checkout's absolute prefix aside. Our own few lines: no library reads the paths a
 // piece of prose names.
@@ -122,14 +106,11 @@ const record = (root, cfg, story, rest, opts) => {
   const said = readJson(path.join(dir, 'brief.json'))
   if (!said?.models?.scout) refuse(`${story}'s brief set no scout: the trial covers ${(cfg.models.scout?.sizes || []).join(' and ') || 'no'} builds while it counts`)
   const type = cfg.models.scout.agent || 'pinax-scout'
-  const agent = agentOf(root, sessionId(opts.session), agentId)
-  if (agent.meta.agentType !== type) refuse(`the agent ${agent.id} ran as ${agent.meta.agentType || 'an unknown type'}, not ${type}: start the scout as its own agent`)
-  const first = readLines(agent.transcript).find((l) => l.type === 'user' && l.message)
-  const told = first ? (typeof first.message.content === 'string' ? first.message.content : JSON.stringify(first.message.content)) : ''
-  if (!new RegExp(`^Read (?:\\S*/)?${BRIEF.replace('.', '\\.')} and do what it says\\.$`).test(told.trim())) {
+  const { agent, told } = briefedAgent(root, sessionId(opts.session), agentId, type, BRIEF.replace('.', '\\.'), 'the scout')
+  if (!told) {
     refuse(`the agent ${agent.id} was not told only to read the scout's brief ("Read ${path.relative(root, path.join(dir, BRIEF))} and do what it says."): its brief is the script's alone`)
   }
-  const { text, model } = lastText(agent.transcript)
+  const { text, model } = finalText(agent.transcript)
   if (!text) return { status: 1, text: `the scout ${agent.id} ended with no digest: ask it again for one, or start another`, story }
   fs.writeFileSync(path.join(dir, DIGEST), `${text}\n`)
   const out = { agent: agent.id, model, at: now(), digest: DIGEST, bytes: Buffer.byteLength(text), paths: namedPaths(root, text) }
