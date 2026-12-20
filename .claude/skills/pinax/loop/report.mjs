@@ -185,7 +185,10 @@ export const report = async (args) => {
   // A run whose pull request merged (land.json): its own commits, which the merge squashed, from its land record, never
   // from the base, which holds one commit of it.
   const merged = readJson(path.join(dir, 'land.json'))
-  const ownCommits = merged?.merge && merged.base && merged.head ? commits(root, merged.base, merged.head) : null
+  // Read from git while the clone holds them (land keeps them under refs/pinax/landed/<id>); else as the land record
+  // keeps them, each with its paths, from another clone.
+  const held = merged?.merge && merged.base && merged.head && git(['cat-file', '-e', `${merged.head}^{commit}`], { cwd: root, allow: true }) !== null
+  const ownCommits = merged?.merge && merged.base && merged.head ? (held ? commits(root, merged.base, merged.head) : (merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject, story: c.story ?? null, fixes: c.fixes || [], files: c.files || [] }))) : null
   const change = kind === 'specs' ? (ownCommits ? specChangeOf(root, cfg, ownCommits) : specChange(root, cfg)) : null
   const own = change && change.id === story
   const project = projectDir(root)

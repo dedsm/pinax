@@ -15,7 +15,8 @@ review; a story that reshapes the tests alone has no red and no code, its tests 
 A built story reaches `origin/main` through a pull request, as one commit (D-026): `loop.mjs push` sends only a HEAD the
 loop has found ready (its gate passed at that commit and its review is settled), squashed onto `origin/main`'s tip, to
 `story/<id>`, and opens the pull request; `loop.mjs land` merges it with a merge commit once its checks passed. `main`
-takes no direct push. The story's own commits stay in this checkout's history and in the pull request's text.
+takes no direct push. The story's own commits stay in this clone under `refs/pinax/landed/<id>`, and by sha and subject in
+the pull request's text and the report.
 
 The scripts run as `origin/main` has them, so a change that edits the loop never grades itself with its own copy; each
 record names the loop's commit and digest. Each step exits 0 when it did its work, 1 on a verdict against the change

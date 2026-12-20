@@ -39,7 +39,9 @@ rebase and no new gate: CI's full check on both platforms is the proof), its new
 again, and a rebase GitHub cannot make sends the build to rebase, gate and push again. The report reads the story's own
 commits from `land.json`, never from `main`, which holds one commit of them, and records its pull request (number,
 URL, branch), the squashed commit, the merge and those commits (`pull_request`, absent from a report written before).
-The story's own commits stay in the pull request and in the checkout's reflog.
+The story's own commits stay in the clone under `refs/pinax/landed/<id>` (a local ref, never pushed), and by sha and
+subject in the pull request's text, `land.json` (with their paths, which the report reads from another clone) and the
+report.
 
 `node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
 change to the epics and docs alone takes a shorter path: the gate and one spec reviewer (and the architecture

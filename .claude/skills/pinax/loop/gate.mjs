@@ -525,7 +525,7 @@ export const push = async () => {
     subject: squash.subject,
     pr: { number: pr.number, url: pr.url },
     pr_head: squash.commit,
-    commits: list.map((c) => ({ sha: c.sha, subject: c.subject, story: c.story, fixes: c.fixes })),
+    commits: list.map((c) => ({ sha: c.sha, subject: c.subject, story: c.story, fixes: c.fixes, files: c.files })),
     at: now(),
   }
   writeJson(path.join(dir, 'push.json'), record)
@@ -651,6 +651,9 @@ export const land = async () => {
     at: now(),
   }
   writeJson(path.join(dir, 'land.json'), record)
+  // The story's own commits kept reachable in this clone past the reset (refs/pinax/landed/<id>), so no gc takes what
+  // the report reads; its pull request and its land record name them by sha and subject besides.
+  git(['update-ref', `refs/pinax/landed/${story}`, tip], { cwd: root, allow: true })
   const reset = run(['git', 'reset', '--quiet', '--keep', cfg.base], { cwd: root })
   const where = reset.status === 0 ? `the checkout is at ${cfg.base}` : `the checkout could not be reset to ${cfg.base} (${reset.stderr.trim()}): reset it by hand (git reset --keep ${cfg.base})`
   return {

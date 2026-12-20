@@ -59,8 +59,9 @@ direct push, before the ruleset exists.
 ## Costs
 
 Each story waits for CI before it lands (a run, about 3 minutes warm), and a second wait when another story merged
-first and its branch is rebased. A story's individual commits are no longer on `main`: they live in the checkout's
-reflog and in the pull request's text, and the reports name them. Every Cachix write now waits for a merge.
+first and its branch is rebased. A story's individual commits are no longer on `main` or any remote: they stay in the
+building clone under `refs/pinax/landed/<id>`, and by sha and subject (with their paths) in the pull request's text,
+the land record and the report. Every Cachix write now waits for a merge.
 
 ## Reversal
 

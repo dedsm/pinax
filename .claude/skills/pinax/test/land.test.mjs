@@ -168,3 +168,22 @@ test("push squashes the story's own commits alone: one of another story, or of n
   assert.match(refused.out, new RegExp(`${stray.slice(0, 12)} \\(ST09\\) feat\\(kernel\\): another story, not landed`))
   assert.throws(() => remoteRev(w, 'refs/heads/story/ST01'), 'nothing pushed')
 })
+
+test("a merged story's own commits stay in the clone under refs/pinax/landed, and its report reads them from its land record once they are gone", () => {
+  const w = world('land-kept', fast)
+  pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
+  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  landStory(w)
+  assert.equal(w.sh(['git', 'rev-parse', 'refs/pinax/landed/ST01']), tip)
+  // Another clone, or a gc after the ref was dropped: the commits are no longer here to read.
+  w.sh(['git', 'update-ref', '-d', 'refs/pinax/landed/ST01'])
+  w.sh(['git', 'update-ref', '-d', 'ORIG_HEAD'])
+  w.sh(['git', 'reflog', 'expire', '--expire=now', '--all'])
+  w.sh(['git', 'gc', '-q', '--prune=now'])
+  assert.throws(() => w.sh(['git', 'cat-file', '-e', `${tip}^{commit}`]), 'the commits are gone')
+  const report = w.loop('report', '--status', 'landed')
+  assert.equal(report.status, 0, report.err)
+  const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
+  assert.equal(r.pull_request.commits.length, 2)
+  assert.equal(r.forecast.risk.actual.level, 'medium', "the risk counted from the paths the land record keeps (a dev command's)")
+})
