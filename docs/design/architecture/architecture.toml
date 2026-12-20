@@ -644,6 +644,12 @@ kind = "tooling"
 pattern = "tooling"
 paths = ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock", "nix/**", "scripts/**", "tools/**", "xtask/**",
          "rustfmt.toml", ".gitignore", ".envrc", ".github/**", ".claude/**", "skills/**"]
+published = [
+  { part = "hook-protocol", paths = ["nix/hooks/session-start.sh", "nix/hooks/health-notify.sh", "nix/module.nix",
+                                     "flake.nix"] },
+  { part = "environment", paths = ["nix/hooks/session-start.sh", "nix/package.nix"] },
+  { part = "contracts", paths = ["nix/package.nix"] },
+]
 reads = []
 uses = ["cargo", "clippy", "nix"]
 
@@ -753,7 +759,7 @@ adapters = ["git"]
 [[port]]
 name = "Notifier"
 defined_in = "outside the binary"
-adapters = ["Nix wrapper: notify-send / macOS notifier (as brain)"]
+adapters = ["Nix wrapper: notify-send / osascript on macOS, or the module's notify.sender"]
 status = "not in the binary: pinax prints the text and exit status, the wrapper sends"
 [[port]]
 name = "Editor"

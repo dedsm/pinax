@@ -4,12 +4,18 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   # crane builds the package in two derivations, the crates' dependencies apart (nix/package.nix).
   inputs.crane.url = "github:ipetkov/crane";
+  # Home Manager evaluates the module in its checks (nix/checks.nix); the module itself needs nothing from it.
+  inputs.home-manager = {
+    url = "github:nix-community/home-manager";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
   outputs =
     {
       self,
       nixpkgs,
       crane,
+      home-manager,
     }:
     let
       systems = [
@@ -33,8 +39,11 @@
 
       packages = forAll (pkgs: rec {
         pinax = pinaxFor pkgs;
+        git-crypt = pinax.git-crypt;
         default = pinax;
       });
+
+      homeManagerModules.default = import ./nix/module.nix { inherit (self) packages; };
 
       devShells = forAll (pkgs: {
         # The sums of what CI downloads in place of Nix ride along as the shell's environment (nix/ci-downloads.nix),
@@ -57,6 +66,7 @@
                 dstask
                 nodejs
                 shellcheck
+                jq
               ]
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
                 bubblewrap
@@ -71,7 +81,12 @@
         let
           pinax = self.packages.${pkgs.stdenv.hostPlatform.system}.pinax;
         in
-        {
+        import ./nix/checks.nix {
+          inherit pkgs pinax home-manager;
+          inherit (pkgs) lib;
+          module = self.homeManagerModules.default;
+        }
+        // {
           package = pinax;
           # The crates' dependencies, built apart from Pinax's own source (nix/package.nix): the package fails to
           # evaluate here unless it takes its compiled artifacts from that derivation, the one CI's binary cache keeps.

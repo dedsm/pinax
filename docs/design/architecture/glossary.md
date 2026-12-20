@@ -1339,8 +1339,8 @@ the pages the commit writes and, on the store's pass, the claims the index holds
 ### Tools
 Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_DSTASK, PINAX_GITCRYPT, PINAX_GPG; empty means
 unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_DSTASK`, `PINAX_BAKED_GITCRYPT`,
-`PINAX_BAKED_GPG`… read at compile time; none in a dev build, and none in the Nix package, whose
-wrapper sets `--set-default PINAX_GIT` instead) > PATH. git runs on the store as `git --literal-pathspecs
+`PINAX_BAKED_GPG`… read at compile time; none in a dev build; the Nix package compiles in its git, dstask, patched
+git-crypt and gpg, and `PINAX_BAKED_NVIM`, its Neovim, which no command opens yet) > PATH. git runs on the store as `git --literal-pathspecs
 --no-replace-objects -C <store>` (the objects as the repository holds them, as a push sends them: brain followed
 refs/replace/*, which can hide a plaintext commit or blob from the gate), without the variables `git rev-parse
 --local-env-vars` lists (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE…), so a caller's repository never moves the store; the
@@ -1389,7 +1389,8 @@ pinax.links/1: the head, then `to` (a PageRef: `path`, `stem`, `title` (the fron
 sorted by path); `to` null and `from` [] when the store cannot be read.
 Each contract's JSON schema is derived from its type (Views' `contract`) and printed by the `pinax-schemas` binary as
 one object keyed by contract id; `scripts/dev` writes it to `target/pinax-schemas.json` and names it in PINAX_SCHEMAS,
-which the black-box tests validate every document against. The goldens are under tests/fixtures/golden/.
+which the black-box tests validate every document against. The goldens are under tests/fixtures/golden/. The Nix
+package installs them as files (`share/pinax/schemas/<id>.v<N>.json`) and not the `pinax-schemas` binary.
 
 ### Hook protocol
 Shim: `#!/bin/sh\n# pinax-hook {name} v1\nexec {pinax} hook {name} "$@"\n`, `{pinax}` this binary's path (current_exe)
@@ -1428,7 +1429,25 @@ conflict followed by what git said, each line indented two spaces. Then it warms
 `detach` (the default) starts `pinax --store <store> activity --warm` in a process group of its own and returns,
 `inline` warms it before returning, `off` does nothing.
 Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pinax health --hook`, `pinax notify
---claim` (0 due, 3 not due) then `pinax health --notify`.
+--claim` (0 due, 3 not due) then `pinax health --notify`. The flake's Home Manager module (`homeManagerModules.default`,
+options under `programs.pinax`: `enable`, `package`, `nvim`, `notify.enable`, `notify.sender`, `claudeCode.enable`,
+`claudeCode.sessionStart` (read-only: the SessionStart entries for ~/.claude/settings.json, matcher
+`startup|resume|clear`, command `~/.local/bin/claude-pinax-health.sh`), `antigravity.enable`) installs the package
+(its schemas under `share/pinax/schemas`, `<id>.v<N>.json` for each contract `<id>/<N>`) and its git-crypt; on every
+switch with `~/pinax/.git`, `pinax hooks --install` and `pinax encrypt --repoint` (otherwise, on stderr, no store at
+~/pinax: run `pinax init ~/pinax`, or `pinax clone <url> ~/pinax`); the notifier `pinax-health` (a systemd user timer `*:0/15`,
+Persistent, or a launchd agent at minutes 0, 15, 30, 45), which sends health's lines, `pinax notify failed — run: pinax
+notify --status` for a claim exiting other than 0 or 3, or `pinax health failed — run: pinax health` for health exiting
+2 or 1 with no text; and for Claude Code (`~/.claude/skills/pinax/`: SKILL.md, templates) and Antigravity (the plugin
+`~/.gemini/config/plugins/pinax/`: plugin.json, skills/pinax/, hooks.json's `pinax-health` SessionStart, timeout 15)
+the skill and the SessionStart hook. The hook reads the directory and session from its input (Claude Code: `cwd`,
+`session_id`), acts on health's exit status alone (0: its text to the agent; 1 with text: to the agent, and plain
+`pinax health --no-fetch`'s text, the tokens, shown to the person as `pinax health: <text>`; 2, or 1 with no text:
+`pinax health failed — run: pinax health` to both), gives the agent where's text too (`pinax where failed — run: pinax
+where --hook` when where exits non-zero) and always exits 0;
+Claude Code gets `{systemMessage?, hookSpecificOutput: {hookEventName: "SessionStart", additionalContext}}` (nothing
+when there is nothing to say), Antigravity `{injectSteps: [{systemMessage: {systemMessage}}…]}` (else `{}`).
+SKIP_PINAX_HOOK in the environment, any value, silences it.
 
 ### Test seam
 PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]] picks the FixedClock (date alone means 12:00 local; a date and time without
@@ -1463,6 +1482,7 @@ pinax.fixedClockCommits true`)`, unless the store's own git config (`--local`, n
 | BRAIN_GIT, BRAIN_GITCRYPT, BRAIN_DSTASK | PINAX_GIT, PINAX_GITCRYPT, PINAX_DSTASK |
 | BRAIN_FETCH_TIMEOUT, BRAIN_AUTOPUSH, BRAIN_HOOK_PUSH | PINAX_FETCH_TIMEOUT, PINAX_AUTOPUSH, PINAX_HOOK_PUSH |
 | BRAIN_TEST, BRAIN_TODAY, BRAIN_NOW | PINAX_NOW |
+| SKIP_BRAIN_HOOK | SKIP_PINAX_HOOK |
 | BRAIN_TEST_SEED | — (ids derived) |
 | BRAIN_TEST_CLOCK_BUDGET | machine key activity.budget_seconds |
 | BRAIN_TEST_WARM | machine key hooks.warm |
