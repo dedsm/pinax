@@ -121,15 +121,15 @@ impl Snapshot {
             held.iter().map(|p| (p.clone(), added_lines(heads.get(p).map(String::as_str), &texts[p]))).collect();
         let raw_modified = tree.changed(Change::Modified, Some(RAW_DIR))?;
         let new_files = tree.changed(Change::Added, None)?;
-        // What the commit writes and removes, read as brain reads it, without renames: a file moved whole is a path
-        // the index holds and HEAD does not, its old path one HEAD holds and the index does not.
-        let head = tree.head_ids()?;
-        let held: BTreeSet<&RelPath> = listed.iter().collect();
-        let mut touched: BTreeSet<RelPath> = written.iter().chain(&new_files).cloned().collect();
-        touched.extend(listed.iter().filter(|p| !head.contains_key(*p)).cloned());
-        let removed = head.keys().filter(|p| !held.contains(p)).cloned().collect();
-        let touched = touched.into_iter().collect();
-        let has_head = !head.is_empty();
+        // What the commit writes and removes, read as brain reads it (ACMT, without renames): each path the index
+        // holds as HEAD does not (a new path, a file moved whole, another object, another type), and each path HEAD
+        // holds that the index does not.
+        let index = tree.entries()?;
+        let head = tree.head()?;
+        let has_head = head.is_some();
+        let head = head.unwrap_or_default();
+        let touched = index.iter().filter(|(p, entry)| head.get(*p) != Some(*entry)).map(|(p, _)| p.clone()).collect();
+        let removed = head.keys().filter(|p| !index.contains_key(*p)).cloned().collect();
         Ok(Snapshot { listed, texts, written, added, raw_modified, new_files, touched, removed, has_head })
     }
 
@@ -149,8 +149,8 @@ impl Snapshot {
         &self.written
     }
 
-    /// The paths the commit adds, copies or modifies, and every path the index holds that HEAD does not (a file
-    /// moved whole among them): what it writes, sorted.
+    /// Each path the index holds as HEAD does not (a new path, a file moved whole, another object or another type):
+    /// what the commit writes, sorted.
     pub fn touched(&self) -> &[RelPath] {
         &self.touched
     }
@@ -160,7 +160,7 @@ impl Snapshot {
         &self.removed
     }
 
-    /// Whether there is a HEAD with files: false for a root commit.
+    /// Whether there is a HEAD: false for a root commit.
     pub fn has_head(&self) -> bool {
         self.has_head
     }
@@ -323,6 +323,10 @@ mod tests {
 
         fn head_ids(&self) -> Result<BTreeMap<RelPath, ObjectId>, StagedTreeError> {
             Ok(BTreeMap::new())
+        }
+
+        fn head(&self) -> Result<Option<BTreeMap<RelPath, Entry>>, StagedTreeError> {
+            Ok(None)
         }
 
         fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError> {

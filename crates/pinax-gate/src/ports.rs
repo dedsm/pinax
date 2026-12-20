@@ -102,6 +102,10 @@ pub trait StagedTree {
     /// The object HEAD records at each of its blob paths; none before the first commit.
     fn head_ids(&self) -> Result<BTreeMap<RelPath, ObjectId>, StagedTreeError>;
 
+    /// HEAD's blob paths as entries (whether each is a regular file, and its object), or none when there is no HEAD
+    /// (before the first commit; a HEAD whose tree is empty is a HEAD).
+    fn head(&self) -> Result<Option<BTreeMap<RelPath, Entry>>, StagedTreeError>;
+
     /// The bytes git stores for each blob of `ids` (ciphertext as it is): a missing object, or one that is not a
     /// blob, is an error.
     fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError>;

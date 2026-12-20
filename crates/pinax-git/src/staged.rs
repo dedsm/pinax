@@ -84,8 +84,17 @@ pub(crate) struct Snapshot {
     pub(crate) unmerged: BTreeSet<String>,
     /// Each blob path of HEAD's tree, with its id; none before the first commit.
     head: BTreeMap<String, String>,
+    /// The mode of each blob path of HEAD's tree.
+    head_modes: BTreeMap<String, String>,
+    /// Whether there is a HEAD (`rev-parse --verify HEAD`).
+    has_head: bool,
     /// The index file the staged reads name, when it is not the store's default one.
     pub(crate) index_file: Option<PathBuf>,
+}
+
+/// Whether a tree or index mode is a regular file's (100644 or 100755): not a link, nor a submodule.
+fn regular(mode: Option<&String>) -> bool {
+    matches!(mode.map(String::as_str), Some("100644" | "100755"))
 }
 
 /// The one line that says why a git run failed: the last line of its stderr (git puts the `fatal:` summary last),
@@ -190,12 +199,16 @@ impl Repo {
             out => return Err(StagedTreeError(failure("rev-parse", &out))),
         };
         if has_head {
-            for ([_, kind, id], path) in entries(&self.staged_output(at, "ls-tree", ["ls-tree", "-r", "-z", "HEAD"])?) {
+            for ([mode, kind, id], path) in
+                entries(&self.staged_output(at, "ls-tree", ["ls-tree", "-r", "-z", "HEAD"])?)
+            {
                 if kind == "blob" {
                     snap.head.insert(path.to_owned(), id.to_owned());
+                    snap.head_modes.insert(path.to_owned(), mode.to_owned());
                 }
             }
         }
+        snap.has_head = has_head;
         Ok(snap)
     }
 
@@ -465,8 +478,7 @@ impl StagedTree for Repo {
                 let unread = || StagedTreeError(format!("git ls-files: an entry pinax cannot read: {path} {id}"));
                 let rel = store_path(path).ok_or_else(unread)?;
                 let id = ObjectId::parse(id).ok_or_else(unread)?;
-                let regular = matches!(snap.modes.get(path).map(String::as_str), Some("100644" | "100755"));
-                Ok((rel, Entry { regular, id }))
+                Ok((rel, Entry { regular: regular(snap.modes.get(path)), id }))
             })
             .collect()
     }
@@ -480,6 +492,20 @@ impl StagedTree for Repo {
                 Ok((store_path(path).ok_or_else(unread)?, ObjectId::parse(id).ok_or_else(unread)?))
             })
             .collect()
+    }
+
+    fn head(&self) -> Result<Option<BTreeMap<RelPath, Entry>>, StagedTreeError> {
+        let snap = self.snapshot()?;
+        if !snap.has_head {
+            return Ok(None);
+        }
+        let entries = snap.head.iter().map(|(path, id)| {
+            let unread = || StagedTreeError(format!("git ls-tree: an entry pinax cannot read: {path} {id}"));
+            let rel = store_path(path).ok_or_else(unread)?;
+            let id = ObjectId::parse(id).ok_or_else(unread)?;
+            Ok((rel, Entry { regular: regular(snap.head_modes.get(path)), id }))
+        });
+        entries.collect::<Result<_, _>>().map(Some)
     }
 
     fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError> {
