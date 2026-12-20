@@ -89,7 +89,10 @@ together. The test: if a part could ship and be useful alone, or be reverted alo
 story. Small outcomes cheaper to build and review together than apart (the same files, the modes of one command, one
 outside read they all need) may share a story as a declared bundle: its text names each outcome and says what bundles
 them, its criteria name each, the reviewers judge each, and a revert takes the bundle whole. A fix, a feature and a
-refactor never share a story, except a refactor the feature needs, which its text declares with what must not change.
+refactor never share a story, except a refactor the feature needs, which its text declares with what must not change,
+and a small fix of an earlier story's code in the same context, which the next story there may carry when David
+chooses it (a few lines, in commits of their own naming `Fixes-story:`, its criterion and its outcome named in the
+story's text), rather than pay a build's fixed cost alone.
 Every split pays a build's fixed cost again (a brief, the tests, the reviews, the full checks, CI): an outcome is
 split only when its size calls for it, into thinner outcomes, never by layer.
 
