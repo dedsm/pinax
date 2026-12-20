@@ -1433,8 +1433,8 @@ Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pi
 options under `programs.pinax`: `enable`, `package`, `nvim`, `notify.enable`, `notify.sender`, `claudeCode.enable`,
 `claudeCode.sessionStart` (read-only: the SessionStart entries for ~/.claude/settings.json, matcher
 `startup|resume|clear`, command `~/.local/bin/claude-pinax-health.sh`), `antigravity.enable`) installs the package
-(its schemas under `share/pinax/schemas`, `<id>.v<N>.json` for each contract `<id>/<N>`) and its git-crypt; on every
-switch with `~/pinax/.git`, `pinax hooks --install` and `pinax encrypt --repoint` (otherwise, on stderr, no store at
+(its schemas under `share/pinax/schemas`, `<id>.v<N>.json` for each contract `<id>/<N>`) and the git-crypt and dstask
+it bakes in; on every switch with `~/pinax/.git`, `pinax hooks --install` and `pinax encrypt --repoint` (otherwise, on stderr, no store at
 ~/pinax: run `pinax init ~/pinax`, or `pinax clone <url> ~/pinax`); the notifier `pinax-health` (a systemd user timer `*:0/15`,
 Persistent, or a launchd agent at minutes 0, 15, 30, 45), which sends health's lines, `pinax notify failed — run: pinax
 notify --status` for a claim exiting other than 0 or 3, or `pinax health failed — run: pinax health` for health exiting
