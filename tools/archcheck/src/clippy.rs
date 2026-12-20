@@ -160,11 +160,22 @@ const BANS: &[Bans] = &[
     },
 ];
 
-/// The real clock of the date libraries a workspace may depend on: banned with the std clock when the workspace
-/// depends on the library. A crate that does not depend on it cannot resolve the path, hence `allow-invalid`.
+/// The real clock of the date libraries a workspace may depend on, and the system's time zone they read from the
+/// environment and the disk (jiff's, which the clock adapter turns on and Cargo then gives every crate): banned with
+/// the std clock when the workspace depends on the library. A crate that does not depend on it cannot resolve the
+/// path, hence `allow-invalid`.
 const THIRD_PARTY_NOW: &[(&str, &[&str])] = &[
     ("chrono", &["chrono::Local::now", "chrono::Utc::now"]),
-    ("jiff", &["jiff::Timestamp::now", "jiff::Zoned::now"]),
+    (
+        "jiff",
+        &[
+            "jiff::Timestamp::now",
+            "jiff::Zoned::now",
+            "jiff::tz::TimeZone::system",
+            "jiff::tz::TimeZone::try_system",
+            "jiff::tz::db",
+        ],
+    ),
     ("time", &["time::OffsetDateTime::now_local", "time::OffsetDateTime::now_utc"]),
 ];
 
