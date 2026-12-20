@@ -5,7 +5,7 @@ skills `/pinax:<name>`. No marketplace and no install step.
 
 | Skill           | Runs            | What it does                                                                                        |
 | --------------- | --------------- | --------------------------------------------------------------------------------------------------- |
-| `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, scout (an M build in its trial), tests, red, code, gate, review, push, CI, report |
+| `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, tests, red, code, gate, review, push, CI, report |
 | `/pinax:review` | `loop/loop.mjs` | reviews a story's change with fresh read-only reviewers the script briefs, and records their findings |
 | `/pinax:retro`  | `loop/loop.mjs` | tallies every run's report with a script; one agent proposes the loop's next move, with its arithmetic |
 
@@ -19,7 +19,7 @@ one. Reviewers are fresh read-only agents (`.claude/agents/pinax-reader.md`), ea
 script wrote, and a script reads their findings from their own transcripts.
 
 ```
-brief (→ scout, on an M build its trial covers) → tests commit → red → code commit → gate → review → fixes (→ gate) → ready → push → ci → report
+brief → tests commit → red → code commit → gate → review → fixes (→ gate) → ready → push → ci → report
 ```
 
 `node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
@@ -71,36 +71,20 @@ session changes its effort, so the trial and the risk's effort hold only when th
 started at another effort builds at that one, and the tally counts it so. `start` refuses a story the brief would, and
 writes nothing; the session briefs the story itself.
 
-Every request re-reads the whole context, so the feat skill and the reviewers' agent ask for the reads a builder or a
-reviewer already knows it needs together, as several tool calls in one message or one shell command that prints
-several ranges (P43); the tally counts, for each role of each build, the read requests that directly follow another and
-sets them by loop change beside dollars. The loop's sessions alone carry a read guard (`loop/guard.mjs`, P19): a
-PreToolUse hook the feat and review skills and `.claude/agents/pinax-reader.md` declare in their frontmatter, never a
+How the builder prepares is its own (D-024). The brief prints the story's section and two pointers, never their text:
+brain's cited lines (`brain:`) and where the glossary has the story's commands (`glossary:`); the builder reads those
+when it writes the tests, since the published language must match them exactly, and finds the rest its own way. It may
+start `.claude/agents/pinax-scout.md` (Haiku, the read tools) with a question, "where would I look to do X, given this
+story?", which answers with paths, line ranges, signatures and the tools or crates that already do a job, changing
+nothing; the report counts it as the role `scout`, by its description. Which files to read was the brief's from D-010
+to D-024 (a computed Read list in a 32 KB facts file, P16 and P37), and a scout's step on M builds was P51's trial
+(ST86); neither measured a saving, and both are gone. The loop's sessions alone carry a read guard (`loop/guard.mjs`,
+P19): a PreToolUse hook the feat and review skills and the loop's agents declare in their frontmatter, never a
 project setting, which would bind every session in the checkout. It refuses reading a file past the config's
 `bounds.file` whole, by Read without a range or by a shell command that prints it whole (`cat`, `rtk read`, `git show <rev>:<file>`…), with its
 remedy: search it, then read the range. A ranged read passes, the one an Edit needs before it among them, and so do the
-loop's records a step reads whole (the facts file, a brief), but not the loop's copy of its scripts under them. The
+loop's records a step reads whole (a brief), but not the loop's copy of its scripts under them. The
 guard runs as the checkout has it: it judges no change.
-
-### The scout (P51's trial)
-
-David's decision of 2026-12-20 (ST86): before an M builder writes its tests, a scout on Haiku does its exploring in a
-context of its own and hands it a digest of where things are, so the builder's ~80 later requests carry the digest
-and not the reading. The scout runs as `.claude/agents/pinax-scout.md` (Haiku, the read tools and the read guard).
-The config's `models.scout` names its model, the sizes the trial covers (M alone) and the builds it counts (3): the
-brief sets a scout on a build it covers (`models.scout` in its record, a story briefed with one keeping it) until three
-landed builds have a scout's role in their reports, and writes its brief, `tmp/loop/<story>/scout-brief.md`: the
-facts file to read first, then for each thing the story's code will call, extend or follow (the harness's helpers, the
-closest command of its kind, each declared context's ports and published parts, where each refusal code and config key
-it touches is declared, a tool or crate that already does a job), its path, line range and signature or first line,
-code quoted only as a command printed it, brain's behaviour and the glossary's text never restated, about 20,000
-tokens at most (`models.scout.digest`). `next` names the step `scout` between the brief and the tests; `loop.mjs
-scout record <agent>` keeps the scout's last message as `digest.md`, with the files it names that the checkout tracks
-(`scout.json`), and the tests come next. The builder writes the tests from the digest and opens only the ranges it
-will edit. The report counts the scout as a role of its own and, beside the reading before the first write, the bytes
-the builder read of the files the digest named (`reading.digest_bytes`); the tally's `scout` measure sets the trial's
-builds against the M builds before it. A trial, not a rule: the retro after its builds proposes keeping it, moving it
-to Sonnet (if the builder re-reads most of what the digest named) or dropping it, and David decides.
 
 ## The steps run as origin/main has them
 
@@ -145,34 +129,10 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `measure`: what the size counts: the lines of code and of tests a story adds, the loop's own scripts and tests
   among them, which the gate and the review brief report as one number. No line count refuses or flags a story: its
   size is what it risks and holds (EP16's AC9). `specs`: the done check's word cap.
-- `facts`: the builder's facts file the brief writes beside its record (`file`, `tmp/loop/<story>/facts.md`): the story's
-  own section of its epic, then the Read list the brief computes at `origin/main` (D-010), the same for the same story
-  on the same base, each entry with why and each file once, only one the base holds: for each command its Commands
-  line names, its module (`commands`, the forms of a verb's module path: `{verb}` as written, `{module}` with its
-  hyphens as underscores; a file in such a place a published part holds is given only as the module of a command the
-  story names); the lines of the reference its
-  `Brain's behaviour (brain.py lines):` line cites (`ports`, the pattern of that line; `reference`, where brain.py is,
-  `~/` under the home: a brain.py not there is named and the brief goes on), under a heading that calls them brain's
-  behaviour to match at the published language, never code to translate; the glossary's text of its commands (each
-  verb's entry in the Command-line surface and the paragraphs naming it as `pinax <verb>`, those naming only a command
-  the story only touches, one its title does not name, last: `check`, to which a story adds a finding, ST86); the files
-  its Read line names (a directory and a binary
-  file named, never printed; a path the base does not hold makes the story not ready); then, for each context it
-  declares, in the declaration's order, its crate root, the file declaring each of its ports in the crate of the
-  context that defines it, and the files of its published parts. The file prints whole, numbered as the Read tool
-  numbers lines, only what the builder must work from word for word and cannot read more cheaply elsewhere: the
-  story's section, the glossary's text of its commands, brain.py's cited lines and the files its Read line names
-  (P37). Every other file it computes it gives as an outline, from the file as the base holds it, never written ahead:
-  its path, size and why, and its public items each with its line number, never its text (a Rust file's `pub` items,
-  never a `pub(crate)` one; a script's exports; a Markdown file's headings; a TOML file's tables); a generated file
-  (the config's `generated`: every `clippy.toml`, the loop's `declaration.json`) by its path and size alone. The
-  builder opens an outlined file at the ranges it needs. The whole stays within `bound` (32 KB): brain's cited lines first (ST86, where
-  ST30's facts file had left both its ranges out), each range printed in all that is left once the least the rest can
-  take is kept, so cut at a line's end only when it alone passes that, with where it stopped and where the rest is;
-  then each other text in what is left once the outlines and the fallback of every text after it are counted, the
-  glossary's text cut at a line's end (a touched command's first), a Read file that does not fit outlined and named
-  so. The brief records the files it printed whole (`facts_whole`), whose reading again the report counts.
-  `bounds`: what each reviewer's brief prints, in
+- `reference`: where brain.py is (`file`, `~/` under the home) and the pattern of the line a story's section cites
+  it on (`cited`, `Brain's behaviour (brain.py lines):`): the brief's `brain:` pointer names the cited ranges and
+  that file, and says so when it is not there (D-024). The brief prints no file's text: it names where to read.
+- `bounds`: what each reviewer's brief prints, in
   bytes: a file's diff whole up to `file` (32 KB), cut at a line's end past it with its line
   count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with its size and line
   count, so each stays one read (P16); the whole is what is printed, the headings, the line numbers and
@@ -199,8 +159,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   of its own: the declaration's contexts and their paths are the one map (D-010), and `loopPaths` the loop's files.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
   builds, which the tally judges by review findings, a build counted only when every builder request ran at the
-  trial's effort on the configured model), the scout of P51's trial (`scout`: its model and agent, the sizes it
-  covers, the builds it counts and the digest's bound in tokens, "The scout" above), each reviewer's model; `prices`: dollars per million tokens,
+  trial's effort on the configured model), each reviewer's model; `prices`: dollars per million tokens,
   dated;
   `health`: the baseline per size, a decision recorded with its date (`at`), the loop commit whose tally computed it
   (`commit`) and the builds it was taken from (`builds`): the median dollars and minutes of the size's landed builds
@@ -219,7 +178,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
 - `retro`: its rhythm (`every`); the loop's files that are generated from elsewhere (the config's top-level `generated`, which also names every
-  `clippy.toml` for the facts file: the declaration's table, which archcheck regenerates for a product story, so such
+  `clippy.toml` and the declaration's table, which archcheck regenerates for a product story, so such
   a story is no loop change);
   the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
@@ -295,8 +254,8 @@ one per run, beside the retros' dates), and the tally reads it there as well as 
 worktree is gone is still tallied. For the builder it records the longest wait between two requests and its cache writes as billed
 against the 5-minute rate, and its reading before its first write (`reading`, P38): the first request that writes
 through any tool (an Edit or Write, or a shell command that writes, as `sed -i`, `python3`, `tee` or a redirection
-to a file do), its context there less its opening context, in tokens, the requests before it, the bytes of the facts
-file its tools read and the bytes it read again of the files the facts file printed whole. The judge sets each
+to a file do), its context there less its opening context, in tokens, and the requests before it (a report from before
+D-024 also holds the bytes of the facts file read, which nothing reads now). The judge sets each
 window's median of them beside dollars, on each side of a loop change, even too early, and never as a regression. The tally, `health` and the retro's rhythm count landed stories alone, never a stopped run or
 a specs-only one. The tally counts each role's reads (a file read through `rtk read` among them), and lists each
 build's cache measure, summed over the last few, for David to set the cache lifetime from.
@@ -359,7 +318,7 @@ confirm (the rows its build found beyond the story's table are marked so):
 | The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | keeping or reverting a landed loop change | never | keep |
 | The effort trial (`trial`) | the effort XS and S builders run at | once it has counted its builds | keep until then |
 | The cache measure: the builder's longest wait and its cache writes at the 5-minute rate, P4 (`cache`) | the builder's cache lifetime | once it has measured the cache rule's builds, and David sets the rule | keep until then |
-| The reading before the first write (P38) and the read requests right after another (P43) (`reading`) | the verdicts on P37 and P43 | at the retro after ST80 | keep until then |
+| The reading before the first write, its requests and its context (P38), and the read requests right after another (P43) (`reading`) | D-024: the builds after the builder prepares its own reading against those before, by the judge | never | keep; D-024's comparison |
 | The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never | keep |
 | A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines and the trial count | never | keep |
 | The check's phases, each its wall and its own CPU (`phases`) | the general reviewer's added-time finding | never | keep, by each phase's own CPU |
@@ -369,9 +328,10 @@ confirm (the rows its build found beyond the story's table are marked so):
 | The builder's shell commands by kind and what they carried into later turns (`shell`) | which shell reads the read guard or a script takes over | never | keep; found by ST80's build, for David to confirm |
 | Each role's model and effort judged before and after their last change (`models`) | keeping a role's model and effort | never | keep; found by ST80's build, for David to confirm |
 | The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never | keep; found by ST80's build, for David to confirm |
-| The scout's trial, P51: its builds against the M builds before it on dollars, the reading before the first write and the general reviewer's findings, with the scout's dollars and the bytes read of the files its digest named (`scout`) | keeping the scout on Haiku, moving it to Sonnet, or dropping it | at the retro after the trial has counted its builds | keep until then; ST86's |
 | The proposals' states (`proposals`) | what the next retro proposes | never | keep; found by ST80's build, for David to confirm |
 | Each story's spec weight: its done check's length and its tests against its code, in the tally's JSON (`specs`) | how much a story's spec prescribes (index.md's Slicing) | never | keep; found by ST80's build, for David to confirm |
+| The facts file's bytes read and read again before the first write (`reading.facts_bytes`, `reread_bytes`), P38 | none: the facts file is gone (D-024) | — | deleted by D-024; past reports keep them, unread |
+| The scout's trial, P51 (`scout`): its builds against the M builds before it, with the bytes read of the files its digest named (`reading.digest_bytes`) | none: the scout's step is gone (D-024) | — | deleted by D-024 |
 | The price of a move that gives a role its facts from a script, P2 | none: the fact sheet is decided (P16 landed in ST62, P1 dropped) | — | deleted by ST80 |
 | A story's size measured again by lines (`remeasure`) | none: a size is judged, never counted (AC9) | — | deleted (ST79 removed it) |
 | A risk trigger predicted over or under its diff, in reports from before stories declared their calls | none: those reports' shape goes (ST79) | — | deleted by ST80 |
@@ -399,7 +359,7 @@ David: the loop reverts nothing and builds no proposal by itself.
 `scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI that a change to the
 loop reaches) runs the loop offline
 with `node --test`, every test file at once (P34): one file per step (red, the gate, review, ready and push, ci, the
-report, the tally, its judge and the retro, the brief and its facts, the scout, CI's and the check's time), each within the brief's per-file bound, over
+report, the tally, its judge and the retro, the brief and its pointers, CI's and the check's time), each within the brief's per-file bound, over
 one harness module, `harness.mjs`, which is no test file; red runs only the files its tests commit changes. Each test
 builds throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop
 committed as `origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's
