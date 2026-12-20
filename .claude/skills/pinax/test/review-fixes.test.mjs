@@ -178,6 +178,20 @@ test('a review first due after the fixes never stands in for the reviewer of the
 })
 
 test("a critical or high finding fixed in any record, the tests reviewer's included, calls the reviewer of the fixes", () => {
+  // Below high risk, the fixed high finding is the only ground: the general reviewer's, re-rated low.
+  const low = world('fix-high-finding-low')
+  builtToGate(low)
+  assert.equal(low.loop('review', 'brief', 'general').status, 0)
+  low.reviewer('g1', briefOf(low.records, 'general'), [{ severity: 'high', title: 'a bug', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
+  assert.equal(low.loop('review', 'record', 'general', 'g1').status, 0)
+  const fixed = low.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the bug')
+  assert.equal(low.loop('review', 'answer', 'R1', '--fixed', fixed).status, 0)
+  assert.equal(low.loop('gate').status, 0)
+  const due = nextOf(low)
+  assert.equal(due.step, 'review-fix', due.why)
+  assert.match(due.why, /critical or high/)
+
+  // The tests reviewer's, at the declared high that called it: due on either ground, the declared risk being a floor.
   const w = world('fix-tests-finding', { story: declaring('high: it might touch the commit path') })
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
