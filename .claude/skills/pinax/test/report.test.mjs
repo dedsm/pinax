@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine, porting } from './harness.mjs'
+import { EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine, porting, declaring, builtToGate, briefOf } from './harness.mjs'
 
 test("a build's report records the builder's longest wait and its cache writes at the 5-minute rate", () => {
   const w = world('report-cache')
@@ -363,4 +363,17 @@ test("the report records the builder's reading before its first write, through a
       `${name}: the requests before the first write, its context there less the opening one, the facts file's bytes read and the whole-printed files' read again`,
     )
   }
+})
+
+test("a declared risk re-rated lower is a miss over in the report's forecast, though it holds the reviewers at it", () => {
+  const w = world('forecast-declared-over', { story: declaring('high: the security reviewer should read the link') })
+  builtToGate(w)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  w.reviewer('g1', briefOf(w.records, 'general'), [], { ...RERATING, risk: 'medium', risk_reason: 'a link and nothing else' })
+  assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
+  const report = w.loop('report', '--status', 'stopped')
+  assert.equal(report.status, 0, report.out + report.err)
+  const f = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).forecast
+  assert.equal(f.risk.miss, 'over', JSON.stringify(f.risk))
+  assert.deepEqual(f.risk.rerated, { level: 'medium', reason: 'a link and nothing else' })
 })

@@ -33,6 +33,7 @@ import {
   now,
   offOf,
   offText,
+  higher,
   options,
   priceOf,
   projectDir,
@@ -81,7 +82,10 @@ const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
   const actual = diffRisk(cfg, mine)
   const level = said.risk?.level || 'low'
-  const happened = rerating ? riskNow(root, cfg, said, mine, rerating).level : actual.level
+  // What happened: the re-rating held at the floors a script reads (the diff, a spec's own Risk:), never at the declared
+  // risk, which riskNow holds as a floor for the reviewers (ST80): set against itself, a declared risk re-rated lower
+  // would never read as over.
+  const happened = rerating ? [rerating.risk, actual.level, said.risk?.spec || 'low'].reduce(higher) : actual.level
   const gap = LEVELS.indexOf(level) - LEVELS.indexOf(happened)
   const declared = said.story?.size || null
   const baseline = declared ? baselineOf(cfg, declared, builds(root, cfg).all) : null
