@@ -6,17 +6,28 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine, porting, declaring, builtToGate, briefOf } from './harness.mjs'
 
-test("a build's report records the builder's longest wait and its cache writes at the 5-minute rate", () => {
-  const w = world('report-cache')
+test("a build's report records what the builder's reads cost to carry, each compaction, and the minutes it waited on CI (D-030, P41, P22)", () => {
+  const w = world('report-carry')
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
-  w.transcript(buildLines(at))
+  const [m1, r1, m2, r2, m3] = buildLines(at)
+  // The context compacted before the last request: what was read before it is carried no further.
+  w.transcript([m1, r1, m2, r2, { type: 'system', subtype: 'compact_boundary', timestamp: at(100), compactMetadata: { trigger: 'auto', preTokens: 300000 } }, m3])
+  // Pushed at 120 s, CI's verdict at 420 s: five minutes waited.
+  fs.appendFileSync(path.join(w.records, 'events.jsonl'), [{ step: 'push', at: at(110), end: at(120), exit: 0 }, { step: 'ci', at: at(410), end: at(420), exit: 0, ok: true }].map((e) => `${JSON.stringify(e)}\n`).join(''))
   const report = w.loop('report', '--status', 'stopped')
   assert.equal(report.status, 0, report.err)
-  const builder = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).usage.roles.builder
-  assert.equal(builder.longest_wait_seconds, 400)
-  assert.deepEqual(builder.cache_writes, { tokens: 1600, dollars: 0.016, at_5m: 0.01 })
+  const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
+  const read = r.carry.by_tool.Read
+  assert.ok(read.tokens > 900 && read.tokens <= 1100, `about half its 2,000 characters: ${JSON.stringify(read)}`)
+  assert.equal(read.carried, read.tokens, 'carried by the one request before the compaction')
+  assert.equal(r.carry.by_tool.Bash.carried, 0, 'read just before the compaction, carried by none')
+  assert.ok(r.carry.by_step.brief, `by the step it ran in: ${JSON.stringify(r.carry.by_step)}`)
+  assert.equal(r.compactions.length, 1)
+  assert.deepEqual([r.compactions[0].trigger, r.compactions[0].pre_tokens, r.compactions[0].requests_after, r.compactions[0].context_after], ['auto', 300000, 1, 310110])
+  assert.equal(r.usage.ci_wait_minutes, 5)
+  assert.equal(r.usage.build_minutes, Math.max(0, Math.round((r.usage.minutes - 5) * 10) / 10))
 })
 
 test('a change to the specs alone is reported as specs, counting its own work since it began', () => {
@@ -314,58 +325,11 @@ test('a report records its findings by reviewer kind and severity', () => {
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const r = reportJson(w.records)
   assert.deepEqual(r.review?.by_kind, {
+    audit: { findings: 0, severities: {} },
     docs: { findings: 2, severities: { high: 1, low: 1 } },
     general: { findings: 1, severities: { medium: 1 } },
     tests: { findings: 0, severities: {} },
   })
-})
-
-test("the report records the builder's reading before its first write, through any tool that writes", () => {
-  const writers = {
-    edit: { type: 'tool_use', id: 'w1', name: 'Edit', input: { file_path: 'tests/tests/a.rs', old_string: 'a', new_string: 'b' } },
-    sed: { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "sed -i 's/a/b/' tests/tests/a.rs" } },
-    python: { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "python3 - <<'EOF'\nopen('tests/tests/a.rs', 'w').write('x')\nEOF" } },
-    'sed -e … -i': { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "sed -e 's/a/b/' -i tests/tests/a.rs" } },
-    'a heredoc redirected after its delimiter': { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "cat <<'EOF' > tests/tests/a.rs\nfn a() {}\nEOF" } },
-  }
-  // One world and one brief: each writer's transcript is reported in turn, the report written again.
-  const w = porting('report-reading')
-  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
-  assert.equal(brief.status, 0, brief.err)
-  let n = 0
-  for (const [name, writer] of Object.entries(writers)) {
-    const t0 = Date.now() + 60000 + 1000000 * n++
-    const at = (s) => new Date(t0 + s * 1000).toISOString()
-    const read = (id, file) => ({ type: 'tool_use', id, name: 'Read', input: { file_path: path.join(w.work, file) } })
-    const shell = (id, command) => ({ type: 'tool_use', id, name: 'Bash', input: { command } })
-    w.transcript([
-      // Its opening context: 25,010 tokens.
-      request('m1', at(10), usage(20000, 10, 5000), [read('r1', 'docs/design/epics/ep01-a.md')]),
-      toolResult('r1', at(11), 'f'.repeat(3000)),
-      // Two reads in one request, one through the shell.
-      request('m2', at(20), usage(26000, 10, 1000), [read('r2', 'crates/pinax-kernel/src/lib.rs'), shell('r3', 'cat Cargo.toml')]),
-      toolResult('r2', at(21), 'k'.repeat(500)),
-      toolResult('r3', at(21), 'f'.repeat(200)),
-      // A ranged read through the shell, and another file.
-      request('m3', at(30), usage(30000, 10, 1000), [shell('r4', 'sed -n 1,5p crates/pinax-kernel/src/lib.rs'), read('r5', 'Cargo.toml')]),
-      toolResult('r4', at(31), 'k'.repeat(100)),
-      toolResult('r5', at(31), 'c'.repeat(700)),
-      // The first write: its context 61,010 tokens.
-      request('m4', at(40), usage(60000, 10, 1000), [writer]),
-      toolResult('w1', at(41), 'ok'),
-      // After it, nothing counts.
-      request('m5', at(50), usage(62000, 10, 1000), [read('r6', 'Cargo.toml')]),
-      toolResult('r6', at(51), 'f'.repeat(999)),
-    ])
-    const done = w.loop('report', '--status', 'stopped')
-    assert.equal(done.status, 0, done.err)
-    const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
-    assert.deepEqual(
-      r.reading,
-      { first_write: at(40), requests: 3, context: 36000 },
-      `${name}: the requests before the first write and its context there less the opening one`,
-    )
-  }
 })
 
 test("a declared risk re-rated lower is a miss over in the report's forecast, though it holds the reviewers at it", () => {

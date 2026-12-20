@@ -51,7 +51,9 @@ test("a brief written right after another story landed takes its risk from its d
 
 test('the brief reports the contexts the story declares beside the size, and keeps no map of the tree of its own', () => {
   const w = world('contexts', { declaration: TABLE })
-  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['New things', 'Kernel'] } } })
+  // New things' crate is not at the base, so the story creates it: declared medium (P39).
+  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, ...declaring('medium: it creates the New things crate'), contexts: ['New things', 'Kernel'] } } })
+  w.answers({ 'epic-at.json': { ...epicJson(), story: { ...epicJson().story, ...declaring('medium: it creates the New things crate'), contexts: ['New things', 'Kernel'] } } })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const said = JSON.parse(brief.out)
@@ -129,12 +131,29 @@ test('the brief refuses a story with no risk or a risk with no reason, naming wh
     assert.match(brief.out + brief.err, /\*\*Risk\*\*/, 'it says how to declare it')
     assert.ok(!fs.existsSync(path.join(w.records, 'brief.json')), 'no brief is written')
   }
-  const w = world('undeclared-size', { story: declaring('low: it adds one function and publishes nothing', 'S') })
+  // A reason is asked of an M story alone (P25): an S with none is no gap, an M with none is.
+  const s = world('undeclared-size-s', { story: declaring('low: it adds one function and publishes nothing', 'S') })
+  const small = s.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(small.status, 0, small.err)
+  assert.ok(!JSON.parse(small.out).gaps.some((g) => /no reason/.test(g)), 'an S needs no size reason')
+  const w = world('undeclared-size', { story: declaring('low: it adds one function and publishes nothing', 'M') })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   const gaps = JSON.parse(brief.out).gaps
-  assert.ok(gaps.some((g) => /size S .*no reason/.test(g)), `a size with no reason is a gap: ${gaps}`)
-  assert.match(brief.err, /^gap: .*size S .*no reason/m)
+  assert.ok(gaps.some((g) => /size M .*no reason/.test(g)), `a size with no reason is a gap: ${gaps}`)
+  assert.match(brief.err, /^gap: .*size M .*no reason/m)
+})
+
+test("a story whose declared contexts the base holds no crate of declares the risk that crate's generated files raise (P39)", () => {
+  const w = world('context-floor', { declaration: TABLE })
+  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['New things'] } } })
+  const brief = w.loop('brief', 'EP1', 'ST01')
+  assert.equal(brief.status, 1, brief.out + brief.err)
+  assert.match(brief.out, /declares its risk low, but its Contexts name New things \(crates\/pinax-new\), whose crate the base does not hold.*declare (medium|high) at least/s)
+  // A context the base holds a crate of raises nothing.
+  const k = world('context-held', { declaration: TABLE })
+  k.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['Kernel'] } } })
+  assert.equal(k.loop('brief', 'EP1', 'ST01').status, 0)
 })
 
 test('what runs before the code follows the declared risk alone: the brief computes no triggers from a list of paths', () => {

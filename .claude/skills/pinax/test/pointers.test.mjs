@@ -165,3 +165,21 @@ test('the feat skill tells the builder no way to build: no reading list, no scou
   assert.ok(!fs.existsSync(path.join(CHECKOUT, '.claude/skills/pinax/loop/scout.mjs')))
   for (const rel of ['.claude/skills/pinax/README.md', 'AGENTS.md']) assert.match(flat(read(rel)), /D-028/, `${rel} names D-028`)
 })
+
+test("the brief's brain line is the story's own reference, whole: a paragraph wrapped over lines, and nothing else of the section", async () => {
+  const { citedOf } = await import(path.join(CHECKOUT, '.claude/skills/pinax/loop/brief.mjs'))
+  const cfg = JSON.parse(read('.claude/skills/pinax/loop/config.json'))
+  const section = [
+    '### ST01: A thing',
+    '',
+    'What it does, as brain does at 900–950 in prose that is no reference.',
+    '',
+    "Brain's behaviour (brain.py lines): 4752–4894, 4946–5192 (minus the",
+    'hook at 5000–5010, ids D-001 and N2 and `[12]`), 6100, and 5193.',
+    '- **Size**: S',
+    'Lines 7000–7001 after the field are another paragraph.',
+  ].join('\n')
+  assert.deepEqual(citedOf(cfg, section), [[4752, 4894], [4946, 5193], [6100, 6100]])
+  // A ratio's denominator is no line of brain's.
+  assert.deepEqual(citedOf(cfg, "Brain's behaviour (brain.py lines): 10–12, in 3/4 of its cases."), [[10, 12]])
+})

@@ -7,6 +7,8 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, pushStory, landStory, reviewBy, nextOf, specDir, reportOf, tallied } from './harness.mjs'
 
+// The story's own last commit, which push squashed into HEAD (D-030), as its record names it.
+const builtOf = (w) => JSON.parse(fs.readFileSync(path.join(w.records, 'push.json'), 'utf8')).built
 const fast = { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) }
 const remoteRev = (w, rev) => w.sh(['git', 'rev-parse', rev], w.remote)
 const ghCalls = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
@@ -55,7 +57,7 @@ test("a later push replaces the story's branch only with a lease on the head the
 test('land refuses before the checks passed, and a branch behind the base is rebased by GitHub, its checks followed again, then merged', () => {
   const w = world('land-behind', fast)
   pushStory(w)
-  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  const tip = builtOf(w)
   const refused = w.loop('land')
   assert.equal(refused.status, 2, refused.out + refused.err)
   assert.match(refused.err, /have not passed .*run ci/)
@@ -172,7 +174,7 @@ test("push squashes the story's own commits alone: one of another story, or of n
 test("a merged story's own commits stay in the clone under refs/pinax/landed, and its report reads them from its land record once they are gone", () => {
   const w = world('land-kept', fast)
   pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
-  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  const tip = builtOf(w)
   landStory(w)
   assert.equal(w.sh(['git', 'rev-parse', 'refs/pinax/landed/ST01']), tip)
   // Another clone, or a gc after the ref was dropped: the commits are no longer here to read.
@@ -186,4 +188,26 @@ test("a merged story's own commits stay in the clone under refs/pinax/landed, an
   const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
   assert.equal(r.pull_request.commits.length, 2)
   assert.equal(r.forecast.risk.actual.level, 'medium', "the risk counted from the paths the land record keeps (a dev command's)")
+})
+
+test("a squash rebased here through a conflict is still read as the story's commits: gated again, never a dead end", () => {
+  const w = world('land-conflict-squash', fast)
+  pushStory(w)
+  assert.equal(w.loop('ci').status, 0)
+  // Another lane changes the story's own file; GitHub cannot rebase the pull request, so land names the local path.
+  w.land({ 'crates/pinax-new/src/lib.rs': 'pub fn other() {}\n' }, 'feat(new): another lane')
+  w.answers({ 'pr-update.exit': '1' })
+  const land = w.loop('land')
+  assert.equal(land.status, 1)
+  assert.match(land.out, /rebase onto it here \(git rebase origin\/main\), gate again, then ready and push/)
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  assert.throws(() => w.sh(['git', 'rebase', '-q', 'origin/main']), 'the rebase meets the conflict')
+  w.write('crates/pinax-new/src/lib.rs', 'pub fn other() {}\npub fn new() {}\n')
+  w.sh(['git', 'add', 'crates/pinax-new/src/lib.rs'])
+  w.sh(['git', '-c', 'core.editor=true', 'rebase', '--continue'])
+  let next = nextOf(w)
+  assert.equal(next.step, 'gate', `the squash, its patch changed, is the story's commits still: ${next.why}`)
+  assert.equal(w.loop('gate').status, 0)
+  next = nextOf(w)
+  assert.equal(next.step, 'push', next.why)
 })

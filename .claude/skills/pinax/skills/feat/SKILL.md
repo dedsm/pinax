@@ -12,7 +12,8 @@ the red tests and the reviewers (D-028). What each step does in full is in the l
 "Each step").
 
 A build session starts at the model and the effort its brief sets: `node .claude/skills/pinax/loop/loop.mjs start
-<epic> <story>` prints its command line, which David runs.
+<epic> <story>` prints its command line (`SKIP_BRAIN_HOOK=1 claude --model … --effort … '/pinax:feat …'`), which David
+runs.
 
 ## Current state
 
@@ -46,13 +47,18 @@ and say so with its output, and never work around it. Run every command from the
 7. **Review**: for each reviewer `next` names, `loop.mjs review brief <kind>`, start it (the Agent tool,
    `subagent_type: pinax-reader`, on the model the brief names, its description `review: <kind>`, its prompt only
    `Read <brief> and do what it says.`), then `review record <kind> <agent id>`. Start the reviewers `next` names in
-   parallel.
+   parallel. A reviewer whose transcript ends without its findings block is asked once more with SendMessage, in the
+   words `review record` prints, then recorded again; a second miss starts another reviewer. Last before ready, `next`
+   names the audit: a reviewer on Sonnet that reads your own trail (what you said, ran and wrote) against the records;
+   its findings are answered as any review's.
 8. **Fix**: answer every finding, `--fixed <commit>` or `--reject "<why>"`. A rejected critical or high finding stops
    the build for David: say so with the finding and your reason, and go no further. After the fixes, gate again;
-   `next` calls the reviewer of the fixes, and the architecture reviewer again on a fix that touches the declaration,
-   its check or a decision record.
+   `next` calls the reviewer of the fixes on any fixed finding, and the architecture reviewer again on a fix that
+   touches the declaration, its check or a decision record.
 9. **Ready, push, CI, land**: `loop.mjs ready`, `push`, `ci` (the Bash tool's timeout at 300000; again while it says
-   running), `land`. When `origin/main` moves under the build, `git rebase origin/main`, then `next`.
+   running), `land`. `push` squashes the story into one commit with `git commit` (signed, its hooks run): HEAD is then
+   that commit, and the story's own commits stay under `refs/pinax/landed/<id>`. A CI fix is a new commit on it. When
+   `origin/main` moves under the build, `git rebase origin/main`, then `next`.
 10. **Report**: `loop.mjs report --status landed` (or `stopped`, however the run ends), then `loop.mjs health`. Do not
     run a retro, even when health says one is due: the session that started this build runs it.
 

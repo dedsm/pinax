@@ -266,7 +266,8 @@ test("the gate records the full check's wall and own CPU per phase, and names ea
   landedBefore(w)
   plantPhases(w)
   builtToGate(w)
-  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  // The gate's record is kept by the tree it gated (D-030).
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
   const gate = readJson(path.join(w.records, `gate-${tip}.json`))
   assert.deepEqual(gate.suite?.phases, [
     { name: 'formatting', seconds: 1, cpu: 0.8 },
@@ -299,7 +300,8 @@ test("the gate leaves unflagged a phase whose wall grew on a loaded machine whil
   // Another lane's work: the tests phase took 200 s of wall instead of 40, its own CPU what it was.
   plantPhases(w, phasesWith('tests', (p) => [p[0], p[1], p[1] + 200, 101]))
   builtToGate(w)
-  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  // The gate's record is kept by the tree it gated (D-030).
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
   const gateOf = () => readJson(path.join(w.records, `gate-${tip}.json`))
   const loaded = gateOf()
   assert.equal(loaded.suite?.against, 'ST00')
@@ -333,7 +335,8 @@ test('the gate sets a check that compiled the workspace\'s crates only against a
   landedBefore(w, { rust: false, phases: FRESH.map(([name, a, b, cpu]) => ({ name, seconds: b - a, cpu })) })
   plantPhases(w)
   builtToGate(w)
-  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  // The gate's record is kept by the tree it gated (D-030).
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
   const gateOf = () => readJson(path.join(w.records, `gate-${tip}.json`))
   let said = w.loop('gate')
   assert.equal(gateOf().suite?.rust, true)
@@ -369,7 +372,8 @@ test("the gate sets nothing against phases whose check counted no dependencies c
   landedBefore(w)
   plantPhases(w, PHASES.map((p) => p.slice(0, 4)))
   builtToGate(w)
-  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  // The gate's record is kept by the tree it gated (D-030).
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
   const gate = readJson(path.join(w.records, `gate-${tip}.json`))
   assert.equal(gate.suite?.phases?.length, PHASES.length, 'its phases still recorded')
   assert.equal(gate.suite?.warm, null)

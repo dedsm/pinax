@@ -1,6 +1,6 @@
 ---
 description: Review a story's change with fresh read-only reviewers the loop's script briefs, and record their findings
-argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs|security|tests|fix|architecture]'
+argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs|security|tests|fix|architecture|audit]'
 ---
 
 Reviews the change a story's commits make ahead of `origin/main` (each with its `Story: <id>` trailer), as
@@ -22,13 +22,16 @@ review that touches those paths calls the architecture reviewer again, on the fi
 tests commits of every story with a red before the build, whatever its risk (D-028): each criterion proven by a test
 named for it that failed at red, a wrong implementation that would pass named, the published language asserted alone,
 brain's cases the criteria reach that no test covers, and the text against brain's cited lines; `next` names `build`
-only once its findings are answered. A `fix` reviewer reads the fixes, at high risk or once a critical or high finding
-of any record was fixed (the tests reviewer's included), from where they begin or since its own last review; a review first
-due after the fixes never stands in for it. The general reviewer's brief lists the changed files of a context with
+only once its findings are answered. A `fix` reviewer reads the fixes, at high risk, once a critical or high finding
+of any record was fixed (the tests reviewer's included), or once any finding after the tests was fixed, from where they
+begin or since its own last review, once after the last commit that fixed one; a review first due after the fixes never
+stands in for it. The `audit` reviewer (Sonnet), last before ready, reads the builder's own trail, which its brief
+gives from the builder's transcript, against the records: verification claimed but never run, a test changed after
+red, an answer whose fix does not do what it says, a check skipped or weakened (D-030). The general reviewer's brief lists the changed files of a context with
 published parts that no part names, and the glossary gap found on the diff: each file the change touches in a published
 part while it leaves the glossary unchanged, a fact to judge, never a refusal (AGENTS.md rule 7, D-010); it gives its
-re-rating flat beside its findings. A review stands through a rebase that leaves the change as
-it was (the same patch-id).
+re-rating flat beside its findings. A review stands by the tree it read, through a reword or a squash, and through a
+rebase that leaves the change as it was (the same patch-id).
 
 ## Current state
 
@@ -54,7 +57,8 @@ $ARGUMENTS
    `Read <the brief's absolute path> and do what it says.`
 5. **Record**: as each ends,
    `node .claude/skills/pinax/loop/loop.mjs review record <kind> <agent id> --story <story id>`: the findings, in the
-   reviewer's own words, numbered R1, R2, …
+   reviewer's own words, numbered R1, R2, …. A reviewer whose transcript ends without its block is asked once more with
+   SendMessage, in the words `review record` prints, then recorded again; a second miss starts another.
 
 ## Report
 

@@ -126,6 +126,14 @@ const STEPS = {
   retro: () => import('./tally.mjs').then((m) => m.retro),
 }
 
+// Exit once what was written to stdout has drained: a pipe takes 64 KiB at a time, and an exit before it drains cuts
+// the output there (tally --json piped stopped at 131,068 bytes).
+const exitAfter = (status) => {
+  process.exitCode = status
+  if (!process.stdout.writableLength) process.exit(status)
+  process.stdout.once('drain', () => process.exit(status))
+}
+
 const main = async () => {
   const argv = process.argv.slice(2)
   const asJson = argv.includes('--json')
@@ -183,14 +191,14 @@ const main = async () => {
     record(status, story, fields)
     if (text) (asJson ? process.stderr : process.stdout).write(`${text.replace(/\n?$/, '\n')}`)
     if (asJson && data !== undefined) process.stdout.write(`${JSON.stringify(data, null, 2)}\n`)
-    process.exit(status)
+    exitAfter(status)
   } catch (e) {
     if (e instanceof Stop) {
       if (e.status === 3) record(3, null, { why: e.message })
       else if (step !== 'brief') record(e.status, null, { why: e.message })
       process.stderr.write(`loop ${step}: ${e.message}\n`)
       if (asJson && e.data) process.stdout.write(`${JSON.stringify(e.data, null, 2)}\n`)
-      process.exit(e.status)
+      exitAfter(e.status)
     }
     record(3, null, { why: String(e && e.message) })
     process.stderr.write(`loop ${step}: the loop failed: ${e && e.stack ? e.stack : e}\n`)

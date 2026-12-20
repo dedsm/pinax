@@ -20,6 +20,7 @@ test('a red CI run asks for its fix before the next story', () => {
   const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
   w.reviewer('a1', path.join(w.records, file), [])
   assert.equal(w.loop('review', 'record', 'general', 'a1').status, 0)
+  reviewBy(w, w.records, 'audit', 'au1')
   assert.equal(w.loop('ready').status, 0)
   assert.equal(w.loop('push').status, 0)
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/8' }] })

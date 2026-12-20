@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { world, pushStory, briefOf, nextOf, landChange, tallied } from './harness.mjs'
+import { world, pushStory, briefOf, nextOf, landChange, tallied, reviewBy } from './harness.mjs'
 
 const fast = { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) }
 const runOf = (id, conclusion) => [{ databaseId: id, name: 'CI', status: 'completed', conclusion, url: `https://ci/${id}` }]
@@ -55,6 +55,9 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   assert.ok(fs.readFileSync(brief, 'utf8').includes(`${red}..${fix}`), 'the fix reviewer reads the commits since the red head')
   w.reviewer('f1', brief, [])
   assert.equal(w.loop('review', 'record', 'fix', 'f1').status, 0)
+  // The fix came after the audit: the trail is read again (D-030).
+  assert.match(nextOf(w).why, /the audit read the trail up to/)
+  reviewBy(w, w.records, 'audit', 'au2')
 
   next = nextOf(w)
   assert.equal(next.step, 'push', next.why)
@@ -73,7 +76,9 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   w.answers({ 'runs.json': runOf(9, 'success') })
   const ci = w.loop('ci')
   assert.equal(ci.status, 0, ci.out + ci.err)
-  assert.equal(ciOf(w).head, fix, "ci follows the fix's head")
+  // Push squashed the fix with the story's commits into HEAD again (D-030): ci follows that head.
+  assert.equal(headOf(w), squash, 'HEAD is the squash pushed')
+  assert.equal(ciOf(w).head, squash, "ci follows the squash of the fix's head")
   assert.deepEqual(ciOf(w).red, [red], 'the red head is kept')
 
   next = nextOf(w)
@@ -106,6 +111,7 @@ test("a fix after a red run, rebased and pushed by hand, is followed where the b
   w.loop('review', 'brief', 'fix')
   w.reviewer('f1', briefOf(w.records, 'fix'), [])
   assert.equal(w.loop('review', 'record', 'fix', 'f1').status, 0)
+  reviewBy(w, w.records, 'audit', 'au2')
   assert.equal(w.loop('ready').status, 0)
   // Another lane lands first; the fix is rebased onto it and pushed by hand.
   w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')
@@ -213,6 +219,7 @@ test("a fix after a red run rebased onto a base another lane moved is its own co
   assert.ok(!brief.includes(`${red}..`), 'the range begins past the other lane, not at the red head')
   w.reviewer('f1', briefOf(w.records, 'fix'), [])
   assert.equal(w.loop('review', 'record', 'fix', 'f1').status, 0)
+  reviewBy(w, w.records, 'audit', 'au2')
   assert.equal(nextOf(w).step, 'push')
   // A second lane lands; the fix is rebased again: its review stands, by the fix's own patch.
   w.land({ 'crates/pinax-kernel/src/lane2.rs': 'pub fn lane2() {}\n' }, 'feat(kernel): a second lane')
@@ -244,6 +251,7 @@ test('a fix pushed by hand after a red run with no gate is named, with the way t
   assert.equal(w.loop('review', 'brief', 'fix').status, 0)
   w.reviewer('f1', briefOf(w.records, 'fix'), [])
   assert.equal(w.loop('review', 'record', 'fix', 'f1').status, 0)
+  reviewBy(w, w.records, 'audit', 'au2')
   next = nextOf(w)
   assert.equal(next.step, 'ci', next.why)
   w.answers({ 'runs.json': runOf(9, 'success') })

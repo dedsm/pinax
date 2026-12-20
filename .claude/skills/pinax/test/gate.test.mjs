@@ -68,7 +68,7 @@ test('the gate lists every test path changed since red, fixtures and the harness
 })
 
 // The gate's record at HEAD.
-const gateAt = (w) => JSON.parse(fs.readFileSync(path.join(w.records, `gate-${w.sh(['git', 'rev-parse', 'HEAD'])}.json`), 'utf8'))
+const gateAt = (w) => JSON.parse(fs.readFileSync(path.join(w.records, `gate-${w.sh(['git', 'rev-parse', 'HEAD^{tree}'])}.json`), 'utf8'))
 
 test('the gate and the general reviewer\'s brief name a published file the change touches with the glossary unchanged, as a fact', () => {
   const w = world('glossary-gap', { declaration: TABLE })

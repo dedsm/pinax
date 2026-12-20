@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { junit, world, nodeJunit } from './harness.mjs'
+import { junit, world, nodeJunit, atBase, RED } from './harness.mjs'
 
 test('tests that do not build are not red, a verdict and never the loop fault', () => {
   const w = world('no-build')
@@ -99,4 +99,43 @@ test("a failure on an assertion past the test's setup is still red", () => {
   w.answers({ 'junit.xml': junit([['ac1_works', 'assertion `left == right` failed: expected exit 0\nstdout:\n\nstderr:\nno such page']]), 'test.exit': '100' })
   const red = w.loop('red')
   assert.equal(red.status, 0, red.out + red.err)
+})
+
+// A lock file of the packages given, each `name version`, from crates.io.
+const lock = (...packages) =>
+  `version = 4\n${packages.map((p) => `\n[[package]]\nname = "${p.split(' ')[0]}"\nversion = "${p.split(' ')[1]}"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n`).join('')}`
+const ROOT = (deps) => `[workspace]\nmembers = ["tests"]\n\n[workspace.dependencies]\n${deps.join('\n')}\n`
+
+test('a tests commit may add the packages its tests alone use: to the lock, to the root manifest, to the tests\' own (P26)', () => {
+  const w = world('lock-adds')
+  atBase(w, { 'Cargo.lock': lock('serde 1.0.0'), 'Cargo.toml': ROOT(['serde = "1"']), 'tests/Cargo.toml': '[package]\nname = "spec"\n' })
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  w.commit(
+    {
+      'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n',
+      'tests/Cargo.toml': '[package]\nname = "spec"\n\n[dev-dependencies]\nproptest.workspace = true\n',
+      'Cargo.toml': ROOT(['serde = "1"', 'proptest = "1"']),
+      'Cargo.lock': lock('proptest 1.5.0', 'serde 1.0.0'),
+    },
+    'test(spec): the thing works',
+  )
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  const red = w.loop('red')
+  assert.equal(red.status, 0, red.out + red.err)
+})
+
+test('a tests commit that moves a package the code builds with, or names a new one from the code, is refused (P26)', () => {
+  for (const [name, files, stray] of [
+    ['lock-moves', { 'Cargo.lock': lock('serde 1.0.1') }, 'Cargo.lock'],
+    ['lock-code', { 'Cargo.toml': ROOT(['serde = "1"', 'proptest = "1"']), 'crates/pinax-new/Cargo.toml': '[dependencies]\nproptest.workspace = true\n' }, 'Cargo.toml'],
+  ]) {
+    const w = world(name)
+    atBase(w, { 'Cargo.lock': lock('serde 1.0.0'), 'Cargo.toml': ROOT(['serde = "1"']), 'tests/Cargo.toml': '[package]\nname = "spec"\n', 'crates/pinax-new/Cargo.toml': '[dependencies]\n' })
+    assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+    w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n', ...files }, 'test(spec): the thing works')
+    w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+    const red = w.loop('red')
+    assert.equal(red.status, 2, `${name}: ${red.out}${red.err}`)
+    assert.match(red.err, new RegExp(`holds paths that are not tests: .*${stray.replace('.', '\\.')}`), name)
+  }
 })

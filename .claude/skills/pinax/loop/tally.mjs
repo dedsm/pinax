@@ -22,7 +22,7 @@ import {
   agentOf,
   allAt,
   byTime,
-  cacheLifetime,
+  ciWaitOf,
   config,
   finalJson,
   git,
@@ -38,6 +38,8 @@ import {
   readLines,
   refuse,
   requestOfLine,
+  runKind,
+  sameModel,
   sessionId,
   sharedDir,
   splitText,
@@ -122,9 +124,46 @@ export const reports = (root, cfg, passedOver = []) => {
 }
 
 const sizeOf = (r) => r.size?.declared || r.size?.size || null
-// The risk a build declared, its forecast's: a judge's window is a size and that risk.
+// The risk a build declared, its forecast's: a window, of health and of the judge, is a size and that risk (P33, P40).
 const riskOf = (r) => r.forecast?.risk?.predicted?.declared || null
-const windowOf = (r) => [sizeOf(r), riskOf(r)].filter(Boolean).join(' ')
+export const windowOf = (r) => [sizeOf(r), riskOf(r)].filter(Boolean).join(' ')
+// A build's measured lines, its code and its tests as its gate counted them; null when none were.
+const measuredLines = (r) => (Number.isFinite(r.size?.lines) ? r.size.lines : Number.isFinite(r.size?.code) ? r.size.code + (r.size.tests || 0) : null)
+// A build's own minutes (P22): its run's, less what it waited on CI from push to the verdict. A report from before
+// records none: its wait is read from its story's events where a checkout still holds them, else it counts whole.
+const buildMinutesOf = (root, cfg, r) => {
+  if (Number.isFinite(r.usage?.build_minutes)) return r.usage.build_minutes
+  if (!Number.isFinite(r.usage?.minutes)) return null
+  if (r.build_minutes_read === undefined) {
+    const file = [r.where, root].map((w) => w && path.join(w, cfg.records, r.story, 'events.jsonl')).find((f) => f && fs.existsSync(f))
+    const start = Date.parse(r.span?.start || '')
+    const end = Date.parse(r.span?.end || '')
+    const inside = (t) => Number.isFinite(t) && (!Number.isFinite(start) || t >= start) && (!Number.isFinite(end) || t <= end)
+    r.build_minutes_read = file ? round(Math.max(0, r.usage.minutes - ciWaitOf(readLines(file), inside)), 1) : r.usage.minutes
+  }
+  return r.build_minutes_read
+}
+// Dollars against lines (P48): the least-squares line through the counted builds whose lines were measured, so a
+// build's dollars are read against what its lines predict; null with fewer than three such builds.
+const fitOf = (rs) => {
+  const xs = rs.map((r) => [measuredLines(r), r.usage?.dollars]).filter(([l, d]) => Number.isFinite(l) && Number.isFinite(d))
+  if (xs.length < 3) return null
+  const mx = mean(xs.map(([l]) => l))
+  const my = mean(xs.map(([, d]) => d))
+  const sxx = xs.reduce((n, [l]) => n + (l - mx) ** 2, 0)
+  const sxy = xs.reduce((n, [l, d]) => n + (l - mx) * (d - my), 0)
+  const syy = xs.reduce((n, [, d]) => n + (d - my) ** 2, 0)
+  if (!sxx) return null
+  const b = sxy / sxx
+  return { a: round(my - b * mx, 4), b: round(b, 6), r: syy ? round(sxy / Math.sqrt(sxx * syy), 2) : null, builds: xs.length }
+}
+// A build's dollars over what its lines predict; null when its lines are unknown or the fit predicts nothing.
+const perPredicted = (fit, r) => {
+  const l = measuredLines(r)
+  if (!fit || !Number.isFinite(l) || !Number.isFinite(r.usage?.dollars)) return null
+  const p = fit.a + fit.b * l
+  return p > 0 ? r.usage.dollars / p : null
+}
 
 // A shell command's kind: its program, past any `cd …`, variables and wrappers, with its subcommand for git and the
 // launchers, and the script (and the loop's step) for node and python. rtk wraps a command, but `rtk read <file>` is
@@ -227,14 +266,32 @@ export const ranOf = (cfg, r) => {
   return r.ran_as
 }
 
-// The builds the numbers count: landed stories alone, never a stopped run or a change to the specs alone. A build any of
-// whose builder requests ran off the configured model is kept apart: out of health, the size baselines, the effort
-// trial, the judge's verdicts on loop changes and the verdict on a role's model, and listed with its split (AC32).
+// The builds the numbers count: landed stories alone, never a stopped run or a change to the specs alone, which are
+// listed apart (`specs`, P46). A build any of whose builder requests ran off the configured model is kept apart: out of
+// health, the baselines, the effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and
+// listed with its split (AC32). A build a declared model trial counts (the config's models.trials, D-030) is neither:
+// it is its trial's, listed there against its window, and a builder's trial keeps it out of the rest.
 export const builds = (root, cfg, found = reports(root, cfg)) => {
   const landed = found.filter(landedStory)
-  const apart = landed.filter((r) => ranOf(cfg, r).off.model > 0)
-  return { landed, all: landed.filter((r) => !apart.includes(r)), apart }
+  const trials = {}
+  const inTrial = new Set()
+  for (const t of cfg.models?.trials || []) {
+    trials[t.name] = modelTrialBuilds(cfg, t, landed)
+    if (t.role === 'builder') for (const r of trials[t.name]) inTrial.add(r)
+  }
+  const off = (r) => ranOf(cfg, r).off.model > 0 || !sameModel(cfg.models.builder.model, r.models?.builder?.model || cfg.models.builder.model)
+  const apart = landed.filter((r) => !inTrial.has(r) && off(r))
+  return { landed, all: landed.filter((r) => !apart.includes(r) && !inTrial.has(r)), apart, trials, specs: found.filter((r) => runKind(r) === 'specs') }
 }
+// A declared model trial's builds (D-030): briefed into it (the report's `trials`), and run on its model, every
+// builder request for a builder's trial, the reviewer's own model for a reviewer's.
+export const modelTrialBuilds = (cfg, t, landed) =>
+  landed.filter((r) => {
+    if (!(r.trials || r.models?.builder?.trials || []).includes(t.name)) return false
+    if (t.role === 'builder') return sameModel(t.model, r.models?.builder?.model) && ranOf(cfg, r).off.model === 0
+    const ran = r.usage?.roles?.[t.role]?.model
+    return Boolean(ran) && sameModel(t.model, ran)
+  })
 
 // The effort trial's builds: briefed into it, and every builder request run at its effort, none off the configured
 // model (AC33). Nothing in the loop sets a session's effort, so the brief's word is not taken for it.
@@ -267,50 +324,6 @@ const transcriptsOf = (r) => {
   return byRole
 }
 
-const readsFacts = (c) => FACT_TOOLS.has(c.name) || (c.command !== null && shellReads(shellKind(c.command), c.command))
-
-// Whether reads went together (P43, EP16's AC90): a role's read requests, those whose every tool call only reads, and
-// those of them that directly follow another read request of the same agent, each paying the whole context again for
-// a read that could have gone with the one before. Null for a role whose transcripts are gone.
-const togetherOf = (seen) => {
-  if (!seen || !seen.requests.length) return null
-  const byRequest = new Map()
-  for (const c of seen.calls) byRequest.set(c.at, [...(byRequest.get(c.at) || []), c])
-  const reads = (i) => (byRequest.get(i) || []).length > 0 && byRequest.get(i).every(readsFacts)
-  const starts = new Set(seen.starts || [0])
-  const out = { reads: 0, after_read: 0 }
-  for (let i = 0; i < seen.requests.length; i++) {
-    if (!reads(i)) continue
-    out.reads += 1
-    if (!starts.has(i) && reads(i - 1)) out.after_read += 1
-  }
-  return out
-}
-// A build's read requests by role, from its transcripts; null when none of its transcripts remains.
-const buildTogether = (r) => {
-  const seen = transcriptsOf(r)
-  const roles = Object.fromEntries(
-    Object.keys(seen)
-      .sort()
-      .map((role) => [role, togetherOf(seen[role])])
-      .filter(([, t]) => t),
-  )
-  return Object.keys(roles).length ? roles : null
-}
-// The read requests after another in a build, every role's together: what the loop changes set beside dollars.
-const afterReads = (r) => {
-  const roles = buildTogether(r)
-  return roles ? Object.values(roles).reduce((n, t) => n + t.after_read, 0) : null
-}
-
-// A build's cache lifetime: the builder's longest wait and its cache writes against the 5-minute rate, as its report
-// recorded them, else measured from its transcript; null with neither.
-const cacheOf = (cfg, r, seen) => {
-  const own = r.usage?.roles?.builder
-  if (own && Number.isFinite(own.longest_wait_seconds) && own.cache_writes) return { longest_wait_seconds: own.longest_wait_seconds, cache_writes: own.cache_writes }
-  return seen?.requests?.length ? cacheLifetime(seen.requests, cfg.prices) : null
-}
-
 // A role's dollars by kind of token at the config's prices; the cache writes are what the role's dollars leave, as
 // the report priced each at its own cache's price. Null when the role has no price or no dollars.
 const byKindOf = (cfg, role) => {
@@ -324,41 +337,59 @@ const byKindOf = (cfg, role) => {
   return out
 }
 
-// A size's baseline: the config's, but a provisional one is set from the size's first runs once it has enough.
-export const baselineOf = (cfg, size, all) => {
-  const given = cfg.health.baseline[size] || null
-  if (!given || !given.provisional) return given
+// A window's baseline (P40): a size and a declared risk, or a size alone for a build that declared none. The config's
+// for the key when it holds one that is not provisional; else the median of the window's first `settle` counted builds
+// once it has them; else, provisional, the config's or the median of what it has, named and never crossed.
+export const baselineOf = (cfg, key, all, root = null) => {
+  const given = cfg.health.baseline[key] || null
+  if (given && !given.provisional) return given
   const settle = cfg.health.settle || 5
-  const runs = all.filter((r) => sizeOf(r) === size && Number.isFinite(r.usage?.dollars))
-  if (runs.length < settle) return given
-  const first = runs.slice(0, settle)
+  const runs = all.filter((r) => windowOf(r) === key && Number.isFinite(r.usage?.dollars))
+  const minutesOf = (r) => (root ? buildMinutesOf(root, cfg, r) : r.usage.minutes)
+  if (runs.length >= settle) {
+    const first = runs.slice(0, settle)
+    return {
+      dollars: round(median(first.map((r) => r.usage.dollars))),
+      minutes: round(median(first.map(minutesOf)), 1),
+      provisional: false,
+      builds: first.map((r) => r.story),
+      from: `its first ${settle} builds: ${first.map((r) => r.story).join(', ')}`,
+    }
+  }
+  if (given) return given
+  if (!runs.length) return null
   return {
-    dollars: round(median(first.map((r) => r.usage.dollars))),
-    minutes: round(median(first.map((r) => r.usage.minutes)), 1),
-    provisional: false,
-    from: `its first ${settle} runs: ${first.map((r) => r.story).join(', ')}`,
+    dollars: round(median(runs.map((r) => r.usage.dollars))),
+    minutes: round(median(runs.map(minutesOf)), 1),
+    provisional: true,
+    builds: runs.map((r) => r.story),
+    from: `its ${runs.length} build${runs.length === 1 ? '' : 's'} so far, provisional until ${settle}: ${runs.map((r) => r.story).join(', ')}`,
   }
 }
 
-// The builder's effort trial: its builds against the earlier builds of their size, by review findings; and the
-// builds briefed into it whose builder ran requests at another effort, which it does not count (AC33).
+// The builder's effort trial (P17): its builds against every earlier build at the default effort, whatever its size,
+// by the findings of medium severity or higher a build (a defect at any size), the findings per 100 measured lines
+// shown beside it (a measure that favours small builds); and the builds briefed into it whose builder ran requests at
+// another effort, which it does not count (AC33). Its verdict once it has counted its builds: rose when its builds'
+// medium-or-higher findings a build passed the earlier builds', else held.
+const SEVERE_UP = ['critical', 'high', 'medium']
+const severeOf = (r) => SEVERE_UP.reduce((n, v) => n + (r.review?.severities?.[v] || 0), 0)
 const trialOf = (cfg, all, landed) => {
   const trial = cfg.models.builder.trial
   if (!trial) return null
-  const findings = (r) => r.review?.findings ?? 0
   const inTrial = trialBuilds(cfg, all)
   const briefed = landed.filter((r) => r.models?.builder?.trial)
   const off = briefed.filter((r) => ranOf(cfg, r).split.some((x) => x.effort && x.effort !== trial.effort))
   const firstAt = briefed.length ? briefed[0] : null
-  const earlier = all.filter((r) => r.review && !r.models?.builder?.trial && trial.sizes.includes(sizeOf(r)) && (!firstAt || byTime(r, firstAt) < 0))
-  const bySize = {}
-  for (const size of trial.sizes) {
-    const theirs = earlier.filter((r) => sizeOf(r) === size)
-    bySize[size] = { earlier: theirs.length, findings_per_build: theirs.length ? round(mean(theirs.map(findings))) : null }
+  const earlier = all.filter((r) => r.review && !r.models?.builder?.trial && (!firstAt || byTime(r, firstAt) < 0))
+  const per100 = (rs) => {
+    const xs = rs.filter((r) => Number.isFinite(measuredLines(r)) && measuredLines(r) > 0)
+    const lines = xs.reduce((n, r) => n + measuredLines(r), 0)
+    return lines ? round((100 * xs.reduce((n, r) => n + (r.review?.findings || 0), 0)) / lines) : null
   }
-  const expected = mean(inTrial.map((r) => bySize[sizeOf(r)]?.findings_per_build).filter(Number.isFinite))
-  const actual = mean(inTrial.map(findings))
-  const verdict = !inTrial.length ? 'not started' : expected === null ? 'no earlier builds' : actual > expected ? 'rose' : 'held'
+  const actual = inTrial.length ? round(mean(inTrial.map(severeOf))) : null
+  const expected = earlier.length ? round(mean(earlier.map(severeOf))) : null
+  const verdict = !inTrial.length ? 'not started' : inTrial.length < trial.builds ? 'running' : expected === null ? 'no earlier builds' : actual > expected ? 'rose' : 'held'
   return {
     sizes: trial.sizes,
     effort: trial.effort,
@@ -366,9 +397,10 @@ const trialOf = (cfg, all, landed) => {
     of: trial.builds,
     briefed: briefed.length,
     off_effort: off.map((r) => ({ story: r.story, split: ranOf(cfg, r).split })),
-    findings_per_build: actual === null ? null : round(actual),
-    earlier: expected === null ? null : round(expected),
-    by_size: bySize,
+    severe_per_build: actual,
+    earlier: expected,
+    earlier_builds: earlier.length,
+    per_100_lines: { trial: per100(inTrial), earlier: per100(earlier) },
     verdict,
   }
 }
@@ -522,7 +554,8 @@ const otherKinds = (rs) => [...new Set(rs.flatMap((r) => Object.keys(kindsOf(r) 
 
 // Each defect a later story or its review found in code that had already landed: a commit on the base carrying, beside
 // its own Story:, the fix trailer naming the story whose landed code it fixes. A fix's commits (its tests, then its code)
-// may each carry both trailers: a story's fix of another counts once, at its first commit.
+// may each carry both trailers: a story's fix of another counts once, at its first commit; its fix of its own red CI
+// head is none (P56).
 export const defectsOf = (root, cfg) => {
   const log = git(['log', '--format=%H%x00%(trailers:key=Story,valueonly,separator=%x2C)%x00%(trailers:key=Fixes-story,valueonly,separator=%x2C)%x01', cfg.base], { cwd: root, allow: true })
   const out = []
@@ -530,7 +563,8 @@ export const defectsOf = (root, cfg) => {
     const [sha, story = '', fixes] = chunk.trim().split('\0')
     if (!sha || !fixes) continue
     const own = story.split(',').map((e) => e.trim()).filter(Boolean)
-    for (const fixed of new Set(fixes.split(',').map((e) => e.trim()).filter(Boolean))) out.push({ commit: sha, story: own[0] || null, fixes: fixed })
+    // A story's fix of its own red CI head (Fixes-story naming its own Story) is counted once, as its CI run red (P56).
+    for (const fixed of new Set(fixes.split(',').map((e) => e.trim()).filter(Boolean))) if (!own.includes(fixed)) out.push({ commit: sha, story: own[0] || null, fixes: fixed })
   }
   const seen = new Set()
   return out.reverse().filter((d) => {
@@ -541,25 +575,13 @@ export const defectsOf = (root, cfg) => {
   })
 }
 
-// The builder's reading before its first write, beside dollars (P38): each measure's median over the builds whose
-// report recorded it, with how many did; null when none did. Never a regression by itself: it says why dollars moved.
-// A report from before D-024 also holds the bytes of the facts file read and read again, which nothing reads now.
-const READING = ['requests', 'context']
-const readingSide = (rs) => {
-  const known = rs.filter((r) => r.reading && READING.every((k) => Number.isFinite(r.reading[k])))
-  if (!known.length) return null
-  return { builds: known.length, ...Object.fromEntries(READING.map((k) => [k, round(median(known.map((r) => r.reading[k])), 0)])) }
-}
-const readingText = (x) =>
-  x
-    ? `context ${grouped(x.context)} tokens, ${x.requests} requests (${x.builds} build${x.builds === 1 ? '' : 's'})`
-    : 'not recorded'
-
 // Each landed loop change on the base: a story whose commits change a file of the loop (or a commit with no story that
 // does), landed at its last commit on the base's first-parent chain. A build ran on it when the loop its brief ran has
 // that commit (by the chain), or, when its loop is not on the chain, when it ran after the change landed. Each window, a
 // size and a declared risk, with builds on it is judged once each side holds `least` of them (P33): the change, whole,
-// against the last `before` builds of the window that did not run on it, by the median of dollars and minutes (a ratio past the health threshold a regression) and the mean
+// against the last `before` builds of the window that did not run on it, by the median of dollars (set against what
+// each build's lines predict where both sides measured them, P48) and of the build's own minutes (its CI wait aside,
+// P22), a ratio past the health threshold a regression, and the mean
 // of each quality signal (a rise past its own threshold a regression); and each accepted proposal naming one of its
 // stories has its expectations checked on the measure each names, those of one size and measure added. Changes whose
 // windows of builds share one are a set. A file of the loop generated from elsewhere (the declaration's table, which
@@ -591,6 +613,7 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
     byKey.set(key, x)
   })
   const builds = all.filter((r) => sizeOf(r) && Number.isFinite(r.usage?.dollars))
+  const fit = fitOf(builds)
   const known = builds.map((r) => index.get(r.ran_on)).filter((i) => i !== undefined)
   const floor = known.length ? Math.min(...known) : -1
   const first = builds.length ? builds[0].at : null
@@ -615,15 +638,17 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
       const after = builds.filter((r) => windowOf(r) === key && on(r)).slice(0, judge.least)
       if (!after.length) continue
       const before = builds.filter((r) => windowOf(r) === key && !on(r)).slice(-judge.before)
-      const side = (rs) => ({
-        builds: rs.length,
-        stories: rs.map((r) => r.story),
-        dollars: rs.length ? round(median(rs.map((r) => r.usage.dollars))) : null,
-        minutes: rs.length ? round(median(rs.map((r) => r.usage.minutes)), 1) : null,
-        // Set beside dollars, never a regression: the median per build of the read requests after another (AC90).
-        reads_after_reads: ((xs) => (xs.length ? round(median(xs), 1) : null))(rs.map(afterReads).filter(Number.isFinite)),
-        reading: readingSide(rs),
-      })
+      const side = (rs) => {
+        const predicted = rs.map((r) => perPredicted(fit, r))
+        return {
+          builds: rs.length,
+          stories: rs.map((r) => r.story),
+          dollars: rs.length ? round(median(rs.map((r) => r.usage.dollars))) : null,
+          minutes: rs.length ? round(median(rs.map((r) => buildMinutesOf(root, cfg, r))), 1) : null,
+          // The median of dollars over what the build's lines predict (P48), when every build of the side measured them.
+          per_predicted: rs.length && predicted.every(Number.isFinite) ? round(median(predicted)) : null,
+        }
+      }
       const per = (rs, of) => {
         const xs = rs.map(of).filter(Number.isFinite)
         return xs.length ? round(mean(xs)) : null
@@ -640,7 +665,9 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
       quality.others = Object.fromEntries(otherKinds([...before, ...after]).map((k) => [k, { before: per(before, kindOf(k)), after: per(after, kindOf(k)) }]))
       const limits = judge.quality || {}
       const worse = (q) => quality[q].before !== null && quality[q].after !== null && round(quality[q].after - quality[q].before) > (limits[q] ?? 0)
-      const regressions = judged ? [...Object.keys(MEASURES).filter((m) => b[m] > 0 && a[m] / b[m] > cfg.health.threshold), ...Object.keys(QUALITY).filter(worse)] : []
+      // Dollars read against the lines (P48) when both sides measured them, raw when either did not.
+      const ratio = (m) => (m === 'dollars' && a.per_predicted !== null && b.per_predicted ? a.per_predicted / b.per_predicted : b[m] > 0 ? a[m] / b[m] : null)
+      const regressions = judged ? [...Object.keys(MEASURES).filter((m) => ratio(m) !== null && ratio(m) > cfg.health.threshold), ...Object.keys(QUALITY).filter(worse)] : []
       const expected = new Map()
       for (const p of theirs) {
         for (const e of p.expectations || []) {
@@ -678,53 +705,50 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
   out.forEach((c, i) => {
     c.shared = out.filter((d, k) => k !== i && [...windows[k]].some((e) => windows[i].has(e))).map((d) => d.commit)
   })
-  return out
+  return { changes: out, fit }
 }
 
-// Each recent loop change as text: per size, its builds against those before it, each regression with both sides, the
-// set it shares its window with, and each expectation against what was measured.
+// Each recent loop change as text, one line per window of builds (A4): the changes whose window holds the same builds
+// on each side read the same numbers, so each window is written once, the changes sharing it named once; each
+// regression with both sides, and each expectation of a change against what was measured.
 const othersText = (x) => {
   const kinds = Object.entries(x.quality.others || {})
   return kinds.length ? `; other reviewers' findings, apart: ${kinds.map(([k, v]) => `${k} ${v.before ?? 'unknown'} a build before, ${v.after ?? 'unknown'} after`).join('; ')}` : ''
 }
-const nameOf = (c) => `loop change ${c.commit.slice(0, 12)} (${c.stories.join(', ') || 'no story'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
-// The reading measures of each recent loop change (P38, P43): the reading before the first write, shown even too early
-// (it tells the builder's reading apart from the stories), and the read requests right after another, beside its
-// verdict, never part of it.
-const readingChangesText = (changes, shown) =>
-  changes
-    .filter((x) => shown.includes(x.commit))
-    .flatMap((c) =>
-      Object.entries(c.sizes).flatMap(([size, x]) => [
-        ...(x.before.reading || x.after.reading
-          ? [`${nameOf(c)}: ${size} reading before the first write, the median of the builds that recorded it: before, ${readingText(x.before.reading)}; after, ${readingText(x.after.reading)}`]
-          : []),
-        ...(x.verdict === 'too early' ? [] : [`${nameOf(c)}: ${size} reads after reads ${x.before.reads_after_reads ?? 'unknown'} a build before, ${x.after.reads_after_reads ?? 'unknown'} after`]),
-      ]),
-    )
+const nameOf = (c) => `${c.commit.slice(0, 12)} (${c.stories.join(', ') || 'no story'}${c.proposals.length ? `; ${c.proposals.join(', ')}` : ''})`
 const changesText = (changes, shown, least) => {
-  const lines = []
+  const groups = new Map()
   for (const c of changes.filter((x) => shown.includes(x.commit))) {
-    const name = nameOf(c)
-    const set = changes.filter((d) => d.commit === c.commit || c.shared.includes(d.commit))
-    if (c.shared.length) lines.push(`${name} shares its window of builds with ${set.filter((d) => d !== c).map(nameOf).join(', ')}: its verdict is read as shared by the set`)
-    for (const [size, x] of Object.entries(c.sizes)) {
-      const head = `${name}: ${size} ${x.after.builds} build${x.after.builds === 1 ? '' : 's'} on it, ${x.before.builds} before`
-      if (x.verdict === 'too early') {
-        lines.push(`${head}: too early, each side needs ${least} (on it: ${x.after.stories.join(', ')}; before: ${x.before.stories.join(', ') || 'none'})`)
-        continue
-      }
-      const both = (m) =>
-        Object.hasOwn(QUALITY, m)
-          ? `${QUALITY[m].name} ${x.quality[m].before ?? 'unknown'} a build before, ${x.quality[m].after ?? 'unknown'} after`
-          : `${m} ${m === 'dollars' ? money(x.before[m]) : `${x.before[m]} min`} before, ${m === 'dollars' ? money(x.after[m]) : `${x.after[m]} min`} after`
-      const at = c.shared.length ? `: it points at the set ${set.flatMap((d) => d.stories).join(', ')}` : ''
-      lines.push(
-        x.regressions.length
-          ? `${head}: regression in ${x.regressions.map(both).join('; ')}${at}; David decides any revert, the loop reverts nothing`
-          : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})${othersText(x)}`,
-      )
-      for (const e of x.expectations) lines.push(`  ${size} ${e.measure}: expected ${signed(e.measure, e.expected)} (${e.proposals.join(', ')}), measured ${signed(e.measure, e.measured)}`)
+    for (const [key, x] of Object.entries(c.sizes)) {
+      const id = `${key}\0${x.after.stories.join(',')}\0${x.before.stories.join(',')}`
+      const g = groups.get(id) || { key, x, changes: [] }
+      g.changes.push(c)
+      groups.set(id, g)
+    }
+  }
+  const lines = []
+  for (const { key, x, changes: set } of groups.values()) {
+    // The set a regression points at: the changes of the window, and those whose windows share a build with theirs.
+    const linked = changes.filter((d) => set.includes(d) || set.some((c) => c.shared.includes(d.commit)))
+    const names = `${set.length > 1 ? 'loop changes' : 'loop change'} ${set.map(nameOf).join(', ')}`
+    const head = `${key}: ${x.after.builds} build${x.after.builds === 1 ? '' : 's'} on ${names}, ${x.before.builds} before`
+    if (x.verdict === 'too early') {
+      lines.push(`${head}: too early, each side needs ${least} (on it: ${x.after.stories.join(', ')}; before: ${x.before.stories.join(', ') || 'none'})`)
+      continue
+    }
+    const both = (m) =>
+      Object.hasOwn(QUALITY, m)
+        ? `${QUALITY[m].name} ${x.quality[m].before ?? 'unknown'} a build before, ${x.quality[m].after ?? 'unknown'} after`
+        : m === 'dollars'
+          ? `dollars ${money(x.before.dollars)} before, ${money(x.after.dollars)} after${x.before.per_predicted !== null && x.after.per_predicted !== null ? ` (${x.before.per_predicted} and ${x.after.per_predicted} of what their lines predict)` : ''}`
+          : `build minutes ${x.before[m]} min before, ${x.after[m]} min after`
+    lines.push(
+      x.regressions.length
+        ? `${head}: regression in ${x.regressions.map(both).join('; ')}${linked.length > 1 && linked.some((d) => d.stories.length) ? `: it points at the set ${linked.flatMap((d) => d.stories).join(', ')}` : ''}; David decides any revert, the loop reverts nothing`
+        : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})${othersText(x)}`,
+    )
+    for (const c of set) {
+      for (const e of c.sizes[key].expectations) lines.push(`  ${key} ${e.measure} of ${nameOf(c)}: expected ${signed(e.measure, e.expected)} (${e.proposals.join(', ')}), measured ${signed(e.measure, e.measured)}`)
     }
   }
   return lines
@@ -775,44 +799,64 @@ export const tallyOf = (root, cfg) => {
   // trial, the judge and the models' verdict count those that ran on the configured model (all, last), and where the
   // work went counts every landed build (lastLanded).
   const passedOver = []
-  const { landed: every, all, apart } = builds(root, cfg, reports(root, cfg, passedOver))
+  const { landed: every, all, apart, trials: inTrials, specs: specRuns } = builds(root, cfg, reports(root, cfg, passedOver))
   const last = all.slice(-(cfg.health.last || 20))
   const lastLanded = every.slice(-(cfg.health.last || 20))
-  // Health by size against the baseline.
+  // Dollars against lines over the counted builds (P48): health and the judge read dollars against what lines predict.
+  const fit = fitOf(all)
+  // Health by window, a size and a declared risk (P40), against the window's own baseline; a provisional one is named
+  // and never crossed. Minutes are the build's own, its CI wait aside (P22); dollars cross on what the builds' lines
+  // predict when the window's builds and its baseline's measured them, raw when not (P48).
   const health = {}
   for (const r of last) {
-    const size = sizeOf(r)
-    if (!size) continue
-    ;(health[size] = health[size] || []).push(r)
+    const key = windowOf(r)
+    if (!key) continue
+    ;(health[key] = health[key] || []).push(r)
   }
   const crossed = []
-  for (const [size, rs] of Object.entries(health)) {
+  const perOf = (rs) => {
+    const xs = rs.map((r) => perPredicted(fit, r))
+    return rs.length && xs.every(Number.isFinite) ? median(xs) : null
+  }
+  for (const [key, rs] of Object.entries(health)) {
     const dollars = median(rs.map((r) => r.usage?.dollars))
-    const minutes = median(rs.map((r) => r.usage?.minutes))
-    const baseline = baselineOf(cfg, size, all)
-    const ratio = baseline ? { dollars: dollars / baseline.dollars, minutes: minutes / baseline.minutes } : null
-    health[size] = { runs: rs.length, dollars, minutes, baseline, ratio }
-    if (ratio) {
+    const minutes = median(rs.map((r) => buildMinutesOf(root, cfg, r)))
+    const baseline = baselineOf(cfg, key, all, root)
+    const baseRuns = all.filter((r) => (baseline?.builds || []).includes(r.story))
+    const per = { builds: perOf(rs), baseline: baseRuns.length === (baseline?.builds || []).length ? perOf(baseRuns) : null }
+    const ratio = baseline
+      ? {
+          dollars: per.builds !== null && per.baseline ? per.builds / per.baseline : dollars / baseline.dollars,
+          raw_dollars: dollars / baseline.dollars,
+          minutes: minutes / baseline.minutes,
+          by_lines: per.builds !== null && Boolean(per.baseline),
+        }
+      : null
+    health[key] = { runs: rs.length, dollars, minutes, baseline, ratio, per_predicted: per.builds === null ? null : round(per.builds) }
+    if (ratio && !baseline.provisional) {
       for (const measure of ['dollars', 'minutes']) {
         if (ratio[measure] > cfg.health.threshold) {
-          crossed.push({ size, measure, value: health[size][measure], baseline: baseline[measure], threshold: cfg.health.threshold })
+          crossed.push({ size: key, measure, value: health[key][measure], baseline: baseline[measure], threshold: cfg.health.threshold, ...(measure === 'dollars' && ratio.by_lines ? { by_lines: round(ratio.dollars) } : {}) })
         }
       }
     }
   }
   const parts = Object.entries(health)
     .sort()
-    .map(([size, h]) => {
+    .map(([key, h]) => {
       const which = h.baseline?.provisional ? 'provisional baseline' : 'baseline'
-      const d = h.dollars === null ? 'no dollars' : `${money(h.dollars)}${h.ratio ? ` (${which} ${money(h.baseline.dollars)}, ${pct(h.ratio.dollars)})` : ''}`
-      const m = h.minutes === null ? 'no minutes' : `${round(h.minutes, 1)} min${h.ratio ? ` (${which} ${h.baseline.minutes}, ${pct(h.ratio.minutes)})` : ''}`
-      return `${size} ${h.runs} run${h.runs === 1 ? '' : 's'} ${d}, ${m}`
+      const lines = h.ratio?.by_lines ? `; against its lines ${pct(h.ratio.dollars)}` : ''
+      const d = h.dollars === null ? 'no dollars' : `${money(h.dollars)}${h.ratio ? ` (${which} ${money(h.baseline.dollars)}, ${pct(h.ratio.raw_dollars)}${lines})` : ''}`
+      const m = h.minutes === null ? 'no minutes' : `${round(h.minutes, 1)} build min${h.ratio ? ` (${which} ${h.baseline.minutes}, ${pct(h.ratio.minutes)})` : ''}`
+      return `${key} ${h.runs} run${h.runs === 1 ? '' : 's'} ${d}, ${m}`
     })
   const line = `loop health over the last ${last.length} runs: ${parts.join('; ') || 'no runs'}; crossed: ${crossed.map((c) => `${c.size} ${c.measure}`).join(', ') || 'none'}`
-  // Each baseline as the config records it: a decision taken at a date, from the builds the tally then counted (AC56).
-  const baselines = Object.keys(cfg.health.baseline)
-    .sort()
-    .map((size) => ({ size, ...baselineOf(cfg, size, all) }))
+  // Each window's baseline: the config's (a decision taken at a date, from the builds the tally then counted, AC56), or
+  // the window's own first builds.
+  const windows = [...new Set([...Object.keys(health), ...Object.keys(cfg.health.baseline)])].sort()
+  const baselines = windows
+    .map((key) => ({ size: key, ...(baselineOf(cfg, key, all, root) || {}) }))
+    .filter((b) => Number.isFinite(b.dollars))
     .map((b) => {
       const where = b.at ? `, recorded ${b.at} by the tally at ${String(b.commit || 'an unnamed commit').slice(0, 12)}, from ${(b.builds || []).join(', ') || 'no builds'}` : b.from ? `, from ${b.from}` : ''
       return { ...b, text: `baseline ${b.size}: ${money(b.dollars)} and ${b.minutes} min${b.provisional ? ', provisional' : ''}${where}` }
@@ -825,11 +869,8 @@ export const tallyOf = (root, cfg) => {
   // every read, the shell's included where the run's transcripts are still there.
   const roles = new Map()
   const shell = new Map()
-  const cache = []
   for (const r of lastLanded) {
     const seen = transcriptsOf(r)
-    const lifetime = cacheOf(cfg, r, seen.builder)
-    if (lifetime) cache.push({ story: r.story, ...lifetime, over: lifetime.longest_wait_seconds > cfg.cache.wait })
     for (const [role, v] of Object.entries(r.usage?.roles || {})) {
       const x = roles.get(role) || {
         role,
@@ -839,7 +880,6 @@ export const tallyOf = (root, cfg) => {
         tools: {},
         builds: 0,
         reads: { calls: 0, shell: 0, from_transcripts: 0 },
-        together: { builds: 0, reads: 0, after_read: 0 },
         by_kind: Object.fromEntries(KINDS.map((k) => [k, 0])),
       }
       x.dollars += v.dollars || 0
@@ -850,12 +890,6 @@ export const tallyOf = (root, cfg) => {
       const kinds = byKindOf(cfg, v)
       if (kinds) for (const k of KINDS) x.by_kind[k] += kinds[k]
       const calls = seen[role]?.calls
-      const together = togetherOf(seen[role])
-      if (together) {
-        x.together.builds += 1
-        x.together.reads += together.reads
-        x.together.after_read += together.after_read
-      }
       if (calls) {
         const shellReads0 = calls.filter((c) => c.command !== null && shellReads(shellKind(c.command), c.command)).length
         x.reads.shell += shellReads0
@@ -888,20 +922,6 @@ export const tallyOf = (root, cfg) => {
   const shellKinds = [...shell.values()]
     .map((k) => ({ ...k, carried_dollars: round(k.carried_dollars, 4) }))
     .sort((a, b) => b.carried_tokens - a.carried_tokens || b.calls - a.calls)
-  // The cache lifetime the builder needs, measured on every build for the retro to choose from (the first retro's P4):
-  // over the last few builds, how many waited longer than a 5-minute cache lives, and what their cache writes cost
-  // against the 5-minute rate.
-  const recent = cache.slice(-cfg.cache.builds)
-  const waits = {
-    builds: cache,
-    last: recent.length,
-    wait: cfg.cache.wait,
-    over: recent.filter((b) => b.over).length,
-    longest: recent.length ? Math.max(...recent.map((b) => b.longest_wait_seconds)) : null,
-    dollars: round(recent.reduce((n, b) => n + b.cache_writes.dollars, 0), 4),
-    at_5m: round(recent.reduce((n, b) => n + b.cache_writes.at_5m, 0), 4),
-  }
-
   // Each role's model and effort judged on the builds before and after their last change, by the failures it caused.
   // A role's effort is its report's, or for the builder the brief's its report carries; an effort a report does not
   // know changes nothing.
@@ -938,7 +958,9 @@ export const tallyOf = (root, cfg) => {
   // The builder's effort trial, and what ends it when its builds' findings rose.
   const trial = trialOf(cfg, all, every)
   if (trial && trial.verdict === 'rose') {
-    trial.end = `end the trial of ${trial.effort} builder effort on ${trial.sizes.join(' and ')} builds: their review findings rose, ${trial.findings_per_build} findings a build over ${trial.builds} trial builds, against ${trial.earlier} for the earlier builds of their size`
+    trial.end = `end the trial of ${trial.effort} builder effort on ${trial.sizes.join(' and ')} builds: their findings of medium or higher rose, ${trial.severe_per_build} a build over ${trial.builds} trial builds, against ${trial.earlier} for the ${trial.earlier_builds} earlier builds at the default effort`
+  } else if (trial && trial.verdict === 'held') {
+    trial.end = `keep ${trial.effort} builder effort on ${trial.sizes.join(' and ')} builds: their findings of medium or higher held, ${trial.severe_per_build} a build over ${trial.builds} trial builds, against ${trial.earlier} for the ${trial.earlier_builds} earlier builds at the default effort; then delete the trial and its measure`
   }
 
   // Each story's spec weight: its done check's length and its tests against its code, as its report measured them.
@@ -957,7 +979,7 @@ export const tallyOf = (root, cfg) => {
   // Every proposal with its state, so the next retro never proposes again what David dropped or took.
   const list = listOf(root, cfg).proposals
   const defects = defectsOf(root, cfg)
-  const changes = loopChanges(root, cfg, all, list, defects)
+  const { changes } = loopChanges(root, cfg, all, list, defects)
   const misses = missesOf(cfg, every)
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
@@ -977,7 +999,48 @@ export const tallyOf = (root, cfg) => {
     every: cfg.retro.every,
     proposals: cfg.proposals,
   }
-  const measures = measuresOf(cfg, { trial, waits, retros, every })
+  const measures = measuresOf(cfg, { trial, retros, every })
+  // The declared model trials (D-030): each with its builds, set against the counted builds of their windows.
+  const modelTrials = (cfg.models?.trials || []).map((t) => {
+    const theirs = inTrials[t.name] || []
+    const of = Number.isFinite(t.builds) ? t.builds : Array.isArray(t.stories) ? t.stories.length : null
+    return {
+      name: t.name,
+      role: t.role,
+      model: t.model,
+      effort: t.effort || null,
+      of,
+      builds: theirs.map((r) => {
+        const base = baselineOf(cfg, windowOf(r), all, root)
+        return { story: r.story, window: windowOf(r), dollars: r.usage?.dollars ?? null, minutes: buildMinutesOf(root, cfg, r), findings: r.review?.findings ?? null, severe: severeOf(r), baseline: base ? { dollars: base.dollars, minutes: base.minutes, provisional: Boolean(base.provisional) } : null }
+      }),
+    }
+  })
+  // The runs of a change to the specs alone, apart from the builds (P46): each with its dollars and minutes by role.
+  const specRunsOf = specRuns.map((r) => ({
+    story: r.story,
+    status: r.status,
+    dollars: r.usage?.dollars ?? null,
+    minutes: r.usage?.minutes ?? null,
+    roles: Object.fromEntries(Object.entries(r.usage?.roles || {}).map(([k, v]) => [k, round(v.dollars || 0)])),
+  }))
+  // The builds whose builder's context was compacted, beside their dollars and the findings recorded after (P41).
+  const compacted = lastLanded.filter((r) => (r.compactions || []).length).map((r) => ({ story: r.story, dollars: r.usage?.dollars ?? null, compactions: r.compactions }))
+  // What the builder's tool results cost to carry, by tool and by step, summed over the builds that recorded it (D-030).
+  const carry = { builds: 0, dollars: 0, by_tool: {}, by_step: {} }
+  for (const r of lastLanded.filter((x) => x.carry)) {
+    carry.builds += 1
+    carry.dollars += r.carry.dollars || 0
+    for (const key of ['by_tool', 'by_step']) {
+      for (const [k, v] of Object.entries(r.carry[key] || {})) {
+        const x = (carry[key][k] = carry[key][k] || { calls: 0, tokens: 0, carried: 0, dollars: 0 })
+        x.calls += v.calls || 0
+        x.tokens += v.tokens || 0
+        x.carried += v.carried || 0
+        x.dollars += v.dollars || 0
+      }
+    }
+  }
   return {
     measures,
     undeclared: PRINTED.filter((key) => !measures.some((m) => m.key === key)),
@@ -989,12 +1052,14 @@ export const tallyOf = (root, cfg) => {
     baselines,
     ci,
     passed_over: passedOver.map((p) => ({ file: p.file, why: p.why })),
-    apart: apart.map((r) => ({ story: r.story, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from })),
+    apart: apart.map((r) => ({ story: r.story, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from, briefed: r.models?.builder?.model || null })),
+    fit,
+    model_trials: modelTrials,
+    spec_runs: specRunsOf,
+    compacted,
+    carry: { ...carry, dollars: round(carry.dollars, 2) },
     roles: ranked,
-    // Each recent build's read requests by role, and those right after another (AC90).
-    reads_together: lastLanded.map((r) => ({ story: r.story, roles: buildTogether(r) })).filter((b) => b.roles),
     shell: shellKinds,
-    cache: waits,
     models,
     trial,
     specs,
@@ -1020,10 +1085,6 @@ const LINES = {
       `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
       `${r.turns} turns, ${r.calls} tool calls, ${r.reads.calls} reads (${r.reads.shell} through the shell)`,
   ),
-  reading: (t, cfg) => [
-    ...t.roles.filter((r) => r.together.builds).map((r) => `reads together, role ${r.role}: ${r.together.after_read} of ${r.together.reads} read requests right after another, over ${r.together.builds} build${r.together.builds === 1 ? '' : 's'}`),
-    ...readingChangesText(t.changes, t.shown),
-  ],
   shell: (t, cfg) => t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
   models: (t, cfg) => t.models.map((m) => {
     const at = (model, effort) => `${model}${effort ? ` at ${effort}` : ''}`
@@ -1032,7 +1093,7 @@ const LINES = {
   apart: (t, cfg) => t.apart.length ? [apartText(t.apart, cfg)] : [],
   trial: (t, cfg) => t.trial
     ? [
-        `trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.findings_per_build ?? 'no'} findings a build against ${t.trial.earlier ?? 'none'} before: ${t.trial.verdict}`,
+        `trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.severe_per_build ?? 'no'} findings of medium or higher a build against ${t.trial.earlier ?? 'none'} for the ${t.trial.earlier_builds} earlier builds at the default effort (findings per 100 lines: ${t.trial.per_100_lines.trial ?? 'unknown'} against ${t.trial.per_100_lines.earlier ?? 'unknown'}): ${t.trial.verdict}`,
         ...(t.trial.briefed ? [offEffortText(t.trial)] : []),
         ...(t.trial.end ? [t.trial.end] : []),
       ]
@@ -1042,11 +1103,36 @@ const LINES = {
     ...changesText(t.changes, t.shown, cfg.retro.judge.least),
     ...(t.defects.length ? [`defects found in landed code: ${t.defects.slice(-10).map((d) => `${d.fixes} (fixed by ${d.commit.slice(0, 12)}${d.story ? ` in ${d.story}` : ''})`).join(', ')}`] : []),
   ],
-  cache: (t, cfg) => [
-    t.cache.last
-      ? `cache lifetime over the last ${t.cache.last} build${t.cache.last === 1 ? '' : 's'}: ${t.cache.over} waited over ${t.cache.wait} s (longest ${t.cache.longest} s); builder cache writes ${money(t.cache.dollars)}, ${money(t.cache.at_5m)} at the 5-minute rate`
-      : 'cache lifetime: no build measured yet',
+  fit: (t, cfg) => [
+    t.fit
+      ? `dollars against lines: $${round(t.fit.a)} + $${round(t.fit.b * 100)} per 100 lines over ${t.fit.builds} counted builds (r = ${t.fit.r ?? 'unknown'}): health and the judge read dollars against it where lines were measured`
+      : 'dollars against lines: fewer than three counted builds measured their lines',
   ],
+  model_trials: (t, cfg) =>
+    t.model_trials.length
+      ? t.model_trials.map(
+          (m) =>
+            `model trial ${m.name} (${m.role} on ${m.model}${m.effort ? ` at ${m.effort}` : ''}): ${m.builds.length}${m.of ? ` of ${m.of}` : ''} builds${m.builds.length ? `: ${m.builds.map((b) => `${b.story} (${b.window}) ${money(b.dollars)}, ${b.minutes} build min, ${b.findings ?? 'no'} findings${b.baseline ? ` against ${money(b.baseline.dollars)} and ${b.baseline.minutes} min${b.baseline.provisional ? ', provisional' : ''}` : ''}`).join('; ')}` : ''}`,
+        )
+      : ['model trials: none declared'],
+  spec_runs: (t, cfg) => {
+    const rs = t.spec_runs.filter((r) => Number.isFinite(r.dollars))
+    if (!rs.length) return ['changes to the specs alone: none reported']
+    const roles = [...new Set(rs.flatMap((r) => Object.keys(r.roles)))].sort()
+    return [
+      `changes to the specs alone, apart from the builds: ${rs.length} runs, ${money(rs.reduce((n, r) => n + r.dollars, 0))} and ${round(rs.reduce((n, r) => n + (r.minutes || 0), 0), 1)} min in all, a median ${money(median(rs.map((r) => r.dollars)))} and ${round(median(rs.map((r) => r.minutes)), 1)} min; by role: ${roles.map((k) => `${k} ${money(rs.reduce((n, r) => n + (r.roles[k] || 0), 0))}`).join(', ')}`,
+      ...rs.slice(-5).map((r) => `specs ${r.story} ${r.status}: ${money(r.dollars)}, ${r.minutes} min (${Object.entries(r.roles).map(([k, v]) => `${k} ${money(v)}`).join(', ')})`),
+    ]
+  },
+  compactions: (t, cfg) =>
+    t.compacted.length
+      ? t.compacted.map((b) => `compacted ${b.story} (${money(b.dollars)}): ${b.compactions.map((c) => `at ${c.step}, ${grouped(c.pre_tokens ?? 0)} tokens to ${grouped(c.context_after ?? 0)}, ${c.requests_after} requests and ${grouped(c.cache_read_after)} cache reads after, ${c.findings_after ?? 0} findings recorded after`).join('; ')}`)
+      : ['compactions: no counted build recorded one'],
+  carry: (t, cfg) => {
+    if (!t.carry.builds) return ['carry: no build recorded it yet']
+    const top = (o) => Object.entries(o).sort((a, b) => b[1].dollars - a[1].dollars).slice(0, 6).map(([k, v]) => `${k} ${money(v.dollars)} (${v.calls} calls, ${grouped(v.tokens)} tokens carried ${grouped(v.carried)})`).join(', ')
+    return [`carry over ${t.carry.builds} build${t.carry.builds === 1 ? '' : 's'}: ${money(t.carry.dollars)} to write the builder's tool results and read them again in every later request`, `carry by tool: ${top(t.carry.by_tool)}`, `carry by step: ${top(t.carry.by_step)}`]
+  },
   proposals: (t, cfg) => [`proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`],
 }
 // The keys the tally can print, which the loop's tests hold to the config, so a measure printed with no decision is
@@ -1055,9 +1141,9 @@ export const PRINTED = Object.keys(LINES)
 const linesOf = (t, cfg) => Object.fromEntries(PRINTED.map((key) => [key, LINES[key](t, cfg)]))
 
 // Each measure the config declares, with whether it is past the point at which it retires (its `retires.rule`): the
-// trial once it has counted its builds, the cache measure once it has measured the cache rule's builds, a measure set to
-// retire at a retro once one is held after the story it names landed.
-const measuresOf = (cfg, { trial, waits, retros, every }) =>
+// trial once it has counted its builds and reached its verdict, a measure set to retire at a retro once one is held after
+// the story it names landed.
+const measuresOf = (cfg, { trial, retros, every }) =>
   (cfg.measures?.list || []).map((m) => {
     const r = m.retires || null
     const landedAt = r?.after ? every.find((b) => b.story === r.after)?.at : null
@@ -1065,11 +1151,9 @@ const measuresOf = (cfg, { trial, waits, retros, every }) =>
       ? false
       : r.rule === 'trial'
         ? !trial || trial.builds >= trial.of
-        : r.rule === 'cache'
-          ? waits.last >= (cfg.cache?.builds || Infinity)
-          : r.rule === 'retro'
-            ? Boolean(landedAt) && retros.some((x) => Date.parse(x.at) > Date.parse(landedAt))
-            : false
+        : r.rule === 'retro'
+          ? Boolean(landedAt) && retros.some((x) => Date.parse(x.at) > Date.parse(landedAt))
+          : false
     return { key: m.key, measure: m.measure, decision: m.decision, retires: r?.when || null, due, from: m.from || null }
   })
 
@@ -1099,7 +1183,7 @@ const ciBuildText = (b) =>
 
 // The builds kept apart, each with its split, and the trial's briefed builds that ran off its effort.
 const apartText = (apart, cfg) =>
-  `kept apart, off the builder's configured model (${cfg.models.builder.model}): ${apart.map((a) => `${a.story} (${splitText(a.split)})`).join('; ')}`
+  `kept apart, off the builder's configured model (${cfg.models.builder.model}) and in no declared trial: ${apart.map((a) => `${a.story} (${splitText(a.split)})`).join('; ')}`
 const offEffortText = (trial) =>
   `effort trial: ${trial.off_effort.length} of ${trial.briefed} builds briefed into it ran off its effort${trial.off_effort.length ? ` (${trial.off_effort.map((x) => `${x.story}: ${splitText(x.split)}`).join('; ')})` : ''}`
 
@@ -1118,7 +1202,7 @@ export const health = async () => {
     ...(t.retro.due ? [`retro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}`] : []),
   ].join('\n')
   const { builds: _, ...ci } = t.ci
-  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, apart: t.apart, trial: t.trial, retro: t.retro }, text }
+  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, apart: t.apart, trial: t.trial, model_trials: t.model_trials, retro: t.retro }, text }
 }
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a

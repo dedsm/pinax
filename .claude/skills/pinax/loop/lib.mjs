@@ -15,7 +15,13 @@ const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
 // risk table read alike.
 export const config = () => configOf(JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8')))
 export const configOf = (cfg) => {
-  for (const row of cfg.risk || []) if (typeof row.paths === 'string') row.paths = cfg[row.paths] || []
+  for (const row of cfg.risk || []) {
+    if (typeof row.paths !== 'string') continue
+    // A row that reads another key's list names it (`from`): the loop's row passes over the files generated from
+    // elsewhere (P54), as the judge does.
+    row.from = row.paths
+    row.paths = cfg[row.paths] || []
+  }
   return cfg
 }
 
@@ -212,10 +218,13 @@ export const redHeadsOf = (dir) => {
 // when none.
 export const redHeadIn = (dir, list, tip, root = null) => {
   const reds = redHeadsOf(dir)
-  const own = [...list].reverse().find((c) => reds.includes(c.sha) && c.sha !== tip)?.sha
-  if (own || !root || !reds.length) return own || null
+  // A commit of the list as HEAD holds it: itself, or for the last of the commits push squashed, the squash (D-030).
+  const held = (c) => c.stands_for || c.sha
+  const own = [...list].reverse().find((c) => reds.includes(held(c)) && held(c) !== tip)
+  if (own || !root || !reds.length) return own ? held(own) : null
   const patches = new Set(reds.map((r) => commitPatch(root, r)).filter(Boolean))
-  return [...list].reverse().find((c) => c.sha !== tip && patches.has(commitPatch(root, c.sha)))?.sha || null
+  const moved = [...list].reverse().find((c) => held(c) !== tip && patches.has(commitPatch(root, held(c))))
+  return moved ? held(moved) : null
 }
 export const head = (root) => git(['rev-parse', 'HEAD'], { cwd: root })
 
@@ -263,6 +272,7 @@ export const sameChange = (root, from, record, sha) => {
   const at = record?.head || record?.commit
   if (!at) return false
   if (at === sha) return true
+  if (record.tree && record.tree === treeOf(root, sha)) return true
   const theirs = record.patch || patchOf(root, record.base, at)
   return Boolean(theirs) && theirs === patchOf(root, from, sha)
 }
@@ -373,9 +383,64 @@ export const commits = (root, from, to = 'HEAD') => {
           const [status, ...p] = l.split('\t')
           return { status: status[0], path: p.join('\t') }
         })
-      return { sha: sha.trim(), tree, subject: body.split('\n')[0], story: trailer, fixes: idsOf(fixes), files }
+      const out = { sha: sha.trim(), tree, subject: body.split('\n')[0], story: trailer, fixes: idsOf(fixes), files }
+      // A commit of tests that also adds packages to the lock (P26): named so, the tests commit it may be.
+      if (addsOnly(root, out)) out.lock_adds = true
+      return out
     })
 }
+// The manifests a tests commit may hold beside its tests (P26): the lock file, the root manifest and a test crate's.
+const MANIFEST = /(^|\/)Cargo\.(toml|lock)$/
+// The packages of a lock file from outside the workspace (those with a `source`), each `name version source`.
+const sourced = (text) =>
+  new Set(
+    String(text || '')
+      .split(/^\[\[package\]\]$/m)
+      .slice(1)
+      .map((t) => [t.match(/^name = "([^"]+)"$/m)?.[1], t.match(/^version = "([^"]+)"$/m)?.[1], t.match(/^source = "([^"]+)"$/m)?.[1]])
+      .filter(([name, , source]) => name && source)
+      .map((x) => x.join(' ')),
+  )
+// Whether a commit holds tests and, beside them, only manifests that add packages the tests alone use (P26): the lock
+// file keeps every package it held, at its version and source, and adds others; the root manifest only adds entries to
+// [workspace.dependencies] that no manifest outside the test paths names; a manifest under the test paths may change.
+// Then the product code red runs against builds with the same dependencies as before. Read with patterns, since the loop
+// vendors no TOML reader and these files are cargo's own forms.
+const addsOnly = (root, c) => {
+  if (!c.files.some((f) => MANIFEST.test(f.path))) return false
+  const cfg = config()
+  const tests = new RegExp(cfg.testPaths)
+  const others = c.files.filter((f) => !tests.test(f.path))
+  if (!others.length || !others.every((f) => MANIFEST.test(f.path) && f.status !== 'D')) return false
+  for (const f of others) {
+    if (f.path === (cfg.dependencies?.lock || 'Cargo.lock')) {
+      const before = sourced(blobAt(root, `${c.sha}^`, f.path)?.toString('utf8'))
+      const after = sourced(blobAt(root, c.sha, f.path)?.toString('utf8'))
+      if (![...before].every((p) => after.has(p))) return false
+    } else if (f.path === 'Cargo.toml') {
+      const diff = git(['diff', '-U0', '--no-color', `${c.sha}^`, c.sha, '--', f.path], { cwd: root, allow: true }) || ''
+      const changed = diff.split('\n').filter((l) => /^[-+]/.test(l) && !/^(---|\+\+\+) /.test(l))
+      if (changed.some((l) => l.startsWith('-'))) return false
+      const text = blobAt(root, c.sha, f.path)?.toString('utf8') || ''
+      const section = text.split(/^(?=\[)/m).find((t) => /^\[workspace\.dependencies\]/.test(t)) || ''
+      for (const line of changed.map((l) => l.slice(1)).filter((l) => l.trim() && !l.trim().startsWith('#'))) {
+        if (!section.split('\n').includes(line)) return false
+        const name = line.match(/^\s*([A-Za-z0-9_-]+)\s*=/)?.[1]
+        if (!name) return false
+        const users = (git(['grep', '-l', '-E', `^\\s*${name}\\s*(\\.workspace|=\\s*\\{[^}]*workspace\\s*=\\s*true)`, c.sha, '--', '*Cargo.toml'], { cwd: root, allow: true }) || '')
+          .split('\n')
+          .filter(Boolean)
+          .map((l) => l.replace(`${c.sha}:`, ''))
+        if (users.some((u) => !tests.test(u))) return false
+      }
+    } else if (!tests.test(f.path)) return false
+  }
+  return true
+}
+// Whether a commit holds tests alone: test paths, or tests with manifests that only add what they use (P26).
+export const testsAlone = (cfg, c) => c.files.every((f) => new RegExp(cfg.testPaths).test(f.path)) || c.lock_adds === true
+// The paths of a commit that are neither tests nor, in a tests commit that adds packages, its manifests.
+export const strayPaths = (cfg, c) => c.files.filter((f) => !new RegExp(cfg.testPaths).test(f.path) && !(c.lock_adds && MANIFEST.test(f.path))).map((f) => f.path)
 export const dirty = (root) =>
   git(['status', '--porcelain', '--untracked-files=all'], { cwd: root })
     .split('\n')
@@ -401,7 +466,7 @@ export const isSpec = (story) => String(story).startsWith(SPEC)
 // run or a specs-only one.
 export const runKind = (r) => r.kind
 export const landedStory = (r) => r.status === 'landed' && runKind(r) === 'feat'
-export const specChange = (root, cfg) => specChangeOf(root, cfg, commits(root, base(root, cfg)))
+export const specChange = (root, cfg) => specChangeOf(root, cfg, changeOf(root, cfg, base(root, cfg)))
 // The change to the specs alone that `mine`, a list of commits, makes; null with none.
 export const specChangeOf = (root, cfg, mine) => {
   if (!mine.length) return null
@@ -432,7 +497,7 @@ export const currentStory = (root, cfg, given) => {
     const lastBrief = briefs.length ? mtime(briefs[briefs.length - 1]) : -Infinity
     const gated = listDirs(allRecords(root, cfg))
       .filter(isSpec)
-      .map((d) => path.join(allRecords(root, cfg), d, `gate-${at}.json`))
+      .map((d) => recordFile(path.join(allRecords(root, cfg), d), 'gate', root, at))
       .filter((f) => fs.existsSync(f) && mtime(f) >= lastBrief)
       .sort((a, b) => mtime(a) - mtime(b))
     if (gated.length) return path.basename(path.dirname(gated[gated.length - 1]))
@@ -584,7 +649,7 @@ export const riskOf = (cfg, paths0, deleted0 = []) => {
   const deleted = deleted0.filter((p) => !prose(p))
   const triggers = []
   for (const row of cfg.risk || []) {
-    const hit = paths.filter((p) => matches(row.paths, p))
+    const hit = paths.filter((p) => matches(row.paths, p) && !(row.from === 'loopPaths' && matches(cfg.generated || [], p)))
     if (hit.length) triggers.push({ trigger: row.trigger, level: row.level, paths: hit })
   }
   if (deleted.length && cfg.deletions) triggers.push({ ...cfg.deletions, paths: deleted })
@@ -602,7 +667,7 @@ export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
   if (!mine.length) return null
   const testPaths = new RegExp(cfg.testPaths)
   let n = 0
-  while (n < mine.length && mine[n].files.every((f) => testPaths.test(f.path))) n++
+  while (n < mine.length && testsAlone(cfg, mine[n])) n++
   const leading = mine.slice(0, Math.max(n, 1))
   let index = leading.length - 1
   let proof = null
@@ -613,7 +678,8 @@ export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
     }
   }
   const commit = leading[index]
-  const paths = [...new Set(leading.flatMap((c) => c.files.filter((f) => f.status !== 'D').map((f) => f.path)))]
+  // The tests the leading commits hold; a manifest a tests commit adds packages with is no test to run (P26).
+  const paths = [...new Set(leading.flatMap((c) => c.files.filter((f) => f.status !== 'D' && testPaths.test(f.path)).map((f) => f.path)))]
   return {
     ...commit,
     sha: commit.sha,
@@ -800,26 +866,19 @@ export const priceOf = (prices, model) => {
   return key ? models[key] : null
 }
 
-// What a role's cache lifetime cost, from its requests ({at, model, usage}, in order): the longest wait between two
-// requests (seconds), which a 5-minute cache would not have outlived, and its cache writes as billed (each token at its
-// own cache's rate) against all of them at the 5-minute rate. A request of a model with no price adds tokens alone.
-export const cacheLifetime = (requests, prices) => {
-  const times = requests.map((r) => r.at).filter(Number.isFinite)
+// The minutes a build waited on CI (P22): from each push, and each land that had GitHub bring the pull request up to
+// date, to the next ci step that gave a verdict (passed or red), summed; what the run's minutes hold beside the build's
+// own work. Its events, as events.jsonl keeps them; `inside`, a time's test, keeps those of one run's span.
+export const ciWaitOf = (events, inside = () => true) => {
   let wait = 0
-  for (let i = 1; i < times.length; i++) wait = Math.max(wait, times[i] - times[i - 1])
-  const out = { tokens: 0, dollars: 0, at_5m: 0 }
-  for (const r of requests) {
-    const u = r.usage || {}
-    const tokens = u.cache_creation_input_tokens || 0
-    const hour = Math.min(tokens, u.cache_creation?.ephemeral_1h_input_tokens || 0)
-    out.tokens += tokens
-    const p = priceOf(prices, r.model)
-    if (!p) continue
-    out.dollars += ((tokens - hour) * p.cache_write_5m + hour * p.cache_write_1h) / 1e6
-    out.at_5m += (tokens * p.cache_write_5m) / 1e6
-  }
-  const round = (n) => Math.round(n * 1e4) / 1e4
-  return { longest_wait_seconds: Math.round(wait / 1000), cache_writes: { tokens: out.tokens, dollars: round(out.dollars), at_5m: round(out.at_5m) } }
+  events.forEach((e, i) => {
+    if (e.exit !== 0 || !(e.step === 'push' || (e.step === 'land' && e.updated)) || !inside(Date.parse(e.at))) return
+    const verdict = events.slice(i + 1).find((x) => x.step === 'ci' && (x.ok === true || x.ok === false || x.exit === 1))
+    const from = Date.parse(e.end || e.at)
+    const to = verdict ? Date.parse(verdict.end || verdict.at) : NaN
+    if (Number.isFinite(from) && Number.isFinite(to) && to > from) wait += to - from
+  })
+  return Math.round(wait / 6000) / 10
 }
 
 // Claude Code's records of this checkout: its project directory under $CLAUDE_CONFIG_DIR/projects (by default
@@ -895,4 +954,64 @@ export const options = (args, flags = []) => {
     } else positional.push(a)
   }
   return { positional, opts }
+}
+
+// A commit's tree, the key the gate, review and ready records are kept by (D-030): a squash, a reword or an amend
+// that leaves the tree as it was keeps them. Null for a commit git cannot read.
+const trees = new Map()
+export const treeOf = (root, sha) => {
+  if (!sha) return null
+  const key = `${root}\0${sha}`
+  if (!trees.has(key)) trees.set(key, git(['rev-parse', '--verify', '-q', `${sha}^{tree}`], { cwd: root, allow: true }))
+  return trees.get(key)
+}
+// A step's record of a commit (`gate`, `ready`, `review`), by its tree (D-030), else by the commit itself, as records
+// written before were named; null with neither.
+export const recordAt = (dir, kind, root, sha) => {
+  const tree = treeOf(root, sha)
+  return (tree && readJson(path.join(dir, `${kind}-${tree}.json`))) || readJson(path.join(dir, `${kind}-${sha}.json`))
+}
+// Where a step writes its record of a commit: by its tree.
+export const recordFile = (dir, kind, root, sha) => path.join(dir, `${kind}-${treeOf(root, sha) || sha}.json`)
+// Whether a record made at a commit (its `head` or `commit`, its `tree`) is of `c`, a commit of the list: the same
+// commit, or the same tree.
+export const atCommit = (record, c) => Boolean(record && c && ((record.head || record.commit) === c.sha || (record.tree && record.tree === c.tree)))
+
+// A story's own commits after `push` squashed them (D-030): push makes HEAD one commit on the base's tip (`git reset
+// --soft` and `git commit`), and records the commits it stands for (push.json's `originals`, each with its tree and
+// paths, kept reachable under refs/pinax/landed/<id>). A list of commits since the base that opens with such a squash,
+// by its id or, after a rebase, by its patch-id or by its message (a rebase that resolved a conflict keeps it), is read with the squash replaced by the commits it stands for, so red's
+// proof, the tests commit and the reviews of those commits stand for it. Any list another way is as it is.
+export const unsquash = (root, cfg, list) => {
+  if (!list.length) return list
+  const first = list[0]
+  for (const d of listDirs(allRecords(root, cfg))) {
+    const pushed = readJson(path.join(allRecords(root, cfg), d, 'push.json'))
+    if (!pushed?.squash || !Array.isArray(pushed.originals) || !pushed.originals.length) continue
+    const same =
+      first.sha === pushed.squash ||
+      (pushed.squash_patch && commitPatch(root, first.sha) === pushed.squash_patch) ||
+      (pushed.squash_message && first.story === d && git(['log', '-1', '--format=%B', first.sha], { cwd: root }).trimEnd() === pushed.squash_message)
+    // The last of them stands for the squash HEAD holds (`stands_for`): a record of the squash (a red head, a review)
+    // is placed there.
+    if (same) return [...pushed.originals.map((c, i, all) => ({ ...c, files: c.files || [], fixes: c.fixes || [], ...(i === all.length - 1 ? { stands_for: first.sha } : {}) })), ...list.slice(1)]
+  }
+  return list
+}
+// The commits since `from` the story's change holds, its squash read as the commits it stands for.
+export const changeOf = (root, cfg, from, story = null) => {
+  const list = unsquash(root, cfg, commits(root, from))
+  return story ? list.filter((c) => c.story === story) : list
+}
+// The story's commits kept reachable in this clone, never pushed (refs/pinax/landed/<id>): `sha` and every commit the
+// ref held before, joined under one local commit when neither holds the other, so no gc takes what a squash stands for.
+export const keepCommits = (root, story, sha) => {
+  const ref = `refs/pinax/landed/${story}`
+  const was = git(['rev-parse', '--verify', '-q', ref], { cwd: root, allow: true })
+  if (was && run(['git', 'merge-base', '--is-ancestor', sha, was], { cwd: root }).status === 0) return
+  let to = sha
+  if (was && run(['git', 'merge-base', '--is-ancestor', was, sha], { cwd: root }).status !== 0) {
+    to = git(['commit-tree', `${sha}^{tree}`, '-p', was, '-p', sha, '-m', `pinax: the commits of ${story}, kept`], { cwd: root })
+  }
+  git(['update-ref', ref, to], { cwd: root, allow: true })
 }

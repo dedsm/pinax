@@ -41,7 +41,8 @@ language, which the glossary names with `pinax sync`. Brain misses a path git qu
 Brain's behaviour (brain.py lines): 13763–14156 (sync, minus adoption, minus the migrations below v22), 14099–14105
 and 14134–14153 (the stamp), 14112–14131 (the put-back).
 
-- **Size**: M
+- **Size**: M: one command and its dry run, in one context with the git adapter; the put-back on a refused commit is
+  part of the sync it undoes, never usable apart.
 - **Risk**: high: sync rewrites a whole store and commits the result itself, putting it back on failure.
 - **Status**: open
 - **Depends on**: ST24, ST34, ST30
@@ -73,7 +74,8 @@ readable.
 Brain's behaviour (brain.py lines): 13763–14156 (a sync's structure), and every renamed constant in the glossary's
 table.
 
-- **Size**: M
+- **Size**: M: one capability, adopting a brain store, though it reaches four contexts: each change is a step of the
+  one adoption commit, which ships and is reverted whole.
 - **Risk**: high: it rewrites .gitattributes, re-points the git-crypt filters of a person's real, encrypted brain
   store, and commits.
 - **Status**: open
@@ -108,7 +110,8 @@ is proven by the one `nix flake check`.
 Brain's behaviour (brain.py lines): — (brain.nix and agent-harness/default.nix's brain parts, and their hookTests and
 notifyTests, in nixos-config beside brain.py)
 
-- **Size**: M
+- **Size**: M: one module nixos-config switches to in one step; its notifier and its agents' hooks could be used apart
+  but ship to no one before the whole, as above.
 - **Risk**: high: it builds the patched git-crypt every store encrypts with, and runs hooks --install and encrypt
   --repoint on every switch.
 - **Status**: open

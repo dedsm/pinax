@@ -18,7 +18,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import {
   base,
-  commits,
+  changeOf,
   config,
   currentStory,
   dirty,
@@ -32,6 +32,7 @@ import {
   readBrief,
   recordsOf,
   refuse,
+  strayPaths,
   testsCommitOf,
   testsOnly,
   top,
@@ -138,7 +139,7 @@ export const red = async () => {
   const cfg = config()
   const story = currentStory(root, cfg, null)
   const from = base(root, cfg)
-  const mine = commits(root, from).filter((c) => c.story === story)
+  const mine = changeOf(root, cfg, from, story)
   if (!mine.length) refuse(`no commit of ${story} yet: commit its tests alone, with the Story: trailer`)
   const said = readBrief(recordsOf(root, cfg, story))
   if (testsOnly(cfg, mine, said?.epic_path)) {
@@ -148,10 +149,10 @@ export const red = async () => {
   // A refactor (its Refactor field) changes no behaviour: its tests, when it has any, pin what it keeps.
   const refactor = said?.story?.refactor || null
   if (refactor && !testsCommit.tests) refuse(`${story} is a refactor with no tests commit: it has no red, its guard the black-box tests already there: run gate`)
-  const testPaths = new RegExp(cfg.testPaths)
-  const strays = testsCommit.files.filter((f) => !testPaths.test(f.path)).map((f) => f.path)
+  // A tests commit holds tests alone, or tests with the manifests that only add the packages they use (P26).
+  const strays = strayPaths(cfg, testsCommit)
   if (strays.length) {
-    refuse(`the tests commit ${testsCommit.sha.slice(0, 12)} holds paths that are not tests: ${strays.join(', ')}`)
+    refuse(`the tests commit ${testsCommit.sha.slice(0, 12)} holds paths that are not tests: ${strays.join(', ')}${strays.some((p) => /(^|\/)Cargo\.(toml|lock)$/.test(p)) ? ' (a tests commit may add packages to Cargo.lock, changing none it holds, with root [workspace.dependencies] entries that only test crates use)' : ''}`)
   }
   // Every test path the leading tests commits hold, run as the last of them has it.
   const paths = testsCommit.paths
