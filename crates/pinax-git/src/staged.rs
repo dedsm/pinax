@@ -358,10 +358,16 @@ impl Repo {
         raw: &BTreeMap<String, Vec<u8>>,
         deadline: Option<Instant>,
     ) -> Result<Vec<(&'p str, Vec<u8>)>, BlobsStopped> {
-        parallel_map(blobs, |(path, id)| {
-            let blob = raw.get(*id).cloned().unwrap_or_default();
-            self.plaintext_by(id, path, blob, deadline).map(|plain| (*path, plain))
-        })
+        // A worker stops at its share's first failure: the blobs after it are later in `blobs`, so the first failure
+        // in their order is still the answer.
+        parallel_map(
+            blobs,
+            |(path, id)| {
+                let blob = raw.get(*id).cloned().unwrap_or_default();
+                self.plaintext_by(id, path, blob, deadline).map(|plain| (*path, plain))
+            },
+            Result::is_err,
+        )
         .into_iter()
         .map(|done| done.unwrap_or_else(|| Err(StagedTreeError("a decrypting read failed".to_owned()).into())))
         .collect()

@@ -142,7 +142,7 @@ impl Repo {
 
     /// `judge` over each of `blobs`, through the pool, in their order; a blob whose worker panicked fails.
     pub(crate) fn judge_all(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
-        parallel_map(blobs, |(id, path)| self.judge(id, path))
+        parallel_map(blobs, |(id, path)| self.judge(id, path), |_| false)
             .into_iter()
             .map(|judged| judged.unwrap_or(Some(Undecryptable::Fails)))
             .collect()
