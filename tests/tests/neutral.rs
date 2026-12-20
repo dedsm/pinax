@@ -525,3 +525,39 @@ fn renaming_a_live_workspace_claim_a_series_and_its_person_link_is_refused_and_a
     let run = mv(&s, &["old-tool", "projects/old-tool-2"]).ok();
     assert!(run.stdout.contains(N2_PLAN), "{}", run.stdout);
 }
+
+/// `git <args>`'s stdout, trimmed: an id the test goes on with.
+fn git_id(s: &Sandbox, args: &[&str]) -> String {
+    s.git(args).set_up().stdout.trim().to_owned()
+}
+
+#[test]
+fn n1_judges_a_page_that_was_a_link_at_head() {
+    // brain.py 6054: the pages N1 judges are the commit's A, C, M and T changes, a type change among them.
+    let s = git_store();
+    let blob = git_id(&s, &["rev-parse", "HEAD:resources/pat-doe.md"]);
+    s.git(&["update-index", "--add", "--cacheinfo", &format!("120000,{blob},resources/sync-pat.md")]).set_up();
+    let tree = git_id(&s, &["write-tree"]);
+    let commit = git_id(&s, &["commit-tree", &tree, "-p", "HEAD", "-m", "resources: 1 file"]);
+    s.git(&["update-ref", "HEAD", &commit]).set_up();
+    s.write("resources/sync-pat.md", &series_page("Sync", &["pat-doe"], ""));
+    let err = staged_check(&s).code(1).stderr;
+    assert!(err.contains("resources/sync-pat.md: a sensitive page needs a neutral ID"), "{err}");
+}
+
+#[test]
+fn a_commit_after_an_empty_root_commit_is_judged_by_n2() {
+    // brain exempts a commit from N2 only when there is no HEAD; an empty root commit is a HEAD.
+    let s = Sandbox::new().at(DAY);
+    s.opted_in_store();
+    s.git(&["update-ref", "-d", "HEAD"]).set_up();
+    s.git(&["read-tree", "--empty"]).set_up();
+    let tree = git_id(&s, &["write-tree"]);
+    let commit = git_id(&s, &["commit-tree", &tree, "-m", "store: 0 files"]);
+    s.git(&["update-ref", "HEAD", &commit]).set_up();
+    s.person("pat-doe");
+    s.series(SID, "1:1 with Pat", &["pat-doe"]);
+    s.git(&["add", "-A"]).set_up();
+    let err = s.pinax(&["check", "--staged"]).code(1).stderr;
+    assert!(err.contains("are staged in one commit — commit them separately"), "{err}");
+}
