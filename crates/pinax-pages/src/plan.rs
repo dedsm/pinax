@@ -1,7 +1,5 @@
 //! What a writer will do, computed before anything is written (brain.py 4420–4466: `Plan`, `_apply_plan`,
-//! `_emit_plan`): the write set, exactly the files whose text changes, each with the text it will hold; which of them
-//! it creates; and the lines the verb prints once it is applied. Nothing here writes: the caller applies the write set
-//! whole (the kernel's StoreWriter port, D-006), then prints the lines.
+//! `_emit_plan`).
 
 use std::collections::BTreeSet;
 
@@ -41,12 +39,10 @@ impl WriteSet {
         self.writes.is_empty()
     }
 
-    /// Whether the set already writes `path`.
     pub(crate) fn has(&self, path: &RelPath) -> bool {
         self.writes.iter().any(|w| &w.path == path)
     }
 
-    /// Writes `text` at `path`: in its place when the set already writes `path`, else last.
     pub(crate) fn push(&mut self, write: Write) {
         match self.writes.iter_mut().find(|w| w.path == write.path) {
             Some(old) => old.text = write.text,
@@ -86,8 +82,6 @@ impl Plan {
         &self.out
     }
 
-    /// Plans `text` for `path` in the store whose files are `files`, unless the file holds it already (brain's
-    /// `Plan.put`); a file that is not there is one the plan creates.
     pub(crate) fn put(&mut self, files: &dyn StoreFiles, path: RelPath, text: String) {
         match files.read_text(&path) {
             Ok(held) if held == text => return,
@@ -97,7 +91,6 @@ impl Plan {
         self.set.push(Write { path, text });
     }
 
-    /// Adds a line the verb prints.
     pub(crate) fn say(&mut self, line: impl Into<String>) {
         self.out.push(line.into());
     }

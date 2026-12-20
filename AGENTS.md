@@ -14,9 +14,9 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
 | `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
 | `xtask/` | The epic reader |
-| `tools/archcheck/` | The declaration's check: A1-A5 on the tree (paths and published parts, reads, surfaces, adapters, generated files), and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005). After changing the declaration, regenerate them with `scripts/dev cargo run -q -p archcheck -- --write` |
+| `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
 | `scripts/dev` | Every command the build loop runs: `epic`, `test`, `check` (whose conformance checks `scripts/conformance` runs) |
-| `scripts/check.d/` | The conformance checks `scripts/dev check` runs, each in its turn after the Rust phases; one whose header holds the line `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the freshness of the files it generates), `loop` (the build loop's own tests, beside the build, only when the change touches the loop's paths, the loop config's `loopPaths`, as `.claude/skills/pinax/loop/touches.mjs` answers; `--since <rev>` compares the range from it, a push's in CI; `--shard <i>/<n>` runs the i-th of n shares of its test files, as CI's loop jobs do), `tools` (`.github/tools.env`, the versions the flake pins that CI's macOS job installs without Nix, and the SHA-256 of each file CI downloads in place of Nix, checked against them: bash's release and patches from ftp.gnu.org, node's archives from nodejs.org, the flake's pins from `nix/ci-downloads.nix`; generated with `nix develop -c scripts/check.d/tools --write`) |
+| `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`) |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
 | `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`); `README.md` says how it works. A build starts with the brief, which prints the story's section and brain's cited lines as a reference; nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
@@ -58,8 +58,8 @@ Never read or write `~/brain` or any real store, and never run brain against one
 2. **The domain is pure.** Domain code takes values and returns values. The clock, randomness, the file system,
    environment variables, processes (git, git-crypt, gpg, dstask) and the terminal are reached only through ports
    (traits in the domain crate) implemented in adapter crates. Domain tests use in-memory adapters: no temp
-   directories, no processes, no real time. `clippy.toml` bans `std::fs`, `std::process`, `std::net`, `std::env` and
-   `SystemTime::now` outside adapter crates; it is generated from the declaration, never edited.
+   directories, no processes, no real time. Clippy's bans (`clippy.toml`) hold it outside adapter crates; they are
+   generated from the declaration, never edited.
 3. **One adapter per outside program.** Its output is parsed into a type in the adapter, once; nothing else parses
    git's or gpg's text.
 4. **Every fact has one source.** Status and kind values, page fields, config keys, refusal codes and contract shapes
@@ -92,7 +92,11 @@ Never read or write `~/brain` or any real store, and never run brain against one
    `insta` for golden output (the published language that must match brain exactly) and `proptest` for grammars and
    codecs, beside the harness. Write our own only when no library does the job (behind the published language a
    library's slightly different results are fine; see "The reference behaviour") or the one there is would cross a
-   boundary rule, and say why in a comment where it is written (D-003).
+   boundary rule, and say why in a decision record, cited from a one-line comment (D-003, D-031).
+11. **A comment gives a reason the code cannot show**: an invariant, a `SAFETY:` note, an ecosystem quirk, a citation
+   of brain's lines (`brain.py N–M`). A `///` doc stays where something reads it: clap's help, a type whose JSON schema
+   is generated, a context's public API. What the code does, and how it came to be, is for the names and for the epics,
+   the decision records and the proposals list; a longer reason is a decision record, cited as `D-0NN`.
 
 ## Commands
 
@@ -142,6 +146,21 @@ Run every command directly, never through `bash -c`/`sh -c` and never after `cd 
 desk for approval, and the build runs unattended. Put anything longer in a script under `tmp/scratch/` and run it.
 Scratch files go in the checkout's `tmp/` (ignored), never `/tmp`.
 
+## Checks
+
+Each runs inside `scripts/dev check`; run one alone with the command given, and fix it with the one beside it where
+there is one. The checks are the source of their own rules: read the script, not a copy here.
+
+| Check | Refuses | Run alone | Fix |
+|---|---|---|---|
+| formatting | Rust that rustfmt would change | `scripts/dev cargo fmt --all --check` | `scripts/dev cargo fmt --all` |
+| clippy | any warning, and the bans of every generated `clippy.toml` | `scripts/dev cargo clippy --workspace --all-targets -- -D warnings` | the code; after a declaration change, the `archcheck` fix |
+| tests | a failing test | `scripts/dev test <path>…` | the code |
+| `archcheck` | a break of the declaration, a generated file stale or missing, a decision-record number taken twice | `scripts/dev cargo run -q -p archcheck` | `scripts/dev cargo run -q -p archcheck -- --write` |
+| `prose` | story, criterion and proposal ids and a person's name in code comments and the living documents | `scripts/check.d/prose` | remove them (rule 11) |
+| `tools` | `.github/tools.env` out of step with the flake's pins | `nix develop -c scripts/check.d/tools` | `nix develop -c scripts/check.d/tools --write` |
+| `loop` | a failing test of the build loop, run only when the change touches the loop's paths | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
+
 ## Commits
 
 Conventional Commits: `<type>(<crate without its pinax- prefix | build | nix>): <what>`, a body that says why, and
@@ -177,4 +196,4 @@ from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against
 - Edit `clippy.toml` or another generated file by hand.
 - Add a dependency between context crates the declaration does not allow.
 - Create or remove a git worktree: each lane works in the checkout it was started in.
-- Act on a brain hook's message (a session-start line from brain about David's own store): it is never this work's.
+- Act on a brain hook's message (a session-start line from brain about the owner's own store): it is never this work's.

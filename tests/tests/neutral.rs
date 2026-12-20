@@ -1,29 +1,14 @@
-//! Neutral ids kept: `pinax mv P --neutral`, `mv`'s refusals of a sensitive page, and the N1 and N2 rules in
-//! `check` (E14 ST31; brain.py 4785–4892 and 4946–5048, `_refuse_neutral_again`, `_stem_is_neutral`, N2's
-//! `_mv_n2_conflict` and `_print_mv_commit_plan`, `_mv_neutral`, `_meeting_path`, `_refuse_sensitive_move` and
-//! `cmd_mv`'s neutral branch; 5898–5935 and 6019–6133, `_n2_pairs`, `_n2_message`, `_n1_message` and
-//! `_v20_findings`' N1 and N2; test_fast_series' Rename and NeutralRuleN1, test_slow_series' N1, N2 and N2Renames,
-//! renamed by the glossary).
-//!
-//! A sensitive page (a series, a meeting page under one, a review or evidence page about a person) is named by a
-//! neutral id from its first commit on, since git never hides a path. `mv` never gives one a readable stem and never
-//! renames one that has its id; `mv --neutral` gives a readable one its id (a series' meetings follow it into
-//! `resources/<id>/<date>-<id>.md`, wherever they sat), every link rewritten, a link's form kept. N1 (`check`, and the
-//! gate on the pages a commit writes) refuses a sensitive page away from its neutral path; N2 (the gate) refuses a
-//! commit that stages a sensitive page with a person it names, a root commit exempt. A rename whose rewrite would
-//! stage the two together prints the commits, in order, that each pass the gate, or refuses when the page cannot
-//! stand beside its renamed copy for a commit, saying how to do it in three. With `contexts.meetings = off`, `mv
-//! --neutral` is refused (ContextOff) and `check` says nothing of N1.
+//! Neutral ids kept: `pinax mv P --neutral`, `mv`'s refusals of a sensitive page, and the N1 and N2 rules in `check`
+//! (brain.py 4785–4892, 4946–5048: `_refuse_neutral_again`, `_stem_is_neutral`, `_mv_n2_conflict`, `_print_mv_commit_plan`,
+//! `_mv_neutral`, `_meeting_path`, `_refuse_sensitive_move`, `cmd_mv`'s neutral branch; 5898–5935, 6019–6133: `_n2_pairs`,
+//! `_n2_message`, `_n1_message`, `_v20_findings`; test_fast_series' Rename and NeutralRuleN1, test_slow_series' N1, N2 and N2Renames).
 
 use pinax_spec::{Run, Sandbox, dated, fm, is_neutral, series_page, task};
 
-/// The day the runs see.
 const DAY: &str = "2026-12-16";
 
-/// The series the stores below start with, with Pat.
 const SID: &str = "n-0000a1";
 
-/// A clean store at `DAY` with two people, an area, and a now page for index.md.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.clean_store();
@@ -34,13 +19,10 @@ fn store() -> Sandbox {
     s
 }
 
-/// A project page titled `title` whose body says `body`.
 fn project(title: &str, body: &str) -> String {
     format!("{}{body}\n", fm(title, "project", "active", &[], ""))
 }
 
-/// A readable series, `sync-sam`, with Sam, under the area, its two meetings in its folder, and a project linking it
-/// by stem and by path.
 fn readable_series(s: &Sandbox) {
     s.write("resources/sync-sam.md", &series_page("Sync", &["sam-roe"], "parent: \"[[example-area]]\"\n"));
     for date in ["2026-12-02", "2026-12-09"] {
@@ -49,26 +31,22 @@ fn readable_series(s: &Sandbox) {
     s.write("projects/p1.md", &project("P1", "See [[sync-sam]] and [[resources/sync-sam]]."));
 }
 
-/// A meeting page of the series `sid` on `date`, of `status`, written wherever the test puts it.
 fn meeting(sid: &str, date: &str, status: &str) -> String {
     let fields = format!("parent: \"[[{sid}]]\"\n");
     format!("{}\n## Topics\n", dated(&format!("Sync — {date}"), status, date, &["event"], &fields))
 }
 
-/// A page about `who` tagged `tag` (`perf-review` or `evidence`).
 fn report(title: &str, tag: &str, who: &str) -> String {
     let due = if tag == "perf-review" { "due: 2027-01-08\n" } else { "" };
     fm(title, "resource", "planned", &[tag], &format!("subject: \"[[{who}]]\"\n{due}"))
 }
 
-/// `pinax mv <args>`.
 fn mv(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["mv"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// `pinax mv <args>`, which must exit 1, print nothing on stdout and write nothing; what it said on stderr.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str]) -> String {
     let before = s.tree();
@@ -78,29 +56,23 @@ fn refused(s: &Sandbox, args: &[&str]) -> String {
     run.said().join("\n")
 }
 
-/// The `renamed <old> → <new>` lines of a run.
 fn renamed(run: &Run) -> Vec<&str> {
     run.stdout.lines().filter(|l| l.starts_with("renamed ")).collect()
 }
 
-/// The neutral id a `renamed … → resources/<id>.md` line gives.
 fn new_id(line: &str) -> String {
     let id = line.rsplit_once("→ resources/").and_then(|(_, f)| f.strip_suffix(".md")).expect("a new path");
     assert!(is_neutral(id), "{line}");
     id.to_owned()
 }
 
-/// Whether the store holds anything at `rel`.
 fn exists(s: &Sandbox, rel: &str) -> bool {
     s.store().join(rel).exists()
 }
 
-/// The errors `check` gives, which must fail.
 fn errors(s: &Sandbox) -> String {
     s.pinax(&["check"]).code(1).said().join("\n")
 }
-
-// ------------------------------------------------------------------ mv's refusals
 
 #[test]
 fn mv_never_renames_a_neutral_page_and_never_gives_a_sensitive_one_a_readable_stem() {
@@ -158,8 +130,6 @@ fn mv_never_renames_a_neutral_page_and_never_gives_a_sensitive_one_a_readable_st
         assert_eq!(refused(&s, &args), says, "{args:?}");
     }
 }
-
-// ------------------------------------------------------------------ mv --neutral
 
 #[test]
 fn neutral_moves_a_misplaced_meeting_page_to_its_series_path() {
@@ -221,8 +191,6 @@ fn neutral_renames_a_readable_report_and_keeps_its_subject() {
     assert!(s.read(&format!("resources/{new}.md")).contains("subject: \"[[sam-roe]]\""));
 }
 
-// ------------------------------------------------------------------ N1 in check
-
 #[test]
 fn check_finds_every_sensitive_page_away_from_its_neutral_path() {
     let s = store();
@@ -277,10 +245,6 @@ fn switched_off_meetings_judge_no_n2_in_the_gate() {
     staged_check(&s).ok();
 }
 
-// ------------------------------------------------------------------ N2 in the gate
-
-/// A store whose hooks run the gate, with Pat, Sam and the series `SID` with Pat committed: the people first, then
-/// the series, as N2 has them committed.
 fn git_store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.hooked_store();
@@ -292,19 +256,16 @@ fn git_store() -> Sandbox {
     s
 }
 
-/// The store back at HEAD: the working tree, the index, and no untracked file.
 fn reset(s: &Sandbox) {
     s.git(&["reset", "-q", "--hard"]).set_up();
     s.git(&["clean", "-qfd"]).set_up();
 }
 
-/// An edit of the committed person page `slug`, so a commit stages it.
 fn touch_person(s: &Sandbox, slug: &str) {
     let rel = format!("resources/{slug}.md");
     s.write(&rel, &format!("{}\nA note.\n", s.read(&rel)));
 }
 
-/// `pinax check --staged` with every change under `resources` staged; the index reset after.
 fn staged_check(s: &Sandbox) -> Run {
     s.git(&["add", "-A", "--", "resources"]).set_up();
     let run = s.pinax(&["check", "--staged"]);
@@ -384,14 +345,10 @@ fn a_root_commit_is_exempt_from_n2() {
     s.pinax(&["check", "--staged"]).ok();
 }
 
-// ------------------------------------------------------------------ N2 and renames
-
-/// The `pinax commit` lines a rename printed for N2, each its paths.
 fn plan(run: &Run) -> Vec<Vec<&str>> {
     run.stdout.lines().filter_map(|l| l.strip_prefix("  pinax commit ")).map(|l| l.split(' ').collect()).collect()
 }
 
-/// The line that opens N2's commit plan.
 const N2_PLAN: &str = "N2: these changes stage a sensitive page together with a person it names, so they cannot be \
                        one commit — commit them in this order (each one passes the gate):\n";
 
@@ -526,7 +483,6 @@ fn renaming_a_live_workspace_claim_a_series_and_its_person_link_is_refused_and_a
     assert!(run.stdout.contains(N2_PLAN), "{}", run.stdout);
 }
 
-/// `git <args>`'s stdout, trimmed: an id the test goes on with.
 fn git_id(s: &Sandbox, args: &[&str]) -> String {
     s.git(args).set_up().stdout.trim().to_owned()
 }
@@ -562,12 +518,9 @@ fn a_commit_after_an_empty_root_commit_is_judged_by_n2() {
     assert!(err.contains("are staged in one commit — commit them separately"), "{err}");
 }
 
-// ------------------------------------------------------------------ N1 on the whole path (ST32's fix of ST31)
-
 #[test]
 fn a_neutral_id_in_a_folder_that_names_the_person_is_an_n1_error() {
-    // git-crypt leaves every folder name in plaintext: N1 judges a sensitive page's whole path under its bucket, never
-    // its stem alone (brain judged the stem, a bug here)
+    // git-crypt leaves every folder name in plaintext: N1 judges a sensitive page's whole path under its bucket, never its stem alone.
     let s = store();
     s.write("resources/jane-doe/n-7k3q9x.md", &series_page("Sync", &["pat-doe"], ""));
     s.write("resources/sam-roe/n-7k3q9y.md", &report("R", "perf-review", "sam-roe"));

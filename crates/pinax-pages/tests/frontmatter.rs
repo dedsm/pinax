@@ -1,5 +1,4 @@
-//! The frontmatter codec's grammar (notes §1.1): brain's quirk cases, each as brain reads and writes it, and proptest
-//! round trips over generated frontmatter. The binary shows the codec only through `normalize`; this is the rest.
+//! The frontmatter codec: brain's quirk cases and proptest round trips.
 
 use pinax_pages::frontmatter::{parse, serialize};
 use pinax_pages::page::{Reject, Value};
@@ -13,18 +12,14 @@ fn list(items: &[&str]) -> Value {
     Value::List(items.iter().map(|s| (*s).to_owned()).collect())
 }
 
-/// The page's fields, in its order.
 fn fields(src: &str) -> Vec<(String, Value)> {
     let page = parse(src).expect("frontmatter");
     page.order().iter().map(|k| (k.clone(), page.get(k).cloned().expect("a value"))).collect()
 }
 
-/// `src` read and written back.
 fn rewritten(src: &str) -> String {
     serialize(&parse(src).expect("frontmatter"))
 }
-
-// ------------------------------------------------------------------ where frontmatter is
 
 #[test]
 fn frontmatter_starts_with_the_fence_and_a_newline() {
@@ -59,8 +54,6 @@ fn the_body_keeps_one_blank_line() {
     assert_eq!(rewritten("---\na: 1\n---\n\n\nbody"), "---\na: 1\n---\n\n\nbody");
     assert_eq!(rewritten("---\na: 1\n---"), "---\na: 1\n---\n\n");
 }
-
-// ------------------------------------------------------------------ lines
 
 #[test]
 fn a_key_is_letters_digits_dashes_and_underscores() {
@@ -100,8 +93,6 @@ fn a_key_held_twice_has_its_last_value_written_twice() {
     assert_eq!(page.key_line("mood"), Some(2));
     assert_eq!(serialize(&page), "---\ntitle: T\nmood: b\nmood: b\n---\n\n");
 }
-
-// ------------------------------------------------------------------ values
 
 #[test]
 fn lists_inline_and_in_blocks() {
@@ -187,17 +178,15 @@ fn python_whitespace_is_whitespace() {
     assert_eq!(fields("---\n\x1c\n---\n"), []);
 }
 
-// ------------------------------------------------------------------ round trips
-
-/// Whether `page` holds what brain's writing cannot read back as itself: a list item with a comma (an inline list
-/// splits on every one), or `tags` of one empty item.
+// What brain's writing cannot read back as itself: a list item with a comma (an inline list splits on every one), or
+// `tags` of one empty item.
 fn lossy(page: &pinax_pages::page::Page) -> bool {
     let commas =
         page.order().iter().any(|k| matches!(page.get(k), Some(Value::List(i)) if i.iter().any(|x| x.contains(','))));
     commas || page.get("tags") == Some(&list(&[""]))
 }
 
-/// A key that cannot start a fence or a list item.
+// A key that cannot start a fence or a list item.
 fn key() -> impl Strategy<Value = String> {
     prop_oneof![
         "[a-z][a-z0-9_-]{0,8}",
@@ -205,12 +194,11 @@ fn key() -> impl Strategy<Value = String> {
     ]
 }
 
-/// One line of text, quotes, colons, brackets and the characters that force quoting included.
 fn line() -> impl Strategy<Value = String> {
     "[a-zA-Z0-9 \t:#@'\"\\[\\]{}>|*&!%`.,_-]{0,12}"
 }
 
-/// A list item: a line with no comma, which an inline list would split.
+// No comma: an inline list would split it.
 fn item() -> impl Strategy<Value = String> {
     "[a-zA-Z0-9 :#@'\"\\[\\]{}>|*&!%`._-]{0,10}"
 }
@@ -219,8 +207,7 @@ fn value() -> impl Strategy<Value = Value> {
     prop_oneof![line().prop_map(Value::Text), prop::collection::vec(item(), 0..4).prop_map(Value::List)]
 }
 
-/// Frontmatter of distinct keys, each value written as brain would read it back as itself: text in double quotes, a
-/// list inline or in a block, its items in double quotes.
+// Each value written as brain would read it back as itself: text in double quotes, a list inline or in a block.
 fn written() -> impl Strategy<Value = (Vec<(String, Value)>, String, String)> {
     let fields = prop::collection::vec((key(), value(), any::<bool>()), 0..8);
     (fields, "[a-z\n#-]{0,20}").prop_map(|(fields, body)| {

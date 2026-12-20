@@ -1,7 +1,5 @@
 //! The reference graph (brain.py 2326–2373 and 6834–6858: `_ancestors`, `_parent_cycles`, `_cycle_errors`,
-//! `_parent_match` and `_descendants`): the store's pages with frontmatter joined by their `parent`, which resolves as
-//! a link does (the Pages context's `RefIndex`): a path form by its path, a bare name by the one page with that stem,
-//! no page when none or several answer. Each walk is cycle-safe; every loop is one error.
+//! `_parent_match` and `_descendants`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -39,8 +37,6 @@ pub fn parent_name(page: &Page) -> Option<String> {
     Some(ref_target(&value).rsplit('/').next().unwrap_or_default().to_owned())
 }
 
-/// Whether `child`'s `parent` names the page at `path`: a path form by that path, a bare name by its stem (even one
-/// other pages share: a path form is what tells them apart).
 fn parent_is(child: &Page, path: &RelPath) -> bool {
     let value = child.get("parent").map(Value::to_python_str).unwrap_or_default();
     let target = ref_target(&value);
@@ -99,7 +95,6 @@ pub fn cycle_findings(pages: &[Node]) -> Vec<Finding> {
     parent_cycles(pages).iter().map(|cycle| cycle_finding(cycle)).collect()
 }
 
-/// The error for one loop, from its first page, naming the loop round to it again.
 fn cycle_finding(cycle: &[&Node]) -> Finding {
     let names: Vec<&str> = cycle.iter().chain(cycle.first()).map(|n| reference(n.0.as_str())).collect();
     let why = format!("parent cycle: {} — break it with `pinax unset <page> parent`", names.join(" → "));
@@ -127,7 +122,7 @@ mod tests {
         nodes.iter().map(|n| n.0.to_string()).collect()
     }
 
-    /// brain's test_fast_fields, Ancestors.test_the_walk_up.
+    // brain's test_fast_fields, Ancestors.test_the_walk_up.
     #[test]
     fn the_walk_up() {
         let pages = [
@@ -181,7 +176,7 @@ mod tests {
         assert_eq!(paths(&descendants(&cyclic[0], &cyclic)), ["areas/y.md"], "the root is never its own descendant");
     }
 
-    /// brain's test_fast_fields, Ancestors.test_cycles_are_found_once_each_and_check_reports_them.
+    // brain's test_fast_fields, Ancestors.test_cycles_are_found_once_each_and_check_reports_them.
     #[test]
     fn cycles_are_found_once_each() {
         let pages = [

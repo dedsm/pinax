@@ -1,7 +1,4 @@
-//! A note leaving raw/ as an event page (brain.py 4759–4782, `_adopt_event`, and `cmd_mv`'s rules for raw/,
-//! 5067–5098). raw/ holds what was exchanged, received or sent and frozen as sent, and never changes; a note written
-//! for oneself that was filed there by mistake (a prep, a call script) is the one file that leaves it, adopted as an
-//! event page in resources/: its frontmatter stamped, or kept and tagged when it has some.
+//! A note leaving raw/ as an event page (brain.py 4759–4782, `_adopt_event`, and `cmd_mv`'s rules for raw/, 5067–5098).
 
 use std::sync::LazyLock;
 
@@ -18,7 +15,6 @@ use crate::shapes::INBOX_DIR;
 use crate::slug::{date_prefix, title_case};
 use crate::validate::{self, RAW_DIR, validate_page};
 
-/// What an event page is.
 const KIND: Kind = Kind::Resource;
 
 /// The bucket an adopted note goes to: its kind's.
@@ -26,7 +22,6 @@ pub fn bucket() -> Bucket {
     KIND.bucket()
 }
 
-/// A note's first heading (brain's `^#\s+(.+?)\s*$`, multi-line).
 static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^#\s+(.+?)\s*$").expect("a valid pattern"));
 
 /// Whether `path` is under raw/.
@@ -51,13 +46,10 @@ pub fn may_leave(path: &RelPath, event: bool) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The event page the note `text`, moved to `path`, becomes (checked in `store`, the note at its new path among the
-/// files git sees), `parent` being the page it serves when one is given and
-/// `today` the clock's day. A note without frontmatter gets it: its title from its first heading (else its file name,
-/// dashes made spaces, in title case), `kind: resource`, `status: done`, `owner: me`, `created` the date its file name
-/// starts with (the day it was written; else today) and `updated` today. Either way it is tagged `event` (the tags
-/// sorted, once each) and its `parent` set (a bare one made `[[…]]`). InvalidPage when the page that makes breaks the
-/// schema: nothing has moved yet.
+/// The event page the note `text`, moved to `path`, becomes in `store`, `parent` being the page it serves. A note
+/// without frontmatter gets it (title from its first heading, `kind: resource`, `status: done`, `owner: me`, `created`
+/// from its file name's date, else `today`); either way it is tagged `event` and its `parent` set. InvalidPage when
+/// the page breaks the schema.
 pub fn adopt(
     path: &RelPath,
     text: &str,
@@ -94,7 +86,6 @@ pub fn adopt(
     Ok(page)
 }
 
-/// The frontmatter a note without any gets, its whole text its body.
 fn fresh(path: &RelPath, text: &str, today: Date) -> Page {
     let name = stem(path.as_str());
     let title = HEADING

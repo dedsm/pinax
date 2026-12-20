@@ -1,6 +1,4 @@
-//! The store's git hooks and its remote: the hooks `pinax hooks --install` writes (the store's own, then installed
-//! with the activity warm off, so no run leaves a process behind it), a bare repository as `origin`, and another
-//! machine's clone of it, unlocked with the store's key.
+//! The store's git hooks and its remote: installed hooks, a bare `origin`, and another machine's clone.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

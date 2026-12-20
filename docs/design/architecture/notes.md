@@ -3,7 +3,7 @@
 ## 1. Hard parts (brain.py lines)
 
 ### 1.1 Frontmatter codec, byte parity (1436–1561)
-The quirks below are the format specification. Write them down as grammar tests in ST41.
+The quirks below are the format specification.
 - A page must start with `---\n`. The end is `find("\n---", 3)`, which also matches `\n----`.
 - Key regex `^([A-Za-z0-9_-]+):\s?(.*)$`. `#` comment lines are skipped. Rejected lines are recorded with line number +2.
 - Block lists use `^\s*-\s+` and split on the first `-`. Inline `[a, b]` splits on commas with no quote awareness. `_unquote` strips only matching outer quotes and does no escapes.
@@ -14,11 +14,9 @@ The quirks below are the format specification. Write them down as grammar tests 
 
 ### 1.2 The difflib similarity matcher (7098, 7169, 990, 2487)
 
-**Superseded by D-003:** the exact CPython port below is no longer required. Use a maintained crate (for example `similar`) behind `kernel::difflib`, with brain's cutoffs (0.5 renames, 0.6 config, 0.8 fields); results may differ from brain's in edge cases. What follows is what brain does, for reference.
+A maintained crate (`similar`) sits behind `kernel::difflib`, with brain's cutoffs (0.5 renames, 0.6 config, 0.8 fields); its results may differ from brain's in edge cases (D-003). What brain does, for reference:
 - `_log_diff` opcodes and `_pair_renames` use ratio ≥ 0.5 after the real_quick_ratio/quick_ratio prefilters.
 - `get_close_matches` is used at cutoff 0.6 (config) and 0.8 (fields).
-- Port CPython's SequenceMatcher exactly into kernel/difflib.rs: find_longest_match, the junk/popular rules with autojunk off, matching blocks, opcodes, ratio = 2M/T, and close-match ordering (score, then reverse order). Off-the-shelf diff crates use other algorithms, so the activity dates and suggestions would differ.
-- Test against vectors produced once from CPython and stored as fixtures.
 
 ### 1.3 Time
 - brain uses local naive time everywhere.
@@ -26,11 +24,11 @@ The quirks below are the format specification. Write them down as grammar tests 
 - `_fetched_at` is the FETCH_HEAD mtime in local time with an offset (8495).
 - dstask dates keep their own offset (`s[:10]`, 6650).
 - notify slots must hold across DST changes (9712–9959).
-- Tests run with TZ=Europe/Amsterdam and need TZDIR. In ST01, pick the date-time library and prove TZ/TZDIR handling, including a fixed time that falls in a DST gap.
+- Tests run with TZ=Europe/Amsterdam and need TZDIR. The date-time library (jiff) handles TZ/TZDIR, including a fixed time that falls in a DST gap.
 
 ### 1.4 Staged reads fail closed (1161–1357, 2163–2267)
 - Brain reads every staged text through textconv (git-crypt diff), so a missing filter must fail. Pinax decrypts each blob through git's smudge filter (`cat-file --filters`), failing closed the same way. StagedTreeError → the verdict fails.
-- Brain takes the added lines from `diff --cached -U0 --textconv` in chunks of 200 paths ("Binary files" fails closed). Pinax diffs HEAD's decrypted text against the index's itself (`similar`, ST84), so no textconv runs and no diff is parsed.
+- Brain takes the added lines from `diff --cached -U0 --textconv` in chunks of 200 paths ("Binary files" fails closed). Pinax diffs HEAD's decrypted text against the index's itself (`similar`), so no textconv runs and no diff is parsed.
 - The snapshot is cached by index stat in brain. In Pinax it is a value built once per command.
 
 ### 1.5 git-crypt (7348–7604, 12918–13358)
@@ -74,7 +72,7 @@ The quirks below are the format specification. Write them down as grammar tests 
 - The warm runs detached.
 - Under git, the hooks run with GIT_EXEC_PATH set, and GIT_DIR/GIT_INDEX_FILE may leak into child processes. The git adapter clears inherited GIT_* variables for invocations aimed at the store.
 
-### 1.11 Adoption (ST37)
+### 1.11 Adoption
 These old forms must be read as well as the new ones:
 - GEN_BEGIN marker
 - mechanical subject and trailer
@@ -95,7 +93,7 @@ Machine state that moves:
 
 ### 1.12 Other parity traps
 - TOML error positions (957): brain normalises Python tomllib messages, and Rust TOML errors read differently. Pin Pinax's own format, then normalise the goldens once.
-- `config --defaults` must equal the scaffold. Pinax renders both from the registry, so they can no longer drift.
+- `config --defaults` must equal the scaffold. Pinax renders both from the registry, so they cannot drift.
 - `die()` prints `brain: msg` and exits 1 from anywhere. Pinax returns typed refusals to the root.
 - Python `json.dumps(indent=2)` escapes non-ASCII (`ensure_ascii=True`) unless brain overrides it. Check every --json call site and match it byte for byte.
 - Within a key, sorting must follow Python's code-point order for strings (`sorted`), never locale.
@@ -145,14 +143,14 @@ Everything else is plain functions over types.
 - The time in every document comes from the Clock port.
 - Ids are derived: capture `e-`+sha1[:8], topic date#sha1[:6], notify token sha256[:16], neutral ids as above.
 
-## 4. Open decisions for David
+## 4. Open decisions for the owner
 1. **`actions` in day/series/prep/reviews:** always `[]`. Their argv run through the out-of-scope `do`. Alternative: drop the key and bump to /2.
-2. **Flag abbreviation:** brain accepts unique prefixes (argparse default). Pinax proposes exact flags only. This is a visible surface change.
+2. **Flag abbreviation:** brain accepts unique prefixes (argparse default). Pinax takes exact flags only. This is a visible surface change.
 3. **PINAX_NOW only**, with no PINAX_TODAY; a date-only value means 12:00 local, as brain's TEST_TIME_OF_DAY.
 4. **`capture --json`:** brain's emits the out-of-scope brain.write/1, so Pinax drops it with --commit/--drop/--module.
 5. **ui.\* keys:** retired (accepted with a warning) rather than errors, so brain v22 stores validate after adoption.
 6. **Context switches:** default `auto` reproduces brain's detection (series/perf/evidence pages; workspaces.md). `off` hides the commands (ContextOff) and their tokens, findings and generated files.
-7. **Editor adapter:** not built. The Nix module still bakes in Neovim, as asked; it is unused until an edit command exists.
+7. **Editor adapter:** not built. The Nix module still bakes in Neovim; it is unused until an edit command exists.
 8. **Notifications:** sent by the Nix wrapper (notify-send / the macOS notifier), as brain does, not by the binary.
 9. **Fixed-clock commits:** a store-local opt-in (`git config pinax.fixedClockCommits true`) replaces BRAIN_TEST_ALLOW_COMMIT.
 10. **Adoption and machine files:** sync reports the moves of ~/.config/brain/local.toml and ~/.local/state/brain/notify.json rather than performing them (one-time `mv` remedies printed). The alternative is to copy them.

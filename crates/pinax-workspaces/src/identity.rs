@@ -1,7 +1,5 @@
 //! A folder's workspace and its identity (brain.py 13410–13462, 13681–13690: `normalize_remote`, `workspace_of`,
-//! `_ws_candidates`, `_ws_key`). The identity holds on every machine and in every worktree: a repository with a remote
-//! is its normalised remote, one without is its root commit's first 12 hex digits, anything else its path from the
-//! home (`~`, `~/…`), or the path itself outside the home. A claim on a subfolder of a repository adds `//<sub>`.
+//! `_ws_candidates`, `_ws_key`).
 
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -30,7 +28,6 @@ pub struct Workspace {
     pub kind: Kind,
 }
 
-/// The patterns `normalize_remote` applies, in its order.
 struct Remote {
     local: Regex,
     scheme: Regex,
@@ -54,9 +51,7 @@ static REMOTE: LazyLock<Remote> = LazyLock::new(|| {
 /// are `host/x/y`, the host in lower case. None for a local-path remote, which names a place on one machine rather
 /// than a project.
 ///
-/// Our own, not a URL crate's (D-003): the identity is published language that outlives a run (workspaces.md and every
-/// page's `repos:` hold it, brain's stores included), so it must be brain's own normalisation, character for
-/// character, and no URL parser gives that (scp-like `host:path` is no URL, and a parser's normal form is not brain's).
+/// Our own code: D-031, "remote normalisation".
 pub fn normalize_remote(url: &str) -> Option<String> {
     let r = &*REMOTE;
     let u = url.trim();
@@ -153,18 +148,15 @@ mod tests {
 
     use super::*;
 
-    /// A repository the in-memory git knows: its remotes and its root commits.
     #[derive(Clone, Default)]
     pub(crate) struct Known {
         remotes: Vec<(String, String)>,
         roots: Vec<String>,
     }
 
-    /// An in-memory git: the repositories it knows, by top level.
     #[derive(Default)]
     pub(crate) struct Repos(BTreeMap<PathBuf, Known>);
 
-    /// What the in-memory git says of one folder: the repository it is in, when there is one.
     pub(crate) struct At(Option<(PathBuf, Known)>);
 
     impl Repos {
@@ -175,7 +167,6 @@ mod tests {
             self
         }
 
-        /// The probe of `dir`.
         pub(crate) fn at(&self, dir: &str) -> At {
             let found = self.0.iter().filter(|(root, _)| Path::new(dir).starts_with(root));
             At(found.max_by_key(|(root, _)| root.as_os_str().len()).map(|(r, k)| (r.clone(), k.clone())))

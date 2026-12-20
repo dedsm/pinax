@@ -1,8 +1,4 @@
-//! The fixed clock, parsed from a PINAX_NOW value.
-//!
-//! PINAX_NOW is `YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]`. A date alone is 12:00 local (brain's TEST_TIME_OF_DAY); a date
-//! and time without an offset is local time as given, kept even when it falls in a daylight saving gap or overlap
-//! (brain keeps `fromisoformat`'s naive value); one with an offset or `Z` is converted to local time (brain's
+//! The fixed clock, parsed from a PINAX_NOW value (brain's TEST_TIME_OF_DAY, `fromisoformat`,
 //! `astimezone().replace(tzinfo=None)`).
 
 use std::fmt;
@@ -17,19 +13,16 @@ use pinax_kernel::py::repr;
 
 use crate::system::LocalZone;
 
-/// The grammar a PINAX_NOW value follows, as refusals name it.
 const GRAMMAR: &str = "YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]";
 
-/// The time of day a date alone stands for.
 const NOON: u8 = 12;
 
 /// A clock that always reads the same local date and time.
 #[derive(Clone, Debug)]
 pub struct FixedClock {
     now: LocalDateTime,
-    /// The zone its offsets are read in.
     zone: LocalZone,
-    /// When it was made: the time elapsed is real, a fixed date and time being no stopped watch.
+    // The time elapsed is real: a fixed date and time is no stopped watch.
     started: Instant,
 }
 
@@ -39,7 +32,6 @@ pub struct NowError {
     value: String,
 }
 
-/// A two-digit field at the start of `s`, and what follows it.
 fn two_digits(s: &str) -> Option<(u8, &str)> {
     let b = s.as_bytes();
     if b.len() < 2 || !b[0].is_ascii_digit() || !b[1].is_ascii_digit() {
@@ -48,7 +40,6 @@ fn two_digits(s: &str) -> Option<(u8, &str)> {
     Some(((b[0] - b'0') * 10 + (b[1] - b'0'), &s[2..]))
 }
 
-/// `HH:MM[:SS]` at the start of `s`, and what follows it.
 fn time_of_day(s: &str) -> Option<((u8, u8, u8), &str)> {
     let (hour, rest) = two_digits(s)?;
     let (minute, rest) = two_digits(rest.strip_prefix(':')?)?;
@@ -61,7 +52,6 @@ fn time_of_day(s: &str) -> Option<((u8, u8, u8), &str)> {
     }
 }
 
-/// An offset `Z` or `±HH:MM` that is all of `s`, in seconds east of UTC.
 fn offset(s: &str) -> Option<i32> {
     if s == "Z" {
         return Some(0);
@@ -77,7 +67,6 @@ fn offset(s: &str) -> Option<i32> {
         .then(|| sign * (i32::from(hours) * 3_600 + i32::from(minutes) * 60))
 }
 
-/// The local date-time `local` (taken at UTC offset `seconds`) is in `zone`.
 fn convert(local: LocalDateTime, seconds: i32, zone: &LocalZone) -> Option<LocalDateTime> {
     let date = local.date();
     let naive = DateTime::new(
@@ -96,7 +85,8 @@ fn convert(local: LocalDateTime, seconds: i32, zone: &LocalZone) -> Option<Local
 
 impl FixedClock {
     /// The clock a PINAX_NOW value names: a date alone is 12:00 local; a date and time without an offset is local
-    /// time as given; one with an offset or `Z` is converted to local time in `zone`.
+    /// time as given, even in a daylight saving gap or overlap; one with an offset or `Z` is converted to local time in
+    /// `zone`.
     pub fn parse(value: &str, zone: &LocalZone) -> Result<FixedClock, NowError> {
         Self::read(value, zone)
             .map(|now| FixedClock { now, zone: zone.clone(), started: Instant::now() })
@@ -138,8 +128,7 @@ impl Clock for FixedClock {
 
 impl fmt::Display for NowError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // brain.py:439, renamed: `BRAIN_NOW={raw_now!r} is not an ISO date-time (YYYY-MM-DDTHH:MM)`, with the grammar
-        // Pinax reads.
+        // brain.py:439, renamed; the grammar is Pinax's.
         write!(f, "PINAX_NOW={} is not an ISO date-time ({GRAMMAR})", repr(&self.value))
     }
 }

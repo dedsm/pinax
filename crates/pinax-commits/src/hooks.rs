@@ -1,12 +1,5 @@
 //! The hook protocol (brain.py 12417–12557 and 12717–12729: `_hook_marker`, `_hook_shim`, `_shim_target`,
 //! `_hooks_problems`, `_install_hooks`, `cmd_hooks`, `HOOKS`, `cmd_hook`).
-//!
-//! `pinax hooks --install` writes a three-line shim per hook into the store's hooks directory and pins the store's own
-//! `core.hooksPath` to it: a global one would otherwise divert git to another directory and silently drop the gate.
-//! The shim only names this binary; the logic is `pinax hook <name>`, so a fix ships with the binary and nothing else
-//! holds a copy. The check says whether git will in fact run them: each file there, executable, marked, naming a
-//! program that exists, and git running hooks from that directory. A shim another tool wrote (brain's, whose marker
-//! is `# brain-hook <name> v1`) is no shim of Pinax's, and `--install` replaces it.
 
 use std::fmt;
 
@@ -60,8 +53,8 @@ impl Hook {
         format!("# pinax-hook {} v{VERSION}", self.name())
     }
 
-    /// Its shim: the marker, and the line that runs `program`'s `hook <name>` with git's arguments, `program`
-    /// quoted for a POSIX shell.
+    /// Its shim: the marker, and the line that runs `program`'s `hook <name>` with git's arguments, `program` quoted
+    /// for a POSIX shell. The shim only names the binary, so a fix ships with it and nothing holds a copy.
     pub fn shim(self, program: &str) -> String {
         let program = shlex::try_quote(program).map_or_else(|_| program.to_owned(), |q| q.into_owned());
         format!("#!/bin/sh\n{}\nexec {program} hook {} \"$@\"\n", self.marker(), self.name())
@@ -133,8 +126,9 @@ pub fn problems(dir: &dyn HooksDir) -> Vec<String> {
     problems
 }
 
-/// Writes each hook's shim, running `program`, where its file differs, makes each executable, and pins the store's
-/// `core.hooksPath` to the hooks directory.
+/// Writes each hook's shim, running `program`, where its file differs, makes each executable, and pins the store's own
+/// `core.hooksPath` to the hooks directory (a global one would divert git elsewhere and silently drop the gate). A shim
+/// another tool wrote, brain's included, is replaced.
 pub fn install(dir: &dyn HooksDir, program: &str) -> Result<(), Refusal> {
     for hook in Hook::ALL {
         dir.write(hook.name(), &hook.shim(program), MODE).map_err(|why| {
@@ -172,8 +166,6 @@ mod tests {
 
     use super::*;
 
-    /// A hooks directory in memory: its files (text, none when unreadable; executable), the words that exist, and
-    /// where git runs hooks from.
     #[derive(Default)]
     struct Dir {
         files: RefCell<BTreeMap<String, (Option<String>, bool)>>,

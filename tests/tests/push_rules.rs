@@ -1,24 +1,12 @@
-//! P1, the pre-push check (ST18; brain.py 2953–3081: `_pre_push`, `_blob_findings`, `_message_findings`,
-//! `_introducing_commits`; the cases of test_slow_crypt_gate's PrePush and test_fast_encryption's BlobFindings and
-//! PrePushLines, renamed).
-//!
-//! `pinax check --pre-push REMOTE URL` reads git's pre-push lines on stdin (`<local ref> <local id> <remote ref>
-//! <remote id>`) and judges what each would send: the commits the remote lacks (not the remote's own id when it is
-//! here, nor what any of REMOTE's remote-tracking branches holds). Every blob among them is ciphertext that decrypts
-//! (to something neither ciphertext nor empty), a released form of a fixed file (brain's included), or an OpenPGP key
-//! file under `.git-crypt/keys/default/0/`; every commit's message is a generated one. A deletion sends nothing; only
-//! branches are pushed; a locked or plain checkout pushes nothing. Each refusal is a line on stderr starting
-//! `pinax-gate:`, naming the commit that brought the blob; any refusal fails the push (exit 1).
+//! P1, the pre-push check (brain.py 2953–3081: `_pre_push`, `_blob_findings`, `_message_findings`, `_introducing_commits`;
+//! test_slow_crypt_gate's PrePush, test_fast_encryption's BlobFindings and PrePushLines).
 
 use pinax_spec::{BRAIN_GITATTRIBUTES, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
 
-/// The id git gives no object: a branch's id on the side that has none.
 const ZERO: &str = "0000000000000000000000000000000000000000";
 
-/// A key file's path as git-crypt writes it.
 const KEY: &str = ".git-crypt/keys/default/0/0123456789abcdef0123456789abcdef01234567.gpg";
 
-/// A store opted in to fixed-clock commits, everything committed and pushed to `origin`, a bare repository beside it.
 fn pushed() -> Sandbox {
     let s = Sandbox::new();
     s.opted_in_store();
@@ -26,37 +14,30 @@ fn pushed() -> Sandbox {
     s
 }
 
-/// The remote's path.
 fn remote(s: &Sandbox) -> String {
     s.root().join("remote.git").display().to_string()
 }
 
-/// `pinax check --pre-push origin <url>` with `lines` on stdin.
 fn pre_push(s: &Sandbox, lines: &str) -> Run {
     s.pinax_with_input(&["check", "--pre-push", "origin", &remote(s)], lines)
 }
 
-/// The id `spec` names in the store.
 fn id(s: &Sandbox, spec: &str) -> String {
     s.git(&["rev-parse", spec]).ok().stdout.trim().to_owned()
 }
 
-/// The pre-push line of a push of `local` to the remote's main, which has `remote`.
 fn main_line(local: &str, remote: &str) -> String {
     format!("refs/heads/main {local} refs/heads/main {remote}\n")
 }
 
-/// The pre-push line of a push of HEAD to the remote's main, as it stands.
 fn head_line(s: &Sandbox) -> String {
     main_line(&id(s, "HEAD"), &id(s, "origin/main"))
 }
 
-/// A project page with nothing to report.
 fn page(title: &str) -> String {
     fm(title, "project", "active", &[], "")
 }
 
-/// A commit of `rel` holding `text`, encrypted, with a generated message, past every hook; its id.
 fn commit_page(s: &Sandbox, rel: &str, text: &str) -> String {
     s.stage(rel, text);
     s.commit_past_hooks("projects: 1 file");

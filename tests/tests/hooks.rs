@@ -1,14 +1,5 @@
-//! `pinax hooks [--install|--check]` and `pinax hook NAME [args]` (ST21; brain.py 12417–12731: `_hook_shim`,
-//! `_shim_target`, `_hooks_dir`, `_hooks_problems`, `_install_hooks`, `cmd_hooks`, the four `_hook_*` and
-//! `cmd_hook`; the cases of test_fast_hooks and test_slow_hooks' Install, Check and PreCommit, renamed).
-//!
-//! `--install` writes a three-line shim per hook into the store's hooks directory, executable, and pins the store's
-//! own `core.hooksPath` to it, so a global one cannot divert git elsewhere; it rewrites a shim only when its text
-//! differs (brain's shims included). `--check` (and `hooks` alone) names every reason git would not run them and
-//! repairs nothing. `pinax hook <name>` is what a shim runs: it works on the repository git runs it in (its top
-//! level, whatever PINAX_DIR says). pre-commit regenerates the generated files from the staged tree in silence, then
-//! runs the commit gate, whose verdict alone decides; commit-msg judges the message file (G6); pre-push judges what
-//! git would send (P1). The push after a commit is `hook_post_commit.rs`'s.
+//! `pinax hooks` and `pinax hook` (brain.py 12417–12731: `_hook_shim`, `_shim_target`, `_hooks_dir`, `_hooks_problems`,
+//! `_install_hooks`, `cmd_hooks`, `cmd_hook`; test_fast_hooks, test_slow_hooks' Install, Check and PreCommit).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -16,18 +7,14 @@ use std::path::{Path, PathBuf};
 
 use pinax_spec::{HOOKS, Run, Sandbox, bin, fm};
 
-/// A page `check` refuses: its status is none of the schema's.
 const BAD_PAGE: &str = "---\ntitle: Bad\nkind: project\nstatus: sideways\n---\n";
 
-/// The first line `hooks --check` says when a hook would not run.
 const NOT_INSTALLED: &str = "pinax hooks: commit gate not installed — `pinax hooks --install`:";
 
-/// The shim `hooks --install` writes for `name`: the marker, and the line that runs this binary's `hook <name>`.
 fn shim(name: &str, target: &str) -> String {
     format!("#!/bin/sh\n# pinax-hook {name} v1\nexec {target} hook {name} \"$@\"\n")
 }
 
-/// The words a shim's `exec` line runs before ` hook <name> "$@"`.
 fn target(text: &str, name: &str) -> String {
     let line = text.lines().nth(2).unwrap_or_default();
     let tail = format!(" hook {name} \"$@\"");
@@ -35,12 +22,10 @@ fn target(text: &str, name: &str) -> String {
     line["exec ".len()..line.len() - tail.len()].to_owned()
 }
 
-/// The path a file names, its links resolved.
 fn real(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|e| panic!("resolving {}: {e}", path.display()))
 }
 
-/// Each hook's text and mode.
 fn shims(s: &Sandbox) -> Vec<(String, u32)> {
     HOOKS
         .iter()
@@ -52,7 +37,6 @@ fn shims(s: &Sandbox) -> Vec<(String, u32)> {
         .collect()
 }
 
-/// Every file of `dir`: its name, bytes and mode, by name.
 fn listing(dir: &Path) -> Vec<(String, Vec<u8>, u32)> {
     let mut files: Vec<_> = fs::read_dir(dir)
         .expect("the hooks directory")
@@ -66,7 +50,6 @@ fn listing(dir: &Path) -> Vec<(String, Vec<u8>, u32)> {
     files
 }
 
-/// `pinax hooks --check`, failing: what it said.
 #[track_caller]
 fn problems(s: &Sandbox) -> Vec<String> {
     let run = s.pinax(&["hooks", "--check"]).code(1);
@@ -76,14 +59,11 @@ fn problems(s: &Sandbox) -> Vec<String> {
     said
 }
 
-/// A store opted in to fixed-clock commits, its hooks installed.
 fn hooked() -> Sandbox {
     let s = Sandbox::new();
     s.hooked_store();
     s
 }
-
-// ------------------------------------------------------------------ hooks --install
 
 #[test]
 fn install_writes_a_shim_per_hook_and_pins_the_local_hooks_path() {
@@ -203,8 +183,6 @@ fn a_directory_that_is_no_git_repository_is_refused() {
     assert!(!s.store().join(".git").exists());
 }
 
-// ------------------------------------------------------------------ hooks --check
-
 #[test]
 fn check_names_every_problem_and_repairs_nothing() {
     let s = hooked();
@@ -253,7 +231,6 @@ fn git_must_run_the_store_s_own_hooks_directory() {
     let global = s.root().join("gitconfig");
     s.git(&["config", "--file", global.to_str().expect("UTF-8"), "core.hooksPath", &elsewhere]).ok();
 
-    // A global core.hooksPath does not divert the store's hooks: the local pin wins, and the gate really runs.
     let runs_from = s.git(&["rev-parse", "--git-path", "hooks"]).ok().stdout.trim().to_owned();
     assert_eq!(real(&s.store().join(runs_from)), real(&s.hooks_dir()));
     s.pinax(&["hooks", "--check"]).ok();
@@ -262,7 +239,6 @@ fn git_must_run_the_store_s_own_hooks_directory() {
     assert_ne!(run.code, 0, "the gate refused the commit");
     assert!(run.stderr.contains("error: projects/bad.md: status 'sideways' not in"), "{}", run.stderr);
 
-    // The store's own core.hooksPath elsewhere.
     s.git(&["config", "--local", "core.hooksPath", &elsewhere]).ok();
     let moved = format!(
         "  git runs hooks from {}, not {} — core.hooksPath is set elsewhere (`pinax hooks --install` pins it for \
@@ -272,14 +248,11 @@ fn git_must_run_the_store_s_own_hooks_directory() {
     );
     assert_eq!(problems(&s), [NOT_INSTALLED, &moved]);
 
-    // The global one, with the store's own value removed.
     s.git(&["config", "--local", "--unset", "core.hooksPath"]).ok();
     assert_eq!(problems(&s), [NOT_INSTALLED, &moved]);
     s.install_hooks();
     s.pinax(&["hooks", "--check"]).ok();
 }
-
-// ------------------------------------------------------------------ hook
 
 #[test]
 fn an_unknown_hook_is_refused() {
@@ -298,8 +271,6 @@ fn the_hooks_run_under_git_and_pre_commit_regenerates_the_index_from_the_staged_
     assert!(index.contains("[[p0]]"), "{index}");
 }
 
-/// `pinax hook pre-commit` from a directory inside the store (`projects/`), PINAX_DIR naming another directory: the
-/// hook judges the repository it runs in, from its top level.
 fn pre_commit(s: &Sandbox, env: &[(&str, &str)]) -> Run {
     let other = s.root().join("other");
     fs::create_dir_all(&other).expect("another directory");

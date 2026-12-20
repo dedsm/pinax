@@ -1,26 +1,13 @@
-//! The activity clock (ST19; brain.py 6993–7168, 7605–7926 less the cache and the budget, `cmd_activity`
-//! 11990–12016, `_stale_paths` 3791–3820; the non-cache, non-rename cases of test_slow_activity and
-//! test_fast_activity).
-//!
-//! A page's activity is the newest of a commit that changed a body line outside the generated regions or its
-//! `status:` line (author dates; merge commits and mechanical ones, Pinax's and brain's forms, skipped), the same
-//! change uncommitted (today), a log line naming it that a commit added (not beside a change confined to its
-//! frontmatter, and not a line moved between log files), and its `created` date. Without the history (no git, a
-//! shallow clone, a git that fails) the clock is degraded and every page is dated by `created` alone. `pinax activity
-//! [--json]` prints each page's date and evidence; `q --stale N` lists live work quiet for more than N days (an area
-//! by its descendants too, a goal when it and every live child are), every kind with `--all`.
+//! The activity clock (brain.py 6993–7168, 7605–7926, `cmd_activity` 11990–12016, `_stale_paths` 3791–3820).
 
 use pinax_spec::{Run, Sandbox};
 use serde_json::Value;
 
-/// The day brain's activity tests run on.
 const NOW: &str = "2026-12-09T09:00:00Z";
 const TODAY: &str = "2026-12-09";
 
 const P: &str = "projects/";
 
-/// A page as brain's workload `fm` writes it (owner, created, updated and verified on `created`, started when
-/// active), `extra` frontmatter lines after them, then a body of its stem's own.
 fn page(rel: &str, kind: &str, status: &str, created: &str, extra: &str) -> String {
     let stem = rel.rsplit('/').next().unwrap_or(rel).trim_end_matches(".md");
     let title = stem.to_uppercase();
@@ -31,7 +18,6 @@ fn page(rel: &str, kind: &str, status: &str, created: &str, extra: &str) -> Stri
     )
 }
 
-/// An active project at `rel`, created on `created`.
 fn project(s: &Sandbox, rel: &str, created: &str) {
     s.write(rel, &page(rel, "project", "active", created, ""));
 }
@@ -47,7 +33,6 @@ fn replace(s: &Sandbox, rel: &str, old: &str, new: &str) {
     s.write(rel, &text.replacen(old, new, 1));
 }
 
-/// A log entry `- <date> — <text>` placed newest first in the log file `rel`, as `pinax log` places it.
 fn log_line(s: &Sandbox, rel: &str, date: &str, text: &str) {
     let entry = format!("- {date} — {text}");
     let old = std::fs::read_to_string(s.store().join(rel)).unwrap_or_default();
@@ -59,8 +44,6 @@ fn log_line(s: &Sandbox, rel: &str, date: &str, text: &str) {
     s.write(rel, &new);
 }
 
-/// Moves every entry of log.md but the newest into the log archive `archive`, above its entries: a rotation done by
-/// hand.
 fn rotate(s: &Sandbox, archive: &str) {
     let log = s.read("log.md");
     let lines: Vec<&str> = log.lines().collect();
@@ -72,13 +55,11 @@ fn rotate(s: &Sandbox, archive: &str) {
     s.write(archive, &format!("{}{}\n{}", &old[..at], moved.join("\n"), &old[at..]));
 }
 
-/// `pinax activity --json`, which must succeed.
 #[track_caller]
 fn activity(s: &Sandbox) -> Value {
     s.pinax(&["activity", "--json"]).ok().json()
 }
 
-/// The refs `q <args> --json` lists, in its order.
 #[track_caller]
 fn refs(s: &Sandbox, args: &[&str]) -> Vec<String> {
     let argv: Vec<&str> = std::iter::once("q").chain(args.iter().copied()).chain(["--json"]).collect();
@@ -87,7 +68,6 @@ fn refs(s: &Sandbox, args: &[&str]) -> Vec<String> {
     rows.iter().map(|r| r["ref"].as_str().expect("a ref").to_owned()).collect()
 }
 
-/// A plain git store (no git-crypt) on brain's day, with the stamp and PERSONAL.md.
 fn git_store() -> Sandbox {
     let s = Sandbox::new().at(NOW);
     s.clean_store();
@@ -420,9 +400,6 @@ fn reading_the_working_tree_never_writes_the_index() {
     assert_eq!(doc["pages"][format!("{P}px.md")]["date"], "2026-11-01");
 }
 
-/// brain's PerKind store, on a history: an area and goal over a child that moved yesterday (a1, g1, c1), an area
-/// and goal over a quiet child (a2, g2, c2), a goal with a quiet child (g4, c4), a goal that moved itself over a
-/// quiet child (g5, c5), blocked work, planned, idea and done work, all created 2026-09-01.
 fn per_kind() -> Sandbox {
     let s = git_store();
     let old = "2026-09-01";
@@ -462,7 +439,6 @@ fn q_stale_lists_live_work_quiet_past_the_flag() {
     assert_eq!(refs(&s, &["--stale", "30", "--all"]), ["a2", "b1", "c2", "c4", "c5", "dn", "g2", "g4", "id", "pl"]);
     assert_eq!(refs(&s, &["--stale", "30", "--kind", "goal"]), ["g2", "g4"]);
     assert_eq!(refs(&s, &["--stale", "100"]), Vec::<String>::new());
-    // without --stale, --all narrows nothing
     assert_eq!(refs(&s, &["--all", "--kind", "goal"]), ["g1", "g2", "g4", "g5"]);
     let run = s.pinax(&["q", "--stale", "30", "--kind", "goal"]).ok();
     assert_eq!(run.said(), Vec::<&str>::new());

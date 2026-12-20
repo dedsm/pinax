@@ -1,9 +1,6 @@
-//! The page schema: the kinds, statuses, attentions, horizons and shape tags a page may name, the buckets pages live
-//! in, the synonyms `normalize` maps to canonical values, and the store files the scaffold leaves (brain.py 145–329:
-//! `KINDS`, `STATUSES`, `ATTENTIONS`, the shape tags, `KIND_BUCKET`, `REQUIRED_BUCKETS`, `OPTIONAL_BUCKETS`,
-//! `STATUS_SYNONYMS`, `KIND_SYNONYMS`, `SCAFFOLD_DATE`; 4709 `GITKEEP`).
-//!
-//! Each list is an enum, declared once; its names (`VARIANTS`) and its parsing are derived from it.
+//! The page schema: kinds, statuses, attentions, horizons, shape tags and buckets (brain.py 145–329: `KINDS`,
+//! `STATUSES`, `ATTENTIONS`, the shape tags, `KIND_BUCKET`, `REQUIRED_BUCKETS`, `OPTIONAL_BUCKETS`, `STATUS_SYNONYMS`,
+//! `KIND_SYNONYMS`, `SCAFFOLD_DATE`; 4709 `GITKEEP`).
 
 use pinax_config::registry::WORK_KINDS;
 use pinax_kernel::relpath::RelPath;
@@ -98,8 +95,6 @@ pub enum Bucket {
     Resources,
 }
 
-/// Each enum's list and names, derived from its variants: `ALL` in order, `NAMES` as frontmatter writes them, and
-/// `name` for one.
 macro_rules! listed {
     ($($ty:ty),+) => {$(
         impl $ty {

@@ -1,15 +1,5 @@
 //! The link lint and backlinks (brain.py 1780–1790, 1862–1945 and 2211–2265: `_LINT_EXEMPT_*`, `_store_md_files`,
 //! `_lint_sources`, `_link_universe`, `_link_problem`, `_link_lint`; 10621–10636: `_backlink_pages`).
-//!
-//! The lint is whole-store and deterministic: a link breaks when another file is deleted or renamed, so linting a
-//! subset could vouch for nothing. What a link may name is every markdown file of the store (what git sees, never
-//! under a hidden directory or tmp/): a bare target by its stem, which must be one file's, a path target by its path
-//! without `.md`. The sources are the pages, in discovery's order, then index.md and PERSONAL.md (the owner's
-//! instructions link to fact pages); a source that cannot be read is skipped, as the health and check report it, but
-//! index.md or PERSONAL.md still ciphertext stops the lint (brain let `StoreLocked` reach its `main`). log.md, the
-//! manual's files, raw/ and log-archive/ are never linted: their links are examples or history.
-//!
-//! The messages are the published text of `pinax links` and of `check` (the lint's findings), brain's words.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -28,13 +18,12 @@ use crate::wikilink::{is_external, markdown_targets, page_targets};
 /// The sources linted beside the pages, in order.
 pub const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), PERSONAL_FILE];
 
-/// The root's files that carry example links (the manual and the README): never linted, never rewritten by `mv`.
 pub(crate) const EXAMPLE_FILES: [&str; 3] = ["AGENTS.md", "CLAUDE.md", "README.md"];
 
-/// History whose links may outlive their targets: never linted.
+// log.md is history: its links may outlive their targets.
 const LOG_FILE: &str = "log.md";
 
-/// Directories never linted: raw/ is immutable, log-archive/ is history.
+// raw/ is immutable and log-archive/ is history.
 const EXEMPT_DIRS: [&str; 2] = ["raw", "log-archive"];
 
 /// What is wrong with one link.
@@ -67,14 +56,12 @@ pub struct Report {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StillCiphertext(pub RelPath);
 
-/// The files a link may name: their stems, each with the files that have it, and their paths without `.md`.
 struct Universe {
     stems: BTreeMap<String, Vec<String>>,
     paths: BTreeSet<String>,
 }
 
 impl Universe {
-    /// The markdown files among `files` that are not out of the store.
     fn of(files: &[RelPath]) -> Universe {
         let mut universe = Universe { stems: BTreeMap::new(), paths: BTreeSet::new() };
         for file in files.iter().filter(|f| !discover::is_out(f)) {
@@ -86,7 +73,6 @@ impl Universe {
         universe
     }
 
-    /// Why `[[target]]` does not resolve, or `None` when it does.
     fn problem(&self, target: &str) -> Option<Problem> {
         if target.contains('/') {
             return (!self.paths.contains(target)).then(|| Problem::Broken { target: target.to_owned() });
@@ -103,7 +89,6 @@ impl Universe {
     }
 }
 
-/// A file read for its links: its frontmatter, when it has some, and its text.
 struct Source {
     path: RelPath,
     page: Option<Page>,
@@ -111,24 +96,20 @@ struct Source {
 }
 
 impl Source {
-    /// The file at `path`, or why it could not be read.
     fn read(files: &dyn StoreFiles, path: &RelPath) -> Result<Source, ReadError> {
         let text = files.read_text(path)?;
         Ok(Source { path: path.clone(), page: parse(&text), text })
     }
 
-    /// Its body: after the frontmatter, or the whole text without any.
     fn body(&self) -> &str {
         self.page.as_ref().map_or(&self.text, Page::body)
     }
 
-    /// Every wikilink target it carries.
     fn targets(&self) -> BTreeSet<String> {
         page_targets(self.page.as_ref(), self.body())
     }
 }
 
-/// Whether the lint never reads the file at `path`.
 fn is_exempt(path: &RelPath) -> bool {
     let p = path.as_str();
     EXAMPLE_FILES.contains(&p)
@@ -136,7 +117,6 @@ fn is_exempt(path: &RelPath) -> bool {
         || EXEMPT_DIRS.iter().any(|d| p.strip_prefix(d).is_some_and(|rest| rest.starts_with('/')))
 }
 
-/// The pages among `listed` that can be read, in discovery's order.
 fn readable_pages(listed: &[RelPath], files: &dyn StoreFiles) -> Vec<Source> {
     discover::pages(listed).iter().filter_map(|p| Source::read(files, p).ok()).collect()
 }
@@ -226,7 +206,6 @@ impl fmt::Display for LinkProblem {
 /// A wikilink no file answers, or several do.
 pub const UNRESOLVED_LINK: Rule = Rule::new("links.unresolved");
 
-/// The error of a link in the file at `path` that names no single file.
 fn unresolved_finding(path: &RelPath, problem: &Problem) -> Finding {
     Finding::error(UNRESOLVED_LINK, path, problem.to_string())
 }
@@ -235,7 +214,6 @@ fn unresolved_finding(path: &RelPath, problem: &Problem) -> Finding {
 pub const RELATIVE_LINK: Rule = Rule::new("links.relative");
 
 impl FindingSource for Report {
-    /// The errors, then the warnings, as `check` reports them.
     fn findings(&self) -> Vec<Finding> {
         let errors = self.errors.iter().map(|p| unresolved_finding(&p.path, &p.problem));
         let warnings = self.warnings.iter().map(|p| Finding::warning(RELATIVE_LINK, &p.path, p.problem.to_string()));

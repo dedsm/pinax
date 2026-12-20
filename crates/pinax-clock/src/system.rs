@@ -1,9 +1,4 @@
-//! The local time zone and the system clock.
-//!
-//! The date-time library is jiff: it reads TZif files (RFC 8536, the footer's POSIX rule included) and POSIX TZ
-//! strings, and finds the system's zone (`TimeZone::try_system`) as the C library (and so brain's Python) does, from
-//! TZ (a POSIX rule, a zone name looked up in TZDIR or the system's zone directory, with or without a leading `:`, or
-//! a path to a TZif file; empty is UTC), else `/etc/localtime`.
+//! The local time zone (jiff) and the system clock.
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -22,7 +17,6 @@ pub struct LocalZone {
 #[derive(Clone, Debug)]
 pub struct SystemClock {
     zone: LocalZone,
-    /// When it was made, which the time elapsed is measured from.
     started: Instant,
 }
 
@@ -32,13 +26,12 @@ impl LocalZone {
         LocalZone { zone: TimeZone::UTC }
     }
 
-    /// The zone the process's TZ and TZDIR name, as the C library reads them (jiff's `TimeZone::try_system`). Like
-    /// the C library's `tzset` (and so brain's Python), it never fails: a zone that cannot be found or read is UTC.
+    /// The zone the process's TZ and TZDIR name, as the C library reads them (jiff's `TimeZone::try_system`). It never
+    /// fails, as `tzset` never does: a zone that cannot be found or read is UTC.
     pub fn system() -> LocalZone {
         TimeZone::try_system().map_or_else(|_| LocalZone::utc(), LocalZone::from)
     }
 
-    /// The local date-time of `instant` in this zone, or `None` when its date falls outside 0001–9999.
     pub(crate) fn local(&self, instant: Timestamp) -> Option<LocalDateTime> {
         let dt = self.zone.to_datetime(instant);
         let date = Date::new(i32::from(dt.year()), dt.month().try_into().ok()?, dt.day().try_into().ok()?).ok()?;
@@ -48,16 +41,15 @@ impl LocalZone {
 }
 
 impl From<TimeZone> for LocalZone {
-    /// The zone `zone` is: a zone a test reads from its own TZDIR (`TimeZoneDatabase::from_dir`) or POSIX rule.
     fn from(zone: TimeZone) -> LocalZone {
         LocalZone { zone }
     }
 }
 
 impl LocalZone {
-    /// How far the local date-time `local` is from UTC in this zone: Python's `astimezone()` of a naive local time. A
-    /// time a daylight saving change makes twice takes the earlier offset, one it skips the offset before the gap
-    /// (jiff's `compatible`, as `mktime` reads it); a date-time jiff cannot hold is UTC.
+    /// How far the local date-time `local` is from UTC in this zone, as Python's `astimezone()` of a naive local time: a
+    /// time a daylight saving change makes twice takes the earlier offset, one it skips the offset before the gap (jiff's
+    /// `compatible`); a date-time jiff cannot hold is UTC.
     pub fn offset_of(&self, local: LocalDateTime) -> UtcOffset {
         let date = local.date();
         let civil = (|| {

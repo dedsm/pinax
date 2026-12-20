@@ -1,10 +1,4 @@
-//! The manual `pinax init` ships into a store (AGENTS.md, CLAUDE.md, .agents/rules/) describes v23 as a whole: it
-//! carries the version the CLI is at, names every verb the CLI has, stays within its size budget (AGENTS.md is loaded
-//! in full every session, and Antigravity truncates long rules files), says how to commit, how to unlock and what to
-//! do when two machines changed one file, and holds no number a config key owns. Its tables of what the CLI declares
-//! are generated from the declarations (the fields, the statuses, the config keys, the verbs), so they name each one.
-//! Nothing it ships names a real person, employer or user-specific number (brain's test_fast_manual,
-//! test_fast_placeholders, and the manual's part of test_fast_docs).
+//! The manual `pinax init` ships (brain's test_fast_manual, test_fast_placeholders, the manual's part of test_fast_docs).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,8 +8,6 @@ use pinax_spec::Sandbox;
 const AGENTS_MAX: u64 = 22_000;
 const RULES_MAX: u64 = 9_000;
 
-/// Every check of the manual, on one store `pinax init` made: each reads the same shipped files, so one init serves
-/// them all; a check that fails panics at its own line.
 #[test]
 fn the_manual_a_new_store_holds() {
     let s = Sandbox::new();
@@ -39,7 +31,6 @@ fn read(s: &Sandbox, rel: &str) -> String {
     fs::read_to_string(s.store().join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
 }
 
-/// The rules files, sorted by path.
 fn rules_files(s: &Sandbox) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = fs::read_dir(s.store().join(".agents/rules"))
         .expect("the rules directory")
@@ -54,7 +45,6 @@ fn name(p: &Path) -> String {
     p.file_name().expect("a name").to_string_lossy().into_owned()
 }
 
-/// AGENTS.md and every rules file, one text.
 fn whole_manual(s: &Sandbox) -> String {
     let mut text = read(s, "AGENTS.md");
     for p in rules_files(s) {
@@ -63,12 +53,10 @@ fn whole_manual(s: &Sandbox) -> String {
     text
 }
 
-/// `text` with its wrapped lines joined: every run of whitespace one space.
 fn joined(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The verbs `pinax --help` lists (clap's own `help` aside).
 fn verbs(s: &Sandbox) -> Vec<String> {
     let help = s.pinax(&["--help"]).ok().stdout;
     let listed = help.split("Commands:\n").nth(1).expect("a command list");
@@ -81,7 +69,6 @@ fn verbs(s: &Sandbox) -> Vec<String> {
         .collect()
 }
 
-/// The values `pinax <verb> --help` lists for `flag`: clap's `[possible values: a, b]`.
 fn possible_values(s: &Sandbox, verb: &str, flag: &str) -> Vec<String> {
     let help = s.pinax(&[verb, "--help"]).ok().stdout;
     let at = help.find(&format!("--{flag} ")).unwrap_or_else(|| panic!("--{flag} in {verb}'s help"));
@@ -91,12 +78,9 @@ fn possible_values(s: &Sandbox, verb: &str, flag: &str) -> Vec<String> {
     rest[start..end].split(", ").map(str::to_owned).collect()
 }
 
-/// The line of `text` that is the table row for `cell` (its first cell).
 fn row<'a>(text: &'a str, cell: &str) -> Option<&'a str> {
     text.lines().find(|l| l.starts_with(&format!("| {cell} |")))
 }
-
-// ------------------------------------------------------------------ version and verbs
 
 fn the_manual_is_the_clis_version(s: &Sandbox) {
     assert!(read(s, "AGENTS.md").contains("<!-- pinax-template v23 "), "AGENTS.md has no `pinax-template v23`");
@@ -118,8 +102,6 @@ fn the_manual_names_every_verb(s: &Sandbox) {
         .collect();
     assert_eq!(missing, Vec::<&String>::new(), "the manual (AGENTS.md and the rules) must name each verb");
 }
-
-// ------------------------------------------------------------------ the generated tables
 
 fn the_verbs_table_has_a_row_per_verb(s: &Sandbox) {
     let tooling = read(s, ".agents/rules/tooling.md");
@@ -189,8 +171,6 @@ fn the_fields_table_has_a_row_per_field_beyond_the_block(s: &Sandbox) {
         "{schema}"
     );
 }
-
-// ------------------------------------------------------------------ the files and what they say
 
 fn the_size_budget(s: &Sandbox) {
     let size = fs::metadata(s.store().join("AGENTS.md")).expect("AGENTS.md").len();
@@ -290,7 +270,6 @@ fn what_each_file_says(s: &Sandbox) {
     }
     let agents = read(s, "AGENTS.md");
     assert!(agents.split("## Systems of record").next().is_some_and(|first| first.contains("`PERSONAL.md`")));
-    // The verbs Pinax removed from brain, and brain's own names, are nowhere.
     let manual = whole_manual(s);
     for never in [
         "pinax ui",
@@ -306,7 +285,6 @@ fn what_each_file_says(s: &Sandbox) {
     ] {
         assert!(!manual.contains(never), "the manual must not say {never:?}");
     }
-    // Every file an agent reads: no commit with a message, and no goal or focus count (the limits are pinax.toml's).
     for never in ["pinax commit -m ", "commit -m \"<", "3–5", "3-5", "1–2 goals", "1-2 goals"] {
         assert!(!manual.contains(never), "the manual must not say {never:?}");
     }

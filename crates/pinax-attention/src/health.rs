@@ -1,8 +1,4 @@
-//! What `pinax health` prints and its exit status (brain.py 9573–9711): read-only, silent when the store is clean (so
-//! the session hook and the notifier have nothing to relay), and exit 1 on any token, so a timer can turn it into a
-//! notification. The session hook's text is each store token as a line with its remedy, then at most one Workload
-//! line (information an agent mentions only when asked), then the pointer to the owner's PERSONAL.md; the hook names
-//! the store first when it is not the default one. A notification's lines and its repeat policy are `notify`'s.
+//! What `pinax health` prints and its exit status (brain.py 9573–9711).
 
 use std::path::Path;
 
@@ -30,7 +26,7 @@ pub fn workload_line(tokens: &[Token]) -> Option<String> {
 }
 
 /// The line that tells a session where the owner's standing instructions are (`store` as the run names it), when
-/// PERSONAL.md, its `text`, says something. The template's stub says nothing too; the templates arrive with ST24.
+/// PERSONAL.md, its `text`, says something.
 pub fn pointer(store: &Path, text: Option<&str>) -> Option<String> {
     let said = text.is_some_and(|t| !t.trim().is_empty());
     said.then(|| {

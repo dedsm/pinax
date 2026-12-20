@@ -1,17 +1,4 @@
-//! The notification schedule (brain.py 9712–9959): a slot is each day in `notify.days` at `notify.at`, in local
-//! wall-clock time. A claim is due when the latest slot not after now is later than the last one claimed, so a missed
-//! slot fires once; on a store's first claim only a slot from today fires. A slot a DST change skips (02:30 on a
-//! spring-forward night) is earlier than the first wall-clock reading after it, so it fires then: the arithmetic is
-//! on naive local date-times, never zoned ones (a cron crate's), as brain's is. The claim is written before health
-//! runs, so a crashed health run cannot fire the same slot twice.
-//!
-//! What a notification sends (`health --notify`): under `notify.repeat = always` every token's detail, every slot;
-//! under `change` only when the set of tokens differs from the last notification's, each token not in it marked
-//! `new:`. A token is the same token across runs by its key and its count, never its text (which may carry an age
-//! that moves every day), and the ledger holds it hashed, so it holds no store content.
-//!
-//! `pinax notify --claim` exits 0 when a slot is due (and claims it), 3 when none is or notifications are disabled,
-//! 1 on an error; `--status` prints the schedule, the last claimed slot and the next one.
+//! The notification schedule and what a notification sends (brain.py 9712–9959).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -38,7 +25,6 @@ impl Repeat {
         REPEATS[self as usize]
     }
 
-    /// The policy `notify.repeat`'s value `name` names.
     fn named(name: &str) -> Option<Repeat> {
         REPEATS.iter().position(|r| *r == name).and_then(|i| Repeat::VARIANTS.get(i).copied())
     }
@@ -81,7 +67,7 @@ impl Schedule {
         }
     }
 
-    /// The slot on the day of `day`, when that day is one of the schedule's.
+    // Naive local date-times, never zoned ones, as brain's: a slot a DST change skips fires at the first reading after it.
     fn slot_on(&self, day: LocalDateTime, offset: i64) -> Option<LocalDateTime> {
         let date = day.date().add_days(offset)?;
         if !self.days.contains(&date.weekday()) {
@@ -288,7 +274,6 @@ mod tests {
     fn decide() {
         let mon10 = schedule(&["mon"], "10:00");
         let sun0230 = schedule(&["sun"], "02:30");
-        // (name, last claimed slot, now, schedule, due, the slot when it matters)
         let cases = [
             ("before `at`", None, "2026-12-07T09:59", &mon10, false, None),
             ("the slot", None, "2026-12-07T10:05", &mon10, true, Some("2026-12-07T10:00")),
@@ -385,7 +370,6 @@ mod tests {
         assert_eq!(aged, "1d1f51f9d7c6fa51");
     }
 
-    /// A ledger in memory, or one that cannot be used.
     struct Memory(RefCell<Result<Ledger, LedgerError>>);
 
     impl NotifyLedger for Memory {

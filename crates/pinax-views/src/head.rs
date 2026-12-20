@@ -1,10 +1,5 @@
 //! The head every contract document starts with (brain.py 10293–10311 and 10400–10406: `_store_head`, `_ui_store`,
-//! `_doc_head`): its date, the time it was made, and the StoreHead, the store it read and whether it could.
-//!
-//! A store that is not there (no directory, or an empty one) is `off`, with the remedy that makes one, and reads
-//! nothing. A locked store reads nothing either: its version is unknown, and its remedy is the state's. A plain store
-//! is read, its remedy the message it refuses writers with. An unlocked store, and a directory that is no git
-//! repository yet (as `day` reads it), is read with no remedy. `interrupted` is always false: brain set it the same.
+//! `_doc_head`).
 
 use std::path::Path;
 
@@ -85,7 +80,6 @@ impl StoreHead {
     }
 }
 
-/// The stamp's number, when it has one that fits.
 fn number(version: &StoreVersion) -> Option<i64> {
     match version {
         StoreVersion::Stamped(stamp) => stamp.to_i64(),

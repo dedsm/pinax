@@ -1,8 +1,5 @@
-//! A page's texts as the lints of what the author wrote read them (brain.py 6697–6701 `_blank_generated`, and
-//! `_lintable`, as `_state_lint` and `_milestone_scan` call them): built here, in one place, from the two facts this
-//! context owns, generated regions (`region`) and verbatim spans (`verbatim`), into the one value the Pages context's
-//! rules take (`PageTexts`, D-009). The text as written, then its generated regions blanked, then its verbatim spans
-//! blanked too: each line where it was.
+//! A page's texts as the lints of what the author wrote read them (brain.py 6697–6701 `_blank_generated`, `_lintable`;
+//! `PageTexts`, D-009).
 
 use pinax_pages::texts::PageTexts;
 

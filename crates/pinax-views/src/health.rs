@@ -1,7 +1,5 @@
 //! pinax.health/1 (brain.py 9673–9694 `_health`'s document; brain's `schemas/brain.health.v1.json`): the document
-//! `pinax health --json` prints. Its tokens (those of the class asked for) and sources are the day's, from the same
-//! briefing; `issues` names each token's key and detail; `hook` is the session hook's text of those tokens, without
-//! the `store:` line; `ok` is whether there is no token. A machine with no store has none, and its sources are off.
+//! `pinax health --json` prints.
 
 use pinax_attention::briefing::Sources;
 use pinax_attention::token::Token;

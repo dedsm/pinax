@@ -1,5 +1,4 @@
 //! The port Configuration reaches the machine through: its local.toml, and a store path as local.toml matches it.
-//! The fs adapter implements it on disk; the domain's tests hold an in-memory one.
 
 use std::path::{Path, PathBuf};
 

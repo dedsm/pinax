@@ -1,14 +1,5 @@
 //! The commit message language (brain.py 12183–12293: `MECHANICAL_TRAILER`, `MESSAGE_BUCKETS`, the `MSG_*` formats,
-//! `_commit_message`, `GENERATED_MESSAGES`, `is_generated_message`, `is_mechanical_message`): every message Pinax
-//! writes, and the recognisers of the messages it and brain wrote.
-//!
-//! A generated message names no page: one `<bucket>: N file(s)` part per bucket, `; `-joined, then `, log` when the
-//! commit adds a log entry (`log` alone when that is all it holds), or a mechanical subject (`pinax sync: …`,
-//! `pinax rotate-log: …`). A mechanical commit carries the trailer `Pinax-Mechanical: true`, which the activity clock
-//! passes over. Each form is written once, as a template; the text Pinax writes is the template filled, and the
-//! recogniser is the template made a pattern (brain's `_fmt_regex`), so a changed form cannot fall out of the
-//! recogniser. Brain's forms (`brain sync: …`, `brain rotate-log: …`, `Brain-Mechanical: true`) stay recognised:
-//! history keeps them.
+//! `_commit_message`, `GENERATED_MESSAGES`, `is_generated_message`, `is_mechanical_message`).
 
 use std::fmt;
 use std::sync::LazyLock;
@@ -18,7 +9,6 @@ use regex::Regex;
 /// The trailer that marks a mechanical commit.
 pub const MECHANICAL_TRAILER: &str = "Pinax-Mechanical: true";
 
-/// Brain's trailer, still recognised.
 const BRAIN_TRAILER: &str = "Brain-Mechanical: true";
 
 /// The directories whose files count under their own name in a generated message, in the order the parts appear;
@@ -29,23 +19,19 @@ pub const MESSAGE_BUCKETS: [&str; 9] =
 /// The part every path outside `MESSAGE_BUCKETS` counts under.
 pub const STORE_BUCKET: &str = "store";
 
-// The forms, each written once. `{prog}` is the program that wrote the message: pinax writes `pinax`, and brain's
-// `brain` is recognised.
+// The forms, each written once; `{prog}` is `pinax` or `brain`, whose messages are both recognised.
 const MSG_PART: &str = "{bucket}: {n} file{s}";
 const MSG_PART_SEP: &str = "; ";
 const MSG_LOG_SUFFIX: &str = ", log";
 const MSG_LOG_ONLY: &str = "log";
 const MSG_STAMP: &str = "{prog} sync: stamp v{version}";
-/// What every `sync` subject opens with: a commit whose subject opens so is mechanical, whatever follows (brain's
-/// `MECHANICAL_SUBJECT`).
+// brain's `MECHANICAL_SUBJECT`.
 const MSG_SYNC: &str = "{prog} sync:";
 const MSG_REFRESH: &str = "{prog} sync: mechanical refresh (v{old} → v{new})";
 const MSG_ROTATE: &str = "{prog} rotate-log: {n} entries";
 
-/// The program Pinax names in its own messages.
 const PROGRAM: &str = "pinax";
 
-/// The programs whose messages are recognised.
 const PROGRAMS: &str = "pinax|brain";
 
 /// A mechanical commit's subject (the glossary's "mechanical commit").
@@ -98,8 +84,6 @@ pub fn has_mechanical_trailer(message: &str) -> bool {
     message.contains(MECHANICAL_TRAILER) || message.contains(BRAIN_TRAILER)
 }
 
-/// The bucket a store path counts under in a generated message: its first directory when that is one of
-/// `MESSAGE_BUCKETS`, else `STORE_BUCKET`.
 fn bucket_of(path: &str) -> &'static str {
     let top = path.split_once('/').map(|(top, _)| top);
     top.and_then(|top| MESSAGE_BUCKETS.iter().find(|b| **b == top).copied()).unwrap_or(STORE_BUCKET)
@@ -132,7 +116,6 @@ pub fn generated<'a>(paths: impl IntoIterator<Item = &'a str>, with_log: bool) -
     }
 }
 
-/// The mechanical subjects, as patterns: each a whole subject.
 static MECHANICAL_FORMS: LazyLock<Vec<String>> = LazyLock::new(|| {
     let num = r"\d+";
     vec![
@@ -142,8 +125,7 @@ static MECHANICAL_FORMS: LazyLock<Vec<String>> = LazyLock::new(|| {
     ]
 });
 
-/// Every message Pinax or brain writes, as one pattern over the whole text: a bucket form or a mechanical subject,
-/// then the trailer (either program's) or not, then any newlines. Append-only: history keeps every older form.
+// Append-only: history keeps every older form.
 static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
     let part = pattern(
         MSG_PART,
@@ -164,12 +146,10 @@ static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!("^(?:{})(?:{trailer})$", cores.join("|"))).expect("the message grammar is a valid pattern")
 });
 
-/// A `sync` subject's opening, Pinax's or brain's.
 static SYNC: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!("^{}", pattern(MSG_SYNC, &[("prog", PROGRAMS)]))).expect("the sync opening is a valid pattern")
 });
 
-/// The mechanical subjects alone, as one pattern over the whole text, newlines after it allowed.
 static MECHANICAL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!("^(?:{})\n*$", MECHANICAL_FORMS.join("|"))).expect("the mechanical forms are a valid pattern")
 });
@@ -185,7 +165,6 @@ pub fn is_mechanical(text: &str) -> bool {
     MECHANICAL.is_match(text.trim())
 }
 
-/// `template` with each `{name}` replaced by its value.
 fn fill(template: &str, fields: &[(&str, &str)]) -> String {
     let mut out = String::new();
     each_piece(template, |piece| match piece {
@@ -195,7 +174,6 @@ fn fill(template: &str, fields: &[(&str, &str)]) -> String {
     out
 }
 
-/// `template` as a pattern: its text escaped, each `{name}` replaced by the pattern given for it.
 fn pattern(template: &str, fields: &[(&str, &str)]) -> String {
     let mut out = String::new();
     each_piece(template, |piece| match piece {
@@ -205,13 +183,12 @@ fn pattern(template: &str, fields: &[(&str, &str)]) -> String {
     out
 }
 
-/// A piece of a template: text as it is, or a field's name.
 enum Piece<'a> {
     Text(&'a str),
     Field(&'a str),
 }
 
-/// Calls `each` on the pieces of `template` in order. The templates are this module's constants, each `{` closed.
+// The templates are this module's constants, each `{` closed.
 fn each_piece<'a>(template: &'a str, mut each: impl FnMut(Piece<'a>)) {
     let mut rest = template;
     while let Some((before, after)) = rest.split_once('{') {
@@ -223,7 +200,6 @@ fn each_piece<'a>(template: &'a str, mut each: impl FnMut(Piece<'a>)) {
     each(Piece::Text(rest));
 }
 
-/// The value given for the field `name`; a field without one is empty.
 fn field<'a>(fields: &[(&str, &'a str)], name: &str) -> &'a str {
     fields.iter().find(|(n, _)| *n == name).map_or("", |(_, v)| v)
 }

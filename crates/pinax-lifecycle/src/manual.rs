@@ -1,12 +1,5 @@
-//! The manual and the scaffold a store is made from (brain's `templates/`, renamed): `AGENTS.md`, `CLAUDE.md` and
-//! `.agents/rules/` (the manual), and the files and buckets a new store starts with. They are embedded in the binary
-//! (`include_dir`, D-003), so no template directory is looked for at run time.
-//!
-//! The manual's tables of what the CLI declares are generated: a template marks a table's place with a line
-//! `<!-- pinax:table <name> -->`, and the table a context contributes under that name (`ManualTable`) takes its place.
-//! This context builds two from the pages' schema, the values of each choice field (`statuses`) and the fields
-//! beyond the frontmatter block (`fields`); the composition root registers the others (the config keys, the verbs).
-//! The store format version the manual names (`pinax-template v{{cli_version}}`) is the CLI's own.
+//! The manual and the scaffold a store is made from (brain's `templates/`, renamed), embedded in the binary
+//! (`include_dir`, D-003).
 
 use include_dir::{Dir, include_dir};
 use pinax_kernel::manual_table::{ManualTable, Table};
@@ -15,13 +8,11 @@ use pinax_pages::fields::{FIELDS, Field, FieldType};
 
 use crate::version::CLI_VERSION;
 
-/// The templates, as the crate holds them under `templates/`.
 static TEMPLATES: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/templates");
 
-/// What a template line marking a table's place starts and ends with.
+// A template marks a table's place with a line `<!-- pinax:table <name> -->`.
 const TABLE_MARK: (&str, &str) = ("<!-- pinax:table ", " -->");
 
-/// What the templates write for the CLI's store format version.
 const VERSION_MARK: &str = "{{cli_version}}";
 
 /// A template marks a table no contributor gives.
@@ -68,7 +59,6 @@ pub fn render(contributed: &[&dyn ManualTable]) -> Result<Vec<(RelPath, Vec<u8>)
     Ok(files)
 }
 
-/// `text` with each marked table in its place and the version filled in.
 fn fill(file: &str, text: &str, tables: &[&dyn ManualTable]) -> Result<String, MissingTable> {
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
@@ -118,12 +108,10 @@ impl ManualTable for FieldsTable {
     }
 }
 
-/// `names` as code, comma-separated.
 fn codes(names: &[&str]) -> String {
     names.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ")
 }
 
-/// Where `field` may appear: its kinds, then its page tags; any page when it names neither.
 fn on(field: &Field) -> String {
     let kinds = field.kinds.iter().map(|k| k.name());
     let shapes = field.shapes.iter().map(|s| s.name());
@@ -131,7 +119,6 @@ fn on(field: &Field) -> String {
     if places.is_empty() { "any page".to_owned() } else { places.join(", ") }
 }
 
-/// What `field` takes, in words.
 fn value(field: &Field) -> String {
     let page = field.refers_to.map_or("page".to_owned(), |tag| format!("{} page", tag.name()));
     match field.ty {

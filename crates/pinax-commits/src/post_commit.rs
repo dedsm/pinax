@@ -1,16 +1,4 @@
 //! The push after a commit (brain.py 12593–12714: `_hook_post_commit` and `_post_commit_push`).
-//!
-//! A commit is also a backup and a multi-machine sync: the post-commit hook pushes the store's branch to `origin`.
-//! When the remote has moved (another machine pushed first) it reconciles: it rebases the store's commits on top and
-//! pushes again. Rebasing needs a clean tree, and uncommitted changes are usually another session's work in progress:
-//! they are never stashed or touched, and the commit waits for a later push. A rebase that stops on a conflict (git
-//! cannot merge ciphertext) is aborted, the store left as committed. A push the pre-push gate refuses is never taken
-//! for a moved remote, so nothing is rebased on it. It never forces, and its outcome never fails the commit, which has
-//! already happened.
-//!
-//! Two variables decide whether it pushes at all, which the composition root reads: PINAX_AUTOPUSH, set (to `1`) for
-//! every git the push runs, stops the hooks git runs for the commits a rebase replays; PINAX_HOOK_PUSH=defer leaves
-//! the push to a writer that pushes itself afterwards, to report the result.
 
 use pinax_gate::push::MARK;
 
@@ -51,7 +39,10 @@ pub enum Pushed {
     Skipped,
 }
 
-/// Pushes the store's branch to `origin` through `remote`; `say` receives each message the hook shows.
+/// Pushes the store's branch to `origin` through `remote`; `say` receives each message the hook shows. A moved remote
+/// is rebased over and pushed again, on a clean tree only: uncommitted changes are usually another session's work, so
+/// they are never stashed or touched, and the commit waits for a later push. A rebase that stops on a conflict (git
+/// cannot merge ciphertext) is aborted. It never forces, and its outcome never fails the commit.
 pub fn push(remote: &dyn Remote, say: &mut dyn FnMut(&str)) -> Pushed {
     if !remote.has_origin() {
         return Pushed::Skipped;
@@ -115,8 +106,7 @@ pub fn push(remote: &dyn Remote, say: &mut dyn FnMut(&str)) -> Pushed {
     Pushed::Failed(first(&pulled))
 }
 
-/// The pre-push gate's refusal lines, shown with what to do when there are any; the first of them. A refusal is
-/// never mistaken for a moved remote.
+// The pre-push gate's refusal lines, the first of them: a refusal is never mistaken for a moved remote.
 fn gate_refused(e: &RemoteError, say: &mut dyn FnMut(&str)) -> Option<String> {
     let lines: Vec<&str> = e.stderr.lines().filter(|l| l.starts_with(MARK)).collect();
     let first = (*lines.first()?).to_owned();
@@ -125,18 +115,15 @@ fn gate_refused(e: &RemoteError, say: &mut dyn FnMut(&str)) -> Option<String> {
     Some(first)
 }
 
-/// What git said, or its one-line account.
 fn said(e: &RemoteError) -> &str {
     let stderr = e.stderr.trim();
     if stderr.is_empty() { e.detail.trim() } else { stderr }
 }
 
-/// The first line of what git said, or `git push failed`.
 fn first(e: &RemoteError) -> String {
     said(e).lines().next().map(str::trim).filter(|l| !l.is_empty()).unwrap_or("git push failed").to_owned()
 }
 
-/// What git said, each line indented two spaces on a line of its own after a newline; nothing when it said nothing.
 fn indented(e: &RemoteError) -> String {
     said(e).lines().map(|l| format!("\n  {l}")).collect()
 }
@@ -147,7 +134,6 @@ mod tests {
 
     use super::*;
 
-    /// A remote in memory: each push's and the rebase's outcome in turn, and what the store holds.
     #[derive(Default)]
     struct Fake {
         origin: bool,

@@ -1,13 +1,5 @@
-//! The configuration in force for a store (brain.py's `Config`, `_config_from_texts` and `_load_config`): every key's
-//! value and the layer it came from, lowest first the registry's default, the store's pinax.toml, then this
-//! machine's local.toml (`layer`), with what was wrong with either file.
-//!
-//! A file with a problem contributes nothing, so its keys keep the layer below; local.toml's problems are its own
-//! (`local_errors`), which never block a commit. A file that exists but cannot be read at all is never the defaults:
-//! `load` gives `Unavailable`.
-//!
-//! In a check (brain.py 3150–3160), pinax.toml's problems are errors; local.toml's, and the retired keys, are
-//! warnings, since this machine's file is never a commit's; a file that cannot be read at all is an error.
+//! The configuration in force for a store (brain.py `Config`, `_config_from_texts`, `_load_config`; the check's
+//! findings, brain.py 3150–3160).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -35,8 +27,7 @@ pub struct Entry {
     pub source: Layer,
 }
 
-/// Two entries are equal when they hold the same key (a key is one registry entry, named once) at the same value
-/// from the same layer.
+// Equal when the same key (a registry entry, named once) holds the same value from the same layer.
 impl PartialEq for Entry {
     fn eq(&self, other: &Entry) -> bool {
         (self.key.key, &self.value, self.source) == (other.key.key, &other.value, other.source)
@@ -45,7 +36,7 @@ impl PartialEq for Entry {
 
 impl Eq for Entry {}
 
-/// The configuration in force, and what was wrong with its files.
+/// The configuration in force, and what is wrong with its files.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Resolved {
     /// Every key, in the registry's order.
@@ -99,7 +90,6 @@ impl Resolved {
         resolved
     }
 
-    /// Sets the keys `values` holds, from `layer`.
     fn apply(&mut self, values: &validate::StoreValues, layer: Layer) {
         for entry in &mut self.entries {
             if let Some(value) = values.get(entry.key.key) {
@@ -172,7 +162,8 @@ impl Resolved {
 pub const CONFIG_RULE: Rule = Rule::new("config.file");
 
 impl FindingSource for Resolved {
-    /// pinax.toml's problems as errors, then local.toml's and the retired keys as warnings.
+    /// pinax.toml's problems as errors, then local.toml's (this machine's file is never a commit's) and the retired
+    /// keys as warnings.
     fn findings(&self) -> Vec<Finding> {
         let found = |severity, text: String| Finding::bare(severity, CONFIG_RULE, text);
         let errors = self.errors.iter().map(|e| found(Severity::Error, e.to_string()));
@@ -220,7 +211,6 @@ mod tests {
 
     const STORE: &str = "/stores/s";
 
-    /// A machine whose local.toml is `local`, store paths resolved as written.
     struct Machine(Result<Vec<u8>, ReadError>);
 
     impl MachineConfig for Machine {

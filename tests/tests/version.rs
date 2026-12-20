@@ -1,28 +1,17 @@
-//! `pinax version` (E03): the CLI's store format and the store's stamp, `.pinax-version` (brain.py's `cmd_version`,
-//! `store_version` and `_stamp_is_ciphertext`; the version cases of test_slow_encryption).
-//!
-//! It prints one line, `cli v23, store <shown>`, where `<shown>` is `vN` for a stamp that reads as a whole number
-//! (surrounding whitespace dropped), `unknown (locked)` when the stamp is still git-crypt's ciphertext (it starts with
-//! `\0GITCRYPT\0`: a locked checkout), and `unstamped` otherwise: no stamp, a stamp that is not a number or not text,
-//! or no store at all. It exits 0 only when the store's version is the CLI's, and 1 otherwise. It reads the store
-//! and writes nothing (`--stamp`, the writer, is E53's: tests/tests/version_stamp.rs).
+//! `pinax version` (brain.py `cmd_version`, `store_version`, `_stamp_is_ciphertext`; the version cases of test_slow_encryption).
 
 use pinax_spec::{Run, Sandbox};
 
-/// The stamp's path in the store.
 const STAMP: &str = ".pinax-version";
 
-/// git-crypt's header: the first ten bytes of every file it encrypted.
 const CRYPT_HEADER: &[u8] = b"\0GITCRYPT\0";
 
-/// `pinax version` in a store holding `stamp` (bytes) at `.pinax-version`.
 fn version_with_stamp(stamp: &[u8]) -> Run {
     let s = Sandbox::new();
     s.write_bytes(STAMP, stamp);
     s.pinax(&["version"])
 }
 
-/// The run printed exactly `line` on stdout, and nothing on stderr but the fixed clock's note.
 #[track_caller]
 fn printed(run: &Run, line: &str) {
     assert_eq!(run.stdout, format!("{line}\n"), "stderr:\n{}", run.stderr);

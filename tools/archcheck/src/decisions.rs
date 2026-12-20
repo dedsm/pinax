@@ -1,8 +1,4 @@
-//! A1 for the decision records: each number is one record's. Two records of the tree that take the same number cross
-//! it, and so does a record the base (`origin/main`) does not hold at its path whose number the base holds in another
-//! file: two lanes that took the same number find it in their check, never after one landed. A record the base holds
-//! at its path is the base's own, so the base checked against itself finds nothing. A base that cannot be read (a
-//! clone with no `origin`, a shallow checkout that fetched no `main`) is a note: nothing to compare, nothing failed.
+//! A1 for the decision records: each number is one record's, in the tree and against `origin/main`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -10,12 +6,9 @@ use std::process::Command;
 
 use crate::report::{Report, Rule};
 
-/// Where the decision records are, each `d-<number>-<slug>.md`.
 const DIR: &str = "docs/design/decisions/";
-/// The base a branch's records are held against.
 const BASE: &str = "origin/main";
 
-/// The number a decision record's path takes; none for any other path.
 fn number(path: &str) -> Option<u32> {
     let name = path.strip_prefix(DIR)?;
     let rest = name.strip_prefix("d-")?;
@@ -29,7 +22,6 @@ fn number(path: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
-/// The decision records `files` hold, by number.
 fn records<'a>(files: impl IntoIterator<Item = &'a String>) -> BTreeMap<u32, Vec<&'a str>> {
     let mut out: BTreeMap<u32, Vec<&str>> = BTreeMap::new();
     for f in files {
@@ -40,7 +32,6 @@ fn records<'a>(files: impl IntoIterator<Item = &'a String>) -> BTreeMap<u32, Vec
     out
 }
 
-/// The files of the base's tree under the records' folder, or why it cannot be read.
 fn base_files(root: &Path) -> Result<Vec<String>, String> {
     let git = |args: &[&str]| {
         Command::new("git").current_dir(root).args(args).output().map_err(|e| format!("running git: {e}"))

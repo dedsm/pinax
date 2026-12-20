@@ -1,5 +1,4 @@
-//! The field registry (brain's test_fast_fields `Registry` cases): one row per field, the serialisation order derived
-//! from it, the v8 schema's core fields in their order, and the shape fields with their rules.
+//! The field registry (brain's test_fast_fields `Registry` cases).
 
 use pinax_pages::fields::{FIELDS, FieldType, field, is_builtin, names, position};
 use pinax_pages::schema::{Kind, ShapeTag};

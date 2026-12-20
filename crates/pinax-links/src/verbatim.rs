@@ -1,16 +1,5 @@
-//! Verbatim spans (brain.py's `_verbatim_spans` and `_lintable`): the regions of a page's body that are never links,
-//! so a quoted example neither lints nor, later, gets rewritten by `mv`.
-//!
-//! A span is a code fence, an HTML comment, or inline code. Fences follow CommonMark's opening and closing rule as
-//! brain reads it: a line of three or more backticks or tildes, indented by at most three spaces, opens one; it closes
-//! on a line of the same character, at least as long, with nothing but whitespace after it; an unclosed fence runs to
-//! the end. Then each HTML comment (`<!--` to the next `-->`, across lines) and each inline code (a backtick to the
-//! next on its line) that does not start inside a span found before it is one.
-//!
-//! These are brain's spans, not a Markdown parser's: an indented code block is not one, a run of two backticks is an
-//! empty inline code, and the scan is the regex's. pulldown-cmark reads CommonMark whole (indented code, code spans of
-//! any backtick run), so its spans would differ from brain's and change what the lint reports; the scan is our own
-//! (D-003).
+//! Verbatim spans (brain.py `_verbatim_spans` and `_lintable`).
+//! Our own code: D-031, "verbatim spans".
 
 use std::ops::Range;
 use std::sync::LazyLock;
@@ -18,14 +7,11 @@ use std::sync::LazyLock;
 use pinax_pages::page::strip;
 use regex::Regex;
 
-/// An HTML comment, across lines.
 static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<!--.*?-->").expect("a valid pattern"));
 
-/// Inline code: a backtick to the next on its line.
 static INLINE_CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"`[^`\n]*`").expect("a valid pattern"));
 
-/// The fence a line opens or closes, when it is one: its character and its length, and where its run ends in the
-/// line. brain's `re.match(r" {0,3}(`{3,}|~{3,})", line)`.
+// brain's `re.match(r" {0,3}(`{3,}|~{3,})", line)`.
 fn fence(line: &str) -> Option<(u8, usize, usize)> {
     let indent = line.bytes().take_while(|&b| b == b' ').count();
     if indent > 3 {
@@ -113,7 +99,6 @@ mod tests {
 
     #[test]
     fn a_span_that_starts_inside_another_is_not_one() {
-        // The inline code that starts inside the comment is skipped, and the scan goes on after it.
         assert_eq!(spans("<!-- ` --> `a`"), vec![0..10]);
         assert_eq!(spans("```\n<!-- x\n```\n-->"), vec![0..14]);
     }

@@ -1,15 +1,5 @@
 //! Page validation (brain.py 2560–2724 and 3109–3342: `validate_page`, `_ref_findings`, the bucket rule of
 //! `cmd_check`; 1665–1690 `_ref_target`, `_raw_file`; 1927 `_has_tracker_link`).
-//!
-//! Which files a check judges is the buckets': a file directly in a required bucket must have frontmatter; one in
-//! `resources/`, or nested deeper in any bucket, is judged only when it has some. A page's findings are the field
-//! registry's (`field_findings`), then the v8 schema's own: the required fields, the kind, status and attention
-//! values, dates and lists, `progress` on a tracker-linked page; then the warnings for what a page's status implies,
-//! the digest's pin to its raw file, a digest or event no `parent` reaches, a long summary, `updated` before
-//! `created`. Across the store, `with` and `subject` must name person pages (`refers_to`); a reference no page
-//! answers, or several do, is the link lint's error, not this one's.
-//!
-//! The rules a workspace claim (`repos`) breaks are the Workspaces context's (S13), not here.
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
@@ -35,32 +25,24 @@ use crate::schema::{Attention, Kind, LIVE_STATUSES, ShapeTag, Status};
 
 pub use crate::personal::personal;
 
-/// The fields every page must have (brain's `REQUIRED`).
 pub(crate) const REQUIRED: [&str; 5] = ["title", "kind", "status", "created", "updated"];
 
-/// The kinds whose pages run from a start to a finish (brain's `TIMELINE_KINDS`).
 const TIMELINE_KINDS: [Kind; 3] = [Kind::Goal, Kind::Initiative, Kind::Project];
 
-/// The longest summary that is still one (brain's `SUMMARY_MAX`).
 const SUMMARY_MAX: usize = 200;
 
 /// The directory of captured inputs a digest compiles.
 pub const RAW_DIR: &str = "raw";
 
-/// Hosts where anything is an issue view (brain's `TRACKER_HOSTS`).
 const TRACKER_HOSTS: [&str; 6] =
     ["linear.app", "atlassian.net", "app.asana.com", "app.shortcut.com", "trello.com", "youtrack.cloud"];
 
-/// Hosts of forges, where only an issue, merge request or milestone path is a tracker's (brain's `FORGE_HOSTS`).
 const FORGE_HOSTS: [&str; 3] = ["github.com", "gitlab.com", "codeberg.org"];
 
-/// A forge's issue, pull or merge request, or milestone path (brain's `FORGE_ISSUE_PATH`).
 const FORGE_ISSUE_PATH: &str = r"/(?:issues|pull|merge_requests|milestone)s?/";
 
-/// An entry written in the manual's issue-key form, `ISSUE-123 https://…` (brain's `ISSUE_KEY_ENTRY`).
 const ISSUE_KEY_ENTRY: &str = r"^[A-Z]{2,5}-\d{1,5}\b";
 
-/// A URL in a `links` entry, its host and its path.
 const URL: &str = r#"https?://([^/\s"'>)]+)(/[^\s"'>)]*)?"#;
 
 /// Whether a check judges the file at `path`, and whether it must have frontmatter: `None` for a file outside the
@@ -77,12 +59,10 @@ pub fn pages(listed: &[RelPath]) -> Vec<RelPath> {
     discover::pages(listed)
 }
 
-/// Whether `text` parses as a date.
 fn is_date(text: &str) -> bool {
     text.parse::<Date>().is_ok()
 }
 
-/// Whether `host` is `known` or one of its subdomains.
 fn on_host(host: &str, known: &[&str]) -> bool {
     known.iter().any(|h| host == *h || host.strip_suffix(h).is_some_and(|rest| rest.ends_with('.')))
 }
@@ -91,7 +71,7 @@ fn on_host(host: &str, known: &[&str]) -> bool {
 /// `_has_tracker_link`).
 pub fn has_tracker_link(page: &Page) -> bool {
     let Some(Value::List(links)) = page.get("links") else { return false };
-    // The patterns are constants of the code, compiled once: a bad one fails loudly.
+    // Constant patterns: a bad one fails loudly.
     static PATTERNS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
         [ISSUE_KEY_ENTRY, URL, FORGE_ISSUE_PATH].map(|p| Regex::new(p).expect("a tracker pattern is a valid regex"))
     });
@@ -106,8 +86,6 @@ pub fn has_tracker_link(page: &Page) -> bool {
     })
 }
 
-/// The raw/ markdown file a digest's `source` names, among the store's `listed` files: a path form under raw/, or a
-/// stem only one file under raw/ has (brain's `_raw_file`).
 pub(crate) fn raw_file(source: &str, listed: &[RelPath]) -> Option<RelPath> {
     let target = ref_target(source);
     let target = target.strip_suffix(".md").unwrap_or(target);
@@ -170,7 +148,6 @@ pub struct Digests {
     pub drifted: Vec<RelPath>,
 }
 
-/// The lowercase hex sha256 of `bytes`.
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -185,10 +162,8 @@ pub struct Store<'a> {
 /// The lines a staged commit adds to a page, by their numbers in its text, from 1 (brain's `_staged_added_lines`).
 pub type Added = BTreeSet<usize>;
 
-/// The lines `text` adds to `head`, HEAD's text of the page (brain's `_staged_added_lines`), by their numbers from
-/// 1: `similar`'s insertions and replacements between the two (`changes`), every line of a page HEAD lacks.
-/// Where git's indent heuristic would place a run of identical inserted lines elsewhere, a line's number may move by
-/// one; which lines are added does not.
+/// The lines `text` adds to `head`, HEAD's text of the page (brain's `_staged_added_lines`), by their numbers from 1.
+/// Where git's indent heuristic would place a run of identical inserted lines elsewhere, a number may move by one.
 pub fn added_lines(head: Option<&str>, text: &str) -> Added {
     let Some(head) = head else {
         let lines = if text.is_empty() { 0 } else { text.split('\n').count() };
@@ -239,17 +214,14 @@ pub fn validate_page(
     found
 }
 
-/// The value of `key` as brain's `str()` reads it, empty when the page has none.
 fn text_of(page: &Page, key: &str) -> String {
     page.get(key).map(Value::to_python_str).unwrap_or_default()
 }
 
-/// Whether the page has a value for `key` that Python reads as true.
 fn truthy(page: &Page, key: &str) -> bool {
     page.get(key).is_some_and(|v| !v.is_falsy())
 }
 
-/// The required fields, the kind, status and attention values, dates, lists and tracked progress.
 fn schema_findings(path: &RelPath, page: &Page, found: &mut Vec<Finding>) {
     for req in REQUIRED.iter().filter(|req| !truthy(page, req)) {
         found.push(Finding::error(rules::REQUIRED_FIELD, path, format!("missing required field '{req}'")));
@@ -292,7 +264,6 @@ fn schema_findings(path: &RelPath, page: &Page, found: &mut Vec<Finding>) {
     }
 }
 
-/// What a page's status implies and it lacks: a timeline's dates, a live goal's `due` and `parent`.
 fn status_findings(path: &RelPath, page: &Page, found: &mut Vec<Finding>) {
     let kind = page.text("kind").and_then(|k| k.parse::<Kind>().ok());
     let status = page.text("status").and_then(|s| s.parse::<Status>().ok());
@@ -314,7 +285,6 @@ fn status_findings(path: &RelPath, page: &Page, found: &mut Vec<Finding>) {
     }
 }
 
-/// A digest's pin to the raw file it compiles, and a digest or event no `parent` reaches.
 fn digest_findings(path: &RelPath, page: &Page, store: Store<'_>, found: &mut Vec<Finding>) {
     let digest = tagged(page, ShapeTag::Digest);
     if digest {
@@ -348,7 +318,6 @@ fn digest_findings(path: &RelPath, page: &Page, store: Store<'_>, found: &mut Ve
     }
 }
 
-/// Whether the page's tags hold `tag`, as brain's `in` reads tags written as text (a substring).
 fn carries(page: &Page, tag: ShapeTag) -> bool {
     match page.get("tags") {
         Some(Value::Text(t)) => t.contains(tag.name()),

@@ -1,8 +1,4 @@
-//! The check's verdict: its findings in the order the rules found them, and its exit status (brain.py 3328–3342).
-//!
-//! The warnings are reported first, then the errors, each kind in its own order. The check fails when it found an
-//! error, or, under `--strict`, a warning: both then count as errors. A verdict G1 stopped holds the store state's
-//! error alone, and nothing after it was judged.
+//! The check's verdict: its findings and its exit status (brain.py 3328–3342).
 
 use pinax_kernel::finding::Finding;
 

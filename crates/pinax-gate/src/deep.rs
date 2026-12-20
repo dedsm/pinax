@@ -1,9 +1,4 @@
-//! The deep findings over history (brain.py 3084–3106 `_deep_findings`, 13249–13258 `_deep_unavailable`), which
-//! `pinax encrypt --deep` shows: P1's blob check over every local ref (refs/stash and refs/notes/* included), its
-//! message check over branches and remote-tracking refs, then G5. One walk per ref, in git's order, leaving out what
-//! the refs before it reach, so each finding names the ref it came from; the message walk leaves out only what the
-//! branches and remote-tracking refs before it reach. A ref that cannot be read is a finding, and so is a store whose
-//! history cannot be checked here (locked, or no repository): never a clean check it did not make.
+//! The deep findings over history (brain.py 3084–3106 `_deep_findings`, 13249–13258 `_deep_unavailable`).
 
 use pinax_encryption::state::CryptState;
 
@@ -12,7 +7,8 @@ use crate::ports::{AttributeSources, PushRange, Range};
 use crate::push::{MARK, blob_findings, message_findings};
 
 /// The deep findings of the store at `store` in `state`, each a line starting with the mark: the history read
-/// through `history`, then G5 on `sources` (and GIT_ATTR_SOURCE when `attr_source_set`). None: a clean check.
+/// through `history`, then G5 on `sources` (and GIT_ATTR_SOURCE when `attr_source_set`). None: a clean check; a ref
+/// or a history that cannot be read is a finding, never a clean check.
 pub fn deep(
     state: &CryptState,
     store: &str,
@@ -75,7 +71,6 @@ mod tests {
         }
     }
 
-    /// A history whose every ref reaches nothing, keeping each range it was asked for.
     struct Empty {
         refs: Vec<&'static str>,
         asked: RefCell<Vec<(String, Vec<String>, &'static str)>>,

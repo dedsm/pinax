@@ -1,11 +1,4 @@
-//! The activity clock's rename pairing (ST20; brain.py 7169–7207 `_pair_renames`, 7661–7754 `_clock_apply`; the
-//! rename cases of test_slow_activity's `test_what_dates_a_page` and test_fast_activity's `test_rename_pairing`).
-//!
-//! git's history is read without its rename detection: a commit that moves a page deletes one path and adds another,
-//! and the clock pairs them itself, the same way for plaintext and encrypted pages: equal blob ids first, then by the
-//! ratio of their lines (at least 0.5), greedily from the highest, ties by path. A paired page keeps the date it had
-//! under its old path, and the move dates it only when it changed its substance; an addition left unpaired is a new
-//! page.
+//! The activity clock's rename pairing (brain.py 7169–7207 `_pair_renames`, 7661–7754 `_clock_apply`).
 
 use pinax_spec::Sandbox;
 use serde_json::Value;
@@ -13,7 +6,6 @@ use serde_json::Value;
 const NOW: &str = "2026-12-09T09:00:00Z";
 const P: &str = "projects/";
 
-/// A project as brain's workload `fm` writes it, created on `created`, its body its stem's own.
 fn project(rel: &str, created: &str) -> String {
     let stem = rel.rsplit('/').next().unwrap_or(rel).trim_end_matches(".md");
     let title = stem.to_uppercase();
@@ -35,7 +27,6 @@ fn replace(s: &Sandbox, rel: &str, old: &str, new: &str) {
     s.write(rel, &text.replacen(old, new, 1));
 }
 
-/// `pinax activity --json`'s pages, which must succeed with the clock ok.
 #[track_caller]
 fn pages(s: &Sandbox) -> Value {
     let doc = s.pinax(&["activity", "--json"]).ok().json();
@@ -57,19 +48,15 @@ fn a_moved_page_keeps_its_date_unless_the_move_changed_its_substance() {
         append(&s, &format!("{P}{n}.md"), &format!("progress on {n}\n"));
     }
     s.commit_on("2026-11-10", "projects: 3 files");
-    // a move that rewrites the links to it elsewhere: neither page moved nor the page rewritten is worked on
     s.git(&["mv", &format!("{P}other.md"), &format!("{P}other2.md")]).ok();
     replace(&s, &format!("{P}linker.md"), "[[other]]", "[[other2]]");
     s.commit_on("2026-11-26", "projects: 3 files");
-    // an exact move, to another bucket
     std::fs::create_dir_all(s.store().join("archive")).expect("the archive bucket");
     s.git(&["mv", &format!("{P}ren-exact.md"), "archive/ren-exact.md"]).ok();
     s.commit_on("2026-11-27", "projects: 1 file, archive: 1 file");
-    // a move with an edit that changes no substance (whitespace)
     s.git(&["mv", &format!("{P}ren-ws.md"), &format!("{P}ren-ws2.md")]).ok();
     replace(&s, &format!("{P}ren-ws2.md"), "progress on ren-ws", "progress on ren-ws   ");
     s.commit_on("2026-11-28", "projects: 2 files");
-    // a move with a substantive edit
     s.git(&["mv", &format!("{P}ren-edit.md"), &format!("{P}ren-edit2.md")]).ok();
     append(&s, &format!("{P}ren-edit2.md"), "more\n");
     let edit_sha = s.commit_on("2026-11-29", "projects: 2 files");
@@ -95,8 +82,6 @@ fn a_moved_page_keeps_its_date_unless_the_move_changed_its_substance() {
     }
 }
 
-/// The text of a page with no frontmatter: dated by its history alone, so a page the clock does not pair in a
-/// mechanical commit has no date at all.
 fn lines(prefix: &str, n: usize, extra: &[&str]) -> String {
     let mut text: String = (0..n).map(|i| format!("{prefix}{i}\n")).collect();
     for line in extra {
@@ -106,8 +91,6 @@ fn lines(prefix: &str, n: usize, extra: &[&str]) -> String {
     text
 }
 
-/// A pairing case: its name, the pages deleted and added (each a path and its text), and the pairs (new path, old
-/// path) it must make.
 type Case<'a> = (&'a str, &'a [(&'a str, String)], &'a [(&'a str, String)], &'a [(&'a str, &'a str)]);
 
 #[test]

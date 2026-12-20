@@ -1,17 +1,11 @@
-//! The state lint in `pinax check` on the working tree (E10): a page's body restating a tracker's standings (an
-//! issue key next to a tracker status, a PR number next to a PR state, a tally of issues by state, a progress ratio,
-//! a project's tracker status) is a warning on its line, which `--strict` counts as an error (brain.py 1946–2210,
-//! `_state_lint` and `_state_lint_page`; the state-lint case of test_fast_dates' generated regions). Its sections
-//! where a status is the point (Decisions, Drift, Tracker, Execution log, Wins), a line struck through (`~~`) or
-//! marked `<!-- state-ok -->`, the frontmatter, verbatim spans and generated regions are not read.
+//! The state lint in `pinax check` (brain.py 1946–2210, `_state_lint` and `_state_lint_page`; the state-lint case of
+//! test_fast_dates' generated regions).
 
 use pinax_spec::{Sandbox, fm};
 
-/// What follows each state reading's evidence.
 const REMEDY: &str = "The tracker holds the standings; this page holds the design. Cite the id without the status, \
                       move it under `## Tracker`, or mark a genuine citation with <!-- state-ok -->";
 
-/// A clean store holding each (path, text) of `pages`.
 fn store(pages: &[(&str, &str)]) -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
@@ -21,22 +15,18 @@ fn store(pages: &[(&str, &str)]) -> Sandbox {
     s
 }
 
-/// A project page with nothing else to report, its body followed by `body`.
 fn project(body: &str) -> String {
     format!("{}{body}", fm("P", "project", "active", &[], ""))
 }
 
-/// The 1-based line of `text` that holds `needle`.
 fn line_of(text: &str, needle: &str) -> usize {
     text.lines().position(|l| l.contains(needle)).expect("the line is in the text") + 1
 }
 
-/// The warning of a state reading of `rule` at `path:line`.
 fn reading(path: &str, line: usize, rule: &str, why: &str, evidence: &str) -> String {
     format!("{path}:{line}: state reading [{rule}] — {why}: {evidence}. {REMEDY}")
 }
 
-/// The warnings `pinax check` gives on the store holding `projects/p.md` with `body`, which must pass.
 fn warnings_on(body: &str) -> Vec<String> {
     let s = store(&[("projects/p.md", &project(body))]);
     let run = s.pinax(&["check"]).ok();
@@ -145,7 +135,6 @@ fn sections_where_a_status_is_the_point_are_not_read() {
     for section in sections {
         body.push_str(&format!("\n## {section}\n\nSTO-1 is Done\n\n### Below it\n\nPR #4 merged\n"));
     }
-    // A heading in a code fence opens no section, and a heading's own line is never read.
     body.push_str("\n## Notes\n\n```\n## Decisions\n```\n\nSTO-9 is Done\n\n## STO-10 is Done\n");
     let page = project(&body);
     let s = store(&[("projects/p.md", &page)]);

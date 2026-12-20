@@ -1,17 +1,5 @@
-//! A page named by slug or path (brain.py 1700–1721, `resolve_page`): what every command that names a page resolves
-//! it by. Files only: a directory is never a page.
-//!
-//! In order: the store file the name is the path of (a path from the store's root, or an absolute path, its links
-//! followed and still in the store),
-//! then the same with `.md` added when it has none, then the one page whose stem is the
-//! name's stem. No page is NotFound, several are Ambiguous, each with brain's message.
-//!
-//! One departure from brain, which read any file an absolute path named: a page is a file of the store, so an
-//! absolute path outside it is resolved by its stem like any other name.
-//!
-//! A reference a page's field holds resolves among the store's pages as the link lint resolves a link (brain.py
-//! 2301–2324, `_RefIndex`): a path form by its path, a bare name by the one page with that stem; none, or several, is
-//! no page.
+//! A page named by slug or path (brain.py 1700–1721, `resolve_page`), and a reference resolved as the link lint
+//! resolves it (brain.py 2301–2324, `_RefIndex`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,7 +12,6 @@ use crate::frontmatter::parse;
 use crate::page::{Page, Value, reference, stem, strip};
 use crate::ports::PageUniverse;
 
-/// Whether the store holds a file at `path`: something a read can open, never a directory.
 fn is_file(files: &dyn StoreFiles, path: &RelPath) -> bool {
     files.read_prefix(path, 0).is_ok()
 }
@@ -149,7 +136,6 @@ mod tests {
 
     use super::*;
 
-    /// A store with no links: a relative name is its path, an absolute one none.
     fn relative(text: &str) -> Option<RelPath> {
         RelPath::new(text).ok()
     }

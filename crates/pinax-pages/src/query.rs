@@ -1,9 +1,4 @@
-//! `pinax q` (brain.py 3771–3904: `page_json`, `is_live_work`, `cmd_query`): the store's pages with frontmatter that
-//! pass every filter given, soonest first, as text rows or as brain's page JSON.
-//!
-//! The pass is pure: the caller reads the pages, scans each one's milestones (its body's generated regions and
-//! verbatim spans are the Links context's to blank) and walks `--under`'s page's descendants (the Links context's
-//! reference graph), and gives today's date. `--stale` arrives with the activity clock (E19).
+//! `pinax q` (brain.py 3771–3904: `page_json`, `is_live_work`, `cmd_query`).
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -17,10 +12,8 @@ use crate::milestones::Milestone;
 use crate::page::{Page, Value, reference, stem};
 use crate::schema::{Attention, Kind, Status, is_live_work};
 
-/// The statuses of finished work, which is never overdue nor due.
 const FINISHED: [Status; 2] = [Status::Done, Status::Archived];
 
-/// Where a page with no date sorts: after every date (brain's `"9999-99-99"`).
 const UNDATED: &str = "9999-99-99";
 
 /// What `q` filters by; each one given must pass.
@@ -62,17 +55,14 @@ pub struct Row<'a> {
     pub near: Option<Date>,
 }
 
-/// The text of `key`, when the page has a value Python reads as true (`f.get(key) or …`).
 fn truthy(page: &Page, key: &str) -> Option<String> {
     page.get(key).filter(|v| !v.is_falsy()).map(Value::to_python_str)
 }
 
-/// The date `key` holds, when it holds one.
 fn date(page: &Page, key: &str) -> Option<Date> {
     page.text(key).and_then(|t| t.parse().ok())
 }
 
-/// Whether the page's `key` is one of `names`.
 fn is_one_of(page: &Page, key: &str, names: &[&str]) -> bool {
     page.text(key).is_some_and(|v| names.contains(&v))
 }
@@ -81,7 +71,6 @@ fn is_finished(page: &Page) -> bool {
     is_one_of(page, "status", &FINISHED.map(Status::name))
 }
 
-/// Whether the page carries `tag`: an item of its `tags` list, or a part of its `tags` text.
 fn has_tag(page: &Page, tag: &str) -> bool {
     match page.get("tags") {
         Some(Value::List(tags)) => tags.iter().any(|t| t == tag),
@@ -90,14 +79,12 @@ fn has_tag(page: &Page, tag: &str) -> bool {
     }
 }
 
-/// The dates of the unticked dated milestones of a work page (brain's `_dated_milestones`).
 fn dated_milestones(listed: &Listed) -> impl Iterator<Item = Date> + '_ {
     let works = is_one_of(&listed.page, "kind", WORK_KINDS);
     listed.milestones.iter().filter(move |m| works && !m.ticked).filter_map(|m| m.dated.as_ref().map(|(d, _)| *d))
 }
 
 impl Filter {
-    /// Whether `listed` passes, and the date `--due-within` found for it.
     fn pass(&self, listed: &Listed, today: Date) -> Option<Option<Date>> {
         let page = &listed.page;
         let is = |key: &str, name: Option<&str>| name.is_none_or(|n| page.text(key) == Some(n));
@@ -143,7 +130,6 @@ pub fn query<'a>(filter: &Filter, today: Date, pages: &'a [Listed]) -> Vec<Row<'
 }
 
 impl Row<'_> {
-    /// The date the row shows: the one `--due-within` found, else `due` as written.
     fn date(&self) -> Option<String> {
         self.near.map(|d| d.to_string()).or_else(|| truthy(&self.listed.page, "due"))
     }
@@ -156,7 +142,6 @@ impl Row<'_> {
         (self.date().unwrap_or_else(|| UNDATED.to_owned()), self.slug())
     }
 
-    /// `<status:8> <due DATE:14> <ref> — <summary, else title>`.
     fn line(&self) -> String {
         let page = &self.listed.page;
         let status = page.get("status").map(Value::to_python_str).unwrap_or_default();

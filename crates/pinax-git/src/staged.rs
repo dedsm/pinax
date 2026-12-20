@@ -1,17 +1,5 @@
 //! The staged tree, as the commit gate reads it (the Gate's StagedTree; brain.py 1161–1357 `_snapshot`,
-//! `_staged_texts`, `_blobs`, `_decrypt`; 3438–3450). HEAD's texts are read for the gate's added lines, which Pages
-//! weighs (brain's `_staged_added_lines`, 2081–2160, is a diff this adapter no longer runs).
-//!
-//! The index is the one git commits: a commit hook on the store is given it in GIT_INDEX_FILE (`.git/index.lock`
-//! under `git commit -a`, a temporary index under `git commit <paths>`), which every other git run here clears with
-//! the caller's repository variables. The staged reads keep it when it is a file of the store's own git directory, so
-//! another repository's index never stands in for the store's.
-//!
-//! The snapshot (the index's entries and HEAD's tree, by path) is listed once a run. A text the commit changes (the
-//! index's blob is not HEAD's) comes from its blob, decrypted through git's own smudge route (`cat-file --filters`);
-//! an unchanged one from the working file when git lists no difference before and after the read, else from its
-//! blob. HEAD's text of a page comes from its blob, decrypted the same way, for the gate to weigh the lines the
-//! commit adds against. Every read fails closed.
+//! `_staged_texts`, `_blobs`, `_decrypt`; 3438–3450). Every read fails closed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -28,16 +16,12 @@ use crate::listing::{entries, fields, names};
 use crate::pool::parallel_map;
 use crate::repo::Repo;
 
-/// Why a read of blobs given a deadline stopped: it failed, or it ran past the deadline and git was killed (the
-/// activity clock's budget; the gate's reads have none).
 #[derive(Debug)]
 pub(crate) enum BlobsStopped {
     Failed(StagedTreeError),
     Overrun,
 }
 
-/// Why git's smudge route gave no plaintext: what it gave is still ciphertext, it failed (git's detail), or it ran
-/// past its deadline.
 #[derive(Debug)]
 pub(crate) enum Unsmudged {
     Twice,
@@ -52,7 +36,6 @@ impl From<StagedTreeError> for BlobsStopped {
 }
 
 impl BlobsStopped {
-    /// The failure of a read given no deadline, which cannot run past one.
     fn failed(self) -> StagedTreeError {
         match self {
             BlobsStopped::Failed(e) => e,
@@ -61,7 +44,6 @@ impl BlobsStopped {
     }
 }
 
-/// The time left until `deadline` (none: no limit), or `Overrun` when it has passed.
 fn left(deadline: Option<Instant>) -> Result<Option<Duration>, BlobsStopped> {
     match deadline {
         None => Ok(None),
@@ -71,34 +53,23 @@ fn left(deadline: Option<Instant>) -> Result<Option<Duration>, BlobsStopped> {
     }
 }
 
-/// The index's entries and HEAD's tree, listed once.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Snapshot {
-    /// Each path the index holds at stage 0, with its blob id.
     pub(crate) index: BTreeMap<String, String>,
-    /// The mode of each path the index holds at stage 0.
     modes: BTreeMap<String, String>,
-    /// A path the index holds that is not UTF-8, when there is one: no rule may pass it over.
+    // No rule may pass an unreadable path over.
     unreadable: Option<String>,
-    /// The paths the index holds unmerged.
     pub(crate) unmerged: BTreeSet<String>,
-    /// Each blob path of HEAD's tree, with its id; none before the first commit.
     head: BTreeMap<String, String>,
-    /// The mode of each blob path of HEAD's tree.
     head_modes: BTreeMap<String, String>,
-    /// Whether there is a HEAD (`rev-parse --verify HEAD`).
     has_head: bool,
-    /// The index file the staged reads name, when it is not the store's default one.
     pub(crate) index_file: Option<PathBuf>,
 }
 
-/// Whether a tree or index mode is a regular file's (100644 or 100755): not a link, nor a submodule.
 fn regular(mode: Option<&String>) -> bool {
     matches!(mode.map(String::as_str), Some("100644" | "100755"))
 }
 
-/// The one line that says why a git run failed: the last line of its stderr (git puts the `fatal:` summary last),
-/// else the run's own detail.
 pub(crate) fn failure(verb: &str, out: &RunOutcome) -> String {
     let last = match out {
         RunOutcome::Unavailable(f) => f.stderr.lines().rev().map(str::trim).find(|l| !l.is_empty()),
@@ -109,15 +80,13 @@ pub(crate) fn failure(verb: &str, out: &RunOutcome) -> String {
 
 impl Repo {
     /// The same repository, whose staged reads name `index` (a commit hook's GIT_INDEX_FILE, absolute, with the
-    /// directory pinax runs in) when that directory is in the store's own repository, wherever the index file is.
+    /// directory pinax runs in) when that directory is in the store's own repository.
     pub fn with_hook_index(mut self, index: Option<(PathBuf, PathBuf)>) -> Repo {
         self.hook_index = index;
         self.own_index = OnceLock::new();
         self
     }
 
-    /// A git command of a staged read: on the hook's index, when it is the store's. A commit verb the fixed clock
-    /// refuses is no command: its refusal.
     pub(crate) fn staged_command<I, S>(&self, index: Option<&Path>, args: I) -> Result<Command, String>
     where
         I: IntoIterator<Item = S>,
@@ -130,7 +99,6 @@ impl Repo {
         })
     }
 
-    /// The output of a staged read that must exit 0, or why it did not.
     pub(crate) fn staged_output<I, S>(
         &self,
         index: Option<&Path>,
@@ -147,9 +115,8 @@ impl Repo {
         }
     }
 
-    /// The hook's index, when the directory pinax runs in is in the store's own repository (its git directory is
-    /// the store's): the hook is the store's, and git commits that index. Judged once a run, as a run moves neither;
-    /// none for the store's default index.
+    // The hook's index is the store's own when the directory pinax runs in is in the store's repository: git commits
+    // that index, so another repository's never stands in for it.
     pub(crate) fn own_index(&self) -> Option<&Path> {
         self.own_index
             .get_or_init(|| {
@@ -170,7 +137,6 @@ impl Repo {
             .as_deref()
     }
 
-    /// The snapshot, listed once a run.
     pub(crate) fn snapshot(&self) -> Result<&Snapshot, StagedTreeError> {
         self.snapshot.get_or_init(|| self.list()).as_ref().map_err(Clone::clone)
     }
@@ -212,8 +178,7 @@ impl Repo {
         Ok(snap)
     }
 
-    /// The paths among `paths` whose working file git does not know to equal the index (`diff-files`, which never
-    /// refreshes the index: a stat-dirty file counts as different, which only costs a decrypting read).
+    // `diff-files` never refreshes the index: a stat-dirty file counts as different, which only costs a decrypting read.
     fn worktree_differs(&self, snap: &Snapshot, paths: &[&str]) -> Result<BTreeSet<String>, StagedTreeError> {
         if paths.is_empty() {
             return Ok(BTreeSet::new());
@@ -224,12 +189,10 @@ impl Repo {
         Ok(names(&out).collect())
     }
 
-    /// The raw bytes of each blob of `ids`, from one `cat-file --batch`.
     pub(crate) fn raw_blobs(&self, ids: &BTreeSet<&str>) -> Result<BTreeMap<String, Vec<u8>>, StagedTreeError> {
         self.raw_blobs_by(ids, None).map_err(BlobsStopped::failed)
     }
 
-    /// As `raw_blobs`, git killed at `deadline` (none: no limit).
     pub(crate) fn raw_blobs_by(
         &self,
         ids: &BTreeSet<&str>,
@@ -275,12 +238,10 @@ impl Repo {
         Ok(found)
     }
 
-    /// The blob `id` at `path`, decrypted when it is ciphertext (`cat-file --filters`, git's own smudge route).
     pub(crate) fn plaintext(&self, id: &str, path: &str, raw: Vec<u8>) -> Result<Vec<u8>, StagedTreeError> {
         self.plaintext_by(id, path, raw, None).map_err(BlobsStopped::failed)
     }
 
-    /// As `plaintext`, git killed at `deadline` (none: no limit).
     fn plaintext_by(
         &self,
         id: &str,
@@ -302,9 +263,6 @@ impl Repo {
         }
     }
 
-    /// The encrypted blob `id` at `path` through git's own smudge route (`cat-file --filters`), git killed at
-    /// `deadline` (none: no limit): its plaintext, or why it gave none. What the staged reads decrypt and what the
-    /// encryption rules judge (`judge`) is this one read.
     pub(crate) fn smudge(&self, id: &str, path: &str, deadline: Option<Instant>) -> Result<Vec<u8>, Unsmudged> {
         let within = left(deadline).map_err(|_| Unsmudged::Overrun)?;
         match self.git.run_for(["cat-file", "--filters", &format!("--path={path}"), id], within) {
@@ -315,8 +273,6 @@ impl Repo {
         }
     }
 
-    /// The plaintext of each (path, blob id) of `blobs`, whose raw bytes are in `raw`, through the pool; the first
-    /// failure, in the order of `blobs`, is the answer.
     pub(crate) fn decrypt_all<'p>(
         &self,
         blobs: &[(&'p str, &str)],
@@ -325,7 +281,6 @@ impl Repo {
         self.decrypt_all_by(blobs, raw, None).map_err(BlobsStopped::failed)
     }
 
-    /// As `decrypt_all`, each git killed at `deadline` (none: no limit).
     pub(crate) fn decrypt_all_by<'p>(
         &self,
         blobs: &[(&'p str, &str)],
@@ -347,18 +302,15 @@ impl Repo {
         .collect()
     }
 
-    /// The working file at `path`, when it is a regular file (a link is never followed out of the store) that can
-    /// be read and is not ciphertext.
     pub(crate) fn working_file(&self, path: &str) -> Option<Vec<u8>> {
         let file = self.git.store().join(path);
+        // A link is never followed out of the store.
         std::fs::symlink_metadata(&file).ok().filter(std::fs::Metadata::is_file)?;
         std::fs::read(file).ok().filter(|bytes| !is_ciphertext(bytes))
     }
 }
 
-/// The paths of `diff --cached --name-status -z --find-renames` (`<status>\0<path>\0`, or `R<score>\0<old>\0<new>\0`
-/// for a rename): each one listed, a rename's new path only when git pairs it with an edit (a score below 100). A
-/// path that is not UTF-8 or no store path fails the read: a page the commit writes is never passed over.
+// A path that is not UTF-8 or no store path fails the read: a page the commit writes is never passed over.
 fn name_status(out: &[u8]) -> Result<Vec<RelPath>, StagedTreeError> {
     let mut fields = out.split(|b| *b == 0).filter(|f| !f.is_empty());
     let mut found = Vec::new();
@@ -380,7 +332,6 @@ fn name_status(out: &[u8]) -> Result<Vec<RelPath>, StagedTreeError> {
     Ok(found)
 }
 
-/// `path` as a store path; one git lists that is none (not UTF-8, or outside the grammar) names no page.
 fn store_path(path: &str) -> Option<RelPath> {
     RelPath::new(path).ok()
 }

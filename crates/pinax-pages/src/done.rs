@@ -1,6 +1,4 @@
-//! `pinax done PAGE` (brain.py 4633–4652, `_plan_done`): the page's status made `done`, `finished` stamped today
-//! unless it has one, `updated` today, planned as a write set. `done` touches nothing else, so a page it would save
-//! broken was broken before: the refusal says so, and names the remedy.
+//! `pinax done PAGE` (brain.py 4633–4652, `_plan_done`).
 
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
@@ -12,7 +10,6 @@ use crate::plan::Plan;
 use crate::schema::Status;
 use crate::set::{EditError, errors, invalid, read};
 
-/// What `done` says when the page would be saved broken.
 const PRE_DATED: &str = "refusing to write invalid page — these problems pre-date `done`; fix the listed fields (or \
                           run /pinax --sync) and retry:";
 

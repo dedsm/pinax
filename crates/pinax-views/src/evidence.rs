@@ -1,6 +1,5 @@
-//! `pinax evidence [<person>] --list`, as text and as pinax.evidence/1: one computed view, the Meetings context's
-//! listing, rendered twice (brain.py 10795–10838 `_evidence_lines_of`, `_evidence_body` and `_evidence_doc`; 6229–6233
-//! `cmd_evidence`'s `--list`). A store the document cannot read has no subject, no page and no lines.
+//! `pinax evidence [<person>] --list`, as text and as pinax.evidence/1 (brain.py 10795–10838 `_evidence_lines_of`,
+//! `_evidence_body` and `_evidence_doc`; 6229–6233 `cmd_evidence`'s `--list`).
 
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::Listing;
@@ -14,7 +13,6 @@ use crate::head::{Made, StoreHead};
 use crate::links::PageRef;
 use crate::meet::Sensitive;
 
-/// The page `entry` as the contracts name it.
 fn page_ref((path, page): &(RelPath, Page), sensitive: Sensitive<'_>) -> PageRef {
     PageRef {
         path: path.to_string(),

@@ -1,8 +1,5 @@
-//! `pinax perf`'s documents, pinax.perf/1 (`perf <review> --json`) and pinax.reviews/1 (`perf --list`): one computed
-//! view each, the Meetings context's, rendered as text and as a document (brain.py 6354–6475 `_perf_collect`'s
-//! document, 6542–6546 `cmd_perf`'s `--json`; 10868–10960 `_reviews_doc` and `_reviews_text`). pinax.perf/1 has no
-//! head: it names the review and what was gathered. A review's `actions` are always `[]` (D-001). A store the reviews
-//! document cannot read has no subject.
+//! `pinax perf`'s documents, pinax.perf/1 and pinax.reviews/1 (brain.py 6354–6475 `_perf_collect`'s document, 6542–6546
+//! `cmd_perf`'s `--json`; 10868–10960 `_reviews_doc` and `_reviews_text`).
 
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
@@ -17,7 +14,6 @@ use crate::head::{Made, StoreHead};
 use crate::links::PageRef;
 use crate::meet::Sensitive;
 
-/// A date as the contracts write it, or none.
 fn day(date: Option<Date>) -> Option<String> {
     date.map(|d| d.to_string())
 }
@@ -199,8 +195,6 @@ impl PerfView<'_> {
         }
     }
 }
-
-// ------------------------------------------------------------------ pinax.reviews/1
 
 /// A review of a subject.
 #[derive(Clone, Debug, Serialize, JsonSchema)]

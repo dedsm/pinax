@@ -1,6 +1,4 @@
-//! The manual's generated tables: a context that declares something the manual lists (the config keys, the fields,
-//! the verbs) contributes it as a `ManualTable`, and the manual renders each where its template names it, so no table
-//! is kept by hand beside the declaration it lists (AGENTS.md rule 4).
+//! The manual's generated tables: a context contributes each as a `ManualTable` (AGENTS.md rule 4).
 
 /// A table of the manual: its header and its rows, each a cell per column, in markdown already (code spans and all).
 #[derive(Clone, Debug, PartialEq, Eq)]

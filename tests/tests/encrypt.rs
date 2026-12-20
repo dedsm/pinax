@@ -1,8 +1,4 @@
-//! `pinax encrypt --lock` and `pinax encrypt --repoint`, and the modes `encrypt` takes one of: a lock leaves the
-//! working tree ciphertext and the key gone, never in a store that keeps decrypted diffs git-crypt's lock would leave
-//! behind; a re-point names git-crypt in the filter by its absolute path again, and requires it (brain.py's
-//! `_encrypt_lock`, `_encrypt_repoint` and `cmd_encrypt`; brain's test_slow_encryption Lock and UnlockedClone cases
-//! and test_fast_encryption's EncryptModes).
+//! `pinax encrypt --lock` and `--repoint` (brain.py `_encrypt_lock`, `_encrypt_repoint`, `cmd_encrypt`).
 
 use std::path::{Path, PathBuf};
 
@@ -15,7 +11,6 @@ const CACHES_DIFFS: &str = "pinax: diff.git-crypt.cachetextconv is true: git kee
                             --unset diff.git-crypt.cachetextconv) and delete that ref (git update-ref -d \
                             refs/notes/textconv/git-crypt) first";
 
-/// The keys the filter is configured by, each with the verb git-crypt runs for it.
 const FILTER: [(&str, &str); 3] =
     [("filter.git-crypt.clean", "clean"), ("filter.git-crypt.smudge", "smudge"), ("diff.git-crypt.textconv", "diff")];
 
@@ -23,13 +18,11 @@ fn is_ciphertext(s: &Sandbox, rel: &str) -> bool {
     std::fs::read(s.store().join(rel)).expect("a file read").starts_with(CRYPT_HEADER)
 }
 
-/// The value of `key` in the store's repository, `None` when it is unset.
 fn config(s: &Sandbox, key: &str) -> Option<String> {
     let run = s.git(&["config", "--get", key]);
     (run.code == 0).then(|| run.stdout.trim_end().to_owned())
 }
 
-/// The store's crypt state: its name, detail and remedy.
 fn state(s: &Sandbox) -> (String, String, Option<String>) {
     let json = s.pinax(&["encrypt", "--status", "--json"]).ok().json();
     let text = |k: &str| json[k].as_str().map(str::to_owned);
@@ -39,8 +32,6 @@ fn state(s: &Sandbox) -> (String, String, Option<String>) {
 fn path(p: &Path) -> &str {
     p.to_str().expect("UTF-8")
 }
-
-// ------------------------------------------------------------------ --lock
 
 #[test]
 fn a_store_locks_and_unlocks_again_leaving_git_clean() {
@@ -117,9 +108,6 @@ fn a_lock_git_crypt_refuses_says_why_and_leaves_the_store_unlocked() {
     assert_eq!(state(&s).0, "unlocked");
 }
 
-// ------------------------------------------------------------------ --repoint
-
-/// Points the store's filter at a git-crypt that is gone (a rebuilt machine's old path) and no longer requires it.
 fn stale_filter(s: &Sandbox) {
     for (key, verb) in FILTER {
         s.git(&["config", key, &format!("/nonexistent/old/git-crypt {verb}")]).set_up();
@@ -194,8 +182,6 @@ fn repoint_without_a_git_crypt_says_where_it_looked() {
     );
     assert_eq!(config(&s, "filter.git-crypt.clean"), before);
 }
-
-// ------------------------------------------------------------------ the modes
 
 #[test]
 fn encrypt_takes_one_mode_and_each_modifier_goes_with_its_own() {

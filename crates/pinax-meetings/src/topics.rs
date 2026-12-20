@@ -1,13 +1,6 @@
 //! A meeting page's sections as `meet` reads and writes them (brain.py 5292–5331 `_heading_range`, `Topic`, the topic
 //! patterns and `TOPICS_COMMENT`; 5332–5367 `_topic_id` and `_topics_of`; 5565–5574 `_decisions_of`; 5641–5685
 //! `_topic_problem` and `_add_topic`).
-//!
-//! A topic is a checkbox line under `## Topics`: open, ticked (`[x]`), or struck (`~~text~~`, dropped on purpose). Its
-//! identity is `<origin date>#<the first six hex of the SHA-1 of its text>`, the text trimmed and its whitespace runs
-//! collapsed to one space (the `sha1_smol` crate the workspace has, D-003); a carried line (`↩ <date>#<hash> — text`)
-//! keeps the identity it was carried with, whatever its words say now. A page is read on its body as written and as
-//! the lints read it (`clean`: Links' blanking of generated regions and verbatim spans, each line where it was), so a
-//! checkbox inside a comment, a code span or a generated region is no topic.
 
 use std::sync::LazyLock;
 
@@ -20,14 +13,11 @@ pub const TOPICS_COMMENT: [&str; 2] = [
     "     topic of the series here, marked with an arrow. Drop one on purpose by striking it: - [ ] ~~text~~ -->",
 ];
 
-/// A checkbox line: its box and what follows it.
 static BOX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[-*]\s+\[([ xX])\]\s*(.*)$").expect("a valid pattern"));
 
-/// A carried topic's mark: its origin date, its hash, its words.
 static MARK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^↩\s*(\d{4}-\d{2}-\d{2})#([0-9a-f]{6})\s*—\s*(.*)$").expect("a valid pattern"));
 
-/// A struck text, whole.
 static STRUCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^~~(.*)~~$").expect("a valid pattern"));
 
 /// One topic of a meeting page.
@@ -64,7 +54,7 @@ pub fn clean(body: &str) -> String {
 /// The section `## <name>` of `clean`'s lines: its heading's line and the line its section ends before (the next `#`
 /// or `##` heading, or the end).
 pub fn heading_range(clean: &[&str], name: &str) -> Option<(usize, usize)> {
-    // `^##\s+<name>\s*$`, matched by hand: the name changes per call, so a pattern would be compiled per lookup
+    // Our own code: D-031, "heading matcher".
     let heading = |line: &str| {
         line.strip_prefix("##").is_some_and(|rest| rest.starts_with(char::is_whitespace) && rest.trim() == name)
     };
@@ -73,7 +63,6 @@ pub fn heading_range(clean: &[&str], name: &str) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-/// Whether `line` opens a section of its own: a `#` or a `##` heading.
 fn is_section_break(line: &str) -> bool {
     let hashes = line.bytes().take_while(|&b| b == b'#').count();
     (hashes == 1 || hashes == 2) && line[hashes..].starts_with(|c: char| c.is_whitespace())
@@ -146,7 +135,6 @@ mod tests {
 
     #[test]
     fn a_topic_identity_is_its_origin_date_and_the_hash_of_its_text() {
-        // sha1("who signs off API contract changes")
         let id = topic_id("2026-12-09", "who signs off API contract changes");
         assert_eq!(id, "2026-12-09#dda34b");
         assert_eq!(topic_id("2026-12-09", "  who signs   off API\tcontract changes "), id);

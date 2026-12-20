@@ -1,9 +1,4 @@
-//! `pinax hook NAME [args]` (brain.py 12560–12729: the four `_hook_*` and `cmd_hook`): what a shim runs. The root
-//! has already made the repository git runs it in the store. pre-commit regenerates the generated files from the
-//! staged tree in silence (only in an unlocked store, or one with no repository: a locked one cannot encrypt), a
-//! failure of its own never the verdict, then runs the commit gate (`check --staged`); commit-msg is
-//! `check --commit-msg`; pre-push is `check --pre-push`; post-commit pushes the branch (the Commits context's
-//! `post_commit`), then warms the activity cache as `hooks.warm` says, and never fails.
+//! `pinax hook NAME [args]` (brain.py 12560–12729: the four `_hook_*` and `cmd_hook`): what a hook shim runs.
 
 use std::ffi::OsStr;
 use std::io::{self, Write};
@@ -18,10 +13,8 @@ use pinax_exec::run::Command;
 use super::{Context, Ran, activity, check, encrypted, generated_files};
 use crate::args::{ActivityArgs, CheckArgs, HookArgs};
 
-/// The machine key that says how post-commit warms the activity cache.
 const WARM: &str = "hooks.warm";
 
-/// Runs the hook `args` names, with git's arguments; its exit status.
 pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     let hook = Hook::parse(&args.name)?;
     let gate =
@@ -62,9 +55,6 @@ pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     }
 }
 
-/// Warms the activity cache as `hooks.warm` says: `detach` (the default) starts `pinax activity --warm` on the store
-/// and leaves it running; `inline` warms it before returning; `off` does nothing. Silent either way: the commit is
-/// done.
 fn warm(cx: &Context<'_>) {
     let mode = cx
         .config()

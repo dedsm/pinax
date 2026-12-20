@@ -25,24 +25,24 @@ brief → tests commit → red → code commit → gate → review → fixes (�
 A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `main` takes no
 direct push, only a tree CI passed on a branch up to date with it (the ruleset on `main` asks for a pull request and
 every CI check, strict), and `git log --first-parent main` lists the stories, each merge carrying its story's title, a
-short description and its `Story:` and `Fixes-story:` trailers. `push` sends only a HEAD with its ready record whose base is `origin/main`'s tip (else
-the build rebases and gates first): it squashes the story into one commit on that tip as anyone squashes by hand
-(`git reset --soft` onto it, then `git commit`, so `commit.gpgsign` and the hooks apply; its title and body as "Each
-step" below says, at Push), so HEAD is the commit it pushes; it pushes it to `story/<id>` (`story/<record id>` for a
-change to the specs alone, with no `Story:`) and opens the pull request, with the same title and body; a later push of
-the story (a CI fix) squashes it again and replaces the branch with a lease on the head the loop last knew
-(`push.json`'s `pr_head`), the one forced push the loop makes, never to `main`. `ci` follows the pull request's checks, the runs of
-the head it holds now. `land` merges it once they passed (`gh pr merge --merge`, the merge's subject the squashed
-commit's title and the pull request's number, its body the short description and the trailers) and resets the checkout to `origin/main`, writing
-`land.json`; a branch GitHub refuses as behind `main` is rebased by GitHub (`gh pr update-branch --rebase`, no local
-rebase and no new gate: CI's full check on both platforms is the proof), its new head recorded and its checks followed
-again, and a rebase GitHub cannot make sends the build to rebase, gate and push again. The report reads the story's own
-commits from `land.json`, never from `main`, which holds one commit of them, and records its pull request (number,
-URL, branch), the squashed commit, the merge and those commits (`pull_request`, absent from a report written before).
-The story's own commits stay in the clone under `refs/pinax/landed/<id>` (a local ref, never pushed, set by `push`
-before it squashes), and by sha and subject in the pull request's text, `push.json` and `land.json` (with their paths,
-which the report reads from another clone) and the report; the steps after a push read the squash as the commits it
-stands for.
+short description and its `Story:` and `Fixes-story:` trailers. `push` sends only a HEAD with its ready record whose
+base is `origin/main`'s tip (else the build rebases and gates first): it squashes the story into one commit on that tip
+as anyone squashes by hand (`git reset --soft` onto it, then `git commit`, so `commit.gpgsign` and the hooks apply; its
+title and body as "Each step" below says, at Push), so HEAD is the commit it pushes; it pushes it to `story/<id>`
+(`story/<record id>` for a change to the specs alone, with no `Story:`) and opens the pull request, with the same title
+and body. A later push of the story (a CI fix) squashes it again and replaces the branch with a lease on the head the
+loop last knew (`push.json`'s `pr_head`), the one forced push the loop makes, never to `main`. `ci` follows the pull
+request's checks, the runs of the head it holds now. `land` merges it once they passed (`gh pr merge --merge`, the
+merge's subject the squashed commit's title and the pull request's number, its body the short description and the
+trailers) and resets the checkout to `origin/main`, writing `land.json`. A branch GitHub refuses as behind `main` is
+rebased by GitHub (`gh pr update-branch --rebase`, no local rebase and no new gate: CI's full check on both platforms
+is the proof), its new head recorded and its checks followed again; a rebase GitHub cannot make sends the build to
+rebase, gate and push again. The report reads the story's own commits from `land.json`, never from `main`, which holds
+one commit of them, and records its pull request (`pull_request`: number, URL, branch), the squashed commit, the merge
+and those commits. The story's own commits stay in the clone under `refs/pinax/landed/<id>` (a local ref, never
+pushed, set by `push` before it squashes), and by sha and subject in the pull request's text, `push.json` and
+`land.json` (with their paths, which the report reads from another clone) and the report; the steps after a push read
+the squash as the commits it stands for.
 
 `node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
 change to the epics and docs alone takes a shorter path: the gate and one spec reviewer (and the architecture
@@ -58,58 +58,52 @@ The gate's, the reviews' and ready's records are keyed by the tree they read (`H
 that leaves the tree as it was keeps them all; red's proof stays keyed by its tests commit. Records survive a rebase
 that leaves the change as it was: a red proof and a review are found by their commit or tree, and else by the patch-id
 (`git patch-id --stable`) of the change from its base, and a change to the specs alone is named after its first
-commit's patch-id. The gate runs again on the rebased head, whose tree is new. A change pushed by
-hand, as it is or as the same patches (`git cherry`), is found in the base from its newest gated head, and still gets
-its CI verdict and its report (a change to the specs alone by its gate record at HEAD); CI is followed at the base's
-commit that holds that head, so a hand push carries no commit past what the gate saw. An answer to a finding keeps its
-fix's commit and the commit's patch-id: after a rebase `next` and the briefs name the fix by the commit that holds it
-now, and an answer the branch holds neither way is stale, asked again before `ready` (AC95).
+commit's patch-id. The gate runs again on the rebased head, whose tree is new. A change pushed by hand, as it is or as
+the same patches (`git cherry`), is found in the base from its newest gated head, and still gets its CI verdict and its
+report (a change to the specs alone by its gate record at HEAD); CI is followed at the base's commit that holds that
+head, so a hand push carries no commit past what the gate saw. An answer to a finding keeps its fix's commit and the
+commit's patch-id: after a rebase `next` and the briefs name the fix by the commit that holds it now, and an answer the
+branch holds neither way is stale, asked again before `ready`.
 
 A red CI run on a story's pushed head does not end the story there: `next` asks for its fix, a commit carrying the
 story's `Story:` and `Fixes-story:` trailers, and takes it through the gate, the fix reviewer on the commits since the
 red head, `ready`, `push` and `ci`; while HEAD builds on a red head the story's push record names, the change is told
 from the base that push left, so its red proof, gate and reviews stand. A pull request's red head stays off `main`, so
-the fix's range begins at the red head itself, found after a rebase by its own patch-id (D-026). The story lands once its newest head's CI
-passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed build (AC93). The fix's
-range and its size are its own commits from the base HEAD left, so a rebase onto a base another lane moved adds none
-of that lane's, and a fix review stands through it by the fix's own patch-id. A fix pushed by hand with no gate is
-named by `next`, with the way through: build it again on the red head, gate and review it, and the landing finds it in
-the base by its patches. A red run
-whose failing jobs failed the same way at the head it was stacked on, another story's commit, is that run's: `ci`
-records it (`inherited`) with no verdict against this one, and passes once the base's CI passes at a commit that holds
-this head, for a pull request one past the head it was stacked on (`passed_at`), the record still following this head
-(AC94); `land` then finds the branch behind and has GitHub rebase it, its checks followed again.
+the fix's range begins at the red head itself, found after a rebase by its own patch-id (D-026). The story lands once
+its newest head's CI passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed
+build. The fix's range and its size are its own commits from the base HEAD left, so a rebase onto a base another lane
+moved adds none of that lane's, and a fix review stands through it by the fix's own patch-id. A fix pushed by hand with
+no gate is named by `next`, with the way through: build it again on the red head, gate and review it, and the landing
+finds it in the base by its patches. A red run whose failing jobs failed the same way at the head it was stacked on,
+another story's commit, is that run's: `ci` records it (`inherited`) with no verdict against this one, and passes once
+the base's CI passes at a commit that holds this head, for a pull request one past the head it was stacked on
+(`passed_at`), the record still following this head; `land` then finds the branch behind and has GitHub rebase it, its
+checks followed again.
 
-The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured costs in Proofhouse's
-`docs/platform/development/index.md`), taken whole and adapted: a story goes out as one squashed commit in a pull
-request (D-026) and `ci` follows GitHub's runs for its head, returning within its bound with a run still going reported
-as still running; red reads nextest's JUnit report
-(`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; a story declares the contexts it works in (`epic.contexts`, D-010); the criteria naming a story are those whose text
-opens with its id. It replaced a Workflow-tool loop of 13 to 41 agents a story (relays, a triage, a test author, an
-implementer, review lenses and an arbiter), whose harness and relays cost more than the builds.
+`ci` follows GitHub's runs for a story's head, returning within its bound with a run still going reported as still
+running; red reads nextest's JUnit report (`scripts/dev test --junit`), and node's for the loop's own tests, so the
+loop builds its own changes too; a story declares the contexts it works in (`epic.contexts`, D-010); the criteria
+naming a story are those whose text opens with its id.
 
 ## How a build session starts and reads
 
 A build session is started by `node loop/loop.mjs start <epic> <story>`, which prints its command line:
 `SKIP_BRAIN_HOOK=1 claude --model <model> --effort <effort> '/pinax:feat <epic> <story>'` (the variable silences
-David's own brain hook, whose session-start lines are never the build's), at the model and the effort the story's
-brief sets the builder (its declared risk's, the effort trial's for an XS or S story while the trial runs, P36, or a
-declared model trial's, D-030). Nothing inside a
-session changes its effort, so the trial and the risk's effort hold only when the session starts at them: a session
-started at another effort builds at that one, and the tally counts it so. `start` refuses a story the brief would, and
-writes nothing; the session briefs the story itself.
+the owner's own brain hook, whose session-start lines are never the build's), at the model and the effort the story's
+brief sets the builder (its declared risk's, the effort trial's for an XS or S story while the trial runs, or a
+declared model trial's, D-030). Nothing inside a session changes its effort, so the trial and the risk's effort hold
+only when the session starts at them: a session started at another effort builds at that one, and the tally counts it
+so. `start` refuses a story the brief would, and writes nothing; the session briefs the story itself.
 
 How the builder prepares and builds is its own (D-024, D-028). The brief prints the story's section and brain's cited
 lines as a reference, never their text and never an instruction (`brain: lines … define the behaviour at the published
 language`); nothing in the brief, the skill or the story says how to build: which files to read, which seams, crates,
 libraries or tools to use, which tests to port. Quality comes from what judges the change instead: the architecture's
 deterministic checks (archcheck, the generated clippy files), the criteria and red's proof that a test named for each
-failed, the tests reviewer before the code, and the reviewers after it. Which files to read was the brief's from D-010
-to D-024 (a computed Read list in a 32 KB facts file, P16 and P37), a scout agent was the builder's to start from D-024
-to D-028, and a scout's step on M builds was P51's trial (ST86); none measured a saving, and all are gone (the report
-still counts a past build's `scout` role, by its description). Claude Code's own limits bound what a read returns
-(Read caps it, and a long shell output is saved to a file with a preview); the loop adds no hook or setting of its own
-(D-024).
+failed, the tests reviewer before the code, and the reviewers after it. No computed reading list and no scout agent
+exists; the report counts a `scout` role in an older build by its description. Claude Code's own limits bound what a
+read returns (Read caps it, and a long shell output is saved to a file with a preview); the loop adds no hook or
+setting of its own (D-024).
 
 ## Each step
 
@@ -124,9 +118,9 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   the effort trial's or a declared model trial's, and each reviewer's), and the story's own section of its epic with
   brain's cited lines as a reference: the ranges its "Brain's behaviour (brain.py lines):" paragraph gives, wrapped
   over as many lines as it takes, and nothing else of the section. It refuses a story declared low whose Contexts name a
-  context whose crate the base does not hold: creating the crate generates files the risk table raises (P39). An M
-  story's size declared with no reason is a gap it names; an XS or S needs none (P25). A flag (a done check long enough to prescribe its
-  proofs, or one that runs more than the black-box tests and `scripts/dev check`) never stops the build.
+  context whose crate the base does not hold: creating the crate generates files the risk table raises. An M story's
+  size declared with no reason is a gap it names; an XS or S needs none. A flag (a done check long enough to prescribe
+  its proofs, or one that runs more than the black-box tests and `scripts/dev check`) never stops the build.
 - **Tests**: the story opens with commits that hold test paths alone (the config's `testPaths`). A refactor's tests,
   when it adds any, pin what it keeps and pass on the code as it is; with none to add, its first commit is its code.
 - **Red**: runs the tests the tests commits hold once, through `scripts/dev test --junit`, and reads its JUnit report
@@ -144,8 +138,8 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   brain.py) that the criteria reach and no test covers, and the text against brain's cited lines and the glossary. Its
   brief gives each criterion with the tests named for it that failed at red, the tests already passing by name, brain's
   reference and where its tests are. `next` names `build` only once every one of its findings is answered: a fix is a
-  tests-only commit, answered `--fixed`, which red proves again; a rejected critical or high finding stops for David.
-  Code committed before the review skips nothing: the review of the tests commits stays due.
+  tests-only commit, answered `--fixed`, which red proves again; a rejected critical or high finding stops for the
+  owner. Code committed before the review skips nothing: the review of the tests commits stays due.
 - **Build**: a test fixed after red keeps the proof, and the gate lists it for the reviewer.
 - **Gate**: once per tree, on a clean tree: the formatter must change nothing, the full check (`scripts/dev check`)
   runs once, each command of the done check runs, the size is measured (one number, the lines of code and of tests
@@ -156,9 +150,9 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   `dependencies.lock`; D-028), a fact the general reviewer judges. A refactor may not edit or delete a black-box test or
   a golden it did not add, judged on the net change from the base; a test file it only adds lines to is named for the
   reviewer. A change that touches the loop's paths must have its loop tests run by the full check (a file generated from
-  elsewhere, the config's `generated`, is no change of the loop's, P54). A rebase that leaves the change as it was (the
+  elsewhere, the config's `generated`, is no change of the loop's). A rebase that leaves the change as it was (the
   same patch-id) keeps its red proof and its reviews, and asks only for the gate again. A tests commit may hold, beside
-  its tests, the manifests that add only what the tests use (P26): the lock file keeping every package it held, the root
+  its tests, the manifests that add only what the tests use: the lock file keeping every package it held, the root
   manifest adding `[workspace.dependencies]` entries only test manifests name.
 - **Review**: general always, which re-rates the size and the risk from the code, each with a reason (a review without
   it is not recorded); docs when the change touches the docs; security once the general review is in and the risk is
@@ -172,19 +166,19 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   own trail against the records (D-030): what it said, the commands it ran and how each ended, and the files it wrote,
   from the transcripts of every session that briefed the story, since its first brief (the script writes it into the
   brief, bounded to half of what a diff is given, its latest entries kept), with the gate's record and the tests
-  changed since red. It looks for
-  verification claimed but never run, a test changed after red that weakens what red proved, an answer whose fix does
-  not do what the answer says, and a check skipped or weakened. Its findings are recorded and answered as any review's,
-  and its cost is its role's in the report. An audit stands for the trail up to its head: a commit after it, other than
-  a fix of its own findings (which the reviewer of the fixes reads), calls another.
+  changed since red. It looks for verification claimed but never run, a test changed after red that weakens what red
+  proved, an answer whose fix does not do what the answer says, and a check skipped or weakened. Its findings are
+  recorded and answered as any review's, and its cost is its role's in the report. An audit stands for the trail up to
+  its head: a commit after it, other than a fix of its own findings (which the reviewer of the fixes reads), calls
+  another.
 - **Fix**: an answer keeps its fix's commit and patch-id: after a rebase, `next` and the briefs name each fix by the
   commit that holds it now, and an answer whose commit the branch holds neither way is stale (`ready` refuses until it
   is answered again). Any fixed finding, a low or medium one too, calls a reviewer of the fixes before ready, and no
   other review stands in for it; the read is owed once, settled by a review of the fixes made after the last commit
   that fixed a finding (at high risk, after every commit since its review). A change to the specs alone that fixed a
   critical or high finding owes one spec re-read the same way: settled by a spec review made after the last commit that
-  fixed one. A fix after the architecture review that changes the
-  declaration, its check or a decision record calls the architecture reviewer again.
+  fixed one. A fix after the architecture review that changes the declaration, its check or a decision record calls the
+  architecture reviewer again.
 - **Ready**: the gate's record for HEAD's tree passed, the review is settled and no answer is stale; it writes the
   record `push` looks for.
 - **Push**: only with its ready record and only when `origin/main`'s tip is under HEAD. It keeps the story's commits
@@ -216,9 +210,9 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults; `health`
   compares the recent runs with the baseline and says when a retro is due, which the session that started the build
   runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
-  and `usage.build_minutes`, P22), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
+  and `usage.build_minutes`), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
   requests that carried it, priced, by tool and by the loop step it ran in), each compaction of its context
-  (`compactions`: when, in which step, the context before and after, the requests and findings after it, P41), and the
+  (`compactions`: when, in which step, the context before and after, the requests and findings after it), and the
   model trials it was briefed into (`trials`).
 
 ## The steps run as origin/main has them
@@ -239,7 +233,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   The gate runs the full check once and counts a done command equal to it from that run; a `scripts/dev test <paths>`
   command whose every test file (a loop test file, each of a folder's, a black-box or crate test file) the full check's
   own JUnit reports of that run name, at the same commit and passing, is counted from it too, recorded as reused with
-  those files (P35); one any of whose files the reports do not name runs as before.
+  those files; one any of whose files the reports do not name runs.
 - `docsPaths`, `docsSkip`, `specPaths`: what calls for the docs reviewer, and what a change to the specs alone may
   touch.
 - `testPaths`: what a tests commit may hold, and every path the gate lists when it changed after red;
@@ -253,24 +247,23 @@ Everything that is Pinax's own is in `loop/config.json`:
   and the harness's panic text; such a failure is named, and the run is not red; the harness's helpers that build a
   world, and a test's own `Run::set_up`, fail with `setting up the test: `).
 - `decisions`: the path of a decision record, its first group the number; the gate refuses a record the change adds or
-  changes whose number `origin/main`, fetched, holds in another file, naming both (AC97).
+  changes whose number `origin/main`, fetched, holds in another file, naming both.
 - `epic`: how Pinax's epic reader maps onto the loop (`contexts`: the story's field that names the contexts it
   declares, D-010; `criteria`: the pattern of the story ids a criterion opens with). The reader (`scripts/dev epic`,
   `xtask/`) is the one parser of an epic's Markdown: it gives a story's status, its size and its risk each with its
   reason, its done check's commands (each code span split at `&&`), the risk its done check's own `Risk:` sentence
   states, its Refactor field and the lines of its section, as the tree has them or, with `--at <rev>`, as a commit
   does; the brief asks it at `origin/main` for the declared calls and the done check, the gate at HEAD for the
-  status, and neither reads an epic itself (EP16's AC112).
+  status, and neither reads an epic itself.
 - `measure`: what the size counts: the lines of code and of tests a story adds, the loop's own scripts and tests
   among them, which the gate and the review brief report as one number. No line count refuses or flags a story: its
-  size is what it risks and holds (EP16's AC9). `specs`: the done check's word cap.
+  size is what it risks and holds. `specs`: the done check's word cap.
 - `reference`: where brain.py is (`file`, `~/` under the home) and the pattern of the line a story's section cites
   it on (`cited`, `Brain's behaviour (brain.py lines):`): the brief's `brain:` pointer names the cited ranges and
   that file, and says so when it is not there (D-024). The brief prints no file's text: it names where to read.
-- `bounds`: what each reviewer's brief prints, in
-  bytes: a file's diff whole up to `file` (32 KB), cut at a line's end past it with its line
-  count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with its size and line
-  count, so each stays one read (P16); the whole is what is printed, the headings, the line numbers and
+- `bounds`: what each reviewer's brief prints, in bytes: a file's diff whole up to `file` (32 KB), cut at a line's end
+  past it with its line count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with
+  its size and line count, so each stays one read; the whole is what is printed, the headings, the line numbers and
   a reviewer's brief before its diff counted. Each reviewer's brief inlines the diff of the range it reviews (the whole
   change, the tests commit, the fixes from where they begin or since the last review of their own kind, or, for a
   reviewer the paths call again, the fixes since its last review; a change to the specs' alike), the code and the tests
@@ -281,17 +274,17 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `risk`, `deletions`: the path table of known risk factors: the floor under a story's risk from the paths its diff
   changes, never a prediction from a list of paths: before the code the risk the story declares is the call (D-007,
   D-010); a row's `paths` a list of globs, or the name of another key whose list it takes (the loop's row reads
-  `loopPaths`); a row's `reviewer` the reviewer its
-  paths call whatever the risk, a story's or a specs-only change's (`architecture`, on the declaration, its check and
-  the decision records, which as docs raise no risk), and call again on a fix after its review that touches them, on
-  the fixes since (P27); `loopPaths`: the loop's own paths, one list (its scripts, skills, tests and agent, the dev
-  and check scripts its tests drive, CI's workflow and actions, and the docs its tests hold to their words), which the
-  risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read (through `loop/touches.mjs`): the loop's
-  tests run, in the check and in CI, only when a change touches the loop's paths; `refactor`: what a refactor keeps
-  (`kept`, a pattern of the black-box tests and the goldens), which the gate refuses its change to delete or edit when
-  it did not add them, judged on the net change from the base, save lines added to a test file (`grows`, a pattern of
-  those that may gain lines and lose none: a test of the fix the swap makes), which it names for the reviewer. The loop keeps no map of the tree
-  of its own: the declaration's contexts and their paths are the one map (D-010), and `loopPaths` the loop's files.
+  `loopPaths`); a row's `reviewer` the reviewer its paths call whatever the risk, a story's or a specs-only change's
+  (`architecture`, on the declaration, its check and the decision records, which as docs raise no risk), and call
+  again on a fix after its review that touches them, on the fixes since; `loopPaths`: the loop's own paths, one list
+  (its scripts, skills, tests and agent, the dev and check scripts its tests drive, CI's workflow and actions, and the
+  docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read
+  (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's
+  paths; `refactor`: what a refactor keeps (`kept`, a pattern of the black-box tests and the goldens), which the gate
+  refuses its change to delete or edit when it did not add them, judged on the net change from the base, save lines
+  added to a test file (`grows`, a pattern of those that may gain lines and lose none: a test of the fix the swap
+  makes), which it names for the reviewer. The loop keeps no map of the tree of its own: the declaration's contexts and
+  their paths are the one map (D-010), and `loopPaths` the loop's files.
 - `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
   builds, which the tally judges by findings of medium severity or higher a build against every earlier build at the
   default effort, a build counted only when every builder request ran at the trial's effort on the configured model),
@@ -300,32 +293,30 @@ Everything that is Pinax's own is in `loop/config.json`:
   builds (of which sizes) it counts: a story the brief puts in one starts on its model and is counted in it, never kept
   apart as off-model; `prices`: dollars per million tokens, dated, each with the page it was read from;
   `health`: the baseline of a window, a size and a declared risk (`M medium`), or a size alone for a build that
-  declared none (P40), a decision recorded with its date (`at`), the loop commit whose tally computed it (`commit`) and
+  declared none, a decision recorded with its date (`at`), the loop commit whose tally computed it (`commit`) and
   the builds it was taken from (`builds`). A window the config holds no settled baseline for takes the median dollars
   and build minutes of its first `settle` builds once it has them, and is provisional until then, never crossed.
-  Health names each, and reads a window's dollars against what its builds' measured lines predict (P48: the
-  least-squares line of dollars on lines over every counted build). The threshold and the retro's rhythm
-  (`retro`). `health.ci`: CI's baseline, recorded with its date as the dollar baselines are (provisional until
-  `settle` warm runs are recorded, then the median run wall of the last `last` landed warm runs), the `threshold` a
-  run's wall must pass it by to be flagged, and the `ceiling` no job may pass.
+  Health names each, and reads a window's dollars against what its builds' measured lines predict (the least-squares
+  line of dollars on lines over every counted build). The threshold and the retro's rhythm (`retro`). `health.ci`: CI's
+  baseline, recorded with its date as the dollar baselines are (provisional until `settle` warm runs are recorded, then
+  the median run wall of the last `last` landed warm runs), the `threshold` a run's wall must pass it by to be flagged,
+  and the `ceiling` no job may pass.
 - `checkTime`: how far a phase of the full check must grow against the same phase in the base's last gated build for
   the gate to name it: its own CPU past `threshold` times the base's, and by `least` CPU seconds at least.
-- `measures`: every measure the report and the tally keep of the loop, each with the decision David makes with it
+- `measures`: every measure the report and the tally keep of the loop, each with the decision the owner makes with it
   (`decision`), where it has one the point at which it retires (`retires`: `when`, in words, and `rule`, how the tally
-  knows it), and whether ST80's table set it or its build found it beyond the table (`from`). The table is below, in
-  "What the report and the tally measure".
+  knows it), and where it came from (`from`). The table is below, in "What the report and the tally measure".
 - `costs`: the unit costs of CI and check time the general reviewer is given (a loop step, a test world, a black-box
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
-  (`from`): a unit measured again keeps its own date (the test world, ST71's after its templates; the others ST68's).
-- `retro`: its rhythm (`every`); the loop's files that are generated from elsewhere (the config's top-level `generated`, which also names every
-  `clippy.toml` and the declaration's table, which archcheck regenerates for a product story, so such
-  a story is no loop change);
-  the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, land, the done
-  check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
-  many builds before a change it compares, the `least` each side of a window must hold, and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high
-  findings, red runs and later defects, so a single one in a window of builds is a regression, and 1 for findings);
-  and how often a miss
-  (a declared call re-rated) must repeat before the tally names it (`misses.repeat`).
+  (`from`): a unit measured again keeps its own date.
+- `retro`: its rhythm (`every`); the loop's files that are generated from elsewhere (the config's top-level `generated`,
+  which also names every `clippy.toml` and the declaration's table, which archcheck regenerates for a product story, so
+  such a story is no loop change); the guarantees and the files that enforce each (`guarantees`: red, the gate, review,
+  ready and push, ci, land, the done check, the risk floor, the judge), which `retro brief` and `retro facts` give the
+  proposer; the judge (`judge`: how many builds before a change it compares, the `least` each side of a window must
+  hold, and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and
+  high findings, red runs and later defects, so a single one in a window of builds is a regression, and 1 for
+  findings); and how often a miss (a declared call re-rated) must repeat before the tally names it (`misses.repeat`).
 - `cache`: the builder's cache lifetime (`1h`) and the decision that set it.
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
   the step waits (`timeout`, 240 s: no builder's wait outlives a 5-minute cache). A run still going then is reported as
@@ -351,17 +342,16 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   build measured alike (the latest landed report that keeps them measured warm in this checkout, its check compiling
   the workspace's crates or none of them as this one did: a loop-only build's clippy is no measure of a product
   build's; clippy and the build, whose CPU scales with the crates they compile, only against the same phase that
-  compiled as many, named apart otherwise, `suite.apart`), and names a phase whose own CPU grew past `checkTime`'s threshold, so a slow test or a new dependency shows
-  in the build that added it: the gate flags a phase by its own CPU, never by its wall, which another lane's load
-  stretches. A check measured cold is set against nothing.
+  compiled as many, named apart otherwise, `suite.apart`), and names a phase whose own CPU grew past `checkTime`'s
+  threshold, so a slow test or a new dependency shows in the build that added it: the gate flags a phase by its own
+  CPU, never by its wall, which another lane's load stretches. A check measured cold is set against nothing.
 - The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
   job's start, end and wall, and what each check job's compile cache restored, read from its cache, never predicted:
   a step after rust-cache's restore in `ci.yml` runs for warm (an exact hit, its `cache-hit`), partial (a previous
   cache under a new key: the target directory came back without it) or cold (nothing), the others skipped, and the
   step reads which ran (`cacheStep`). A package job reads Cachix, which says nothing of the kind, and is never named
   cold (a nixpkgs bump, its one cold case, shows once in health as a slow run). The report keeps them (`ci.runs`,
-  each job's `cache` and `cold`, and `ci.cold`, when any job was), and a report written before records none and is
-  read so.
+  each job's `cache` and `cold`, and `ci.cold`, when any job was), and a report with none is read so.
 - The tally sets beside each build its run's wall, its longest job, each job's wall and the check's wall per phase;
   `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a job passes the
   `ceiling`, or a loop share runs longer than every other job (add a share, within GitHub's macOS runners, or make the
@@ -389,59 +379,57 @@ A run's report says what the run is (`kind`: `feat` for a story's build, `specs`
 line's first word too); a specs-only run counts the session's work from its first edit of a path it changes or its
 first commit, whichever came first, never from a shell command that only names the path, nor the retro or the task
 before it. Each report is also kept in the clone's shared git directory (`pinax-loop/reports/<story>--<session>.json`,
-one per run, beside the retros' dates), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose
-worktree is gone is still tallied. For the builder it records what its reads cost to carry (`carry`, D-030): each
-tool result's tokens (the context's growth to the next request, less that request's output, shared among the calls by
-their characters), times the requests that carried it until a compaction dropped it or the run ended, priced as
-written once to the cache and read by each request after, by tool and by the loop step the call ran in; and each
-compaction (`compactions`, P41). The tally sums the carry by tool and by step over the counted builds, and lists each
-compacted build with its compactions and the findings recorded after them. The tally, `health` and the retro's rhythm
-count landed stories alone, never a stopped run; the runs of a change to the specs alone are listed apart
-(`spec_runs`, P46: their dollars and minutes by role, per run and in all), never in health. The tally counts each
+one per run, beside the retros' dates), and the tally reads it there as well as in every live worktree, counting a run
+once, so a build whose worktree is gone is still tallied. For the builder it records what its reads cost to carry
+(`carry`, D-030): each tool result's tokens (the context's growth to the next request, less that request's output,
+shared among the calls by their characters), times the requests that carried it until a compaction dropped it or the
+run ended, priced as written once to the cache and read by each request after, by tool and by the loop step the call
+ran in; and each compaction (`compactions`). The tally sums the carry by tool and by step over the counted builds, and
+lists each compacted build with its compactions and the findings recorded after them. The tally, `health` and the
+retro's rhythm count landed stories alone, never a stopped run; the runs of a change to the specs alone are listed
+apart (`spec_runs`: their dollars and minutes by role, per run and in all), never in health. The tally counts each
 role's reads (a file read through `rtk read` among them).
 
-A report counts its own run (P32, `span.mjs`): a feat build from its first brief in the session, a change to the specs
+A report counts its own run (`span.mjs`): a feat build from its first brief in the session, a change to the specs
 alone from its own first event (its first edit of a path it changes or its first commit), less any other run of the
 session nested in it, which the report reads from every report of the session the clone keeps, the shared copies
 among them; an agent counts when its first request falls in the span, never by its transcript's first line, which
 carries the parent session's start. The report records its span (`span`, with the runs nested in it), and a later
 report of a run never starts later. Each report records its findings by reviewer kind and severity
-(`review.by_kind`). The tally reads every report as it is written, in one shape (EP16's AC109): one from before D-012
-(its story an E id), the span or the kind is never mapped or read again from transcripts, but named with why
-(`passed_over`) and passed over. The records of the builds before were rewritten once into today's shape (ST79,
-by a throwaway script whose before and after tallies the story's records keep).
+(`review.by_kind`). The tally reads every report as it is written, in one shape: a report in another (its story an
+`E` id, from before D-012) is never mapped or read again from transcripts, but named with why (`passed_over`) and
+passed over.
 
 A report counts each build as it ran. For every role it records the requests its transcripts show at each model and
 effort, request by request (`usage.roles.<role>.ran`), beside the model and effort the brief set the builder
 (`models.builder`) and the builder's requests off either (`models.off`). Nothing in the loop sets a session's effort:
 the brief only says it, so the report's line and `next` name a builder that ran off its brief, with its split (`next`
-in a `note:` line, and in its JSON as `off_brief`, counting this session's requests since the story was first briefed). A build
-any of whose builder requests ran a model other than the configured one is kept out of health, the size baselines, the
-effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart with
-its split (`apart`); a report written before reports kept the split is read from its transcripts while they remain.
+in a `note:` line, and in its JSON as `off_brief`, counting this session's requests since the story was first briefed).
+A build any of whose builder requests ran a model other than the configured one is kept out of health, the size
+baselines, the effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and the tally
+lists it apart with its split (`apart`); a report that kept no split is read from its transcripts while they remain.
 The effort trial counts a build only when every builder request ran at the trial's effort, the brief keeps briefing XS
-and S stories into it until that many have, and `health` says how many of the builds briefed into it ran off its effort.
-Its verdict, once it has counted them: findings of medium severity or higher a build against every earlier build at
-the default effort, whatever its size (rose past the judge's finding threshold, else held), with the findings per 100
-measured lines beside it; it is then due for deletion, its verdict David's to act on (P17). A build the brief put in a
-declared model trial and whose builder ran on that trial's model is counted in the trial (`model_trials`, with each
-build's window and dollars), never kept apart as off-model; one off-model and in no declared trial stays apart.
+and S stories into it until that many have, and `health` says how many of the builds briefed into it ran off its
+effort. Its verdict, once it has counted them: findings of medium severity or higher a build against every earlier
+build at the default effort, whatever its size (rose past the judge's finding threshold, else held), with the findings
+per 100 measured lines beside it; it is then due for deletion, its verdict the owner's to act on. A build the brief put
+in a declared model trial and whose builder ran on that trial's model is counted in the trial (`model_trials`, with
+each build's window and dollars), never kept apart as off-model; one off-model and in no declared trial stays apart.
 `report --status landed` refuses (exit 2), naming the step the change is at, a run whose CI on its pushed head has not
 passed: still running, rerun for want of a runner, failed, or not yet seen.
 
 A story's size and risk are judged, each with a reason, by the agent that writes it, and re-rated from its code
 (D-007): the brief reads both as `origin/main`'s epic has them and refuses a story with no risk or a risk with no
-reason; what runs before the code (the builder's effort) follows the declared
-risk, never below its floors (what the diff's paths trigger, a spec's own `Risk: high.`); the general reviewer
-re-rates both from the facts its brief gives (the calls with their reasons, the diff's triggers, the lines measured,
-the contexts reached, and the changed files of a context with published parts that no part names, P31), giving the
-re-rating flat beside its findings (P29; the nested form of earlier briefs is still read), and `review record` refuses
-its review without them, and tells a findings block that does not parse, with the parser's message, from a missing
-one; the highest re-rating, at the same floors and never below the risk the story declared (a raise declared so a
-reviewer reads the change holds, ST80), sets the security reviewer and the reviewer of the fixes. The reviewer
+reason; what runs before the code (the builder's effort) follows the declared risk, never below its floors (what the
+diff's paths trigger, a spec's own `Risk: high.`); the general reviewer re-rates both from the facts its brief gives
+(the calls with their reasons, the diff's triggers, the lines measured, the contexts reached, and the changed files of
+a context with published parts that no part names), giving the re-rating flat beside its findings, and `review record`
+refuses its review without them, and tells a findings block that does not parse, with the parser's message, from a
+missing one; the highest re-rating, at the same floors and never below the risk the story declared (a raise declared
+so a reviewer reads the change holds), sets the security reviewer and the reviewer of the fixes. The reviewer
 of the fixes is due at high risk, once a critical or high finding of any record was fixed, the tests reviewer's
 included, or once any finding of a review after the tests was fixed, and only a review of its own kind closes it: one
-first due after the fixes never stands in for it (P27).
+first due after the fixes never stands in for it.
 
 Each report also sets what was predicted beside what happened (`forecast`): the risk the brief took, with the level
 and reason the story declared, beside the general reviewer's re-rating with its reason and the level the story's diff
@@ -452,72 +440,62 @@ declared size or risk its re-ratings set lower or higher in two builds or more.
 
 ### Each measure and the decision it serves
 
-David's decision of 2026-12-19 (ST80): every measure the loop keeps of itself names the decision he makes with it, and
-one that informs no decision is deleted. The config's `measures` declares each once; the tally prints each measure's
-lines under its decision (`== <decision>`), names one past its retirement `due for deletion`, and prints a measure
-with no entry under `== no decision declared`, which the loop's tests refuse. The table as ST80 left it, for David to
-confirm (the rows its build found beyond the story's table are marked so):
+Every measure the loop keeps of itself names the decision the owner makes with it, and one that informs no decision is
+deleted. The config's `measures` declares each once; the tally prints each measure's lines under its decision
+(`== <decision>`), names one past its retirement `due for deletion`, and prints a measure with no entry under
+`== no decision declared`, which the loop's tests refuse. `roles`, `shell`, `models`, `passed_over`, `specs` and
+`proposals` are kept until the owner confirms the decision each serves.
 
-| Measure (`key`) | The decision it serves | Retires | Here |
-|---|---|---|---|
-| A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never | keep |
-| The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | keeping or reverting a landed loop change | never | keep |
-| The effort trial (`trial`) | the effort XS and S builders run at | once it has counted its builds and given its verdict | keep until then |
-| Dollars against measured lines, the least-squares line health and the judge read dollars against, P48 (`fit`) | when a retro is due, and keeping or reverting a landed loop change | never | keep |
-| Each declared model trial with its builds against their windows (`model_trials`) | the model a role runs on | never | keep (D-030) |
-| What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never | keep (D-030) |
-| Each compaction of the builder's context, with the findings recorded after it, P41 (`compactions`) | how a build handles its context | never | keep |
-| The runs of a change to the specs alone, apart from the builds, P46 (`spec_runs`) | what writing and reviewing stories costs | never | keep |
-| The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never | keep |
-| A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines and the trial count | never | keep |
-| The check's phases, each its wall and its own CPU (`phases`) | the general reviewer's added-time finding | never | keep, by each phase's own CPU |
-| CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never | keep, its cold jobs read from the caches |
-| The unit costs, `costs.units` (`costs`) | the general reviewer's added-time finding | never | keep |
-| Each role's dollars by kind of token, turns, tool calls and reads (`roles`) | which role a retro's proposal works on | never | keep; found by ST80's build, for David to confirm |
-| The builder's shell commands by kind and what they carried into later turns (`shell`) | which shell reads a script takes over | never | keep; found by ST80's build, for David to confirm |
-| Each role's model and effort judged before and after their last change (`models`) | keeping a role's model and effort | never | keep; found by ST80's build, for David to confirm |
-| The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never | keep; found by ST80's build, for David to confirm |
-| The proposals' states (`proposals`) | what the next retro proposes | never | keep; found by ST80's build, for David to confirm |
-| Each story's spec weight: its done check's length and its tests against its code, in the tally's JSON (`specs`) | how much a story's spec prescribes (index.md's Slicing) | never | keep; found by ST80's build, for David to confirm |
-| The cache measure: the builder's longest wait and its cache writes at the 5-minute rate, P4 (`cache`) | none: the cache lifetime is decided (P18, the config's `cache`) | — | retired with its verdict (P55, D-030) |
-| The reading before the first write and the read requests right after another, P38 and P43 (`reading`) | none: D-024's comparison gave its verdict, and the carry measures the reads | — | retired with its verdict (P55, D-030); past reports keep it, unread |
-| The facts file's bytes read and read again before the first write (`reading.facts_bytes`, `reread_bytes`), P38 | none: the facts file is gone (D-024) | — | deleted by D-024; past reports keep them, unread |
-| The scout's trial, P51 (`scout`): its builds against the M builds before it, with the bytes read of the files its digest named (`reading.digest_bytes`) | none: the scout's step is gone (D-024) | — | deleted by D-024 |
-| The price of a move that gives a role its facts from a script, P2 | none: the fact sheet is decided (P16 landed in ST62, P1 dropped) | — | deleted by ST80 |
-| A story's size measured again by lines (`remeasure`) | none: a size is judged, never counted (AC9) | — | deleted (ST79 removed it) |
-| A risk trigger predicted over or under its diff, in reports from before stories declared their calls | none: those reports' shape goes (ST79) | — | deleted by ST80 |
-| The machine's CPU and load (the gate's CPU seconds of the whole machine, the load column of `phases.tsv` and the check's load reader, the config's load bound, the gate's phases begun under load) | none: the machine's, not the change's | — | deleted by ST80 |
-| CI's cold cache predicted from the diff (`coldOf`, `pinsChanged`, `lockPackages`, `lockUpdates`, `ci.cache`) | none: the cache says what it restored | — | deleted by ST80, read from the caches instead |
+| Measure (`key`) | The decision it serves | Retires |
+|---|---|---|
+| A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never |
+| The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | keeping or reverting a landed loop change | never |
+| The effort trial (`trial`) | the effort XS and S builders run at | once it has counted its builds and given its verdict |
+| Dollars against measured lines, the least-squares line health and the judge read dollars against (`fit`) | when a retro is due, and keeping or reverting a landed loop change | never |
+| Each declared model trial with its builds against their windows (`model_trials`) | the model a role runs on | never |
+| What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
+| Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
+| The runs of a change to the specs alone, apart from the builds (`spec_runs`) | what writing and reviewing stories costs | never |
+| The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never |
+| A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines and the trial count | never |
+| The check's phases, each its wall and its own CPU (`phases`) | the general reviewer's added-time finding | never |
+| CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never |
+| The unit costs, `costs.units` (`costs`) | the general reviewer's added-time finding | never |
+| Each role's dollars by kind of token, turns, tool calls and reads (`roles`) | which role a retro's proposal works on | never |
+| The builder's shell commands by kind and what they carried into later turns (`shell`) | which shell reads a script takes over | never |
+| Each role's model and effort judged before and after their last change (`models`) | keeping a role's model and effort | never |
+| The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never |
+| The proposals' states (`proposals`) | what the next retro proposes | never |
+| Each story's spec weight: its done check's length and its tests against its code, in the tally's JSON (`specs`) | how much a story's spec prescribes (index.md's Slicing) | never |
 
-## Loop changes are judged, and wait for David
+## Loop changes are judged, and wait for the owner
 
-Loop changes are judged: each landed loop change (a story whose commits change a file of the loop's paths, `loopPaths`) is set by
-the tally against the builds before it, like with like (P33): each size and declared risk is a window of its own (the risk
-its forecast declared), judged once each side holds five builds, and a
-thinner one reads too early, naming the builds each side holds. It compares dollars and minutes, and quality
-(critical and high findings and all findings, the general reviewer's alone, every other kind's shown apart and never a
-regression; CI runs red on the pushed head; and defects later found in their landed code, which a fix names with its
-`Fixes-story:` trailer, AGENTS.md's Commits). A cost or time past
-the health threshold, or a quality signal past its own, is a regression named with both sides; each accepted
-proposal's expectations are set against what was measured. Each window's dollars are read against what its builds'
-measured lines predict (P48), and its minutes are the builds' own, their CI wait aside (P22). The tally prints one line
+Loop changes are judged: each landed loop change (a story whose commits change a file of the loop's paths, `loopPaths`)
+is set by the tally against the builds before it, like with like: each size and declared risk is a window of its own
+(the risk its forecast declared), judged once each side holds five builds, and a thinner one reads too early, naming
+the builds each side holds. It compares dollars and minutes, and quality (critical and high findings and all findings,
+the general reviewer's alone, every other kind's shown apart and never a regression; CI runs red on the pushed head;
+and defects later found in their landed code, which a fix names with its `Fixes-story:` trailer, AGENTS.md's Commits).
+A cost or time past the health threshold, or a quality signal past its own, is a regression named with both sides; each
+accepted proposal's expectations are set against what was measured. Each window's dollars are read against what its
+builds' measured lines predict, and its minutes are the builds' own, their CI wait aside. The tally prints one line
 per window of builds, the changes sharing it named once, and a regression points at the set of changes whose windows
-share builds with it. A story's fix of its own red CI head is no defect (P56); a fix of another story's landed code is.
+share builds with it. A story's fix of its own red CI head is no defect; a fix of another story's landed code is.
 Before the retro's proposer proposes, `retro brief` gives it each file of the loop with the guarantees it enforces;
 each proposal it records carries its files with those facts, its expectations in the tally's units and its advice, and
 `retro record` refuses a block in which one lacks them. Every proposal, and any revert of a loop change, waits for
-David: the loop reverts nothing and builds no proposal by itself.
+the owner: the loop reverts nothing and builds no proposal by itself.
 
 ## Tests
 
 `scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI that a change to the
-loop reaches) runs the loop offline
-with `node --test`, every test file at once (P34): one file per step (red, the gate, review, ready and push, ci, the
-report, the tally, its judge and the retro, the brief and its reference, CI's and the check's time), each within the brief's per-file bound, over
-one harness module, `harness.mjs`, which is no test file; red runs only the files its tests commit changes. Each test
-builds throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop
-committed as `origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's
-records under a folder of their own. Run it after any change to the loop.
+loop reaches) runs the loop offline with `node --test`, every test file at once: one file per step (red, the gate,
+review, ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and the
+check's time), each within the brief's per-file bound, over one harness module, `harness.mjs`, which is no test file;
+red runs only the files its tests commit changes. Each test builds throwaway clones under
+`tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop committed as `origin/main` has it, a
+stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's records under a folder of their own.
+Run it after any change to the loop.
 
 In the full check, `scripts/check.d/loop` says in its header `# check.d: beside the build`: it needs nothing the
 check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust
@@ -525,28 +503,32 @@ phases, keeps its output and prints it in its turn; a failure anywhere, formatti
 still running, no process left behind, and its JUnit report (`loop.xml`, which the gate reads) is written whole or not
 at all. The loop's tests run, in the check and in CI, only when a change touches the loop: `scripts/check.d/loop`
 asks `loop/touches.mjs` whether the change touches the loop's paths (the config's `loopPaths`, save the files generated
-from elsewhere, P54), from where HEAD left `origin/main` with the working tree's changes in a local check, against the pushed range in CI (`--since <rev>`); when it does not,
-the check says it skipped them and why and writes no `loop.xml`, which the gate takes as no loop change only when no
-loop path changed (a change that touches the loop and whose check wrote none is refused), and where it cannot tell
-they run. Files given always run. `scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n
-shares of the test files (of those given, or all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a time
-per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs `scripts/dev check --without loop` on
-Linux and on macOS, which leaves the loop's tests out and says so, on macOS in two jobs, each a share of the
-workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each, formatting, clippy and the
-conformance checks in the first, the doctests in the last), and the loop's tests in jobs of their own beside it:
-one on Linux, two shares on macOS, each of which first fetches the pull request's or the push's base and asks `loop/touches.mjs` whether the
-push touches the loop's paths, and when it does not ends there, in seconds, in a step that says so; with the macOS check's two shares and the macOS package job, a run holds five macOS
-jobs, as many as the runners a free account holds at once (when five ran before, the package job waited 79 s for one,
-so the `ci` step's record of each job's start shows whether one waits); the flake's
-checks run in a package job per platform. Compiled dependencies are cached by `Swatinem/rust-cache`, keyed by the
-lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of their own, the Cachix cache
-`dedsm-pinax`, and nothing outside CI uses it (no developer's machine; the flake names no cache): it holds what the
-package jobs built on `main` (the patched git-crypt, the crates' dependencies, built in a derivation of their own by
-crane in `nix/package.nix`, and the package). Nix takes from it only paths signed by the public key the workflow
-pins; only the package jobs write it, on a push to `main` alone, naming the environment `cachix` that only `main` may
-deploy to, the token given to their push step alone. A cache that is down or slow fails no job: Nix builds what it
-cannot fetch, giving up on a cache it cannot reach after 5 s and on a download that stalls after its own timeout, and a
-failed push is not the job's failure. A cold cache (empty, or after a
-change to `flake.lock`, `flake.nix`, `nix/package.nix`, the lockfile or a manifest; the loop never names a package job cold, as Cachix says nothing of what it served) costs one run its dependencies' build,
-about 220 s. A loop step runs `origin/main`'s copy in its own process (one node, one
-`git cat-file --batch`); a copy that fails to load ends the step with exit status 3, naming the file that failed.
+from elsewhere), from where HEAD left `origin/main` with the working tree's changes in a local check, against the pushed
+range in CI (`--since <rev>`); when it does not, the check says it skipped them and why and writes no `loop.xml`, which
+the gate takes as no loop change only when no loop path changed (a change that touches the loop and whose check wrote
+none is refused), and where it cannot tell they run. Files given always run.
+`scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n shares of the test files (of those
+given, or all), every file once across the n shares.
+
+CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a
+time per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs
+`scripts/dev check --without loop` on Linux and on macOS, which leaves the loop's tests out and says so, on macOS in
+two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each,
+formatting, clippy and the conformance checks in the first, the doctests in the last), and the loop's tests in jobs of
+their own beside it: one on Linux, two shares on macOS, each of which first fetches the pull request's or the push's
+base and asks `loop/touches.mjs` whether the push touches the loop's paths, and when it does not ends there, in
+seconds, in a step that says so. With the macOS check's two shares and the macOS package job, a run holds five macOS
+jobs, as many as the runners a free account holds at once, so the `ci` step's record of each job's start shows whether
+one waits; the flake's checks run in a package job per platform. Compiled dependencies are cached by
+`Swatinem/rust-cache`, keyed by the lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of
+their own, the Cachix cache `dedsm-pinax`, and nothing outside CI uses it (no developer's machine; the flake names no
+cache): it holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, built in a
+derivation of their own by crane in `nix/package.nix`, and the package). Nix takes from it only paths signed by the
+public key the workflow pins; only the package jobs write it, on a push to `main` alone, naming the environment
+`cachix` that only `main` may deploy to, the token given to their push step alone. A cache that is down or slow fails no
+job: Nix builds what it cannot fetch, giving up on a cache it cannot reach after 5 s and on a download that stalls
+after its own timeout, and a failed push is not the job's failure. A cold cache (empty, or after a change to
+`flake.lock`, `flake.nix`, `nix/package.nix`, the lockfile or a manifest; the loop never names a package job cold, as
+Cachix says nothing of what it served) costs one run its dependencies' build, about 220 s. A loop step runs
+`origin/main`'s copy in its own process (one node, one `git cat-file --batch`); a copy that fails to load ends the
+step with exit status 3, naming the file that failed.

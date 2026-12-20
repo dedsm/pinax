@@ -7,11 +7,8 @@ use path_clean::PathClean;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, WriteError};
 
-/// `path` with every symlink resolved in its longest leading part that exists, the rest kept as written: brain's
-/// `_store_key` (brain.py:1134, Python's non-strict `Path.resolve`), so two names of one store compare equal and a
-/// link to the default store is the default store. Neither `std::fs::canonicalize` (it needs the whole path to
-/// exist) nor a crate we found resolves part of a path, so this walks the ancestors to the first that canonicalizes
-/// (D-003).
+/// `path` with every symlink resolved in its longest leading part that exists, the rest kept as written (brain.py:1134
+/// `_store_key`). Neither `std::fs::canonicalize` nor a crate we found resolves part of a path (D-003).
 pub fn store_key(path: &Path) -> PathBuf {
     for ancestor in path.ancestors() {
         if let Ok(real) = std::fs::canonicalize(ancestor) {
@@ -22,8 +19,7 @@ pub fn store_key(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
-/// Whether there is a store at `root`: a directory with anything in it (brain's `_has_store`, brain.py 8477). An empty
-/// directory, or none, is no store yet.
+/// Whether there is a store at `root`: a directory with anything in it (brain.py 8477 `_has_store`).
 pub fn has_store(root: &Path) -> bool {
     std::fs::read_dir(root).is_ok_and(|mut entries| entries.next().is_some())
 }
@@ -33,29 +29,26 @@ pub fn is_dir(path: &Path) -> bool {
     path.is_dir()
 }
 
-/// The nearest folder at or above `dir` (its links resolved, as `store_key` resolves them) that holds a file named
-/// `marker`, the stamp a store keeps: the store `dir` is in (brain's `_enclosing_store`, brain.py 9613); none when no
-/// folder does.
+/// The nearest folder at or above `dir` (its links resolved) that holds a file named `marker` (brain.py 9613
+/// `_enclosing_store`).
 pub fn enclosing(dir: &Path, marker: &str) -> Option<PathBuf> {
     store_key(dir).ancestors().find(|folder| folder.join(marker).is_file()).map(Path::to_path_buf)
 }
 
-/// The bytes of the file at `path`, a file a verb is given by name outside the store (git's commit message file, for
-/// `check --commit-msg`): input the composition root reads once and hands on as a value, as it reads stdin (D-014).
+/// The bytes of the file at `path`, a file a verb is given by name outside the store.
 pub fn read_named(path: &Path) -> std::io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
-/// The store's working tree on disk, at the root the composition root chose: the disk StoreFiles. It provides the
-/// raw bytes; the port reads ciphertext as `ReadError::Locked` (brain's `_read_store`, brain.py:7433).
+/// The store's working tree on disk, at the root the composition root chose. The port reads ciphertext as
+/// `ReadError::Locked` (brain.py:7433 `_read_store`).
 #[derive(Clone, Debug)]
 pub struct DiskStore {
     root: PathBuf,
 }
 
 impl DiskStore {
-    /// The store whose root is `root` (absolute, as the composition root settled it). Nothing is read until a file
-    /// is asked for, so a store that does not exist yet is a store with no files.
+    /// The store whose root is `root`; nothing is read until a file is asked for.
     pub fn new(root: impl Into<PathBuf>) -> DiskStore {
         DiskStore { root: root.into() }
     }
@@ -140,8 +133,8 @@ impl StoreWriter for DiskStore {
     }
 }
 
-/// A failed read as the port says it: brain's `exists()` is false for no file, a dangling link and a parent that
-/// is not a directory; anything else is unreadable, for the system's reason.
+// brain's `exists()` is false for no file, a dangling link and a parent that is not a directory; anything else is
+// unreadable.
 fn read_error(e: std::io::Error) -> ReadError {
     match e.kind() {
         ErrorKind::NotFound | ErrorKind::NotADirectory => ReadError::Missing,

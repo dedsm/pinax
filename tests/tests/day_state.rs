@@ -1,18 +1,11 @@
-//! What `pinax day` reads besides the pages (E12 ST45; brain.py 8485–8513 `_git_source`/`_remote_source`, 8554–8563
-//! `_encryption_source`, 8617–8664 `_state`'s reads, 9583–9612, 9965–10113): the sources its document and its text
-//! name (dstask's read, git, the activity clock, the encryption, the remote) and the activity clock read within the
-//! machine's time budget, `activity.budget_seconds` (0: no limit), a git that hangs degrading the clock instead of the
-//! day (brain's BRAIN_TEST_CLOCK_BUDGET case of test_slow_activity). And the contract: every enum of pinax.day/1 is
-//! in its schema (test_fast_day's). The remote's ahead, behind and last fetch, and the store tokens, are ST27's.
+//! What `pinax day` reads besides the pages (brain.py 8485–8513, 8554–8563, 8617–8664, 9583–9612, 9965–10113).
 
 use pinax_spec::Sandbox;
 use pinax_spec::workload::{page, project};
 use serde_json::{Value, json};
 
-/// The instant every run here is made at: brain's workload day.
 const NOW: &str = "2026-12-09T09:00:00Z";
 
-/// A clean store (stamped, with PERSONAL.md) at `NOW` holding one project, with the stub dstask holding no task.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_dstask();
     s.clean_store();
@@ -20,8 +13,8 @@ fn store() -> Sandbox {
     s
 }
 
-/// The same store made a repository, everything committed on 2026-11-20, its clock given no time budget (a loaded
-/// machine must not degrade it).
+// The same store made a repository, everything committed on 2026-11-20, its clock given no time budget (a loaded
+// machine must not degrade it).
 fn repository() -> Sandbox {
     let s = store();
     s.git_init();
@@ -30,7 +23,6 @@ fn repository() -> Sandbox {
     s
 }
 
-/// `pinax day <args>` as text, which must succeed.
 #[track_caller]
 fn text(s: &Sandbox, args: &[&str]) -> String {
     let mut argv = vec!["day"];
@@ -38,7 +30,6 @@ fn text(s: &Sandbox, args: &[&str]) -> String {
     s.pinax(&argv).ok().stdout
 }
 
-/// The off remote: no repository to read it from, or no `origin`.
 fn remote_off() -> Value {
     json!({"state": "off", "detail": null, "fetched_at": null, "behind": null, "ahead": null})
 }
@@ -69,7 +60,6 @@ fn the_sources_of_a_repository() {
     assert_eq!(doc["sources"]["clock"], json!({"state": "ok", "kind": "activity", "detail": null}));
     assert_eq!(doc["sources"]["encryption"], json!({"state": "plain", "detail": "not encrypted"}));
     assert_eq!(doc["sources"]["remote"], remote_off());
-    // the text names only the sources that are not ok, nor off without a reason
     let lines: Vec<String> = text(&s, &[]).lines().map(str::to_owned).collect();
     assert!(lines.contains(&"encryption plain (not encrypted)".to_owned()), "{lines:?}");
 }
@@ -77,22 +67,18 @@ fn the_sources_of_a_repository() {
 #[test]
 fn the_dstask_read_as_the_day_names_it() {
     let s = store();
-    // skipped on request
     assert_eq!(s.day(&["--no-dstask"])["sources"]["dstask"], json!({"state": "skipped", "detail": "--no-dstask"}));
     assert!(s.dstask_calls().is_empty(), "{:?}", s.dstask_calls());
     let skipped = text(&s, &["--no-dstask"]);
     assert!(skipped.lines().next().is_some_and(|l| l.ends_with(" · dstask skipped")), "{skipped}");
     assert!(skipped.contains("\ndstask skipped (--no-dstask) · git off"), "{skipped}");
-    // read with `show-open --`
     s.day(&[]);
     assert_eq!(s.dstask_calls(), ["show-open --"]);
-    // unavailable, with its reason, never "no tasks"
     s.dstask_mode("exit1");
     let dstask = &s.day(&[])["sources"]["dstask"];
     assert_eq!(dstask["state"], "unavailable");
     assert!(dstask["detail"].as_str().is_some_and(|d| d.contains("simulated failure")), "{dstask}");
     assert!(text(&s, &[]).lines().next().is_some_and(|l| l.ends_with(" · dstask unavailable")));
-    // off on this machine
     s.dstask_mode("json");
     s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
     assert_eq!(s.day(&[])["sources"]["dstask"], json!({"state": "off", "detail": "local.toml"}));
@@ -125,11 +111,9 @@ fn with_no_time_budget_the_clock_reads_the_history() {
     s.commit_on("2026-12-08", "q1");
     let doc = s.day(&[]);
     assert_eq!(doc["sources"]["clock"]["state"], "ok");
-    // dated by the commit that wrote it: not quiet
     assert_eq!(doc["sections"]["quiet"], json!([]));
 }
 
-/// The values a schema allows, following a `$ref` to its definition and the branches of an `anyOf` / `oneOf`.
 fn enum_of(root: &Value, schema: &Value) -> Vec<Value> {
     if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
         let target = root.pointer(reference.trim_start_matches('#')).unwrap_or_else(|| panic!("no {reference}"));
@@ -154,14 +138,12 @@ fn enum_of(root: &Value, schema: &Value) -> Vec<Value> {
     branches.map(|b| b.iter().flat_map(|s| enum_of(root, s)).collect()).unwrap_or_default()
 }
 
-/// `values`, sorted by their JSON text.
 fn sorted(values: &[Value]) -> Vec<Value> {
     let mut values = values.to_vec();
     values.sort_by_key(ToString::to_string);
     values
 }
 
-/// The schema of the object at `pointer` (a `$ref` followed).
 fn object_at<'a>(root: &'a Value, pointer: &str) -> &'a Value {
     let mut found = root.pointer(pointer).unwrap_or_else(|| panic!("no {pointer} in the schema"));
     while let Some(reference) = found.get("$ref").and_then(Value::as_str) {

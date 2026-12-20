@@ -1,8 +1,5 @@
-//! The store format version and the store's stamp (brain.py's `TEMPLATE_VERSION`, `VERSION_FILE`, `_parse_version`,
-//! `store_version`, `_stamp_is_ciphertext` and `cmd_version`, 3345–3436).
-//!
-//! The stamp, `.pinax-version`, holds the format the store was last brought to, a whole number on a line. `pinax
-//! version` compares it with the CLI's: `cli v23, store <shown>`, current only when the two are equal.
+//! The store format version and the store's stamp, `.pinax-version` (brain.py's `TEMPLATE_VERSION`, `VERSION_FILE`,
+//! `_parse_version`, `store_version`, `_stamp_is_ciphertext`, `cmd_version`, 3345–3436).
 
 use std::cmp::Reverse;
 use std::fmt;
@@ -12,15 +9,14 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use regex::Regex;
 
-/// The store format this CLI reads and writes: brain's v22, adopted as v23.
+/// The store format this CLI reads and writes.
 pub const CLI_VERSION: i64 = 23;
 
 /// The store's stamp, at its root.
 pub const STAMP: RelPath = RelPath::from_static(".pinax-version");
 
-/// A stamp's whole number, of any size, as Python's `int` reads brain's: a stamp too large for a machine integer is
-/// still a version, never "unstamped". Ordered as numbers: past 64 bits, newer than every CLI above zero and older
-/// below it, two such ordered by their digits (no leading zeros: the longer is the larger magnitude).
+/// A stamp's whole number, of any size, as Python's `int` reads it: one too large for a machine integer is still a
+/// version, never "unstamped". Ordered as numbers.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stamp {
     /// Below zero past 64 bits: its digits' count and its digits, the larger magnitude the smaller number.
@@ -31,9 +27,8 @@ pub enum Stamp {
     Above((usize, String)),
 }
 
-/// Python's `int(text)` in base 10, as brain's stamp is read: an optional sign, then ASCII digits with single
-/// underscores between them, leading zeros allowed. Python also takes the decimal digits of other scripts; no store
-/// writes them, so they read as no number.
+// Python's `int(text)` in base 10: an optional sign, then ASCII digits with single underscores between them. Python
+// also takes the decimal digits of other scripts; no store writes them, so they read as no number.
 static GRAMMAR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\A([+-]?)([0-9]+(?:_[0-9]+)*)\z").expect("the stamp's grammar is a valid regex"));
 

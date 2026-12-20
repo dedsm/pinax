@@ -1,19 +1,6 @@
 //! The check of the working tree (brain.py 3109–3342, `cmd_check` without `--staged`).
 //!
-//! G1 first: a locked or plain store is one error and nothing else is read. Then the configuration's findings
-//! (judged first and on every run, paths named included: what it declares decides how pages are read), and a
-//! pinax.toml git would not carry. Then each page judged: the pages named, or every page of the store, each read
-//! from the working tree; a page named that is not there, or not in a bucket, is passed over. While the store is not
-//! stamped at the CLI's format, the errors a pending migration is about are warnings, marked deferred, after the
-//! page's own warnings; then the page's state readings, warnings here (the staged gate refuses what a commit adds),
-//! and, on a page with frontmatter, its milestone lines not understood, warnings too. When no page is named, the whole
-//! store's pass follows: G7 (a conflict marker anywhere in a markdown file of the store) and, in an unlocked store,
-//! G5 (the attribute sources besides the root `.gitattributes`), then the link lint (a broken link is never deferred), the parent cycles, horizon nesting, `with`
-//! and `subject` naming person pages, and PERSONAL.md.
-//!
-//! Each rule is its owner's (the Pages context's state lint, milestones and horizon nesting; the Links context's
-//! parent cycles, and a page's texts as the lints of what the author wrote read them, built by its blanking module);
-//! the Gate decides which run, in what order, and how much each finding weighs (D-008, D-009).
+//! Each rule is its owner's; the Gate decides which run, in what order, and how much each finding weighs (D-008, D-009).
 
 use std::collections::BTreeSet;
 
@@ -35,7 +22,6 @@ use crate::ports::AttributeSources;
 use crate::sources::{store_state, unread, untracked_config};
 use crate::verdict::Verdict;
 
-/// What a deferred error says after its message.
 const DEFERRED: &str = "  [deferred until the store is synced]";
 
 /// What a check judges.
@@ -132,8 +118,6 @@ pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
     verdict
 }
 
-/// One page's findings as the check reports them: its errors, then its warnings, then, while the store is not
-/// synced, the errors a pending migration is about, as deferred warnings.
 pub(crate) fn judge_page(found: Vec<Finding>, synced: bool) -> Vec<Finding> {
     let (deferred, kept): (Vec<Finding>, Vec<Finding>) =
         found.into_iter().partition(|f| !synced && f.is_error() && f.rule.migrates);

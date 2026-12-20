@@ -1,11 +1,5 @@
-//! workspaces.md (brain.py 13381–13531, 13692–13756): the store file that keeps the two answers a page does not hold,
-//! the workspaces to ignore for good and those snoozed until a date. Its two sections, `## Ignored` and `## Snoozed`,
-//! are the CLI's, rewritten in place (each entry on a line of its own, sorted; `_(none)_` when there is none) and kept
-//! last; everything else in the file is the person's and kept as it is. A store without the file reads as its
-//! scaffold.
-//!
-//! Its presence is what `contexts.workspaces = auto` turns on: the switch is Configuration's to parse, what `auto`
-//! means here this context's to say (`switched_on`).
+//! workspaces.md (brain.py 13381–13531, 13692–13756): the workspaces to ignore for good and those snoozed until a
+//! date, in its two sections, which the CLI rewrites in place; everything else in the file is the person's.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -23,21 +17,17 @@ pub const WORKSPACES: RelPath = RelPath::from_static("workspaces.md");
 /// How many days a snooze lasts unless `--days` says otherwise.
 pub const SNOOZE_DAYS: i64 = 30;
 
-/// The CLI's two sections, in the file's order.
 const SECTIONS: [&str; 2] = ["Ignored", "Snoozed"];
 
-/// A section's heading (`## <name>`), and an entry of one (`` - `<key>` `` and, anywhere after it, a date).
 static HEADING: LazyLock<Regex> = LazyLock::new(|| pattern(r"^##\s+(.+?)\s*$"));
 static ITEM: LazyLock<Regex> = LazyLock::new(|| pattern(r"^- `([^`]+)`(?:.*?(\d{4}-\d{2}-\d{2}))?"));
 
-/// A run of blank lines, which the file keeps as one.
 static BLANK_RUN: LazyLock<Regex> = LazyLock::new(|| pattern(r"\n{3,}"));
 
 fn pattern(p: &str) -> Regex {
     Regex::new(p).unwrap_or_else(|e| unreachable!("a valid pattern: {e}"))
 }
 
-/// The heading `line` is, when it is one: its name.
 fn heading(line: &str) -> Option<&str> {
     HEADING.captures(line).and_then(|c| c.get(1)).map(|m| m.as_str())
 }
@@ -182,7 +172,6 @@ mod tests {
         s.parse().unwrap_or_else(|e| panic!("{s}: {e:?}"))
     }
 
-    /// A scaffold as a new store's: its prose, then the two sections, empty.
     const SCAFFOLD: &str = "# Workspaces\n\nprose\n\n## Ignored\n\n_(none)_\n\n## Snoozed\n\n_(none)_\n";
 
     #[test]

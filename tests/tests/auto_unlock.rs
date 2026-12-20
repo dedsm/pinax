@@ -1,15 +1,4 @@
-//! A writer or a page reader that finds its store locked for want of the key unlocks it first, when a pinentry can
-//! ask for the GPG key's PIN: a terminal (GPG_TTY), or a display (DISPLAY, WAYLAND_DISPLAY) that is not over SSH. It
-//! runs `pinax encrypt --unlock` under the unlock lock, says so on stderr (its lines counted, never printed on the
-//! command's stdout) and carries on; when the unlock does not work it refuses as before. It never asks for a `--json`
-//! read, the activity warm, anything git runs (GIT_EXEC_PATH), a command of no class (`check`, `encrypt`), or a store
-//! whose key is here but whose filter cannot run. Two commands at once unlock once: the second waits for the first and
-//! carries on from what it left (brain.py's `_auto_unlock`, `_auto_unlock_wanted`, `_pinentry_can_ask` and
-//! `_state_refusal`; brain's test_slow_encryption AutoUnlock cases, with a linked worktree's main checkout as the key
-//! where brain used a fake gpg, and once with a GPG recipient's key that a GnuPG key of the sandbox's opens).
-//!
-//! Every run of the harness is over SSH with no terminal and no display (nobody can answer); a test of a run that may
-//! ask removes SSH_CONNECTION and sets a display.
+//! Auto-unlock of a locked store (brain.py `_auto_unlock`, `_auto_unlock_wanted`, `_pinentry_can_ask`, `_state_refusal`).
 
 use std::path::{Path, PathBuf};
 
@@ -19,13 +8,10 @@ const Q: &str = "projects/q.md";
 
 const UNLOCKING: &str = "pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)";
 
-/// A sandbox whose runs can ask: a display, not over SSH.
 fn at_the_desk() -> Sandbox {
     Sandbox::new().without("SSH_CONNECTION").with_env("DISPLAY", ":0")
 }
 
-/// Makes the store an unlocked one holding `Q`, and a linked worktree of it without a checkout (locked: no key, no
-/// file); the worktree's path.
 fn worktree(s: &Sandbox) -> PathBuf {
     s.crypt_store();
     s.write(Q, &fm("Q", "project", "active", &[], ""));
@@ -55,8 +41,6 @@ fn a_page_reader_unlocks_the_store_first_and_carries_on() {
     assert_eq!(std::fs::read_to_string(wt.join(PAGE)).expect("the page"), "# p\n");
 }
 
-/// Checks out `paths` of HEAD in the worktree `wt` as their ciphertext, the filter passed over: files an unlock
-/// decrypts where it re-smudges.
 fn ciphertext_in(s: &Sandbox, wt: &Path, paths: &[&str]) {
     s.git_in(wt, &["read-tree", "HEAD"]).ok();
     let mut args = vec!["-c", "filter.git-crypt.smudge=cat", "-c", "filter.git-crypt.required=false"];
@@ -99,7 +83,6 @@ fn a_writer_unlocks_it_too_and_a_terminal_can_ask_over_ssh() {
     assert!(std::fs::read_to_string(wt.join("log.md")).expect("the log").contains("an entry"));
 }
 
-/// A run that must not ask: why, the variables it runs with, and its arguments.
 type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
 
 #[test]
@@ -169,7 +152,6 @@ fn a_second_command_waits_for_the_first_and_carries_on_from_its_unlock() {
     let lock = s.hold_unlock_lock(&wt);
     let mut run = s.start(&[("PINAX_DIR", wt.to_str().expect("UTF-8"))], &["q"]);
     run.until("pinax: another command is unlocking the store: waiting for it");
-    // The first command's unlock: the main checkout's key, and the files checked out through the filter.
     let installed = s.installed_key(&wt);
     std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
     std::fs::copy(s.installed_key(&s.store()), &installed).expect("setting up the test: the key installed");

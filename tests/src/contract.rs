@@ -1,7 +1,5 @@
-//! The contracts' published output. Every `--json` document a test reads that names a contract (its `schema` key) is
-//! validated against that contract's schema, derived from its type and printed by the `pinax-schemas` binary, which
-//! `scripts/dev` writes at `PINAX_SCHEMAS` (`jsonschema`, D-003). And each is held to its golden, byte for byte, under
-//! `tests/fixtures/golden/` (brain's `tests/golden/`, renamed by the glossary's table), as an `insta` snapshot.
+//! The contracts' published output: each `--json` document naming a contract is validated against its schema and held to
+//! its golden under `tests/fixtures/golden/` (brain's `tests/golden/`; `jsonschema`, D-003).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -11,7 +9,6 @@ use serde_json::Value;
 
 use crate::fixture;
 
-/// Every contract's schema, by its id, as `pinax-schemas` printed them.
 fn schemas() -> &'static BTreeMap<String, Value> {
     static SCHEMAS: OnceLock<BTreeMap<String, Value>> = OnceLock::new();
     SCHEMAS.get_or_init(|| {
@@ -22,7 +19,6 @@ fn schemas() -> &'static BTreeMap<String, Value> {
     })
 }
 
-/// When `doc` names a contract in its `schema` key, `doc` is valid against that contract's schema.
 #[track_caller]
 pub(crate) fn validate(doc: &Value) {
     let Some(id) = doc.get("schema").and_then(Value::as_str) else { return };
@@ -38,10 +34,8 @@ pub fn schema(id: &str) -> Value {
     schemas().get(id).cloned().unwrap_or_else(|| panic!("{id} is no contract pinax-schemas prints"))
 }
 
-/// insta reads switches that make a mismatch pass (`force_pass`) or rewrite the golden and pass (`update: always`,
-/// `unseen`, `force`) from a config file at the workspace root and from `INSTA_*` variables, neither of which is a test
-/// path the gate lists. A golden is only a judge when none of them is set, so each is refused here, in the harness,
-/// which the gate does list. `scripts/dev` pins the variables too.
+// insta reads switches that make a mismatch pass or rewrite the golden from a config file at the workspace root and from
+// INSTA_* variables, neither of which is a path the gate lists: a golden judges only when none is set, so each is refused here.
 #[track_caller]
 fn insta_judges() {
     let root = crate::checkout();

@@ -1,19 +1,10 @@
-//! The dstask read and what ST25 makes of it (E12 ST25; brain.py 6604–6647 `_dstask_read`, 5193–5208 `_retag_hints`,
-//! 14829–14841 `_task_project_page`, 14844–14865 `_capture_file`'s item): the open tasks through `<dstask> show-open
-//! --`, dstask found by PINAX_DSTASK, `tasks.timeout_seconds` and `tasks.enabled`; `pinax mv` of a person or series
-//! page with no `dstask_tag` prints the line that retags each open task tagged with its old stem, and says so when
-//! dstask cannot be read; `pinax capture --item` records the item, and a capture given no `--about` is about the page
-//! its dstask task's project names. The cases are brain's (test_fast_dstask's reader and mv retag cases, the retag
-//! line of test_fast_series, the --item cases of test_fast_capture_line and test_slow_capture, the dstask-context
-//! case of test_slow_day), renamed by the glossary.
+//! The dstask read and its retag lines (brain.py 6604–6647 `_dstask_read`, 5193–5208 `_retag_hints`, 14829–14865).
 
 use pinax_spec::{Run, Sandbox, fm, task};
 use serde_json::json;
 
-/// The instant every run here is made at.
 const NOW: &str = "2026-12-09T12:00:00Z";
 
-/// A clean store at `NOW` with the stub dstask, holding the now page index.md links to.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_dstask();
     s.clean_store();
@@ -21,12 +12,10 @@ fn store() -> Sandbox {
     s
 }
 
-/// Writes a person page `slug`, with `extra` frontmatter lines.
 fn person(s: &Sandbox, slug: &str, extra: &str) {
     s.write(&format!("resources/{slug}.md"), &fm(slug, "resource", "active", &["person"], extra));
 }
 
-/// `pinax mv <args>`, which must succeed.
 #[track_caller]
 fn mv(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["mv"];
@@ -34,17 +23,13 @@ fn mv(s: &Sandbox, args: &[&str]) -> Run {
     s.pinax(&argv).ok()
 }
 
-/// The stdout lines of `run` that are dstask commands.
 fn retags(run: &Run) -> Vec<&str> {
     run.stdout.lines().filter(|l| l.starts_with("dstask ")).collect()
 }
 
-/// The stderr lines of `run` that speak of dstask.
 fn dstask_notes(run: &Run) -> Vec<&str> {
     run.stderr.lines().filter(|l| l.contains("dstask")).collect()
 }
-
-// ------------------------------------------------------------------ mv's retag lines
 
 #[test]
 fn renaming_a_person_prints_the_retag_line_of_each_open_task_tagged_with_its_old_stem() {
@@ -71,7 +56,7 @@ fn renaming_a_person_prints_the_retag_line_of_each_open_task_tagged_with_its_old
 #[test]
 fn renaming_a_series_prints_the_retag_line_of_its_tasks() {
     // test_fast_series: the dstask retag line for a task tagged with the old stem. A series is renamed only to its
-    // neutral id (`mv --neutral`, ST31), never by hand.
+    // neutral id (`mv --neutral`), never by hand.
     let s = store();
     s.write("resources/sync-sam.md", &fm("Sync Sam", "resource", "active", &["series"], ""));
     s.tasks(&json!([task("u1", 4, &["owed", "sync-sam"], "")]));
@@ -140,7 +125,6 @@ fn a_dstask_with_a_context_active_is_bypassed() {
     assert_eq!(retags(&run), ["dstask 4 modify -pat-doe +pat-roe"]);
 }
 
-/// The note `mv` gives when dstask cannot be read, `detail` being why.
 fn unreadable(detail: &str) -> String {
     format!(
         "note: dstask could not be read ({detail}) — tasks tagged +pat-doe need `dstask <id> modify -pat-doe +pat-roe`"
@@ -222,9 +206,6 @@ fn without_pinax_dstask_the_dstask_on_path_reads_the_repository_dstask_git_repo_
     assert_eq!(s.dstask_calls(), ["show-open --"]);
 }
 
-// ------------------------------------------------------------------ capture --item
-
-/// A store with project-x and the stub dstask, at `NOW`.
 fn capture_store() -> Sandbox {
     let s = store();
     s.write("projects/project-x.md", &fm("Project X", "project", "active", &[], ""));
@@ -232,7 +213,6 @@ fn capture_store() -> Sandbox {
     s
 }
 
-/// `pinax capture <args>`, which must succeed; the content of the one capture in the inbox.
 #[track_caller]
 fn captured(s: &Sandbox, args: &[&str]) -> String {
     let mut argv = vec!["capture"];

@@ -1,21 +1,5 @@
-//! The activity clock (brain.py 6993–7347, 7605–7926; `_warm` and `cmd_activity` 11985–12016): the date of each
-//! page's last substantive activity, the cache it keeps of what it folded, and the text and JSON `pinax activity`
-//! prints.
-//!
-//! "Quiet" means nobody did anything with a page, and a stamp ritual must not reset it: setting `verified`, `next` or
-//! `due` is bookkeeping, not work. A page's activity is the newest of (a) a commit that changed its substance (a body
-//! line outside the generated regions, or its `status:` line); (b) the same change, uncommitted (dated today); (c) a
-//! log line naming it, added by a commit that did not change only the page's frontmatter; (d) its `created` date.
-//! Dates are author dates (a rebase rewrites committer dates). Mechanical commits (Pinax's and brain's: a `sync:`
-//! subject or another the kernel's message language names mechanical, or a mechanical trailer whose value is `true`)
-//! and merge commits do not count; the merged commits do. A page moved keeps its date: the clock pairs a commit's
-//! deleted and added pages itself (`renames`). Without the history (no repository, a shallow clone, a git read that
-//! fails, or one that runs past the time budget) the clock is degraded and every page is dated by its `created` alone.
-//!
-//! What the history read folds is kept between runs in the cache (`activity-v2.json`, its place the adapter's): the
-//! head it read up to, the page set there (each page's blob id) and each page's history entry: paths, dates and ids
-//! only, never page text, for the store is encrypted. A read reuses it at the same head, extends it from its head when
-//! that is an ancestor of HEAD, and recomputes it otherwise, or when it is not a cache of these rules and these paths.
+//! The activity clock (brain.py 6993–7347, 7605–7926; `_warm` and `cmd_activity` 11985–12016): the date of each page's
+//! last substantive activity, the cache it keeps of what it folded, and the text and JSON `pinax activity` prints.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -34,7 +18,6 @@ use crate::ports::{ActivityCache, BlobId, ChangeKind, Commit, History, HistoryEr
 use crate::renames;
 use crate::substance::{Substance, decode, log_net, log_targets, raw_body, stems, substance};
 
-/// How many commits' blobs are read in one batch.
 const CHUNK: usize = 200;
 
 /// The version of the clock's rules, which names its cache file: a cache of other rules is never read (brain's
@@ -135,7 +118,6 @@ pub struct Sources<'a> {
     pub budget: Option<Duration>,
 }
 
-/// What a history entry records of a page: its date, whether a commit or a log line dated it, and the commit.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Entry {
     date: Date,
@@ -143,8 +125,6 @@ struct Entry {
     commit: String,
 }
 
-/// What the history read folds, commit by commit: the page set after the last commit read (each page's blob id), and
-/// each page's history entry.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Folded {
     pages: BTreeMap<RelPath, BlobId>,
@@ -161,7 +141,6 @@ pub fn cache_name() -> String {
     format!("activity-v{ALGO}.json")
 }
 
-/// The page buckets.
 fn page_buckets() -> Vec<&'static str> {
     Bucket::ALL.iter().map(|b| b.dir()).collect()
 }
@@ -171,14 +150,13 @@ fn is_page_path(p: &RelPath) -> bool {
     p.ends_with(".md") && p.split_once('/').is_some_and(|(top, _)| Bucket::of_dir(top).is_some())
 }
 
-/// log.md, or a markdown file anywhere under the archives' folder (brain's `_is_log_path`, which reads deeper than
-/// the archives `rotate-log` writes: a line moved into any of them is no new entry).
+// brain's `_is_log_path`, which reads deeper than the archives `rotate-log` writes: a line moved into any of them is
+// no new entry.
 fn is_log_path(p: &RelPath) -> bool {
     let p = p.as_str();
     p == LOG || (p.starts_with(&format!("{ARCHIVE_DIR}/")) && p.ends_with(".md"))
 }
 
-/// Dates `path` by `entry` when it is newer than what dates it already (or as new, unless `strict`).
 fn bump(dates: &mut BTreeMap<RelPath, Entry>, path: &RelPath, entry: Entry, strict: bool) {
     let newer = match dates.get(path) {
         None => true,
@@ -189,15 +167,12 @@ fn bump(dates: &mut BTreeMap<RelPath, Entry>, path: &RelPath, entry: Entry, stri
     }
 }
 
-/// The plaintext of `id` from `blobs` as text, or a read error naming it.
 fn blob_text(blobs: &BTreeMap<BlobId, Vec<u8>>, id: &BlobId) -> Result<String, HistoryError> {
     blobs.get(id).map(|b| decode(b)).ok_or_else(|| HistoryError::Failed(format!("git cat-file: {}: missing", id.0)))
 }
 
-/// The time a read has left: the clock's time elapsed against the budget's end.
 struct Timer<'a> {
     clock: &'a dyn Clock,
-    /// The time elapsed at which the budget runs out; none: no limit.
     until: Option<Duration>,
 }
 
@@ -206,7 +181,7 @@ impl<'a> Timer<'a> {
         Timer { clock, until: budget.map(|b| clock.elapsed() + b) }
     }
 
-    /// The time left (none: no limit), or `Overrun` when there is none (brain's `_remaining`).
+    // brain's `_remaining`.
     fn left(&self) -> Result<Option<Duration>, Overrun> {
         let Some(until) = self.until else { return Ok(None) };
         match until.checked_sub(self.clock.elapsed()) {
@@ -216,7 +191,6 @@ impl<'a> Timer<'a> {
     }
 }
 
-/// Folds `commits` (oldest first, after what `folded` holds) into the page set and each page's history entry.
 fn apply(
     history: &dyn History,
     commits: &[Commit],
@@ -278,7 +252,6 @@ fn apply(
                         (ChangeKind::Deleted, None, _) => gone.push(path.clone()),
                         (ChangeKind::Added, _, Some(new)) => adds.push((path.clone(), new.clone())),
                         (ChangeKind::Modified, old, Some(new)) => mods.push((path.clone(), old.clone(), new.clone())),
-                        // git names no blob: no page to read.
                         (ChangeKind::Added | ChangeKind::Modified, _, None) => {}
                     }
                 }
@@ -287,7 +260,6 @@ fn apply(
                 if dels.is_empty() || adds.is_empty() { Vec::new() } else { renames::pair(&dels, &adds, &blobs) };
             let paired_d: BTreeSet<&RelPath> = pairs.iter().map(|(d, _)| d).collect();
             let paired_a: BTreeSet<&RelPath> = pairs.iter().map(|(_, a)| a).collect();
-            // page path -> whether this commit changed its substance; the pages whose change was frontmatter only.
             let mut touched: BTreeMap<RelPath, bool> = BTreeMap::new();
             let mut fm_only: BTreeSet<RelPath> = BTreeSet::new();
             for path in dels.iter().map(|(p, _)| p).chain(&gone) {
@@ -356,7 +328,6 @@ fn apply(
     Ok(())
 }
 
-/// The pages whose working copy differs substantively from HEAD.
 fn uncommitted(history: &dyn History, timer: &Timer<'_>) -> Result<BTreeSet<RelPath>, HistoryError> {
     let changed: Vec<_> = history
         .uncommitted(&page_buckets(), timer.left()?)?
@@ -383,8 +354,7 @@ fn uncommitted(history: &dyn History, timer: &Timer<'_>) -> Result<BTreeSet<RelP
     Ok(fresh)
 }
 
-/// The cache file's document (brain's, its keys sorted): the rules' version, the paths the history read covers, the
-/// head it read up to, the page set there and each page's history entry, `[date, "commit" | "log", commit id]`.
+// The cache file's document, brain's, its keys sorted; a history entry is `[date, "commit" | "log", commit id]`.
 #[derive(Debug, Serialize, Deserialize)]
 struct CacheDoc {
     algo: u32,
@@ -394,12 +364,10 @@ struct CacheDoc {
     paths: Vec<String>,
 }
 
-/// The cache's evidence word for a commit's entry, and for a log line's.
 const COMMIT: &str = "commit";
 const LOG_ENTRY: &str = "log";
 
-/// What the cache holds: the head it was read up to and what was folded there; none when there is no cache, or it is
-/// not one of these rules and these paths, or any of it does not parse (brain's `_cache_read`).
+// brain's `_cache_read`.
 fn cache_read(cache: &dyn ActivityCache) -> Option<(String, Folded)> {
     let doc: CacheDoc = serde_json::from_slice(&cache.read(&cache_name())?).ok()?;
     if doc.algo != ALGO || doc.paths != clock_paths() {
@@ -420,7 +388,6 @@ fn cache_read(cache: &dyn ActivityCache) -> Option<(String, Folded)> {
     Some((doc.head, folded))
 }
 
-/// The cache's bytes for `folded`, read up to `head`: paths, dates and object ids only, never page text.
 fn cache_bytes(head: &str, folded: &Folded) -> Vec<u8> {
     let doc = CacheDoc {
         algo: ALGO,
@@ -439,9 +406,8 @@ fn cache_bytes(head: &str, folded: &Folded) -> Vec<u8> {
     serde_json::to_vec(&doc).expect("a map of strings serializes")
 }
 
-/// The history's entries and the pages changed in the working tree, or why the clock is degraded (brain's
-/// `_clock_history` and `_clock_uncommitted`). The cache is written once the history is read, before the working tree
-/// is: a working-tree read that fails leaves a cache that is still right.
+// brain's `_clock_history` and `_clock_uncommitted`. The cache is written once the history is read, before the working
+// tree is: a working-tree read that fails leaves a cache that is still right.
 fn history_read(sources: &Sources<'_>) -> Result<(BTreeMap<RelPath, Entry>, BTreeSet<RelPath>), Degraded> {
     let timer = Timer::start(sources.clock, sources.budget);
     let overrun = || Degraded::Overrun(sources.budget.unwrap_or_default());
@@ -455,7 +421,6 @@ fn history_read(sources: &Sources<'_>) -> Result<(BTreeMap<RelPath, Entry>, BTre
         Repository::NotARepository => Err(Degraded::NotARepository),
         Repository::Failed(why) => Err(Degraded::GitFailed(why)),
         Repository::Shallow => Err(Degraded::Shallow),
-        // No commit yet: nothing but `created`.
         Repository::Empty => Ok((BTreeMap::new(), BTreeSet::new())),
         Repository::Ready { head } => {
             let folded = match cache_read(sources.cache) {
@@ -588,7 +553,6 @@ mod tests {
         d.parse().expect("a date")
     }
 
-    /// A clock on 2026-12-09 whose time elapsed moves on by `step` each time it is read.
     struct Ticking {
         elapsed: Cell<Duration>,
         step: Duration,
@@ -610,8 +574,6 @@ mod tests {
         Ticking { elapsed: Cell::new(Duration::ZERO), step: Duration::from_millis(step_ms) }
     }
 
-    /// A history in memory: its commits (each read from the one after `since`), its blobs, its head, and what was
-    /// asked of it.
     #[derive(Default)]
     struct Memory {
         head: String,
@@ -692,7 +654,6 @@ mod tests {
         Change { kind: ChangeKind::Modified, old: Some(blob(old)), new: Some(blob(new)), path: path(p) }
     }
 
-    /// px added on 2026-11-01 and worked on on 2026-11-10.
     fn history() -> Memory {
         Memory {
             head: "b".repeat(40),

@@ -1,27 +1,12 @@
-//! `pinax config --page P [--json]` (ST51; brain.py's `_config_page`, 11914–11968, and `_resolve_field`, 2374–2444;
-//! the `PageChain` cases of test_fast_config).
-//!
-//! For one page with frontmatter: each per-page setting it takes (`quiet_days` and `lead_days` for a work kind,
-//! `lead_days` for another page with a `due`, `owed_alert_days`, `review_cycle` and `review_anchor` for a person,
-//! `grace_days` for a series), the value in force, the layer it comes from and the chain of layers that could set
-//! it, lowest first, the one that applies marked. The layers: the configuration key (its default, pinax.toml or
-//! local.toml), then each ancestor through `parent` that sets the field, farthest first (the nearest wins), then the
-//! page itself where the field is allowed on it. `quiet_days` answers to `quiet.<attention>` (`quiet.ordinary`
-//! without one), and to `quiet.blocked` alone on a blocked page; an ancestor's reaches only a page with no
-//! `attention`. A value that is not one the field takes sets nothing. Beside them: the page's kind, status,
-//! attention and dates, its activity (an area's the newest of its descendants' too) with the clock's state when it is
-//! degraded, and a person's or series' dstask tag. A page without frontmatter is refused.
+//! `pinax config --page P [--json]` (brain.py `_config_page` 11914–11968, `_resolve_field` 2374–2444).
 
 use pinax_spec::{Run, Sandbox};
 use serde_json::{Value, json};
 
-/// The day brain's `PageChain` cases run on.
 const NOW: &str = "2026-12-09T09:00:00Z";
 
-/// brain's `PageChain` configuration: focus work quiet after 5 days, work with no attention after 10.
 const QUIET: &str = "[quiet]\nfocus = 5\nordinary = 10\n";
 
-/// A page as brain's `PageChain.write` writes it: `extra` frontmatter lines after the dates.
 fn page(title: &str, kind: &str, status: &str, extra: &str) -> String {
     format!(
         "---\ntitle: {title}\nkind: {kind}\nstatus: {status}\nowner: me\ncreated: 2026-11-01\nupdated: 2026-11-01\n\
@@ -29,7 +14,6 @@ fn page(title: &str, kind: &str, status: &str, extra: &str) -> String {
     )
 }
 
-/// A store (no git repository) holding brain's configuration and an area that sets `quiet_days: 30`.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW);
     s.clean_store();
@@ -38,25 +22,21 @@ fn store() -> Sandbox {
     s
 }
 
-/// The project `projects/project-x.md` under the area, `extra` frontmatter lines beside its parent.
 fn project_x(s: &Sandbox, status: &str, extra: &str) {
     let extra = format!("parent: \"[[example-area]]\"\n{extra}");
     s.write("projects/project-x.md", &page("Project X", "project", status, &extra));
 }
 
-/// `config --page <page> --json`, which must succeed.
 #[track_caller]
 fn document(s: &Sandbox, page: &str) -> Value {
     s.pinax(&["config", "--page", page, "--json"]).ok().json()
 }
 
-/// `config --page <page>`'s text, which must succeed.
 #[track_caller]
 fn text(s: &Sandbox, page: &str) -> String {
     s.pinax(&["config", "--page", page]).ok().stdout
 }
 
-/// The labels of a setting's chain, and which of them applies.
 fn chain(setting: &Value) -> Vec<(String, bool)> {
     setting["chain"]
         .as_array()
@@ -66,7 +46,7 @@ fn chain(setting: &Value) -> Vec<(String, bool)> {
         .collect()
 }
 
-/// brain's `test_config_page_prints_the_chain`, the whole text and document of it.
+// brain's `test_config_page_prints_the_chain`, the whole text and document of it.
 #[test]
 fn a_project_shows_its_settings_their_chain_and_its_activity() {
     let s = store();
@@ -134,11 +114,8 @@ fn a_project_shows_its_settings_their_chain_and_its_activity() {
     "#);
 }
 
-/// A row of the worked table: the page's attention, its own `quiet_days` and its status, then the value in force,
-/// its source and the chain's labels when the row checks them.
 type Row<'a> = (&'a str, &'a str, &'a str, i64, &'a str, &'a [&'a str]);
 
-/// brain's worked `quiet_days` table (`PageChain.TABLE`, less the flag's rows: no command here takes one).
 #[test]
 fn quiet_days_follows_brains_worked_table() {
     let table: &[Row<'_>] = &[
@@ -155,7 +132,6 @@ fn quiet_days_follows_brains_worked_table() {
         ("focus", "2", "active", 2, "page", &["pinax.toml quiet.focus", "page"]),
         ("", "9", "active", 9, "page", &[]),
         ("tracking", "", "active", 21, "default quiet.tracking", &[]),
-        // A blocked page answers to quiet.blocked alone.
         ("", "5", "blocked", 0, "default quiet.blocked", &["default quiet.blocked"]),
     ];
     let s = store();
@@ -185,7 +161,7 @@ fn quiet_days_follows_brains_worked_table() {
     }
 }
 
-/// brain's `test_the_nearest_ancestor_wins`.
+// brain's `test_the_nearest_ancestor_wins`.
 #[test]
 fn the_nearest_ancestor_that_sets_a_field_wins() {
     let s = store();
@@ -209,8 +185,6 @@ fn the_nearest_ancestor_that_sets_a_field_wins() {
     );
 }
 
-/// A value the field does not take sets nothing, on the page or on an ancestor; nor does a field on a page it is not
-/// allowed on (a goal's own `quiet_days`), though the goal still inherits it.
 #[test]
 fn a_value_the_field_does_not_take_sets_nothing() {
     let s = store();
@@ -227,8 +201,6 @@ fn a_value_the_field_does_not_take_sets_nothing() {
     assert_eq!((&setting["value"], &setting["source"]), (&json!(30), &json!("ancestor areas/example-area.md")));
 }
 
-/// A page of no work kind takes `lead_days` only when it has a `due`, and inherits it; a page with neither takes no
-/// setting at all.
 #[test]
 fn a_page_with_a_due_date_takes_lead_days_from_its_ancestors() {
     let s = store();
@@ -248,8 +220,6 @@ fn a_page_with_a_due_date_takes_lead_days_from_its_ancestors() {
     assert!(!text(&s, "plain").contains("lead_days"));
 }
 
-/// A person takes the owed alert and the review cycle, neither inherited, and shows its dstask tag: its own, else its
-/// file's stem. A configured anchor is a date, an unset one null.
 #[test]
 fn a_person_shows_its_alert_its_review_cycle_and_its_dstask_tag() {
     let s = store();
@@ -281,8 +251,6 @@ fn a_person_shows_its_alert_its_review_cycle_and_its_dstask_tag() {
     assert!(shown.ends_with("\ndstask_tag       pat          page\n"), "{shown}");
 }
 
-/// A series takes its grace days, its own or the configuration's (an ancestor's never reaches it: only `lead_days`
-/// and `quiet_days` inherit), and shows its dstask tag.
 #[test]
 fn a_series_shows_its_grace_days_and_its_dstask_tag() {
     let s = store();
@@ -298,7 +266,6 @@ fn a_series_shows_its_grace_days_and_its_dstask_tag() {
     assert_eq!((&grace["value"], &grace["source"]), (&json!(2), &json!("page")));
 }
 
-/// With the history, the clock's state is ok and said nowhere; an area's activity is its newest descendant's.
 #[test]
 fn the_activity_is_the_clocks_and_an_areas_is_its_descendants() {
     let s = store();
@@ -319,7 +286,6 @@ fn the_activity_is_the_clocks_and_an_areas_is_its_descendants() {
     assert_eq!(area["evidence"], json!(format!("descendant projects/project-x.md: commit {short}")));
 }
 
-/// A page with no activity date shows `none` and `no date`.
 #[test]
 fn a_page_with_no_date_has_no_activity() {
     let s = store();
@@ -330,7 +296,6 @@ fn a_page_with_no_date_has_no_activity() {
     assert_eq!(line.as_deref(), Some("activity         none         no date (clock degraded: not a git repository)"));
 }
 
-/// A page without frontmatter is refused, and a reference that names no page.
 #[test]
 fn a_page_without_frontmatter_is_refused() {
     let s = store();

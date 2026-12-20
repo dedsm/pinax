@@ -1,23 +1,18 @@
-//! The architecture declaration (`docs/design/architecture/architecture.toml`), parsed into types once: the glossary
-//! the project names, and the contexts: what each owns on disk (`paths`, `crate`), offers other crates (`surface`),
-//! owns of the published language (`published`), reads and uses, and the ports: those a context lists (`ports`) and
-//! where each is defined (`[[port]]`), which the loop's table carries. Keys archcheck does not judge (`owns`,
-//! `implements`, `switch`, the rest of `[project]` but its glossary and parity, a port's adapters) are left to their readers; a context's keys are
-//! all known here, so a misspelt one is refused rather than dropped unread.
+//! The architecture declaration (`docs/design/architecture/architecture.toml`), parsed into types once. Keys archcheck
+//! does not judge are left to their readers; a context's keys are all known here, so a misspelt one is refused rather
+//! than dropped unread.
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use serde::Deserialize;
 
-/// Where a tree keeps its declaration, from the tree's root.
 pub const PATH: &str = "docs/design/architecture/architecture.toml";
 
-/// The value of `reads` that names every other context: the composition root's.
 const READS_ALL: &str = "all contexts and adapters";
 
-/// The id of the context that holds the black-box tests: its crate gets a generated clippy.toml, as the other
-/// crate-less contexts' (tooling, docs) do not.
+// The context that holds the black-box tests: its crate gets a generated clippy.toml, as the other crate-less
+// contexts' (tooling, docs) do not.
 pub const ACCEPTANCE: &str = "acceptance";
 
 #[derive(Debug, Deserialize)]
@@ -25,29 +20,24 @@ pub struct Declaration {
     pub project: Project,
     #[serde(rename = "context")]
     pub contexts: Vec<Context>,
-    /// Each port, and the context whose crate defines it.
     #[serde(default, rename = "port")]
     pub ports: Vec<Port>,
 }
 
-/// A `[[port]]` entry: a trait one context defines, which others may list among their ports.
 #[derive(Debug, Deserialize)]
 pub struct Port {
     pub name: String,
     pub defined_in: String,
 }
 
-/// The values of a port's `defined_in` that name no context: a port the binary reaches outside itself, and one no
-/// code defines yet. Any other value must be a declared context's id.
+// The values of a port's `defined_in` that name no context: a port the binary reaches outside itself, and one no code
+// defines yet.
 const DEFINED_OUTSIDE: [&str; 2] = ["outside the binary", "none"];
 
-/// The `[project]` keys archcheck reads.
 #[derive(Debug, Deserialize)]
 pub struct Project {
-    /// The published language's document, from the tree's root: where a change to a published part is described.
     pub glossary: String,
-    /// Whether the code has reached parity, which the story that reaches it declares: then A2 is equality, before it
-    /// only "nothing more" (D-004, D-025).
+    // Whether the code has reached parity: then A2 is equality, before it only "nothing more" (D-004, D-025).
     #[serde(default)]
     pub parity: bool,
 }
@@ -58,14 +48,11 @@ pub struct Context {
     pub id: String,
     pub name: String,
     pub kind: Kind,
-    /// The crate directory, from the tree's root; none for the areas that are not runtime code.
     #[serde(rename = "crate")]
     pub krate: Option<String>,
     pub paths: Vec<String>,
-    /// The modules other contexts may import.
     #[serde(default)]
     pub surface: Vec<String>,
-    /// The parts of the published language this context owns, each with the paths (within its own) that hold it.
     #[serde(default)]
     pub published: Vec<Published>,
     pub reads: Reads,
@@ -77,7 +64,6 @@ pub struct Context {
     _owns: Vec<String>,
     #[serde(default, rename = "implements")]
     _implements: Vec<String>,
-    /// The ports this context works through, by name, wherever each is defined.
     #[serde(default)]
     pub ports: Vec<String>,
     #[serde(default, rename = "switch")]
@@ -95,8 +81,6 @@ pub enum Kind {
     Tooling,
 }
 
-/// A part of the published language (AGENTS.md rule 7; the glossary's "Published language" sections) and the paths of
-/// one context that hold it: a change to one of them changes the published language.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Published {
@@ -104,9 +88,6 @@ pub struct Published {
     pub paths: Vec<String>,
 }
 
-/// The parts of the published language, declared once: their names in the declaration (kebab-case), their words
-/// for a reader (`Display`), and the list of them all (`VARIANTS`), which the loop's table carries so no reader keeps
-/// a copy. Each is a kind of fact the glossary pins: together they express all of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize, strum::VariantArray)]
 #[serde(rename_all = "kebab-case")]
 pub enum Part {
@@ -115,18 +96,13 @@ pub enum Part {
     RefusalCodes,
     Files,
     Contracts,
-    /// Text and `--json` output pinned outside the contracts: the version line, the encryption state, the
-    /// uncontracted `--json` shapes.
     Output,
-    /// Commit messages and marks: the mechanical subjects and trailer, the gate's mark.
     Messages,
     Environment,
     HookProtocol,
     TestSeam,
 }
 
-/// The contexts a context reads: a list, each with the modules of its surface that are read, or every other context
-/// (the composition root).
 #[derive(Debug)]
 pub enum Reads {
     All,
@@ -159,8 +135,6 @@ impl<'de> Deserialize<'de> for Reads {
 }
 
 impl Declaration {
-    /// The declaration in `text`, checked for what the rules rely on: unique ids, reads of declared contexts, and
-    /// read modules each in the read context's surface.
     pub fn parse(text: &str) -> Result<Declaration, String> {
         let declaration: Declaration = toml::from_str(text).map_err(|e| format!("{PATH}: {e}"))?;
         let mut problems = Vec::new();
@@ -216,9 +190,6 @@ impl Declaration {
         self.contexts.iter().find(|c| c.id == id)
     }
 
-    /// The ports of a context: those its `ports` key lists, then those a `[[port]]` entry defines in it, each once, with
-    /// the id of the context that defines it: none when its entry places it outside every context (`outside the
-    /// binary`). `parse` has refused a listed port no entry declares.
     pub fn ports_of<'a>(&'a self, context: &'a Context) -> Vec<(&'a str, Option<&'a str>)> {
         let defined = |name: &str| {
             self.ports
@@ -237,21 +208,16 @@ impl Declaration {
         out
     }
 
-    /// The contexts that declare a crate.
     pub fn with_crates(&self) -> impl Iterator<Item = (&Context, &str)> {
         self.contexts.iter().filter_map(|c| c.krate.as_deref().map(|k| (c, k)))
     }
 }
 
 impl Context {
-    /// Whether this is domain code, which may depend on no adapter (A4): every runtime context but the adapters and
-    /// the composition root, which reads every context and adapter by declaration.
     pub fn is_domain(&self) -> bool {
         !matches!(self.kind, Kind::Adapter | Kind::Tooling) && !matches!(self.reads, Reads::All)
     }
 
-    /// Whether this context is the process toolkit the program adapters share (`exec`): an adapter crate that lists
-    /// `processes` in its `uses` may depend on it beside its reads.
     pub fn is_toolkit(&self) -> bool {
         self.kind == Kind::Adapter && self.pattern.starts_with("adapter toolkit")
     }
@@ -260,7 +226,6 @@ impl Context {
         self.uses.iter().any(|u| u == "processes")
     }
 
-    /// What this context reads of `target`.
     pub fn read_of(&self, target: &str) -> ReadOf<'_> {
         match &self.reads {
             Reads::All => ReadOf::Every,
@@ -272,13 +237,9 @@ impl Context {
     }
 }
 
-/// What one context reads of another.
 pub enum ReadOf<'a> {
-    /// Every module of its surface: the composition root.
     Every,
-    /// These modules of its surface.
     Modules(&'a [String]),
-    /// Nothing: its reads do not name it.
     Nothing,
 }
 

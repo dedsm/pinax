@@ -1,11 +1,9 @@
-//! `pinax today`: today's date on the run's clock (brain.py's `cmd_today`), so a caller never infers the date from
-//! the store's content. It reads no store.
+//! `pinax today` (brain.py's `cmd_today`): today's date on the run's clock; it reads no store.
 
 use std::io::{self, Write};
 
 use pinax_kernel::clock::Clock;
 
-/// Prints today's date, `YYYY-MM-DD`, on a line of its own.
 pub fn run(clock: &dyn Clock, out: &mut dyn Write) -> io::Result<()> {
     writeln!(out, "{}", clock.today())
 }

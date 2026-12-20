@@ -1,17 +1,6 @@
 //! git's objects as the encryption rules read them (brain.py 2747–2765 `_decrypt_problems`, 2798–2855
 //! `_attribute_sources`, 2957–3049 `_object_types`, `_range_objects`, `_introducing_commits`, `_message_findings`,
-//! `_has_object`; 7296–7311 `_decrypt`): the decrypting read of an encrypted blob judged (G3), the repository's
-//! attribute sources (G5), and the history a push would send or each local ref reaches (the Gate's PushRange).
-//!
-//! A blob is decrypted through git's own smudge route (`cat-file --filters --path`, the staged reads' `smudge`), through
-//! the adapter's pool. The pushed range is `<tip> --not [<remote id>] --remotes=<remote>`: its blobs, with their paths,
-//! from one `rev-list --objects --filter=object:type=blob --filter-provided-objects` (git 2.32 on), which lists the
-//! blobs alone; the commit that brought each blob from one `log --reverse --raw` over the range, as brain reads it,
-//! through the history's `--raw` reader; the messages from `log --format`. The deep check's range is `<ref> [--not <refs walked
-//! before>…]`, over the refs `for-each-ref` lists; a blob a ref names directly, which no tree holds, is an error
-//! (brain passed it over). git's pre-push lines are parsed here too (`push_lines`). The working tree's attribute files
-//! are the ones `ls-files --others` lists (every file git does not track, ignored ones included): git's listing stands
-//! in for brain's walk of the store, and the tracked ones are the index's (D-014).
+//! `_has_object`; 7296–7311 `_decrypt`). The working tree's attribute files are those `ls-files --others` lists (D-014).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
@@ -48,8 +37,6 @@ pub fn push_lines(text: &str) -> Vec<PushLine> {
         .collect()
 }
 
-/// The arguments naming `range` to rev-list and log: a push's `<tip> --not [<remote id>] --remotes=<remote>`, a
-/// ref's `<ref> [--not <walked>…]` (every name a full ref name, so none reads as an option).
 fn range_args(range: &Range) -> Vec<String> {
     match range {
         Range::Push { tip, known, remote } => {
@@ -69,8 +56,6 @@ fn range_args(range: &Range) -> Vec<String> {
     }
 }
 
-/// The objects `rev-list --objects` lists past the commits, each with its path: none for a root tree, or for an object
-/// a ref names directly.
 fn listed_objects(out: &[u8]) -> Vec<(ObjectId, Option<String>)> {
     String::from_utf8_lossy(out)
         .lines()
@@ -81,7 +66,6 @@ fn listed_objects(out: &[u8]) -> Vec<(ObjectId, Option<String>)> {
         .collect()
 }
 
-/// The refs `for-each-ref --format=%(refname)` lists, in its order; a line that is no full ref name is an error.
 fn listed_refs(out: &[u8]) -> Result<Vec<RefName>, PushRangeError> {
     String::from_utf8_lossy(out)
         .lines()
@@ -90,8 +74,7 @@ fn listed_refs(out: &[u8]) -> Result<Vec<RefName>, PushRangeError> {
         .collect()
 }
 
-/// Each blob the commits of `log --reverse --raw -z --no-abbrev --format=%x01%H%x00` add or change to, with the first
-/// commit to do it (brain.py 2991–3001): a record per commit, its id, then its `--raw` records.
+// brain.py 2991–3001.
 fn added_blobs(out: &[u8]) -> BTreeMap<ObjectId, ObjectId> {
     let mut first = BTreeMap::new();
     for record in out.split(|b| *b == 1).skip(1) {
@@ -107,9 +90,7 @@ fn added_blobs(out: &[u8]) -> BTreeMap<ObjectId, ObjectId> {
     first
 }
 
-/// The commits of `log -z --format=%H%x00%B`, each with its message: an id and a message, then the next, all
-/// NUL-separated (git keeps no NUL in a message). Anything else is an error, never a commit passed over: a message is
-/// judged whole, whatever bytes it holds.
+// A message is judged whole, whatever bytes it holds: anything but id and message pairs is an error.
 fn commit_messages(out: &[u8]) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
     let text = String::from_utf8_lossy(out);
     let mut fields: Vec<&str> = text.split('\0').collect();
@@ -129,8 +110,6 @@ fn commit_messages(out: &[u8]) -> Result<Vec<(ObjectId, String)>, PushRangeError
 }
 
 impl Repo {
-    /// Why the encrypted blob `id`, read at `path`, is no plaintext a commit may hold, or none: what the smudge route
-    /// read, classified.
     fn judge(&self, id: &ObjectId, path: &RelPath) -> Option<Undecryptable> {
         match self.smudge(id.as_str(), path.as_str(), None) {
             Ok(plain) if plain.is_empty() => Some(Undecryptable::Empty),
@@ -140,7 +119,6 @@ impl Repo {
         }
     }
 
-    /// `judge` over each of `blobs`, through the pool, in their order; a blob whose worker panicked fails.
     pub(crate) fn judge_all(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
         parallel_map(blobs, |(id, path)| self.judge(id, path), |_| false)
             .into_iter()
@@ -148,15 +126,12 @@ impl Repo {
             .collect()
     }
 
-    /// The bytes of each blob of `ids`, keyed by its id.
     pub(crate) fn blob_map(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError> {
         let wanted: BTreeSet<&str> = ids.iter().map(ObjectId::as_str).collect();
         let raw = self.raw_blobs(&wanted)?;
         Ok(ids.iter().filter_map(|id| raw.get(id.as_str()).map(|b| (id.clone(), b.clone()))).collect())
     }
 
-    /// The repository's attribute sources: the index's paths (from the snapshot, listed once a run), the working
-    /// tree's untracked paths, info/attributes and attr.tree.
     pub(crate) fn attributes(&self) -> AttributeSources {
         let snap = self.snapshot();
         let index =
@@ -201,7 +176,7 @@ impl PushRange for Repo {
     }
 
     fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError> {
-        // git lists the blobs alone (`object:type=blob`), a blob a ref names among them (`--filter-provided-objects`
+        // git (2.32 on) lists the blobs alone (`object:type=blob`), a blob a ref names among them (`--filter-provided-objects`
         // leaves out the commits and tags named, never a blob).
         let mut args: Vec<String> = ["rev-list", "--objects", "--filter=object:type=blob", "--filter-provided-objects"]
             .map(str::to_owned)

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# check.d: beside the build
+# The prose rule (AGENTS.md rule 11): code comments (the Rust files of crates/, tests/, tools/ and xtask/) and the
+# living documents (AGENTS.md, the build loop's README, skills and agent, the glossary, the architecture notes, the
+# epic format and its template) carry no story, criterion or proposal id and no person's name. A decision record
+# (`D-0NN`) is the place a reason lives and may be cited. Epics, stories, decision records and the proposals list are
+# history and are not read. tests/fixtures/prose holds this check's own planted failures and is skipped.
+# A comment is what follows `//` (not a URL's `://`) or `/*` on a line; the rules match any case. A proposal id is read
+# from two digits (P1 is the gate's pre-push rule). Files untracked but not ignored are read too.
+# Usage: scripts/check.d/prose [<root>]   (the checkout by default; the tree at <root> when given, as its tests do)
+set -euo pipefail
+
+cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}"
+
+# One row per rule: the pattern, then what it names.
+rules=(
+    '\bST[0-9]+\b|a story id'
+    '\bAC[0-9]+\b|a criterion id'
+    '\bP[0-9]{2,}\b|a proposal id'
+    '\bDavid\b|a person'"'"'s name'
+)
+
+mapfile -d '' code < <(git ls-files -z --cached --others --exclude-standard -- 'crates/*.rs' 'tests/*.rs' 'tools/*.rs' 'xtask/*.rs' ':!tests/fixtures/prose')
+mapfile -d '' docs < <(git ls-files -z --cached --others --exclude-standard -- AGENTS.md .claude/skills/pinax/README.md '.claude/skills/pinax/skills/*/SKILL.md' \
+    '.claude/agents/*.md' docs/design/architecture/glossary.md docs/design/architecture/notes.md \
+    docs/design/epics/index.md docs/design/epics/_template.md)
+
+found=0
+for rule in "${rules[@]}"; do
+    pattern=${rule%%|*}
+    what=${rule#*|}
+    # In code, only what follows a `//` counts: a comment, whole-line or trailing.
+    if ((${#code[@]})) && hits=$(grep -niE -H -e "(^|[^:])(//|/\*).*($pattern)" -- "${code[@]}"); then
+        sed "s/^/prose: $what in a comment: /" <<<"$hits"
+        found=1
+    fi
+    if ((${#docs[@]})) && hits=$(grep -niE -H -e "($pattern)" -- "${docs[@]}"); then
+        sed "s/^/prose: $what in a living document: /" <<<"$hits"
+        found=1
+    fi
+done
+
+if ((found)); then
+    echo "prose: AGENTS.md rule 11: say what the code does today and only the reason it cannot show; history lives in" \
+        "the epics, the decision records and the proposals list, and a longer reason goes in a decision record, cited" \
+        "as D-0NN" >&2
+    exit 1
+fi

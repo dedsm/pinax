@@ -1,8 +1,5 @@
-//! git-crypt's keys (brain.py's `_key_file`, `_key_sample`, `_KEY_MAGIC`, `_recipient_key` and
-//! `_encrypt_verify_key`): where a checkout keeps its own key, what a key file starts with, which of the store's
-//! blobs a key is tried on before it is installed, and the store's GPG recipients: each a file of the store's key
-//! encrypted to one GPG key, which gpg decrypts for an unlock and `pinax encrypt --verify-key` compares with the
-//! checkout's key.
+//! git-crypt's keys and the store's GPG recipients (brain.py `_key_file`, `_key_sample`, `_KEY_MAGIC`,
+//! `_recipient_key`, `_encrypt_verify_key`).
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -20,7 +17,6 @@ pub const KEY_MAGIC: &[u8] = b"\0GITCRYPTKEY";
 /// The directory of the store's GPG recipients: one file per key the store's key is encrypted to.
 pub const RECIPIENTS: &str = ".git-crypt/keys/default/0/";
 
-/// How many of the store's encrypted blobs a key may be tried on, at most.
 const SAMPLED: usize = 64;
 
 /// Where the checkout whose git directory is `git_dir` keeps git-crypt's key.
@@ -46,8 +42,6 @@ pub fn sample(repo: &dyn RepoProbe) -> Option<Vec<u8>> {
     ids.iter().filter_map(|id| repo.blob(id)).find(|bytes| is_ciphertext(bytes))
 }
 
-/// The store's GPG recipients: the files git tracks directly under `RECIPIENTS` named `*.gpg`, sorted, each with its
-/// file name.
 fn recipients(repo: &dyn RepoProbe) -> Vec<(RelPath, String)> {
     let mut found: Vec<(RelPath, String)> = repo
         .tracked_files()
@@ -65,11 +59,11 @@ fn key_unavailable(message: String) -> Refusal {
     Refusal::new(RefusalCode::KeyUnavailable, message)
 }
 
-/// The most a recipient file may hold: a git-crypt key encrypted to one GPG key is a few hundred bytes.
+// A git-crypt key encrypted to one GPG key is a few hundred bytes.
 const RECIPIENT_MAX: usize = 64 * 1024;
 
-/// The recipient file at `path` decrypted by gpg; why not. It is read as a regular file of at most `RECIPIENT_MAX`
-/// bytes: a link to a device or a FIFO, or a file past the bound, never reaches gpg.
+// A regular file of at most `RECIPIENT_MAX` bytes: a link to a device or a FIFO, or a file past the bound, never
+// reaches gpg.
 fn decrypt(files: &dyn StoreFiles, keyring: &dyn Keyring, path: &RelPath, batch: bool) -> Result<Vec<u8>, String> {
     let bytes = files.read_prefix(path, RECIPIENT_MAX + 1).map_err(|e| format!("cannot be read ({e})"))?;
     if bytes.len() > RECIPIENT_MAX {

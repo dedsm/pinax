@@ -1,10 +1,4 @@
-//! The inbox findings (brain.py 10961–11022, `_inbox_findings` on the working tree): whether each capture in the
-//! inbox is well formed. It is when it is named `<YYYY-MM-DD>-<HHMM>-e-<8 hex>.md` after its own `captured` stamp and
-//! its content's hash, has frontmatter holding only a capture's keys, each one non-empty value, a `captured` stamp
-//! that is a real date and a time, and some text after it. A capture that is not is a warning in the working tree (a
-//! malformed file is the person's to fix or delete) and an error in a capture the commit adds (`staged`); an `about` that names no single page is a warning wherever it is
-//! judged, since the page may have moved since the capture was made. A file that cannot be read as text is passed
-//! over.
+//! The inbox findings (brain.py 10961–11022, `_inbox_findings`): whether each capture in the inbox is well formed.
 
 use std::cell::OnceCell;
 
@@ -19,10 +13,9 @@ use pinax_pages::resolve::{RefIndex, store_pages};
 use crate::capture::{EntryId, KEYS};
 use crate::inbox::captures;
 
-/// A capture that is not well formed.
 const MALFORMED: Rule = Rule::new("capture.malformed");
 
-/// A capture's `about` that names no single page.
+// A warning wherever it is judged: the page may have moved since the capture was made.
 const ABOUT: Rule = Rule::new("capture.about");
 
 /// The inbox findings of the working tree, whose files are `files` (the store's files git sees), read from `store`.
@@ -41,8 +34,6 @@ pub fn staged(added: &[RelPath], files: &[RelPath], store: &dyn StoreFiles) -> V
     judge(&texts, &|| store_pages(files, store), Severity::Error)
 }
 
-/// The findings on each capture of `texts`, by path: what makes it malformed weighs `malformed`; an `about` naming no
-/// single page among `pages` (read only when a capture has an `about`) is a warning.
 fn judge(texts: &[(&RelPath, String)], pages: &dyn Fn() -> Vec<(RelPath, Page)>, malformed: Severity) -> Vec<Finding> {
     let read = OnceCell::new();
     let index = OnceCell::new();
@@ -102,7 +93,6 @@ fn judge(texts: &[(&RelPath, String)], pages: &dyn Fn() -> Vec<(RelPath, Page)>,
     findings
 }
 
-/// What a capture's name says: its date, its time and its id.
 pub(crate) struct Name<'a> {
     pub(crate) date: &'a str,
     time: &'a str,
@@ -110,7 +100,6 @@ pub(crate) struct Name<'a> {
 }
 
 impl<'a> Name<'a> {
-    /// The parts of `name` when it is `<YYYY-MM-DD>-<HHMM>-e-<8 hex>.md`.
     pub(crate) fn of(name: &'a str) -> Option<Name<'a>> {
         let stem = name.strip_suffix(".md")?;
         let b = stem.as_bytes();
@@ -131,13 +120,11 @@ impl<'a> Name<'a> {
         shape.then(|| Name { date: &stem[..10], time: &stem[11..15], id: &stem[16..] })
     }
 
-    /// The `captured` stamp it names: `YYYY-MM-DD HH:MM`.
     fn stamp(&self) -> String {
         format!("{} {}:{}", self.date, &self.time[..2], &self.time[2..])
     }
 }
 
-/// Whether `s` is a capture's stamp: `YYYY-MM-DD HH:MM` (the time's digits as they are), on a day the calendar has.
 fn is_stamp(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 16
@@ -163,7 +150,6 @@ mod tests {
         worktree(&listed, &store).iter().map(ToString::to_string).collect()
     }
 
-    /// The inbox file holding `text`, named after its own hash at 08:00 on 2026-12-10.
     fn named(text: &str) -> String {
         format!("raw/inbox/2026-12-10-0800-{}.md", EntryId::of(text))
     }

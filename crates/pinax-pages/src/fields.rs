@@ -1,12 +1,4 @@
-//! The field registry: every frontmatter field the CLI knows, declared once, in canonical serialisation order
-//! (brain.py 194–289, `Field` and `FIELDS`).
-//!
-//! The order is the frontmatter codec's: a page is written with the known fields in this order, then the others in the
-//! page's own. A row says the field's type, whether it is one of the v8 schema's core fields, where it may appear (a
-//! page tag from `shapes`, or a kind from `kinds`; neither is anywhere), whether a page without it takes its nearest
-//! ancestor's, whether `set` may write it, and its bounds, choices, pattern or the tag a page it names must carry.
-//! Validation, the writers and the manual's table read these rows; a key in neither the registry nor the store's
-//! `schema.extra_fields` is unknown.
+//! The field registry (brain.py 194–289, `Field` and `FIELDS`).
 
 use pinax_kernel::date::{CADENCE, Date};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -66,7 +58,6 @@ pub struct Field {
 }
 
 impl Field {
-    /// A free-text field that may appear anywhere, set by nothing: the base every row below changes.
     const fn text(name: &'static str) -> Field {
         Field {
             name,
@@ -84,12 +75,10 @@ impl Field {
         }
     }
 
-    /// One of the v8 schema's core fields, of type `ty`, settable as `settable` says.
     const fn core(name: &'static str, ty: FieldType, settable: bool) -> Field {
         Field { ty, core: true, settable, ..Field::text(name) }
     }
 
-    /// A settable shape field of type `ty`.
     const fn shaped(name: &'static str, ty: FieldType, doc: &'static str) -> Field {
         Field { ty, settable: true, doc, ..Field::text(name) }
     }

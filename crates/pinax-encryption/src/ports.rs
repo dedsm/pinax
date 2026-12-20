@@ -1,7 +1,4 @@
-//! The encryption context's ports: what it asks of the repository (RepoProbe, which the git adapter implements), of
-//! git-crypt (GitCrypt, the git-crypt adapter's) and of gpg (Keyring, the gpg adapter's: decrypting a recipient file,
-//! and nothing else). It reads a path at HEAD through the kernel's Revisions and a
-//! working file through the kernel's StoreFiles.
+//! The encryption context's ports: the repository (`RepoProbe`), git-crypt (`GitCrypt`) and gpg (`Keyring`).
 
 use std::any::Any;
 use std::collections::BTreeMap;
@@ -324,8 +321,7 @@ mod memory {
         }
     }
 
-    /// git-crypt in memory: a lock another command holds or not, and nothing else it can do (the unlock itself is
-    /// the black-box tests').
+    /// git-crypt in memory: a lock another command holds or not, and nothing else.
     #[derive(Clone, Debug, Default)]
     pub struct MemoryGitCrypt {
         /// Whether another command holds the unlock lock, and whether it lets go within the wait.

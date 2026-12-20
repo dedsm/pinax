@@ -1,11 +1,5 @@
-//! The store's crypt state: a total decision, taken in a fixed order (brain.py's `_crypt_state`, `_filter_problem`,
-//! `_head_signs_encryption`, `_names_the_filter` and `_ciphertext_files`).
-//!
-//! `Unlocked` when this checkout has the key and the filter can run (the only state that is written, committed or
-//! pushed); else `Locked` on any sign of encryption (the key, a `filter=git-crypt` line in HEAD's or the working
-//! `.gitattributes`, a `.git-crypt/` entry in HEAD, a tracked working file that is still ciphertext); else `Plain`
-//! (never encrypted: read, never written). A directory that is no git repository at all is `Off`. Filter keys alone
-//! decide nothing, and the `.gitattributes` bytes are the gate's (G4), not the state's.
+//! The store's crypt state (brain.py `_crypt_state`, `_filter_problem`, `_head_signs_encryption`,
+//! `_names_the_filter`, `_ciphertext_files`).
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -85,14 +79,11 @@ pub enum Remedy {
     Git(String),
 }
 
-/// The filter's keys, each with the verb git-crypt's command takes there.
 pub(crate) const FILTER_KEYS: [(&str, &str); 3] =
     [("filter.git-crypt.clean", "clean"), ("filter.git-crypt.smudge", "smudge"), ("diff.git-crypt.textconv", "diff")];
 
-/// The key that makes git refuse to run without the filter.
 pub(crate) const REQUIRED_KEY: &str = "filter.git-crypt.required";
 
-/// The working and HEAD file whose lines may name the filter.
 const GITATTRIBUTES: RelPath = RelPath::from_static(".gitattributes");
 
 /// The state of the store at `store`, from its repository (`probe`), its HEAD (`revisions`) and its working files
@@ -122,7 +113,6 @@ fn locked(cause: Cause) -> CryptState {
     CryptState::Locked(Locked { cause, hooks: true })
 }
 
-/// Why the filter cannot run, or `None` when it can.
 fn filter_problem(probe: &dyn RepoProbe) -> Option<FilterProblem> {
     let config = probe.crypt_config();
     for (key, verb) in FILTER_KEYS {
@@ -146,14 +136,12 @@ fn filter_problem(probe: &dyn RepoProbe) -> Option<FilterProblem> {
     if probe.is_true(REQUIRED_KEY) { None } else { Some(FilterProblem::NotRequired) }
 }
 
-/// Whether anything but the key says the store is encrypted: the working `.gitattributes`, HEAD's, a `.git-crypt/`
-/// entry in HEAD, or a tracked working file that is still ciphertext. Whatever cannot be read is no sign.
+// Whatever cannot be read is no sign.
 fn signs_of_encryption(probe: &dyn RepoProbe, revisions: &dyn Revisions, files: &dyn StoreFiles) -> bool {
     let working = files.read_bytes(&GITATTRIBUTES).is_ok_and(|b| names_the_filter(&String::from_utf8_lossy(&b)));
     working || head_signs_encryption(revisions) || has_ciphertext_file(probe, files)
 }
 
-/// HEAD's `.gitattributes` names the filter, or HEAD holds a `.git-crypt` entry.
 fn head_signs_encryption(revisions: &dyn Revisions) -> bool {
     let crypt_dir = RelPath::from_static(CRYPT_DIR);
     if matches!(revisions.at_head(&crypt_dir), Ok(Revision::Tree | Revision::Blob(_))) {
@@ -162,13 +150,10 @@ fn head_signs_encryption(revisions: &dyn Revisions) -> bool {
     matches!(revisions.at_head(&GITATTRIBUTES), Ok(Revision::Blob(b)) if names_the_filter(&String::from_utf8_lossy(&b)))
 }
 
-/// A line holds `filter=git-crypt` as a word of its own.
 fn names_the_filter(text: &str) -> bool {
     text.lines().any(|line| line.split_whitespace().any(|word| word == "filter=git-crypt"))
 }
 
-/// A tracked file that is not plaintext by rule still starts with git-crypt's header in the working tree (its first
-/// ten bytes read, a regular file only).
 fn has_ciphertext_file(probe: &dyn RepoProbe, files: &dyn StoreFiles) -> bool {
     probe
         .tracked_files()
@@ -265,7 +250,6 @@ impl Remedy {
         Some(format!("{first}`{command}`{note}"))
     }
 
-    /// The pinax command it runs, when it is one, its note, and whether the hooks go in first.
     pub(crate) fn command(&self) -> Option<(&'static str, &'static str, bool)> {
         match self {
             Remedy::Unlock { hooks_first } => Some((UNLOCK_COMMAND, " (needs your GPG key)", *hooks_first)),
@@ -281,7 +265,6 @@ pub const UNLOCK_COMMAND: &str = "pinax encrypt --unlock";
 /// The command that points a store's filters back at Pinax: what a locked store whose filters moved names.
 pub const REPOINT_COMMAND: &str = "pinax encrypt --repoint";
 
-/// The command that installs the hooks, which a remedy runs first when the hooks check failed.
 pub(crate) const HOOKS_INSTALL: &str = "pinax hooks --install";
 
 impl fmt::Display for Remedy {
@@ -328,7 +311,6 @@ mod tests {
         RelPath::new(text).expect("a store path")
     }
 
-    /// A repository with the key and a filter that runs.
     fn unlocked() -> MemoryRepo {
         MemoryRepo::new(Checkout::Repository { has_key: true })
             .with_config("filter.git-crypt.clean", &format!("\"{GC}\" clean"))

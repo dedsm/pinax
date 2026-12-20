@@ -1,16 +1,10 @@
-//! Milestone findings in `pinax check` on the working tree (E10): on a work page (a goal, an initiative, a project or
-//! an area), a checkbox line under `## Milestones` that starts like a date but is not `- [ ] YYYY-MM-DD — <text>` is a
-//! warning on its line, which `--strict` counts as an error: every date reader would pass it over in silence
-//! (brain.py 6689–6800, `_blank_generated`, `_milestone_scan` and `_milestone_findings`, and the milestone part of
-//! `cmd_check`; test_fast_dates' Milestones and NearMisses). The section runs to the next `#` or `##` heading; a
-//! verbatim span or a generated region in it holds no milestone.
+//! Milestone findings in `pinax check` (brain.py 6689–6800, `_blank_generated`, `_milestone_scan`, `_milestone_findings`;
+//! test_fast_dates' Milestones and NearMisses).
 
 use pinax_spec::{Sandbox, fm};
 
-/// The form a dated milestone takes.
 const FORM: &str = "- [ ] YYYY-MM-DD — <text>";
 
-/// A clean store holding each (path, text) of `pages`.
 fn store(pages: &[(&str, &str)]) -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
@@ -20,17 +14,14 @@ fn store(pages: &[(&str, &str)]) -> Sandbox {
     s
 }
 
-/// A page of `kind` with nothing else to report, its body followed by `body`.
 fn page(kind: &str, body: &str) -> String {
     format!("{}{body}", fm("P", kind, "idea", &[], ""))
 }
 
-/// The 1-based line of `text` that holds `needle`.
 fn line_of(text: &str, needle: &str) -> usize {
     text.lines().position(|l| l.contains(needle)).expect("the line is in the text") + 1
 }
 
-/// The warning on the milestone line `near` (as Python's `repr` prints it) at `path:line`.
 fn not_understood(path: &str, line: usize, near: &str) -> String {
     format!(
         "{path}:{line}: milestone line not understood: {near} — a dated milestone reads `{FORM}`: a real date, an em \
@@ -38,7 +29,6 @@ fn not_understood(path: &str, line: usize, near: &str) -> String {
     )
 }
 
-/// The warnings `pinax check` gives on a store holding `projects/p.md` with `text`, which must pass.
 fn warnings_on(text: &str) -> Vec<String> {
     let s = store(&[("projects/p.md", text)]);
     s.pinax(&["check"]).ok().warnings().into_iter().map(str::to_owned).collect()

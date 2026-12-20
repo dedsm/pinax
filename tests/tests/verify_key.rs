@@ -1,11 +1,7 @@
-//! `pinax encrypt --verify-key`: each GPG recipient of the store (`.git-crypt/keys/default/0/*.gpg`), decrypted by gpg,
-//! must give the key this checkout holds; gpg is found as PINAX_GPG > the path the build baked in > PATH (brain.py's
-//! `_encrypt_verify_key`; brain's test_slow_encryption InitWithGpg case, whose store `pinax init --gpg-key` makes in
-//! ST24: here git-crypt's `add-gpg-user` makes it).
+//! `pinax encrypt --verify-key` (brain.py `_encrypt_verify_key`; brain's test_slow_encryption InitWithGpg case).
 
 use pinax_spec::{RECIPIENTS, Sandbox};
 
-/// Makes the store an unlocked one whose key is encrypted to a new GnuPG key: that key's fingerprint.
 fn gpg_store(s: &Sandbox) -> String {
     s.gpg_store_at(&s.store())
 }
@@ -30,7 +26,6 @@ fn each_recipient_that_gives_this_checkouts_key_is_named() {
 fn a_recipient_that_holds_another_stores_key_is_named() {
     let s = Sandbox::new();
     let fpr = gpg_store(&s);
-    // Another store's key, encrypted to the same GnuPG key, in this store's recipient file.
     s.write_bytes(&format!("{RECIPIENTS}/{fpr}.gpg"), &s.foreign_recipient(&fpr));
     let run = s.pinax(&["encrypt", "--verify-key"]).code(1);
     assert_eq!(run.stdout, "");
@@ -44,7 +39,6 @@ fn every_recipient_is_compared_not_only_the_first() {
     let second = s.gpg_key("second");
     s.add_recipient_at(&s.store(), &second);
     let (first, last) = if main < second { (main, second) } else { (second, main) };
-    // The recipient that sorts last holds another store's key.
     s.write_bytes(&format!("{RECIPIENTS}/{last}.gpg"), &s.foreign_recipient(&last));
     let run = s.pinax(&["encrypt", "--verify-key"]).code(1);
     assert_eq!(run.stdout, opens(&first));
@@ -90,7 +84,6 @@ fn the_gpg_pinax_gpg_names_is_the_one_that_runs() {
         said.len() == 1 && said[0].starts_with(&prefix) && said[0].contains(&nowhere.display().to_string()),
         "{said:?}"
     );
-    // Empty means unset: the gpg on PATH.
     let run = s.pinax_env(&[("PINAX_GPG", "")], &["encrypt", "--verify-key"]).ok();
     assert_eq!(run.stdout, opens(&fpr));
 }

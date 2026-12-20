@@ -1,12 +1,5 @@
 //! The files `capture` writes (brain.py 6660–6676, 9315–9358, 14752–14765, 14844–14898: `INBOX_*`, `_inbox_id`,
 //! `cmd_capture`, `_capture_body`, `_about_link`, `_capture_file`, `_inbox_render`, `_title_file`, `_TITLE_RE`).
-//!
-//! An inbox capture is `raw/inbox/<YYYY-MM-DD>-<HHMM>-<id>.md`: frontmatter (`captured: YYYY-MM-DD HH:MM` from the
-//! clock, then `about` as a link to the page it is about, then `item`, then `from`), then the text as typed with only the
-//! whitespace around it dropped. The id is `e-` and the first eight hex digits of the SHA-1 of the file's whole
-//! content, so the same capture in the same minute has the same name. A named raw file is `raw/<date>-<title>.md`:
-//! the text as given, behind an `about` link when there is one. Neither is ever edited or overwritten: `raw/` is
-//! immutable.
 
 use std::fmt;
 
@@ -25,7 +18,6 @@ pub const INBOX_DIR: &str = "raw/inbox";
 /// Pinax does not have).
 pub const KEYS: [&str; 4] = ["captured", "about", "item", "from"];
 
-/// The longest `--from` value.
 const FROM_MAX: usize = 64;
 
 /// An inbox capture's id: `e-` and the first eight hex digits of the SHA-1 of the file's whole content.
@@ -64,13 +56,10 @@ impl Text {
         Ok(Text(given))
     }
 
-    /// As an inbox capture holds it: its line breaks made `\n`, the whitespace around it dropped, its inner whitespace
-    /// kept.
     fn body(&self) -> String {
         strip(&self.0.replace("\r\n", "\n")).to_owned()
     }
 
-    /// As a named raw file holds it: as given, ending with a line break.
     fn as_given(&self) -> String {
         if self.0.ends_with('\n') { self.0.clone() } else { format!("{}\n", self.0) }
     }
@@ -113,7 +102,6 @@ impl FromView {
     }
 }
 
-/// The longest `--item` value, in characters.
 const ITEM_MAX: usize = 300;
 
 /// The item a capture is about (a path, `dstask:<uuid>`, …): one line of 1 to 300 characters, not starting or
@@ -196,7 +184,6 @@ pub fn named(today: Date, text: &Text, about: Option<&PageRef>, title: &Title) -
     Capture::Named { path, content }
 }
 
-/// `YYYY-MM-DD HH:MM`: the minute a capture was made.
 fn stamp(when: LocalDateTime) -> String {
     format!("{} {:02}:{:02}", when.date(), when.hour(), when.minute())
 }

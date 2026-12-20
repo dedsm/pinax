@@ -1,14 +1,5 @@
 //! Links as a page writes them (brain.py 1739–1860: `WIKILINK_RE`, `MD_LINK_RE`, `SCHEME_RE`, `_ref_values`,
 //! `_page_wiki_targets`).
-//!
-//! Internal links are `[[wikilinks]]`: `[[target]]`, `[[target#heading]]`, `[[target|label]]`; the target is a bare
-//! slug, resolved store-wide by file name, or a store path without `.md`. External links have a scheme (`https:`,
-//! `mailto:`, `dstask:`) and are never resolved. A markdown link (`[text](target)`, an image's `![…](…)` aside) to a
-//! relative path is neither: the lint warns about it.
-//!
-//! A page's links are its `parent` (a bare one too: reindex nests by it), `source`, `links`, `with` and `subject`, and
-//! its body outside the verbatim spans. A field is read as brain's `str()` reads it, quirks included: a list where a
-//! single value belongs reads as Python prints the list.
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
@@ -18,17 +9,14 @@ use regex::Regex;
 
 use crate::verbatim::lintable;
 
-/// A wikilink: its target captured, its heading and label read past.
 static WIKILINK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\[\[([^\]|\n#]+)(?:#[^\]|\n]*)?(?:\|[^\]\n]*)?\]\]").expect("a valid pattern"));
 
-/// A markdown link: its target captured, without angle brackets or a title. brain's pattern opens with `(?<!!)`, so an
-/// image is no link; the regex crate has no lookbehind, so `markdown_targets` skips a match a `!` comes before and
-/// looks again from the next character, which is what the lookbehind does.
+// brain's pattern opens with `(?<!!)`; the regex crate has no lookbehind, so `markdown_targets` skips a match a `!`
+// comes before and looks again from the next character.
 static MARKDOWN_LINK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"\[[^\]\n]*\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)"#).expect("a valid pattern"));
 
-/// A URL scheme at the start of a target.
 static SCHEME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z][A-Za-z0-9+.-]*:").expect("a valid pattern"));
 
 /// The target of each wikilink in `text`, stripped, in order; an empty one is none.
@@ -60,12 +48,12 @@ pub fn is_external(target: &str) -> bool {
     SCHEME.is_match(target) || target.starts_with('#')
 }
 
-/// The text of `key` as brain reads it (`str(page.fields.get(key) or "")`): empty when the page has no truthy value.
+// brain's `str(page.fields.get(key) or "")`.
 fn field_text(page: Option<&Page>, key: &str) -> String {
     page.and_then(|p| p.get(key)).filter(|v| !v.is_falsy()).map(Value::to_python_str).unwrap_or_default()
 }
 
-/// The lines of a reference field (`_ref_values`): each item of a list, a single value as one, nothing as none.
+// brain's `_ref_values`.
 fn ref_values(page: Option<&Page>, key: &str) -> Vec<String> {
     match page.and_then(|p| p.get(key)) {
         Some(Value::List(items)) => items.clone(),
@@ -118,7 +106,7 @@ mod tests {
     #[test]
     fn a_markdown_link_that_is_an_images_is_none() {
         assert_eq!(markdown_targets("[a](x.md) ![b](y.png) [c](<z.md>) [d](w.md \"T\")"), ["x.md", "z.md", "w.md"]);
-        // brain's lookbehind fails at the image's `[`, and the scan goes on from the next character.
+        // brain's lookbehind fails at the image's `[`.
         assert_eq!(markdown_targets("![a [b](c.md)"), ["c.md"]);
     }
 

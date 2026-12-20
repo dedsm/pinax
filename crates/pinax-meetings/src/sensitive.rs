@@ -1,10 +1,5 @@
 //! The sensitive set (brain.py 5247–5280 and 4796–4806, `_person_subject`, `_sensitive_kind`, `_sensitive_paths` and
 //! `_stem_is_neutral`): the pages whose very file name would say who they are about, and where each belongs.
-//!
-//! A series (tagged `series`), a meeting page (one whose `parent` is a series) and a report (a perf-review or evidence
-//! page whose `subject` is a person, not `me`) are the whole list: nothing else gets a neutral id. A series and a
-//! report sit directly under their bucket at their neutral stem; a meeting page at `resources/<series id>/<date>-<series id>.md`, its date from
-//! its file name.
 
 use std::collections::BTreeMap;
 
@@ -19,9 +14,7 @@ use pinax_pages::schema::ShapeTag;
 use crate::neutral::is_neutral;
 
 /// Whether the meetings and reviews commands run, `setting` being `contexts.meetings` in force: refused with
-/// ContextOff when it is `off`. `auto` turns the context on when the store has series, perf or evidence pages, and
-/// every command here works on one (a series `new` creates, a sensitive page `mv --neutral` renames, the sensitive
-/// pages N1 and N2 judge), so under `auto` they run, and with no such page they find nothing.
+/// ContextOff when it is `off`; `auto` runs them, and with no such page they find nothing.
 pub fn switched_on(setting: Switch) -> Result<(), Refusal> {
     match setting {
         Switch::Off => Err(Refusal::new(
@@ -80,11 +73,9 @@ pub fn meeting_path(series_id: &str, date: Date) -> RelPath {
     RelPath::new(&format!("resources/{series_id}/{date}-{series_id}.md")).expect("a store path")
 }
 
-/// Whether the page `page` at `path`, sensitive as `kind` says, already sits at its neutral path: a series and a
-/// report directly under its bucket by a neutral stem (`<bucket>/<id>.md`), a meeting page at its series' path for its
-/// date. The whole path is judged, never the stem alone: git-crypt leaves every folder name in plaintext, so a neutral
-/// stem in a folder that names the person (`resources/jane-doe/n-7k3q9x.md`) still says who the page is about (brain
-/// judged the stem alone, `_stem_is_neutral`: a bug this does not keep).
+/// Whether the page `page` at `path`, sensitive as `kind` says, already sits at its neutral path. The whole path is
+/// judged, never the stem alone: git-crypt leaves folder names in plaintext (brain judged the stem alone,
+/// `_stem_is_neutral`).
 pub fn at_neutral_path(path: &RelPath, page: &Page, kind: Sensitive, index: &RefIndex<'_>) -> bool {
     if kind != Sensitive::Meeting {
         return path.as_str().split('/').count() == 2 && is_neutral(stem(path.as_str()));
@@ -105,7 +96,6 @@ mod tests {
         RelPath::new(text).expect("a path")
     }
 
-    /// The page `front` makes, read as the store reads one (Pages' `store_pages` over the kernel's in-memory store).
     fn page(front: &str) -> Page {
         let at = path("resources/x.md");
         let store = MemoryStore::new().with(at.clone(), format!("---\n{front}---\n"));

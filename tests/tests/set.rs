@@ -1,24 +1,17 @@
-//! `pinax set PAGE FIELD VALUE`, `pinax unset PAGE FIELD` and `pinax done PAGE` (E13; brain.py 4468–4659): one
-//! field of one page rewritten in place, coerced by the field registry (settable, bounds, enums, `today`), `updated`
-//! stamped, `started` and `finished` stamped when the status crosses into active or done, and the page refused
-//! when the write would break it: its schema, a `with` or `subject` that names no person, a parent loop, a horizon
-//! nesting error it would add. The cases are brain's (test_fast_fields, test_fast_plan, test_fast_horizon,
-//! test_fast_store_flag and the writer rows of test_slow_encryption), renamed by the glossary.
+//! `pinax set`, `pinax unset` and `pinax done` (brain.py 4468–4659; test_fast_fields, test_fast_plan, test_fast_horizon,
+//! test_fast_store_flag and the writer rows of test_slow_encryption).
 
 use pinax_spec::{Sandbox, fm};
 
-/// The day the runs see: after the pages' own dates, as brain's tests have it.
+// After the pages' own dates, as brain's tests have it.
 const DAY: &str = "2026-12-09";
 
-/// A clean store at `DAY`.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.clean_store();
     s
 }
 
-/// `pinax <args>`, which must succeed saying nothing on stderr and change `path` alone (nothing at all when `path`
-/// is `None`); what it printed.
 #[track_caller]
 fn wrote(s: &Sandbox, args: &[&str], path: Option<&str>) -> String {
     let mut before = s.tree();
@@ -33,7 +26,6 @@ fn wrote(s: &Sandbox, args: &[&str], path: Option<&str>) -> String {
     run.stdout
 }
 
-/// `pinax <args>`, which must exit 1, print nothing on stdout and write nothing; what it said on stderr.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str]) -> String {
     let before = s.tree();
@@ -43,19 +35,17 @@ fn refused(s: &Sandbox, args: &[&str]) -> String {
     run.said().join("\n")
 }
 
-/// A person page at resources/<slug>.md.
 fn person(s: &Sandbox, slug: &str) {
     s.write(&format!("resources/{slug}.md"), &fm(slug, "resource", "active", &["person"], ""));
 }
 
-/// A series at resources/<sid>.md with the person `with` (written too).
 fn series(s: &Sandbox, sid: &str, with: &str) {
     person(s, with);
     let with = format!("with:\n  - \"[[{with}]]\"\n");
     s.write(&format!("resources/{sid}.md"), &fm("Series", "resource", "active", &["series"], &with));
 }
 
-/// A goal page's text, its horizon and parent given when there are any (brain's `goal` in test_fast_horizon).
+// brain's `goal` in test_fast_horizon.
 fn goal(title: &str, horizon: Option<&str>, parent: Option<&str>) -> String {
     let mut extra = String::new();
     if let Some(h) = horizon {
@@ -66,8 +56,6 @@ fn goal(title: &str, horizon: Option<&str>, parent: Option<&str>) -> String {
     }
     fm(title, "goal", "active", &[], &extra)
 }
-
-// ------------------------------------------------------------------ set
 
 #[test]
 fn set_writes_the_field_in_its_place_and_stamps_updated() {
@@ -400,8 +388,6 @@ fn a_nesting_error_already_in_the_store_blocks_no_unrelated_edit() {
     s.pinax(&["check"]).ok();
 }
 
-// ------------------------------------------------------------------ unset
-
 #[test]
 fn unset_removes_the_field_and_stamps_updated() {
     let s = store();
@@ -455,8 +441,6 @@ fn unset_refuses_a_horizon_nesting_error_it_would_add() {
     s.pinax(&["check"]).ok();
 }
 
-// ------------------------------------------------------------------ done
-
 #[test]
 fn done_marks_the_page_done_and_stamps_finished() {
     let s = store();
@@ -501,9 +485,6 @@ fn done_refuses_a_page_already_invalid_saying_the_problems_pre_date_it() {
     assert_eq!(refused(&s, &["done", "bare"]), "pinax: projects/bare.md has no frontmatter");
 }
 
-// ------------------------------------------------------------------ the store
-
-/// Each writer of this story, as the encryption tests run it on a store holding the page `p`.
 const WRITERS: [&[&str]; 4] =
     [&["set", "p", "status", "done"], &["unset", "p", "due"], &["tag", "p", "+x"], &["done", "p"]];
 

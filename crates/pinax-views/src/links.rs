@@ -1,9 +1,5 @@
-//! A page's backlinks, as text (`pinax links --to P`) and as pinax.links/1 (`--json`): one computed view, rendered
-//! twice (brain.py 2266–2275, `cmd_links`; 10637–10662, `_links_doc` and `_link_ref`; 1635–1644, `page_ref`).
-//!
-//! The text is one line per page, its reference as a link writes it (the slug of a page directly under a bucket, the
-//! path without `.md` deeper), sorted; or `(no pages link to <stem>)`. The document names the page and the pages that
-//! link to it, each a PageRef, sorted by path; a store it cannot read has no page and none linking to it.
+//! A page's backlinks, as text (`pinax links --to P`) and as pinax.links/1 (brain.py 2266–2275, `cmd_links`; 10637–10662,
+//! `_links_doc` and `_link_ref`; 1635–1644, `page_ref`).
 
 use pinax_kernel::relpath::RelPath;
 use pinax_links::lint::Backlink;
@@ -34,8 +30,6 @@ impl Named {
         stem(self.path.as_str())
     }
 
-    /// Its reference as a link writes it: the slug of a page directly under a bucket (or at the root), else its path
-    /// without `.md`.
     fn reference(&self) -> &str {
         reference(self.path.as_str())
     }

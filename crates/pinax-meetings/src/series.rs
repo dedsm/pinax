@@ -1,7 +1,5 @@
 //! The series shape of `new resource --series --with P [--cadence --grace-days --dstask-tag]` (brain.py 4216–4256,
-//! `cmd_new`'s series branch): a recurring 1:1 or group meeting, `active` unless a status is given, titled "Meeting
-//! series" unless a title is, never `started` (it is no work in flight), named by a neutral id and never by a slug.
-//! The flags are checked in brain's order and each shape field coerced as `set` coerces it.
+//! `cmd_new`'s series branch).
 
 use pinax_kernel::date::{Date, LocalDateTime};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -25,7 +23,6 @@ pub struct Flags<'a> {
     pub dstask_tag: Option<&'a str>,
 }
 
-/// A BadValue refusal saying `why`.
 fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }

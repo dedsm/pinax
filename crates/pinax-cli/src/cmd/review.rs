@@ -1,8 +1,5 @@
 //! `pinax review [--stale N] [--log N] [--json]` and `review --since N` (brain.py 9146–9308, `cmd_review` and
-//! `_review_window`): the read-only briefing, the Attention context's review view computed from the same read `day`
-//! and `health` compute (`state`; with no time budget on the clock, as a briefing is asked for), rendered by the Views
-//! context as text or JSON; with `--since`, the weekly cut over the pages and log.md alone. A configuration that cannot
-//! be read stops it (exit 1); an invalid one is warned of on stderr, and the defaults used.
+//! `_review_window`).
 
 use std::io::Write;
 
@@ -15,8 +12,6 @@ use super::state::{Ask, briefed, paged};
 use super::{Context, Ran, Stop, json};
 use crate::args::ReviewArgs;
 
-/// Runs `review` with `args`: the briefing or the window on stdout, exit 0; a configuration that cannot be read on
-/// stderr, exit 1.
 pub fn run(args: &ReviewArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if let Some(days) = args.since {
         let today = cx.clock.today();

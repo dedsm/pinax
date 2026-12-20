@@ -1,5 +1,4 @@
-//! The port Workspaces reaches git through: what git says of the repository a folder is in. The git adapter
-//! implements it; the domain's tests hold an in-memory probe.
+//! The port Workspaces reaches git through: what git says of the repository a folder is in.
 
 use std::path::PathBuf;
 

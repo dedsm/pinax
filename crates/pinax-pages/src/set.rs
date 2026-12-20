@@ -1,21 +1,5 @@
 //! `pinax set PAGE FIELD VALUE` and `pinax unset PAGE FIELD` (brain.py 4365–4419 and 4468–4631: `SETTABLE`,
-//! `_coerce_field`, `_store_findings`, `_plan_set`, `_plan_unset`): one field of one page rewritten in place, planned
-//! as a write set.
-//!
-//! `set` takes a field the registry marks settable and a value that is not blank (`Setting::parse`, before the page is
-//! read). The value is coerced by the field: a status or an attention must be one of the schema's names, a date
-//! field takes `today` for the clock's date, a shape field is coerced by its row (stripped; a reference wrapped in
-//! `[[ ]]`, a list of them from a comma list; refused with the row's reason), a bare `parent` is made a reference,
-//! and any other core field takes the value as given. A status that crosses into active or done stamps `started` or
-//! `finished` when the page has none. `updated` is today. The page is refused when the write would break it: its
-//! validation's errors, and for `with`, `subject` or `parent` what only the whole store can say (a reference that
-//! names no single file, a `with` or `subject` that names no person, a parent loop through it), and for a goal's
-//! `horizon` or `parent` a horizon nesting error it would add.
-//!
-//! `unset` removes any field but a required one, re-validated the same way; a field the page lacks is no write.
-//!
-//! `add_item` adds one item to a list field (`track`'s claim in `repos`), `updated` stamped and the page re-validated
-//! the same way, with the findings of a rule another context owns on it beside its own.
+//! `_coerce_field`, `_store_findings`, `_plan_set`, `_plan_unset`).
 
 use pinax_kernel::date::Date;
 use pinax_kernel::finding::Finding;
@@ -64,7 +48,6 @@ impl From<Refusal> for EditError {
     }
 }
 
-/// A BadValue refusal saying `why`.
 pub(crate) fn bad(why: impl Into<String>) -> EditError {
     EditError::Refused(Refusal::new(RefusalCode::BadValue, why))
 }
@@ -77,32 +60,26 @@ pub fn read(files: &dyn StoreFiles, path: &RelPath) -> Result<Page, EditError> {
     parse(&text).ok_or_else(|| Refusal::new(RefusalCode::NoFrontmatter, format!("{path} has no frontmatter")).into())
 }
 
-/// The errors of validating `page`, about to be saved at `path` in `store`.
 pub(crate) fn errors(path: &RelPath, page: &Page, store: &Store<'_>) -> Vec<Finding> {
     let at = validate::Store { files: store.files, listed: store.listed };
     validate_page(path, Some(page), true, store.extra, at, None).into_iter().filter(Finding::is_error).collect()
 }
 
-/// The InvalidPage refusal of `errors`, under `head`.
 pub(crate) fn invalid(head: &str, errors: &[Finding]) -> EditError {
     let said: Vec<String> = errors.iter().map(ToString::to_string).collect();
     Refusal::new(RefusalCode::InvalidPage, format!("{head}\n  {}", said.join("\n  "))).into()
 }
 
-/// What a writer says when a page would be saved broken.
 pub(crate) const INVALID: &str = "refusing to write invalid page:";
 
-/// Whether `page` is a goal.
 fn is_goal(page: &Page) -> bool {
     page.text("kind") == Some(Kind::Goal.name())
 }
 
-/// Whether the page has a value for `key` that Python reads as true.
 fn truthy(page: &Page, key: &str) -> bool {
     page.get(key).is_some_and(|v| !v.is_falsy())
 }
 
-/// A frontmatter value of text.
 fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
 }
@@ -134,7 +111,6 @@ impl Setting {
     }
 }
 
-/// The value a shape field takes from the command line's text (`fields::coerce`), its refusal an edit's.
 fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, EditError> {
     crate::fields::coerce(f, value, today).map_err(EditError::Refused)
 }
@@ -179,7 +155,6 @@ pub fn set(
             text(value)
         }
         _ if f.core && f.ty == FieldType::Date => {
-            // `today`, so a caller never hand-types a date (and never copies one out of the store).
             let value = if value == "today" { today.to_string() } else { value.to_owned() };
             if value.parse::<Date>().is_err() {
                 return Err(bad(format!("{} must be an ISO YYYY-MM-DD date (or 'today')", f.name)));
@@ -187,7 +162,6 @@ pub fn set(
             Value::Text(value)
         }
         _ if !f.core => coerce(f, value, today)?,
-        // A parent is a reference: written as one, the gate sees it.
         "parent" => Value::Text(PageRef::written(value)),
         _ => text(value),
     };
@@ -214,9 +188,6 @@ pub fn set(
     Ok(plan)
 }
 
-/// What only the whole store can say about `page`, about to be saved at `path` (brain's `_store_findings`): each
-/// reference of a field that must name a person (`with`, `subject`: the registry's `refers_to`) that names no single
-/// file, each that names a page that is not a person, and each parent loop through it. The page takes the place of its copy on disk.
 pub(crate) fn store_findings(
     path: &RelPath,
     page: &Page,
@@ -235,7 +206,6 @@ pub(crate) fn store_findings(
     Ok(found)
 }
 
-/// The store's pages `on_disk`, `page` in the place of its copy at `path`, or after them.
 pub(crate) fn with_page(on_disk: Vec<(RelPath, Page)>, path: &RelPath, page: &Page) -> Vec<(RelPath, Page)> {
     let mut pages: Vec<(RelPath, Page)> = on_disk.into_iter().filter(|(p, _)| p != path).collect();
     pages.push((path.clone(), page.clone()));
@@ -282,10 +252,9 @@ pub fn unset(unsetting: &Unsetting, path: &RelPath, store: &Store<'_>, today: Da
     Ok(plan)
 }
 
-/// The plan that adds `item` to the list field `field` of the page at `path` in `store`, after the items it holds,
-/// today being `today`: `updated` is today, and the page is refused when the write would break it, by its validation's
-/// errors and the errors `more` finds on it (a rule another context owns, such as a workspace claim's), or when the
-/// field holds a value that is no list, which is kept. It says nothing: the caller words what it did.
+/// The plan that adds `item` to the list field `field` of the page at `path` in `store`, `updated` stamped `today`.
+/// The page is refused when the write would break it (its validation's errors and the errors `more` finds) or when the
+/// field holds a value that is no list. It prints nothing.
 pub fn add_item(
     path: &RelPath,
     field: &str,
@@ -322,7 +291,6 @@ mod tests {
 
     use super::*;
 
-    /// Links that find nothing wrong.
     struct NoLinks;
 
     impl StoreLinks for NoLinks {

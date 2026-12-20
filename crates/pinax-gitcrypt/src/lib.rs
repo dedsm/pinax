@@ -1,7 +1,6 @@
-//! The git-crypt adapter: the one place git-crypt runs (brain.py's `_gc_run`, `_require_gitcrypt`), the key files
-//! an unlock reads, stages and installs, and the unlock lock
-//! (`pinax/unlock.lock` in a checkout's git directory) its commands take turns on (brain.py's `_open_unlock_lock`,
-//! `_flock_within`), behind the encryption context's GitCrypt port.
+//! The git-crypt adapter: the one place git-crypt runs (brain.py's `_gc_run`, `_require_gitcrypt`), with the key files
+//! an unlock reads and the unlock lock (brain.py's `_open_unlock_lock`, `_flock_within`), behind the encryption
+//! context's GitCrypt port.
 
 pub mod cli;
 mod lock;

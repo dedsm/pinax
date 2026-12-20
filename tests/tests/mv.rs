@@ -1,16 +1,10 @@
-//! `pinax mv PAGE DEST [--event] [--parent P]` (E7 ST14; brain.py 4752–4894, 4946–5192, less `--neutral`, N2 and
-//! modules): a page moved to `<bucket>/<slug>`, its stem kept store-unique, every `[[link]]` to it rewritten outside
-//! the verbatim spans (bodies and reference fields alike: path-qualified ones always, bare ones on a rename), its
-//! `updated` stamped, a note when its status or kind does not fit the bucket, and index.md rebuilt; a note written
-//! for oneself leaves raw/ only as an event page (`--event`). The cases are brain's (test_fast_fields, the mv cases of
-//! test_slow_commit and test_slow_encryption), renamed by the glossary, and brain's `cmd_mv` itself.
+//! `pinax mv` (brain.py 4752–4894, 4946–5192, `cmd_mv`; test_fast_fields, the mv cases of test_slow_commit and
+//! test_slow_encryption).
 
 use pinax_spec::{Run, Sandbox, fm};
 
-/// The day the runs see: after the pages' own dates, as brain's tests have it.
 const DAY: &str = "2026-12-09";
 
-/// A clean store at `DAY`, with the now page the index.md reindex starts from links to.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.clean_store();
@@ -18,7 +12,6 @@ fn store() -> Sandbox {
     s
 }
 
-/// `pinax mv <args>`, which must succeed; the run.
 #[track_caller]
 fn mv(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["mv"];
@@ -26,7 +19,6 @@ fn mv(s: &Sandbox, args: &[&str]) -> Run {
     s.pinax(&argv).ok()
 }
 
-/// `pinax mv <args>`, which must exit 1, print nothing on stdout and write nothing; what it said on stderr.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str]) -> String {
     let mut argv = vec!["mv"];
@@ -38,17 +30,13 @@ fn refused(s: &Sandbox, args: &[&str]) -> String {
     run.said().join("\n")
 }
 
-/// Whether the store holds a file at `rel`.
 fn exists(s: &Sandbox, rel: &str) -> bool {
     s.store().join(rel).exists()
 }
 
-/// The stderr lines but reindex's note on pages without a summary.
 fn notes(run: &Run) -> Vec<&str> {
     run.said().into_iter().filter(|l| !l.contains("have no 'summary'")).collect()
 }
-
-// ------------------------------------------------------------------ moving
 
 #[test]
 fn a_move_rewrites_path_links_and_leaves_bare_ones_that_still_resolve() {
@@ -206,8 +194,6 @@ fn a_page_without_frontmatter_moves_as_it_is() {
     assert_eq!(s.read("resources/notes-2.md"), "# Notes\n\nSee [[notes-2]].\n");
 }
 
-// ------------------------------------------------------------------ notes
-
 #[test]
 fn an_unfinished_page_moved_to_archive_is_noted() {
     let s = store();
@@ -225,8 +211,6 @@ fn a_page_moved_out_of_its_kind_s_bucket_is_noted() {
     assert_eq!(run.said(), ["note: kind 'project' pages normally live in projects/ — moved anyway"]);
     assert!(exists(&s, "areas/p.md"));
 }
-
-// ------------------------------------------------------------------ out of raw/
 
 #[test]
 fn a_note_leaves_raw_as_an_event_page() {
@@ -343,8 +327,6 @@ fn raw_is_left_only_by_a_note_adopted_as_an_event_page() {
     }
 }
 
-// ------------------------------------------------------------------ refusals
-
 #[test]
 fn each_refusal_says_why_and_moves_nothing() {
     let s = store();
@@ -400,8 +382,6 @@ fn a_rename_is_refused_while_bare_links_to_the_old_stem_are_ambiguous() {
          them)"
     );
 }
-
-// ------------------------------------------------------------------ the store
 
 #[test]
 fn an_unlocked_store_takes_mv() {

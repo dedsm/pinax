@@ -1,10 +1,5 @@
-//! Bringing the stamp and the store's version together: the note `check` gives when the store's stamp is not the
-//! CLI's format (brain.py's `cmd_check`, 3327–3335) and the stamp `version --stamp` writes (`cmd_version`,
-//! 3421–3428).
-//!
-//! The note is a verdict with its own message and remedy, never an error: a rebuild ships a new CLI before `sync`
-//! runs, and the gate must not block in that window. The root only prints it. The skew and stamp-drop errors are
-//! `skew`'s.
+//! The note `check` gives when the store's stamp is not the CLI's format (brain.py's `cmd_check`, 3327–3335) and the
+//! stamp `version --stamp` writes (`cmd_version`, 3421–3428).
 
 use std::fmt;
 
@@ -33,7 +28,6 @@ impl fmt::Display for Remedy {
 /// The note on a stamp that differs from the CLI's format. Its text is `store is <seen>, CLI expects v23 — <remedy>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StampNote {
-    /// What the stamp says: `vN`, or `unstamped`.
     seen: String,
     /// What to do about it.
     pub remedy: Remedy,
@@ -46,7 +40,8 @@ impl fmt::Display for StampNote {
 }
 
 /// The note `store` earns: none when it is at the CLI's format. A locked stamp is not drift, the version being
-/// unknown rather than different (a locked store stops the check before it gets here).
+/// unknown rather than different. It is a note, never an error: a rebuild ships a new CLI before `sync` runs, and the
+/// gate must not block in that window.
 pub fn note(store: &StoreVersion) -> Option<StampNote> {
     match store {
         StoreVersion::Locked => None,

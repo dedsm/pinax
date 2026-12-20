@@ -1,6 +1,4 @@
-//! Pages as brain's tests write them, and a store `check` finds clean: stamped at the format the CLI writes, with
-//! the owner's PERSONAL.md. Without the stamp, `check` defers the errors a pending migration is about; without
-//! PERSONAL.md, it warns.
+//! Pages as brain's tests write them, and a store `check` finds clean.
 
 use crate::{Run, Sandbox};
 

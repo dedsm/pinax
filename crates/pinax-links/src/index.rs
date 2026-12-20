@@ -1,10 +1,5 @@
 //! index.md's generated region (brain.py 3458–3569: `_select_quarter`, `_select_horizon`, `SECTIONS`, `_parent_slug`,
-//! `_index_line`, `_reindex_render`): seven sections, one line per page, `- [[ref]] — `status` · `attention` —
-//! summary`, a page under its parent when its parent is in the same section, `_(none)_` for an empty section.
-//!
-//! Person, org, event, digest and series pages are catalogued elsewhere and never listed; a page without frontmatter
-//! is not listed. A line holds no quiet marker or anything else that depends on the date or the configuration: the
-//! index is committed.
+//! `_index_line`, `_reindex_render`).
 
 use std::collections::BTreeSet;
 
@@ -15,28 +10,21 @@ use pinax_pages::schema::{Bucket, Horizon, ShapeTag, Status};
 
 use crate::generated::{Catalog, Entry};
 
-/// What reindex starts an index.md from when the store has none (brain's, its name renamed).
+/// What reindex starts an index.md from when the store has none.
 pub const HEAD: &str =
     "# Index — Pinax Store\n\nMaster catalog. One line per page.\n\n**▶ Current focus:** [[now]]\n\n";
 
-/// The statuses of work not finished.
 const LIVE: &[Status] = &[Status::Idea, Status::Planned, Status::Active, Status::Blocked];
 
-/// The statuses of work put away.
 const FINISHED: &[Status] = &[Status::Done, Status::Archived];
 
-/// Which of a section's candidates it lists.
 #[derive(Clone, Copy)]
 enum Select {
     All,
-    /// Goals reaching a quarter.
     Quarter,
-    /// Goals reaching further, and every goal below one.
     Horizon,
 }
 
-/// A section: its title, the buckets its pages come from, the statuses it lists (none: every status but the
-/// finished ones), and which of those it keeps.
 struct Section {
     title: &'static str,
     buckets: &'static [Bucket],
@@ -44,7 +32,7 @@ struct Section {
     select: Select,
 }
 
-/// The sections, in order (brain's `SECTIONS`). archive/ pages belong in the Archive section whatever their status.
+// brain's `SECTIONS`.
 const SECTIONS: &[Section] = &[
     Section { title: "Goals (this quarter)", buckets: &[Bucket::Goals], statuses: Some(LIVE), select: Select::Quarter },
     Section {
@@ -65,22 +53,19 @@ const SECTIONS: &[Section] = &[
     },
 ];
 
-/// The bucket `entry` is in.
 fn bucket(entry: &Entry) -> Option<Bucket> {
     discover::bucket_of(&entry.path)
 }
 
-/// Its status, as brain's `fields.get("status", "")` reads it.
+// brain's `fields.get("status", "")`.
 fn status(entry: &Entry) -> String {
     entry.page.as_ref().and_then(|p| p.get("status")).map(|v| v.to_python_str()).unwrap_or_default()
 }
 
-/// Whether `named` is one of `statuses`.
 fn among(named: &str, statuses: &[Status]) -> bool {
     statuses.iter().any(|s| s.name() == named)
 }
 
-/// Whether a section listing `statuses` lists `entry`, from `from`.
 fn in_section(entry: &Entry, statuses: Option<&[Status]>, from: Bucket) -> bool {
     if entry.page.is_none() || catalogued_elsewhere(entry) {
         return false;
@@ -93,29 +78,25 @@ fn in_section(entry: &Entry, statuses: Option<&[Status]>, from: Bucket) -> bool 
     }
 }
 
-/// Whether `entry` is listed by a directory or by its parent rather than by the index (brain's
-/// `is_catalogued_elsewhere`): a shape tag catalogued elsewhere is an item of its `tags`. brain intersects the shapes
-/// with `set(tags)`, which for a `tags` written as text is its characters, so such a page is never catalogued
-/// elsewhere (where `has_tag`, which the directories use, finds a tag as a part of the text).
+// brain's `is_catalogued_elsewhere`: it intersects the shapes with `set(tags)`, which for a `tags` written as text is
+// its characters, so such a page is never catalogued elsewhere (`has_tag`, which the directories use, finds a tag as a
+// part of the text).
 fn catalogued_elsewhere(entry: &Entry) -> bool {
     let Some(Value::List(tags)) = entry.page.as_ref().and_then(|p| p.get("tags")) else { return false };
     ShapeTag::ALL.iter().any(|shape| shape.catalogued_elsewhere() && tags.iter().any(|t| t == shape.name()))
 }
 
-/// The goal `entry`'s horizon.
 fn horizon(entry: &Entry) -> Horizon {
     entry.page.as_ref().map_or(Horizon::Quarter, Horizon::of)
 }
 
-/// The bare slug of `entry`'s parent, whatever form its `parent` takes: `[[hub]]`, `[[bucket/dir/hub]]`, padded or
-/// bare (brain's `_parent_slug`).
+// brain's `_parent_slug`.
 fn parent_slug(entry: &Entry) -> String {
     let value = entry.value("parent").unwrap_or_default();
     let target = ref_target(&value);
     strip(target.rsplit('/').next().unwrap_or_default()).to_owned()
 }
 
-/// The goals of `candidates` that a section keeps.
 fn select(candidates: Vec<&Entry>, select: Select) -> Vec<&Entry> {
     match select {
         Select::All => candidates,
@@ -139,7 +120,6 @@ fn select(candidates: Vec<&Entry>, select: Select) -> Vec<&Entry> {
     }
 }
 
-/// `entry`'s line, `depth` levels in.
 fn line(entry: &Entry, depth: usize, catalog: &Catalog) -> String {
     let attention = entry.value("attention").map(|a| format!(" · `{a}`")).unwrap_or_default();
     let summary = entry.value("summary").or_else(|| entry.value("title")).unwrap_or_else(|| entry.slug().to_owned());
@@ -151,7 +131,6 @@ fn line(entry: &Entry, depth: usize, catalog: &Catalog) -> String {
     )
 }
 
-/// Appends `entry`'s line and, under it, its children's among `candidates`, `seen` the pages above it.
 fn emit(
     entry: &Entry,
     depth: usize,
@@ -170,8 +149,7 @@ fn emit(
     }
 }
 
-/// The region's text, between its markers, and the slugs of the pages it lists without a summary (a page once for
-/// each section that lists it).
+/// The region's text between its markers, and the slugs of the pages it lists without a summary.
 pub fn render(catalog: &Catalog) -> (String, Vec<String>) {
     let mut missing_summary = Vec::new();
     let mut blocks = Vec::new();

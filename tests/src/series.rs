@@ -1,5 +1,4 @@
-//! Series, meetings and the people they are with, as brain's tests write them (workload.py's `person`, `series` and
-//! `meeting`, a meeting with its topics and decisions too), and the shape of a neutral id (`n-` and six characters of Crockford's base32, in lower case).
+//! Series, meetings and their people as brain's tests write them (workload.py's `person`, `series`, `meeting`), and a neutral id's shape.
 
 use crate::{Sandbox, fm};
 

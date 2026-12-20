@@ -1,23 +1,7 @@
 //! The check of the staged tree, the commit gate (brain.py 3109–3342, `cmd_check` with `--staged`; 3438–3450).
 //!
-//! The gate judges what the commit records, never the working file another session may have moved on since it was
-//! staged. Its snapshot (`Snapshot`) is read once from the StagedTree port, failing closed: the paths the index
-//! holds, the text of every page it holds (and of index.md, PERSONAL.md and pinax.toml), the pages the commit adds,
-//! copies or modifies with the lines it adds to each, and the raw/ files it modifies. The snapshot is the store's
-//! files as the commit records them, so the configuration and every rule of the store's pass read it as they read
-//! the working tree.
-//!
-//! In order: G1 (a locked or plain store is one error); in an unlocked store the encryption rules (G2–G5, on the raw
-//! bytes the index holds), whose failures are the whole verdict, the content rules left unread; the configuration's
-//! findings (from the index; a pinax.toml
-//! the index does not hold is no configuration, and no tracking warning), the store version's verdicts (the caller's,
-//! from the Store lifecycle context), then each page the commit writes: its validation, an unknown key or a
-//! frontmatter line nothing could read an error on a line the commit adds and a warning elsewhere; its state
-//! readings on the lines the commit adds, errors; its near-miss milestones, an error on an added line and a warning
-//! on an old one (D-009). Then G7, a conflict marker on a line the commit adds to any markdown file. Then raw/
-//! immutability: a captured input is added or removed, never modified. Then, unless
-//! paths were named, the whole store's pass over the index: the link lint against the files the index holds, the
-//! parent cycles, horizon nesting, `with` and `subject` naming person pages, and PERSONAL.md.
+//! It judges what the commit records, never the working file another session may have moved on: the snapshot is read
+//! once from the StagedTree port, failing closed. Added lines are weighed against HEAD's (D-009).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -50,12 +34,10 @@ pub const RAW_IMMUTABLE: Rule = Rule::new("gate.raw-immutable");
 /// A store version that refuses the commit (the Store lifecycle context's verdict, which the caller gives worded).
 pub const VERSION_SKEW: Rule = Rule::new("gate.version-skew");
 
-/// The error for a staged tree that could not be read as `error` says.
 fn unreadable_tree(error: &StagedTreeError) -> Finding {
     Finding::bare(Severity::Error, UNREADABLE_TREE, format!("cannot read the staged tree: {error}"))
 }
 
-/// The errors of the store version's verdicts on the commit, each as its owner words it.
 fn version_errors(version: &[String]) -> impl Iterator<Item = Finding> + '_ {
     version.iter().map(|why| Finding::bare(Severity::Error, VERSION_SKEW, why.clone()))
 }
@@ -265,7 +247,6 @@ mod tests {
     use super::*;
     use crate::ports::{Entry, InfoAttributes, ObjectId, Undecryptable};
 
-    /// A staged tree in memory: what the index holds, what the commit writes, and the lines it adds.
     #[derive(Default)]
     struct Memory {
         index: BTreeMap<RelPath, String>,

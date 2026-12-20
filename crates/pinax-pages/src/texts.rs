@@ -1,10 +1,4 @@
-//! A page's texts, as the lints of what the author wrote read it (D-009): the text as written, the same text with
-//! its generated regions blanked, and that text with its verbatim spans blanked too. Every form keeps its lines where
-//! they were, so a line's number is its number in the file.
-//!
-//! The rules that read what the author wrote (the state lint, milestones) take the three as one value, built in one
-//! place (the Links context's blanking module, which owns generated regions and verbatim spans), so no caller picks
-//! which form a rule gets, in the working tree or in the staged one.
+//! A page's texts as the lints read it (D-009): as written, generated regions blanked, verbatim spans blanked too.
 
 /// A page's text, and the forms of it the lints read.
 #[derive(Clone, Debug, PartialEq, Eq)]

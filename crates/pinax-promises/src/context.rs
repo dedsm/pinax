@@ -1,7 +1,5 @@
-//! A task's context from the store, since dstask holds only a summary and tags (brain.py 14768–14826
-//! `_task_mentions`, `_mention_line`, `_task_context`; 5370–5374 `_meeting_date`): the page its dstask `project:`
-//! names, the pages that mention it by uuid (`dstask:<uuid or a prefix of 8 hex digits or more>`, in a page's body
-//! outside its generated regions or in its `links`), and its creation date.
+//! A task's context from the store (brain.py 14768–14826 `_task_mentions`, `_mention_line`, `_task_context`; 5370–5374
+//! `_meeting_date`): the page its dstask `project:` names, the pages that mention it by uuid, and its creation date.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -15,18 +13,13 @@ use regex::Regex;
 
 use crate::task::Task;
 
-/// A mention of a task: `dstask:` and its uuid, or a prefix of it of 8 hex digits or more.
 static MENTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"dstask:([0-9a-fA-F]{8}[0-9a-fA-F-]*)").expect("a valid pattern"));
-/// A list item's marker, and its checkbox, at the start of a line.
 static MARKER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?").expect("a valid pattern"));
-/// An empty pair of brackets, left where a mention was.
 static EMPTY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[(\[]\s*[)\]]").expect("a valid pattern"));
-/// A meeting's file name: its date, then a dash.
 static MEETING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4}-\d{2}-\d{2})-").expect("a valid pattern"));
 
-/// The most characters a mention's line keeps.
 const LINE_MAX: usize = 200;
 
 /// A page as the day names it: its path and its title (its stem when it has none).
@@ -53,7 +46,6 @@ pub struct Mention {
     line: Option<String>,
 }
 
-/// A page's own date: a `date` field, else a dated file name's (a meeting's or an event note's).
 fn page_date(path: &RelPath, field: Option<&str>) -> Option<Date> {
     field.and_then(|d| d.parse().ok()).or_else(|| MEETING.captures(stem(path.as_str())).and_then(|c| c[1].parse().ok()))
 }
@@ -88,8 +80,6 @@ pub fn mentions<'p>(pages: impl IntoIterator<Item = (&'p Node, &'p str)>) -> Vec
     out
 }
 
-/// The words of a line that mentions a task: the list marker, the checkbox and the reference dropped, whitespace
-/// collapsed, at most 200 characters; none when nothing is left.
 fn words(line: &str) -> Option<String> {
     let text = MENTION.replace_all(line, "");
     let text = MARKER.replace(&text, "");

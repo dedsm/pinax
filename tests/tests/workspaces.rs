@@ -1,19 +1,10 @@
-//! `pinax track P [--dir D] [--subdir]`, `pinax ignore [--dir D] [--subdir]` and `pinax snooze [--dir D] [--subdir]
-//! [--days N]` (ST30; brain.py 13694–13756): the three answers to "which page is this folder's work about?". track
-//! adds the workspace to the page's `repos:` claims (one live page per workspace, a finished page claims nothing,
-//! the page refused when the claim would break it) and forgets any ignore or snooze of it; ignore and snooze record
-//! the other two answers in workspaces.md, rewriting its two sections and keeping the rest. In `check`, a claim that
-//! is no workspace identity and a workspace two live pages claim are errors. Every one of them is refused with
-//! ContextOff when workspaces are switched off (`contexts.workspaces`, `auto` on when the store has workspaces.md).
-//! The cases are brain's (test_slow_encryption's writers on a locked or plain store, test_fast_clock's snooze from
-//! the clock); brain has no direct test of the rest, so those are new.
+//! `pinax track`, `pinax ignore` and `pinax snooze` (brain.py 13694–13756; test_slow_encryption's writers on a locked or plain
+//! store, test_fast_clock's snooze). brain has no direct test of the rest.
 
 use pinax_spec::{Sandbox, WORKSPACES, fm, resolved};
 
-/// The day the runs see: after the pages' own dates.
 const DAY: &str = "2026-12-09";
 
-/// A store that keeps workspaces, at `DAY`, with the live project `widget`.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.workspaces_store();
@@ -21,12 +12,10 @@ fn store() -> Sandbox {
     s
 }
 
-/// `path` as an argument.
 fn arg(path: &std::path::Path) -> &str {
     path.to_str().expect("UTF-8")
 }
 
-/// `pinax <args>`, which must succeed saying nothing on stderr; what it printed.
 #[track_caller]
 fn ran(s: &Sandbox, args: &[&str]) -> String {
     let run = s.pinax(args).ok();
@@ -34,7 +23,6 @@ fn ran(s: &Sandbox, args: &[&str]) -> String {
     run.stdout
 }
 
-/// `pinax <args>`, which must exit 1, print nothing on stdout and write nothing; what it said on stderr.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str]) -> String {
     let before = s.tree();
@@ -44,14 +32,11 @@ fn refused(s: &Sandbox, args: &[&str]) -> String {
     run.said().join("\n")
 }
 
-/// workspaces.md with `ignored` and `snoozed` as its sections' lines.
 fn workspaces(ignored: &str, snoozed: &str) -> String {
     WORKSPACES
         .replace("## Ignored\n\n_(none)_", &format!("## Ignored\n\n{ignored}"))
         .replace("## Snoozed\n\n_(none)_", &format!("## Snoozed\n\n{snoozed}"))
 }
-
-// ------------------------------------------------------------------ track
 
 #[test]
 fn track_claims_the_workspace_for_the_page() {
@@ -64,14 +49,12 @@ fn track_claims_the_workspace_for_the_page() {
         "---\ntitle: Widget\nkind: project\nstatus: active\nowner: me\ncreated: 2026-12-01\nupdated: 2026-12-09\n\
          started: 2026-12-01\nrepos:\n  - github.com/acme/widget\n---\n\n# Widget\n"
     );
-    // again: nothing to add, nothing written
     let before = s.tree();
     assert_eq!(
         ran(&s, &["track", "widget", "--dir", arg(&repo)]),
         "projects/widget.md: already claims github.com/acme/widget\n"
     );
     assert_eq!(s.tree(), before);
-    // the working directory, when no --dir is given
     let notes = s.home_dir("notes");
     let run = s.pinax_in(&notes, &["track", "widget"]).ok();
     assert_eq!(run.stdout, "projects/widget.md: repos += ~/notes\n");
@@ -84,7 +67,6 @@ fn track_claims_a_subfolder_with_subdir() {
     let repo = s.repo_at("code/mono", &[("origin", "https://github.com/acme/mono")]);
     std::fs::create_dir_all(repo.join("services/api")).expect("a subfolder");
     s.write("areas/platform.md", &fm("Platform", "area", "active", &[], "repos:\n  - github.com/acme/mono\n"));
-    // the repository is the area's: one page per workspace
     assert_eq!(
         refused(&s, &["track", "widget", "--dir", arg(&repo.join("services/api"))]),
         "pinax: 'github.com/acme/mono' is already claimed by platform — one page per workspace; claim a subfolder \
@@ -98,7 +80,6 @@ fn track_claims_a_subfolder_with_subdir() {
         "workspace  github.com/acme/mono  (subfolder services/api)\n\
          tracked    by widget (active) via 'github.com/acme/mono//services/api'\n"
     );
-    // --subdir needs a subfolder of a repository
     for dir in [repo.clone(), s.home_dir("plain/sub")] {
         assert_eq!(
             refused(&s, &["track", "widget", "--dir", arg(&dir), "--subdir"]),
@@ -145,18 +126,14 @@ fn track_forgets_an_ignore_or_a_snooze() {
     assert_eq!(s.read("workspaces.md"), WORKSPACES);
 }
 
-// ------------------------------------------------------------------ ignore and snooze
-
 #[test]
 fn ignore_records_the_answer_in_workspaces_md() {
     let s = store();
     let dir = s.home_dir("code/old");
     assert_eq!(ran(&s, &["ignore", "--dir", arg(&dir)]), "workspaces.md: ignoring ~/code/old\n");
     assert_eq!(s.read("workspaces.md"), workspaces("- `~/code/old` — 2026-12-09", "_(none)_"));
-    // a snooze replaces the ignore: one answer per workspace
     assert_eq!(ran(&s, &["snooze", "--dir", arg(&dir)]), "workspaces.md: ~/code/old snoozed until 2027-01-08\n");
     assert_eq!(s.read("workspaces.md"), workspaces("_(none)_", "- `~/code/old` — until 2027-01-08"));
-    // each section sorted; whatever the file holds before its two sections is kept
     let s = store();
     let noted = |text: String| text.replace("\n## Ignored", "\nA note of the owner's.\n\n## Ignored");
     s.write("workspaces.md", &noted(workspaces("- `~/zz`", "_(none)_")));
@@ -199,10 +176,8 @@ fn snooze_subdir_names_the_subfolder() {
     );
 }
 
-// ------------------------------------------------------------------ the switch
-
-/// Every command is refused when workspaces are switched off but the session hook, which never fails a session: it
-/// says its store lines alone.
+// Every command is refused when workspaces are switched off but the session hook, which never fails a session: it says its
+// store lines alone.
 #[test]
 fn every_command_is_refused_when_workspaces_are_switched_off() {
     let dir_args = |s: &Sandbox| s.home_dir("code/widget").to_str().expect("UTF-8").to_owned();
@@ -247,8 +222,6 @@ fn switched_on_a_store_without_workspaces_md_gets_one() {
     assert_eq!(s.read("workspaces.md"), workspaces("- `~/code/old` — 2026-12-09", "_(none)_"));
 }
 
-// ------------------------------------------------------------------ check
-
 #[test]
 fn check_refuses_a_claim_that_is_no_identity_and_a_workspace_two_pages_claim() {
     let s = store();
@@ -260,7 +233,6 @@ fn check_refuses_a_claim_that_is_no_identity_and_a_workspace_two_pages_claim() {
     page("projects/a.md", "A", "active", &["not-an-identity", "/srv/tool", "~/fine", "git:3f9c2a1b0c4d//sub"]);
     page("projects/b.md", "B", "active", &["github.com/acme/widget"]);
     page("projects/c.md", "C", "active", &["github.com/acme/widget/"]);
-    // a finished page claims nothing
     page("projects/d.md", "D", "done", &["github.com/acme/widget"]);
     let run = s.pinax(&["check"]).code(1);
     assert_eq!(
@@ -275,7 +247,6 @@ fn check_refuses_a_claim_that_is_no_identity_and_a_workspace_two_pages_claim() {
         ]
     );
     assert_eq!(run.stderr.lines().last(), Some("pinax check: 3 error(s)"));
-    // switched off, the claims are not judged
     s.write("pinax.toml", "[contexts]\nworkspaces = \"off\"\n");
     s.pinax(&["check"]).ok();
 }
@@ -306,8 +277,6 @@ fn the_commit_gate_judges_the_claims_the_commit_records() {
     s.pinax_in(&s.store(), &["check", "projects/b.md"]).ok();
 }
 
-// ------------------------------------------------------------------ the store's state
-
 #[test]
 fn a_locked_or_plain_store_refuses_every_answer() {
     // test_slow_encryption: every writer refuses up front in a locked or plain store; where reads pages
@@ -330,7 +299,6 @@ fn a_locked_or_plain_store_refuses_every_answer() {
             assert_eq!(refused(s, args), want, "{args:?}");
         }
     }
-    // a plain store's pages are read
     let run = plain.pinax(&["where", "--dir", arg(&plain.home_dir("code/widget"))]).ok();
     assert!(run.stdout.starts_with("workspace  ~/code/widget\nundecided"), "{}", run.stdout);
 }

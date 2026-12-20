@@ -1,6 +1,4 @@
-//! `pinax encrypt --lock` (brain.py's `_encrypt_lock`): an unlocked checkout locked by `git-crypt lock`, which removes
-//! the key from its git directory, unsets the filter and checks the encrypted files out as ciphertext; never one that
-//! keeps decrypted diffs, which the lock would leave behind.
+//! `pinax encrypt --lock` (brain.py `_encrypt_lock`).
 
 use std::fmt;
 
@@ -9,7 +7,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use crate::ports::{GitCrypt, RepoProbe};
 use crate::state::CryptState;
 
-/// The key that makes git keep each decrypted diff under a ref, out of git-crypt's reach.
+// Git keeps each decrypted diff under a ref, out of git-crypt's reach.
 const CACHE_TEXTCONV: &str = "diff.git-crypt.cachetextconv";
 
 /// What a lock that worked says, on stdout.
@@ -22,8 +20,8 @@ impl fmt::Display for Locked {
     }
 }
 
-/// Locks the checkout whose crypt state (its hooks not judged) is `state`; the refusal when it is not unlocked, keeps
-/// decrypted diffs, or git-crypt cannot be found or refuses.
+/// Locks the checkout whose crypt state is `state`; the refusal when it is not unlocked, keeps decrypted diffs, or
+/// git-crypt cannot be found or refuses.
 pub fn lock(state: &CryptState, repo: &dyn RepoProbe, gitcrypt: &dyn GitCrypt) -> Result<Locked, Refusal> {
     let code = match state {
         CryptState::Unlocked => None,

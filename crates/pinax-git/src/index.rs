@@ -1,8 +1,5 @@
-//! The index a commit stages and records (the Commits context's Index; brain.py's `_git_store` calls in
-//! `_classify_path`, `_git_add`, `_stage_text`, `cmd_commit` and `_reindex_staged`). Every read is fresh: staging
-//! changes the index, so nothing read before it stands for it after. The index is the hook's own when a commit hook
-//! on the store was given one (GIT_INDEX_FILE), as the staged reads keep it, and the commit records that same index:
-//! the one whose staged paths were checked is the one committed.
+//! The index a commit stages and records (the Commits context's Index; brain.py `_git_store` calls in
+//! `_classify_path`, `_git_add`, `_stage_text`, `cmd_commit` and `_reindex_staged`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
@@ -16,7 +13,6 @@ use pinax_kernel::store::CRYPT_HEADER;
 use crate::listing::{entries, names};
 use crate::repo::Repo;
 
-/// Why a git run failed, as brain words a git refusal: its stderr, else its stdout, else the run's own detail.
 fn why(out: &RunOutcome) -> String {
     let said = match out {
         RunOutcome::Unavailable(f) => {
@@ -29,7 +25,8 @@ fn why(out: &RunOutcome) -> String {
 }
 
 impl Repo {
-    /// A git command on the index the commit records.
+    // The index is the hook's own when a commit hook gave one (GIT_INDEX_FILE): the one whose staged paths were checked is
+    // the one committed.
     fn on_index<I, S>(&self, args: I) -> Result<Command, IndexError>
     where
         I: IntoIterator<Item = S>,
@@ -38,7 +35,6 @@ impl Repo {
         self.staged_command(self.own_index(), args).map_err(IndexError::FixedClock)
     }
 
-    /// The output of a git command on the index that must exit 0, or why it did not.
     fn index_output<I, S>(&self, args: I) -> Result<Vec<u8>, IndexError>
     where
         I: IntoIterator<Item = S>,
@@ -50,7 +46,6 @@ impl Repo {
         }
     }
 
-    /// Whether a git command on the index exits 0 (true) or 1 (false); anything else is a failure.
     fn index_test<I, S>(&self, args: I) -> Result<bool, IndexError>
     where
         I: IntoIterator<Item = S>,
@@ -63,7 +58,7 @@ impl Repo {
         }
     }
 
-    /// The same repository with nothing read yet: the staged reads list the index afresh.
+    // Staging changes the index, so nothing read before it stands for it after.
     fn fresh(&self) -> Repo {
         Repo {
             git: self.git.clone(),

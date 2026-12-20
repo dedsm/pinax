@@ -1,8 +1,6 @@
-//! A3: a crate imports another context's crate only through the modules that context lists in `surface`, and only
-//! the ones its own reads name. Every Rust file of a crate is parsed (syn) and each path that starts with a Pinax
-//! crate's name is judged by its first module: in `use` items, grouped or not, in paths written in place, through an
-//! alias of the crate (`use pinax_kernel as k;`, `extern crate pinax_kernel as k;`), and inside macro invocations,
-//! whose bodies syn keeps as tokens (`assert_eq!(pinax_kernel::date::f(), 1)`).
+//! A3: a crate imports another context's crate only through the modules that context lists in `surface`, and only the
+//! ones its own reads name. Every Rust file is parsed (syn); a macro's body stays tokens in syn, so its paths are read
+//! from them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -16,7 +14,6 @@ use crate::deps::{Package, Workspace, join};
 use crate::report::{Report, Rule};
 
 pub fn check(root: &Path, declaration: &Declaration, ws: &Workspace, files: &[String], report: &mut Report) {
-    // The crates of the contexts, by the name they are imported with.
     let mut crates: BTreeMap<String, &str> = BTreeMap::new();
     for (c, krate) in declaration.with_crates() {
         if let Some(lib) = ws.at(krate).and_then(|p| p.lib.clone()) {
@@ -79,7 +76,6 @@ pub fn check(root: &Path, declaration: &Declaration, ws: &Workspace, files: &[St
     }
 }
 
-/// The Rust files of `package`: under its directory, and not under a deeper directory that is a package itself.
 fn sources<'a>(package: &Package, files: &'a [String], packages: &BTreeSet<&str>) -> Vec<&'a str> {
     let prefix = join(&package.dir, "");
     files
@@ -92,8 +88,6 @@ fn sources<'a>(package: &Package, files: &'a [String], packages: &BTreeSet<&str>
         .collect()
 }
 
-/// The (crate, first module) pairs `file` imports from the crates in `crates`, each crate by the name in `crates`
-/// (a path through an alias is named by the crate the alias stands for).
 fn imports(crates: &BTreeMap<String, &str>, file: &syn::File) -> BTreeSet<(String, String)> {
     let mut aliases = Aliases { crates, found: BTreeMap::new() };
     // An alias may name another alias declared further down: collect until a pass finds nothing new.
@@ -109,14 +103,11 @@ fn imports(crates: &BTreeMap<String, &str>, file: &syn::File) -> BTreeSet<(Strin
     imports.found
 }
 
-/// The crate `name` stands for: one of `crates`, or an alias of one.
 fn resolve(crates: &BTreeMap<String, &str>, aliases: &BTreeMap<String, String>, name: &str) -> Option<String> {
     if crates.contains_key(name) { Some(name.to_owned()) } else { aliases.get(name).cloned() }
 }
 
-/// The aliases a file gives the crates (`use pinax_kernel as k;`, `use pinax_kernel::{self as k};`,
-/// `extern crate pinax_kernel as k;`), alias to crate. File-wide: an alias's scope is not tracked, which can only make
-/// more paths judged, never fewer.
+// File-wide: an alias's scope is not tracked, which can only make more paths judged, never fewer.
 struct Aliases<'a> {
     crates: &'a BTreeMap<String, &'a str>,
     found: BTreeMap<String, String>,
@@ -129,7 +120,6 @@ impl Aliases<'_> {
         }
     }
 
-    /// A `use` tree at the top.
     fn top(&mut self, tree: &UseTree) {
         match tree {
             UseTree::Rename(r) => self.alias(&r.ident.to_string(), r.rename.to_string()),
@@ -143,7 +133,6 @@ impl Aliases<'_> {
         }
     }
 
-    /// A `use` tree right after a crate's name: `self as k`, alone or in a group.
     fn after_crate(&mut self, tree: &UseTree, krate: &str) {
         match tree {
             UseTree::Rename(r) if r.ident == "self" => {
@@ -167,14 +156,12 @@ impl<'ast> Visit<'ast> for Aliases<'_> {
     }
 }
 
-/// The (crate, first module) pairs a file imports from the crates in `crates`, directly or through `aliases`.
 struct Imports<'a> {
     crates: &'a BTreeMap<String, &'a str>,
     aliases: &'a BTreeMap<String, String>,
     found: BTreeSet<(String, String)>,
 }
 
-/// A token of a macro's body, as far as a path in it needs.
 enum Token {
     Ident(String),
     Colon,
@@ -186,8 +173,7 @@ impl Imports<'_> {
         resolve(self.crates, self.aliases, name)
     }
 
-    /// A `use` tree at the top: `pinax_x::…` (or an alias's `k::…`), or a group of trees. Naming the crate alone
-    /// (`use pinax_kernel;`, `use pinax_kernel as k;`) reaches no module.
+    // Naming the crate alone (`use pinax_kernel;`, `use pinax_kernel as k;`) reaches no module.
     fn top(&mut self, tree: &UseTree) {
         match tree {
             UseTree::Path(p) => {
@@ -200,7 +186,6 @@ impl Imports<'_> {
         }
     }
 
-    /// A `use` tree right after a crate's name: each module it reaches.
     fn module(&mut self, tree: &UseTree, name: &str) {
         let module = match tree {
             UseTree::Path(p) => p.ident.to_string(),
@@ -217,8 +202,6 @@ impl Imports<'_> {
         self.found.insert((name.to_owned(), module));
     }
 
-    /// The paths in a macro's body, which syn leaves as tokens: each `name::module` whose name is a crate (or an
-    /// alias of one) and starts its path (it does not follow another `segment::`), in every nested group too.
     fn tokens(&mut self, mut cursor: Cursor) {
         let mut seen: Vec<Token> = Vec::new();
         while !cursor.eof() {

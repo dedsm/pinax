@@ -1,6 +1,4 @@
-//! The auto-unlock (brain.py's `_auto_unlock`, `_auto_unlock_wanted` and `_pinentry_can_ask`): a writer or a page
-//! reader that finds the store locked for want of the key runs the unlock itself, when someone can answer gpg's PIN
-//! prompt, and carries on; when the unlock does not work, it refuses as it always has.
+//! The auto-unlock (brain.py `_auto_unlock`, `_auto_unlock_wanted`, `_pinentry_can_ask`).
 
 use std::io::Write;
 
@@ -40,11 +38,10 @@ pub fn wanted(state: &CryptState, never_asks: bool, under_git: bool, pinentry: &
     state.needs_key() && !never_asks && !under_git && pinentry.can_ask()
 }
 
-/// Unlocks the store under the unlock lock, and returns its state after: the state read again once the lock is held
-/// (another command may have unlocked meanwhile, or tried and failed: the person is asked once). The unlock's lines
-/// are counted on `notes` (stderr), so a reader's output stays its own. A refusal that leaves the store locked (no
-/// key to be had, a cancelled prompt) is said on `notes` and the locked state returned, for the caller to refuse as
-/// it always has; one that leaves it otherwise stands.
+/// Unlocks the store under the unlock lock and returns its state after, read again once the lock is held (another
+/// command may have unlocked meanwhile). The unlock's lines go to `notes` (stderr), so a reader's output stays its
+/// own. A refusal that leaves the store locked is said on `notes` and the locked state returned, for the caller to
+/// refuse; any other refusal stands.
 pub fn auto_unlock(
     unlock: &Unlock<'_>,
     install_hooks: &mut dyn FnMut() -> Result<(), Refusal>,
@@ -125,7 +122,6 @@ mod tests {
         assert!(!wanted(&CryptState::Plain, false, false, &can));
     }
 
-    /// A store locked for want of its key: a tracked file still ciphertext, and no key.
     fn locked_store() -> (MemoryRepo, MemoryStore) {
         let page = RelPath::new("projects/p.md").expect("a path");
         let repo = MemoryRepo::new(Checkout::Repository { has_key: false }).tracking(page.clone());

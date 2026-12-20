@@ -1,30 +1,23 @@
-//! `pinax review [--stale N] [--log N] [--json]` and `review --since N` (E12 ST28; brain.py 8922–9312 `cmd_review`,
-//! `_review_window`, 6929–6992 `_collect`): the read-only briefing, from the same state `day` and `health` read, as
-//! text or as JSON (one view, two renderings), and the weekly cut of what moved inside a window. The cases are brain's
-//! review cases (test_fast_horizon's rollup and bad pair, test_fast_dates' overdue and dstask, test_fast_activity's
-//! quiet from activity, test_fast_config's thresholds and invalid config, test_slow_activity's degraded clock: here a
-//! store that is no repository, which degrades the clock the same way), renamed by the glossary; the full text and the
-//! window have no case in brain and are pinned here from its code.
+//! `pinax review` (brain.py 8922–9312 `cmd_review`, `_review_window`, 6929–6992 `_collect`; test_fast_horizon's rollup and bad
+//! pair, test_fast_dates' overdue and dstask, test_fast_activity's quiet from activity, test_fast_config's thresholds and invalid
+//! config, test_slow_activity's degraded clock). The full text and the window have no brain case: pinned from its code.
 
 use pinax_spec::workload::{page, project};
 use pinax_spec::{Sandbox, fm, task};
 use serde_json::{Value, json};
 
-/// The instant every run here is made at: brain's workload day.
+// brain's workload day.
 const NOW: &str = "2026-12-09T09:00:00Z";
 
-/// The degraded clock's notice in a store that is no repository.
 const NO_REPOSITORY: &str = "activity clock degraded (not a git repository): quiet is judged on `created` only — run \
                              `pinax activity --warm` (a shallow clone: git fetch --unshallow)";
 
-/// A clean store (stamped, with PERSONAL.md) at `NOW`, with the stub dstask holding no task.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_dstask();
     s.clean_store();
     s
 }
 
-/// `pinax review <args>` as text, which must succeed.
 #[track_caller]
 fn text(s: &Sandbox, args: &[&str]) -> String {
     let mut argv = vec!["review"];
@@ -32,7 +25,6 @@ fn text(s: &Sandbox, args: &[&str]) -> String {
     s.pinax(&argv).ok().stdout
 }
 
-/// `pinax review --json <args>`, which must succeed.
 #[track_caller]
 fn doc(s: &Sandbox, args: &[&str]) -> Value {
     let mut argv = vec!["review", "--json"];
@@ -40,8 +32,6 @@ fn doc(s: &Sandbox, args: &[&str]) -> Value {
     s.pinax(&argv).ok().json()
 }
 
-/// The top-level keys of the JSON `printed`, in the order printed (the document is indented by two, so they are the
-/// lines indented by two exactly); serde_json's `Value` keeps them sorted.
 fn top_keys(printed: &str) -> Vec<String> {
     printed
         .lines()
@@ -50,7 +40,6 @@ fn top_keys(printed: &str) -> Vec<String> {
         .collect()
 }
 
-/// The values of `key` across the entries of `list`.
 fn values<'a>(list: &'a Value, key: &str) -> Vec<&'a Value> {
     list.as_array().expect("a list").iter().map(|e| &e[key]).collect()
 }
@@ -71,7 +60,6 @@ fn the_text_of_a_small_store() {
          (last 2)\n  2026-12-08 b\n  2026-12-07 a\n"
     );
     assert_eq!(text(&s, &["--log", "2"]), want);
-    // five entries by default
     assert!(text(&s, &[]).contains("Log (last 3)\n  2026-12-08 b\n  2026-12-07 a\n  2026-12-06 z\n"));
 }
 
@@ -364,7 +352,6 @@ fn the_weekly_cut() {
     assert_eq!(values(&d["touched"], "ref"), [&json!("d1"), &json!("s1")]);
     assert_eq!(values(&d["untouched_live"], "ref"), [&json!("o1")]);
     assert_eq!(d["log_entries"], 1);
-    // nothing in the window
     assert!(text(&s, &["--since", "0"]).contains("Started (0)    (none)\n"));
 }
 

@@ -8,7 +8,7 @@ Looks back over every landed story's `/pinax:feat` report in every worktree of t
 next move. The tally is a script's,
 `node .claude/skills/pinax/loop/loop.mjs tally`, the same every time, each measure printed under the decision it
 serves (`== <decision>`, as the loop config's `measures` declares it), one past its retirement named `due for
-deletion` (David decides whether it goes), and one with no entry under `== no decision declared`: health by size
+deletion` (the owner decides whether it goes), and one with no entry under `== no decision declared`: health by size
 against each size's baseline
 (provisional, from Proofhouse's builds, until each size has five Pinax runs) and the measures that crossed their
 threshold; where each role's work went, ranked by dollars and split by kind of token (cache writes, cache reads,
@@ -29,9 +29,9 @@ One agent judges what the tally cannot: it proposes what to change, each proposa
 it from the tally, its expectations and its advice, after a script has given it the loop's facts (which file enforces
 which guarantee). Its proposals, read from its own transcript, go into the project's list,
 `docs/design/proposals.json`, each with an id and the state open; the list is committed and pushed as a change to the
-specs alone, and David accepts each one, naming the story that builds it, or drops it with his reason
-(`loop.mjs retro decide`). Every proposal waits for David, whatever its advice: nothing in the loop is built or lands
-without him. An accepted proposal is built through `/pinax:feat`, as any story is.
+specs alone, and the owner accepts each one, naming the story that builds it, or drops it with a reason
+(`loop.mjs retro decide`). Every proposal waits for the owner, whatever its advice: nothing in the loop is built or lands
+without the owner. An accepted proposal is built through `/pinax:feat`, as any story is.
 
 Each landed loop change (a story whose commits change a file of the loop) is judged by the tally once five builds of a
 size have run on the loop it brought, against that size's builds before it: dollars and minutes by their medians, a
@@ -40,7 +40,7 @@ all findings, CI runs red on the pushed head, and defects found later in its bui
 its `Fixes-story:` trailer), a rise past its own threshold a regression whatever cost and time did: a single critical
 or high finding, red run or later defect in a window of builds is one, while findings rise past 1 a build. Each accepted
 proposal's expectations are set against what was measured, and changes that share a window of builds are named as a
-set. The tally reverts nothing: David decides any revert.
+set. The tally reverts nothing: the owner decides any revert.
 `node .claude/skills/pinax/loop/loop.mjs health`, which runs after each landed story, says when a retro is due: every
 few landed stories, or at once when a measure crosses its threshold.
 
@@ -69,11 +69,11 @@ $ARGUMENTS
 4. **Record**: `node .claude/skills/pinax/loop/loop.mjs retro record <agent id>` puts its proposals in
    `docs/design/proposals.json`, each with its id, the state open, the script's facts for its files (never the
    proposer's word), its expectations and its advice, and marks the retro done; it refuses a block in which a proposal
-   lacks them, and records none of it: start the proposer again. Every proposal waits for David whatever its advice.
+   lacks them, and records none of it: start the proposer again. Every proposal waits for the owner whatever its advice.
 5. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
    through the spec path `next` names: the gate, a spec reviewer, ready, push.
-6. **Decide**: when David decides on a proposal, record it with
-   `node .claude/skills/pinax/loop/loop.mjs retro decide <id> --accept <story>` or `--drop "<his reason>"`, and send
+6. **Decide**: when the owner decides on a proposal, record it with
+   `node .claude/skills/pinax/loop/loop.mjs retro decide <id> --accept <story>` or `--drop "<the reason>"`, and send
    the list out the same way.
 
 ## Report

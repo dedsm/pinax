@@ -1,6 +1,4 @@
-//! Stores encrypted with git-crypt: an unlocked one (the key in its git directory, the filter configured and
-//! required) and a clone of one without the key (locked), with its hooks or without. The key is git-crypt's own
-//! symmetric key: nothing here needs GnuPG.
+//! Stores encrypted with git-crypt: unlocked, locked, and with or without hooks.
 
 use std::path::{Path, PathBuf};
 
@@ -20,8 +18,7 @@ pub const GITIGNORE: &str = "# Obsidian app-local config (machine state, not kno
                              scripts (never knowledge, never committed)\ntmp/\n\n# Browser output the Playwright MCP \
                              writes into its working directory\n.playwright-mcp/\n";
 
-/// The fixed `.gitattributes` brain wrote (v20), whose comment names brain: a released form, which history may
-/// keep and the gate stages no longer.
+/// The `.gitattributes` brain wrote (v20), whose comment names brain: a released form the gate does not stage.
 pub const BRAIN_GITATTRIBUTES: &str = "# brain: every file is encrypted with git-crypt except the three below. Written \
                                        by brain; do not edit.\n* filter=git-crypt diff=git-crypt\n/.gitattributes \
                                        !filter !diff\n/.gitignore !filter !diff\n/.git-crypt/** !filter !diff\n";
@@ -40,8 +37,8 @@ pub fn git_crypt() -> PathBuf {
     on_path("git-crypt")
 }
 
-/// The absolute path of the program `name` on PATH. A walk of PATH's directories, as the shell's `command -v` does:
-/// the one lookup the harness needs is not worth a crate (D-003).
+/// The absolute path of the program `name` on PATH.
+/// Our own code: D-031, "PATH lookup".
 #[track_caller]
 pub fn on_path(name: &str) -> PathBuf {
     let path = std::env::var_os("PATH").unwrap_or_default();
@@ -107,7 +104,6 @@ impl Sandbox {
         self.git_in(self.root(), &["clone", "-q", origin, store]).set_up();
     }
 
-    /// `git-crypt <args>` in `dir`, which must exit 0.
     #[track_caller]
     pub(crate) fn crypt(&self, dir: &Path, args: &[&str]) {
         let run = self.command(Path::new("git-crypt"), dir).args(args).output().set_up("git-crypt runs");

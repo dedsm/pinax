@@ -1,7 +1,5 @@
-//! The rules the Pages context owns, each declared once: what a finding of page validation, of the references
-//! between pages and of PERSONAL.md says it broke. A rule that a pending store migration is about (a `kind` the
-//! schema no longer has, `progress` on a tracker-linked page) is declared so (brain's deferred marks, brain.py
-//! 3204–3210), and the check makes its errors warnings until the store is synced.
+//! The rules the Pages context owns, each declared once. A rule a pending store migration is about is declared so
+//! (brain's deferred marks, brain.py 3204–3210).
 
 use pinax_kernel::finding::Rule;
 

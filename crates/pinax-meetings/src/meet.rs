@@ -1,11 +1,5 @@
 //! `pinax meet` (brain.py 5448–5814: `_resolve_series`, `_series_task_tags`, `_promise_lines`, `_promises_region`,
-//! `_meeting_body`, `_refresh_meeting_text`, `_prep_notes`, `_add_topic`, `_plan_meet`): which series a reference
-//! names, the meeting page of a date created or refreshed (its Topics carrying every topic still open, its Promises
-//! region the open tasks tagged for the series' people), a topic added to the series' next meeting, and what `--prep`
-//! and `--list` say.
-//!
-//! Nothing here writes: the plan comes back as a value, the file it writes and its text, and the lines the command
-//! prints, the caller applying it.
+//! `_meeting_body`, `_refresh_meeting_text`, `_prep_notes`, `_add_topic`, `_plan_meet`).
 
 use std::sync::LazyLock;
 
@@ -39,20 +33,16 @@ pub struct World<'a> {
     pub today: Date,
 }
 
-/// The marker a generated region `meet` writes opens with.
 const REGION_OPENS: &str = "<!-- BEGIN generated: pinax meet";
-/// The Promises region `meet` wrote, across lines: its opening marker to the first END after it.
 static PROMISES: LazyLock<Regex> = LazyLock::new(|| {
     let pattern = format!(r"(?s){}[^\n]*?-->.*?{}", regex::escape(REGION_OPENS), regex::escape(END));
     Regex::new(&pattern).expect("a valid pattern")
 });
 
-/// A NotFound refusal saying `why`.
 fn not_found(why: String) -> Refusal {
     Refusal::new(RefusalCode::NotFound, why)
 }
 
-/// A BadValue refusal saying `why`.
 fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
@@ -110,7 +100,6 @@ impl<'a> World<'a> {
         state.overdue(self.today, grace(node, self.config, self.index))
     }
 
-    /// The open tasks that belong to `series`, as dstask lists them.
     fn series_tasks(&self, series: &SeriesState<'a>) -> Vec<&'a Task> {
         let tags = task_tags(series);
         self.tasks.tasks().iter().filter(|t| t.tags.iter().any(|x| tags.contains(x))).collect()
@@ -175,7 +164,6 @@ pub enum Promises<'a> {
     Listed { owe: Vec<&'a Task>, owed: Vec<&'a Task> },
 }
 
-/// `tasks` by the date each was created, then its uuid.
 fn sorted(mut tasks: Vec<&Task>) -> Vec<&Task> {
     tasks.sort_by(|a, b| {
         (a.created.map(|d| d.to_string()).unwrap_or_default(), &a.uuid)
@@ -184,8 +172,6 @@ fn sorted(mut tasks: Vec<&Task>) -> Vec<&Task> {
     tasks
 }
 
-/// The dstask tags whose tasks belong to a series: its own `dstask_tag`, else the tag of each person it is with
-/// (their `dstask_tag`, else their stem).
 fn task_tags(series: &SeriesState<'_>) -> Vec<String> {
     let tag = |page: &Page| page.text("dstask_tag").filter(|t| !t.is_empty()).map(str::to_owned);
     match tag(series.page) {
@@ -196,7 +182,6 @@ fn task_tags(series: &SeriesState<'_>) -> Vec<String> {
     }
 }
 
-/// One line per task: its summary on one line, the date it was created, its short uuid; `- none` for none.
 fn promise_lines(tasks: &[&Task]) -> Vec<String> {
     if tasks.is_empty() {
         return vec!["- none".to_owned()];
@@ -212,7 +197,6 @@ fn promise_lines(tasks: &[&Task]) -> Vec<String> {
         .collect()
 }
 
-/// The body of a new meeting page titled `title`, carrying `carries`, with the Promises `region`.
 fn meeting_body(title: &str, carries: &[OpenTopic], region: &str) -> String {
     let topics: Vec<String> = TOPICS_COMMENT
         .iter()
@@ -226,7 +210,6 @@ fn meeting_body(title: &str, carries: &[OpenTopic], region: &str) -> String {
     )
 }
 
-/// `lines` with the Topics heading and its comment after the first H1 of `clean` (at the top without one).
 fn insert_topics_heading(lines: &mut Vec<String>, clean: &[&str]) {
     let h1 = clean.iter().position(|l| l.starts_with("# ") || l.starts_with("#\t"));
     let at = h1.map_or(0, |h| h + 1);
@@ -234,12 +217,10 @@ fn insert_topics_heading(lines: &mut Vec<String>, clean: &[&str]) {
     lines.splice(at..at, block);
 }
 
-/// `body` split into its lines and, as the lints read it, its clean lines.
 fn split(body: &str) -> (Vec<String>, Vec<String>) {
     (body.split('\n').map(str::to_owned).collect(), clean(body).split('\n').map(str::to_owned).collect())
 }
 
-/// `body` with its Topics heading (inserted after the H1 when missing).
 fn with_topics_heading(body: String) -> String {
     let (mut lines, clean) = split(&body);
     let clean: Vec<&str> = clean.iter().map(String::as_str).collect();
@@ -250,9 +231,6 @@ fn with_topics_heading(body: String) -> String {
     lines.join("\n")
 }
 
-/// The body of a planned meeting refreshed: its Topics heading, the open topics it lacks after the section's comment,
-/// and a fresh Promises region (in place of the old one, else under `## Promises`, else before `## Notes`, else at the
-/// end). Nothing else is read or rewritten.
 fn refresh(body: &str, date: &str, missing: &[OpenTopic], region: &str) -> String {
     let mut text = with_topics_heading(body.to_owned());
     let present: Vec<String> = topics_of(&text, date).into_iter().map(|t| t.id).collect();
@@ -300,8 +278,6 @@ fn refresh(body: &str, date: &str, missing: &[OpenTopic], region: &str) -> Strin
     lines.join("\n")
 }
 
-/// `body` of a meeting on `date` with `- [ ] <topic>` last in its Topics section (the heading added when missing); a
-/// topic the page already has, whatever its state, refuses.
 fn add_topic(body: &str, date: &str, topic: &str) -> Result<String, Refusal> {
     let text = with_topics_heading(body.to_owned());
     if topics_of(&text, date).iter().any(|t| collapsed(&t.text) == topic) {
@@ -327,13 +303,11 @@ pub struct Meet {
     pub err: Vec<String>,
 }
 
-/// The text of `page` with `body` in place of its own.
 pub(crate) fn with_body(page: &Page, body: &str) -> String {
     let held = serialize(page);
     format!("{}{body}", &held[..held.len() - page.body().len()])
 }
 
-/// The date `--date` names: `today`, or a date as written.
 fn named_date(given: &str, today: Date) -> Result<Date, Refusal> {
     if given == "today" {
         return Ok(today);
@@ -433,7 +407,6 @@ pub fn plan(world: &World<'_>, series: &Node, date: Option<&str>, topic: Option<
     Ok(meet)
 }
 
-/// The text of a new meeting page of the series `sid` on `date`, titled `title`, with `body`.
 fn new_meeting(title: &str, sid: &str, date: Date, today: Date, body: &str) -> String {
     let mut page = parse(&format!("---\n---\n{body}")).expect("a page with an empty frontmatter");
     let held = date < today;
@@ -568,7 +541,6 @@ pub fn newest_first<'s, 'a>(st: &'s SeriesState<'a>) -> impl Iterator<Item = &'s
     st.meetings.iter().rev()
 }
 
-/// What `--prep` says about the pages it read: the latest held one and each planned one that has no Topics section.
 fn prep_notes(st: &SeriesState<'_>) -> Vec<String> {
     st.held()
         .last()

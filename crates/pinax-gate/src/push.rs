@@ -1,12 +1,4 @@
 //! P1, the pre-push check (brain.py 2953–3081: `GATE_MARK`, `_blob_findings`, `_message_findings`, `_pre_push`).
-//!
-//! What leaves the machine: for each of git's pre-push lines (`<local ref> <local id> <remote ref> <remote id>`),
-//! the commits the remote lacks, from the local id back, less the remote's id when the repository holds it and what
-//! any of the remote's remote-tracking branches holds. A deletion sends nothing; only branches are pushed; a locked
-//! or plain checkout pushes nothing. Every blob the range brings is ciphertext that decrypts (to something neither
-//! ciphertext nor empty), a released form of a fixed file (brain's included: history keeps older forms), or an OpenPGP
-//! key file under `.git-crypt/keys/default/0/`, each refusal naming the commit that brought the blob; every commit's
-//! message is a generated one (G6). Each refusal is one line starting with the gate's mark.
 
 use std::collections::BTreeMap;
 
@@ -61,8 +53,6 @@ pub fn pre_push(state: &CryptState, remote: &str, lines: &[PushLine], history: &
     out
 }
 
-/// The blobs of `range` that may not leave, each `<commit> <path>: <why>`, the commit the one that brought it (the
-/// range's tip when git cannot say).
 pub(crate) fn blob_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, PushRangeError> {
     let blobs = history.blobs(range)?;
     let ids: Vec<ObjectId> = blobs.iter().map(|(id, _)| id.clone()).collect();
@@ -116,7 +106,6 @@ mod tests {
     use super::*;
     use crate::ports::{RemoteRef, Undecryptable};
 
-    /// A history in memory that no line may read.
     struct Unread;
 
     impl PushRange for Unread {

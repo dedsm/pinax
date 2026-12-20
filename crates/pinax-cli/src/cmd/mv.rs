@@ -1,10 +1,4 @@
-//! `pinax mv PAGE DEST [--event] [--parent P]` and `pinax mv PAGE --neutral` (brain.py's `cmd_mv`): the move is the
-//! Links context's to compute (`pinax_links::relocate`), a raw/ note's adoption the Pages context's
-//! (`pinax_pages::event`), a sensitive page's neutral id the Meetings context's (`pinax_meetings::relocate`); here the
-//! page is resolved, the store's configuration gives the fields it declares, the files are written and the old paths
-//! removed, the notes and the move said, index.md rebuilt as `reindex` rebuilds it, and the hooks' lines said last:
-//! N2's commit order (Meetings', while meetings are switched on), then the dstask retag lines a renamed person or
-//! series needs (Promises' `retag`).
+//! `pinax mv PAGE DEST [--event] [--parent P]` and `pinax mv PAGE --neutral` (brain.py's `cmd_mv`).
 
 use std::io::Write;
 
@@ -22,7 +16,6 @@ use pinax_workspaces::claims::claims_one;
 use super::{Context, Ran, Stop, apply, reindex, unreadable};
 use crate::args::MvArgs;
 
-/// The refusal of a move `RelocateError` says.
 fn refusal(e: RelocateError) -> Refusal {
     match e {
         RelocateError::Refused(refusal) => refusal,
@@ -30,8 +23,6 @@ fn refusal(e: RelocateError) -> Refusal {
     }
 }
 
-/// Runs `mv` with `args`: the notes on stderr, the move then reindex's lines on stdout, exit 0; a refusal on stderr,
-/// exit 1, with nothing written.
 pub fn run(args: &MvArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.neutral {
         return neutral(args, cx, out, err);
@@ -64,9 +55,6 @@ pub fn run(args: &MvArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn W
     Ok(0)
 }
 
-/// `mv PAGE --neutral`: the flags checked in brain's order, then the rename Meetings computes written, its old paths
-/// and the series' emptied folder removed, what it renamed said, index.md rebuilt, N2's commit order, and the retag
-/// lines of the page's old stem.
 fn neutral(args: &MvArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let bad = |why: &str| Refusal::new(RefusalCode::BadValue, why);
     let from = cx.page(&args.page)?;
@@ -109,13 +97,12 @@ fn neutral(args: &MvArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn W
     Ok(0)
 }
 
-/// The dstask retag lines `page`, renamed from the stem `old` to `new`, needs.
 fn retag(cx: &Context<'_>, page: &Page, old: &str, new: &str) -> Said {
     let said = hints(page, old, new, || cx.task_read());
     Said { out: said.out, err: said.err }
 }
 
-/// Promises' part of a move: the dstask retag lines a renamed person or series with no `dstask_tag` needs.
+// Promises' part of a move: the retag lines a renamed person or series with no `dstask_tag` needs.
 struct Retag<'a, 'b>(&'a Context<'b>);
 
 impl RelocationHook for Retag<'_, '_> {

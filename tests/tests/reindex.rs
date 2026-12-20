@@ -1,12 +1,5 @@
-//! `pinax reindex [--check]` (E11; brain.py's `cmd_reindex`, `_reindex_render`, `_directory_render`, 3455–3731; the
-//! reindex cases of test_fast_horizon, test_fast_dates and the refusals of test_slow_encryption).
-//!
-//! `reindex` (a writer) rewrites the generated region of index.md: seven sections (Goals by quarter, Horizon, Areas,
-//! Projects, MOCs, Resources, Archive), one line per page, a page under its parent when its parent is in the same
-//! section. It keeps everything outside the region, recognises brain's marker as well as pinax's, and writes pinax's.
-//! It refreshes the "Where they appear" column of mocs/people.md and mocs/orgs.md: each row whose first cell links a
-//! person's (an org's) page lists the pages that link to it. `--check` (a page reader) writes nothing and says what
-//! is stale.
+//! `pinax reindex [--check]` (brain.py `cmd_reindex`, `_reindex_render`, `_directory_render`, 3455–3731; the reindex cases of
+//! test_fast_horizon, test_fast_dates and the refusals of test_slow_encryption).
 
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm};
 
@@ -14,7 +7,6 @@ const MARK: &str = "<!-- BEGIN generated: run `pinax reindex` — hand edits her
 const BRAIN_MARK: &str = "<!-- BEGIN generated: run `brain reindex` — hand edits here are overwritten -->";
 const END: &str = "<!-- END generated -->";
 
-/// The text reindex starts a store without an index.md from.
 const HEAD: &str = "# Index — Pinax Store\n\nMaster catalog. One line per page.\n\n**▶ Current focus:** [[now]]\n\n";
 
 const TITLES: [&str; 7] = [
@@ -29,7 +21,6 @@ const TITLES: [&str; 7] = [
 
 const UP_TO_DATE: &str = "index.md is up to date\n";
 
-/// The generated region with `sections` (title, its lines; a section not named is `_(none)_`).
 fn region(sections: &[(&str, &[&str])]) -> String {
     let blocks: Vec<String> = TITLES
         .iter()
@@ -41,12 +32,11 @@ fn region(sections: &[(&str, &[&str])]) -> String {
     format!("{MARK}\n\n{}\n\n{END}", blocks.join("\n\n"))
 }
 
-/// A page of `kind` and `status` with `extra` frontmatter lines (each ending in a newline).
 fn page(title: &str, kind: &str, status: &str, extra: &str) -> String {
     fm(title, kind, status, &[], extra)
 }
 
-/// A goal with a summary, a horizon when one is given, and a parent when one is given (brain's `goal`).
+// brain's `goal`.
 fn goal(title: &str, horizon: Option<&str>, status: &str, parent: Option<&str>, summary: &str) -> String {
     let mut extra = format!("summary: {summary}\n");
     if let Some(h) = horizon {
@@ -72,15 +62,13 @@ fn check(s: &Sandbox) -> Run {
     s.pinax(&["reindex", "--check"])
 }
 
-/// The lines of `section` in `text`'s region, as brain's IndexSection.section reads them.
+// As brain's IndexSection.section reads them.
 fn section<'a>(text: &'a str, title: &str) -> Vec<&'a str> {
     let start = text.find(&format!("## {title}\n")).unwrap_or_else(|| panic!("no section {title} in {text}"));
     let rest = &text[start + title.len() + 4..];
     let end = [rest.find("\n## "), rest.find(END)].into_iter().flatten().min().unwrap_or(rest.len());
     rest[..end].trim().lines().collect()
 }
-
-// ------------------------------------------------------------------ index.md
 
 #[test]
 fn a_store_without_an_index_gets_one_with_every_section_empty() {
@@ -263,15 +251,12 @@ fn another_generated_region_before_the_index_is_kept() {
     check(&s).ok();
 }
 
-// ------------------------------------------------------------------ people.md and orgs.md
-
 const PEOPLE_HEAD: &str = "---\ntitle: People\nkind: moc\nstatus: active\nowner: me\ncreated: 2026-12-01\n\
                            updated: 2026-12-01\nsummary: who\ntags: [people]\n---\n\n# People\n\n";
 
 const ORGS_HEAD: &str = "---\ntitle: Organisations\nkind: moc\nstatus: active\nowner: me\ncreated: 2026-12-01\n\
                          updated: 2026-12-01\nsummary: which\ntags: [orgs]\n---\n\n# Organisations\n\nsee [[pat]]\n\n";
 
-/// A store with two people, an org and the pages that link to them.
 fn directory_store() -> Sandbox {
     let s = store();
     s.write("resources/pat.md", &fm("Pat", "resource", "active", &["person"], "summary: a person\n"));
@@ -361,8 +346,6 @@ fn a_directory_without_the_column_or_missing_is_left_alone() {
     assert_eq!(s.read("mocs/people.md"), text);
     assert!(!s.store().join("mocs/orgs.md").exists());
 }
-
-// ------------------------------------------------------------------ refusals
 
 const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
 

@@ -1,8 +1,6 @@
-//! The Commits context's ports, each implemented by the git adapter. Index: the repository's index and HEAD as a
-//! commit stages and records them (brain's `_git_store` calls in `cmd_commit`, `_classify_path`, `_git_add`,
-//! `_stage_text` and `_reindex_staged`); the domain tests hold a `MemoryIndex`. HooksDir: the store's hooks directory
-//! and where git runs hooks from (`_hooks_dir`, `_hooks_problems`, `_install_hooks`). Remote: the branch's push to
-//! `origin` and the rebase that reconciles a moved remote (`_post_commit_push`).
+//! The Commits context's ports, each implemented by the git adapter: `Index` (brain's `_git_store` calls in
+//! `cmd_commit`, `_classify_path`, `_git_add`, `_stage_text`, `_reindex_staged`), `HooksDir` (`_hooks_dir`,
+//! `_hooks_problems`, `_install_hooks`) and `Remote` (`_post_commit_push`).
 
 use std::collections::BTreeMap;
 use std::fmt;

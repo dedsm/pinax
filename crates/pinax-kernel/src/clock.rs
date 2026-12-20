@@ -1,7 +1,4 @@
 //! The Clock port: the one way the domain learns the time.
-//!
-//! The clock adapter implements it from the system clock in the local time zone, or from the fixed value PINAX_NOW
-//! names; a context's domain tests hold a `StoppedClock`.
 
 use std::time::Duration;
 

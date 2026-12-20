@@ -23,10 +23,9 @@ pub const LOG: &str = "log.md";
 /// The folder of the yearly archives `rotate-log` writes.
 pub const ARCHIVE_DIR: &str = "log-archive";
 
-/// The header of a log.md `log` writes when there is none.
 const HEADER: &str = "# Log\n\nAppend-only activity log. Newest first.\n";
 
-/// The most `- ` lines of log.md a slice and the entries' dates read (brain's `_recent_log(10_000)`).
+// brain's `_recent_log(10_000)`: the most `- ` lines of log.md a slice and the entries' dates read.
 const RECENT: usize = 10_000;
 
 /// The log's path.
@@ -108,7 +107,6 @@ pub struct Logged {
 }
 
 impl Logged {
-    /// The entry `line` is: a dated one with an em dash and its text; none for any other.
     fn of(line: &str) -> Option<Logged> {
         if !is_entry(line) || line.as_bytes().get(12) != Some(&b' ') {
             return None;
@@ -133,15 +131,13 @@ pub fn no_entries(page: &RelPath) -> String {
     format!("(no log entries for {})", stem(page.as_str()))
 }
 
-/// The lines of the log file at `path` starting with `- `; none when it cannot be read.
 fn entries(store: &dyn StoreFiles, path: &RelPath) -> Vec<String> {
     let text = store.read_text(path).unwrap_or_default();
     text.lines().filter(|l| l.starts_with("- ")).map(str::to_owned).collect()
 }
 
-/// The yearly archives among `files` (the store's files git sees, tracked or not ignored): each `.md` file directly in
-/// log-archive/, a dot-name included, as brain's `pathlib` glob of `*.md` finds them. Brain's glob also found an
-/// archive git ignores; the store's file list is how the domain sees a folder, so such an archive is passed over.
+// brain's glob also found an archive git ignores; the store's file list is how the domain sees a folder, so such an
+// archive is passed over.
 fn archives(files: &[RelPath]) -> Vec<&RelPath> {
     crate::markdown_in(files, ARCHIVE_DIR)
 }

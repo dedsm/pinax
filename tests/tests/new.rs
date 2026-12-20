@@ -1,20 +1,14 @@
-//! `pinax new KIND SLUG` (E12; brain.py 3905–4362: the body skeletons and `cmd_new`, its shape branches for series,
-//! reviews and evidence left to E31, E33 and E34): one page created, schema-perfect, with its kind's skeleton (or its
-//! shape's), its path printed, and nothing else in the store changed. The slug is whitelisted part by part; an event's
-//! file name takes today's date from the clock; a stem another file of the store already has is refused, as is a page
-//! that would break the schema or the horizon rule. The cases are brain's (test_fast_fields, test_fast_dates,
-//! test_fast_horizon, test_fast_gate and the writer rows of test_slow_encryption), renamed by the glossary.
+//! `pinax new KIND SLUG` (brain.py 3905–4362: the body skeletons and `cmd_new`; test_fast_fields, test_fast_dates,
+//! test_fast_horizon, test_fast_gate and the writer rows of test_slow_encryption).
 
 use pinax_spec::{Sandbox, fm};
 
-/// A clean store at the harness's clock (2026-01-15).
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
     s
 }
 
-/// `pinax new <args>`, which must succeed printing `path` alone and change nothing but create that file; its text.
 #[track_caller]
 fn created(s: &Sandbox, args: &[&str], path: &str) -> String {
     let before = s.tree();
@@ -27,7 +21,6 @@ fn created(s: &Sandbox, args: &[&str], path: &str) -> String {
     s.read(path)
 }
 
-/// `pinax new <args>`, which must exit with `code` and write nothing; what it said on stderr.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str], code: i32) -> String {
     let before = s.tree();
@@ -36,8 +29,6 @@ fn refused(s: &Sandbox, args: &[&str], code: i32) -> String {
     assert_eq!(s.tree(), before, "a refused new changed the store");
     run.said().join("\n")
 }
-
-// ------------------------------------------------------------------ skeletons
 
 #[test]
 fn a_project_is_schema_perfect_with_its_skeleton() {
@@ -339,7 +330,7 @@ Part of [[orgs]].
 
 #[test]
 fn a_shape_tag_given_as_a_tag_still_gives_its_skeleton() {
-    // `--tags person` without the flag still gets the person shape, as before brain's v16.
+    // `--tags person` without the flag still gets the person shape (brain's pre-v16 behaviour).
     let s = store();
     let text = created(&s, &["resource", "sam-roe", "--tags", "person"], "resources/sam-roe.md");
     assert!(text.contains("\ntags: [person]\n"), "{text}");
@@ -348,8 +339,6 @@ fn a_shape_tag_given_as_a_tag_still_gives_its_skeleton() {
     assert!(text.contains("\ntags: [org, x]\n"), "{text}");
     assert!(text.contains("\n## Relationship\n"), "the org skeleton: {text}");
 }
-
-// ------------------------------------------------------------------ fields
 
 #[test]
 fn every_field_flag_writes_its_field_in_the_registry_s_order() {
@@ -473,8 +462,6 @@ fn a_page_set_made_by_new_checks_clean() {
     assert_eq!(run.warnings(), Vec::<&str>::new());
 }
 
-// ------------------------------------------------------------------ slugs
-
 #[test]
 fn a_slug_may_carry_directories() {
     let s = store();
@@ -546,8 +533,6 @@ fn in_a_git_store_an_ignored_file_reserves_no_stem() {
     assert!(said.starts_with("pinax: a page named 'r' already exists (notes/r.md)"), "{said}");
 }
 
-// ------------------------------------------------------------------ events
-
 #[test]
 fn an_event_s_file_name_takes_today_s_date() {
     let s = store();
@@ -607,8 +592,6 @@ fn an_event_written_ahead_takes_the_status_given() {
     assert!(!text.contains("finished:"), "{text}");
 }
 
-// ------------------------------------------------------------------ digests
-
 #[test]
 fn a_digest_is_pinned_to_its_raw_file() {
     let s = store();
@@ -647,7 +630,6 @@ tags: [digest]
 
 <!-- Optional. What the source is silent on, so nobody assumes it answered. -->
 "###);
-    // a bare stem names the one raw/ file that has it
     let text = created(&s, &["resource", "by-stem", "--digest-of", "2026-01-10-contract"], "resources/by-stem.md");
     assert!(text.contains("\nsource: \"[[raw/2026-01-10-contract]]\"\n"), "{text}");
 }
@@ -672,8 +654,6 @@ fn a_digest_of_what_is_no_raw_source_is_refused() {
     }
 }
 
-// ------------------------------------------------------------------ shapes on other kinds
-
 #[test]
 fn a_shape_is_a_resource() {
     let s = store();
@@ -694,8 +674,6 @@ fn a_page_takes_one_shape() {
     refused(&s, &["resource", "x", "--person", "--org"], 2);
     refused(&s, &["resource", "x", "--event", "--digest-of", "raw/r.md"], 2);
 }
-
-// ------------------------------------------------------------------ horizons
 
 #[test]
 fn a_goal_takes_a_horizon() {
@@ -731,8 +709,6 @@ fn a_nesting_error_already_in_the_store_does_not_block_a_new_goal() {
     s.write("goals/b.md", &fm("B", "goal", "idea", &[], "parent: \"[[a]]\"\n"));
     created(&s, &["goal", "c", "--horizon", "half"], "goals/c.md");
 }
-
-// ------------------------------------------------------------------ the store's state
 
 #[test]
 fn an_unlocked_store_takes_a_new_page() {

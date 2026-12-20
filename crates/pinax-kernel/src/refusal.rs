@@ -1,6 +1,4 @@
-//! Refusals: why a command stops without doing its work, as a code from one enum and the message that says what to
-//! do instead (the glossary's "Refusal codes"). Each context raises the codes of the facts it owns; the composition
-//! root prints the message and exits with the code's status.
+//! Refusals: why a command stops without doing its work, as a code from one enum and a message with its remedy.
 
 use std::fmt;
 
@@ -71,7 +69,7 @@ impl RefusalCode {
     }
 }
 
-/// A refusal: its code, and the message the person reads, which names the remedy (brain v22's text, renamed).
+/// A refusal: its code, and the message the person reads, which names the remedy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal {
     code: RefusalCode,

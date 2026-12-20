@@ -1,8 +1,4 @@
-//! The shapes `new` can give a page (brain.py 4315–4339, `cmd_new`'s shape branches): the ShapeCreator hook, and the
-//! shapes of Pages' own, person, org, event and digest. A shape is a resource with a tag of its own; its flag asks
-//! for it, and it may change the default status, date the file name and pin fields. The shapes the Meetings context
-//! owns (a series, a perf review, evidence: E31, E33, E34) are its own ShapeCreators, which may also name the page
-//! (a neutral id), title it and keep it from being `started`; their skeletons are kept with the others (`new`).
+//! The shapes `new` can give a page (brain.py 4315–4339, `cmd_new`'s shape branches).
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -12,7 +8,6 @@ use crate::plan::Unreadable;
 use crate::schema::{ShapeTag, Status};
 use crate::validate::{raw_file, sha256_hex};
 
-/// The captures waiting to be filed: a queue, never a source.
 pub(crate) const INBOX_DIR: &str = "raw/inbox/";
 
 /// What a shape adds to the page `new` creates.

@@ -1,6 +1,4 @@
-//! PERSONAL.md, the owner's standing instructions to agents (brain.py 2666–2695, `_personal_findings`): present (a
-//! warning when it is not), small (it is loaded in every session: a warning past 8 KiB), and no page (frontmatter is
-//! an error). Its links are the link lint's, with every page's.
+//! PERSONAL.md's findings (brain.py 2666–2695, `_personal_findings`).
 
 use pinax_kernel::finding::Finding;
 use pinax_kernel::store::{ReadError, StoreFiles};
@@ -8,10 +6,8 @@ use pinax_kernel::store::{ReadError, StoreFiles};
 use crate::rules;
 use crate::schema::PERSONAL_FILE;
 
-/// The largest PERSONAL.md that is not a warning, in bytes (brain's `PERSONAL_MAX_BYTES`).
 const PERSONAL_MAX_BYTES: usize = 8 * 1024;
 
-/// What PERSONAL.md, read from `files`, breaks.
 pub fn personal(files: &dyn StoreFiles) -> Vec<Finding> {
     let at = &PERSONAL_FILE;
     let text = match files.read_text(at) {

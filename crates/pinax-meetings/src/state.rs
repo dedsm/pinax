@@ -1,12 +1,6 @@
 //! Where a series stands, computed and never stored (brain.py 5369–5446: `_meeting_date`, `_meetings_of`, `_is_held`,
 //! `_is_planned`, `_open_topic_info`, `_series_people`, `_series_state`): its meetings, who it is with, its last and
 //! next meeting, whether it is overdue, and the topics still open after its held meetings.
-//!
-//! A meeting of a series is a page whose `parent` is it and whose file name starts with its date. One whose status is
-//! `done` was held; one neither done nor archived is planned. `last` is the latest held meeting, `next` the earliest
-//! planned one, else `last` (or the series' `created`) plus its cadence (none without one). An active series is
-//! overdue when its next meeting plus its grace days is before today, or a planned page is dated before today. The
-//! state but `overdue` depends on the pages alone, so `mocs/meetings.md` never goes stale overnight.
 
 use std::collections::BTreeMap;
 

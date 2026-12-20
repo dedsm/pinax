@@ -1,11 +1,7 @@
 //! The store's history, as the activity clock reads it (Activity's History; brain.py 7613–7645 `_parse_raw`,
-//! `_clock_log`; 7326–7343 `_blobs`; 7796–7844 `_clock_history`'s probes and `_clock_uncommitted`). git's `-z` output
-//! is parsed here, once (D-003: no port of `_git_unquote`): `log --raw` for the commits, `diff-index --raw` for the
-//! working tree, `cat-file --batch` for the blobs, decrypted through git's own smudge route when they are ciphertext.
-//! No read takes index.lock (a concurrent `git add` never meets it): `rev-parse`, `log` and `diff-index` pass
-//! `--no-optional-locks`, the blobs are `cat-file` reads, which touch no index, and the working tree is read with the
-//! plumbing `diff-index`, never the `diff` porcelain, which refreshes a stat-dirty index under index.lock. A read given
-//! the time the clock's budget has left is killed once it has passed (brain's `_clock_git` timeout): `Overrun`.
+//! `_clock_log`; 7326–7343 `_blobs`; 7796–7844 `_clock_history`'s probes and `_clock_uncommitted`).
+//! git's `-z` output is parsed here, once (D-003: no port of `_git_unquote`); a read killed past the clock's budget is
+//! `Overrun` (brain's `_clock_git` timeout).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -21,22 +17,17 @@ use pinax_kernel::relpath::RelPath;
 use crate::repo::Repo;
 use crate::staged::{BlobsStopped, failure};
 
-/// Each commit's header: its id, its author date, the values of its mechanical trailers (the kernel's keys, Pinax's
-/// and brain's), its subject; each record opens with \x01, and its `--raw` changes follow.
 fn format() -> String {
     let keys: Vec<String> = mechanical_trailer_keys().iter().map(|k| format!("key={k}")).collect();
     format!("--format=%x01%H%x00%as%x00%(trailers:{},valueonly,separator=%x2C)%x00%s%x00", keys.join(","))
 }
 
-/// The file modes of a regular file (or none): a symlink or a submodule is no page.
 const FILE_MODES: [&str; 3] = ["000000", "100644", "100755"];
 
-/// The id `text` names, none for git's null id.
 fn blob_id(text: &str) -> Option<BlobId> {
     (!text.bytes().all(|b| b == b'0')).then(|| BlobId(text.to_owned()))
 }
 
-/// One record of `--raw -z` output: its two modes, its two blob ids, its status, and its path as git wrote it.
 pub(crate) struct Raw<'a> {
     pub(crate) modes: [&'a str; 2],
     pub(crate) ids: [&'a str; 2],
@@ -44,9 +35,6 @@ pub(crate) struct Raw<'a> {
     pub(crate) path: &'a [u8],
 }
 
-/// The records of `--raw -z` output (`:<mode> <mode> <id> <id> <status>\0<path>\0`, each perhaps after a newline):
-/// a field is a record only where one is due, never a path that starts with `:`. The one reader of git's `--raw`
-/// output: the activity clock's changes and the commit that brought each blob a push sends both read through it.
 pub(crate) fn raw_records(bytes: &[u8]) -> Vec<Raw<'_>> {
     let mut fields = bytes.split(|b| *b == 0);
     let mut found = Vec::new();
@@ -64,8 +52,6 @@ pub(crate) fn raw_records(bytes: &[u8]) -> Vec<Raw<'_>> {
     found
 }
 
-/// The changes of `--raw -z` output: regular files only, a type change read as a modification; a path that is not a
-/// store path names no page.
 fn raw_changes(bytes: &[u8]) -> Vec<Change> {
     raw_records(bytes)
         .into_iter()
@@ -82,7 +68,6 @@ fn raw_changes(bytes: &[u8]) -> Vec<Change> {
         .collect()
 }
 
-/// The commits of `log --raw -z` output in `FORMAT`.
 fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
     let unreadable = || HistoryError::Failed("git log: unreadable record".to_owned());
     let mut found = Vec::new();
@@ -103,7 +88,6 @@ fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
     Ok(found)
 }
 
-/// A blob read's stop as the clock's: a failure, or its budget run out.
 fn stopped(e: BlobsStopped) -> HistoryError {
     match e {
         BlobsStopped::Failed(e) => HistoryError::Failed(e.0),
@@ -112,7 +96,9 @@ fn stopped(e: BlobsStopped) -> HistoryError {
 }
 
 impl Repo {
-    /// git with `args`, killed once `within` (none: no limit) has passed.
+    // No read takes index.lock (a concurrent `git add` never meets it): the reads pass `--no-optional-locks`, and the
+    // working tree is read with the plumbing `diff-index`, never the `diff` porcelain, which refreshes a stat-dirty index
+    // under index.lock.
     fn run_within<I, S>(&self, args: I, within: Option<Duration>) -> Result<RunOutcome, Overrun>
     where
         I: IntoIterator<Item = S>,
@@ -124,7 +110,6 @@ impl Repo {
         }
     }
 
-    /// The output of a read that must exit 0, or why it did not.
     fn read<I, S>(&self, verb: &str, args: I, within: Option<Duration>) -> Result<Vec<u8>, HistoryError>
     where
         I: IntoIterator<Item = S>,

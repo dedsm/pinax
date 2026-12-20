@@ -1,15 +1,5 @@
-//! `pinax encrypt --unlock [--key-file F]` (brain.py's `_encrypt_unlock`, `_resmudge`, `_set_filter`, `_key_opens`,
-//! `_unlock_lock` and `_await_unlock_in_progress`): the key installed, from the file given, the one already here or
-//! a linked worktree's main checkout, after it was tried on one of the store's encrypted blobs (a key that decrypts
-//! nothing is never installed); the filter pointed at git-crypt by its absolute path and required; a linked worktree
-//! made without a checkout checked out; every working file still ciphertext decrypted from its own bytes (not
-//! `git-crypt unlock`, which refuses a tree with changes and checks files out from HEAD, replacing a working file
-//! whose ciphertext is not HEAD's), and git's index refreshed so the decrypted files are unchanged to git. With no key
-//! to be had here, the store's key is decrypted by gpg from its GPG recipients (`keys::recipient_key`).
-//!
-//! Two commands never unlock one checkout at once: each takes the unlock lock first, waiting at most `UNLOCK_WAIT`
-//! for another's (most likely a PIN prompt nobody answers past it). Every other command waits the same while an
-//! unlock past its PIN step is still decrypting, rather than read ciphertext.
+//! `pinax encrypt --unlock [--key-file F]` (brain.py `_encrypt_unlock`, `_resmudge`, `_set_filter`, `_key_opens`,
+//! `_unlock_lock`, `_await_unlock_in_progress`).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -80,7 +70,6 @@ fn key_unavailable(message: String) -> Refusal {
     Refusal::new(RefusalCode::KeyUnavailable, message)
 }
 
-/// A note on stderr: one that cannot be written changes nothing about the run.
 fn note(notes: &mut dyn Write, text: &str) {
     let _ = writeln!(notes, "pinax: {text}");
 }
@@ -176,8 +165,6 @@ impl Unlock<'_> {
         }
     }
 
-    /// A linked worktree's main checkout's key, when it has one and this checkout is not it; else the store's key
-    /// from its GPG recipients.
     fn main_checkouts_key(&self, key: &Path, said: &mut dyn FnMut(Said)) -> Result<Vec<u8>, Refusal> {
         if let Some(common) = self.repo.common_dir() {
             let main = key_path(&common);
@@ -193,8 +180,8 @@ impl Unlock<'_> {
         recipient_key(self.repo, self.files, self.keyring)
     }
 
-    /// Installs `data` at `key` (none: the key already there stays), each key first tried on one of the store's
-    /// encrypted blobs, so a key that decrypts nothing never leaves the checkout "unlocked".
+    // Each key is tried on one of the store's encrypted blobs first, so a key that decrypts nothing never leaves the
+    // checkout "unlocked".
     fn install(&self, key: &Path, data: Option<Vec<u8>>, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
         let sample = sample(self.repo);
         let opens = |key: &Path, sample: &[u8]| {
@@ -251,13 +238,11 @@ impl Unlock<'_> {
         staged.install(key).map_err(|why| locked(format!("cannot install the key at {shown}: {why}")))
     }
 
-    /// Decrypts in place every tracked working file that still starts with the header, each from its own bytes, then
-    /// has git check out again each one whose ciphertext was its index entry's blob: git writes it from that blob
-    /// through its own smudge and refreshes the entry's stat data, so nothing is cleaned again and the entry keeps
-    /// its id (git takes a size change as a change without reading the file, so `--refresh` would not do). A file
-    /// whose ciphertext differed from the index stays a change. The refresh runs even when a file fails (the files
-    /// already decrypted are refreshed before the refusal), and it also takes the plaintext files an earlier,
-    /// interrupted unlock decrypted, so running the unlock again heals the checkout.
+    // Decrypts each file from its own bytes: `git-crypt unlock` refuses a tree with changes and replaces a working
+    // file whose ciphertext is not HEAD's. Git then checks out again each file whose ciphertext was its index entry's
+    // blob, writing it from that blob through its own smudge so the entry keeps its id (`--refresh` would not do: git
+    // takes a size change as a change without reading the file). The refresh runs even when a file fails, and takes
+    // the plaintext files an interrupted unlock decrypted, so running the unlock again heals the checkout.
     fn resmudge(&self, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
         let index: BTreeMap<RelPath, Entry> =
             self.repo.blobs_in_index().into_iter().map(|e| (e.path.clone(), e)).collect();
@@ -303,9 +288,8 @@ impl Unlock<'_> {
         }
     }
 
-    /// Tracked working files that are plaintext but stat-dirty, whose clean id is still their index entry's: what an
-    /// unlock that stopped midway decrypted without refreshing their index entries. Cheap when there are none:
-    /// `diff-files` lists only stat-dirty entries.
+    // What an unlock that stopped midway decrypted without refreshing the index entries; `diff-files` lists only
+    // stat-dirty entries, so this is cheap when there are none.
     fn stale_plaintext(&self, index: &BTreeMap<RelPath, Entry>) -> Vec<RelPath> {
         let plain: Vec<RelPath> = self
             .repo
@@ -321,8 +305,6 @@ impl Unlock<'_> {
         plain.into_iter().zip(ids).filter(|(p, id)| index.get(p).is_some_and(|e| e.id == *id)).map(|(p, _)| p).collect()
     }
 
-    /// Checks `paths` (decrypted files whose clean id is their index entry's) out of the index again, so only their
-    /// stat data changes; the refusal's text when git cannot.
     fn refresh(&self, paths: &[RelPath]) -> Result<(), String> {
         if paths.is_empty() {
             return Ok(());
@@ -332,7 +314,6 @@ impl Unlock<'_> {
             .map_err(|why| format!("the files are decrypted, but git's index could not be refreshed: {why}"))
     }
 
-    /// The refusal of a working file that could not be decrypted, and how to get past it.
     fn undecryptable(&self, path: &RelPath, why: &str) -> Refusal {
         locked(format!(
             "{path}: could not be decrypted ({why}) — nothing else was changed after the files already listed; \

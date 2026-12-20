@@ -8,8 +8,8 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: <a behaviour a black-box test proves through `pinax`: the command, the store, the output, the exit code>
-- **AC2** `check`: <something `scripts/dev check` proves: a conformance check, a lint>
+- **AC<n>** `test`: <a behaviour a black-box test proves through `pinax`: the command, the store, the output, the exit code>
+- **AC<n>** `check`: <something `scripts/dev check` proves: a conformance check, a lint>
 
 ## Reference
 

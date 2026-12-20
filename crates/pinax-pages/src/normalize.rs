@@ -1,19 +1,5 @@
 //! `normalize`: the repair-on-drift pass over pages' frontmatter (brain.py 4662–4750: `_normalize_paths`,
 //! `_fill_gitkeeps`, `_store_gitkeeps`, `cmd_normalize`).
-//!
-//! A page is rewritten only when the pass changes what its frontmatter reads as: its text before is brain's
-//! serialisation of what it reads, not the bytes it holds, so a page whose only drift is the order of its keys, a
-//! comment or its quoting is left as it is. The pass, field by field as brain makes it:
-//!
-//! - `status` and `kind` lowercased and their synonyms mapped (a page without one gets it, empty);
-//! - `tags` sorted, each once;
-//! - `owner: me` where the page has no owner;
-//! - a bare `parent`, `with` (each item) or `subject` made a reference (`subject: me` stays);
-//! - the scaffold's sentinel date in `created` or `updated` made today.
-//!
-//! With no paths named it reads the store's pages (`discover`) and fills every empty `.gitkeep`. Nothing is written
-//! here: the result is the write set, which the caller applies whole once every page was read, so a page that cannot
-//! be read stops the run before any file changes (brain wrote the pages before it as it went).
 
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
@@ -79,12 +65,10 @@ pub fn normalize(
     Ok(set)
 }
 
-/// The text brain's `str()` reads a field as: the text itself, a list as Python prints it, nothing as empty.
 fn as_text(value: Option<&Value>) -> String {
     value.map(Value::to_python_str).unwrap_or_default()
 }
 
-/// Whether a field is falsy to Python: absent, empty text or an empty list.
 fn is_empty(value: Option<&Value>) -> bool {
     value.is_none_or(Value::is_falsy)
 }
@@ -108,14 +92,12 @@ pub fn normalize_page(page: &mut Page, today: Date) {
         page.set("owner", Value::Text("me".to_owned()));
     }
 
-    // A bare `parent: hub` predating the writers' wrapping: the reference the gate and mv both understand.
     let parent = page.get("parent").filter(|v| !is_empty(Some(v)));
     let parent = as_text(parent);
     let parent = py::strip(&parent);
     if !parent.is_empty() && !PageRef::is_written(parent) {
         page.set("parent", Value::Text(PageRef::to(parent).into()));
     }
-    // The same for `with` (a list of people) and `subject` (`me` stays as it is).
     let with = match page.get("with") {
         Some(Value::Text(s)) if !py::strip(s).is_empty() => Some(vec![py::strip(s).to_owned()]),
         Some(Value::List(items)) => Some(items.clone()),
@@ -132,7 +114,6 @@ pub fn normalize_page(page: &mut Page, today: Date) {
         }
     }
 
-    // Freshly seeded scaffold pages carry the sentinel date: stamp them for real.
     for field in ["created", "updated"] {
         if page.text(field) == Some(SCAFFOLD_DATE) {
             page.set(field, Value::Text(today.to_string()));

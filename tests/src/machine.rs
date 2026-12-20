@@ -1,5 +1,4 @@
-//! This machine's own files: local.toml, the per-machine layer of the configuration, where the sandbox's home puts
-//! it (`~/.config/pinax/local.toml`: no run sees `XDG_CONFIG_HOME` unless a test sets it).
+//! This machine's own files: local.toml, the per-machine layer of the configuration.
 
 use std::fs;
 use std::path::PathBuf;

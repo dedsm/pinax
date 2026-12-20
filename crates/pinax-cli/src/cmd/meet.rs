@@ -1,8 +1,4 @@
-//! `pinax meet [REF] [--date D] [--topic T] [--prep | --list | --series] [--json]` (brain.py's `cmd_meet`): a series'
-//! meeting page created or refreshed, a topic added to its next meeting, or its reads as text or as pinax.series/1,
-//! pinax.prep/1 and pinax.meetings/1. What a series is, where it stands and what a meeting page holds are the Meetings
-//! context's, the renderings the Views context's; here the flags are judged in brain's order, the store read, the plan
-//! applied and the outcome printed.
+//! `pinax meet [REF] [--date D] [--topic T] [--prep | --list | --series] [--json]` (brain.py's `cmd_meet`).
 
 use std::collections::BTreeSet;
 use std::io::Write;
@@ -24,13 +20,10 @@ use pinax_views::meet::{MeetingList, PrepView, SeriesList};
 use super::{Context, Ran, apply, json};
 use crate::args::MeetArgs;
 
-/// A refusal of the flags given, saying `why`.
 fn usage(why: &str) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-/// What the store holds for `meet`: its pages with frontmatter, its configuration, its open tasks, its sensitive
-/// pages, today.
 struct Read {
     pages: Vec<Node>,
     config: Resolved,
@@ -40,7 +33,7 @@ struct Read {
 }
 
 impl Read {
-    /// The store as `meet` reads it; dstask asked only when `tasks` (the reads that show no promises never run it).
+    // dstask is asked only when `tasks`: the reads that show no promises never run it.
     fn of(cx: &Context<'_>, tasks: bool) -> Read {
         let pages = store_pages(&cx.universe.files(), cx.files);
         let sensitive = set(&pages).into_keys().collect();
@@ -61,7 +54,6 @@ impl Read {
     }
 }
 
-/// Runs `meet` with `args`.
 pub fn run(args: &MeetArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.json && !args.reads() {
         return Err(usage("--json goes with --series, --prep or --list (the reads)").into());
@@ -112,7 +104,6 @@ pub fn run(args: &MeetArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     Ok(0)
 }
 
-/// The document's head: when it was made, and the store as it stands.
 pub(super) fn head(cx: &Context<'_>) -> (Made, StoreHead) {
     let now = cx.clock.now();
     let made = Made::at(now, cx.clock.utc_offset(now));
@@ -126,7 +117,6 @@ pub(super) fn head(cx: &Context<'_>) -> (Made, StoreHead) {
     (made, head)
 }
 
-/// `--series`: every series where it stands, as text or as pinax.series/1.
 fn series(args: &MeetArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let (made, head) = head(cx);
     let readable = !args.json || head.readable();
@@ -144,7 +134,6 @@ fn series(args: &MeetArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// `--prep --json` (pinax.prep/1) or `--list --json` (pinax.meetings/1) of the series `named` names.
 fn document(named: &str, prep: bool, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let (made, head) = head(cx);
     let today = cx.clock.now().date();

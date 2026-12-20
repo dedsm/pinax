@@ -1,5 +1,4 @@
-//! The workload stores the briefing's tests plant (brain's `tests/workload.py`): pages as its `fm` writes them, and
-//! the day's document read through `pinax day --json`.
+//! The workload stores the briefing's tests plant (brain's `tests/workload.py`).
 
 use crate::Sandbox;
 

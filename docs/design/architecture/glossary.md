@@ -3,57 +3,102 @@
 One line per term that crosses contexts or clashes. Owner in brackets.
 
 ## Terms
-- **store** — the git repository Pinax manages; chosen by --store PATH (before the verb; absolute, `~` expanded; empty refused with `pinax: --store needs a path`) > PINAX_DIR (empty means unset) > ~/pinax; --store over a PINAX_DIR naming another store warns `warning: --store PATH wins over PINAX_DIR=VALUE`. [cli]
+- **store** — the git repository Pinax manages; chosen by --store PATH (before the verb; absolute, `~` expanded; empty
+  refused with `pinax: --store needs a path`) > PINAX_DIR (empty means unset) > ~/pinax; --store over a PINAX_DIR naming
+  another store warns `warning: --store PATH wins over PINAX_DIR=VALUE`. [cli]
 - **page** — a markdown file with frontmatter in a bucket; the unit everything else refers to. [Pages]
-- **slug / stem** — a page's filename without .md; stems are store-unique. A *slug* may carry subdirectories (`resources/x/y`). [Pages]
+- **slug / stem** — a page's filename without .md; stems are store-unique. A *slug* may carry subdirectories
+  (`resources/x/y`). [Pages]
 - **page ref** — how a page is named to the user: a bare stem unless ambiguous, else a store path. [Pages]
 - **bucket** — top-level page directory (goals, projects, areas, mocs, archive, resources). [Pages]
 - **kind / status** — page enums (goal…moc / idea…archived). Not the same as *crypt state* or *source state*. [Pages]
-- **attention (field)** — focus | tracking on a page. Clash: **Attention (context)** is the day/health/review context. [Pages]
-- **shape** — a tag that gives a page extra rules (person, org, event, digest, series, perf-review, evidence). [Pages; series/perf-review/evidence interpreted by Meetings]
-- **field registry** — the single declaration of every frontmatter field; validation, coercion, help and docs derive from it. [Pages]
+- **attention (field)** — focus | tracking on a page. Clash: **Attention (context)** is the day/health/review context.
+  [Pages]
+- **shape** — a tag that gives a page extra rules (person, org, event, digest, series, perf-review, evidence). [Pages;
+  series/perf-review/evidence interpreted by Meetings]
+- **field registry** — the single declaration of every frontmatter field; validation, coercion, help and docs derive
+  from it. [Pages]
 - **live work** — work kinds with status active or blocked. [Pages]
 - **milestone** — a `- [ ] YYYY-MM-DD — text` line in a page body. [Pages]
 - **horizon** — a goal's time frame; drives index grouping and horizon findings. [Pages]
-- **wikilink** — `[[target]]` / `[[target|label]]`; ignored inside a **verbatim span** (code fence, inline code, HTML comment). [Links]
+- **wikilink** — `[[target]]` / `[[target|label]]`; ignored inside a **verbatim span** (code fence, inline code, HTML
+  comment). [Links]
 - **parent / ancestor / inherit** — the reference graph; inheritable fields resolve up the parent chain. [Links]
-- **generated region / generated file** — the region of index.md (and other mocs) between the marker lines, which pinax reindex rewrites; generated files: index.md, people.md, orgs.md, meetings.md. [Links; meetings.md by Meetings]
+- **generated region / generated file** — the region of index.md (and other mocs) between the marker lines, which pinax
+  reindex rewrites; generated files: index.md, people.md, orgs.md, meetings.md. [Links; meetings.md by Meetings]
 - **relocation** — `mv`: rename/move with link rewrite. [Links]
-- **finding** — {error|warning, rule, path, line, message}; every context contributes them through FindingSource. [Kernel]
-- **verdict** — the gate's ordered findings plus exit status. Clash: "check" is the command, the gate is the rule set. [Gate]
-- **staged tree** — the index as the gate sees it (each blob decrypted through git's smudge filter, `cat-file --filters`, fail closed); **added lines** — the only lines some rules judge under --staged. [Gate]
-- **G1–G7 / P1** — gate rule ids (store state, plaintext/mode, decrypt, fixed bytes, attribute sources, generated message, conflict markers / pre-push). [Gate]
-- **crypt state** — Off | Plain | Locked | Unlocked (+ remedy). Clash: not page status, not dstask source state. [Encryption]
-- **fixed files / released blob** — files whose bytes Pinax dictates; released blob ids (brain's included) stay valid forever. [Encryption]
+- **finding** — {error|warning, rule, path, line, message}; every context contributes them through FindingSource.
+  [Kernel]
+- **verdict** — the gate's ordered findings plus exit status. Clash: "check" is the command, the gate is the rule set.
+  [Gate]
+- **staged tree** — the index as the gate sees it (each blob decrypted through git's smudge filter, `cat-file
+  --filters`, fail closed); **added lines** — the only lines some rules judge under --staged. [Gate]
+- **G1–G7 / P1** — gate rule ids (store state, plaintext/mode, decrypt, fixed bytes, attribute sources, generated
+  message, conflict markers / pre-push). [Gate]
+- **crypt state** — Off | Plain | Locked | Unlocked (+ remedy). Clash: not page status, not dstask source state.
+  [Encryption]
+- **fixed files / released blob** — files whose bytes Pinax dictates; released blob ids (brain's included) stay valid
+  forever. [Encryption]
 - **refusal** — a typed RefusalCode + message; exit 1. [Kernel; codes raised by owners]
-- **command class** — writer | page reader | contract read | other; decides refusals by crypt state. [Encryption table, cli classifies]
-- **write-set** — the complete set of files a writer will change, computed before writing (brain's "plan"). [Pages; commit write-set: Commits]
-- **mechanical commit** — subject `pinax sync: …` / `pinax rotate-log: …` or trailer `Pinax-Mechanical: true` (brain forms recognised); ignored by the activity clock. [Kernel message language]
+- **command class** — writer | page reader | contract read | other; decides refusals by crypt state. [Encryption table,
+  cli classifies]
+- **write-set** — the complete set of files a writer will change, computed before writing (brain's "plan"). [Pages;
+  commit write-set: Commits]
+- **mechanical commit** — subject `pinax sync: …` / `pinax rotate-log: …` or trailer `Pinax-Mechanical: true` (brain
+  forms recognised); ignored by the activity clock. [Kernel message language]
 - **hook / shim** — the four git hooks and the tiny script that execs `pinax hook <name>`. [Commits]
-- **activity / activity clock** — date of the last substantive change of a page. Clash: not the **fixed clock** (test seam). [Activity]
+- **activity / activity clock** — date of the last substantive change of a page. Clash: not the **fixed clock** (test
+  seam). [Activity]
 - **quiet / quiet days / threshold** — days without activity versus the resolved threshold. [Attention]
 - **limit** — max pages per group (focus/active/tracking). [Attention]
-- **item** — one entry in day sections (page, milestone, task, meeting, review). Clash: capture's `item` key (a task reference). [Attention]
+- **item** — one entry in day sections (page, milestone, task, meeting, review). Clash: capture's `item` key (a task
+  reference). [Attention]
 - **pick / reason / flag** — the ranked shortlist, why each is there, the item markers. [Attention]
 - **token** — a health signal {key, class store|workload, count, detail, remedy}. [Attention]
 - **briefing** — the computed state behind day, health and review. [Attention]
-- **capture / inbox** — raw/inbox/ capture files. Clash: the out-of-scope `inbox` read model; Pinax has no inbox command. [Capture]
-- **raw** — raw/ notes, immutable once committed; **digest** — a resource page summarising a raw file (`digest_of`). [Pages rule, Capture writes]
-- **log entry** — `- YYYY-MM-DD — text` in log.md, newest first; **rotate** — moving old entries to yearly archives. [Capture]
-- **config key / layer / machine key / retired key** — registry entry; default < pinax.toml < local.toml; local-only keys (tasks.enabled, session.agent) and machine keys (notify.*, activity.budget_seconds, hooks.warm), which a store's local.toml table may set; retired keys (brain's ui.*), accepted with `warning: FILE: KEY: retired, ignored — …` and setting nothing. [Configuration]
-- **local.toml** — this machine's configuration: `$XDG_CONFIG_HOME/pinax/local.toml` (`~/.config/pinax/local.toml` when XDG_CONFIG_HOME is unset or empty), holding `[stores."<absolute store path>"]` tables; a table applies to the store its path names once trailing slashes are dropped and symlinks resolved. [Configuration, read by the fs adapter]
-- **notify ledger** — this machine's `notify.json` under `$XDG_STATE_HOME/pinax/` (`~/.local/state/pinax/` when XDG_STATE_HOME is unset or empty), changed under an exclusive lock on its sibling `notify.lock` and replaced whole; JSON as brain writes it (indent 2, keys sorted at every level): `{schema: 1, stores: {<store's real path>: {claimed_slot: "YYYY-MM-DDTHH:MM", claimed_at: "YYYY-MM-DDTHH:MM:SS", sent: [<token id>…]}}}`, each part of an entry optional, any other key kept as it was; a token id is the first 16 hex digits of the SHA-256 of `<key>\0<count>`. A file that is not JSON (`<path>: not valid JSON (<why>) — delete it to start over`), not that shape (`<path>: not a pinax notify state file — delete it to start over`) or not readable (`<path>: cannot be read: <why>`) is never repaired. [Attention, kept by the fs adapter]
+- **capture / inbox** — raw/inbox/ capture files. Clash: the out-of-scope `inbox` read model; Pinax has no inbox
+  command. [Capture]
+- **raw** — raw/ notes, immutable once committed; **digest** — a resource page summarising a raw file (`digest_of`).
+  [Pages rule, Capture writes]
+- **log entry** — `- YYYY-MM-DD — text` in log.md, newest first; **rotate** — moving old entries to yearly archives.
+  [Capture]
+- **config key / layer / machine key / retired key** — registry entry; default < pinax.toml < local.toml; local-only
+  keys (tasks.enabled, session.agent) and machine keys (notify.*, activity.budget_seconds, hooks.warm), which a store's
+  local.toml table may set; retired keys (brain's ui.*), accepted with `warning: FILE: KEY: retired, ignored — …` and
+  setting nothing. [Configuration]
+- **local.toml** — this machine's configuration: `$XDG_CONFIG_HOME/pinax/local.toml` (`~/.config/pinax/local.toml` when
+  XDG_CONFIG_HOME is unset or empty), holding `[stores."<absolute store path>"]` tables; a table applies to the store
+  its path names once trailing slashes are dropped and symlinks resolved. [Configuration, read by the fs adapter]
+- **notify ledger** — this machine's `notify.json` under `$XDG_STATE_HOME/pinax/` (`~/.local/state/pinax/` when
+  XDG_STATE_HOME is unset or empty), changed under an exclusive lock on its sibling `notify.lock` and replaced whole;
+  JSON as brain writes it (indent 2, keys sorted at every level): `{schema: 1, stores: {<store's real path>:
+  {claimed_slot: "YYYY-MM-DDTHH:MM", claimed_at: "YYYY-MM-DDTHH:MM:SS", sent: [<token id>…]}}}`, each part of an entry
+  optional, any other key kept as it was; a token id is the first 16 hex digits of the SHA-256 of `<key>\0<count>`. A
+  file that is not JSON (`<path>: not valid JSON (<why>) — delete it to start over`), not that shape (`<path>: not a
+  pinax notify state file — delete it to start over`) or not readable (`<path>: cannot be read: <why>`) is never
+  repaired. [Attention, kept by the fs adapter]
 - **context switch** — contexts.meetings / contexts.workspaces = auto|on|off. [Configuration]
-- **promise / task / owed / waiting / person tag** — dstask tasks Pinax reads; owed = you owe, waiting = owed to you; person tag links a task to a person page. [Promises]
-- **workspace / claim / snooze** — a directory identity; a page claiming it; a suppressed suggestion. Clash: `track` (claim) vs attention value tracking. [Workspaces]
+- **promise / task / owed / waiting / person tag** — dstask tasks Pinax reads; owed = you owe, waiting = owed to you;
+  person tag links a task to a person page. [Promises]
+- **workspace / claim / snooze** — a directory identity; a page claiming it; a suppressed suggestion. Clash: `track`
+  (claim) vs attention value tracking. [Workspaces]
 - **series / meeting / topic** — recurring meeting, one occurrence, an agenda line (carried/struck/ticked). [Meetings]
-- **neutral id / sensitive** — `n-xxxxxx` stem for pages about people; such pages are never named in paths. A sensitive page is a series (tagged `series`), a meeting page (its `parent` a series; it sits at `resources/<series id>/<YYYY-MM-DD>-<series id>.md`) or a perf-review or evidence page whose `subject` is a person, not `me`. The id is `n-` and the first six characters of base32 in Crockford's lower-case alphabet (`0-9a-hjkmnp-tv-z`) of sha256(`pinax.neutral/1` NUL shape tag NUL local creation time `YYYY-MM-DDTHH:MM:SS` NUL n), n the smallest from 0 whose id is no markdown file's stem and no folder's name under a bucket. [Meetings]
-- **evidence line / perf review / review cycle / review window** — [Meetings]. Clash: the `review` command is the weekly briefing (Attention), not a perf review.
+- **neutral id / sensitive** — `n-xxxxxx` stem for pages about people; such pages are never named in paths. A sensitive
+  page is a series (tagged `series`), a meeting page (its `parent` a series; it sits at `resources/<series
+  id>/<YYYY-MM-DD>-<series id>.md`) or a perf-review or evidence page whose `subject` is a person, not `me`. The id is
+  `n-` and the first six characters of base32 in Crockford's lower-case alphabet (`0-9a-hjkmnp-tv-z`) of
+  sha256(`pinax.neutral/1` NUL shape tag NUL local creation time `YYYY-MM-DDTHH:MM:SS` NUL n), n the smallest from 0
+  whose id is no markdown file's stem and no folder's name under a bucket. [Meetings]
+- **evidence line / perf review / review cycle / review window** — [Meetings]. Clash: the `review` command is the weekly
+  briefing (Attention), not a perf review.
 - **version stamp / skew** — .pinax-version; store version ≠ cli version. [Lifecycle]
 - **manual** — AGENTS.md, CLAUDE.md, .agents/rules/** shipped into the store. [Lifecycle]
-- **sync / migration / adoption** — bring a store to v23; mechanical vs judgment migration; taking over a brain v22 store. Clash: not git sync. [Lifecycle]
-- **contract / StoreHead** — versioned JSON document pinax.<view>/N; its head {schema, date, generated_at, store}. [Views]
-- **fixed clock** — FixedClock chosen at the composition root when PINAX_NOW is set; the only test seam. [Clock adapter/cli]
+- **sync / migration / adoption** — bring a store to v23; mechanical vs judgment migration; taking over a brain v22
+  store. Clash: not git sync. [Lifecycle]
+- **contract / StoreHead** — versioned JSON document pinax.<view>/N; its head {schema, date, generated_at, store}.
+  [Views]
+- **fixed clock** — FixedClock chosen at the composition root when PINAX_NOW is set; the only test seam. [Clock
+  adapter/cli]
 
 ## Published language (pinned)
 
@@ -63,142 +108,1259 @@ A change to one of them updates this file (AGENTS.md rule 7). The parts themselv
 `Part`, and listed with their words in the loop's table (`.claude/skills/pinax/loop/declaration.json`, `parts`).
 
 ### Command-line surface
-pinax check [paths] [--staged] [--strict] [--commit-msg F] [--pre-push REMOTE URL] · reindex [--check] [--staged] · links [--to P] [--strict] [--json] · mv P DEST [--neutral] [--event] [--parent P] · q [--status --kind --tag --overdue --due-before --due-within --attention --stale --unverified --all --under --json] · review [--since N] [--stale N] [--log N] [--json] · new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags --person --org --event --digest-of --series --with --cadence --grace-days --dstask-tag --perf-review --evidence --subject] · set P FIELD VALUE · unset P FIELD · done P · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about --item --from] · log [MSG] [--for P] · rotate-log [--threshold --keep --force] · day [--json] [--full] [--no-dstask] · health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--status · activity [--warm] [--json] · config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version [--stamp] · today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME [args] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook] [--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global --store PATH.
-Removed from brain: ui, pages, page, inbox, module, do, tick, edit, capture --module/--commit/--drop/--json. Flag prefix abbreviation is not accepted.
+pinax check [paths] [--staged] [--strict] [--commit-msg F] [--pre-push REMOTE URL] · reindex [--check] [--staged] ·
+links [--to P] [--strict] [--json] · mv P DEST [--neutral] [--event] [--parent P] · q [--status --kind --tag --overdue
+--due-before --due-within --attention --stale --unverified --all --under --json] · review [--since N] [--stale N] [--log
+N] [--json] · new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags --person
+--org --event --digest-of --series --with --cadence --grace-days --dstask-tag --perf-review --evidence --subject] · set
+P FIELD VALUE · unset P FIELD · done P · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about
+--item --from] · log [MSG] [--for P] · rotate-log [--threshold --keep --force] · day [--json] [--full] [--no-dstask] ·
+health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--status · activity [--warm] [--json] ·
+config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence
+[WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version
+[--stamp] · today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME
+[args] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
+[--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
+[--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global
+--store PATH.
+Removed from brain: ui, pages, page, inbox, module, do, tick, edit, capture --module/--commit/--drop/--json. Flag prefix
+abbreviation is not accepted.
 
 ### Exit statuses
-0 success · 1 refusal (any RefusalCode), check errors, health tokens present, version skew, notify error · 2 usage error, internal error · 3 notify: no slot due.
+0 success · 1 refusal (any RefusalCode), check errors, health tokens present, version skew, notify error · 2 usage
+error, internal error · 3 notify: no slot due.
 
 ### Refusal codes (kernel::refusal::RefusalCode)
-NoStore, NotARepository, StoreLocked, StorePlain, UnlockInProgress, KeyUnavailable, NotFound, Ambiguous, InvalidSlug, PageExists, StemClash, NoFrontmatter, InvalidPage, FieldNotSettable, BadValue, ContextOff, ConfigInvalid, VersionSkew, DirtyTree, ForeignStaged, PlaintextStaged, NothingToCommit, FixedClockCommit, RealStoreGuard, GateFailed, MissingArgument. Messages keep brain v22's text with the renames below.
+NoStore, NotARepository, StoreLocked, StorePlain, UnlockInProgress, KeyUnavailable, NotFound, Ambiguous, InvalidSlug,
+PageExists, StemClash, NoFrontmatter, InvalidPage, FieldNotSettable, BadValue, ContextOff, ConfigInvalid, VersionSkew,
+DirtyTree, ForeignStaged, PlaintextStaged, NothingToCommit, FixedClockCommit, RealStoreGuard, GateFailed,
+MissingArgument. Messages keep brain v22's text with the renames below.
 
 ### Store format v23
-= brain v22 with: pinax.toml, .pinax-version = 23, pinax markers/messages/marks, manual text renamed. The fixed `.gitattributes`'s comment names pinax (`# pinax: every file is encrypted with git-crypt except the three below. Written by pinax; do not edit.`, blob 7f8ae4d0); `.gitignore` and `.git-crypt/.gitattributes` keep brain's bytes, and every form a released CLI wrote (brain's included) stays a released blob. Paths, frontmatter grammar, buckets, raw/, raw/inbox/, workspaces.md, mocs/* and .gitkeep text unchanged; a new store's log.md is brain's but for its first entry, `- Store created by `pinax init`.` (brain's named its nixos-config seed).
+= brain v22 with: pinax.toml, .pinax-version = 23, pinax markers/messages/marks, manual text renamed. The fixed
+`.gitattributes`'s comment names pinax (`# pinax: every file is encrypted with git-crypt except the three below. Written
+by pinax; do not edit.`, blob 7f8ae4d0); `.gitignore` and `.git-crypt/.gitattributes` keep brain's bytes, and every form
+a released CLI wrote (brain's included) stays a released blob. Paths, frontmatter grammar, buckets, raw/, raw/inbox/,
+workspaces.md, mocs/* and .gitkeep text unchanged; a new store's log.md is brain's but for its first entry, `- Store
+created by `pinax init`.` (brain's named its nixos-config seed).
 
-The manual (`AGENTS.md`, `CLAUDE.md`, `.agents/rules/*.md`) is brain v22's renamed, less what Pinax removed (the brain space: `app.md`, `ui`, `pages`, `page`, `inbox`, `module`, `do`, `tick`, `edit`, `capture --module/--commit/--drop`) and less what named brain's packaging (nixos-config, `brain.py`, the Nix store). It describes the whole of v23, as brain's does, so it names verbs later stories build (`sync`, `meet`, `evidence`, `perf`, `update`, `template`): a store made before they land carries their instructions, and its manual is refreshed by `pinax sync` once they do. Its tests check that it names every verb the CLI has, not the reverse. Its tables of what the CLI declares are generated, each a markdown table where its template's line `<!-- pinax:table <name> -->` stands: `statuses` in AGENTS.md (`| Field | Values |`, each choice field of the registry, `kind`, `status`, `attention`, `horizon`, its values as code, comma-separated), `fields` in `.agents/rules/schema.md` (`| Field | On | Value | What it means |`, each field beyond the core block), `config` in `.agents/rules/config.md` (`| Key | Default | What it sets |`, every key, `(also local.toml)` or `(local.toml only)` after a machine or local-only key's line) and `verbs` in `.agents/rules/tooling.md` (`| Verb | What it does |`, each verb as `` `pinax <verb>` `` with its help's first clause, up to its first `:` or `;`). Its version comment is `<!-- pinax-template v23 — … -->`, the CLI's format. The scaffold beside it is brain's template less `examples/` and `brain.toml`: a new store's `pinax.toml` is the scaffold `config --defaults` prints, and its `.gitattributes` and `.gitignore` the fixed files.
+The manual (`AGENTS.md`, `CLAUDE.md`, `.agents/rules/*.md`) is brain v22's renamed, less what Pinax removed (the brain
+space: `app.md`, `ui`, `pages`, `page`, `inbox`, `module`, `do`, `tick`, `edit`, `capture --module/--commit/--drop`) and
+less what named brain's packaging (nixos-config, `brain.py`, the Nix store). It describes the whole of v23, as brain's
+does, so it names verbs later stories build (`sync`, `meet`, `evidence`, `perf`, `update`, `template`): a store made
+before they land carries their instructions, and its manual is refreshed by `pinax sync` once they do. Its tests check
+that it names every verb the CLI has, not the reverse. Its tables of what the CLI declares are generated, each a
+markdown table where its template's line `<!-- pinax:table <name> -->` stands: `statuses` in AGENTS.md (`| Field |
+Values |`, each choice field of the registry, `kind`, `status`, `attention`, `horizon`, its values as code,
+comma-separated), `fields` in `.agents/rules/schema.md` (`| Field | On | Value | What it means |`, each field beyond the
+core block), `config` in `.agents/rules/config.md` (`| Key | Default | What it sets |`, every key, `(also local.toml)`
+or `(local.toml only)` after a machine or local-only key's line) and `verbs` in `.agents/rules/tooling.md` (`| Verb |
+What it does |`, each verb as `` `pinax <verb>` `` with its help's first clause, up to its first `:` or `;`). Its
+version comment is `<!-- pinax-template v23 — … -->`, the CLI's format. The scaffold beside it is brain's template less
+`examples/` and `brain.toml`: a new store's `pinax.toml` is the scaffold `config --defaults` prints, and its
+`.gitattributes` and `.gitignore` the fixed files.
 
 ### Init
-`pinax init [DIR] [--gpg-key K|--no-gpg]` makes a new store at DIR (`~` expanded, read from the working directory; without DIR, the store the run names: `--store`, PINAX_DIR, `~/pinax`). Refused before anything is made, exit 1: a place that holds anything but an empty directory, or is a link, `pinax: <dest> exists and is not empty — init only creates a new store` (BadValue); git-crypt not found, as the unlock says it (StorePlain). Then, in order: the directory and `git init -q -b main` in it (whatever init.defaultBranch says); the key, `--gpg-key K` as given, else git's `user.signingkey` as the new repository reads it, none with `--no-gpg` (none: `pinax: no GPG key: pass --gpg-key, or --no-gpg for a symmetric key you export yourself (git-crypt export-key)`, MissingArgument; `--gpg-key` with `--no-gpg` is a usage error, exit 2); the scaffold and the manual written; `git-crypt init`; with a key, `encrypting to <K>` on stderr and `git-crypt add-gpg-user --no-commit <K>` (Pinax resolves and checks no key: a key git-crypt refuses is `pinax: git-crypt add-gpg-user failed: <what git-crypt said>`, KeyUnavailable); the filter as the unlock sets it (absolute, required); normalize and the stamp, silently; the hooks, installed and checked (`pinax: the hooks do not verify: <problem>; …`, GateFailed); the store unlocked (`pinax: the new store is <state> (<detail>), not unlocked`, StoreLocked). A step that fails (`pinax: git init failed: …`, NotARepository; `pinax: git-crypt init failed: …`, StorePlain; a file that cannot be written, `pinax: <path>: cannot be written (<why>)`, BadValue) removes what init made: the directory, or what it holds when it was an empty directory before; exit 1. Nothing is committed. On stdout, exit 0: `initialised <dest> (branch main, v23, encrypted, hooks installed); nothing is committed yet. First commit:` then `  git -C <dest> ls-files -z --cached --others --exclude-standard | <pinax> commit --paths-from-stdin`, the store's path absolute and quoted as a shell reads it, `<pinax>` being `pinax` when the store is the one a bare `pinax` reaches (PINAX_DIR, else `~/pinax`), else `PINAX_DIR=<dest> pinax`. Its class is none the table refuses, and it waits on no unlock.
-`pinax clone URL [DIR] [--key-file F]` brings a store to a new machine at DIR (read as init reads it; without DIR, the store the run names). URL is git's: a URL or an scp-like address as given, a path (no `:`, or a `/` before the first one) read from the working directory. Refused before anything is made, exit 1: a place that holds anything but an empty directory, or is a link, `pinax: <dest> exists and is not empty` (BadValue). Then `git clone -q` into it; a clone git refuses is `pinax: git clone failed: <what git said>` (NotARepository), whatever it made removed as init removes it. Then the hooks, installed (as `pinax hooks --install`). With `--key-file F`, the unlock, as `pinax encrypt --unlock --key-file F` runs it under the unlock lock, its lines and refusals its own (a key that does not decrypt the store is never installed; the clone stays, locked, its hooks installed). Without it, on stdout, exit 0: `cloned <dest> (hooks installed; locked). Next: run `<pinax> encrypt --unlock` (needs your GPG key)`, `<pinax>` as init's first commit names it. Its class is none the table refuses, and it waits on no unlock before the clone.
+`pinax init [DIR] [--gpg-key K|--no-gpg]` makes a new store at DIR (`~` expanded, read from the working directory;
+without DIR, the store the run names: `--store`, PINAX_DIR, `~/pinax`). Refused before anything is made, exit 1: a place
+that holds anything but an empty directory, or is a link, `pinax: <dest> exists and is not empty — init only creates a
+new store` (BadValue); git-crypt not found, as the unlock says it (StorePlain). Then, in order: the directory and `git
+init -q -b main` in it (whatever init.defaultBranch says); the key, `--gpg-key K` as given, else git's `user.signingkey`
+as the new repository reads it, none with `--no-gpg` (none: `pinax: no GPG key: pass --gpg-key, or --no-gpg for a
+symmetric key you export yourself (git-crypt export-key)`, MissingArgument; `--gpg-key` with `--no-gpg` is a usage
+error, exit 2); the scaffold and the manual written; `git-crypt init`; with a key, `encrypting to <K>` on stderr and
+`git-crypt add-gpg-user --no-commit <K>` (Pinax resolves and checks no key: a key git-crypt refuses is `pinax: git-crypt
+add-gpg-user failed: <what git-crypt said>`, KeyUnavailable); the filter as the unlock sets it (absolute, required);
+normalize and the stamp, silently; the hooks, installed and checked (`pinax: the hooks do not verify: <problem>; …`,
+GateFailed); the store unlocked (`pinax: the new store is <state> (<detail>), not unlocked`, StoreLocked). A step that
+fails (`pinax: git init failed: …`, NotARepository; `pinax: git-crypt init failed: …`, StorePlain; a file that cannot be
+written, `pinax: <path>: cannot be written (<why>)`, BadValue) removes what init made: the directory, or what it holds
+when it was an empty directory before; exit 1. Nothing is committed. On stdout, exit 0: `initialised <dest> (branch
+main, v23, encrypted, hooks installed); nothing is committed yet. First commit:` then `  git -C <dest> ls-files -z
+--cached --others --exclude-standard | <pinax> commit --paths-from-stdin`, the store's path absolute and quoted as a
+shell reads it, `<pinax>` being `pinax` when the store is the one a bare `pinax` reaches (PINAX_DIR, else `~/pinax`),
+else `PINAX_DIR=<dest> pinax`. Its class is none the table refuses, and it waits on no unlock.
+`pinax clone URL [DIR] [--key-file F]` brings a store to a new machine at DIR (read as init reads it; without DIR, the
+store the run names). URL is git's: a URL or an scp-like address as given, a path (no `:`, or a `/` before the first
+one) read from the working directory. Refused before anything is made, exit 1: a place that holds anything but an empty
+directory, or is a link, `pinax: <dest> exists and is not empty` (BadValue). Then `git clone -q` into it; a clone git
+refuses is `pinax: git clone failed: <what git said>` (NotARepository), whatever it made removed as init removes it.
+Then the hooks, installed (as `pinax hooks --install`). With `--key-file F`, the unlock, as `pinax encrypt --unlock
+--key-file F` runs it under the unlock lock, its lines and refusals its own (a key that does not decrypt the store is
+never installed; the clone stays, locked, its hooks installed). Without it, on stdout, exit 0: `cloned <dest> (hooks
+installed; locked). Next: run `<pinax> encrypt --unlock` (needs your GPG key)`, `<pinax>` as init's first commit names
+it. Its class is none the table refuses, and it waits on no unlock before the clone.
 
 ### Version
-`pinax version` prints one line, `cli v23, store <shown>`: `vN` when the working `.pinax-version` reads as a whole number (Python's `int` in base 10, as brain reads it: whitespace around it dropped, an optional sign, ASCII digits with single underscores between them, leading zeros allowed, any size), `unknown (locked)` when it is still git-crypt's ciphertext (it starts with `\0GITCRYPT\0`), and `unstamped` otherwise (no store, no stamp, a stamp that cannot be read, is not UTF-8 or is not a number). It exits 0 only when the store's version is 23, and 1 otherwise (version skew, unstamped, locked). `pinax version --stamp` (a writer: a locked or plain store refuses it) writes `.pinax-version` as `23` and a newline and prints `stamped .pinax-version = v23`, exit 0; a stamp that cannot be written is `pinax: .pinax-version: cannot be written (<why>)`, exit 1.
+`pinax version` prints one line, `cli v23, store <shown>`: `vN` when the working `.pinax-version` reads as a whole
+number (Python's `int` in base 10, as brain reads it: whitespace around it dropped, an optional sign, ASCII digits with
+single underscores between them, leading zeros allowed, any size), `unknown (locked)` when it is still git-crypt's
+ciphertext (it starts with `\0GITCRYPT\0`), and `unstamped` otherwise (no store, no stamp, a stamp that cannot be read,
+is not UTF-8 or is not a number). It exits 0 only when the store's version is 23, and 1 otherwise (version skew,
+unstamped, locked). `pinax version --stamp` (a writer: a locked or plain store refuses it) writes `.pinax-version` as
+`23` and a newline and prints `stamped .pinax-version = v23`, exit 0; a stamp that cannot be written is `pinax:
+.pinax-version: cannot be written (<why>)`, exit 1.
 
 ### Encryption state
-`pinax encrypt --status` prints `state: <state>` (then ` (<detail>)` when the detail says more than the state's name) and `remedy: <remedy>` when there is one; `--json` prints brain's document `{"state", "detail", "remedy", "hooks"}` (remedy null for off and unlocked). It exits 0 whatever the state. States: `off` (`not a git repository`), `plain` (remedy: create an encrypted store with `pinax init` and copy its content in), `locked` (`no key on this checkout` → `pinax encrypt --unlock (needs your GPG key)`; `the git-crypt filter cannot run (<problem>)` → `pinax encrypt --repoint`; `git cannot say where the repository is` → `check the repository: git -C <store> status`; `git does not run (<why>)` → how to get a git that runs), `unlocked`. A locked store whose hooks check fails (the hook protocol's) says `pinax hooks --install first, then …` in its remedy and `run `pinax hooks --install` first, then …` in every refusal, and `hooks` is false in its `--json` (true in every other state). `encrypt` with no mode is a usage error (exit 2).
-`pinax encrypt --unlock [--key-file F]` takes the unlock lock, then refuses a plain store (`pinax: this store is not encrypted: nothing to unlock`, StorePlain) and a directory that is no repository (`pinax: <store> is not a git repository`, NotARepository), finds git-crypt (PINAX_GITCRYPT > baked > PATH, named by its absolute path: `pinax: git-crypt not found (<program>) — <its remedy>`), installs the hooks silently (git that cannot name the repository's directory: `pinax: git cannot say where the repository is`, StoreLocked), and installs the key: F's (`~` expanded, read from the working directory; `pinax: <F>: cannot be read (<why>)`, BadValue; `pinax: that is not a git-crypt key file`), else the one in the checkout's git directory (`git-crypt/keys/default`), else a linked worktree's main checkout's (`using the key of <main checkout>` on stdout), else the store's key decrypted by gpg (`gpg --quiet --batch --decrypt`, the file on its stdin; a PIN asked by the person's pinentry) from the first of its GPG recipients that opens, the tracked `.git-crypt/keys/default/0/*.gpg` in name order (none: `pinax: no GPG recipient in this store (.git-crypt/keys/default/0/ is empty): unlock with --key-file`; none opens: `pinax: gpg could not decrypt the store key with any key here (<last file>: <gpg's reason>) — is your GPG key available?`; KeyUnavailable). Each key is tried on one of the store's encrypted blobs before it is installed (staged beside it, 0600, renamed over it): `pinax: that key does not decrypt this store (it belongs to another store, or the file is damaged) — nothing was installed; the checkout stays locked`, `pinax: <key> holds a key that does not decrypt this store — remove it (`rm <key>`) and run `pinax encrypt --unlock` again`, `replacing <key>: it does not decrypt this store` on stderr when F's replaces one that does not (KeyUnavailable). Then the filter (`filter.git-crypt.clean`/`smudge`, `diff.git-crypt.textconv`: `<absolute git-crypt> <verb>`, `filter.git-crypt.required true`, in the repository's own config), a checkout of HEAD when the index is empty (a linked worktree made with `--no-checkout`), and the re-smudge: every tracked working file still ciphertext decrypted from its own bytes by `git-crypt smudge` (a file beside it, the mode kept, renamed over it), `decrypted <path>` on stdout each, and each whose ciphertext was its index entry's blob refreshed by `git checkout-index -f -u` (written from that blob through git's smudge, so nothing is cleaned again and only its stat data changes; git takes a size change as a change without reading the file, so `--refresh` would not do), with the plaintext files an interrupted unlock left stat-dirty; a file that will not decrypt stops it, `pinax: <path>: could not be decrypted (<why>) — nothing else was changed after the files already listed; restore it (`git -C <store> checkout -- <path>` drops its change) and run `pinax encrypt --unlock` again` (StoreLocked), the files before it refreshed first; a refresh git refuses, `the files are decrypted, but git's index could not be refreshed: <why>` (StoreLocked). Brain's two refusals of a re-add that moved an entry are gone: nothing is re-added, so no entry can move. `unlocked` on stdout, exit 0; `--key-file` without `--unlock` is `pinax: --key-file goes with --unlock` (BadValue), exit 1. The unlock lock is `pinax/unlock.lock` in the checkout's git directory (`.git` when it is a directory), held alone by an unlock (`pinax: another command is unlocking the store: waiting for it`; past 120 s `pinax: another command's PIN prompt for this store is open (waited 120 s): answer or cancel it, then run `pinax encrypt --unlock``, UnlockInProgress). Every command, before anything else the root does with the store, waits on it while another command's unlock is past its key (`pinax: another command is unlocking the store: waiting for it to finish`; past 120 s `pinax: another command is still unlocking this store (waited 120 s): let it finish, then run this again`, UnlockInProgress), never while that unlock is still locked for want of the key, and never when git runs it (GIT_EXEC_PATH set). The auto-unlock: a writer or page reader the table would refuse in a store locked for want of its key (`no key on this checkout`) runs the unlock first when a pinentry can ask (a terminal on stdin or GPG_TTY; else DISPLAY or WAYLAND_DISPLAY, or any session on macOS, when none of SSH_CONNECTION, SSH_CLIENT, SSH_TTY is set), unless it is a `--json` read, `activity --warm`, or run by git: under the lock (a second command waits, `… waiting for it`, then carries on from the state the first left, or says `pinax: the other command's unlock did not finish` and refuses as before), `pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)` then `pinax: unlocked (<n> file(s) decrypted); carrying on` on stderr (`1 file`, else `<n> files`), the unlock's stdout counted, never printed; an unlock that leaves the store locked says its refusal (`pinax: …`) and the command is refused as before.
-`pinax encrypt --lock` locks an unlocked checkout by `git-crypt lock` (the key removed from its git directory, the filter unset, the encrypted files checked out as ciphertext) and prints `locked: the working tree is ciphertext and the key is gone from this checkout`, exit 0. Refused, exit 1: a store that is not unlocked (`pinax: nothing to lock: the store is <state>`; NotARepository, StorePlain or StoreLocked by the state), a repository where git reads `diff.git-crypt.cachetextconv` as true (`pinax: diff.git-crypt.cachetextconv is true: git keeps decrypted diffs under refs/notes/textconv/git-crypt, which `git-crypt lock` leaves behind — unset it (git config --unset diff.git-crypt.cachetextconv) and delete that ref (git update-ref -d refs/notes/textconv/git-crypt) first`, BadValue), git-crypt not found (as the unlock says it) and a lock git-crypt refuses, a working tree with changes among them (`pinax: git-crypt lock failed: <what git-crypt said>`, StoreLocked). `pinax encrypt --repoint`, in a checkout that holds its key, points the filter at git-crypt by its absolute path again and requires it, as the unlock sets it, and prints `git-crypt filter → <absolute git-crypt>`; in a directory that is no repository, or a checkout without its key, it does nothing and prints nothing; exit 0 (git-crypt not found, or a key git will not set, `pinax: could not set <key>: <why>`, StoreLocked, exit 1). `pinax encrypt --verify-key` decrypts each GPG recipient file of the store in name order with gpg (`gpg --quiet --decrypt`) and compares it with the key the checkout holds, printing `<file>: decrypts to this checkout's key` for each, exit 0; refused, exit 1, KeyUnavailable: `pinax: no GPG recipient in this store (.git-crypt/keys/default/0/ is empty) — it was made with --no-gpg`, `pinax: no local key to compare with: run `pinax encrypt --unlock` first`, `pinax: <file>: gpg could not decrypt it: <gpg's reason>`, `pinax: <file>: decrypts to a different key than this checkout's`, each stopping it at the first. `pinax encrypt --deep [--json]` prints the state as `--status` does, then the gate's deep findings over history, each a line `pinax-gate: <ref>: <finding>` on stderr, or `deep: every blob is ciphertext that decrypts or a fixed file, every message is generated` on stdout when there is none; exit 1 with any finding, else 0. The refs are every local ref `for-each-ref` lists, in its order (refs/stash and refs/notes/* included), each walked once past what the refs before it reach: P1's blob check over each (`<commit> <path>: not ciphertext|not a released form of this fixed file|does not decrypt|encrypted twice|empty`, the commit the one that brought the blob, else the ref), its message check over the branches and remote-tracking refs (`<commit>: commit message is not generated`); a ref that cannot be read is `pinax-gate: <ref>: cannot be read: <why>` (a blob a ref names directly, which no tree holds, among them: it cannot be judged; brain passed it over), refs that cannot be listed `pinax-gate: cannot list the refs: <why>`; then G5's findings, `pinax-gate: <finding>`. A store whose history cannot be checked is a finding of its own, never a clean check: `pinax-gate: store is locked (git-crypt): the history cannot be decrypted here`, `pinax-gate: <store> is not a git repository: there is no history to check`. `--json` prints `--status`'s document with `findings`, the list of those lines (none on stderr). Brain spelt it `encrypt --status --deep`. The modes exclude each other (two is a usage error, exit 2); `--json` with any but `--status` and `--deep` is `pinax: --json goes with --status or --deep` (BadValue), exit 1, and `--key-file` without `--unlock` is refused before it. gpg is found as PINAX_GPG > the path the build baked in > PATH (brain ran git's `gpg.program`, else the gpg on PATH), with the caller's environment (GNUPGHOME, GPG_TTY); it decrypts a recipient file and runs for nothing else (D-018).
-Command classes (each verb states its own): a writer refuses a locked or plain store (`normalize`, `reindex` but `reindex --check`, `new`, `set`, `unset`, `done`, `tag`, `version --stamp`, `capture`, `log` but `log --for P`, `rotate-log`, `mv`, `meet` but its reads), a page reader a locked one (`config` but `config --defaults`; `links`, but `links --to P --json`; `log --for P`; `q`; `activity`; `review`; `meet --prep`, `--list` and `--series`), a contract read (`links --to P --json`; `meet --prep`, `--list` and `--series` with `--json`) and every other verb (`today`, `version` without `--stamp`, `encrypt`, `config --defaults`, `day`) run whatever the state; the refusal comes from the root, before the verb reads anything: `pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)` (or `--repoint`; StoreLocked), `pinax: this store is not encrypted: create an encrypted store with `pinax init` and copy its content in` (StorePlain), `pinax: cannot tell whether the store is locked (<detail>): <remedy>` when git cannot place the repository or does not run (StoreLocked); exit 1.
+`pinax encrypt --status` prints `state: <state>` (then ` (<detail>)` when the detail says more than the state's name)
+and `remedy: <remedy>` when there is one; `--json` prints brain's document `{"state", "detail", "remedy", "hooks"}`
+(remedy null for off and unlocked). It exits 0 whatever the state. States: `off` (`not a git repository`), `plain`
+(remedy: create an encrypted store with `pinax init` and copy its content in), `locked` (`no key on this checkout` →
+`pinax encrypt --unlock (needs your GPG key)`; `the git-crypt filter cannot run (<problem>)` → `pinax encrypt
+--repoint`; `git cannot say where the repository is` → `check the repository: git -C <store> status`; `git does not run
+(<why>)` → how to get a git that runs), `unlocked`. A locked store whose hooks check fails (the hook protocol's) says
+`pinax hooks --install first, then …` in its remedy and `run `pinax hooks --install` first, then …` in every refusal,
+and `hooks` is false in its `--json` (true in every other state). `encrypt` with no mode is a usage error (exit 2).
+`pinax encrypt --unlock [--key-file F]` takes the unlock lock, then refuses a plain store (`pinax: this store is not
+encrypted: nothing to unlock`, StorePlain) and a directory that is no repository (`pinax: <store> is not a git
+repository`, NotARepository), finds git-crypt (PINAX_GITCRYPT > baked > PATH, named by its absolute path: `pinax:
+git-crypt not found (<program>) — <its remedy>`), installs the hooks silently (git that cannot name the repository's
+directory: `pinax: git cannot say where the repository is`, StoreLocked), and installs the key: F's (`~` expanded, read
+from the working directory; `pinax: <F>: cannot be read (<why>)`, BadValue; `pinax: that is not a git-crypt key file`),
+else the one in the checkout's git directory (`git-crypt/keys/default`), else a linked worktree's main checkout's
+(`using the key of <main checkout>` on stdout), else the store's key decrypted by gpg (`gpg --quiet --batch --decrypt`,
+the file on its stdin; a PIN asked by the person's pinentry) from the first of its GPG recipients that opens, the
+tracked `.git-crypt/keys/default/0/*.gpg` in name order (none: `pinax: no GPG recipient in this store
+(.git-crypt/keys/default/0/ is empty): unlock with --key-file`; none opens: `pinax: gpg could not decrypt the store key
+with any key here (<last file>: <gpg's reason>) — is your GPG key available?`; KeyUnavailable). Each key is tried on one
+of the store's encrypted blobs before it is installed (staged beside it, 0600, renamed over it): `pinax: that key does
+not decrypt this store (it belongs to another store, or the file is damaged) — nothing was installed; the checkout stays
+locked`, `pinax: <key> holds a key that does not decrypt this store — remove it (`rm <key>`) and run `pinax encrypt
+--unlock` again`, `replacing <key>: it does not decrypt this store` on stderr when F's replaces one that does not
+(KeyUnavailable). Then the filter (`filter.git-crypt.clean`/`smudge`, `diff.git-crypt.textconv`: `<absolute git-crypt>
+<verb>`, `filter.git-crypt.required true`, in the repository's own config), a checkout of HEAD when the index is empty
+(a linked worktree made with `--no-checkout`), and the re-smudge: every tracked working file still ciphertext decrypted
+from its own bytes by `git-crypt smudge` (a file beside it, the mode kept, renamed over it), `decrypted <path>` on
+stdout each, and each whose ciphertext was its index entry's blob refreshed by `git checkout-index -f -u` (written from
+that blob through git's smudge, so nothing is cleaned again and only its stat data changes; git takes a size change as a
+change without reading the file, so `--refresh` would not do), with the plaintext files an interrupted unlock left
+stat-dirty; a file that will not decrypt stops it, `pinax: <path>: could not be decrypted (<why>) — nothing else was
+changed after the files already listed; restore it (`git -C <store> checkout -- <path>` drops its change) and run `pinax
+encrypt --unlock` again` (StoreLocked), the files before it refreshed first; a refresh git refuses, `the files are
+decrypted, but git's index could not be refreshed: <why>` (StoreLocked). Brain's two refusals of a re-add that moved an
+entry are gone: nothing is re-added, so no entry can move. `unlocked` on stdout, exit 0; `--key-file` without `--unlock`
+is `pinax: --key-file goes with --unlock` (BadValue), exit 1. The unlock lock is `pinax/unlock.lock` in the checkout's
+git directory (`.git` when it is a directory), held alone by an unlock (`pinax: another command is unlocking the store:
+waiting for it`; past 120 s `pinax: another command's PIN prompt for this store is open (waited 120 s): answer or cancel
+it, then run `pinax encrypt --unlock``, UnlockInProgress). Every command, before anything else the root does with the
+store, waits on it while another command's unlock is past its key (`pinax: another command is unlocking the store:
+waiting for it to finish`; past 120 s `pinax: another command is still unlocking this store (waited 120 s): let it
+finish, then run this again`, UnlockInProgress), never while that unlock is still locked for want of the key, and never
+when git runs it (GIT_EXEC_PATH set). The auto-unlock: a writer or page reader the table would refuse in a store locked
+for want of its key (`no key on this checkout`) runs the unlock first when a pinentry can ask (a terminal on stdin or
+GPG_TTY; else DISPLAY or WAYLAND_DISPLAY, or any session on macOS, when none of SSH_CONNECTION, SSH_CLIENT, SSH_TTY is
+set), unless it is a `--json` read, `activity --warm`, or run by git: under the lock (a second command waits, `… waiting
+for it`, then carries on from the state the first left, or says `pinax: the other command's unlock did not finish` and
+refuses as before), `pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)` then
+`pinax: unlocked (<n> file(s) decrypted); carrying on` on stderr (`1 file`, else `<n> files`), the unlock's stdout
+counted, never printed; an unlock that leaves the store locked says its refusal (`pinax: …`) and the command is refused
+as before.
+`pinax encrypt --lock` locks an unlocked checkout by `git-crypt lock` (the key removed from its git directory, the
+filter unset, the encrypted files checked out as ciphertext) and prints `locked: the working tree is ciphertext and the
+key is gone from this checkout`, exit 0. Refused, exit 1: a store that is not unlocked (`pinax: nothing to lock: the
+store is <state>`; NotARepository, StorePlain or StoreLocked by the state), a repository where git reads
+`diff.git-crypt.cachetextconv` as true (`pinax: diff.git-crypt.cachetextconv is true: git keeps decrypted diffs under
+refs/notes/textconv/git-crypt, which `git-crypt lock` leaves behind — unset it (git config --unset
+diff.git-crypt.cachetextconv) and delete that ref (git update-ref -d refs/notes/textconv/git-crypt) first`, BadValue),
+git-crypt not found (as the unlock says it) and a lock git-crypt refuses, a working tree with changes among them
+(`pinax: git-crypt lock failed: <what git-crypt said>`, StoreLocked). `pinax encrypt --repoint`, in a checkout that
+holds its key, points the filter at git-crypt by its absolute path again and requires it, as the unlock sets it, and
+prints `git-crypt filter → <absolute git-crypt>`; in a directory that is no repository, or a checkout without its key,
+it does nothing and prints nothing; exit 0 (git-crypt not found, or a key git will not set, `pinax: could not set <key>:
+<why>`, StoreLocked, exit 1). `pinax encrypt --verify-key` decrypts each GPG recipient file of the store in name order
+with gpg (`gpg --quiet --decrypt`) and compares it with the key the checkout holds, printing `<file>: decrypts to this
+checkout's key` for each, exit 0; refused, exit 1, KeyUnavailable: `pinax: no GPG recipient in this store
+(.git-crypt/keys/default/0/ is empty) — it was made with --no-gpg`, `pinax: no local key to compare with: run `pinax
+encrypt --unlock` first`, `pinax: <file>: gpg could not decrypt it: <gpg's reason>`, `pinax: <file>: decrypts to a
+different key than this checkout's`, each stopping it at the first. `pinax encrypt --deep [--json]` prints the state as
+`--status` does, then the gate's deep findings over history, each a line `pinax-gate: <ref>: <finding>` on stderr, or
+`deep: every blob is ciphertext that decrypts or a fixed file, every message is generated` on stdout when there is none;
+exit 1 with any finding, else 0. The refs are every local ref `for-each-ref` lists, in its order (refs/stash and
+refs/notes/* included), each walked once past what the refs before it reach: P1's blob check over each (`<commit>
+<path>: not ciphertext|not a released form of this fixed file|does not decrypt|encrypted twice|empty`, the commit the
+one that brought the blob, else the ref), its message check over the branches and remote-tracking refs (`<commit>:
+commit message is not generated`); a ref that cannot be read is `pinax-gate: <ref>: cannot be read: <why>` (a blob a ref
+names directly, which no tree holds, among them: it cannot be judged; brain passed it over), refs that cannot be listed
+`pinax-gate: cannot list the refs: <why>`; then G5's findings, `pinax-gate: <finding>`. A store whose history cannot be
+checked is a finding of its own, never a clean check: `pinax-gate: store is locked (git-crypt): the history cannot be
+decrypted here`, `pinax-gate: <store> is not a git repository: there is no history to check`. `--json` prints
+`--status`'s document with `findings`, the list of those lines (none on stderr). Brain spelt it `encrypt --status
+--deep`. The modes exclude each other (two is a usage error, exit 2); `--json` with any but `--status` and `--deep` is
+`pinax: --json goes with --status or --deep` (BadValue), exit 1, and `--key-file` without `--unlock` is refused before
+it. gpg is found as PINAX_GPG > the path the build baked in > PATH (brain ran git's `gpg.program`, else the gpg on
+PATH), with the caller's environment (GNUPGHOME, GPG_TTY); it decrypts a recipient file and runs for nothing else
+(D-018).
+Command classes (each verb states its own): a writer refuses a locked or plain store (`normalize`, `reindex` but
+`reindex --check`, `new`, `set`, `unset`, `done`, `tag`, `version --stamp`, `capture`, `log` but `log --for P`,
+`rotate-log`, `mv`, `meet` but its reads), a page reader a locked one (`config` but `config --defaults`; `links`, but
+`links --to P --json`; `log --for P`; `q`; `activity`; `review`; `meet --prep`, `--list` and `--series`), a contract
+read (`links --to P --json`; `meet --prep`, `--list` and `--series` with `--json`) and every other verb (`today`,
+`version` without `--stamp`, `encrypt`, `config --defaults`, `day`) run whatever the state; the refusal comes from the
+root, before the verb reads anything: `pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG
+key)` (or `--repoint`; StoreLocked), `pinax: this store is not encrypted: create an encrypted store with `pinax init`
+and copy its content in` (StorePlain), `pinax: cannot tell whether the store is locked (<detail>): <remedy>` when git
+cannot place the repository or does not run (StoreLocked); exit 1.
 
 ### Normalize
-`pinax normalize [paths]` (a writer) rewrites each page's frontmatter in brain v22's serialisation (the field registry's order, then the page's other keys in its order; `tags` inline, other lists as blocks, an empty one `[]`; values quoted with `"` as brain quotes them; comments and unread lines dropped; one blank line before the body) when the pass changes what it reads as: status and kind lowercased and their synonyms mapped (an absent one written empty), tags sorted once each, `owner: me` where none is, a bare `parent`/`with`/`subject` made `[[…]]` (`subject: me` stays), `created`/`updated` of `1970-01-01` made today. With no paths it reads the `.md` files under the buckets that git lists (`ls-files --cached --others --exclude-standard`; a walk of the store when the store has no `.git` or git fails), never under a hidden directory or the top-level `tmp/`, bucket by bucket then by path compared part by part, and fills every empty `.gitkeep` outside those with `# keeps this directory in git (an empty file cannot be stored encrypted)`. A file whose link leads out of the store is no file of it (brain wrote through a page link). Paths are read from the working directory, in the order given, a missing one skipped. Prints `normalized <path>` per file changed, else `nothing to normalize`; exit 0. Departures from brain: a path outside the store is refused (`pinax: <path> is not in the store <store>`, BadValue, exit 1; brain rewrote it), and a file that cannot be read stops the run before anything is written (`pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)`, StoreLocked; `pinax: <path>: cannot be read (<why>)`, BadValue; brain had written the pages before it).
+`pinax normalize [paths]` (a writer) rewrites each page's frontmatter in brain v22's serialisation (the field registry's
+order, then the page's other keys in its order; `tags` inline, other lists as blocks, an empty one `[]`; values quoted
+with `"` as brain quotes them; comments and unread lines dropped; one blank line before the body) when the pass changes
+what it reads as: status and kind lowercased and their synonyms mapped (an absent one written empty), tags sorted once
+each, `owner: me` where none is, a bare `parent`/`with`/`subject` made `[[…]]` (`subject: me` stays),
+`created`/`updated` of `1970-01-01` made today. With no paths it reads the `.md` files under the buckets that git lists
+(`ls-files --cached --others --exclude-standard`; a walk of the store when the store has no `.git` or git fails), never
+under a hidden directory or the top-level `tmp/`, bucket by bucket then by path compared part by part, and fills every
+empty `.gitkeep` outside those with `# keeps this directory in git (an empty file cannot be stored encrypted)`. A file
+whose link leads out of the store is no file of it (brain wrote through a page link). Paths are read from the working
+directory, in the order given, a missing one skipped. Prints `normalized <path>` per file changed, else `nothing to
+normalize`; exit 0. Departures from brain: a path outside the store is refused (`pinax: <path> is not in the store
+<store>`, BadValue, exit 1; brain rewrote it), and a file that cannot be read stops the run before anything is written
+(`pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)`, StoreLocked; `pinax: <path>:
+cannot be read (<why>)`, BadValue; brain had written the pages before it).
 
 ### New
-`pinax new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags] [--person|--org|--event|--digest-of RAW_FILE|--series --with P [--cadence --grace-days --dstask-tag]|--evidence [--subject P]|--perf-review --due D [--subject P]]` (a writer) creates one page, `<bucket>/<slug>.md`, and prints that path on stdout, exit 0; nothing else in the store changes. KIND, `--status`, `--attention` and `--horizon` take the schema's names, and two shape flags together are a usage error (exit 2). The slug may carry directories; each part must match `[A-Za-z0-9][A-Za-z0-9._-]*` (`.` parts, repeated and trailing slashes read away), else `pinax: invalid slug '<slug>'` (InvalidSlug; an omitted slug too, but for a series or a person's evidence page). An event's last part gets today's date, `YYYY-MM-DD-`, unless it starts with one. Refused, exit 1, nothing written: `pinax: page already exists: <path>` (PageExists); `pinax: a page named '<stem>' already exists (<paths, sorted>) — bare [[<stem>]] links would be ambiguous; pick another slug, or `pinax mv` the old page first` (StemClash: any markdown file git sees, or a walk finds, outside hidden directories and `tmp/`); `pinax: --horizon applies to `new goal` (only a goal reaches beyond the quarter)`, `pinax: --<shape> applies to `new resource` (a|an <shape> page is a resource)`, `pinax: a file in raw/inbox/ is a queue entry, not a source — file it into a page instead`, `pinax: --digest-of '<value>': not a raw/ markdown file (a PDF is digested through its -fulltext.md sibling)` (BadValue); `pinax: refusing to write invalid page:` then each error of the page's validation, and for a goal each horizon nesting error it would add, on its own line indented two spaces (InvalidPage). The page: `title` (given, else the slug's last part less a date prefix, dashes made spaces, in Python's title case; `Meeting series` for a series, `Evidence` for a person's evidence page), `kind`, `status` (given, else `done` for an event, `active` for a series or an evidence page, else `idea`), `owner: me`, `created` and `updated` today, `started` when active (never on a series or an evidence page), `finished` when done, `horizon`, `summary`, `due`, `parent` (a bare one made `[[…]]`), the digest's `source: "[[raw/…]]"` and `sha256`, `attention`, `next`, `tags` (the comma list stripped, the shape's tag added, sorted once each); an empty text flag is no value. The body is `# <title>` over brain v22's skeleton of the shape (`--person` or a `person` tag, `--org` or `org`, `--event` or `event`, `--digest-of`), else of the kind, with brain's command named `pinax`. `--series` (a recurring 1:1 or group meeting) is refused first while `contexts.meetings = off`, `pinax: meetings and reviews are switched off (contexts.meetings = off): set it to auto or on to use series, meetings and neutral IDs` (ContextOff); then, in brain's order, each refused with exit 1 and nothing written (BadValue): `pinax: --series applies to `new resource``; `--with`, `--cadence`, `--grace-days` or `--dstask-tag` without it, `pinax: <flag> applies to --series`; no `--with`, `pinax: --series needs --with <person> (a comma list for a group)`; a value its field refuses, `pinax: <field> <why>` (`with` a comma list made `[[…]]` references, `cadence` `[1-9]\d*[dwm]`, `grace_days` 0–30, `dstask_tag` `[A-Za-z0-9_.-]+`); a slug given, `pinax: a sensitive page gets a neutral ID: omit the slug`. The page is `resources/<neutral id>.md` with `with`, `cadence`, `grace_days` and `dstask_tag` as given and `tags: [series]`, and each `with` must name one person page: `refusing to write invalid page:` with `<path>: broken link [[<p>]] — no such page`, `ambiguous link …` or `'with' names [[<p>]], which is not a person page (tag person)` (InvalidPage). `--evidence` (the dated lines collected about you, or about the person `--subject` names) is refused first while `contexts.meetings = off`, with the same ContextOff refusal; then, in brain's order, each refused with exit 1 and nothing written (BadValue): `pinax: --evidence applies to `new resource``; `--subject` without it, `pinax: --subject applies to --perf-review and --evidence`; `--subject` a value its field refuses; for yourself (no `--subject`, an empty one or `me`) without a slug, `pinax: --evidence for yourself needs a slug (a page about a person takes a neutral ID)`; about a person with a slug, `pinax: a sensitive page gets a neutral ID: omit the slug`. Your own page is `resources/<slug>.md`, a person's `resources/<neutral id>.md` with `subject: "[[<p>]]"` (which must name one person page, as `with` must), each with `tags: [evidence]` and brain's evidence skeleton (`## Evidence` under the title and its comment). `--perf-review` (a performance review, one page per review date) is refused first while `contexts.meetings = off`, with the same ContextOff refusal; then, in brain's order, each refused with exit 1 and nothing written (BadValue): `pinax: --perf-review applies to `new resource``; no `--due` (or an empty one), `pinax: --perf-review needs --due YYYY-MM-DD (a review page is one per review date)`; `--subject` a value its field refuses; for yourself (no `--subject`, an empty one or `me`) without a slug, `pinax: --perf-review for yourself needs a slug (a page about a person takes a neutral ID)`; about a person with a slug, `pinax: a sensitive page gets a neutral ID: omit the slug`. Your own page is `resources/<slug>.md`, a person's `resources/<neutral id>.md` titled `Performance review` with `subject: "[[<p>]]"` (which must name one person page), each `planned` with `due` and `tags: [perf-review]` and brain's review skeleton (`## What is judged`, `## Assessment`, `## Evidence` over its comment, `## Outcome`).
+`pinax new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags]
+[--person|--org|--event|--digest-of RAW_FILE|--series --with P [--cadence --grace-days --dstask-tag]|--evidence
+[--subject P]|--perf-review --due D [--subject P]]` (a writer) creates one page, `<bucket>/<slug>.md`, and prints that
+path on stdout, exit 0; nothing else in the store changes. KIND, `--status`, `--attention` and `--horizon` take the
+schema's names, and two shape flags together are a usage error (exit 2). The slug may carry directories; each part must
+match `[A-Za-z0-9][A-Za-z0-9._-]*` (`.` parts, repeated and trailing slashes read away), else `pinax: invalid slug
+'<slug>'` (InvalidSlug; an omitted slug too, but for a series or a person's evidence page). An event's last part gets
+today's date, `YYYY-MM-DD-`, unless it starts with one. Refused, exit 1, nothing written: `pinax: page already exists:
+<path>` (PageExists); `pinax: a page named '<stem>' already exists (<paths, sorted>) — bare [[<stem>]] links would be
+ambiguous; pick another slug, or `pinax mv` the old page first` (StemClash: any markdown file git sees, or a walk finds,
+outside hidden directories and `tmp/`); `pinax: --horizon applies to `new goal` (only a goal reaches beyond the
+quarter)`, `pinax: --<shape> applies to `new resource` (a|an <shape> page is a resource)`, `pinax: a file in raw/inbox/
+is a queue entry, not a source — file it into a page instead`, `pinax: --digest-of '<value>': not a raw/ markdown file
+(a PDF is digested through its -fulltext.md sibling)` (BadValue); `pinax: refusing to write invalid page:` then each
+error of the page's validation, and for a goal each horizon nesting error it would add, on its own line indented two
+spaces (InvalidPage). The page: `title` (given, else the slug's last part less a date prefix, dashes made spaces, in
+Python's title case; `Meeting series` for a series, `Evidence` for a person's evidence page), `kind`, `status` (given,
+else `done` for an event, `active` for a series or an evidence page, else `idea`), `owner: me`, `created` and `updated`
+today, `started` when active (never on a series or an evidence page), `finished` when done, `horizon`, `summary`, `due`,
+`parent` (a bare one made `[[…]]`), the digest's `source: "[[raw/…]]"` and `sha256`, `attention`, `next`, `tags` (the
+comma list stripped, the shape's tag added, sorted once each); an empty text flag is no value. The body is `# <title>`
+over brain v22's skeleton of the shape (`--person` or a `person` tag, `--org` or `org`, `--event` or `event`,
+`--digest-of`), else of the kind, with brain's command named `pinax`. `--series` (a recurring 1:1 or group meeting) is
+refused first while `contexts.meetings = off`, `pinax: meetings and reviews are switched off (contexts.meetings = off):
+set it to auto or on to use series, meetings and neutral IDs` (ContextOff); then, in brain's order, each refused with
+exit 1 and nothing written (BadValue): `pinax: --series applies to `new resource``; `--with`, `--cadence`,
+`--grace-days` or `--dstask-tag` without it, `pinax: <flag> applies to --series`; no `--with`, `pinax: --series needs
+--with <person> (a comma list for a group)`; a value its field refuses, `pinax: <field> <why>` (`with` a comma list made
+`[[…]]` references, `cadence` `[1-9]\d*[dwm]`, `grace_days` 0–30, `dstask_tag` `[A-Za-z0-9_.-]+`); a slug given, `pinax:
+a sensitive page gets a neutral ID: omit the slug`. The page is `resources/<neutral id>.md` with `with`, `cadence`,
+`grace_days` and `dstask_tag` as given and `tags: [series]`, and each `with` must name one person page: `refusing to
+write invalid page:` with `<path>: broken link [[<p>]] — no such page`, `ambiguous link …` or `'with' names [[<p>]],
+which is not a person page (tag person)` (InvalidPage). `--evidence` (the dated lines collected about you, or about the
+person `--subject` names) is refused first while `contexts.meetings = off`, with the same ContextOff refusal; then, in
+brain's order, each refused with exit 1 and nothing written (BadValue): `pinax: --evidence applies to `new resource``;
+`--subject` without it, `pinax: --subject applies to --perf-review and --evidence`; `--subject` a value its field
+refuses; for yourself (no `--subject`, an empty one or `me`) without a slug, `pinax: --evidence for yourself needs a
+slug (a page about a person takes a neutral ID)`; about a person with a slug, `pinax: a sensitive page gets a neutral
+ID: omit the slug`. Your own page is `resources/<slug>.md`, a person's `resources/<neutral id>.md` with `subject:
+"[[<p>]]"` (which must name one person page, as `with` must), each with `tags: [evidence]` and brain's evidence skeleton
+(`## Evidence` under the title and its comment). `--perf-review` (a performance review, one page per review date) is
+refused first while `contexts.meetings = off`, with the same ContextOff refusal; then, in brain's order, each refused
+with exit 1 and nothing written (BadValue): `pinax: --perf-review applies to `new resource``; no `--due` (or an empty
+one), `pinax: --perf-review needs --due YYYY-MM-DD (a review page is one per review date)`; `--subject` a value its
+field refuses; for yourself (no `--subject`, an empty one or `me`) without a slug, `pinax: --perf-review for yourself
+needs a slug (a page about a person takes a neutral ID)`; about a person with a slug, `pinax: a sensitive page gets a
+neutral ID: omit the slug`. Your own page is `resources/<slug>.md`, a person's `resources/<neutral id>.md` titled
+`Performance review` with `subject: "[[<p>]]"` (which must name one person page), each `planned` with `due` and `tags:
+[perf-review]` and brain's review skeleton (`## What is judged`, `## Assessment`, `## Evidence` over its comment, `##
+Outcome`).
 
 ### Set, unset, done, tag
-`pinax set P FIELD VALUE`, `pinax unset P FIELD`, `pinax done P` and `pinax tag P (+t|-t)…` (writers) rewrite one page's frontmatter in place, P resolved as every command resolves a page (`pinax: no page matching '<P>'`, NotFound; `pinax: ambiguous ref '<P>': <paths>`, Ambiguous), and print one line on stdout, exit 0; `updated` becomes today; a page whose text would not change is not written. `set` (VALUE may start with a dash) prints `<path>: <field> = <value>` (a list `, `-joined). Before the page is read: a field the registry does not mark settable is `pinax: field '<f>' is not settable via `set` (settable: [<names, sorted, as Python prints a list>])` (FieldNotSettable), a blank value `pinax: empty value for '<f>' — use `pinax unset <P> <f>` to remove it` (BadValue). The value: `status` one of the schema's (`pinax: status must be one of [<names>]`), crossing into active stamping `started`, into done `finished`, when the page has none (setting the status it has stamps nothing); `attention` one of the schema's (`pinax: attention must be one of ['focus', 'tracking'] (unset it for ordinary work)`); a core date field (`started`, `finished`, `due`, `verified`) a real YYYY-MM-DD or `today` (`pinax: <f> must be an ISO YYYY-MM-DD date (or 'today')`); a shape field coerced by its registry row: stripped, `with` a comma list each made `[[…]]`, `subject` `me` or made `[[…]]`, a date `today`, else refused `pinax: <f> <why>` as `check` words a bad value (all BadValue); `parent` made `[[…]]` when bare; the other core fields as given. `unset` prints `<path>: <field> unset`, or `<path>: <field> already unset` and writes nothing; a required field is `pinax: cannot unset required field '<f>' (required: ['title', 'kind', 'status', 'created', 'updated'])` (FieldNotSettable). `done` sets `status: done` and `finished` today unless the page has one, and prints `<path>: done (<finished>)`. `tag` takes `+tag` (`[a-z][a-z0-9-]*`) or `-tag`, each change in turn, and prints `<path>: tags = [<tags, sorted, once each, `, `-joined>]`, the field dropped when none is left, or `<path>: tags unchanged` and writes nothing; refused (BadValue): no change (`pinax: name the changes: +tag to add, -tag to remove`), a change without its sign or its tag (`pinax: '<change>': write +tag to add a tag or -tag to remove one`), a tag that is none (`pinax: '<tag>' is not a tag: lowercase letters, digits and hyphens, starting with a letter`). Refused, exit 1, nothing written: a page without frontmatter (`pinax: <path> has no frontmatter`, NoFrontmatter); a page the write would break (InvalidPage): `pinax: refusing to write invalid page:` (`done`: `pinax: refusing to write invalid page — these problems pre-date `done`; fix the listed fields (or run /pinax --sync) and retry:`) then each error on its own line indented two spaces: the page's validation errors as `check` words them (`tag` passes over a shape's missing field, so a series may be tagged before it has its `with`); for `set` of `with`, `subject` or `parent`, each `with` or `subject` reference but `me` that names no single file (`<path>: broken link [[<t>]] — no such page` or its ambiguous form, as `pinax links` words them), each that names a page that is not a person (`<path>: '<with|subject>' names [[<t>]], which is not a person page (tag person)`), each parent loop through the page (as `check` words it); for `set` or `unset` of a goal's `horizon` or `parent`, each horizon nesting error the write would add (one already in the store blocks nothing). `tag` removing `person` from a page another page's `with` or `subject` names: `pinax: refusing: other pages name this one as a person — repoint or clear their field first:` then each new finding, indented (InvalidPage). A page that cannot be read: `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`.
+`pinax set P FIELD VALUE`, `pinax unset P FIELD`, `pinax done P` and `pinax tag P (+t|-t)…` (writers) rewrite one page's
+frontmatter in place, P resolved as every command resolves a page (`pinax: no page matching '<P>'`, NotFound; `pinax:
+ambiguous ref '<P>': <paths>`, Ambiguous), and print one line on stdout, exit 0; `updated` becomes today; a page whose
+text would not change is not written. `set` (VALUE may start with a dash) prints `<path>: <field> = <value>` (a list `,
+`-joined). Before the page is read: a field the registry does not mark settable is `pinax: field '<f>' is not settable
+via `set` (settable: [<names, sorted, as Python prints a list>])` (FieldNotSettable), a blank value `pinax: empty value
+for '<f>' — use `pinax unset <P> <f>` to remove it` (BadValue). The value: `status` one of the schema's (`pinax: status
+must be one of [<names>]`), crossing into active stamping `started`, into done `finished`, when the page has none
+(setting the status it has stamps nothing); `attention` one of the schema's (`pinax: attention must be one of ['focus',
+'tracking'] (unset it for ordinary work)`); a core date field (`started`, `finished`, `due`, `verified`) a real
+YYYY-MM-DD or `today` (`pinax: <f> must be an ISO YYYY-MM-DD date (or 'today')`); a shape field coerced by its registry
+row: stripped, `with` a comma list each made `[[…]]`, `subject` `me` or made `[[…]]`, a date `today`, else refused
+`pinax: <f> <why>` as `check` words a bad value (all BadValue); `parent` made `[[…]]` when bare; the other core fields
+as given. `unset` prints `<path>: <field> unset`, or `<path>: <field> already unset` and writes nothing; a required
+field is `pinax: cannot unset required field '<f>' (required: ['title', 'kind', 'status', 'created', 'updated'])`
+(FieldNotSettable). `done` sets `status: done` and `finished` today unless the page has one, and prints `<path>: done
+(<finished>)`. `tag` takes `+tag` (`[a-z][a-z0-9-]*`) or `-tag`, each change in turn, and prints `<path>: tags = [<tags,
+sorted, once each, `, `-joined>]`, the field dropped when none is left, or `<path>: tags unchanged` and writes nothing;
+refused (BadValue): no change (`pinax: name the changes: +tag to add, -tag to remove`), a change without its sign or its
+tag (`pinax: '<change>': write +tag to add a tag or -tag to remove one`), a tag that is none (`pinax: '<tag>' is not a
+tag: lowercase letters, digits and hyphens, starting with a letter`). Refused, exit 1, nothing written: a page without
+frontmatter (`pinax: <path> has no frontmatter`, NoFrontmatter); a page the write would break (InvalidPage): `pinax:
+refusing to write invalid page:` (`done`: `pinax: refusing to write invalid page — these problems pre-date `done`; fix
+the listed fields (or run /pinax --sync) and retry:`) then each error on its own line indented two spaces: the page's
+validation errors as `check` words them (`tag` passes over a shape's missing field, so a series may be tagged before it
+has its `with`); for `set` of `with`, `subject` or `parent`, each `with` or `subject` reference but `me` that names no
+single file (`<path>: broken link [[<t>]] — no such page` or its ambiguous form, as `pinax links` words them), each that
+names a page that is not a person (`<path>: '<with|subject>' names [[<t>]], which is not a person page (tag person)`),
+each parent loop through the page (as `check` words it); for `set` or `unset` of a goal's `horizon` or `parent`, each
+horizon nesting error the write would add (one already in the store blocks nothing). `tag` removing `person` from a page
+another page's `with` or `subject` names: `pinax: refusing: other pages name this one as a person — repoint or clear
+their field first:` then each new finding, indented (InvalidPage). A page that cannot be read: `pinax: <path> is still
+ciphertext — run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`.
 
 ### Move
-`pinax mv P DEST [--event] [--parent P]` (a writer) moves the page P resolves (as every command resolves a page) to `DEST.md` and rewrites every link to it. DEST is `<bucket>/<slug>`, `.md` optional, read as a path (slashes at its ends, repeated slashes and `.` parts read away), each part in `new`'s whitelist `[A-Za-z0-9][A-Za-z0-9._-]*`. Checked in brain's order, each refused with exit 1 and nothing written: no DEST, `pinax: give a destination (<bucket>/<slug>), or --neutral for a sensitive page` (BadValue); while meetings are on, a sensitive page (outside raw/), `pinax: <path> is a sensitive page with a neutral ID: a neutral ID never needs renaming — change what it says with `pinax set <stem> title …`` when it sits at its neutral path (a series or a report directly under its bucket by a neutral stem, `<bucket>/<id>.md`; a meeting page at its series' path for its date: the whole path is judged, as N1 judges it, so a neutral stem in a folder that names the person, `resources/jane-doe/n-7k3q9x.md`, is not at its neutral path), else `pinax: <path>: a sensitive page needs a neutral ID — `pinax mv <stem> --neutral` (it is never given a readable stem)` (BadValue); a file of raw/ without `--event`, `pinax: '<path>' is in raw/, which is immutable — only a note you wrote for yourself may leave it, as an event page: add --event`, or under raw/inbox/, `pinax: <path> is an inbox capture — file it into a page and delete it instead` (BadValue); `--event` or a non-empty `--parent` elsewhere, `pinax: --event/--parent apply only when moving a note out of raw/ (use `pinax set <page> parent …` on a page that is already one)` (BadValue); a file under no bucket, `pinax: '<path>' is not a bucket page — only pages under archive/areas/goals/mocs/projects/resources can move (index/log/raw stay put)` (BadValue); `pinax: invalid destination '<DEST>' — use <bucket>/<slug>, e.g. archive/<stem>` (InvalidSlug: absolute, fewer than two parts, or a part outside the whitelist); `pinax: destination bucket '<b>' must be one of ['archive', 'areas', 'goals', 'mocs', 'projects', 'resources']` (BadValue); a raw/ note sent elsewhere than resources/, `pinax: an event page lives in resources/ — use resources/<slug>` (BadValue); `pinax: destination already exists: <path>` (PageExists); on a rename (the stem changes), `pinax: renaming to '<new>' would make bare [[<new>]] links ambiguous with <paths, sorted> — pick another slug` and `pinax: bare [[<old>]] links are ambiguous with <paths, sorted> — fix them to the path form first (pinax links shows them)` (StemClash: any other markdown file of the store, as `new`'s StemClash counts them); a file it must read that is still ciphertext, `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)`. The rewrite is textual, in every markdown file of the store after the move (the moved page included) but raw/ and the root's AGENTS.md, CLAUDE.md and README.md, frontmatter and body alike, outside the verbatim spans (`links`'): `[[`, optional spaces or tabs, the old path without `.md` (always) or the old stem (on a rename), optional spaces or tabs, then `]`, `|` or `#`, becomes `[[<ref>` and that character, `<ref>` being the new stem for a page directly under its bucket whose stem no other markdown file shares, else its path without `.md`. The moved page, when it has frontmatter, is written back canonically with `updated` today. `--event` adopts a raw/ note as an event page: one without frontmatter gets `title` (its first `# ` heading, else its stem, dashes made spaces, in Python's title case), `kind: resource`, `status: done`, `owner: me`, `created` (the date its stem starts with, else today), `updated` today; either way `tags` gains `event` (sorted, once each) and `--parent` sets `parent` (a bare one made `[[…]]`); a page that breaks the schema is refused before anything moves, `pinax: the adopted frontmatter would be invalid (fix the note by hand, then run this again):` then each error indented two spaces (InvalidPage; brain moved the note first and refused after). On stderr, a note that never refuses: to archive/ with a status but done or archived, `note: status is '<status>' — archive/ holds finished work; pinax set <ref> status archived`; elsewhere, a kind whose bucket is another, `note: kind '<kind>' pages normally live in <bucket>/ — moved anyway`. On stdout: `moved <old path> → <new path> (<n> link(s) rewritten in <m> file(s): <paths, sorted, `, `-joined>)` or `moved <old path> → <new path> (no links to rewrite)`, then reindex's lines and notes (index.md rebuilt as `pinax reindex` rebuilds it); exit 0. The RelocationHook lets a context refuse a move first, before its destination is read, and, once the move is computed (its paths, the moved page and the files rewritten) and before anything is written, refuse it or give lines printed last on stdout or stderr (ST25's retag hints, ST31's neutral names and N2's commit order). The retag hints: a page with frontmatter tagged `person` or `series`, with no `dstask_tag`, whose stem the move changes, is known to dstask by its old stem, so after reindex's lines each open task tagged with the old stem gets `dstask <id> modify -<old> +<new>` on stdout, in dstask's order (the task read, above under Tools); when dstask is unavailable, `note: dstask could not be read (<why>) — tasks tagged +<old> need `dstask <id> modify -<old> +<new>`` on stderr instead; off, absent or no such task, nothing. dstask is read only for such a page. N2's commit order (while meetings are on): when the files the move rewrites, with the page itself, hold a sensitive page and a person page it names (a meeting page standing for its series' people), after reindex's lines and before the retag hints, `N2: these changes stage a sensitive page together with a person it names, so they cannot be one commit — commit them in this order (each one passes the gate):` then a line `  pinax commit <paths>` for each of: the new paths, the other files rewritten (index.md and the directories left out), the sensitive ones rewritten, the old paths; a page that cannot stand beside its renamed copy for a commit (an evidence page, a meeting page, a page with `repos`; a person page always can) is refused instead, `pinax: <path>: renaming it rewrites links in <people> and in <sensitive pages> — a sensitive page and a person it names, which N2 refuses in one commit — and it cannot stand beside its renamed copy for a commit (<why>). Do it in three commits:` then the three numbered steps (BadValue).
+`pinax mv P DEST [--event] [--parent P]` (a writer) moves the page P resolves (as every command resolves a page) to
+`DEST.md` and rewrites every link to it. DEST is `<bucket>/<slug>`, `.md` optional, read as a path (slashes at its ends,
+repeated slashes and `.` parts read away), each part in `new`'s whitelist `[A-Za-z0-9][A-Za-z0-9._-]*`. Checked in
+brain's order, each refused with exit 1 and nothing written: no DEST, `pinax: give a destination (<bucket>/<slug>), or
+--neutral for a sensitive page` (BadValue); while meetings are on, a sensitive page (outside raw/), `pinax: <path> is a
+sensitive page with a neutral ID: a neutral ID never needs renaming — change what it says with `pinax set <stem> title
+…`` when it sits at its neutral path (a series or a report directly under its bucket by a neutral stem,
+`<bucket>/<id>.md`; a meeting page at its series' path for its date: the whole path is judged, as N1 judges it, so a
+neutral stem in a folder that names the person, `resources/jane-doe/n-7k3q9x.md`, is not at its neutral path), else
+`pinax: <path>: a sensitive page needs a neutral ID — `pinax mv <stem> --neutral` (it is never given a readable stem)`
+(BadValue); a file of raw/ without `--event`, `pinax: '<path>' is in raw/, which is immutable — only a note you wrote
+for yourself may leave it, as an event page: add --event`, or under raw/inbox/, `pinax: <path> is an inbox capture —
+file it into a page and delete it instead` (BadValue); `--event` or a non-empty `--parent` elsewhere, `pinax:
+--event/--parent apply only when moving a note out of raw/ (use `pinax set <page> parent …` on a page that is already
+one)` (BadValue); a file under no bucket, `pinax: '<path>' is not a bucket page — only pages under
+archive/areas/goals/mocs/projects/resources can move (index/log/raw stay put)` (BadValue); `pinax: invalid destination
+'<DEST>' — use <bucket>/<slug>, e.g. archive/<stem>` (InvalidSlug: absolute, fewer than two parts, or a part outside the
+whitelist); `pinax: destination bucket '<b>' must be one of ['archive', 'areas', 'goals', 'mocs', 'projects',
+'resources']` (BadValue); a raw/ note sent elsewhere than resources/, `pinax: an event page lives in resources/ — use
+resources/<slug>` (BadValue); `pinax: destination already exists: <path>` (PageExists); on a rename (the stem changes),
+`pinax: renaming to '<new>' would make bare [[<new>]] links ambiguous with <paths, sorted> — pick another slug` and
+`pinax: bare [[<old>]] links are ambiguous with <paths, sorted> — fix them to the path form first (pinax links shows
+them)` (StemClash: any other markdown file of the store, as `new`'s StemClash counts them); a file it must read that is
+still ciphertext, `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)`. The rewrite
+is textual, in every markdown file of the store after the move (the moved page included) but raw/ and the root's
+AGENTS.md, CLAUDE.md and README.md, frontmatter and body alike, outside the verbatim spans (`links`'): `[[`, optional
+spaces or tabs, the old path without `.md` (always) or the old stem (on a rename), optional spaces or tabs, then `]`,
+`|` or `#`, becomes `[[<ref>` and that character, `<ref>` being the new stem for a page directly under its bucket whose
+stem no other markdown file shares, else its path without `.md`. The moved page, when it has frontmatter, is written
+back canonically with `updated` today. `--event` adopts a raw/ note as an event page: one without frontmatter gets
+`title` (its first `# ` heading, else its stem, dashes made spaces, in Python's title case), `kind: resource`, `status:
+done`, `owner: me`, `created` (the date its stem starts with, else today), `updated` today; either way `tags` gains
+`event` (sorted, once each) and `--parent` sets `parent` (a bare one made `[[…]]`); a page that breaks the schema is
+refused before anything moves, `pinax: the adopted frontmatter would be invalid (fix the note by hand, then run this
+again):` then each error indented two spaces (InvalidPage; brain moved the note first and refused after). On stderr, a
+note that never refuses: to archive/ with a status but done or archived, `note: status is '<status>' — archive/ holds
+finished work; pinax set <ref> status archived`; elsewhere, a kind whose bucket is another, `note: kind '<kind>' pages
+normally live in <bucket>/ — moved anyway`. On stdout: `moved <old path> → <new path> (<n> link(s) rewritten in <m>
+file(s): <paths, sorted, `, `-joined>)` or `moved <old path> → <new path> (no links to rewrite)`, then reindex's lines
+and notes (index.md rebuilt as `pinax reindex` rebuilds it); exit 0. The RelocationHook lets a context refuse a move
+first, before its destination is read, and, once the move is computed (its paths, the moved page and the files
+rewritten) and before anything is written, refuse it or give lines printed last on stdout or stderr (the retag hints,
+the neutral names and N2's commit order). The retag hints: a page with frontmatter tagged `person` or `series`, with
+no `dstask_tag`, whose stem the move changes, is known to dstask by its old stem, so after reindex's lines each open
+task tagged with the old stem gets `dstask <id> modify -<old> +<new>` on stdout, in dstask's order (the task read, above
+under Tools); when dstask is unavailable, `note: dstask could not be read (<why>) — tasks tagged +<old> need `dstask
+<id> modify -<old> +<new>`` on stderr instead; off, absent or no such task, nothing. dstask is read only for such a
+page. N2's commit order (while meetings are on): when the files the move rewrites, with the page itself, hold a
+sensitive page and a person page it names (a meeting page standing for its series' people), after reindex's lines and
+before the retag hints, `N2: these changes stage a sensitive page together with a person it names, so they cannot be one
+commit — commit them in this order (each one passes the gate):` then a line `  pinax commit <paths>` for each of: the
+new paths, the other files rewritten (index.md and the directories left out), the sensitive ones rewritten, the old
+paths; a page that cannot stand beside its renamed copy for a commit (an evidence page, a meeting page, a page with
+`repos`; a person page always can) is refused instead, `pinax: <path>: renaming it rewrites links in <people> and in
+<sensitive pages> — a sensitive page and a person it names, which N2 refuses in one commit — and it cannot stand beside
+its renamed copy for a commit (<why>). Do it in three commits:` then the three numbered steps (BadValue).
 
-`pinax mv P --neutral` (a writer) gives the sensitive page P resolves its neutral id. Checked in brain's order, each refused with exit 1 and nothing written: a DEST too, `pinax: --neutral picks the new name itself: give either a destination or --neutral`; `--event` or a non-empty `--parent`, `pinax: --event/--parent do not combine with --neutral` (BadValue); `contexts.meetings = off`, the ContextOff refusal `new --series` gives; a page that is not sensitive, `pinax: <path> is not a sensitive page: only series, their meetings, and reviews or evidence about a person get neutral IDs`; one at its neutral path (judged on its whole path, as plain `mv` and N1 judge it), `pinax: <path> already has its neutral ID: a neutral ID never needs renaming — change what it says with `pinax set <stem> title …``; a meeting page of a series with no neutral id, `pinax: <path> is a meeting page: its series gets the neutral ID (pinax mv <series stem> --neutral), and every meeting page follows it`; a meeting page with no date in its file name and no valid `created`, `pinax: <path> is a meeting page with no date (none in its file name, no valid `created`): set `created` to the meeting's date, then run this again`; two meeting pages bound for one path, `pinax: two meeting pages would both move to <path>: one page per series per date — merge them first`; `pinax: destination already exists: <path>`; N2's refusal above (BadValue). A series or a report moves to `resources/<new id>.md`, a fresh id, never the one it had (one whose neutral stem sat in a folder that names the person gets a new one too: history already ties that id to the name), each meeting page of a series (its `parent` the series, wherever it sits) to `resources/<id>/<date>-<id>.md` (its date from its file name, else `created`), and the series' emptied folder is removed; a meeting page of a neutral series moves to its path there. Every link to a renamed page, in the files `mv` rewrites, keeps its form (`[[<old path>` becomes `[[<new path>`, `[[<old stem>` `[[<new stem>`); the first page renamed gets `updated` today. On stdout: `renamed <old path> → <new path>` for each, `<n> link(s) rewritten in <m> file(s)` (then `: <paths, sorted>` when there are any), reindex's lines, N2's commit order, and the retag hints of the page's old stem; exit 0.
+`pinax mv P --neutral` (a writer) gives the sensitive page P resolves its neutral id. Checked in brain's order, each
+refused with exit 1 and nothing written: a DEST too, `pinax: --neutral picks the new name itself: give either a
+destination or --neutral`; `--event` or a non-empty `--parent`, `pinax: --event/--parent do not combine with --neutral`
+(BadValue); `contexts.meetings = off`, the ContextOff refusal `new --series` gives; a page that is not sensitive,
+`pinax: <path> is not a sensitive page: only series, their meetings, and reviews or evidence about a person get neutral
+IDs`; one at its neutral path (judged on its whole path, as plain `mv` and N1 judge it), `pinax: <path> already has its
+neutral ID: a neutral ID never needs renaming — change what it says with `pinax set <stem> title …``; a meeting page of
+a series with no neutral id, `pinax: <path> is a meeting page: its series gets the neutral ID (pinax mv <series stem>
+--neutral), and every meeting page follows it`; a meeting page with no date in its file name and no valid `created`,
+`pinax: <path> is a meeting page with no date (none in its file name, no valid `created`): set `created` to the
+meeting's date, then run this again`; two meeting pages bound for one path, `pinax: two meeting pages would both move to
+<path>: one page per series per date — merge them first`; `pinax: destination already exists: <path>`; N2's refusal
+above (BadValue). A series or a report moves to `resources/<new id>.md`, a fresh id, never the one it had (one whose
+neutral stem sat in a folder that names the person gets a new one too: history already ties that id to the name), each
+meeting page of a series (its `parent` the series, wherever it sits) to `resources/<id>/<date>-<id>.md` (its date from
+its file name, else `created`), and the series' emptied folder is removed; a meeting page of a neutral series moves to
+its path there. Every link to a renamed page, in the files `mv` rewrites, keeps its form (`[[<old path>` becomes `[[<new
+path>`, `[[<old stem>` `[[<new stem>`); the first page renamed gets `updated` today. On stdout: `renamed <old path> →
+<new path>` for each, `<n> link(s) rewritten in <m> file(s)` (then `: <paths, sorted>` when there are any), reindex's
+lines, N2's commit order, and the retag hints of the page's old stem; exit 0.
 
 ### Links
-`pinax links [--strict] [--json]` (a page reader) lints the store's internal links. A `[[wikilink]]` (`[[target]]`, `[[target#heading]]`, `[[target|label]]`) names a markdown file of the store (what git sees, else a walk; never under a hidden directory or the top-level `tmp/`): a bare target by its stem, which one file must have, a path target by its path without `.md`. The links read are a page's `parent` (a bare `parent: hub` too), `source`, `links`, `with` and `subject`, and its body outside the verbatim spans: code fences (``` or ~~~ indented by at most three spaces, closed by the same character at least as long with nothing after, an unclosed one running to the end), HTML comments, inline code (a backtick to the next on its line); an indented code block is no span. The sources are the pages (bucket by bucket, then by path), then `index.md` and `PERSONAL.md` when git sees them (never through a link out of the store); AGENTS.md, CLAUDE.md, README.md, log.md, raw/ and log-archive/ are never linted, and a source that cannot be read is skipped (an `index.md` or `PERSONAL.md` still ciphertext refuses the run: StoreLocked). Errors: `<path>: broken link [[<target>]] — no such page` and `<path>: ambiguous link [[<target>]] — matches <paths, sorted>; use the path form`, a source's targets sorted. Warnings: `<path>: relative markdown link (<target>) — internal links are [[wikilinks]], external ones full URLs; a relative path breaks silently when either side moves`, for a `[text](target)` that is not an image's and whose target has no scheme and is no `#anchor`. Text: each warning as `warning: …`, then each error as `error: …`, on stderr, then `pinax links: <n> broken/ambiguous internal link(s)` when there are errors; `links ok` on stdout when there is neither. `--json` prints `{"errors": […], "warnings": […]}` instead (uncontracted, non-ASCII escaped). Exit 1 on errors, and on warnings with `--strict`; 0 otherwise.
-`pinax links --to P` (a page reader; an empty P is none, so the lint runs) prints the pages that link to P (by its stem or its path; P itself never), one per line, each as a link writes it (the slug of a page directly under a bucket, the path without `.md` deeper), sorted; `(no pages link to <stem>)` when none does. `--json` (a contract read) prints pinax.links/1 instead. P is resolved as every command that names a page resolves it: the store file at its path (from the store's root, or absolute inside the store), then that path with `.md`, then the one page whose stem is P's; `pinax: no page matching 'P'` (NotFound) or `pinax: ambiguous ref 'P': <paths, in the pages' order>` (Ambiguous), exit 1, nothing on stdout. Departure from brain: an absolute path outside the store is resolved by its stem (brain read the file it named).
+`pinax links [--strict] [--json]` (a page reader) lints the store's internal links. A `[[wikilink]]` (`[[target]]`,
+`[[target#heading]]`, `[[target|label]]`) names a markdown file of the store (what git sees, else a walk; never under a
+hidden directory or the top-level `tmp/`): a bare target by its stem, which one file must have, a path target by its
+path without `.md`. The links read are a page's `parent` (a bare `parent: hub` too), `source`, `links`, `with` and
+`subject`, and its body outside the verbatim spans: code fences (``` or ~~~ indented by at most three spaces, closed by
+the same character at least as long with nothing after, an unclosed one running to the end), HTML comments, inline code
+(a backtick to the next on its line); an indented code block is no span. The sources are the pages (bucket by bucket,
+then by path), then `index.md` and `PERSONAL.md` when git sees them (never through a link out of the store); AGENTS.md,
+CLAUDE.md, README.md, log.md, raw/ and log-archive/ are never linted, and a source that cannot be read is skipped (an
+`index.md` or `PERSONAL.md` still ciphertext refuses the run: StoreLocked). Errors: `<path>: broken link [[<target>]] —
+no such page` and `<path>: ambiguous link [[<target>]] — matches <paths, sorted>; use the path form`, a source's targets
+sorted. Warnings: `<path>: relative markdown link (<target>) — internal links are [[wikilinks]], external ones full
+URLs; a relative path breaks silently when either side moves`, for a `[text](target)` that is not an image's and whose
+target has no scheme and is no `#anchor`. Text: each warning as `warning: …`, then each error as `error: …`, on stderr,
+then `pinax links: <n> broken/ambiguous internal link(s)` when there are errors; `links ok` on stdout when there is
+neither. `--json` prints `{"errors": […], "warnings": […]}` instead (uncontracted, non-ASCII escaped). Exit 1 on errors,
+and on warnings with `--strict`; 0 otherwise.
+`pinax links --to P` (a page reader; an empty P is none, so the lint runs) prints the pages that link to P (by its stem
+or its path; P itself never), one per line, each as a link writes it (the slug of a page directly under a bucket, the
+path without `.md` deeper), sorted; `(no pages link to <stem>)` when none does. `--json` (a contract read) prints
+pinax.links/1 instead. P is resolved as every command that names a page resolves it: the store file at its path (from
+the store's root, or absolute inside the store), then that path with `.md`, then the one page whose stem is P's; `pinax:
+no page matching 'P'` (NotFound) or `pinax: ambiguous ref 'P': <paths, in the pages' order>` (Ambiguous), exit 1,
+nothing on stdout. Departure from brain: an absolute path outside the store is resolved by its stem (brain read the file
+it named).
 
 ### Meet
-`pinax meet REF [--date YYYY-MM-DD|today] [--topic TEXT]` (a writer) creates or refreshes the meeting page of a series on a date (today without `--date`): REF is the series (a page tagged `series`) or a person page, meaning the one active series whose `with` (the references that resolve) is exactly that person. Each refused with exit 1 and nothing written, in brain's order: `--json` without a read, `pinax: --json goes with --series, --prep or --list (the reads)`; `--series` with REF, `--date` or `--topic`, `pinax: --series lists every series: it takes no series, no --date and no --topic`; `contexts.meetings = off`, the ContextOff refusal `new --series` gives; no REF, `pinax: name a series or the person it is with: pinax meet <series|person> [--prep | --list | --date D], or pinax meet --series` (MissingArgument); `--topic` with `--prep` or `--list`, `pinax: --topic adds a topic: it does not go with --prep or --list`; REF resolved as every command resolves a page; `pinax: '<REF>' is not a page with frontmatter`; `pinax: '<REF>' is neither a series nor a person page`; `pinax: no active series with <REF> (a 1:1 series has exactly that person in `with`; create one: pinax new resource --series --with <stem> --cadence 1w)` (NotFound); `pinax: <n> active series with <REF>: <title> (<stem>), … — name one by its ID` (Ambiguous); a series not active, `pinax: <path> is <status>, not active: a series that ended gets no more meetings (pinax set <stem> status active to resume it)`; the topic (whitespace collapsed) empty, `pinax: the topic is empty`, starting with `↩` or struck (`~~…~~`), `pinax: a topic cannot start with the carry arrow or be struck through`, holding `<!--` or `-->`, `pinax: a topic cannot contain an HTML comment marker`; with `--topic` and no `--date`, a series with no planned meeting and no next date, `pinax: <path> has no planned meeting and no cadence to date the next one: name the date with --date`; `pinax: --date '<D>' is not YYYY-MM-DD (or 'today')`; a held meeting on the date, `pinax: <path> is done: a held meeting is not rewritten`; a file at the meeting's path that is not the series' meeting, `pinax: <path> exists but is not a meeting of <stem>: its `parent` should be [[<stem>]]`; a topic for a past date with no page, `pinax: <date> is before today and has no meeting page: a topic goes on a meeting that has not happened yet (name a later --date, or start that meeting first)`; a topic the page already has, `pinax: '<topic>' is already a topic of this meeting` (each BadValue but where another code is named). A new page is `resources/<id>/<date>-<id>.md`, its frontmatter `title` `<series title, else its stem> — <date>`, `kind` resource, `status` planned (done for a past date, with `finished` the date), `owner` me, `created` and `updated` today, `parent` `[[<id>]]`, `tags` [event], its body `# <title>`, `## Topics` with its comment (`<!-- Checkboxes: tick a topic once it has been talked through. `pinax meet` copies every still-open` / `     topic of the series here, marked with an arrow. Drop one on purpose by striking it: - [ ] ~~text~~ -->`) and a line `- [ ] ↩ <id> — <text>` for each topic still open after the series' meetings held before the date, `## Promises` with its region, `## Notes`, `## Decisions` with its comment (`<!-- APPEND. `- <what was decided>`. A decision that outlives the meeting also goes to the parent page's ## Decisions. -->`). A planned page is refreshed: the Topics heading and comment after its H1 when it has none, the open topics it lacks after the comment, its Promises region replaced (else put under `## Promises`, else before `## Notes`, else at the end); `updated` today only when the text changes; nothing else is read or rewritten. A topic is a checkbox line under `## Topics` (generated regions and verbatim spans blanked), open, ticked (`[x]`) or struck (`~~text~~`); its id is `<the date of the meeting it was first raised on>#<the first 6 hex of the SHA-1 of its text, whitespace collapsed>`, a carried one keeping the id it was carried with whatever its words say now; a topic is open when the latest held meeting that has it neither ticks nor strikes it. `--topic` adds `- [ ] <topic>` last in the Topics section of the series' next meeting (its earliest planned page, else its next date or today when that has passed; created when it does not exist yet, or on `--date`). The Promises region: `<!-- BEGIN generated: pinax meet — open dstask tasks for this series on <today> -->`, then `I owe:` and the open tasks tagged `tasks.owed_tag`, `They owe:` and those tagged `tasks.waiting_tag`, each `- <summary, whitespace collapsed, `-->` made `→`> (since <created date>) — dstask:<uuid's first 8>` by created date then uuid, or `- none`; the tasks being those carrying one of the series' task tags (its `dstask_tag`, else each person's `dstask_tag`, else their stem); `dstask unavailable (<why>) on <today>` when dstask did not answer, `no task tags configured (tasks.owed_tag, tasks.waiting_tag in pinax.toml)` with neither tag set; then `<!-- END generated -->`. On stderr, for each other planned meeting, `note: <path> is still planned — delete it if the meeting moved, or `pinax done` it if it was held`, then `unchanged <path>` when nothing changed; on stdout the page's path when it was written; exit 0.
-`pinax meet REF --prep` (a page reader; `--json`, a contract read: pinax.prep/1) writes nothing: `<title> — prep (<today>)`, `last <date|—> · next <date|—>[ · overdue]`, a blank line, `Open topics (<n>)` and `  - ↩ <id> — <text>` each (`  (none)`), a blank line, `Promises` and the region's lines indented two spaces, then with a held meeting a blank line, `Last decisions (<date>)` and the non-blank lines of its `## Decisions` indented two (`  (none)`), then a blank line and the notes, `no ## Topics section on <path>` for the latest held page and each planned one without the section. `--list` (likewise; pinax.meetings/1): `<date>  held   |planned  <path>` per meeting, newest first. `--series` (likewise, no REF; pinax.series/1): `<stem>  <title>  last <date|—> · next <date|—>[ · overdue]` per series, in the document's order, or `(no series)`. `--prep`, `--list` and `--series` are mutually exclusive (a usage error, exit 2).
-`pinax evidence [<person>] "<text>" [--page REF] [--from PERSON] [--date YYYY-MM-DD|today]` (a writer) prepends one evidence line to the subject's evidence page and prints the page's path on stdout, exit 0. The words are the text, joined by spaces, except that when there are two or more and the first names a person page, that person is the subject; otherwise the subject is you. The line is `- <date> — <text>[ — [[<page>]]][ (from [[<person stem>]])]`, `<date>` today unless `--date` gives one, `<page>` the page `--page` resolves to (its stem, its path less `.md` when its stem is shared or it is not directly under its bucket), put on top of the page's `## Evidence` section, after its opening comment and the blank lines after that (the section is added under the page's `# ` title, or at its top, when it has none), and the page's `updated` becomes today; the file ends with a newline (brain left a line put at the file's end without one). The subject's evidence page is the one page tagged `evidence` whose `subject` names that person (yours: no `subject`, an empty one or `me`). Refused with exit 1 and nothing written, in brain's order: `--json` without `--list`, `pinax: --json goes with --list: pinax evidence [<person>] --list --json`; while `contexts.meetings = off`, ContextOff; no text, `pinax: evidence needs some text: pinax evidence [<person>] "<what happened, impact>"` (MissingArgument); a text holding a line break or `[[`, `pinax: the text is one line without [[links]] (point at a page with --page, a person with --from)`; `pinax: --date '<d>' is not YYYY-MM-DD`; a `--page` no page resolves to, the resolver's refusal (`pinax: no page matching '<ref>'`), or one without frontmatter, `pinax: --page '<ref>' is not a page with frontmatter`; `pinax: --from '<ref>' is not a person page`; no evidence page, `pinax: no evidence page for you: create one — pinax new resource <slug> --evidence` or `pinax: no evidence page for <person stem>: create one — pinax new resource --evidence --subject <person stem>`; two, `pinax: two evidence pages for the same subject: <paths, sorted>` (BadValue but where named). An evidence line has the form `- YYYY-MM-DD — <what happened, impact>[ — [[page]]][ (from [[person]])]`: a real date, a text that starts with no space and holds no `[[`, then the optional link and source, the line's trailing whitespace aside.
-`pinax evidence [<person>] --list` (a page reader; `--json`, a contract read: pinax.evidence/1) writes nothing: `<date>  <text>` for each line of the evidence form under the subject's evidence page's `## Evidence` (the first such page by path), as stored, newest first, or `(no evidence)`; exit 0. A person that names no person page is refused, `pinax: '<ref>' is not a person page` (exit 1); `--list` with `--page`, `--from`, `--date` or a text after the person, `pinax: --list reads one subject's evidence: pinax evidence [<person>] --list [--json]` (BadValue, exit 1). pinax.evidence/1 is the head, `subject` (the person's PageRef, null for you), `page` (the evidence page's PageRef, or null) and `lines`, each `{date, text, page, from}`, `page` and `from` the PageRefs their links name (null when none, or when a link names no single page); a store the document cannot read gives the head, nulls and `[]`.
+`pinax meet REF [--date YYYY-MM-DD|today] [--topic TEXT]` (a writer) creates or refreshes the meeting page of a series
+on a date (today without `--date`): REF is the series (a page tagged `series`) or a person page, meaning the one active
+series whose `with` (the references that resolve) is exactly that person. Each refused with exit 1 and nothing written,
+in brain's order: `--json` without a read, `pinax: --json goes with --series, --prep or --list (the reads)`; `--series`
+with REF, `--date` or `--topic`, `pinax: --series lists every series: it takes no series, no --date and no --topic`;
+`contexts.meetings = off`, the ContextOff refusal `new --series` gives; no REF, `pinax: name a series or the person it
+is with: pinax meet <series|person> [--prep | --list | --date D], or pinax meet --series` (MissingArgument); `--topic`
+with `--prep` or `--list`, `pinax: --topic adds a topic: it does not go with --prep or --list`; REF resolved as every
+command resolves a page; `pinax: '<REF>' is not a page with frontmatter`; `pinax: '<REF>' is neither a series nor a
+person page`; `pinax: no active series with <REF> (a 1:1 series has exactly that person in `with`; create one: pinax new
+resource --series --with <stem> --cadence 1w)` (NotFound); `pinax: <n> active series with <REF>: <title> (<stem>), … —
+name one by its ID` (Ambiguous); a series not active, `pinax: <path> is <status>, not active: a series that ended gets
+no more meetings (pinax set <stem> status active to resume it)`; the topic (whitespace collapsed) empty, `pinax: the
+topic is empty`, starting with `↩` or struck (`~~…~~`), `pinax: a topic cannot start with the carry arrow or be struck
+through`, holding `<!--` or `-->`, `pinax: a topic cannot contain an HTML comment marker`; with `--topic` and no
+`--date`, a series with no planned meeting and no next date, `pinax: <path> has no planned meeting and no cadence to
+date the next one: name the date with --date`; `pinax: --date '<D>' is not YYYY-MM-DD (or 'today')`; a held meeting on
+the date, `pinax: <path> is done: a held meeting is not rewritten`; a file at the meeting's path that is not the series'
+meeting, `pinax: <path> exists but is not a meeting of <stem>: its `parent` should be [[<stem>]]`; a topic for a past
+date with no page, `pinax: <date> is before today and has no meeting page: a topic goes on a meeting that has not
+happened yet (name a later --date, or start that meeting first)`; a topic the page already has, `pinax: '<topic>' is
+already a topic of this meeting` (each BadValue but where another code is named). A new page is
+`resources/<id>/<date>-<id>.md`, its frontmatter `title` `<series title, else its stem> — <date>`, `kind` resource,
+`status` planned (done for a past date, with `finished` the date), `owner` me, `created` and `updated` today, `parent`
+`[[<id>]]`, `tags` [event], its body `# <title>`, `## Topics` with its comment (`<!-- Checkboxes: tick a topic once it
+has been talked through. `pinax meet` copies every still-open` / `     topic of the series here, marked with an arrow.
+Drop one on purpose by striking it: - [ ] ~~text~~ -->`) and a line `- [ ] ↩ <id> — <text>` for each topic still open
+after the series' meetings held before the date, `## Promises` with its region, `## Notes`, `## Decisions` with its
+comment (`<!-- APPEND. `- <what was decided>`. A decision that outlives the meeting also goes to the parent page's ##
+Decisions. -->`). A planned page is refreshed: the Topics heading and comment after its H1 when it has none, the open
+topics it lacks after the comment, its Promises region replaced (else put under `## Promises`, else before `## Notes`,
+else at the end); `updated` today only when the text changes; nothing else is read or rewritten. A topic is a checkbox
+line under `## Topics` (generated regions and verbatim spans blanked), open, ticked (`[x]`) or struck (`~~text~~`); its
+id is `<the date of the meeting it was first raised on>#<the first 6 hex of the SHA-1 of its text, whitespace
+collapsed>`, a carried one keeping the id it was carried with whatever its words say now; a topic is open when the
+latest held meeting that has it neither ticks nor strikes it. `--topic` adds `- [ ] <topic>` last in the Topics section
+of the series' next meeting (its earliest planned page, else its next date or today when that has passed; created when
+it does not exist yet, or on `--date`). The Promises region: `<!-- BEGIN generated: pinax meet — open dstask tasks for
+this series on <today> -->`, then `I owe:` and the open tasks tagged `tasks.owed_tag`, `They owe:` and those tagged
+`tasks.waiting_tag`, each `- <summary, whitespace collapsed, `-->` made `→`> (since <created date>) — dstask:<uuid's
+first 8>` by created date then uuid, or `- none`; the tasks being those carrying one of the series' task tags (its
+`dstask_tag`, else each person's `dstask_tag`, else their stem); `dstask unavailable (<why>) on <today>` when dstask did
+not answer, `no task tags configured (tasks.owed_tag, tasks.waiting_tag in pinax.toml)` with neither tag set; then `<!--
+END generated -->`. On stderr, for each other planned meeting, `note: <path> is still planned — delete it if the meeting
+moved, or `pinax done` it if it was held`, then `unchanged <path>` when nothing changed; on stdout the page's path when
+it was written; exit 0.
+`pinax meet REF --prep` (a page reader; `--json`, a contract read: pinax.prep/1) writes nothing: `<title> — prep
+(<today>)`, `last <date|—> · next <date|—>[ · overdue]`, a blank line, `Open topics (<n>)` and `  - ↩ <id> — <text>`
+each (`  (none)`), a blank line, `Promises` and the region's lines indented two spaces, then with a held meeting a blank
+line, `Last decisions (<date>)` and the non-blank lines of its `## Decisions` indented two (`  (none)`), then a blank
+line and the notes, `no ## Topics section on <path>` for the latest held page and each planned one without the section.
+`--list` (likewise; pinax.meetings/1): `<date>  held   |planned  <path>` per meeting, newest first. `--series`
+(likewise, no REF; pinax.series/1): `<stem>  <title>  last <date|—> · next <date|—>[ · overdue]` per series, in the
+document's order, or `(no series)`. `--prep`, `--list` and `--series` are mutually exclusive (a usage error, exit 2).
+`pinax evidence [<person>] "<text>" [--page REF] [--from PERSON] [--date YYYY-MM-DD|today]` (a writer) prepends one
+evidence line to the subject's evidence page and prints the page's path on stdout, exit 0. The words are the text,
+joined by spaces, except that when there are two or more and the first names a person page, that person is the subject;
+otherwise the subject is you. The line is `- <date> — <text>[ — [[<page>]]][ (from [[<person stem>]])]`, `<date>` today
+unless `--date` gives one, `<page>` the page `--page` resolves to (its stem, its path less `.md` when its stem is shared
+or it is not directly under its bucket), put on top of the page's `## Evidence` section, after its opening comment and
+the blank lines after that (the section is added under the page's `# ` title, or at its top, when it has none), and the
+page's `updated` becomes today; the file ends with a newline (brain left a line put at the file's end without one). The
+subject's evidence page is the one page tagged `evidence` whose `subject` names that person (yours: no `subject`, an
+empty one or `me`). Refused with exit 1 and nothing written, in brain's order: `--json` without `--list`, `pinax: --json
+goes with --list: pinax evidence [<person>] --list --json`; while `contexts.meetings = off`, ContextOff; no text,
+`pinax: evidence needs some text: pinax evidence [<person>] "<what happened, impact>"` (MissingArgument); a text holding
+a line break or `[[`, `pinax: the text is one line without [[links]] (point at a page with --page, a person with
+--from)`; `pinax: --date '<d>' is not YYYY-MM-DD`; a `--page` no page resolves to, the resolver's refusal (`pinax: no
+page matching '<ref>'`), or one without frontmatter, `pinax: --page '<ref>' is not a page with frontmatter`; `pinax:
+--from '<ref>' is not a person page`; no evidence page, `pinax: no evidence page for you: create one — pinax new
+resource <slug> --evidence` or `pinax: no evidence page for <person stem>: create one — pinax new resource --evidence
+--subject <person stem>`; two, `pinax: two evidence pages for the same subject: <paths, sorted>` (BadValue but where
+named). An evidence line has the form `- YYYY-MM-DD — <what happened, impact>[ — [[page]]][ (from [[person]])]`: a real
+date, a text that starts with no space and holds no `[[`, then the optional link and source, the line's trailing
+whitespace aside.
+`pinax evidence [<person>] --list` (a page reader; `--json`, a contract read: pinax.evidence/1) writes nothing:
+`<date>  <text>` for each line of the evidence form under the subject's evidence page's `## Evidence` (the first such
+page by path), as stored, newest first, or `(no evidence)`; exit 0. A person that names no person page is refused,
+`pinax: '<ref>' is not a person page` (exit 1); `--list` with `--page`, `--from`, `--date` or a text after the person,
+`pinax: --list reads one subject's evidence: pinax evidence [<person>] --list [--json]` (BadValue, exit 1).
+pinax.evidence/1 is the head, `subject` (the person's PageRef, null for you), `page` (the evidence page's PageRef, or
+null) and `lines`, each `{date, text, page, from}`, `page` and `from` the PageRefs their links name (null when none, or
+when a link names no single page); a store the document cannot read gives the head, nulls and `[]`.
 
-`pinax perf <review page> [--write] [--json]` (a page reader; `--write` a writer) gathers what a perf review's Evidence region is made of and prints the region without its two marker lines (`Evidence:` and its lines or `- none in the window`, then `Meetings held:`, `Pages that started or finished:`, `Log entries:` and `Kept:`, `Late:`, `They owe:`, `I owe:` when they have lines; when dstask could not say, `dstask <state> (<why>) on <date>: promises not collected` and no lists). The review is a page tagged `perf-review` with a valid `due`; its window runs from the latest earlier review of the same subject (exclusive), else from the creation of the subject's evidence page, else of the review itself, to its `due`, both days in. For yours (no `subject`, or `me`) it gathers the work pages under the review's parent that started or finished in the window (with their milestones ticked and all) and the log entries in the window (`log.md`, then `log-archive/`, newest year first) that link to one of them; for a person's, the meetings of the series with them held in the window, and the open tasks tagged for them (`dstask_tag`, else their stem) that are owed (`I owe:`) or waiting (`They owe:`), a person's review having no `Late:` lines; a review of yours has no `I owe:` or `They owe:` lines, only `Late:` (all your open owed tasks past their alert: the least `owed_alert_days` of the people they name, else `tasks.owed_alert_days`) and `Kept:`. The promises kept: tasks, tagged for them (yours: any), resolved in the window that were tagged `tasks.owed_tag` (dstask's `show-resolved --`, the same read as the open tasks). `--write` keeps the region, from `<!-- BEGIN generated: pinax perf — from|after <date> to <date>, collected <today> -->` to `<!-- END generated -->`, once in the page: the one there is replaced, else it is put under `## Evidence` after the section's opening comment (the heading is added before `## Outcome`, or at the end, when there is none), the page's `updated` becomes today, and the page's path is printed; with `--json` nothing is written. Refused with exit 1, nothing written, in brain's order: `--list` with a page, `--new` or `--write`, `pinax: --list reads every subject's reviews: pinax perf --list [--json]`; while `contexts.meetings = off`, ContextOff; `--new` with `--write` or `--json`, `pinax: --new creates a page: it takes no --write or --json`; no page, `pinax: pinax perf <review page> [--write] [--json] | --new [<person>]`; a page that is no review, `pinax: <ref> is not a perf-review page (tag perf-review)`; `--write` on a done or archived review, `pinax: <path> is <status>: a finished review is frozen`; a review without a valid `due`, `pinax: <path> has no due date — pinax set <slug> due YYYY-MM-DD`. pinax.perf/1 (`--json`) is `schema`, `review` (the path), `subject` (`me`, or the person's stem), `window` (`{from, from_exclusive, to}`), `evidence` (`{date, text, page, from}`), `pages` (`{path, title, kind, status, started, finished, milestones: [ticked, all]}`), `log` (`{date, path, text}`), `meetings` (`{date, path, series}`) and `tasks` (`{state, detail, owed, waiting, kept, late}`, each task `{uuid, id, summary, since, resolved}`); it has no head, as brain's has none.
-`pinax perf --new [<person>]` (a writer) creates the review page the subject's declared cycle calls for, as `new resource --perf-review --due <the cycle's date> --title "Performance review — <date>"` (yours at `resources/review-<date>.md`, a person's under a neutral id) and prints its path. Refused with exit 1, nothing written: a name that is no person page, `pinax: '<x>' is not a person page`; no cycle, `pinax: no review cycle declared for you (reviews.cycle and reviews.anchor in pinax.toml)` or `pinax: no review cycle declared for <slug> (review_cycle and review_anchor on their page)`; a cycle a review covers, `pinax: the review due <date> already has a page`. It creates the page whatever the lead.
-`pinax perf --list` (a page reader; `--json`, a contract read: pinax.reviews/1) writes nothing: for each subject (you, then the people with a cycle, a review or evidence, by title) `<title>: next review <due> (<n> evidence in its window)` for its first open review, or `<title>: no open review`; or `(no reviews)`; exit 0. A review cycle is declared for you by `reviews.cycle` (`Nd`, `Nw`, `Nm`) and `reviews.anchor` in pinax.toml, for a person by `review_cycle` and `review_anchor` on their page (an invalid one is a `check` error, `<path>: review_cycle …`, never a loop); its next date is the first `anchor + k·cycle` (counted from the anchor, a month clamped to its end) on or after today; a review covers it when its `due` is within half a cycle of that date, whatever its status and for that subject only; it is missing when it is no further than `reviews.lead_days` (default 14) and covered by none. pinax.reviews/1 is the head and `subjects`: `{subject (the person's PageRef, null for you), title (`Me`, or the person's title), evidence ({page, count, latest: {date, text}} or null), reviews (each review's PageRef with `due`, `days_until`, `status`; by due), next (the first review not done or archived, with `window` and `in_window`, or null), cycle ({next_date, missing} or null), actions: []}`; a store the document cannot read gives the head and `[]`.
+`pinax perf <review page> [--write] [--json]` (a page reader; `--write` a writer) gathers what a perf review's Evidence
+region is made of and prints the region without its two marker lines (`Evidence:` and its lines or `- none in the
+window`, then `Meetings held:`, `Pages that started or finished:`, `Log entries:` and `Kept:`, `Late:`, `They owe:`, `I
+owe:` when they have lines; when dstask could not say, `dstask <state> (<why>) on <date>: promises not collected` and no
+lists). The review is a page tagged `perf-review` with a valid `due`; its window runs from the latest earlier review of
+the same subject (exclusive), else from the creation of the subject's evidence page, else of the review itself, to its
+`due`, both days in. For yours (no `subject`, or `me`) it gathers the work pages under the review's parent that started
+or finished in the window (with their milestones ticked and all) and the log entries in the window (`log.md`, then
+`log-archive/`, newest year first) that link to one of them; for a person's, the meetings of the series with them held
+in the window, and the open tasks tagged for them (`dstask_tag`, else their stem) that are owed (`I owe:`) or waiting
+(`They owe:`), a person's review having no `Late:` lines; a review of yours has no `I owe:` or `They owe:` lines, only
+`Late:` (all your open owed tasks past their alert: the least `owed_alert_days` of the people they name, else
+`tasks.owed_alert_days`) and `Kept:`. The promises kept: tasks, tagged for them (yours: any), resolved in the window
+that were tagged `tasks.owed_tag` (dstask's `show-resolved --`, the same read as the open tasks). `--write` keeps the
+region, from `<!-- BEGIN generated: pinax perf — from|after <date> to <date>, collected <today> -->` to `<!-- END
+generated -->`, once in the page: the one there is replaced, else it is put under `## Evidence` after the section's
+opening comment (the heading is added before `## Outcome`, or at the end, when there is none), the page's `updated`
+becomes today, and the page's path is printed; with `--json` nothing is written. Refused with exit 1, nothing written,
+in brain's order: `--list` with a page, `--new` or `--write`, `pinax: --list reads every subject's reviews: pinax perf
+--list [--json]`; while `contexts.meetings = off`, ContextOff; `--new` with `--write` or `--json`, `pinax: --new creates
+a page: it takes no --write or --json`; no page, `pinax: pinax perf <review page> [--write] [--json] | --new
+[<person>]`; a page that is no review, `pinax: <ref> is not a perf-review page (tag perf-review)`; `--write` on a done
+or archived review, `pinax: <path> is <status>: a finished review is frozen`; a review without a valid `due`, `pinax:
+<path> has no due date — pinax set <slug> due YYYY-MM-DD`. pinax.perf/1 (`--json`) is `schema`, `review` (the path),
+`subject` (`me`, or the person's stem), `window` (`{from, from_exclusive, to}`), `evidence` (`{date, text, page,
+from}`), `pages` (`{path, title, kind, status, started, finished, milestones: [ticked, all]}`), `log` (`{date, path,
+text}`), `meetings` (`{date, path, series}`) and `tasks` (`{state, detail, owed, waiting, kept, late}`, each task
+`{uuid, id, summary, since, resolved}`); it has no head, as brain's has none.
+`pinax perf --new [<person>]` (a writer) creates the review page the subject's declared cycle calls for, as `new
+resource --perf-review --due <the cycle's date> --title "Performance review — <date>"` (yours at
+`resources/review-<date>.md`, a person's under a neutral id) and prints its path. Refused with exit 1, nothing written:
+a name that is no person page, `pinax: '<x>' is not a person page`; no cycle, `pinax: no review cycle declared for you
+(reviews.cycle and reviews.anchor in pinax.toml)` or `pinax: no review cycle declared for <slug> (review_cycle and
+review_anchor on their page)`; a cycle a review covers, `pinax: the review due <date> already has a page`. It creates
+the page whatever the lead.
+`pinax perf --list` (a page reader; `--json`, a contract read: pinax.reviews/1) writes nothing: for each subject (you,
+then the people with a cycle, a review or evidence, by title) `<title>: next review <due> (<n> evidence in its window)`
+for its first open review, or `<title>: no open review`; or `(no reviews)`; exit 0. A review cycle is declared for you
+by `reviews.cycle` (`Nd`, `Nw`, `Nm`) and `reviews.anchor` in pinax.toml, for a person by `review_cycle` and
+`review_anchor` on their page (an invalid one is a `check` error, `<path>: review_cycle …`, never a loop); its next date
+is the first `anchor + k·cycle` (counted from the anchor, a month clamped to its end) on or after today; a review covers
+it when its `due` is within half a cycle of that date, whatever its status and for that subject only; it is missing when
+it is no further than `reviews.lead_days` (default 14) and covered by none. pinax.reviews/1 is the head and `subjects`:
+`{subject (the person's PageRef, null for you), title (`Me`, or the person's title), evidence ({page, count, latest:
+{date, text}} or null), reviews (each review's PageRef with `due`, `days_until`, `status`; by due), next (the first
+review not done or archived, with `window` and `in_window`, or null), cycle ({next_date, missing} or null), actions:
+[]}`; a store the document cannot read gives the head and `[]`.
 
 ### Configuration check
-`pinax config --check` refuses a `schema.extra_fields` item that names a field of the registry: `error: pinax.toml: schema.extra_fields: "<item>" is already a built-in field`, a value error like the registry's own (checked after the item's pattern, so the first item at fault is the one reported).
+`pinax config --check` refuses a `schema.extra_fields` item that names a field of the registry: `error: pinax.toml:
+schema.extra_fields: "<item>" is already a built-in field`, a value error like the registry's own (checked after the
+item's pattern, so the first item at fault is the one reported).
 
-`pinax config --page P [--json]` (a page reader, after the configuration's warnings and errors as `config` gives them) shows one page's per-page settings: `quiet_days` and `lead_days` on a goal, initiative, project or area, `lead_days` on another page with a `due`, `owed_alert_days`, `review_cycle` and `review_anchor` on a page tagged person, `grace_days` on one tagged series. Each setting's layers, lowest first: its configuration key (`quiet.blocked` on a blocked page, else `quiet.<focus|tracking>` by attention or `quiet.ordinary`; `due.lead_days`, `tasks.owed_alert_days`, `reviews.cycle`, `reviews.anchor`, `meetings.grace_days`), named `<default|pinax.toml|local.toml> <key>`; then, for `lead_days` and for `quiet_days` on a page with no attention and not blocked, each ancestor through `parent` that sets the field, farthest first, `ancestor <path>`; then `page`, where the field is allowed on the page and the page is not blocked (for `quiet_days`); a value the field does not take sets nothing, and the last layer applies. Text: `<name padded to 16> <value>` rows for `page`, then `kind`, `status`, `attention` and the dates `created`, `updated`, `verified`, `due` the page sets; `activity` `<date or none, padded to 12> <evidence or no date>`, then ` (clock degraded: <why>)` when the clock is; each setting `<name> <value, or never for a 0, padded to 12> <layer>`, then each layer `    <layer> = <value>`, the applying one followed by `   ← applies`; and on a person or series `dstask_tag <its own, else its file's stem> <page|filename stem>`. `--json` (uncontracted, brain's shape): `{page, kind, status, attention, dates, activity: {date, evidence, clock: ok|degraded, detail}, settings: {<name>: {value, source, chain: [{layer, value, applies}]}}}`. Exit 0; a page without frontmatter is refused, `pinax: <path> is not a page with frontmatter` (NoFrontmatter, exit 1).
+`pinax config --page P [--json]` (a page reader, after the configuration's warnings and errors as `config` gives them)
+shows one page's per-page settings: `quiet_days` and `lead_days` on a goal, initiative, project or area, `lead_days` on
+another page with a `due`, `owed_alert_days`, `review_cycle` and `review_anchor` on a page tagged person, `grace_days`
+on one tagged series. Each setting's layers, lowest first: its configuration key (`quiet.blocked` on a blocked page,
+else `quiet.<focus|tracking>` by attention or `quiet.ordinary`; `due.lead_days`, `tasks.owed_alert_days`,
+`reviews.cycle`, `reviews.anchor`, `meetings.grace_days`), named `<default|pinax.toml|local.toml> <key>`; then, for
+`lead_days` and for `quiet_days` on a page with no attention and not blocked, each ancestor through `parent` that sets
+the field, farthest first, `ancestor <path>`; then `page`, where the field is allowed on the page and the page is not
+blocked (for `quiet_days`); a value the field does not take sets nothing, and the last layer applies. Text: `<name
+padded to 16> <value>` rows for `page`, then `kind`, `status`, `attention` and the dates `created`, `updated`,
+`verified`, `due` the page sets; `activity` `<date or none, padded to 12> <evidence or no date>`, then ` (clock
+degraded: <why>)` when the clock is; each setting `<name> <value, or never for a 0, padded to 12> <layer>`, then each
+layer `    <layer> = <value>`, the applying one followed by `   ← applies`; and on a person or series `dstask_tag <its
+own, else its file's stem> <page|filename stem>`. `--json` (uncontracted, brain's shape): `{page, kind, status,
+attention, dates, activity: {date, evidence, clock: ok|degraded, detail}, settings: {<name>: {value, source, chain:
+[{layer, value, applies}]}}}`. Exit 0; a page without frontmatter is refused, `pinax: <path> is not a page with
+frontmatter` (NoFrontmatter, exit 1).
 
 ### Reindex
-`pinax reindex` (a writer) rewrites index.md's generated region from the pages' frontmatter: seven sections, in order `Goals (this quarter)` (live goals reaching a quarter: `horizon` unset, `quarter` or none of the horizons), `Horizon (beyond the quarter)` (live goals reaching a half or a year, and every live goal below one), `Areas (ongoing)`, `Projects (end-stated)` (live), `Maps of Content`, `Resources` (each but the finished: done and archived), `Archive` (done or archived pages of every bucket, and every page under `archive/`), live being idea, planned, active or blocked. Each is `## <title>`, a blank line, then one line per page, `- [[<ref>]] — `<status>`[ · `<attention>`] — <summary, else title, else slug>`, a page two spaces further in under its parent (its `parent`'s last path part, in any form, naming a page of the same section), or `_(none)_`. A page without frontmatter, and a person, org, event, digest or series page (that tag an item of its `tags` list), is never listed. `<ref>` is the stem of a page directly under its bucket and its path without `.md` deeper, or when another markdown file of the store shares its stem. The region is `<!-- BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->`, a blank line, the sections a blank line apart, a blank line, `<!-- END generated -->`; it replaces the text from the first opening marker (pinax's, or brain's `… run `brain reindex` …`) to the first `<!-- END generated -->` after it, with one blank line on either side, everything else kept (brain closed it at the text's first END marker, wherever it was); a text without a whole region gets the region at its end, and a store without index.md starts from `# Index — Pinax Store\n\nMaster catalog. One line per page.\n\n**▶ Current focus:** [[now]]\n`. Then the "Where they appear" column of mocs/people.md (rows linking a `person` page) and mocs/orgs.md (an `org` page), in every table whose header has a cell matching `where\s+they\s+appear` (any case): a row whose first cell's first wikilink names one such page (a bare link by a stem only one of them has, a path link by its path) gets ` <links> ` there, each page that links it (by its stem or its path; not the page itself, the directories or mocs/meetings.md) as `[[<ref>]]`, sorted, `, `-joined, or `—`; a pipe inside a wikilink or escaped (`\|`) splits no cell. A directory that is missing, unreadable or without the column is left alone. While meetings are on, mocs/meetings.md too (the Meetings context's, through the GeneratedFile provider point): the text before its first `<!-- BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->` and after the first `<!-- END generated -->` after it kept, the region holding, a blank line apart from either marker, one line per series (a page tagged `series`), by title (any case) then path: `- [[<ref>|<title, else its stem, `|`, `[` and `]` made spaces, trimmed>]] — with <the people of its `with` that resolve, each `[[<ref>]]`, `, `-joined, else —> · <cadence, else `no cadence`> · last <the latest held meeting's date, else —> · next <the next meeting's date, else —>`, then ` · <status>` when it is not active; `_(no series)_` without one. It depends on the pages alone, never on the date; a file without the whole region is left alone. Output: `reindexed index.md` (always), then `refreshed 'Where they appear' in <path>` for each directory whose text changed, then `refreshed mocs/meetings.md` when its text changed, on stdout; then `note: <n> page(s) have no 'summary' (used title as fallback): <slugs, sorted, once each>` on stderr, `<n>` counting a page once per section that lists it. Exit 0. A page or index.md that cannot be read stops it before any write: `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`, exit 1.
-`pinax reindex --check` (a page reader) writes nothing: `index.md is up to date` on stdout, exit 0, or `pinax reindex --check: <stale files, index.md first, then the directories and mocs/meetings.md, `, `-joined> stale (run `pinax reindex`)` on stderr, exit 1. A missing index.md is stale.
-`pinax reindex --staged` (a writer; the pre-commit hook's) regenerates index.md and the directories' "Where they appear" column as `pinax reindex` does, but from the staged tree: the pages and generated files the index holds, decrypted, so a page no one staged is in no commit's catalog. Each generated file whose text changes is staged through the clean filter (never as plaintext where the file must be encrypted: PlaintextStaged, below) and its working copy written only when it was the staged one (a copy with edits of its own stays). Nothing is printed; exit 0. An index git cannot read is `pinax: <git's reason>`, exit 1.
-`pinax commit [-m MSG] [--log E] [paths] [--paths-from-stdin]` (a writer) commits exactly the paths given (both sides of a move; a directory covers its files) and the session's log entry. Under the fixed clock it is refused first (FixedClockCommit, as the test seam says). Then, each refused with exit 1 and HEAD, the index and the working tree as they were: `pinax: <store> is not a git repository` (NotARepository); paths given both ways, `pinax: pass the paths as arguments OR on stdin (--paths-from-stdin), not both` (BadValue); a store whose hooks check fails (the hook protocol's), `pinax: commit gate not installed: run `pinax hooks --install`` then each problem on its own line, indented two spaces (GateFailed: the commit would skip its gate); a store newer than the CLI (the highest stamp of HEAD, the index and the working tree), `pinax: store v<N> is newer than this CLI (v23): rebuild before committing` (VersionSkew); `--paths-from-stdin` with nothing on stdin, `pinax: no paths on stdin` (MissingArgument). Each path is store-relative when bare, whatever the working directory, read from the working directory when it is `.`, `..` or starts `./` or `../`, absolute as given, its links followed: `pinax: <path> is outside <store, resolved>`, `pinax: <path> is the whole store — name the files to commit` (BadValue). Then, in order: `pinax: pass log.md OR --log, not both` (BadValue); each path in neither the working tree, the index nor HEAD, `pinax: <path>: no such path in the working tree, the index or HEAD`, one line each, before anything is staged (BadValue); a staged path the commit does not own (none of its paths, not under a directory path, and not a generated file: index.md, mocs/people.md, mocs/orgs.md), `pinax: other changes are already staged — most likely another session's, so they are not yours to commit:\n  <path>…\nLeave them alone; tell the user, and commit once that session has committed (or with their go-ahead).` (ForeignStaged, the paths left staged); the log entry `- <today> — E` put into the index's log.md and the working one as `pinax log` puts it (so another session's uncommitted entries stay out of the commit), its blob written through the clean filter first and refused when it is not ciphertext for a path that must be encrypted, `pinax: <path>: the clean filter did not encrypt it — refusing to stage plaintext (pinax encrypt --status)` (PlaintextStaged); `git add -A` of the paths (`pinax: staging failed:\n<git's reason>`, BadValue); nothing staged, judged on the blobs (`diff --cached --quiet --no-textconv`), `pinax: nothing to commit — none of the given paths changed` (NothingToCommit). The message is `-m`'s, a mechanical subject without a trailer (`pinax rotate-log: <n> entries`, `pinax sync: stamp v<n>`, `pinax sync: mechanical refresh (v<a> → v<b>)`, or brain's) gaining `\n\nPinax-Mechanical: true`; without `-m`, the generated message: one `<bucket>: <n> file` / `<n> files` part per bucket the staged paths are in (goals, projects, areas, resources, mocs, archive, raw, log-archive, modules, in that order, then `store` for every other path), `; `-joined, then `, log` when the commit adds a log entry or log.md (`log` alone when that is all), the generated files counted only when nothing else is staged. git's own output follows on stdout and stderr, exit 0; a commit git does not record (its pre-commit gate) adds `pinax: commit failed (pre-commit gate?) — fix and rerun `pinax commit`` (GateFailed), exit 1, the paths left staged for the retry.
+`pinax reindex` (a writer) rewrites index.md's generated region from the pages' frontmatter: seven sections, in order
+`Goals (this quarter)` (live goals reaching a quarter: `horizon` unset, `quarter` or none of the horizons), `Horizon
+(beyond the quarter)` (live goals reaching a half or a year, and every live goal below one), `Areas (ongoing)`,
+`Projects (end-stated)` (live), `Maps of Content`, `Resources` (each but the finished: done and archived), `Archive`
+(done or archived pages of every bucket, and every page under `archive/`), live being idea, planned, active or blocked.
+Each is `## <title>`, a blank line, then one line per page, `- [[<ref>]] — `<status>`[ · `<attention>`] — <summary, else
+title, else slug>`, a page two spaces further in under its parent (its `parent`'s last path part, in any form, naming a
+page of the same section), or `_(none)_`. A page without frontmatter, and a person, org, event, digest or series page
+(that tag an item of its `tags` list), is never listed. `<ref>` is the stem of a page directly under its bucket and its
+path without `.md` deeper, or when another markdown file of the store shares its stem. The region is `<!-- BEGIN
+generated: run `pinax reindex` — hand edits here are overwritten -->`, a blank line, the sections a blank line apart, a
+blank line, `<!-- END generated -->`; it replaces the text from the first opening marker (pinax's, or brain's `… run
+`brain reindex` …`) to the first `<!-- END generated -->` after it, with one blank line on either side, everything else
+kept (brain closed it at the text's first END marker, wherever it was); a text without a whole region gets the region at
+its end, and a store without index.md starts from `# Index — Pinax Store\n\nMaster catalog. One line per page.\n\n**▶
+Current focus:** [[now]]\n`. Then the "Where they appear" column of mocs/people.md (rows linking a `person` page) and
+mocs/orgs.md (an `org` page), in every table whose header has a cell matching `where\s+they\s+appear` (any case): a row
+whose first cell's first wikilink names one such page (a bare link by a stem only one of them has, a path link by its
+path) gets ` <links> ` there, each page that links it (by its stem or its path; not the page itself, the directories or
+mocs/meetings.md) as `[[<ref>]]`, sorted, `, `-joined, or `—`; a pipe inside a wikilink or escaped (`\|`) splits no
+cell. A directory that is missing, unreadable or without the column is left alone. While meetings are on,
+mocs/meetings.md too (the Meetings context's, through the GeneratedFile provider point): the text before its first `<!--
+BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->` and after the first `<!-- END generated -->`
+after it kept, the region holding, a blank line apart from either marker, one line per series (a page tagged `series`),
+by title (any case) then path: `- [[<ref>|<title, else its stem, `|`, `[` and `]` made spaces, trimmed>]] — with <the
+people of its `with` that resolve, each `[[<ref>]]`, `, `-joined, else —> · <cadence, else `no cadence`> · last <the
+latest held meeting's date, else —> · next <the next meeting's date, else —>`, then ` · <status>` when it is not active;
+`_(no series)_` without one. It depends on the pages alone, never on the date; a file without the whole region is left
+alone. Output: `reindexed index.md` (always), then `refreshed 'Where they appear' in <path>` for each directory whose
+text changed, then `refreshed mocs/meetings.md` when its text changed, on stdout; then `note: <n> page(s) have no
+'summary' (used title as fallback): <slugs, sorted, once each>` on stderr, `<n>` counting a page once per section that
+lists it. Exit 0. A page or index.md that cannot be read stops it before any write: `pinax: <path> is still ciphertext —
+run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`, exit 1.
+`pinax reindex --check` (a page reader) writes nothing: `index.md is up to date` on stdout, exit 0, or `pinax reindex
+--check: <stale files, index.md first, then the directories and mocs/meetings.md, `, `-joined> stale (run `pinax
+reindex`)` on stderr, exit 1. A missing index.md is stale.
+`pinax reindex --staged` (a writer; the pre-commit hook's) regenerates index.md and the directories' "Where they appear"
+column as `pinax reindex` does, but from the staged tree: the pages and generated files the index holds, decrypted, so a
+page no one staged is in no commit's catalog. Each generated file whose text changes is staged through the clean filter
+(never as plaintext where the file must be encrypted: PlaintextStaged, below) and its working copy written only when it
+was the staged one (a copy with edits of its own stays). Nothing is printed; exit 0. An index git cannot read is `pinax:
+<git's reason>`, exit 1.
+`pinax commit [-m MSG] [--log E] [paths] [--paths-from-stdin]` (a writer) commits exactly the paths given (both sides of
+a move; a directory covers its files) and the session's log entry. Under the fixed clock it is refused first
+(FixedClockCommit, as the test seam says). Then, each refused with exit 1 and HEAD, the index and the working tree as
+they were: `pinax: <store> is not a git repository` (NotARepository); paths given both ways, `pinax: pass the paths as
+arguments OR on stdin (--paths-from-stdin), not both` (BadValue); a store whose hooks check fails (the hook protocol's),
+`pinax: commit gate not installed: run `pinax hooks --install`` then each problem on its own line, indented two spaces
+(GateFailed: the commit would skip its gate); a store newer than the CLI (the highest stamp of HEAD, the index and the
+working tree), `pinax: store v<N> is newer than this CLI (v23): rebuild before committing` (VersionSkew);
+`--paths-from-stdin` with nothing on stdin, `pinax: no paths on stdin` (MissingArgument). Each path is store-relative
+when bare, whatever the working directory, read from the working directory when it is `.`, `..` or starts `./` or `../`,
+absolute as given, its links followed: `pinax: <path> is outside <store, resolved>`, `pinax: <path> is the whole store —
+name the files to commit` (BadValue). Then, in order: `pinax: pass log.md OR --log, not both` (BadValue); each path in
+neither the working tree, the index nor HEAD, `pinax: <path>: no such path in the working tree, the index or HEAD`, one
+line each, before anything is staged (BadValue); a staged path the commit does not own (none of its paths, not under a
+directory path, and not a generated file: index.md, mocs/people.md, mocs/orgs.md), `pinax: other changes are already
+staged — most likely another session's, so they are not yours to commit:\n  <path>…\nLeave them alone; tell the user,
+and commit once that session has committed (or with their go-ahead).` (ForeignStaged, the paths left staged); the log
+entry `- <today> — E` put into the index's log.md and the working one as `pinax log` puts it (so another session's
+uncommitted entries stay out of the commit), its blob written through the clean filter first and refused when it is not
+ciphertext for a path that must be encrypted, `pinax: <path>: the clean filter did not encrypt it — refusing to stage
+plaintext (pinax encrypt --status)` (PlaintextStaged); `git add -A` of the paths (`pinax: staging failed:\n<git's
+reason>`, BadValue); nothing staged, judged on the blobs (`diff --cached --quiet --no-textconv`), `pinax: nothing to
+commit — none of the given paths changed` (NothingToCommit). The message is `-m`'s, a mechanical subject without a
+trailer (`pinax rotate-log: <n> entries`, `pinax sync: stamp v<n>`, `pinax sync: mechanical refresh (v<a> → v<b>)`, or
+brain's) gaining `\n\nPinax-Mechanical: true`; without `-m`, the generated message: one `<bucket>: <n> file` / `<n>
+files` part per bucket the staged paths are in (goals, projects, areas, resources, mocs, archive, raw, log-archive,
+modules, in that order, then `store` for every other path), `; `-joined, then `, log` when the commit adds a log entry
+or log.md (`log` alone when that is all), the generated files counted only when nothing else is staged. git's own output
+follows on stdout and stderr, exit 0; a commit git does not record (its pre-commit gate) adds `pinax: commit failed
+(pre-commit gate?) — fix and rerun `pinax commit`` (GateFailed), exit 1, the paths left staged for the retry.
 
 ### Query
-`pinax q [--status S] [--kind K] [--tag T] [--attention A] [--overdue] [--due-before YYYY-MM-DD] [--due-within DAYS] [--unverified [DAYS]] [--stale DAYS [--all]] [--under P] [--json]` (a page reader) lists the store's pages with frontmatter that pass every filter given: `--status`, `--kind`, `--attention` (each one of the schema's names, else a usage error, exit 2) equal to the page's; `--tag` an item of its `tags` list, or a part of its `tags` written as text; `--overdue` a `due` date before today, `--due-before` one whose text sorts before the text given (brain's comparison of strings: `2027` is any date before 2027), each leaving out a done or archived page; `--due-within DAYS` (a whole number, 0 or more, else a usage error) a `due` date or an unticked dated milestone of a work page (goal, initiative, project, area) from today through DAYS days on, the soonest of them the row's date, a done or archived page left out; `--unverified [DAYS]` (0 when bare) live work (a work page that is active or blocked) whose `verified` is no date or more than DAYS days ago; `--under P` the pages whose `parent` chain reaches P (resolved as `links --to` resolves it: `pinax: no page matching 'P'`, exit 1). An empty `--tag`, `--due-before` or `--under` filters nothing. Rows come by their date (the one `--due-within` found, else `due` as written, else after every date), then by slug. Text: one line per row, `<status, padded to 8> <"due <date>", or nothing, padded to 14> <ref> — <summary, else title>` (`<ref>` as a link names the page: its stem directly under a bucket, its path without `.md` deeper), or `(no matches)`; exit 0. `--json` (uncontracted, brain's page JSON): a list of `{"ref", "slug", "title", "kind", "status", "attention", "progress", "next", "due", "updated", "verified", "summary"}`, each field as the page writes it (a string, or a list for a list) or null, `summary` falling back to `title` when it is empty or missing. A page that cannot be read stops it: `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`, exit 1. `--stale DAYS` (a whole number, 0 or more, else a usage error) keeps the pages the activity clock finds quiet for more than DAYS, the flag standing in for every threshold (a page's `quiet_days`, a blocked page's included): live work by its activity (an area by the newest of its own and every descendant's), a live goal when it and every live child (live work whose `parent` names it) have been quiet longer than DAYS or have no date; with `--all`, every other page too, by its activity (`--all` alone narrows nothing). A degraded clock adds `activity clock degraded (<why>): quiet is judged on `created` only — run `pinax activity --warm` (a shallow clone: git fetch --unshallow)` on stderr.
+`pinax q [--status S] [--kind K] [--tag T] [--attention A] [--overdue] [--due-before YYYY-MM-DD] [--due-within DAYS]
+[--unverified [DAYS]] [--stale DAYS [--all]] [--under P] [--json]` (a page reader) lists the store's pages with
+frontmatter that pass every filter given: `--status`, `--kind`, `--attention` (each one of the schema's names, else a
+usage error, exit 2) equal to the page's; `--tag` an item of its `tags` list, or a part of its `tags` written as text;
+`--overdue` a `due` date before today, `--due-before` one whose text sorts before the text given (brain's comparison of
+strings: `2027` is any date before 2027), each leaving out a done or archived page; `--due-within DAYS` (a whole number,
+0 or more, else a usage error) a `due` date or an unticked dated milestone of a work page (goal, initiative, project,
+area) from today through DAYS days on, the soonest of them the row's date, a done or archived page left out;
+`--unverified [DAYS]` (0 when bare) live work (a work page that is active or blocked) whose `verified` is no date or
+more than DAYS days ago; `--under P` the pages whose `parent` chain reaches P (resolved as `links --to` resolves it:
+`pinax: no page matching 'P'`, exit 1). An empty `--tag`, `--due-before` or `--under` filters nothing. Rows come by
+their date (the one `--due-within` found, else `due` as written, else after every date), then by slug. Text: one line
+per row, `<status, padded to 8> <"due <date>", or nothing, padded to 14> <ref> — <summary, else title>` (`<ref>` as a
+link names the page: its stem directly under a bucket, its path without `.md` deeper), or `(no matches)`; exit 0.
+`--json` (uncontracted, brain's page JSON): a list of `{"ref", "slug", "title", "kind", "status", "attention",
+"progress", "next", "due", "updated", "verified", "summary"}`, each field as the page writes it (a string, or a list for
+a list) or null, `summary` falling back to `title` when it is empty or missing. A page that cannot be read stops it:
+`pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be
+read (<why>)`, exit 1. `--stale DAYS` (a whole number, 0 or more, else a usage error) keeps the pages the activity clock
+finds quiet for more than DAYS, the flag standing in for every threshold (a page's `quiet_days`, a blocked page's
+included): live work by its activity (an area by the newest of its own and every descendant's), a live goal when it and
+every live child (live work whose `parent` names it) have been quiet longer than DAYS or have no date; with `--all`,
+every other page too, by its activity (`--all` alone narrows nothing). A degraded clock adds `activity clock degraded
+(<why>): quiet is judged on `created` only — run `pinax activity --warm` (a shallow clone: git fetch --unshallow)` on
+stderr.
 
 ### Activity
-`pinax activity [--warm] [--json]` (a page reader) dates every page (with frontmatter or without; one that cannot be read is passed over) by its last substantive activity, the newest of: a commit that changed a body line outside the generated regions, or its `status:` line (`commit <7 hex>`; folded: wikilinks blanked and whitespace dropped, so a link rewrite or a reflow is none, and a change confined to other frontmatter is none); a log line naming the page (`[[x]]`, `[[x|label]]`, `[[x#heading]]`, `[[dir/x]]`; a bare stem naming one page) that a commit added to log.md or log-archive/*.md, not when the same commit changed only that page's frontmatter, and not a line it moved between log files (`log entry in commit <7 hex>`, a later date than a commit's only); the same change uncommitted against HEAD (`uncommitted change`, dated today; the index never written); its `created` date (`created`, beaten by a history date on the same day). Dates are author dates; merge commits are skipped (the merged commits are read), and so are mechanical ones (a subject starting `pinax sync:` or `brain sync:`, a mechanical subject of the message language, or a `Pinax-Mechanical`/`Brain-Mechanical` trailer whose value is `true`, case aside). git's history is read without its rename detection, and the clock pairs a commit's deleted and added pages itself, encrypted ones by their plaintext: equal blob ids first, then by the ratio of their lines (at least 0.5), greedily from the highest, ties by path; a page moved keeps its date, and the move dates it only when it changed its substance. Each read keeps what it folded in `.git/pinax/activity-v2.json`, under the store's git directory as `git rev-parse --absolute-git-dir` names it, never committed: `{"algo":2,"dates":{<path>:[<date>,"commit"|"log",<commit id>]},"head":<commit id>,"pages":{<path>:<blob id>},"paths":[<the buckets>,"log.md","log-archive"]}` (compact JSON, keys sorted; paths, dates and ids only, never page text). The next read reuses it at the same HEAD, extends it from its head when that is an ancestor of HEAD, and recomputes it otherwise, or when its algo or its paths differ or any value does not parse; a read that fails before the history is folded writes none; one that cannot be written is gone without. `--warm` builds it in full: `activity: <N> page(s) dated`, exit 0, or, the clock degraded, `pinax activity: clock degraded: <why>` on stderr, exit 1. `activity`, `--warm` and `q --stale` read with no time budget; a reader given one (the machine key activity.budget_seconds, for the briefings) is degraded once the read runs past it, measured on the clock's time elapsed (the fixed clock's runs too). Text: `<date>  <path>  (<evidence>)` per dated page, by path; a degraded clock adds `clock degraded: <why>` on stderr. `--json` (uncontracted, brain's shape): `{"clock": {"state": "ok"|"degraded", "kind": "activity", "detail": null|<why>}, "pages": {<path>: {"date", "evidence"}}}`. Exit 0. The clock is degraded, every page dated by `created` alone, when the store is no git repository (`not a git repository`), a shallow clone (`shallow clone: the history is incomplete`), when git cannot say (`git failed: <why>`), or a read fails (`git log: <why>`, `git diff-index: <why>`, `git cat-file: <why>`, `<path>: does not decrypt (<why>)`) or runs past its time budget (`time budget exceeded (<seconds> s)`); a repository with no commit is ok, dated by `created`.
+`pinax activity [--warm] [--json]` (a page reader) dates every page (with frontmatter or without; one that cannot be
+read is passed over) by its last substantive activity, the newest of: a commit that changed a body line outside the
+generated regions, or its `status:` line (`commit <7 hex>`; folded: wikilinks blanked and whitespace dropped, so a link
+rewrite or a reflow is none, and a change confined to other frontmatter is none); a log line naming the page (`[[x]]`,
+`[[x|label]]`, `[[x#heading]]`, `[[dir/x]]`; a bare stem naming one page) that a commit added to log.md or
+log-archive/*.md, not when the same commit changed only that page's frontmatter, and not a line it moved between log
+files (`log entry in commit <7 hex>`, a later date than a commit's only); the same change uncommitted against HEAD
+(`uncommitted change`, dated today; the index never written); its `created` date (`created`, beaten by a history date on
+the same day). Dates are author dates; merge commits are skipped (the merged commits are read), and so are mechanical
+ones (a subject starting `pinax sync:` or `brain sync:`, a mechanical subject of the message language, or a
+`Pinax-Mechanical`/`Brain-Mechanical` trailer whose value is `true`, case aside). git's history is read without its
+rename detection, and the clock pairs a commit's deleted and added pages itself, encrypted ones by their plaintext:
+equal blob ids first, then by the ratio of their lines (at least 0.5), greedily from the highest, ties by path; a page
+moved keeps its date, and the move dates it only when it changed its substance. Each read keeps what it folded in
+`.git/pinax/activity-v2.json`, under the store's git directory as `git rev-parse --absolute-git-dir` names it, never
+committed: `{"algo":2,"dates":{<path>:[<date>,"commit"|"log",<commit id>]},"head":<commit id>,"pages":{<path>:<blob
+id>},"paths":[<the buckets>,"log.md","log-archive"]}` (compact JSON, keys sorted; paths, dates and ids only, never page
+text). The next read reuses it at the same HEAD, extends it from its head when that is an ancestor of HEAD, and
+recomputes it otherwise, or when its algo or its paths differ or any value does not parse; a read that fails before the
+history is folded writes none; one that cannot be written is gone without. `--warm` builds it in full: `activity: <N>
+page(s) dated`, exit 0, or, the clock degraded, `pinax activity: clock degraded: <why>` on stderr, exit 1. `activity`,
+`--warm` and `q --stale` read with no time budget; a reader given one (the machine key activity.budget_seconds, for the
+briefings) is degraded once the read runs past it, measured on the clock's time elapsed (the fixed clock's runs too).
+Text: `<date>  <path>  (<evidence>)` per dated page, by path; a degraded clock adds `clock degraded: <why>` on stderr.
+`--json` (uncontracted, brain's shape): `{"clock": {"state": "ok"|"degraded", "kind": "activity", "detail": null|<why>},
+"pages": {<path>: {"date", "evidence"}}}`. Exit 0. The clock is degraded, every page dated by `created` alone, when the
+store is no git repository (`not a git repository`), a shallow clone (`shallow clone: the history is incomplete`), when
+git cannot say (`git failed: <why>`), or a read fails (`git log: <why>`, `git diff-index: <why>`, `git cat-file: <why>`,
+`<path>: does not decrypt (<why>)`) or runs past its time budget (`time budget exceeded (<seconds> s)`); a repository
+with no commit is ok, dated by `created`.
 
 ### Day
-`pinax day [--json] [--full] [--no-dstask]` (no command class: it reads whatever the state: a locked store and no store have documents of their own, under Health) never writes and never fetches. It reads the configuration (its defaults when pinax.toml or local.toml is invalid or cannot be read: `config.ok` false, `config.errors` each problem's line), the pages with frontmatter and their milestones (a page that cannot be read is passed over), the activity clock within this machine's `activity.budget_seconds` (0: no limit; a read past it is the degraded clock, `time budget exceeded (<seconds> s)`, every page dated by its `created`), dstask's open tasks (`--no-dstask`: skipped, dstask never runs), git and the crypt state. The token table, in its order, key: class, remedy: version_drift: store, run `pinax sync` · overdue: workload, re-date it or finish it: pinax day · quiet: workload, touch it or park it: pinax set <page> status planned · goals: workload, give the goal live work or re-plan it: pinax review · unverified: store, check its claims, then pinax set <page> verified <today> · inbox: store, process it: /pinax · log_quiet: store, log what moved: pinax log · log_size: store, run `pinax rotate-log` · undigested: store, digest it: pinax new resource <slug> --digest-of <file> · digest_drift: store, run `pinax check` · unreadable: store, fix or move the file: pinax check · links: store, run `pinax links` · now_rot: store, rewrite mocs/now.md · behind: store, pull --rebase in the store before writing · ahead: store, push the store · config: store, run `pinax config --check` · owed: workload, answer or renegotiate it: pinax day · due_soon: workload, plan it: pinax day · meetings: workload, hold or re-plan it: pinax meet <person> · review_missing: workload, create the page: pinax perf --new [<person>] · limit: workload, park one: pinax set <page> status planned · dstask: store, check dstask and DSTASK_GIT_REPO · dstask_unmatched: store, add the person's tag: dstask <id> modify +<tag> · clock: store, run `pinax activity --warm` (a shallow clone: git fetch --unshallow) · hooks: store, run `pinax hooks --install` · locked: store, pinax encrypt --unlock (needs your GPG key) · encryption: store, pinax encrypt --status. ST45's day raises the workload tokens overdue (`<n> overdue`), quiet (`<n> gone quiet`), goals (`<n> goal(s) stalled`, `, <n> orphaned`), due_soon (`<n> due soon`, the items inside their lead) and limit (`<group> <n>><max>`, joined by `, `); ST52's raises owed (`<n> owed, oldest <age>d`, its line `<n> owed past <threshold>d`); ST32's raises meetings (`<n> meeting overdue`, `<n> meetings overdue`: the overdue meeting items; the Meetings context's, through Attention's TokenSource); review_missing (`<n> review to schedule`, `<n> reviews to schedule`: the review cycles that are missing; the Meetings context's, through Attention's TokenSource); the store tokens are as Health says. ST52's tasks: those I owe (tagged `tasks.owed_tag`) and those owed to me (`tasks.waiting_tag`), only open ones (pending, active, paused), each in the owed and the waiting sections oldest first (a task with both tags in both); a task's people are the person pages whose `dstask_tag` (else their file's stem) it carries and the people a series it carries the tag of is `with`; a task's dates are the calendar dates dstask wrote, in their own offset (`0001-01-01` unset), its age the days from its creation to today; an owed task alerts past the smallest non-zero `owed_alert_days` among its people (a person without one takes `tasks.owed_alert_days`), else the store's, 0 never (the flag `owed_alert`, the pick's `owed_alert` reason, else `owed`, both oldest first; the balance line's ` · <n> owed past <threshold>d`); every open task with a due date joins the dated items at `due.lead_days`. ST32's meeting items (while meetings are on, through Attention's DatedSource): each active series with a next meeting, by path, is overdue (its next meeting plus its `grace_days`, else `meetings.grace_days`, before today, or a planned meeting page dated before today: flags `overdue`, then `planned_past` when a planned page is past; the Overdue section, with the dated items by date then id) or, 0 to `meetings.lead_days` days ahead, upcoming (`due_today` at 0, else `in_lead`; the Meetings section, by date then id; the pick's `meeting_today` at 0, `summary.meetings_today` counting them); the item is the planned page of that date, else the series page, as a page item, `type` meeting, `id` `<series path>@<date>`, `stem` the planned page's or null, `series` the series' PageRef, `title` the series' title, `next` null, `date` the next meeting, `days_until`, `people` the stems of its `with` that resolve, sorted, the quiet fields null. A series' next meeting is its earliest planned meeting (a page whose `parent` is it, its file name starting with its date, neither done nor archived), else its latest held meeting (done), or its `created`, plus its `cadence` (`<n>d`, `<n>w` or `<n>m`, a month's day clamped to its end), else none. Every item of a sensitive page (the Meetings context's set) has `sensitive` true and the flag `sensitive`; `summary.sensitive` counts them; a token and `--notify` name no one.
+`pinax day [--json] [--full] [--no-dstask]` (no command class: it reads whatever the state: a locked store and no store
+have documents of their own, under Health) never writes and never fetches. It reads the configuration (its defaults when
+pinax.toml or local.toml is invalid or cannot be read: `config.ok` false, `config.errors` each problem's line), the
+pages with frontmatter and their milestones (a page that cannot be read is passed over), the activity clock within this
+machine's `activity.budget_seconds` (0: no limit; a read past it is the degraded clock, `time budget exceeded (<seconds>
+s)`, every page dated by its `created`), dstask's open tasks (`--no-dstask`: skipped, dstask never runs), git and the
+crypt state. The token table, in its order, key: class, remedy: version_drift: store, run `pinax sync` · overdue:
+workload, re-date it or finish it: pinax day · quiet: workload, touch it or park it: pinax set <page> status planned ·
+goals: workload, give the goal live work or re-plan it: pinax review · unverified: store, check its claims, then pinax
+set <page> verified <today> · inbox: store, process it: /pinax · log_quiet: store, log what moved: pinax log · log_size:
+store, run `pinax rotate-log` · undigested: store, digest it: pinax new resource <slug> --digest-of <file> ·
+digest_drift: store, run `pinax check` · unreadable: store, fix or move the file: pinax check · links: store, run `pinax
+links` · now_rot: store, rewrite mocs/now.md · behind: store, pull --rebase in the store before writing · ahead: store,
+push the store · config: store, run `pinax config --check` · owed: workload, answer or renegotiate it: pinax day ·
+due_soon: workload, plan it: pinax day · meetings: workload, hold or re-plan it: pinax meet <person> · review_missing:
+workload, create the page: pinax perf --new [<person>] · limit: workload, park one: pinax set <page> status planned ·
+dstask: store, check dstask and DSTASK_GIT_REPO · dstask_unmatched: store, add the person's tag: dstask <id> modify
++<tag> · clock: store, run `pinax activity --warm` (a shallow clone: git fetch --unshallow) · hooks: store, run `pinax
+hooks --install` · locked: store, pinax encrypt --unlock (needs your GPG key) · encryption: store, pinax encrypt
+--status. The day raises the workload tokens overdue (`<n> overdue`), quiet (`<n> gone quiet`), goals (`<n> goal(s)
+stalled`, `, <n> orphaned`), due_soon (`<n> due soon`, the items inside their lead) and limit (`<group> <n>><max>`,
+joined by `, `); tasks raise owed (`<n> owed, oldest <age>d`, its line `<n> owed past <threshold>d`); meetings raise
+meetings (`<n> meeting overdue`, `<n> meetings overdue`: the overdue meeting items; the Meetings context's, through
+Attention's TokenSource); review_missing (`<n> review to schedule`, `<n> reviews to schedule`: the review cycles that
+are missing; the Meetings context's, through Attention's TokenSource); the store tokens are as Health says. Tasks: those
+I owe (tagged `tasks.owed_tag`) and those owed to me (`tasks.waiting_tag`), only open ones (pending,
+active, paused), each in the owed and the waiting sections oldest first (a task with both tags in both); a task's people
+are the person pages whose `dstask_tag` (else their file's stem) it carries and the people a series it carries the tag
+of is `with`; a task's dates are the calendar dates dstask wrote, in their own offset (`0001-01-01` unset), its age the
+days from its creation to today; an owed task alerts past the smallest non-zero `owed_alert_days` among its people (a
+person without one takes `tasks.owed_alert_days`), else the store's, 0 never (the flag `owed_alert`, the pick's
+`owed_alert` reason, else `owed`, both oldest first; the balance line's ` · <n> owed past <threshold>d`); every open
+task with a due date joins the dated items at `due.lead_days`. Meeting items (while meetings are on, through
+Attention's DatedSource): each active series with a next meeting, by path, is overdue (its next meeting plus its
+`grace_days`, else `meetings.grace_days`, before today, or a planned meeting page dated before today: flags `overdue`,
+then `planned_past` when a planned page is past; the Overdue section, with the dated items by date then id) or, 0 to
+`meetings.lead_days` days ahead, upcoming (`due_today` at 0, else `in_lead`; the Meetings section, by date then id; the
+pick's `meeting_today` at 0, `summary.meetings_today` counting them); the item is the planned page of that date, else
+the series page, as a page item, `type` meeting, `id` `<series path>@<date>`, `stem` the planned page's or null,
+`series` the series' PageRef, `title` the series' title, `next` null, `date` the next meeting, `days_until`, `people`
+the stems of its `with` that resolve, sorted, the quiet fields null. A series' next meeting is its earliest planned
+meeting (a page whose `parent` is it, its file name starting with its date, neither done nor archived), else its latest
+held meeting (done), or its `created`, plus its `cadence` (`<n>d`, `<n>w` or `<n>m`, a month's day clamped to its end),
+else none. Every item of a sensitive page (the Meetings context's set) has `sensitive` true and the flag `sensitive`;
+`summary.sensitive` counts them; a token and `--notify` name no one.
 
-pinax.day/1 is brain's brain.day/1 renamed: `schema`, `date`, `generated_at`, `store` (brain's `{path, version, cli_version}`, the path as the run names the store, not the StoreHead), `config`, `sources` (dstask, git, clock with `kind` activity, encryption, remote: `{state, detail}`, the remote with `fetched_at`, `behind` and `ahead`, as Health says), `limits` (the groups with a maximum: `{key, count, max, over, items}`), `summary` (the counts, `over_limits`, `first_pick`, `more` by every reason, `balance`, `badge`, `line`: `nothing pending` when it has nothing to say), `pick` (`{rank, reason, item}`), `sections` (overdue, owed, due_soon, meetings, prepare, in_flight, quiet, waiting, blocked, horizon, unscheduled) and `tokens` (`{key, class, count, detail, remedy}`). Every item has every key; `actions` is [], `series` null but on a meeting item, `sensitive` true only for a page of the Meetings context's sensitive set (while meetings are on). The `prepare` section (while meetings are on; Meetings' DatedSource) holds, by date then id, each review page not done or archived whose `due` is from today to `reviews.lead_days` ahead (`type` `review`, its `date` the due, `days_until`, `sensitive` as its page; an overdue one is the overdue section's, type `review` too) and, for each missing review cycle, an item of no page: `id` `review:<me | the person's path>@<date>`, `type` `review`, `title` `Performance review to schedule` or `Review of <title> to schedule`, `date`, `days_until`, `path` and `stem` null, and for a person's `people` their stem and `sensitive` true. The day's text names it `<title> · due <date> (in Nd)` under `To prepare`. A task item (ST52) is `type` task, its `id` `dstask:<uuid>`, its `title` the summary, its `status` dstask's, `path` and `stem` null, with `task` (`{uuid, id, tags, project, priority}`, `id` as dstask printed it: a number, else its text, else null) and `context` (`{project, sources, created}`: `project` the PageRef of the one page its dstask project names, else null; `sources` each page that mentions it as `dstask:<uuid or a prefix of 8 hex digits or more>` in its body outside generated regions or in its `links`, one entry per page, `{page, date, line}`, `date` the page's `date` field or its dated file name's, `line` the first mentioning line's words (no list marker, checkbox or reference, whitespace collapsed, at most 200 characters, null when none or from `links`), dated ones newest first, then by path; `created` its creation date); `task` and `context` are null on every other item. A milestone's id is `<path>#m-<date>-<the first 8 hex of the SHA-1 of its text>`.
+pinax.day/1 is brain's brain.day/1 renamed: `schema`, `date`, `generated_at`, `store` (brain's `{path, version,
+cli_version}`, the path as the run names the store, not the StoreHead), `config`, `sources` (dstask, git, clock with
+`kind` activity, encryption, remote: `{state, detail}`, the remote with `fetched_at`, `behind` and `ahead`, as Health
+says), `limits` (the groups with a maximum: `{key, count, max, over, items}`), `summary` (the counts, `over_limits`,
+`first_pick`, `more` by every reason, `balance`, `badge`, `line`: `nothing pending` when it has nothing to say), `pick`
+(`{rank, reason, item}`), `sections` (overdue, owed, due_soon, meetings, prepare, in_flight, quiet, waiting, blocked,
+horizon, unscheduled) and `tokens` (`{key, class, count, detail, remedy}`). Every item has every key; `actions` is [],
+`series` null but on a meeting item, `sensitive` true only for a page of the Meetings context's sensitive set (while
+meetings are on). The `prepare` section (while meetings are on; Meetings' DatedSource) holds, by date then id, each
+review page not done or archived whose `due` is from today to `reviews.lead_days` ahead (`type` `review`, its `date` the
+due, `days_until`, `sensitive` as its page; an overdue one is the overdue section's, type `review` too) and, for each
+missing review cycle, an item of no page: `id` `review:<me | the person's path>@<date>`, `type` `review`, `title`
+`Performance review to schedule` or `Review of <title> to schedule`, `date`, `days_until`, `path` and `stem` null, and
+for a person's `people` their stem and `sensitive` true. The day's text names it `<title> · due <date> (in Nd)` under
+`To prepare`. A task item is `type` task, its `id` `dstask:<uuid>`, its `title` the summary, its `status`
+dstask's, `path` and `stem` null, with `task` (`{uuid, id, tags, project, priority}`, `id` as dstask printed it: a
+number, else its text, else null) and `context` (`{project, sources, created}`: `project` the PageRef of the one page
+its dstask project names, else null; `sources` each page that mentions it as `dstask:<uuid or a prefix of 8 hex digits
+or more>` in its body outside generated regions or in its `links`, one entry per page, `{page, date, line}`, `date` the
+page's `date` field or its dated file name's, `line` the first mentioning line's words (no list marker, checkbox or
+reference, whitespace collapsed, at most 200 characters, null when none or from `links`), dated ones newest first, then
+by path; `created` its creation date); `task` and `context` are null on every other item. A milestone's id is
+`<path>#m-<date>-<the first 8 hex of the SHA-1 of its text>`.
 
-The text: `pinax day — <Mon…Sun> <date> · store v<N> (unstamped, locked) · dstask <state>` (then ` · fetched HH:MM` once the remote has fetched), the limits (`<group> <n>/<max>`, ` ⚠` when over, joined by ` · `), the balance line (`deep on <stems> (active today|<n>d ago)`, then ` · <n> other counted page(s) quiet` and ` · <n> owed past <threshold>d` when there are), a blank line, `Pick`, each pick `  <rank>. <reason, _ as space, padded to 11> <item line>` or `  nothing to pick`; then the counts line (`+ <n> more <reason>` for each reason but due_lead and due_soon, `<n> due within <reach>d`, `<n> waiting (<oldest>d)`, `<n> blocked`, `<n> unscheduled`, joined by ` · `); with `--full` each section with items as `<Title> (<n>)` and its item lines indented two spaces (Overdue, Owed, Due soon, Meetings, To prepare, In flight, Gone quiet, Waiting on others, Blocked, Unscheduled, Horizon), then `Tokens` and `  <key> [<class>] <detail> — <remedy>`; then the sources that are neither ok nor off without a detail (`<name> <state> (<detail>)`, joined by ` · `); and without `--full`, `pinax day --full for everything`. An item line: its title (a milestone's `<text> (milestone of <path>)`, a task's its summary), a task's people joined by `, `, `due <date> (today|in <n>d|<n>d ago)`, an undated task's `<age>d old`, `quiet <n>d > <threshold>d` when over it, stalled, orphaned, over limit, owed alert, the next milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next>`.
+The text: `pinax day — <Mon…Sun> <date> · store v<N> (unstamped, locked) · dstask <state>` (then ` · fetched HH:MM` once
+the remote has fetched), the limits (`<group> <n>/<max>`, ` ⚠` when over, joined by ` · `), the balance line (`deep on
+<stems> (active today|<n>d ago)`, then ` · <n> other counted page(s) quiet` and ` · <n> owed past <threshold>d` when
+there are), a blank line, `Pick`, each pick `  <rank>. <reason, _ as space, padded to 11> <item line>` or `  nothing to
+pick`; then the counts line (`+ <n> more <reason>` for each reason but due_lead and due_soon, `<n> due within <reach>d`,
+`<n> waiting (<oldest>d)`, `<n> blocked`, `<n> unscheduled`, joined by ` · `); with `--full` each section with items as
+`<Title> (<n>)` and its item lines indented two spaces (Overdue, Owed, Due soon, Meetings, To prepare, In flight, Gone
+quiet, Waiting on others, Blocked, Unscheduled, Horizon), then `Tokens` and `  <key> [<class>] <detail> — <remedy>`;
+then the sources that are neither ok nor off without a detail (`<name> <state> (<detail>)`, joined by ` · `); and
+without `--full`, `pinax day --full for everything`. An item line: its title (a milestone's `<text> (milestone of
+<path>)`, a task's its summary), a task's people joined by `, `, `due <date> (today|in <n>d|<n>d ago)`, an undated
+task's `<age>d old`, `quiet <n>d > <threshold>d` when over it, stalled, orphaned, over limit, owed alert, the next
+milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next>`.
 
 ### Health
-`pinax health [--stale DAYS] [--no-fetch] [--json] [--class store|workload] [--hook | --notify]` (no command class, as day) computes the briefing day computes, from the same reads, after a fetch from `origin` (`git fetch --quiet origin <branch>`, the branch HEAD is on, bounded by PINAX_FETCH_TIMEOUT seconds, a whole number, 4 when unset or not one; its git sees GIT_SSH_COMMAND, `ssh -oBatchMode=yes` unless set) unless `--no-fetch`; a fetch that fails or runs out of time leaves the state the last fetch left. Day never fetches. `--stale DAYS` (a whole number) stands in for every page's quiet threshold (source `flag`), the quiet token's detail then `<n> gone quiet ><DAYS>d`. `--class` keeps the tokens of that class alone (another name: usage error, exit 2); `--hook` and `--notify` go alone (exit 2). The activity clock is read within `activity.budget_seconds`, except under `--notify`. Exit 1 when a token is raised (of the class asked), else 0; 2 on a usage or an internal error.
-The store tokens, in the token table's order, beside the workload's: encryption (a plain store: `store is not encrypted (plain)`; an unlocked one's findings joined by `; `, each remedy once, joined by `; `: an attribute source G5 refuses, its G5 message, remedy `remove the source (pinax check names it)`; `<file> is not the fixed bytes pinax writes` for .gitattributes and .gitignore, `run `pinax sync``; `<n> working file(s) still ciphertext: <first 3, joined by `, `>`, `run `pinax encrypt --unlock``) · version_drift `store unstamped|v<N> < cli v23 — run pinax sync` (never for a plain store) · hooks `commit gate not installed — run pinax hooks --install` (a repository whose hooks git would not run) · config `pinax.toml|local.toml invalid (<n> error(s)) — run pinax config --check` (pinax.toml when it has any), or `<why> — run pinax check` when a file cannot be read at all · unverified `<n> never verified` (live work with no `verified`, `verify.grace_days` old or of no `created`) · inbox `inbox <n> pending (oldest <n>d|age unknown)` (once the oldest capture, dated by its name `<date>-<HHMM>-e-<8 hex>.md`, is 3 days old, or one has no such name) · log_quiet `last log entry <n>d ago` (past 7 days, the newest `- <date> ` line of log.md) · log_size `log.md <n> lines — run pinax rotate-log` (when rotate-log has work) · undigested `<n> heavy raw file(s) undigested (see pinax review)` (raw files of 16 KiB or more no digest compiles, past 7 days by the date their name opens with, or undated) · digest_drift `<n> digest source(s) changed — run pinax check` · unreadable `<n> unreadable page(s): <first 3>` · links `<n> broken link(s) — run pinax links` · now_rot `now.md needs trimming (see pinax review)` (more than 60 lines said, HTML comments and blank lines aside), `now.md is <n>d behind the log (see pinax review)` (its `updated` more than 14 days before the newest log entry), or `now.md needs trimming and is <n>d stale (see pinax review)` · behind `<n> commit(s) behind remote — git -C <store> pull --rebase before writing`, its remedy the fix · ahead `<n> unpushed commit(s)`, remedy `push: git -C <store> push` (`<store>` the store's path, links resolved, quoted for a shell; both counted against `origin/<branch>` in one `git rev-list --left-right --count`) · dstask `dstask unavailable|absent: <why>` (when a task tag is set) · dstask_unmatched `<n> open task(s) carry no person tag: <first 3 summaries>` · clock `activity clock degraded (<why>)`.
-The remote source: off with no repository or no `origin`, no branch or no `origin/<branch>` (`fetched_at`, `behind`, `ahead` null); else `behind` and `ahead`, and `fetched_at` the fetch head's modification time as local ISO seconds with its offset, the fetch head found through git (`git rev-parse --git-path FETCH_HEAD`, right in a store that is a linked worktree too, where brain, reading `.git/FETCH_HEAD`, reports never fetched), state ok when it has one, else stale.
-Text: each store token's line (its detail, then ` — <remedy>` unless the detail has ` — `), then one `Workload: <each workload token's line, joined by ` · `> — run pinax day`; nothing when there is no token. `--hook` (the session hook): `store: <the store, links resolved>` first unless it is the default store, then that text, then `Pinax owner's instructions: <store as named>/PERSONAL.md — read before writing to the store` when PERSONAL.md says something (not with `--class`, nor in a locked store). `--notify`: each token's detail, the workload's first, one per line, as `notify.repeat` sends them (a locked store's as `change`): `always` every token each run; `change` only when the set of tokens (their ids) differs from the one the ledger remembers, each token not in it marked `new:`, exit 0 and nothing printed otherwise; either way the set is remembered, under `always` at best (a ledger it cannot use is passed over), under `change` a ledger it cannot use is `pinax health: internal error: <the ledger's error>`, exit 2, nothing printed. `--json`, pinax.health/1: `{schema, date, ok, tokens, issues, sources, hook}`, `ok` true with no token, `tokens` as day's, `issues` each `{key, detail}`, `sources` day's, `hook` the hook's text without the store line.
-A locked store reads nothing from the store: `store` `{path, version: null, cli_version: 23}`, `config` `{ok: null, errors: []}`, dstask skipped (`store locked`), the clock off (`store locked`, `kind` null), encryption locked (`<detail> — <remedy>`), the remote off; the tokens hooks (when missing) and locked (`store is locked (git-crypt): pages are ciphertext here — run <the crypt message's command>`); the summary's line `store locked — pinax encrypt --unlock` (or `--repoint` when that is the remedy). No store (the directory missing or empty): day's `store` null, `config` `{ok: true, errors: []}`, every source off (`no store`), nothing else, its line and text `no pinax store`; health prints nothing and exits 0, its `--json` `{schema, date, ok: true, tokens: [], issues: [], sources, hook: ""}`.
-`pinax notify --claim|--status` (one, alone: usage error, exit 2; no command class) reads the store's schedule from the configuration in force (`notify.enabled`, `notify.days`, `notify.at`, `notify.repeat`; the built-in values where a file is invalid or cannot be read) and the notify ledger, keyed by the store's real path. A slot is each day in `notify.days` at `notify.at`, in local wall-clock time; `--claim` is due when the latest slot not after now is later than the one last claimed (on a store's first claim, when it is today's), so a missed slot fires once and a slot a DST change skips fires at the first reading after it; it claims a due slot (`claimed_slot`, `claimed_at`), and records the latest slot on a store's first claim even when it is not due. Exit 0 due and claimed, 3 not due or notifications disabled, 1 an error (`pinax notify: <the ledger's error>`, on stderr). `--status` prints `store:         <store>`, `notifications: enabled|disabled`, `schedule:      <days, space-separated> at <HH:MM> (local time), repeat <always|change>`, `config:        <the first problem> — see `pinax config --check`` (when there is one), `last claimed:  <slot|never>[ (claimed <claimed_at>)]`, then when enabled `due now:       yes|no` and `next slot:     <slot>`, then `state file:    <the ledger's path>`; exit 0, or 1 on the ledger's error.
+`pinax health [--stale DAYS] [--no-fetch] [--json] [--class store|workload] [--hook | --notify]` (no command class, as
+day) computes the briefing day computes, from the same reads, after a fetch from `origin` (`git fetch --quiet origin
+<branch>`, the branch HEAD is on, bounded by PINAX_FETCH_TIMEOUT seconds, a whole number, 4 when unset or not one; its
+git sees GIT_SSH_COMMAND, `ssh -oBatchMode=yes` unless set) unless `--no-fetch`; a fetch that fails or runs out of time
+leaves the state the last fetch left. Day never fetches. `--stale DAYS` (a whole number) stands in for every page's
+quiet threshold (source `flag`), the quiet token's detail then `<n> gone quiet ><DAYS>d`. `--class` keeps the tokens of
+that class alone (another name: usage error, exit 2); `--hook` and `--notify` go alone (exit 2). The activity clock is
+read within `activity.budget_seconds`, except under `--notify`. Exit 1 when a token is raised (of the class asked), else
+0; 2 on a usage or an internal error.
+The store tokens, in the token table's order, beside the workload's: encryption (a plain store: `store is not encrypted
+(plain)`; an unlocked one's findings joined by `; `, each remedy once, joined by `; `: an attribute source G5 refuses,
+its G5 message, remedy `remove the source (pinax check names it)`; `<file> is not the fixed bytes pinax writes` for
+.gitattributes and .gitignore, `run `pinax sync``; `<n> working file(s) still ciphertext: <first 3, joined by `, `>`,
+`run `pinax encrypt --unlock``) · version_drift `store unstamped|v<N> < cli v23 — run pinax sync` (never for a plain
+store) · hooks `commit gate not installed — run pinax hooks --install` (a repository whose hooks git would not run) ·
+config `pinax.toml|local.toml invalid (<n> error(s)) — run pinax config --check` (pinax.toml when it has any), or `<why>
+— run pinax check` when a file cannot be read at all · unverified `<n> never verified` (live work with no `verified`,
+`verify.grace_days` old or of no `created`) · inbox `inbox <n> pending (oldest <n>d|age unknown)` (once the oldest
+capture, dated by its name `<date>-<HHMM>-e-<8 hex>.md`, is 3 days old, or one has no such name) · log_quiet `last log
+entry <n>d ago` (past 7 days, the newest `- <date> ` line of log.md) · log_size `log.md <n> lines — run pinax
+rotate-log` (when rotate-log has work) · undigested `<n> heavy raw file(s) undigested (see pinax review)` (raw files of
+16 KiB or more no digest compiles, past 7 days by the date their name opens with, or undated) · digest_drift `<n> digest
+source(s) changed — run pinax check` · unreadable `<n> unreadable page(s): <first 3>` · links `<n> broken link(s) — run
+pinax links` · now_rot `now.md needs trimming (see pinax review)` (more than 60 lines said, HTML comments and blank
+lines aside), `now.md is <n>d behind the log (see pinax review)` (its `updated` more than 14 days before the newest log
+entry), or `now.md needs trimming and is <n>d stale (see pinax review)` · behind `<n> commit(s) behind remote — git -C
+<store> pull --rebase before writing`, its remedy the fix · ahead `<n> unpushed commit(s)`, remedy `push: git -C <store>
+push` (`<store>` the store's path, links resolved, quoted for a shell; both counted against `origin/<branch>` in one
+`git rev-list --left-right --count`) · dstask `dstask unavailable|absent: <why>` (when a task tag is set) ·
+dstask_unmatched `<n> open task(s) carry no person tag: <first 3 summaries>` · clock `activity clock degraded (<why>)`.
+The remote source: off with no repository or no `origin`, no branch or no `origin/<branch>` (`fetched_at`, `behind`,
+`ahead` null); else `behind` and `ahead`, and `fetched_at` the fetch head's modification time as local ISO seconds with
+its offset, the fetch head found through git (`git rev-parse --git-path FETCH_HEAD`, right in a store that is a linked
+worktree too, where brain, reading `.git/FETCH_HEAD`, reports never fetched), state ok when it has one, else stale.
+Text: each store token's line (its detail, then ` — <remedy>` unless the detail has ` — `), then one `Workload: <each
+workload token's line, joined by ` · `> — run pinax day`; nothing when there is no token. `--hook` (the session hook):
+`store: <the store, links resolved>` first unless it is the default store, then that text, then `Pinax owner's
+instructions: <store as named>/PERSONAL.md — read before writing to the store` when PERSONAL.md says something (not with
+`--class`, nor in a locked store). `--notify`: each token's detail, the workload's first, one per line, as
+`notify.repeat` sends them (a locked store's as `change`): `always` every token each run; `change` only when the set of
+tokens (their ids) differs from the one the ledger remembers, each token not in it marked `new:`, exit 0 and nothing
+printed otherwise; either way the set is remembered, under `always` at best (a ledger it cannot use is passed over),
+under `change` a ledger it cannot use is `pinax health: internal error: <the ledger's error>`, exit 2, nothing printed.
+`--json`, pinax.health/1: `{schema, date, ok, tokens, issues, sources, hook}`, `ok` true with no token, `tokens` as
+day's, `issues` each `{key, detail}`, `sources` day's, `hook` the hook's text without the store line.
+A locked store reads nothing from the store: `store` `{path, version: null, cli_version: 23}`, `config` `{ok: null,
+errors: []}`, dstask skipped (`store locked`), the clock off (`store locked`, `kind` null), encryption locked (`<detail>
+— <remedy>`), the remote off; the tokens hooks (when missing) and locked (`store is locked (git-crypt): pages are
+ciphertext here — run <the crypt message's command>`); the summary's line `store locked — pinax encrypt --unlock` (or
+`--repoint` when that is the remedy). No store (the directory missing or empty): day's `store` null, `config` `{ok:
+true, errors: []}`, every source off (`no store`), nothing else, its line and text `no pinax store`; health prints
+nothing and exits 0, its `--json` `{schema, date, ok: true, tokens: [], issues: [], sources, hook: ""}`.
+`pinax notify --claim|--status` (one, alone: usage error, exit 2; no command class) reads the store's schedule from the
+configuration in force (`notify.enabled`, `notify.days`, `notify.at`, `notify.repeat`; the built-in values where a file
+is invalid or cannot be read) and the notify ledger, keyed by the store's real path. A slot is each day in `notify.days`
+at `notify.at`, in local wall-clock time; `--claim` is due when the latest slot not after now is later than the one last
+claimed (on a store's first claim, when it is today's), so a missed slot fires once and a slot a DST change skips fires
+at the first reading after it; it claims a due slot (`claimed_slot`, `claimed_at`), and records the latest slot on a
+store's first claim even when it is not due. Exit 0 due and claimed, 3 not due or notifications disabled, 1 an error
+(`pinax notify: <the ledger's error>`, on stderr). `--status` prints `store:         <store>`, `notifications:
+enabled|disabled`, `schedule:      <days, space-separated> at <HH:MM> (local time), repeat <always|change>`,
+`config:        <the first problem> — see `pinax config --check`` (when there is one), `last claimed:  <slot|never>[
+(claimed <claimed_at>)]`, then when enabled `due now:       yes|no` and `next slot:     <slot>`, then `state
+file:    <the ledger's path>`; exit 0, or 1 on the ledger's error.
 
 ### Review
-`pinax review [--stale N] [--log N] [--json]` (a page reader) computes the briefing day and health compute, the activity clock read with no time budget, and never writes or fetches. A pinax.toml or local.toml that cannot be read stops it (`pinax: <why>`, exit 1); each problem of an invalid one is `warning: <problem> — that file is ignored (see `pinax config --check`)` on stderr, and the defaults apply. Text: `pinax — <date>`; `▶ Focus  <pointer>` (index.md's `**▶ Current focus:**` line); `Goals (<n>)` (live quarter goals: `<ref> <status>`, then ` · `<attention>``, ` · ↑ <parent>`, ` · due <d>`, ` · quiet <n>d`, ` · milestones <done>/<total>`, `  ⚠ ORPHANED`, `  ⚠ STALLED`, its `→ <next>`, then each live child `<ref> <status> quiet <n>d`); `Horizon (<n>)` (`<ref> <status> · <horizon> · due <d> (<n>d) · milestones <done>/<total> · next milestone <date> — <text>`); `Focus`, `Working`, `Tracking` (live work by attention; each `<ref> <status> quiet <n>d · due <d> · <progress>`, then `    → <next>`); `Blocked` and `Overdue` (`(none)` when empty; an overdue task or milestone as day's item line); the degraded clock's notice (`activity clock degraded (<why>): quiet is judged on `created` only — <remedy>`); `Gone quiet[ > <N>d] (<n>)`; `Never verified (<n>)` (the first 8, `, … <n> more`); `Oversized > 300 lines`; `Unreadable`; `Undigested raw ≥ 16 KiB (<n>) — pinax new resource <slug> --digest-of <file> --parent <page>` (`<path> (<kib> KiB)`); `Digest source changed (<n>) — raw/ is immutable; see pinax check`; the `now` page's block (`now.md — <n> lines of content[, <n>d behind the newest log entry]`, then `   ⚠ likely holds content `pinax review` now generates; …` and `   ⚠ the work moved on without it — …`); `Log (last <n>)` (log.md's first `--log` entries, default 5); `dstask <state>[: <detail>]` unless ok or off; `dstask (<n> open)` (` <id>  +<tags> <summary>`, the first 10, `… <n> more`); `Inbox: <n> pending — process with /pinax`. The page column is the longest reference, at most 34. `--json` (uncontracted, brain's shape, in this order): `date`, `focus_pointer`, `goals` (page JSON with `quiet_days`, `milestones` `{done, total}` or null, `orphaned`, `stalled`, `children` each with `quiet_days`), `horizon` (with `horizon`, `days_until`, `milestones`, `next_milestone` `{date, text}`), `focus`, `working`, `tracking`, `blocked`, `unverified`, `overdue` (the page's keys, null for a task, then `type`, `id`, `date`, `days_until`, a milestone's or task's own `title` and `summary`, a task's `task`), `quiet` (with `quiet_days`), `clock` `{state, detail}`, `oversized` (with `lines`), `unreadable`, `undigested` `[{path, kib, age_days}]`, `digest_drift`, `dstask_open`, `dstask` `{state, detail}`, `inbox_pending`.
+`pinax review [--stale N] [--log N] [--json]` (a page reader) computes the briefing day and health compute, the activity
+clock read with no time budget, and never writes or fetches. A pinax.toml or local.toml that cannot be read stops it
+(`pinax: <why>`, exit 1); each problem of an invalid one is `warning: <problem> — that file is ignored (see `pinax
+config --check`)` on stderr, and the defaults apply. Text: `pinax — <date>`; `▶ Focus  <pointer>` (index.md's `**▶
+Current focus:**` line); `Goals (<n>)` (live quarter goals: `<ref> <status>`, then ` · `<attention>``, ` · ↑ <parent>`,
+` · due <d>`, ` · quiet <n>d`, ` · milestones <done>/<total>`, `  ⚠ ORPHANED`, `  ⚠ STALLED`, its `→ <next>`, then each
+live child `<ref> <status> quiet <n>d`); `Horizon (<n>)` (`<ref> <status> · <horizon> · due <d> (<n>d) · milestones
+<done>/<total> · next milestone <date> — <text>`); `Focus`, `Working`, `Tracking` (live work by attention; each `<ref>
+<status> quiet <n>d · due <d> · <progress>`, then `    → <next>`); `Blocked` and `Overdue` (`(none)` when empty; an
+overdue task or milestone as day's item line); the degraded clock's notice (`activity clock degraded (<why>): quiet is
+judged on `created` only — <remedy>`); `Gone quiet[ > <N>d] (<n>)`; `Never verified (<n>)` (the first 8, `, … <n>
+more`); `Oversized > 300 lines`; `Unreadable`; `Undigested raw ≥ 16 KiB (<n>) — pinax new resource <slug> --digest-of
+<file> --parent <page>` (`<path> (<kib> KiB)`); `Digest source changed (<n>) — raw/ is immutable; see pinax check`; the
+`now` page's block (`now.md — <n> lines of content[, <n>d behind the newest log entry]`, then `   ⚠ likely holds content
+`pinax review` now generates; …` and `   ⚠ the work moved on without it — …`); `Log (last <n>)` (log.md's first `--log`
+entries, default 5); `dstask <state>[: <detail>]` unless ok or off; `dstask (<n> open)` (` <id>  +<tags> <summary>`, the
+first 10, `… <n> more`); `Inbox: <n> pending — process with /pinax`. The page column is the longest reference, at
+most 34. `--json` (uncontracted, brain's shape, in this order): `date`, `focus_pointer`, `goals` (page JSON with
+`quiet_days`, `milestones` `{done, total}` or null, `orphaned`, `stalled`, `children` each with `quiet_days`), `horizon`
+(with `horizon`, `days_until`, `milestones`, `next_milestone` `{date, text}`), `focus`, `working`, `tracking`,
+`blocked`, `unverified`, `overdue` (the page's keys, null for a task, then `type`, `id`, `date`, `days_until`, a
+milestone's or task's own `title` and `summary`, a task's `task`), `quiet` (with `quiet_days`), `clock` `{state,
+detail}`, `oversized` (with `lines`), `unreadable`, `undigested` `[{path, kib, age_days}]`, `digest_drift`,
+`dstask_open`, `dstask` `{state, detail}`, `inbox_pending`.
 
-`pinax review --since N` (N 0 to 36500 days) is the weekly cut from today less N: `Window <start> → <today>`, `Started (<n>)    <refs>`, `Finished (<n>)   <refs>`, `Touched (<n>)    <refs>` (the pages whose `started`, `finished` or `updated` is on or after the start; `(none)`), `Log entries  <n>`, then `Live but untouched in window (<n>)` and each such page. `--json`: `{window_start, window_end, started, finished, touched, untouched_live, log_entries}`.
+`pinax review --since N` (N 0 to 36500 days) is the weekly cut from today less N: `Window <start> → <today>`, `Started
+(<n>)    <refs>`, `Finished (<n>)   <refs>`, `Touched (<n>)    <refs>` (the pages whose `started`, `finished` or
+`updated` is on or after the start; `(none)`), `Log entries  <n>`, then `Live but untouched in window (<n>)` and each
+such page. `--json`: `{window_start, window_end, started, finished, touched, untouched_live, log_entries}`.
 
 ### Capture
-`pinax capture TEXT [--text T] [--title SLUG] [--about P] [--item ITEM] [--from VIEW]` (a writer) writes one file under raw/, the text given once, as the argument or as `--text` (`-` reads it from stdin). An inbox capture is `raw/inbox/<YYYY-MM-DD>-<HHMM>-<id>.md`: `---`, `captured: YYYY-MM-DD HH:MM` (the clock's minute), `about: "[[<P>]]"` (the page `--about` names, by its stem, or by its path without `.md` when another markdown file shares the stem; with no `--about`, the page of the project of the dstask task an `--item` of `dstask:<uuid>` names, when the task read finds that open task, its `project` is set and exactly one page with frontmatter carries that name, by its stem or its path; else no `about`), `item: <ITEM>` and `from: <VIEW>` (each quoted as frontmatter quotes a value), `---`, then the text with its line breaks made `\n` and the whitespace around it dropped, and a newline; the id is `e-` and the first eight hex digits of the SHA-1 of the file's whole content. It prints `<path> ← entry <id> (<n> pending)`, n counting the `.md` files directly in raw/inbox/. With `--title SLUG` it writes `raw/<today>-<SLUG>.md` instead: the text as given, ending with a newline, behind `---\nabout: "[[<P>]]"\n---\n` when `--about` is given, and prints `wrote <path> (<n> bytes)`. Nothing is overwritten (raw/ is immutable). An empty `--about` is none, as is an empty argument beside `--text` and an empty `--item` or `--from` beside `--title` (an empty `--item` or `--from` on an inbox capture is refused as any other value outside its grammar). Refused, in this order, as `pinax: <message>` on stderr, exit 1, nothing written: `give the text once: as the argument or as --text` (BadValue), `nothing to capture: give the text (or '-' to read stdin)` and `nothing to capture (empty input)` (MissingArgument), `--title needs a file name` (MissingArgument), `--item and --from go with an inbox capture, not a named raw file`, `'<SLUG>' is not a file name: letters, digits, dots, dashes and underscores` (a slug is `[A-Za-z0-9][A-Za-z0-9._-]*`), `--item '<ITEM>' is not a valid value` (one line of 1 to 300 characters, not starting or ending with whitespace), `--from '<VIEW>' is not a valid value` (`[A-Za-z0-9_.:-]{1,64}`; BadValue each), `--about`'s page refusals (`no page matching '<P>'`, NotFound; `ambiguous ref …`, Ambiguous), and `<path> already exists: the same capture in the same minute (raw captures are immutable)` or `<path> already exists (raw captures are immutable)` (PageExists).
+`pinax capture TEXT [--text T] [--title SLUG] [--about P] [--item ITEM] [--from VIEW]` (a writer) writes one file under
+raw/, the text given once, as the argument or as `--text` (`-` reads it from stdin). An inbox capture is
+`raw/inbox/<YYYY-MM-DD>-<HHMM>-<id>.md`: `---`, `captured: YYYY-MM-DD HH:MM` (the clock's minute), `about: "[[<P>]]"`
+(the page `--about` names, by its stem, or by its path without `.md` when another markdown file shares the stem; with no
+`--about`, the page of the project of the dstask task an `--item` of `dstask:<uuid>` names, when the task read finds
+that open task, its `project` is set and exactly one page with frontmatter carries that name, by its stem or its path;
+else no `about`), `item: <ITEM>` and `from: <VIEW>` (each quoted as frontmatter quotes a value), `---`, then the text
+with its line breaks made `\n` and the whitespace around it dropped, and a newline; the id is `e-` and the first eight
+hex digits of the SHA-1 of the file's whole content. It prints `<path> ← entry <id> (<n> pending)`, n counting the `.md`
+files directly in raw/inbox/. With `--title SLUG` it writes `raw/<today>-<SLUG>.md` instead: the text as given, ending
+with a newline, behind `---\nabout: "[[<P>]]"\n---\n` when `--about` is given, and prints `wrote <path> (<n> bytes)`.
+Nothing is overwritten (raw/ is immutable). An empty `--about` is none, as is an empty argument beside `--text` and an
+empty `--item` or `--from` beside `--title` (an empty `--item` or `--from` on an inbox capture is refused as any other
+value outside its grammar). Refused, in this order, as `pinax: <message>` on stderr, exit 1, nothing written: `give the
+text once: as the argument or as --text` (BadValue), `nothing to capture: give the text (or '-' to read stdin)` and
+`nothing to capture (empty input)` (MissingArgument), `--title needs a file name` (MissingArgument), `--item and --from
+go with an inbox capture, not a named raw file`, `'<SLUG>' is not a file name: letters, digits, dots, dashes and
+underscores` (a slug is `[A-Za-z0-9][A-Za-z0-9._-]*`), `--item '<ITEM>' is not a valid value` (one line of 1 to 300
+characters, not starting or ending with whitespace), `--from '<VIEW>' is not a valid value` (`[A-Za-z0-9_.:-]{1,64}`;
+BadValue each), `--about`'s page refusals (`no page matching '<P>'`, NotFound; `ambiguous ref …`, Ambiguous), and
+`<path> already exists: the same capture in the same minute (raw captures are immutable)` or `<path> already exists (raw
+captures are immutable)` (PageExists).
 
-`pinax log MSG` (a writer) puts the entry `- <today> — MSG` (the clock's date) into log.md above its first line starting with `- `, newest first; a log.md with no such line gets it after its text less the trailing blank lines and one blank line, and a store with no log.md gets `# Log\n\nAppend-only activity log. Newest first.\n\n<entry>\n`. It prints the entry. With no message, or an empty one: `pinax: log needs a message (or --for <page> to read a page's entries)` (MissingArgument), exit 1. `pinax log --for P` (a page reader; an empty `--for` is none) prints, newest first (the lines sorted in reverse), each once, the lines starting with `- ` of log.md that hold `[[<P's stem>]]` or `[[<P's path without .md>]]` and those of the yearly archives (the `.md` files directly in log-archive/ that git sees, tracked or not ignored; brain's glob also read an ignored one) that hold `[[<P's stem>]]`; `(no log entries for <stem>)` when there is none; P is resolved as a page reference (`no page matching 'P'`, NotFound; `ambiguous ref …`, Ambiguous); a log file that cannot be read adds nothing. `pinax rotate-log [--threshold LINES] [--keep N] [--force]` (a writer; 400, 150) prints `no log.md` when there is none, and `log.md is <n> lines (<= <threshold>) — nothing to rotate` when it is within the threshold and not forced. Otherwise log.md is read as its head (before the first line `- YYYY-MM-DD…`), its entries (that line and the blank or indented lines after it) and its tail (from the first other line, kept in log.md); the newest N entries stay, fewer while they run past the threshold, never fewer than 20 (or all, when there are fewer); `log.md has only <n> entries — nothing to rotate` when all stay. The rest move, verbatim, to `log-archive/<YYYY>.md` by their year, above the archive's entries and below its head (a new archive: `# Log archive <YYYY>\n\nRotated out of log.md by `pinax rotate-log`. Newest first.\n\n`), each file written ending in one newline, the archives then log.md. It prints `rotated <n> entries → <archives, by year, comma-separated>; log.md now <lines> lines (<kept> entries)` and `commit with: pinax commit -m 'pinax rotate-log: <n> entries' log.md <archives>`, and commits nothing. A log file that is still ciphertext or cannot be read stops it before any write: `pinax: <path> is still ciphertext — run `pinax encrypt --unlock` (needs your GPG key)` (StoreLocked) or `pinax: <path>: cannot be read (<why>)` (BadValue), exit 1; `log MSG` refuses a log.md that cannot be read the same way.
+`pinax log MSG` (a writer) puts the entry `- <today> — MSG` (the clock's date) into log.md above its first line starting
+with `- `, newest first; a log.md with no such line gets it after its text less the trailing blank lines and one blank
+line, and a store with no log.md gets `# Log\n\nAppend-only activity log. Newest first.\n\n<entry>\n`. It prints the
+entry. With no message, or an empty one: `pinax: log needs a message (or --for <page> to read a page's entries)`
+(MissingArgument), exit 1. `pinax log --for P` (a page reader; an empty `--for` is none) prints, newest first (the lines
+sorted in reverse), each once, the lines starting with `- ` of log.md that hold `[[<P's stem>]]` or `[[<P's path without
+.md>]]` and those of the yearly archives (the `.md` files directly in log-archive/ that git sees, tracked or not
+ignored; brain's glob also read an ignored one) that hold `[[<P's stem>]]`; `(no log entries for <stem>)` when there is
+none; P is resolved as a page reference (`no page matching 'P'`, NotFound; `ambiguous ref …`, Ambiguous); a log file
+that cannot be read adds nothing. `pinax rotate-log [--threshold LINES] [--keep N] [--force]` (a writer; 400, 150)
+prints `no log.md` when there is none, and `log.md is <n> lines (<= <threshold>) — nothing to rotate` when it is within
+the threshold and not forced. Otherwise log.md is read as its head (before the first line `- YYYY-MM-DD…`), its entries
+(that line and the blank or indented lines after it) and its tail (from the first other line, kept in log.md); the
+newest N entries stay, fewer while they run past the threshold, never fewer than 20 (or all, when there are fewer);
+`log.md has only <n> entries — nothing to rotate` when all stay. The rest move, verbatim, to `log-archive/<YYYY>.md` by
+their year, above the archive's entries and below its head (a new archive: `# Log archive <YYYY>\n\nRotated out of
+log.md by `pinax rotate-log`. Newest first.\n\n`), each file written ending in one newline, the archives then log.md. It
+prints `rotated <n> entries → <archives, by year, comma-separated>; log.md now <lines> lines (<kept> entries)` and
+`commit with: pinax commit -m 'pinax rotate-log: <n> entries' log.md <archives>`, and commits nothing. A log file that
+is still ciphertext or cannot be read stops it before any write: `pinax: <path> is still ciphertext — run `pinax encrypt
+--unlock` (needs your GPG key)` (StoreLocked) or `pinax: <path>: cannot be read (<why>)` (BadValue), exit 1; `log MSG`
+refuses a log.md that cannot be read the same way.
 
 ### Check
-`pinax check [paths] [--strict]` (no command class: it judges the store's state itself) on the working tree. G1 first: a locked or plain store gives `error: <its refusal message>` and `pinax check: 1 error(s)`, exit 1, and nothing else is read; an unlocked store, or a directory that is no git repository, is judged. Then, in order: the configuration's findings (pinax.toml's problems as errors; local.toml's and the retired keys as warnings; a file that cannot be read, an error), and, in an unlocked store, `pinax.toml: untracked|ignored by .gitignore — commit it (pinax commit pinax.toml), or other machines keep the defaults` (a warning) for a pinax.toml not in the index; then each page: the paths named (from the working directory; one missing, outside the store or outside a bucket passed over), or every page of the store. A page directly in a required bucket must have frontmatter (`<path>: missing YAML frontmatter block`); one in `resources/` or nested deeper is judged only when it has some. A page's findings: a registry field off its shape (`'<field>' is allowed only on <shapes or kinds> pages`) or with a bad value (`<field> <why>`), `series without 'with' — …`, `perf-review without 'due' — …`, a near-miss key (an error: `key '<k>' looks like the field '<f>' — did you mean '<f>'? …`; its hyphen form, or a registry name at difflib ratio ≥ 0.8), an unknown key (a warning naming `[schema] extra_fields in pinax.toml`), a frontmatter line nothing could read (a warning, `<path>:<line>: frontmatter line not understood: <repr> (…)`), `missing required field '<f>'` (title, kind, status, created, updated), `kind|status|attention '<v>' not in [<names>]`, `<date field> '<v>' is not an ISO YYYY-MM-DD date`, `<tags|links|repos> must be a list`, `'progress' on a tracker-linked page (v14) — …`, and the warnings `status done but no 'finished' date`, `status active but no 'started' date` (goals, initiatives, projects), `live goal with no 'due' — …`, `live goal with no 'parent' — …`, a digest's pin (`digest without 'source' — …`, `digest source <s> is not a raw/ markdown file`, `digest without a valid 'sha256' of its source` as errors; `<raw> changed since it was digested — …` a warning), `<digest|event> with no 'parent' — …`, `summary is <n> chars (>200) — …`, `updated <u> precedes created <c>`. After a page's own findings (and its deferred ones, below), its state readings, each a warning on its line: `<path>:<line>: state reading [<rule>] — <why>: <evidence as Python's repr>. The tracker holds the standings; this page holds the design. Cite the id without the status, move it under `## Tracker`, or mark a genuine citation with <!-- state-ok -->`, the rules in this order: `key-near-status` (an issue key `[A-Z]{2,5}-<n>` within 60 characters of a capitalised tracker status, either order), `pr-ledger` (` #<n>` within 40 of a PR state), `issue-tally`, `ratio`, `project-status`; the body alone is read, with its verbatim spans and generated regions blanked, and not the sections `## Decisions`, `Drift`, `Tracker`, `Execution log` and `Wins` (a heading's name before ` — `, ` – `, ` - ` or `(`, any case), nor a line holding `~~` or `<!-- state-ok -->`. Then, on a goal, initiative, project or area page with frontmatter, a checkbox line under `## Milestones` (to the next `#` or `##` heading) that starts like a date but is not `- [ ] YYYY-MM-DD — <text>`: `<path>:<line>: milestone line not understood: <line as Python's repr> — a dated milestone reads `- [ ] YYYY-MM-DD — <text>`: a real date, an em dash, then the text (or drop the date)` (a warning). A page that cannot be read is an error: `<path>: still ciphertext — run `pinax encrypt --unlock`` or `<path>: cannot be read (<why>)`. With no path named, the store's pass follows: G7, `<path>: unresolved conflict markers` (an error) for each markdown file of the store (git's files, hidden directories and `tmp/` out) with a line, anywhere, starting `<<<<<<< ` or `>>>>>>> ` (lines split on `\n` alone), and, in an unlocked store, G5's errors (below); then the link lint's errors and warnings (as `pinax links` words them), each loop of `parent` once, from its member with the smallest path, in path order (`<path>: parent cycle: <a> → <b> → <a> — break it with `pinax unset <page> parent``, each page as a link names it), each live goal under a goal that does not reach further (`<path>: horizon nesting — goal [[<child>]] (<horizon>) sits under goal [[<parent>]] (<horizon>), and a parent goal must reach further than its child: `pinax set <parent> horizon <next longer than the child's>` or re-parent the child`, or `re-parent the child` alone under a year goal), errors both, `<path>: '<with|subject>' names [[<target>]], which is not a person page (tag person)`, and PERSONAL.md (`missing — …` and `<n> bytes (> 8192) — …` warnings; `has YAML frontmatter — …` and `cannot be read: <why>` errors), then the inbox: each `.md` file directly in raw/inbox/, by path, that is not a well-formed capture, each finding a warning `<path>: <why>`, in this order: `not named <YYYY-MM-DD>-<HHMM>-e-<8 hex>.md` or `the id in its name is not the hash of its content (<id>)`, `no frontmatter: a capture opens with `---` and `captured: …``, `unknown key `<k>` (a capture holds captured, about, item, from)`, `` `<key>` must be one non-empty value``, `` `captured` is missing or not `YYYY-MM-DD HH:MM` `` (a real date, then the time's four digits) or `its name's date and time are not its `captured` stamp`, `no text`, then `` `about` <value> names no single page`` (resolved as a reference field is); a file that cannot be read as text is passed over. Then, while meetings are on (`contexts.meetings` not `off`), N1 on every sensitive page away from its neutral path (its whole path, never its stem alone: a series or a report directly under its bucket by a neutral stem, a meeting page at `resources/<id>/<date>-<id>.md`; brain judged the stem alone, so a neutral stem in a folder that names the person passed), by path: `<path>: a sensitive page needs a neutral ID — `pinax mv <stem> --neutral``, for a meeting page of a series with a neutral id `<path>: a sensitive page needs a neutral ID — a meeting page of [[<id>]] sits at resources/<id>/<YYYY-MM-DD>-<id>.md: `pinax mv <stem> --neutral` moves it there`, of a readable series `<path>: a sensitive page needs a neutral ID — `pinax mv <series stem> --neutral` renames its series and every meeting page`. The carry rule (while meetings are on): a meeting page that lacks a topic still open after its series' meetings held before it (the carried line, ticked or struck, counts), `<path>: missing open topic(s) from earlier meetings of [[<series stem>]]: ↩ <id> — <text>; … — `pinax meet <series stem> --date <date>` restores them; strike a topic (~~text~~) to drop it on purpose`, a warning in `check`; in the gate an error for a staged page dated after the latest other held meeting of its series, a warning for an older one. Evidence (while meetings are on), after N1: `two evidence pages for the same subject: <paths, sorted> — keep one and move the lines of the other into it` (no subject and `me` being the same one), then each line under an evidence page's `## Evidence` (as the lints read it: none in a comment, a code span or a generated region) not of the evidence form, `<path>:<line>: evidence line is not `- YYYY-MM-DD — <what happened, impact>[ — [[page]]][ (from [[person]])]`: <line stripped, as Python's repr>`, errors both. While the store's stamp is not the CLI's format, a `kind` or tracked-`progress` error is a warning, `<finding>  [deferred until the store is synced]`, after its page's warnings. Output, on stderr: each warning as `warning: …`, then each error as `error: …`, then the version note when the store's stamp is not the CLI's format (`note: store is <vN|unstamped>, CLI expects v23 — <remedy>`, the remedy `rebuild this machine` for a store newer than the CLI and ``run `pinax sync` `` otherwise; never an error, never counted by `--strict`, absent when a locked or plain store stops the check), then `pinax check: <n> error(s)` when it fails; nothing when it passes. `--strict` counts the warnings as errors. Exit 0 or 1 (the Gate's verdict).
+`pinax check [paths] [--strict]` (no command class: it judges the store's state itself) on the working tree. G1 first: a
+locked or plain store gives `error: <its refusal message>` and `pinax check: 1 error(s)`, exit 1, and nothing else is
+read; an unlocked store, or a directory that is no git repository, is judged. Then, in order: the configuration's
+findings (pinax.toml's problems as errors; local.toml's and the retired keys as warnings; a file that cannot be read, an
+error), and, in an unlocked store, `pinax.toml: untracked|ignored by .gitignore — commit it (pinax commit pinax.toml),
+or other machines keep the defaults` (a warning) for a pinax.toml not in the index; then each page: the paths named
+(from the working directory; one missing, outside the store or outside a bucket passed over), or every page of the
+store. A page directly in a required bucket must have frontmatter (`<path>: missing YAML frontmatter block`); one in
+`resources/` or nested deeper is judged only when it has some. A page's findings: a registry field off its shape
+(`'<field>' is allowed only on <shapes or kinds> pages`) or with a bad value (`<field> <why>`), `series without 'with' —
+…`, `perf-review without 'due' — …`, a near-miss key (an error: `key '<k>' looks like the field '<f>' — did you mean
+'<f>'? …`; its hyphen form, or a registry name at difflib ratio ≥ 0.8), an unknown key (a warning naming `[schema]
+extra_fields in pinax.toml`), a frontmatter line nothing could read (a warning, `<path>:<line>: frontmatter line not
+understood: <repr> (…)`), `missing required field '<f>'` (title, kind, status, created, updated), `kind|status|attention
+'<v>' not in [<names>]`, `<date field> '<v>' is not an ISO YYYY-MM-DD date`, `<tags|links|repos> must be a list`,
+`'progress' on a tracker-linked page (v14) — …`, and the warnings `status done but no 'finished' date`, `status active
+but no 'started' date` (goals, initiatives, projects), `live goal with no 'due' — …`, `live goal with no 'parent' — …`,
+a digest's pin (`digest without 'source' — …`, `digest source <s> is not a raw/ markdown file`, `digest without a valid
+'sha256' of its source` as errors; `<raw> changed since it was digested — …` a warning), `<digest|event> with no
+'parent' — …`, `summary is <n> chars (>200) — …`, `updated <u> precedes created <c>`. After a page's own findings (and
+its deferred ones, below), its state readings, each a warning on its line: `<path>:<line>: state reading [<rule>] —
+<why>: <evidence as Python's repr>. The tracker holds the standings; this page holds the design. Cite the id without the
+status, move it under `## Tracker`, or mark a genuine citation with <!-- state-ok -->`, the rules in this order:
+`key-near-status` (an issue key `[A-Z]{2,5}-<n>` within 60 characters of a capitalised tracker status, either order),
+`pr-ledger` (` #<n>` within 40 of a PR state), `issue-tally`, `ratio`, `project-status`; the body alone is read, with
+its verbatim spans and generated regions blanked, and not the sections `## Decisions`, `Drift`, `Tracker`, `Execution
+log` and `Wins` (a heading's name before ` — `, ` – `, ` - ` or `(`, any case), nor a line holding `~~` or `<!--
+state-ok -->`. Then, on a goal, initiative, project or area page with frontmatter, a checkbox line under `## Milestones`
+(to the next `#` or `##` heading) that starts like a date but is not `- [ ] YYYY-MM-DD — <text>`: `<path>:<line>:
+milestone line not understood: <line as Python's repr> — a dated milestone reads `- [ ] YYYY-MM-DD — <text>`: a real
+date, an em dash, then the text (or drop the date)` (a warning). A page that cannot be read is an error: `<path>: still
+ciphertext — run `pinax encrypt --unlock`` or `<path>: cannot be read (<why>)`. With no path named, the store's pass
+follows: G7, `<path>: unresolved conflict markers` (an error) for each markdown file of the store (git's files, hidden
+directories and `tmp/` out) with a line, anywhere, starting `<<<<<<< ` or `>>>>>>> ` (lines split on `\n` alone), and,
+in an unlocked store, G5's errors (below); then the link lint's errors and warnings (as `pinax links` words them), each
+loop of `parent` once, from its member with the smallest path, in path order (`<path>: parent cycle: <a> → <b> → <a> —
+break it with `pinax unset <page> parent``, each page as a link names it), each live goal under a goal that does not
+reach further (`<path>: horizon nesting — goal [[<child>]] (<horizon>) sits under goal [[<parent>]] (<horizon>), and a
+parent goal must reach further than its child: `pinax set <parent> horizon <next longer than the child's>` or re-parent
+the child`, or `re-parent the child` alone under a year goal), errors both, `<path>: '<with|subject>' names
+[[<target>]], which is not a person page (tag person)`, and PERSONAL.md (`missing — …` and `<n> bytes (> 8192) — …`
+warnings; `has YAML frontmatter — …` and `cannot be read: <why>` errors), then the inbox: each `.md` file directly in
+raw/inbox/, by path, that is not a well-formed capture, each finding a warning `<path>: <why>`, in this order: `not
+named <YYYY-MM-DD>-<HHMM>-e-<8 hex>.md` or `the id in its name is not the hash of its content (<id>)`, `no frontmatter:
+a capture opens with `---` and `captured: …``, `unknown key `<k>` (a capture holds captured, about, item, from)`, ``
+`<key>` must be one non-empty value``, `` `captured` is missing or not `YYYY-MM-DD HH:MM` `` (a real date, then the
+time's four digits) or `its name's date and time are not its `captured` stamp`, `no text`, then `` `about` <value> names
+no single page`` (resolved as a reference field is); a file that cannot be read as text is passed over. Then, while
+meetings are on (`contexts.meetings` not `off`), N1 on every sensitive page away from its neutral path (its whole path,
+never its stem alone: a series or a report directly under its bucket by a neutral stem, a meeting page at
+`resources/<id>/<date>-<id>.md`; brain judged the stem alone, so a neutral stem in a folder that names the person
+passed), by path: `<path>: a sensitive page needs a neutral ID — `pinax mv <stem> --neutral``, for a meeting page of a
+series with a neutral id `<path>: a sensitive page needs a neutral ID — a meeting page of [[<id>]] sits at
+resources/<id>/<YYYY-MM-DD>-<id>.md: `pinax mv <stem> --neutral` moves it there`, of a readable series `<path>: a
+sensitive page needs a neutral ID — `pinax mv <series stem> --neutral` renames its series and every meeting page`. The
+carry rule (while meetings are on): a meeting page that lacks a topic still open after its series' meetings held before
+it (the carried line, ticked or struck, counts), `<path>: missing open topic(s) from earlier meetings of [[<series
+stem>]]: ↩ <id> — <text>; … — `pinax meet <series stem> --date <date>` restores them; strike a topic (~~text~~) to drop
+it on purpose`, a warning in `check`; in the gate an error for a staged page dated after the latest other held meeting
+of its series, a warning for an older one. Evidence (while meetings are on), after N1: `two evidence pages for the same
+subject: <paths, sorted> — keep one and move the lines of the other into it` (no subject and `me` being the same one),
+then each line under an evidence page's `## Evidence` (as the lints read it: none in a comment, a code span or a
+generated region) not of the evidence form, `<path>:<line>: evidence line is not `- YYYY-MM-DD — <what happened,
+impact>[ — [[page]]][ (from [[person]])]`: <line stripped, as Python's repr>`, errors both. While the store's stamp is
+not the CLI's format, a `kind` or tracked-`progress` error is a warning, `<finding>  [deferred until the store is
+synced]`, after its page's warnings. Output, on stderr: each warning as `warning: …`, then each error as `error: …`,
+then the version note when the store's stamp is not the CLI's format (`note: store is <vN|unstamped>, CLI expects v23 —
+<remedy>`, the remedy `rebuild this machine` for a store newer than the CLI and ``run `pinax sync` `` otherwise; never
+an error, never counted by `--strict`, absent when a locked or plain store stops the check), then `pinax check: <n>
+error(s)` when it fails; nothing when it passes. `--strict` counts the warnings as errors. Exit 0 or 1 (the Gate's
+verdict).
 
-`pinax check --staged [--strict]`, the commit gate, judges what the commit records: the index git commits (in a commit hook on the store, the one its GIT_INDEX_FILE names, `.git/index.lock` under `git commit -a`, a temporary index under `git commit <paths>`, wherever it is, kept when the directory pinax runs in is in the store's repository; another repository's is never the store's). G1 first, as above; then, under the fixed clock, `pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts in, with `git config pinax.fixedClockCommits true`)` (FixedClockCommit, exit 1) unless the store opts in. Then, in an unlocked store, the encryption rules on the raw bytes the index holds, every finding an error, each entry in path order: G2, `<path>: not a regular file (symlinks and submodules are not stored)` and `<path>: staged in plaintext — every file but .gitattributes, .gitignore and .git-crypt/ is encrypted`; G3, for each encrypted entry whose blob is not HEAD's, `<path>: does not decrypt (tampered, or written by a locked checkout)`, `<path>: encrypted twice — run `pinax encrypt --unlock`, then add it again`, `<path>: empty — an encrypted empty file looks changed to git forever (and breaks `git merge`): give it a line (`pinax normalize` fills an empty `.gitkeep`)`; G4, `<path>: must equal the bytes pinax writes — run `pinax sync`` for a root `.gitattributes` or `.gitignore` that is missing, not a regular file, or not today's bytes (a released older form included), and a `.git-crypt/.gitattributes` that is not git-crypt's, `<path>: .git-crypt/ holds only git-crypt's .gitattributes and keys/default/0/<fingerprint>.gpg — remove it (git rm --cached)`, `<path>: not an OpenPGP message (a key file git-crypt writes starts with an OpenPGP packet) — remove it (git rm --cached)`; G5, `<path>: an attribute file besides the root .gitattributes (in the index|in the working tree) — it can switch encryption off; remove it` (a `.gitattributes` compared case-folded, other than the root's and git-crypt's; the working tree's are the untracked files git lists, ignored ones included), `<info/attributes, absolute>: info/attributes holds an attribute line — it can switch encryption off; empty it (comments only)`, `attr.tree is set (<value>) — it makes git read attributes from another tree; unset it (git config --unset attr.tree)`, `GIT_ATTR_SOURCE is set — it makes git read attributes from another tree; unset it` (the variable, set and not empty); a read they need that fails is an error of its own (`cannot read the index: …`, `cannot read the staged blobs: …`, `cannot read HEAD: …`, `cannot list the index|the working tree to look for attribute sources: …`, `cannot locate info/attributes: …`, `cannot tell whether attr.tree is set: …`). When any is found, those errors and `pinax check: <n> error(s)` are all that is said (exit 1): the rules below would read ciphertext. Then, in order: the configuration's findings from the pinax.toml the index holds (none it does not hold, and no tracking warning); `store v<N> is newer than this CLI (v23): rebuild before committing` when the highest stamp of HEAD, the index and the working tree is newer than the CLI; `.pinax-version: the commit would drop the store's stamp (HEAD has v<N>): restore it (git -C <store> restore --staged --worktree .pinax-version)` when HEAD has a stamp and the index none it can read; then each page the commit adds, copies or modifies (a page it moves whole, which git pairs as a rename whatever `diff.renames` says, is none of these and is not judged; one it renames and edits is judged at its new path, every line added), read from the index and decrypted: its findings as above, but an unknown key and a frontmatter line nothing could read are errors on a line the commit adds (warnings elsewhere), its state readings are errors on the lines it adds (and not read elsewhere), and a near-miss milestone is an error on a line it adds and a warning elsewhere; then G7, `<path>: unresolved conflict markers` for each markdown file the commit writes with a marker on a line it adds; then `<path>: raw/ is immutable — captured inputs are never edited. Restore it (git -C <store> restore --staged --worktree <path>) and record the correction on the page that compiles it` for each raw/ file it modifies; then, when no path is named, the store's pass over the index (links resolving against the files it holds, parent cycles, horizon nesting, `with`/`subject`, PERSONAL.md), ending with the inbox findings on each capture the commit adds, read from the index: a malformed capture is an error there (`<path>: <why>`, as the working tree words its warning), an `about` naming no single page a warning. The added lines are those the index's text of a page inserts or replaces against HEAD's, both decrypted, line by line (every line of a page HEAD lacks): no diff runs, so a textconv that fails changes no verdict, while a `diff.git-crypt.textconv` that is not an absolute, executable program given the verb `diff` (a missing program among them) still makes the store Locked, which G1 refuses before any read. A read of the staged tree that fails is one error, `cannot read the staged tree: <why>` (`<path>: does not decrypt (…)`), never an empty answer. The version note is the index's stamp's. `<store>` is the store's path, quoted for a POSIX shell. While meetings are on, the store's pass ends with N1 on each page the commit touches (each path the index holds as HEAD does not: a new path, a file moved whole, another object or another type, as brain's ACMT without renames), worded as on the working tree, then, when there is a HEAD (an empty one too; none before the first commit), N2: `<sensitive paths> and <person paths> are staged in one commit — commit them separately: together they tie the neutral ID to the person (after a `pinax mv`, commit in the order it printed)`, one error, each list sorted and `, `-joined, pairing each sensitive page the commit touches with each person page it changes (deletions included) that the page names in `with` or `subject` (a meeting page, the people its series names). Then evidence: two evidence pages for one subject when the commit touches either, worded as on the working tree; when there is a HEAD, prepend-only, judged from it: each evidence page HEAD holds with lines at a path the commit modifies or removes has a successor, the page at the same path, else the one evidence page the commit adds for the same subject (a page renamed is one; brain also asked git's rename pairing, so a page renamed with its `subject` changed in the same commit, which brain took for its successor, is refused here as deleted: committed evidence never moves to another subject), whose last lines must be those lines, unchanged; when the subject's other pages already existed (two merged), each committed line must be in one of them, `<path>: evidence is prepend-only — <n> committed line(s) are in none of <paths>: move every line, unchanged`; none, `<path>: an evidence page with committed lines is deleted (or is no longer a page) — evidence is prepend-only: restore it (`git restore --staged --worktree <path>`), or move its lines into the subject's other evidence page`; a successor without the `evidence` tag, `<path>: the `evidence` tag is dropped from a page with committed evidence lines — evidence is prepend-only: put the tag back`; on each evidence page the commit touches, its committed lines not its last ones, `<path>: evidence is prepend-only — an existing line[ (from <HEAD path>)] was edited, removed or moved; new lines go on top (`pinax evidence "…"`)`, and each line it adds not of the evidence form, worded as on the working tree (a committed one is never judged again); a HEAD that cannot give those pages, `<paths>: cannot read the committed version, so evidence cannot be checked as prepend-only: <why>`. All errors. The carry rule on the staged meeting pages, as `check` gives it, an error for one dated after the latest other held meeting of its series.
+`pinax check --staged [--strict]`, the commit gate, judges what the commit records: the index git commits (in a commit
+hook on the store, the one its GIT_INDEX_FILE names, `.git/index.lock` under `git commit -a`, a temporary index under
+`git commit <paths>`, wherever it is, kept when the directory pinax runs in is in the store's repository; another
+repository's is never the store's). G1 first, as above; then, under the fixed clock, `pinax: test clock set: refusing to
+commit (PINAX_NOW set; unset it — only a test store opts in, with `git config pinax.fixedClockCommits true`)`
+(FixedClockCommit, exit 1) unless the store opts in. Then, in an unlocked store, the encryption rules on the raw bytes
+the index holds, every finding an error, each entry in path order: G2, `<path>: not a regular file (symlinks and
+submodules are not stored)` and `<path>: staged in plaintext — every file but .gitattributes, .gitignore and .git-crypt/
+is encrypted`; G3, for each encrypted entry whose blob is not HEAD's, `<path>: does not decrypt (tampered, or written by
+a locked checkout)`, `<path>: encrypted twice — run `pinax encrypt --unlock`, then add it again`, `<path>: empty — an
+encrypted empty file looks changed to git forever (and breaks `git merge`): give it a line (`pinax normalize` fills an
+empty `.gitkeep`)`; G4, `<path>: must equal the bytes pinax writes — run `pinax sync`` for a root `.gitattributes` or
+`.gitignore` that is missing, not a regular file, or not today's bytes (a released older form included), and a
+`.git-crypt/.gitattributes` that is not git-crypt's, `<path>: .git-crypt/ holds only git-crypt's .gitattributes and
+keys/default/0/<fingerprint>.gpg — remove it (git rm --cached)`, `<path>: not an OpenPGP message (a key file git-crypt
+writes starts with an OpenPGP packet) — remove it (git rm --cached)`; G5, `<path>: an attribute file besides the root
+.gitattributes (in the index|in the working tree) — it can switch encryption off; remove it` (a `.gitattributes`
+compared case-folded, other than the root's and git-crypt's; the working tree's are the untracked files git lists,
+ignored ones included), `<info/attributes, absolute>: info/attributes holds an attribute line — it can switch encryption
+off; empty it (comments only)`, `attr.tree is set (<value>) — it makes git read attributes from another tree; unset it
+(git config --unset attr.tree)`, `GIT_ATTR_SOURCE is set — it makes git read attributes from another tree; unset it`
+(the variable, set and not empty); a read they need that fails is an error of its own (`cannot read the index: …`,
+`cannot read the staged blobs: …`, `cannot read HEAD: …`, `cannot list the index|the working tree to look for attribute
+sources: …`, `cannot locate info/attributes: …`, `cannot tell whether attr.tree is set: …`). When any is found, those
+errors and `pinax check: <n> error(s)` are all that is said (exit 1): the rules below would read ciphertext. Then, in
+order: the configuration's findings from the pinax.toml the index holds (none it does not hold, and no tracking
+warning); `store v<N> is newer than this CLI (v23): rebuild before committing` when the highest stamp of HEAD, the index
+and the working tree is newer than the CLI; `.pinax-version: the commit would drop the store's stamp (HEAD has v<N>):
+restore it (git -C <store> restore --staged --worktree .pinax-version)` when HEAD has a stamp and the index none it can
+read; then each page the commit adds, copies or modifies (a page it moves whole, which git pairs as a rename whatever
+`diff.renames` says, is none of these and is not judged; one it renames and edits is judged at its new path, every line
+added), read from the index and decrypted: its findings as above, but an unknown key and a frontmatter line nothing
+could read are errors on a line the commit adds (warnings elsewhere), its state readings are errors on the lines it adds
+(and not read elsewhere), and a near-miss milestone is an error on a line it adds and a warning elsewhere; then G7,
+`<path>: unresolved conflict markers` for each markdown file the commit writes with a marker on a line it adds; then
+`<path>: raw/ is immutable — captured inputs are never edited. Restore it (git -C <store> restore --staged --worktree
+<path>) and record the correction on the page that compiles it` for each raw/ file it modifies; then, when no path is
+named, the store's pass over the index (links resolving against the files it holds, parent cycles, horizon nesting,
+`with`/`subject`, PERSONAL.md), ending with the inbox findings on each capture the commit adds, read from the index: a
+malformed capture is an error there (`<path>: <why>`, as the working tree words its warning), an `about` naming no
+single page a warning. The added lines are those the index's text of a page inserts or replaces against HEAD's, both
+decrypted, line by line (every line of a page HEAD lacks): no diff runs, so a textconv that fails changes no verdict,
+while a `diff.git-crypt.textconv` that is not an absolute, executable program given the verb `diff` (a missing program
+among them) still makes the store Locked, which G1 refuses before any read. A read of the staged tree that fails is one
+error, `cannot read the staged tree: <why>` (`<path>: does not decrypt (…)`), never an empty answer. The version note is
+the index's stamp's. `<store>` is the store's path, quoted for a POSIX shell. While meetings are on, the store's pass
+ends with N1 on each page the commit touches (each path the index holds as HEAD does not: a new path, a file moved
+whole, another object or another type, as brain's ACMT without renames), worded as on the working tree, then, when there
+is a HEAD (an empty one too; none before the first commit), N2: `<sensitive paths> and <person paths> are staged in one
+commit — commit them separately: together they tie the neutral ID to the person (after a `pinax mv`, commit in the order
+it printed)`, one error, each list sorted and `, `-joined, pairing each sensitive page the commit touches with each
+person page it changes (deletions included) that the page names in `with` or `subject` (a meeting page, the people its
+series names). Then evidence: two evidence pages for one subject when the commit touches either, worded as on the
+working tree; when there is a HEAD, prepend-only, judged from it: each evidence page HEAD holds with lines at a path the
+commit modifies or removes has a successor, the page at the same path, else the one evidence page the commit adds for
+the same subject (a page renamed is one; brain also asked git's rename pairing, so a page renamed with its `subject`
+changed in the same commit, which brain took for its successor, is refused here as deleted: committed evidence never
+moves to another subject), whose last lines must be those lines, unchanged; when the subject's other pages already
+existed (two merged), each committed line must be in one of them, `<path>: evidence is prepend-only — <n> committed
+line(s) are in none of <paths>: move every line, unchanged`; none, `<path>: an evidence page with committed lines is
+deleted (or is no longer a page) — evidence is prepend-only: restore it (`git restore --staged --worktree <path>`), or
+move its lines into the subject's other evidence page`; a successor without the `evidence` tag, `<path>: the `evidence`
+tag is dropped from a page with committed evidence lines — evidence is prepend-only: put the tag back`; on each evidence
+page the commit touches, its committed lines not its last ones, `<path>: evidence is prepend-only — an existing line[
+(from <HEAD path>)] was edited, removed or moved; new lines go on top (`pinax evidence "…"`)`, and each line it adds not
+of the evidence form, worded as on the working tree (a committed one is never judged again); a HEAD that cannot give
+those pages, `<paths>: cannot read the committed version, so evidence cannot be checked as prepend-only: <why>`. All
+errors. The carry rule on the staged meeting pages, as `check` gives it, an error for one dated after the latest other
+held meeting of its series.
 
-`pinax check --commit-msg F`, G6 alone, before anything else and in every state: the message in F (from the working directory, read as UTF-8 with bad bytes replaced), its trailing blank lines dropped and nothing else (comment lines kept), must be a generated message (the message language, pinax's and brain's forms); otherwise `error: commit messages are generated: run `pinax commit` without -m; the narrative goes in --log`, exit 1, and nothing else (`error: cannot read the commit message (<why>)` for a file that cannot be read). Silent and exit 0 when it is.
+`pinax check --commit-msg F`, G6 alone, before anything else and in every state: the message in F (from the working
+directory, read as UTF-8 with bad bytes replaced), its trailing blank lines dropped and nothing else (comment lines
+kept), must be a generated message (the message language, pinax's and brain's forms); otherwise `error: commit messages
+are generated: run `pinax commit` without -m; the narrative goes in --log`, exit 1, and nothing else (`error: cannot
+read the commit message (<why>)` for a file that cannot be read). Silent and exit 0 when it is.
 
-`pinax check --pre-push REMOTE URL`, P1, before anything else: git's pre-push lines on stdin (`<local ref> <local id> <remote ref> <remote id>`, read whole), each refusal a line on stderr starting `pinax-gate:`, exit 1 when there is one, silent and exit 0 otherwise. A locked store gives `pinax-gate: store is locked (git-crypt): nothing is pushed from a locked checkout`, a plain one or one that is no repository `pinax-gate: this store is not encrypted: nothing is pushed from it`, and no line is judged. A line of other than four words is passed over; a deletion (local id all zeros) sends nothing; a remote ref outside `refs/heads/` gives `pinax-gate: <remote ref>: only branches are pushed`. Otherwise the range is `<local id> --not [<remote id>, when not zeros and the repository holds it] --remotes=<REMOTE>`: each blob it brings must be a released form of a fixed file (brain's included), an OpenPGP key file under `.git-crypt/keys/default/0/`, or ciphertext that decrypts to text, else `pinax-gate: <commit> <path>: not a released form of this fixed file|not ciphertext|does not decrypt|encrypted twice|empty`, the commit the oldest of the range to add the blob (one `git log --reverse --raw` over the range; the local id when git cannot say); then each commit whose message is not generated, `pinax-gate: <commit>: commit message is not generated`. A range that cannot be read is `pinax-gate: <remote ref>: cannot check what would be pushed: <why>`. URL is not read.
+`pinax check --pre-push REMOTE URL`, P1, before anything else: git's pre-push lines on stdin (`<local ref> <local id>
+<remote ref> <remote id>`, read whole), each refusal a line on stderr starting `pinax-gate:`, exit 1 when there is one,
+silent and exit 0 otherwise. A locked store gives `pinax-gate: store is locked (git-crypt): nothing is pushed from a
+locked checkout`, a plain one or one that is no repository `pinax-gate: this store is not encrypted: nothing is pushed
+from it`, and no line is judged. A line of other than four words is passed over; a deletion (local id all zeros) sends
+nothing; a remote ref outside `refs/heads/` gives `pinax-gate: <remote ref>: only branches are pushed`. Otherwise the
+range is `<local id> --not [<remote id>, when not zeros and the repository holds it] --remotes=<REMOTE>`: each blob it
+brings must be a released form of a fixed file (brain's included), an OpenPGP key file under
+`.git-crypt/keys/default/0/`, or ciphertext that decrypts to text, else `pinax-gate: <commit> <path>: not a released
+form of this fixed file|not ciphertext|does not decrypt|encrypted twice|empty`, the commit the oldest of the range to
+add the blob (one `git log --reverse --raw` over the range; the local id when git cannot say); then each commit whose
+message is not generated, `pinax-gate: <commit>: commit message is not generated`. A range that cannot be read is
+`pinax-gate: <remote ref>: cannot check what would be pushed: <why>`. URL is not read.
 
 ### Workspaces
-A folder's workspace is its identity, the same on every machine and in every worktree: a git repository's remote, normalised (origin first, then the others by name, the first that is no local path: `git@host:x/y.git`, `https://host/x/y`, `ssh://user@host:22/x/y.git` are `host/x/y`, the host in lower case), else `git:<the first 12 hex digits of its smallest root commit>`, else the folder's path from the home (`~`, `~/<path>`; outside the home, the absolute path), every path with its links resolved. A bare repository whose worktrees are inside it is known by its git directory. A claim is a page's `repos:` entry (a trailing `/` dropped); `<identity>//<subfolder>` claims a subfolder of a repository, and the most specific claim wins. A page done, archived or under `archive/` claims nothing. workspaces.md keeps the two other answers in its sections `## Ignored` (`` - `<identity>` — <date> ``) and `## Snoozed` (`` - `<identity>` — until <date> ``), each sorted, `_(none)_` when empty, kept last; the CLI rewrites them in place and keeps the rest of the file; a store without the file reads as its scaffold. Every one of `where`, `track`, `ignore` and `snooze` but `where --hook` (its store lines alone, exit 0) is refused with ContextOff, exit 1, when workspaces are switched off: `pinax: workspaces are switched off (contexts.workspaces = off): set it to on to use where, track, ignore and snooze`, or `(contexts.workspaces = auto, and the store has no workspaces.md)` in its place.
+A folder's workspace is its identity, the same on every machine and in every worktree: a git repository's remote,
+normalised (origin first, then the others by name, the first that is no local path: `git@host:x/y.git`,
+`https://host/x/y`, `ssh://user@host:22/x/y.git` are `host/x/y`, the host in lower case), else `git:<the first 12 hex
+digits of its smallest root commit>`, else the folder's path from the home (`~`, `~/<path>`; outside the home, the
+absolute path), every path with its links resolved. A bare repository whose worktrees are inside it is known by its git
+directory. A claim is a page's `repos:` entry (a trailing `/` dropped); `<identity>//<subfolder>` claims a subfolder of
+a repository, and the most specific claim wins. A page done, archived or under `archive/` claims nothing. workspaces.md
+keeps the two other answers in its sections `## Ignored` (`` - `<identity>` — <date> ``) and `## Snoozed` (`` -
+`<identity>` — until <date> ``), each sorted, `_(none)_` when empty, kept last; the CLI rewrites them in place and keeps
+the rest of the file; a store without the file reads as its scaffold. Every one of `where`, `track`, `ignore` and
+`snooze` but `where --hook` (its store lines alone, exit 0) is refused with ContextOff, exit 1, when workspaces are
+switched off: `pinax: workspaces are switched off (contexts.workspaces = off): set it to on to use where, track, ignore
+and snooze`, or `(contexts.workspaces = auto, and the store has no workspaces.md)` in its place.
 
-`pinax where [--dir D] [--json] [--all]` (a page reader) on the folder D names (from the working directory, `~` expanded; the working directory when none): nothing and exit 0 with no store, or a folder that is not there. The store itself or a folder inside it: `inside the pinax store itself (<store, links resolved>)`, `--json` `{"state": "store", "dir"}`. Otherwise `workspace  <identity>[  (subfolder <sub>)]`, then `tracked    by <page> (<status>) via '<claim>'` (the first live page, in the store's order, claiming the most specific candidate), `ignored    via '<claim>' (workspaces.md)`, `snoozed    until <date> via '<claim>'` (a valid date not before today), or `undecided  — pinax track <page> | pinax ignore | pinax snooze` and `likely     <pages, joined by , >` when there are any. The likely pages (at most 5, best first, then by link): the repository's name (a root-commit identity's folder name), 3 characters or more, as a word in any case in a page's slug or title counts 10, in a `links` entry (or the identity in one) 5, each in its body 1 (at most 4), 2 to count; a finished page, a MOC and a person, org, event, digest or series are never suggested. `--json`: `dir`, `workspace`, `sub`, `kind` (`git` or `path`), `root`, `state`, then `claim`, `page`, `status`, `next`, `others` (tracked), `claim` (ignored), `claim`, `until` (snoozed), or `candidates`, `areas` (undecided: the live areas). `--all`: `tracked   <claim>  → <pages>` for every claim, then `ignored   <identity>[  (since <date>)]`, then `snoozed   <identity>  until <date>`.
+`pinax where [--dir D] [--json] [--all]` (a page reader) on the folder D names (from the working directory, `~`
+expanded; the working directory when none): nothing and exit 0 with no store, or a folder that is not there. The store
+itself or a folder inside it: `inside the pinax store itself (<store, links resolved>)`, `--json` `{"state": "store",
+"dir"}`. Otherwise `workspace  <identity>[  (subfolder <sub>)]`, then `tracked    by <page> (<status>) via '<claim>'`
+(the first live page, in the store's order, claiming the most specific candidate), `ignored    via '<claim>'
+(workspaces.md)`, `snoozed    until <date> via '<claim>'` (a valid date not before today), or `undecided  — pinax track
+<page> | pinax ignore | pinax snooze` and `likely     <pages, joined by , >` when there are any. The likely pages (at
+most 5, best first, then by link): the repository's name (a root-commit identity's folder name), 3 characters or more,
+as a word in any case in a page's slug or title counts 10, in a `links` entry (or the identity in one) 5, each in its
+body 1 (at most 4), 2 to count; a finished page, a MOC and a person, org, event, digest or series are never suggested.
+`--json`: `dir`, `workspace`, `sub`, `kind` (`git` or `path`), `root`, `state`, then `claim`, `page`, `status`, `next`,
+`others` (tracked), `claim` (ignored), `claim`, `until` (snoozed), or `candidates`, `areas` (undecided: the live areas).
+`--all`: `tracked   <claim>  → <pages>` for every claim, then `ignored   <identity>[  (since <date>)]`, then
+`snoozed   <identity>  until <date>`.
 
-`pinax where --hook [--session S]` (no command class: it never unlocks) prints, one per line: `store: <store, links resolved>` unless it is the default store; `this folder is the pinax store <other>, but pinax works in <store>: start with PINAX_DIR=<other, quoted for a POSIX shell>` when D is inside another store (the nearest folder at or above it holding `.pinax-version`); in a locked store, the hooks line when they are missing and the locked line (as health's), and nothing else; in a plain store, `store is not encrypted (plain) — pinax encrypt --status`; then for a tracked workspace `pinax: this workspace (<claim>) is tracked by [[<page>]] (<status>[; next: <next>]). At natural checkpoints — …`, for an undecided one `pinax: this workspace (<identity>) is not tracked yet. Once, at the first natural pause … (likely pages: <[[page]], …, or none found>; areas: <[[area]], …, or none>; or a new project) … (asks again in 30 days) …`, both ending with the filing sentence naming `<store>/.agents/rules/file-a-session.md` and, with S, `\nSession reference, for filing this session later: <S>`; nothing for the store itself or an ignored or snoozed workspace. Exit 0, a read that fails included (the lines before it stand).
+`pinax where --hook [--session S]` (no command class: it never unlocks) prints, one per line: `store: <store, links
+resolved>` unless it is the default store; `this folder is the pinax store <other>, but pinax works in <store>: start
+with PINAX_DIR=<other, quoted for a POSIX shell>` when D is inside another store (the nearest folder at or above it
+holding `.pinax-version`); in a locked store, the hooks line when they are missing and the locked line (as health's),
+and nothing else; in a plain store, `store is not encrypted (plain) — pinax encrypt --status`; then for a tracked
+workspace `pinax: this workspace (<claim>) is tracked by [[<page>]] (<status>[; next: <next>]). At natural checkpoints —
+…`, for an undecided one `pinax: this workspace (<identity>) is not tracked yet. Once, at the first natural pause …
+(likely pages: <[[page]], …, or none found>; areas: <[[area]], …, or none>; or a new project) … (asks again in 30 days)
+…`, both ending with the filing sentence naming `<store>/.agents/rules/file-a-session.md` and, with S, `\nSession
+reference, for filing this session later: <S>`; nothing for the store itself or an ignored or snoozed workspace. Exit 0,
+a read that fails included (the lines before it stand).
 
-`pinax track P [--dir D] [--subdir]` (a writer) adds D's identity (with `--subdir`, `<identity>//<sub>`, refused outside a repository's subfolder: `pinax: --subdir needs to be run from a subfolder of a git repo`, BadValue) to P's `repos:` and stamps `updated`: `<path>: repos += <claim>`, or `<path>: already claims <claim>` (nothing written). Refused: `not a directory: <D as given>` (BadValue), `<path> has no frontmatter` (NoFrontmatter), `<path> is <status> — a finished page claims nothing` (BadValue), `'<claim>' is already claimed by <page> — one page per workspace; claim a subfolder with --subdir, or move the claim` (BadValue), and `refusing to write invalid page:` with each error (InvalidPage), a claim that is no identity among them. A claim written drops the identity from workspaces.md. `pinax ignore [--dir D] [--subdir]` records `ignored` since today (`workspaces.md: ignoring <claim>`), refused for a tracked identity (`'<claim>' is tracked by <page> — remove it from that page's `repos:` first`, BadValue); `pinax snooze [--dir D] [--subdir] [--days N]` records `snoozed` until today + N (30 by default; `workspaces.md: <claim> snoozed until <date>`; N below 1: `--days must be at least 1`, BadValue). Each answer replaces the other.
+`pinax track P [--dir D] [--subdir]` (a writer) adds D's identity (with `--subdir`, `<identity>//<sub>`, refused outside
+a repository's subfolder: `pinax: --subdir needs to be run from a subfolder of a git repo`, BadValue) to P's `repos:`
+and stamps `updated`: `<path>: repos += <claim>`, or `<path>: already claims <claim>` (nothing written). Refused: `not a
+directory: <D as given>` (BadValue), `<path> has no frontmatter` (NoFrontmatter), `<path> is <status> — a finished page
+claims nothing` (BadValue), `'<claim>' is already claimed by <page> — one page per workspace; claim a subfolder with
+--subdir, or move the claim` (BadValue), and `refusing to write invalid page:` with each error (InvalidPage), a claim
+that is no identity among them. A claim written drops the identity from workspaces.md. `pinax ignore [--dir D]
+[--subdir]` records `ignored` since today (`workspaces.md: ignoring <claim>`), refused for a tracked identity
+(`'<claim>' is tracked by <page> — remove it from that page's `repos:` first`, BadValue); `pinax snooze [--dir D]
+[--subdir] [--days N]` records `snoozed` until today + N (30 by default; `workspaces.md: <claim> snoozed until <date>`;
+N below 1: `--days must be at least 1`, BadValue). Each answer replaces the other.
 
-In `check`, while workspaces are on: each judged page's `repos:` entry that is no identity, `<path>: repos entry '<entry>' is an absolute path, which only means something on one machine — use ~/…` or `<path>: repos entry '<entry>' is not a workspace identity — use host/owner/repo, git:<root-commit>, or ~/path (`pinax track` writes the right form)` (an identity: `~` or `~/<path>`, `git:<7–40 hex>[//<sub>]`, or `<host with a dot>/<path>`), after the Gate's own findings; and on the store's pass, after the inbox, `repos: '<claim>' is claimed by <pages> — one live page per workspace (an area can claim a repo several projects share; a project can claim a subfolder with //path)`, errors both. Under `--staged`, the pages the commit writes and, on the store's pass, the claims the index holds.
+In `check`, while workspaces are on: each judged page's `repos:` entry that is no identity, `<path>: repos entry
+'<entry>' is an absolute path, which only means something on one machine — use ~/…` or `<path>: repos entry '<entry>' is
+not a workspace identity — use host/owner/repo, git:<root-commit>, or ~/path (`pinax track` writes the right form)` (an
+identity: `~` or `~/<path>`, `git:<7–40 hex>[//<sub>]`, or `<host with a dot>/<path>`), after the Gate's own findings;
+and on the store's pass, after the inbox, `repos: '<claim>' is claimed by <pages> — one live page per workspace (an area
+can claim a repo several projects share; a project can claim a subfolder with //path)`, errors both. Under `--staged`,
+the pages the commit writes and, on the store's pass, the claims the index holds.
 
 ### Tools
-Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_DSTASK, PINAX_GITCRYPT, PINAX_GPG; empty means unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_DSTASK`, `PINAX_BAKED_GITCRYPT`, `PINAX_BAKED_GPG`… read at compile time; none in a dev build, and none in the Nix package until ST36 moves it from its wrapper's `--set-default PINAX_GIT` to this) > PATH. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the objects as the repository holds them, as a push sends them: brain followed refs/replace/*, which can hide a plaintext commit or blob from the gate), without the variables `git rev-parse --local-env-vars` lists (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE…), so a caller's repository never moves the store; the index a commit hook on the store is given (GIT_INDEX_FILE under `git commit -a` or `git commit <paths>`) is kept for the gate's staged reads when the directory pinax runs in is in the store's own repository. GIT_ATTR_SOURCE is read only to refuse it (G5).
+Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_DSTASK, PINAX_GITCRYPT, PINAX_GPG; empty means
+unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_DSTASK`, `PINAX_BAKED_GITCRYPT`,
+`PINAX_BAKED_GPG`… read at compile time; none in a dev build, and none in the Nix package, whose
+wrapper sets `--set-default PINAX_GIT` instead) > PATH. git runs on the store as `git --literal-pathspecs
+--no-replace-objects -C <store>` (the objects as the repository holds them, as a push sends them: brain followed
+refs/replace/*, which can hide a plaintext commit or blob from the gate), without the variables `git rev-parse
+--local-env-vars` lists (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE…), so a caller's repository never moves the store; the
+index a commit hook on the store is given (GIT_INDEX_FILE under `git commit -a` or `git commit <paths>`) is kept for the
+gate's staged reads when the directory pinax runs in is in the store's own repository. GIT_ATTR_SOURCE is read only to
+refuse it (G5).
 
-Pinax reads dstask and never writes to it. The task read runs `<dstask> show-open --` (the `--` bypasses an active dstask context) within `tasks.timeout_seconds` and keeps the open tasks (status pending, active or paused). `pinax perf` runs `<dstask> show-resolved --` as well, in the same way and with the same states, and keeps each task's `resolved` date (every status). Its state: off when this machine's local.toml sets `tasks.enabled = false` (dstask never runs); absent when PINAX_DSTASK is unset and dstask's repository (DSTASK_GIT_REPO, else `~/.dstask`) is no directory, `no dstask repository at <path>` (with no home directory either, `no dstask repository: no home directory`), or when the program is not found (`<program>: not found`); unavailable when it fails (the first line of its stderr, else `<program>: exit <n>`), times out (`<program>: timed out after <n>s`), or prints what is not JSON (`dstask output is not JSON`) or not a list (`dstask output is not JSON (a list of tasks)`), never "no tasks"; skipped when a command is told not to read it (`day --no-dstask`, with ST45); ok otherwise.
+Pinax reads dstask and never writes to it. The task read runs `<dstask> show-open --` (the `--` bypasses an active
+dstask context) within `tasks.timeout_seconds` and keeps the open tasks (status pending, active or paused). `pinax perf`
+runs `<dstask> show-resolved --` as well, in the same way and with the same states, and keeps each task's `resolved`
+date (every status). Its state: off when this machine's local.toml sets `tasks.enabled = false` (dstask never runs);
+absent when PINAX_DSTASK is unset and dstask's repository (DSTASK_GIT_REPO, else `~/.dstask`) is no directory, `no
+dstask repository at <path>` (with no home directory either, `no dstask repository: no home directory`), or when the
+program is not found (`<program>: not found`); unavailable when it fails (the first line of its stderr, else `<program>:
+exit <n>`), times out (`<program>: timed out after <n>s`), or prints what is not JSON (`dstask output is not JSON`) or
+not a list (`dstask output is not JSON (a list of tasks)`), never "no tasks"; skipped when a command is told not to read
+it (`day --no-dstask`); ok otherwise.
 
 ### Contracts
-pinax.day/1, pinax.health/1, pinax.links/1, pinax.series/1, pinax.prep/1, pinax.meetings/1, pinax.evidence/1, pinax.perf/1, pinax.reviews/1. Shapes = brain v22's with `schema` renamed. `actions` lists are always []. Uncontracted --json outputs (q, links lint, review, where, encrypt --status, config, activity) keep brain's shapes. Every --json output is Python's `json.dumps(indent=2)` byte for byte, non-ASCII escaped unless brain's call site kept it (the writers' output).
-Each document starts with its head: `schema` (`pinax.<view>/<major>`), `date` (today), `generated_at` (local time to the second with its UTC offset, `YYYY-MM-DDTHH:MM:SS±HH:MM`), `store` (the StoreHead: `path`, absolute with its links resolved; `version`, the stamp's number or null; `cli_version` 23; `state` unlocked, locked, plain or off; `interrupted` false; `remedy`). A store that is not there (no directory, or an empty one) is `off`, remedy “no pinax store at <path>: `pinax init` or `pinax clone <url>`”; a locked one has version null and its state's remedy; a plain one its refusal message (`this store is not encrypted: …`); an unlocked one, or a directory that is no git repository yet, remedy null. Every key is always present; a store that cannot be read (off, locked) gives the document with nothing in it.
-pinax.series/1: the head, then `series`: each series' entry (its PageRef, then `status`, `with` (the PageRefs of the people it is with), `one_to_one`, `cadence`, `cadence_label` (`every <cadence>`), `last`, `next`, `days_until`, `next_label` (`today`, `in <n>d`, `<n>d ago`), `overdue`, `planned` (the PageRef of its planned meeting on its next date, or null), `open_topics` (a count), `owe` and `owed` (the open tasks of its task tags carrying `tasks.owed_tag`, and `tasks.waiting_tag` but not the owed tag; 0 unless dstask answered), `tasks_state` (ok, unavailable, off, skipped or absent), `actions` []), sorted: archived last, then by next meeting (none last), then path; [] when the store cannot be read. pinax.prep/1: the head, then `series` (the entry), `topics` (`{id, origin, text, carried}` each still open), `promises` (`{state, detail, owe, owed}`, each task `{uuid, id, summary, tags, project, priority, since, due, people}`, `since` and `due` dates, `people` sorted stems), `last_decisions` (`{date, path, lines}` of the latest held meeting, else null), `notes`, `actions` []; a store it cannot read has `series` and `last_decisions` null, every list empty, and promises `off`. pinax.meetings/1: the head, then `series` (a PageRef, else null) and `meetings` (`{date, status: held|planned, path, stem}`, newest first; [] when the store cannot be read).
-pinax.links/1: the head, then `to` (a PageRef: `path`, `stem`, `title` (the frontmatter's, else the stem), `sensitive` (whether it is a sensitive page, the neutral id's entry above)) and `from` (the PageRefs of the pages linking to it, sorted by path); `to` null and `from` [] when the store cannot be read.
-Each contract's JSON schema is derived from its type (Views' `contract`) and printed by the `pinax-schemas` binary as one object keyed by contract id; `scripts/dev` writes it to `target/pinax-schemas.json` and names it in PINAX_SCHEMAS, which the black-box tests validate every document against. The goldens are under tests/fixtures/golden/.
+pinax.day/1, pinax.health/1, pinax.links/1, pinax.series/1, pinax.prep/1, pinax.meetings/1, pinax.evidence/1,
+pinax.perf/1, pinax.reviews/1. Shapes = brain v22's with `schema` renamed. `actions` lists are always []. Uncontracted
+--json outputs (q, links lint, review, where, encrypt --status, config, activity) keep brain's shapes. Every --json
+output is Python's `json.dumps(indent=2)` byte for byte, non-ASCII escaped unless brain's call site kept it (the
+writers' output).
+Each document starts with its head: `schema` (`pinax.<view>/<major>`), `date` (today), `generated_at` (local time to the
+second with its UTC offset, `YYYY-MM-DDTHH:MM:SS±HH:MM`), `store` (the StoreHead: `path`, absolute with its links
+resolved; `version`, the stamp's number or null; `cli_version` 23; `state` unlocked, locked, plain or off; `interrupted`
+false; `remedy`). A store that is not there (no directory, or an empty one) is `off`, remedy “no pinax store at <path>:
+`pinax init` or `pinax clone <url>`”; a locked one has version null and its state's remedy; a plain one its refusal
+message (`this store is not encrypted: …`); an unlocked one, or a directory that is no git repository yet, remedy null.
+Every key is always present; a store that cannot be read (off, locked) gives the document with nothing in it.
+pinax.series/1: the head, then `series`: each series' entry (its PageRef, then `status`, `with` (the PageRefs of the
+people it is with), `one_to_one`, `cadence`, `cadence_label` (`every <cadence>`), `last`, `next`, `days_until`,
+`next_label` (`today`, `in <n>d`, `<n>d ago`), `overdue`, `planned` (the PageRef of its planned meeting on its next
+date, or null), `open_topics` (a count), `owe` and `owed` (the open tasks of its task tags carrying `tasks.owed_tag`,
+and `tasks.waiting_tag` but not the owed tag; 0 unless dstask answered), `tasks_state` (ok, unavailable, off, skipped or
+absent), `actions` []), sorted: archived last, then by next meeting (none last), then path; [] when the store cannot be
+read. pinax.prep/1: the head, then `series` (the entry), `topics` (`{id, origin, text, carried}` each still open),
+`promises` (`{state, detail, owe, owed}`, each task `{uuid, id, summary, tags, project, priority, since, due, people}`,
+`since` and `due` dates, `people` sorted stems), `last_decisions` (`{date, path, lines}` of the latest held meeting,
+else null), `notes`, `actions` []; a store it cannot read has `series` and `last_decisions` null, every list empty, and
+promises `off`. pinax.meetings/1: the head, then `series` (a PageRef, else null) and `meetings` (`{date, status:
+held|planned, path, stem}`, newest first; [] when the store cannot be read).
+pinax.links/1: the head, then `to` (a PageRef: `path`, `stem`, `title` (the frontmatter's, else the stem), `sensitive`
+(whether it is a sensitive page, the neutral id's entry above)) and `from` (the PageRefs of the pages linking to it,
+sorted by path); `to` null and `from` [] when the store cannot be read.
+Each contract's JSON schema is derived from its type (Views' `contract`) and printed by the `pinax-schemas` binary as
+one object keyed by contract id; `scripts/dev` writes it to `target/pinax-schemas.json` and names it in PINAX_SCHEMAS,
+which the black-box tests validate every document against. The goldens are under tests/fixtures/golden/.
 
 ### Hook protocol
-Shim: `#!/bin/sh\n# pinax-hook {name} v1\nexec {pinax} hook {name} "$@"\n`, `{pinax}` this binary's path (current_exe) quoted for a POSIX shell, one per hook (pre-commit, commit-msg, pre-push, post-commit) in the store's hooks directory (`.git/hooks`, or in a linked worktree the common git directory's). `pinax hooks --install` writes each shim whose file differs (brain's `# brain-hook {name} v1` shims replaced), mode 0755, and pins the store's own `core.hooksPath` to the directory (`pinax: could not pin core.hooksPath:\n<git's reason>`), prints `installed pre-commit, commit-msg, pre-push, post-commit in <directory>`, then checks. `pinax hooks [--check]` repairs nothing (`--install --check` installs, then checks): `hooks: installed`, exit 0; or `pinax hooks: commit gate not installed — `pinax hooks --install`:` then each problem indented two spaces, on stderr, exit 1: `<name>: missing`, `<name>: not executable`, `<name>: unreadable`, `<name>: no `# pinax-hook <name> v1` marker` (in its first three lines), `<name>: no `exec … hook <name>` line`, `<name>: <word> does not exist` (each word the exec line runs before `hook`), `git cannot say where it runs hooks from: <why>`, `git runs hooks from <dir>, not <hooks dir> — core.hooksPath is set elsewhere (`pinax hooks --install` pins it for this store)` (both with their links resolved). A directory that is no repository: `pinax: <store> is not a git repository`, exit 1. The hooks check is the crypt state's (a locked store's remedy) and `pinax commit`'s.
-`pinax hook NAME [args]` runs on the repository it runs in: its store is the top level `git rev-parse --show-toplevel` names from the working directory, whatever --store or PINAX_DIR say (the store they name when git finds none; no variable is set); an unknown name, `pinax: unknown hook '<name>' (hooks: pre-commit, commit-msg, pre-push, post-commit)`, exit 1. pre-commit: in an unlocked store (or one with no repository), the staged reindex in silence, a failure of its own passed over, then `check --staged` (nonzero blocks). commit-msg: G6 on the message file (`error: the commit-msg hook needs the message file`, exit 1, without one). pre-push: P1 over the pushed range for the remote named (`origin` when none). post-commit: never fails (exit 0) and never forces. With PINAX_AUTOPUSH set and not empty it does nothing. Unless PINAX_HOOK_PUSH=defer, it pushes the branch HEAD is on (none detached, nor without `origin`) with `git push --quiet origin <branch>`; its git runs see PINAX_AUTOPUSH=1 (the hooks of the commits a rebase replays push nothing) and GIT_SSH_COMMAND (`ssh -oBatchMode=yes` unless set). On stderr: a push the pre-push gate refuses, its `pinax-gate:` lines then `pinax: not pushed — the pre-push check refused it (above); fix what it names, then push` (never rebased); another rejection with uncommitted changes, `pinax: not pushed — the remote moved, and the store has other uncommitted changes (another session?). The next commit made with a clean tree pushes it; `pinax health` shows it as unpushed meanwhile.`; with a clean tree, `git pull --rebase --quiet origin <branch>`, then `pinax: remote had moved — rebased local commit(s) on top and pushed.`, or `pinax: rebased on the remote, but the push failed — push again later (never force).`; a rebase that stops, `git rebase --abort`, then `pinax: not pushed — <conflicted paths, `, `-joined> changed here and on the remote, and git cannot merge encrypted files.\nFollow "Two machines changed the same file" in the manual (.agents/rules/encryption.md), then push.`, or with none conflicted `pinax: not pushed — could not rebase on the remote (unreachable?); the commit is kept, and the next commit pushes it (never force).`; each of these but the conflict followed by what git said, each line indented two spaces. Then it warms the activity cache per `hooks.warm`: `detach` (the default) starts `pinax --store <store> activity --warm` in a process group of its own and returns, `inline` warms it before returning, `off` does nothing.
-Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pinax health --hook`, `pinax notify --claim` (0 due, 3 not due) then `pinax health --notify`.
+Shim: `#!/bin/sh\n# pinax-hook {name} v1\nexec {pinax} hook {name} "$@"\n`, `{pinax}` this binary's path (current_exe)
+quoted for a POSIX shell, one per hook (pre-commit, commit-msg, pre-push, post-commit) in the store's hooks directory
+(`.git/hooks`, or in a linked worktree the common git directory's). `pinax hooks --install` writes each shim whose file
+differs (brain's `# brain-hook {name} v1` shims replaced), mode 0755, and pins the store's own `core.hooksPath` to the
+directory (`pinax: could not pin core.hooksPath:\n<git's reason>`), prints `installed pre-commit, commit-msg, pre-push,
+post-commit in <directory>`, then checks. `pinax hooks [--check]` repairs nothing (`--install --check` installs, then
+checks): `hooks: installed`, exit 0; or `pinax hooks: commit gate not installed — `pinax hooks --install`:` then each
+problem indented two spaces, on stderr, exit 1: `<name>: missing`, `<name>: not executable`, `<name>: unreadable`,
+`<name>: no `# pinax-hook <name> v1` marker` (in its first three lines), `<name>: no `exec … hook <name>` line`,
+`<name>: <word> does not exist` (each word the exec line runs before `hook`), `git cannot say where it runs hooks from:
+<why>`, `git runs hooks from <dir>, not <hooks dir> — core.hooksPath is set elsewhere (`pinax hooks --install` pins it
+for this store)` (both with their links resolved). A directory that is no repository: `pinax: <store> is not a git
+repository`, exit 1. The hooks check is the crypt state's (a locked store's remedy) and `pinax commit`'s.
+`pinax hook NAME [args]` runs on the repository it runs in: its store is the top level `git rev-parse --show-toplevel`
+names from the working directory, whatever --store or PINAX_DIR say (the store they name when git finds none; no
+variable is set); an unknown name, `pinax: unknown hook '<name>' (hooks: pre-commit, commit-msg, pre-push,
+post-commit)`, exit 1. pre-commit: in an unlocked store (or one with no repository), the staged reindex in silence, a
+failure of its own passed over, then `check --staged` (nonzero blocks). commit-msg: G6 on the message file (`error: the
+commit-msg hook needs the message file`, exit 1, without one). pre-push: P1 over the pushed range for the remote named
+(`origin` when none). post-commit: never fails (exit 0) and never forces. With PINAX_AUTOPUSH set and not empty it does
+nothing. Unless PINAX_HOOK_PUSH=defer, it pushes the branch HEAD is on (none detached, nor without `origin`) with `git
+push --quiet origin <branch>`; its git runs see PINAX_AUTOPUSH=1 (the hooks of the commits a rebase replays push
+nothing) and GIT_SSH_COMMAND (`ssh -oBatchMode=yes` unless set). On stderr: a push the pre-push gate refuses, its
+`pinax-gate:` lines then `pinax: not pushed — the pre-push check refused it (above); fix what it names, then push`
+(never rebased); another rejection with uncommitted changes, `pinax: not pushed — the remote moved, and the store has
+other uncommitted changes (another session?). The next commit made with a clean tree pushes it; `pinax health` shows it
+as unpushed meanwhile.`; with a clean tree, `git pull --rebase --quiet origin <branch>`, then `pinax: remote had moved —
+rebased local commit(s) on top and pushed.`, or `pinax: rebased on the remote, but the push failed — push again later
+(never force).`; a rebase that stops, `git rebase --abort`, then `pinax: not pushed — <conflicted paths, `, `-joined>
+changed here and on the remote, and git cannot merge encrypted files.\nFollow "Two machines changed the same file" in
+the manual (.agents/rules/encryption.md), then push.`, or with none conflicted `pinax: not pushed — could not rebase on
+the remote (unreachable?); the commit is kept, and the next commit pushes it (never force).`; each of these but the
+conflict followed by what git said, each line indented two spaces. Then it warms the activity cache per `hooks.warm`:
+`detach` (the default) starts `pinax --store <store> activity --warm` in a process group of its own and returns,
+`inline` warms it before returning, `off` does nothing.
+Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pinax health --hook`, `pinax notify
+--claim` (0 due, 3 not due) then `pinax health --notify`.
 
 ### Test seam
-PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]] picks the FixedClock (date alone means 12:00 local; a date and time without an offset is local time as given, even in a daylight saving gap or overlap; an offset or `Z` is converted to local time in the zone TZ and TZDIR name, as the C library reads them; any other value is refused, naming the grammar: `pinax: PINAX_NOW='…' is not an ISO date-time (YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]])`, exit 1); an empty value is no override. stderr announces `pinax: clock overridden (PINAX_NOW, today = YYYY-MM-DD)`, once. When it is in force, a store at the default path (however it is named: --store, PINAX_DIR or neither) is refused for every command before it reads anything (RealStoreGuard, exit 1: `pinax: refusing `VERB` on the default store PATH: …`, naming --store as the remedy), and commit verbs (`check --staged`, `commit`, and every git verb that records a commit, which the git adapter refuses before git starts: commit, commit-tree, merge, cherry-pick, revert, rebase, pull, am) are refused, FixedClockCommit, `pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts in, with `git config pinax.fixedClockCommits true`)`, unless the store's own git config (`--local`, never a global one) has `pinax.fixedClockCommits=true`. Nothing else is test-only.
+PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]] picks the FixedClock (date alone means 12:00 local; a date and time without
+an offset is local time as given, even in a daylight saving gap or overlap; an offset or `Z` is converted to local time
+in the zone TZ and TZDIR name, as the C library reads them; any other value is refused, naming the grammar: `pinax:
+PINAX_NOW='…' is not an ISO date-time (YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]])`, exit 1); an empty value is no override.
+stderr announces `pinax: clock overridden (PINAX_NOW, today = YYYY-MM-DD)`, once. When it is in force, a store at the
+default path (however it is named: --store, PINAX_DIR or neither) is refused for every command before it reads anything
+(RealStoreGuard, exit 1: `pinax: refusing `VERB` on the default store PATH: …`, naming --store as the remedy), and
+commit verbs (`check --staged`, `commit`, and every git verb that records a commit, which the git adapter refuses before
+git starts: commit, commit-tree, merge, cherry-pick, revert, rebase, pull, am) are refused, FixedClockCommit, `pinax:
+test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts in, with `git config
+pinax.fixedClockCommits true`)`, unless the store's own git config (`--local`, never a global one) has
+`pinax.fixedClockCommits=true`. Nothing else is test-only.
 
 ### Rename table (brain v22 → pinax)
 | brain | pinax |

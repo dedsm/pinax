@@ -1,7 +1,4 @@
-//! The context switches: `contexts.meetings` and `contexts.workspaces`, each `auto`, `on` or `off` (decision 6 of
-//! the architecture notes). The names and the contexts are declared here once; the registry's keys and their rule
-//! come from them. Configuration only parses and shows a switch: what `auto` means for a store (brain's detection of
-//! series, perf and evidence pages, or of workspaces.md) is the switched context's to work out.
+//! The context switches: `contexts.meetings` and `contexts.workspaces`, each `auto`, `on` or `off`.
 
 use strum::{EnumString, IntoStaticStr, VariantArray, VariantNames};
 

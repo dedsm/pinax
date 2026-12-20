@@ -1,15 +1,6 @@
 //! Evidence pages and their lines (brain.py 5822–5851 the line's form and `_section_lines`, 5282–5290
 //! `_subject_key`, 4216–4300 `cmd_new`'s evidence branch, 6196–6288 `_after_leading_comment`, `_evidence_page_for` and
 //! `cmd_evidence`, 10795–10838 the lines `pinax.evidence/1` lists).
-//!
-//! An evidence page (tagged `evidence`) collects dated lines about one subject: you (no `subject`, or `me`) or a person
-//! (`subject` a person page; then the page is sensitive, named by a neutral id). A line reads `- YYYY-MM-DD — <what
-//! happened, impact>[ — [[page]]][ (from [[person]])]`, a real date and a text holding no `[[`; `pinax evidence`
-//! prepends one under the page's `## Evidence` heading (after the section's opening comment), and a line once committed
-//! is never taken back (`successors`, `rules`). The section is read as the lints read a page (Links' blanking): a line
-//! in a comment, a code span or a generated region is none of its lines.
-//!
-//! Nothing here writes: what `evidence` writes comes back as a value, the page's path and its new text.
 
 use std::sync::LazyLock;
 
@@ -32,15 +23,11 @@ use crate::topics::{clean, heading_range};
 /// The form an evidence line takes, as refusals and findings name it.
 pub const FORM: &str = "- YYYY-MM-DD — <what happened, impact>[ — [[page]]][ (from [[person]])]";
 
-/// The heading of the section the lines are under.
 const SECTION: &str = "Evidence";
 
-/// A line's date and what follows it.
 static HEAD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^- (\d{4}-\d{2}-\d{2}) — (.*)$").expect("a valid pattern"));
-/// The page a line points at, last but for its source.
 static PAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" — \[\[([^\[\]\n]+)\]\]$").expect("a valid pattern"));
-/// The person a line came from, last.
 static FROM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r" \(from \[\[([^\[\]\n]+)\]\]\)$").expect("a valid pattern"));
 
@@ -56,10 +43,9 @@ pub struct Line {
     pub from: Option<String>,
 }
 
-/// The line `line` (its trailing whitespace aside), when it has the evidence form. brain matches it with one pattern
-/// whose text is lazy and holds no `[[` (a lookahead the regex crate does not have); since the text holds no `[[` and
-/// each optional part holds one, the parts are unambiguous, so each is taken off the end instead.
+/// The line `line` (its trailing whitespace aside), when it has the evidence form.
 pub fn parse(line: &str) -> Option<Line> {
+    // Our own code: D-031, "evidence line parser".
     let line = line.trim_end_matches(is_space);
     let head = HEAD.captures(line)?;
     let date: Date = head[1].parse().ok()?;
@@ -126,17 +112,13 @@ pub fn pages_of<'a>(pages: &'a [(RelPath, Page)], index: &RefIndex<'_>, key: &Su
     mine
 }
 
-/// Whether `page` is a person page.
 fn is_person(page: &Page) -> bool {
     ShapeTag::Person.on(page)
 }
 
-/// A BadValue refusal saying `why`.
 fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
-
-// ------------------------------------------------------------------ new --evidence
 
 /// The evidence flags of `new`, as given.
 #[derive(Clone, Copy, Debug, Default)]
@@ -217,8 +199,6 @@ impl ShapeCreator for Evidence {
     }
 }
 
-// ------------------------------------------------------------------ pinax evidence "<text>"
-
 /// What `pinax evidence` is given: its words (a person first, perhaps), and `--page`, `--from` and `--date`.
 #[derive(Clone, Copy, Debug)]
 pub struct Request<'a> {
@@ -228,7 +208,6 @@ pub struct Request<'a> {
     pub date: Option<&'a str>,
 }
 
-/// The refusal of an empty text.
 fn needs_text() -> Refusal {
     Refusal::new(
         RefusalCode::MissingArgument,
@@ -236,7 +215,6 @@ fn needs_text() -> Refusal {
     )
 }
 
-/// The one evidence page of the subject `key` (`who` as a refusal names it) among `pages`, or why there is none.
 fn page_for<'a>(
     pages: &'a [(RelPath, Page)],
     index: &RefIndex<'_>,
@@ -258,10 +236,9 @@ fn page_for<'a>(
     }
 }
 
-/// `pinax evidence [<person>] "<text>"` over `pages` (the store's pages with frontmatter; `listed`, every file git
-/// sees), `resolve` resolving `--page` as every command resolves a page, today being `today`: the page written and its
-/// new text, its line on top of its `## Evidence` section and `updated` today; refused, in brain's order, with
-/// nothing written.
+/// `pinax evidence [<person>] "<text>"` over `pages` (`listed`, every file git sees), `resolve` resolving `--page`:
+/// the page written and its new text, its line on top of its `## Evidence` section and `updated` today; refused, in
+/// brain's order, with nothing written.
 pub fn prepend(
     request: &Request<'_>,
     pages: &[(RelPath, Page)],
@@ -325,13 +302,10 @@ pub fn prepend(
     Ok((path.clone(), with_body(&page, &body)))
 }
 
-/// Whether `line` opens a page's title: a `#` heading.
 fn is_title(line: &str) -> bool {
     line.strip_prefix('#').is_some_and(|rest| rest.starts_with(char::is_whitespace))
 }
 
-/// The line after the blank lines and the opening comment (when there is one) that follow a heading at `start`, `end`
-/// the section's end: where the section's own content begins.
 pub(crate) fn after_leading_comment(lines: &[String], start: usize, end: usize) -> usize {
     let blank = |l: &String| strip(l).is_empty();
     let mut j = start;
@@ -350,8 +324,6 @@ pub(crate) fn after_leading_comment(lines: &[String], start: usize, end: usize) 
     j
 }
 
-/// `body` with `line` on top of its `## Evidence` section, after the section's opening comment; the section added
-/// under the title (or at the top) when the body has none.
 fn insert(body: &str, line: &str) -> String {
     let mut raw: Vec<String> = body.split('\n').map(str::to_owned).collect();
     let cleaned = clean(body);
@@ -376,8 +348,6 @@ fn insert(body: &str, line: &str) -> String {
     }
     raw.join("\n")
 }
-
-// ------------------------------------------------------------------ pinax evidence --list
 
 /// One line as `--list` gives it: its date, its text, and the pages its links name (when one page each does).
 #[derive(Clone, Debug)]

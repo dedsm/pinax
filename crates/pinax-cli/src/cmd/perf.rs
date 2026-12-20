@@ -1,8 +1,5 @@
-//! `pinax perf <review> [--write] [--json]`, `pinax perf --list [--json]` and `pinax perf --new [<person>]` (brain.py's
-//! `cmd_perf`): a review page's evidence region gathered, kept or printed, every subject's reviews listed, or the page
-//! a declared cycle calls for created. What a review gathers, and where its region goes, is the Meetings context's, the
-//! renderings the Views context's; here the flags are judged in brain's order, the store, the log and dstask read, the
-//! page written and its path printed.
+//! `pinax perf <review> [--write] [--json]`, `perf --list [--json]` and `perf --new [<person>]` (brain.py's
+//! `cmd_perf`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -27,12 +24,10 @@ use super::meet::head;
 use super::{Context, Ran, apply, json, pages_set, unreadable};
 use crate::args::PerfArgs;
 
-/// A refusal of the flags given, saying `why`.
 fn usage(why: &str) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-/// Runs `perf` with `args`.
 pub fn run(args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     if args.list {
         if args.page.is_some() || args.new || args.write {
@@ -54,12 +49,10 @@ pub fn run(args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     gather(named, args, cx, out)
 }
 
-/// The configuration in force, the defaults when it cannot be read (`check` reports that).
 fn config(cx: &Context<'_>) -> Resolved {
     cx.config().unwrap_or_else(|_| Resolved::defaults())
 }
 
-/// `perf <review>`: the region printed, kept in the page (`--write`), or what it is made of (`--json`).
 fn gather(named: &str, args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let listed = cx.universe.files();
     let pages = store_pages(&listed, cx.files);
@@ -116,8 +109,6 @@ fn gather(named: &str, args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -
     Ok(0)
 }
 
-/// `--list`: every subject's reviews, as text or as pinax.reviews/1 (a store the document cannot read gives its head
-/// and nothing in it).
 fn list(args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let (made, head) = head(cx);
     let readable = !args.json || head.readable();
@@ -134,7 +125,6 @@ fn list(args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// `--new [<person>]`: the review page the subject's declared cycle calls for.
 fn create(args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let listed = cx.universe.files();
     let pages = store_pages(&listed, cx.files);

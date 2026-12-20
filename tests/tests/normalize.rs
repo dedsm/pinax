@@ -1,30 +1,16 @@
-//! `pinax normalize [paths]` (E41): each page's frontmatter rewritten canonically, byte for byte as brain writes it
-//! (brain.py's `parse_page`, `serialize`, `_normalize_paths`, `_fill_gitkeeps`, `_store_gitkeeps`, `_store_md_files`
-//! and `cmd_normalize`; the normalize cases of test_fast_fields and test_fast_encryption, the writer refusals of
+//! `pinax normalize` (brain.py `parse_page`, `serialize`, `_normalize_paths`, `_fill_gitkeeps`, `_store_gitkeeps`,
+//! `_store_md_files`, `cmd_normalize`; the normalize cases of test_fast_fields and test_fast_encryption, the writer refusals of
 //! test_slow_encryption).
-//!
-//! A page is rewritten only when normalizing changes what its frontmatter reads as: status and kind lowercased and
-//! their synonyms mapped, tags sorted with their duplicates dropped, `owner: me` where no owner is, a bare `parent`,
-//! `with` or `subject` made a wikilink (`subject: me` stays), and the scaffold's sentinel date (1970-01-01) in
-//! `created` or `updated` made today. The rewrite is brain's serialisation: the known fields in the registry's order,
-//! then the others in the page's, comments and lines nothing could read dropped, one blank line before the body.
-//!
-//! With no paths it reads every page git sees in the page buckets (tracked, and untracked but not ignored; every file
-//! when git cannot say), never under a hidden directory or tmp/, and fills every empty `.gitkeep`. Each page it
-//! changed is one `normalized <path>` line, in the buckets' order; nothing changed is `nothing to normalize`. A locked
-//! or plain store refuses it before it reads a page.
 
 use std::path::Path;
 
 use pinax_spec::{CRYPT_HEADER, Sandbox};
 
-/// Today on the sandbox's clock.
 const TODAY: &str = "2026-01-15";
 
-/// What brain writes in a `.gitkeep` (brain.py's `GITKEEP`).
+// brain.py's `GITKEEP`.
 const GITKEEP: &str = "# keeps this directory in git (an empty file cannot be stored encrypted)\n";
 
-/// A page normalize leaves as it is: canonical frontmatter, `extra` lines after `updated`, and a body.
 fn canonical(title: &str, kind: &str, extra: &str) -> String {
     format!(
         "---\ntitle: {title}\nkind: {kind}\nstatus: active\nowner: me\ncreated: 2026-01-01\nupdated: 2026-01-01\n\
@@ -32,7 +18,6 @@ fn canonical(title: &str, kind: &str, extra: &str) -> String {
     )
 }
 
-/// `pinax normalize <args>` in `s`, which must exit 0; its stdout.
 #[track_caller]
 fn normalize(s: &Sandbox, args: &[&str]) -> String {
     let mut argv = vec!["normalize"];
@@ -40,13 +25,10 @@ fn normalize(s: &Sandbox, args: &[&str]) -> String {
     s.pinax(&argv).ok().stdout
 }
 
-/// `normalized <path>` for each of `paths`, one per line.
 fn lines(paths: &[&str]) -> String {
     paths.iter().map(|p| format!("normalized {p}\n")).collect()
 }
 
-/// Writes `input` at `rel` in a store of its own, normalizes it, and checks the page became `want` and the run said
-/// so; then that a second run changes nothing.
 #[track_caller]
 fn rewritten(input: &str, want: &str) {
     let s = Sandbox::new();
@@ -58,7 +40,6 @@ fn rewritten(input: &str, want: &str) {
     assert_eq!(s.read(rel), want);
 }
 
-/// Writes `input` at `rel` in a store of its own, normalizes it, and checks nothing changed.
 #[track_caller]
 fn left_alone(rel: &str, input: &str) {
     let s = Sandbox::new();
@@ -66,8 +47,6 @@ fn left_alone(rel: &str, input: &str) {
     assert_eq!(normalize(&s, &[]), "nothing to normalize\n", "{rel}:\n{input}");
     assert_eq!(s.read(rel), input, "{rel}");
 }
-
-// ------------------------------------------------------------------ what a rewrite changes
 
 #[test]
 fn status_and_kind_synonyms_become_their_canonical_values() {
@@ -188,11 +167,8 @@ fn a_body_that_starts_with_a_blank_line_keeps_one() {
     rewritten(input, want);
 }
 
-// ------------------------------------------------------------------ what is left as it is
-
 #[test]
 fn a_page_with_nothing_to_normalize_is_left_byte_for_byte() {
-    // Keys out of order, a comment, quotes it would not write: none of it is normalize's to change.
     left_alone(
         "projects/p.md",
         "---\n# mine\nowner: me\nstatus: active\nkind: project\ntitle: 'P'\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\nbody\n",
@@ -254,8 +230,6 @@ fn pages_are_listed_in_the_buckets_order_then_by_path() {
     assert_eq!(normalize(&s, &[]), lines(&want));
 }
 
-// ------------------------------------------------------------------ .gitkeep
-
 #[test]
 fn an_empty_gitkeep_is_filled() {
     // brain's test_normalize_fills_an_empty_gitkeep.
@@ -282,8 +256,6 @@ fn pages_come_before_the_gitkeeps() {
     s.write("resources/r.md", "---\ntitle: R\nkind: note\nstatus: active\nowner: me\n---\n\nbody\n");
     assert_eq!(normalize(&s, &[]), lines(&["resources/r.md", "areas/.gitkeep"]));
 }
-
-// ------------------------------------------------------------------ the paths named
 
 #[test]
 fn named_paths_are_the_only_ones_read() {
@@ -329,8 +301,6 @@ fn a_named_path_outside_the_store_is_refused() {
     assert_eq!(std::fs::read_to_string(&outside).expect("read"), "---\ntitle: X\nstatus: wip\n---\n");
 }
 
-// ------------------------------------------------------------------ what git sees
-
 #[test]
 fn in_a_git_store_the_pages_are_what_git_sees() {
     let s = Sandbox::new();
@@ -365,8 +335,6 @@ fn in_a_git_store_hidden_dirs_and_tmp_are_out_and_paths_sort_by_their_parts() {
         assert_eq!(s.read(&format!("{dir}/.gitkeep")), "", "{dir}");
     }
 }
-
-// ------------------------------------------------------------------ refusals
 
 #[test]
 fn a_locked_store_refuses_it() {

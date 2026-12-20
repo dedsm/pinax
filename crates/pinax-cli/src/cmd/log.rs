@@ -1,6 +1,4 @@
-//! `pinax log [MSG] [--for P]` (brain.py's `cmd_log` and `_append_log_entry`). The entry, where it goes and a page's
-//! slice are the Capture context's (`pinax_capture::log`); here the page `--for` names is resolved and its slice
-//! printed, or log.md is read, the entry put in and the file written, and the entry printed.
+//! `pinax log [MSG] [--for P]` (brain.py's `cmd_log` and `_append_log_entry`).
 
 use std::io::Write;
 
@@ -10,7 +8,6 @@ use pinax_kernel::store::ReadError;
 use super::{Context, Ran, unreadable, write};
 use crate::args::LogArgs;
 
-/// Runs `log` with `args`.
 pub fn run(args: &LogArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     match args.page() {
         Some(named) => slice(named, cx, out),
@@ -18,7 +15,6 @@ pub fn run(args: &LogArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     }
 }
 
-/// Prints the slice of the log of the page `named` names.
 fn slice(named: &str, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let page = cx.page(named)?;
     let hits = log::entries_for(&page, &cx.universe.files(), cx.files);
@@ -31,7 +27,6 @@ fn slice(named: &str, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// Puts the entry `message` makes today into log.md, and prints it.
 fn add(message: &str, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let message = Message::new(message)?;
     let path = log::path();

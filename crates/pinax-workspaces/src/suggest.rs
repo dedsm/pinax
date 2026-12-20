@@ -1,7 +1,5 @@
 //! The pages an undecided workspace looks like, best first, and the live areas (brain.py 13534–13562 `_ws_suggest`,
-//! 13589–13591): the repository's name (or the folder's) in a page's slug or title counts 10, in its `links` 5, and each
-//! mention in its body 1, at most 4; a page needs 2 to be suggested (one passing mention of a common word is no lead),
-//! and at most 5 are. A finished page, a MOC and the shapes catalogued elsewhere are never suggested.
+//! 13589–13591).
 
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::{Page, Value, reference, stem};
@@ -11,13 +9,7 @@ use regex::Regex;
 use crate::claims::{Pages, finished};
 use crate::identity::{Kind as WsKind, Workspace};
 
-/// The workspace's name as a whole word, in any case: not next to a letter or a digit.
-///
-/// Our own scan over the regex crate's matches (D-003): brain's pattern bounds the word with lookarounds
-/// (`(?<![a-z0-9])…(?![a-z0-9])`), which the regex crate does not have; a match that fails a bound is dropped and the
-/// scan resumes one character on, as Python's search and findall do. fancy-regex has lookarounds, but a second regex
-/// engine (a backtracking one) for two one-character bounds costs more than these few lines; and bounding the word by
-/// consuming its neighbours (`(?:^|[^a-z0-9])…`) would miss a word whose left neighbour ended the match before.
+// Our own code: D-031, "whole-word scan".
 struct Word(Regex);
 
 impl Word {
@@ -27,7 +19,6 @@ impl Word {
         Word(re)
     }
 
-    /// How many times the word stands in `text`, the matches not overlapping.
     fn count(&self, text: &str) -> usize {
         let bound = |c: Option<char>| c.is_none_or(|c| !c.is_ascii_alphanumeric());
         let (mut n, mut at) = (0, 0);
@@ -50,7 +41,6 @@ impl Word {
     }
 }
 
-/// Whether the page is catalogued somewhere other than index.md (a person, an org, an event, a digest, a series).
 fn catalogued_elsewhere(page: &Page) -> bool {
     ShapeTag::ALL.iter().any(|tag| tag.catalogued_elsewhere() && tag.on(page))
 }
@@ -82,7 +72,6 @@ pub fn suggest(ws: &Workspace, pages: &Pages) -> Vec<String> {
     scored.into_iter().take(5).map(|(_, r)| r.to_owned()).collect()
 }
 
-/// How much the page at `path` looks like the home of the workspace `key`, whose name is `word`.
 fn score(word: &Word, key: &str, path: &RelPath, page: &Page) -> usize {
     let mut score = 0;
     let title = page.get("title").map(Value::to_python_str).unwrap_or_default();

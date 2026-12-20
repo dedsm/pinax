@@ -1,7 +1,5 @@
 //! What the day and health say of reviews (brain.py 8333–8359 `_prepare_items`, 8789–8795 the `review_missing`
-//! token): the Prepare section holds each open review page dated from today to `reviews.lead_days` ahead, and each
-//! review a declared cycle asks for that has no page (`cycles::Cycle::missing`); the token counts the latter. They
-//! reach the day through Attention's DatedSource and TokenSource ports, so Attention never depends on this context.
+//! token), reaching Attention through its DatedSource and TokenSource ports.
 
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
@@ -51,7 +49,6 @@ impl<'a> Reviews<'a> {
         })
     }
 
-    /// The Prepare items, by date, then id.
     fn items(&self, found: &[Cycle<'a>]) -> Vec<Item> {
         let lead = self.config.value(LEAD_DAYS).as_int().unwrap_or(0);
         let mut out = Vec::new();

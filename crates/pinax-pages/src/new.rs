@@ -1,16 +1,4 @@
-//! `pinax new KIND SLUG` (brain.py 3905–4362: the body skeletons and `cmd_new`, less the shape branches of series,
-//! perf reviews and evidence, which E31, E33 and E34 bring): one page, schema-perfect, planned as a write set.
-//!
-//! In brain's order: the slug is parsed (`slug`), dated for an event, and its page refused when its path is taken or
-//! when another file of the store has its stem (a bare `[[stem]]` link would be ambiguous); then the fields are made
-//! (`title`, `kind`, `status`, `owner: me`, `created` and `updated` today, `started` or `finished` as the status
-//! says, then what the flags give, a bare `parent` made a reference), the shape's checked and pinned
-//! (`shapes::ShapeCreator`), the tags sorted once each, and the body is the title's heading over the shape's skeleton,
-//! else the kind's. The page is refused when it breaks the schema (`validate`) or, for a goal, adds a horizon nesting
-//! error to the store (`horizon`); otherwise the plan writes it and prints its path.
-//!
-//! The skeletons are store text: brain's, with its command named `pinax` (the glossary's rename table). Each section
-//! says whether it is rewritten in place or appended to, so "current state" sections do not pile up.
+//! `pinax new KIND SLUG` (brain.py 3905–4362: the body skeletons and `cmd_new`).
 
 use pinax_kernel::date::Date;
 use pinax_kernel::finding::Finding;
@@ -30,7 +18,6 @@ use crate::shapes::ShapeCreator;
 use crate::slug::Slug;
 use crate::validate::{self, validate_page};
 
-/// A project's or an initiative's skeleton.
 const PROJECT: &str = r#"
 <!-- 2-4 lines: what this is, why it matters now, and what "done" looks like. REWRITE. -->
 <!-- TODO: fill -->
@@ -67,7 +54,6 @@ const PROJECT: &str = r#"
 ## Links & sources
 "#;
 
-/// A goal's skeleton.
 const GOAL: &str = r#"
 <!-- 2-4 lines: the outcome by `due`, and why it earns its place: a quarter goal is one
      of the 3-5 live slots; a half or year goal (`horizon`) is the longer outcome
@@ -102,7 +88,6 @@ const GOAL: &str = r#"
 <!-- Questions, risks, blockers. Delete lines as they close — this section should SHRINK. -->
 "#;
 
-/// An area's skeleton.
 const AREA: &str = r#"
 <!-- 2-4 lines: the responsibility, and what "healthy" looks like.
      No end state — if it has one, it's a project, not an area. -->
@@ -133,7 +118,6 @@ const AREA: &str = r#"
 ## Links & sources
 "#;
 
-/// A map of content's skeleton.
 const MOC: &str = r#"
 <!-- What this map is for, and the rule for what belongs in it. -->
 <!-- TODO: fill -->
@@ -151,7 +135,6 @@ const MOC: &str = r#"
 <!-- Optional. Near-misses, so the boundary of the map is explicit. -->
 "#;
 
-/// A resource's skeleton.
 const RESOURCE: &str = r#"
 <!-- What this is, where it came from, and what it's useful FOR. -->
 <!-- TODO: fill -->
@@ -172,7 +155,6 @@ const RESOURCE: &str = r#"
 <!-- Verbatim URL or artifact path. Never paraphrased. -->
 "#;
 
-/// A person's skeleton: a resource by kind, with a shape of its own.
 const PERSON: &str = r#"
 <!-- Who they are, in one line, and how you know them. -->
 <!-- TODO: fill -->
@@ -191,7 +173,6 @@ const PERSON: &str = r#"
 Part of [[people]].
 "#;
 
-/// An organisation's skeleton: the same idea as a person's, catalogued by mocs/orgs.md.
 const ORG: &str = r#"
 <!-- Who they are in one line, and your relationship (employer, client, vendor, counterparty). -->
 <!-- TODO: fill -->
@@ -212,7 +193,6 @@ const ORG: &str = r#"
 Part of [[orgs]].
 "#;
 
-/// An event's skeleton: a dated note written for oneself about one occasion, frozen once it is over.
 const EVENT: &str = r#"
 <!-- One line: what this occasion is, when, with whom — and what it serves (the `parent`). -->
 <!-- TODO: fill -->
@@ -231,7 +211,6 @@ const EVENT: &str = r#"
 <!-- Actions → dstask; decisions → the parent's ## Decisions. Delete each line once it has moved. -->
 "#;
 
-/// A digest's skeleton: the compiled reading of one raw/ file, pinned to it by `source` and `sha256`.
 const DIGEST: &str = r#"
 <!-- What the source is, who produced it, and why it was kept. -->
 <!-- TODO: fill -->
@@ -250,7 +229,6 @@ const DIGEST: &str = r#"
 <!-- Optional. What the source is silent on, so nobody assumes it answered. -->
 "#;
 
-/// The skeleton of a page of `kind`.
 fn kind_skeleton(kind: Kind) -> &'static str {
     match kind {
         Kind::Goal => GOAL,
@@ -261,7 +239,6 @@ fn kind_skeleton(kind: Kind) -> &'static str {
     }
 }
 
-/// A series' skeleton (brain's `_SERIES_BODY`): who it is with and what for, then its purpose and agreements.
 const SERIES: &str = "
 <!-- One line: who this recurring meeting is with and what it is for. -->
 <!-- TODO: fill -->
@@ -277,7 +254,6 @@ const SERIES: &str = "
 <!-- Meetings: `pinax meet <person or id>`. Last and next dates are computed from the meeting pages. -->
 ";
 
-/// An evidence page's skeleton (brain's `_EVIDENCE_BODY`): the dated lines collected for one subject, newest first.
 const EVIDENCE: &str = "
 <!-- What this page collects, and about whom. -->
 
@@ -288,8 +264,6 @@ const EVIDENCE: &str = "
      Existing lines are never edited. -->
 ";
 
-/// A perf review's skeleton (brain's `_PERF_REVIEW_BODY`): what is judged, the assessment, the generated evidence and
-/// the outcome.
 const PERF_REVIEW: &str = "
 <!-- One line: whose review, for which period. -->
 <!-- TODO: fill -->
@@ -311,7 +285,6 @@ const PERF_REVIEW: &str = "
 <!-- APPEND after the review. Agreed goals become goal pages. -->
 ";
 
-/// The skeleton of a page of the shape `tag`.
 fn shape_skeleton(tag: ShapeTag) -> Option<&'static str> {
     match tag {
         ShapeTag::Person => Some(PERSON),
@@ -324,7 +297,6 @@ fn shape_skeleton(tag: ShapeTag) -> Option<&'static str> {
     }
 }
 
-/// The tags that give their skeleton without their flag (`--tags person`, as before brain's v16).
 const TAGGED_SHAPES: [ShapeTag; 3] = [ShapeTag::Person, ShapeTag::Org, ShapeTag::Event];
 
 /// What `new` is asked for: the flags as given, an empty text being none.
@@ -366,17 +338,14 @@ impl From<Unreadable> for NewError {
     }
 }
 
-/// The text given, when it is not empty (brain tests the flags for truth).
 fn given_text(text: Option<&String>) -> Option<&str> {
     text.map(String::as_str).filter(|t| !t.is_empty())
 }
 
-/// A BadValue refusal saying `why`.
 fn bad(why: String) -> NewError {
     NewError::Refused(Refusal::new(RefusalCode::BadValue, why))
 }
 
-/// Whether anything is at `path`: a file, ciphertext or not, a directory, anything but nothing (brain's `exists()`).
 fn exists(files: &dyn StoreFiles, path: &RelPath) -> bool {
     !matches!(files.read_prefix(path, 0), Err(ReadError::Missing))
 }
@@ -513,18 +482,14 @@ pub fn new(
     Ok(plan)
 }
 
-/// A frontmatter value of text.
 fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
 }
 
-/// Python's `str.strip()`.
 fn strip(s: &str) -> &str {
     crate::page::strip(s)
 }
 
-/// StemClash when a markdown file of the store (what git sees, or a walk finds; hidden directories and `tmp/` out)
-/// already has the stem `wanted`: the stems are store-unique, as `mv` keeps them, so a bare link names one page.
 fn stem_unique(listed: &[RelPath], wanted: &str) -> Result<(), Refusal> {
     let clash: Vec<&str> = discover::with_stem(listed, wanted).into_iter().map(RelPath::as_str).collect();
     if clash.is_empty() {
@@ -538,15 +503,10 @@ fn stem_unique(listed: &[RelPath], wanted: &str) -> Result<(), Refusal> {
     Err(Refusal::new(RefusalCode::StemClash, why))
 }
 
-/// The horizon nesting errors saving the goal `page` at `path` would add to the store: what is already wrong there
-/// does not block a new page (brain's `_horizon_findings`).
 fn horizon_added(path: &RelPath, page: &Page, store: &Store<'_>) -> Result<Vec<Finding>, NewError> {
     Ok(horizon::added(&on_disk(store)?, path, page))
 }
 
-/// The store's pages with frontmatter, read from the working tree in discovery's order, for a writer's check over
-/// the whole store: a page that cannot be read (still ciphertext, not text) is Unreadable, never passed over, so the
-/// check never vouches for a page it could not see.
 pub(crate) fn on_disk(store: &Store<'_>) -> Result<Vec<(RelPath, Page)>, Unreadable> {
     let mut pages = Vec::new();
     for p in discover::pages(store.listed) {
@@ -595,7 +555,6 @@ mod tests {
         }
     }
 
-    /// The plan for `request` in a store of `files`, each listed.
     fn plan(request: &Request, shape: Option<&dyn ShapeCreator>, files: &[(&str, &[u8])]) -> Result<Plan, NewError> {
         let listed: Vec<RelPath> = files.iter().map(|(p, _)| path(p)).collect();
         let files = files.iter().fold(MemoryStore::new(), |store, (p, bytes)| store.with(path(p), *bytes));
@@ -604,7 +563,6 @@ mod tests {
         new(request, shape, &Store { files, listed: &listed, extra: &extra }, &NoLinks, today())
     }
 
-    /// A Links context with nothing to say: the shapes here pin no reference to a person.
     struct NoLinks;
 
     impl StoreLinks for NoLinks {

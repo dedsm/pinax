@@ -1,14 +1,9 @@
-//! The adapter's worker pool: the blobs it decrypts or judges, each a git process and its git-crypt runs, up to
-//! `WORKERS` at a time (brain's `_DECRYPT_WORKERS`). std's scoped threads do it; rayon is not worth a dependency for
-//! its two callers (D-003).
+//! The adapter's worker pool (brain's `_DECRYPT_WORKERS`).
+//! Our own code: D-031, "worker pool".
 
-/// How many git processes the pool runs at once.
 pub(crate) const WORKERS: usize = 8;
 
-/// `f` over each of `items`, up to `WORKERS` at a time, in their order. Each worker takes a share of them in turn and
-/// stops after the first answer `stop` holds for, so a failure costs no more reads of its share. None for an item no
-/// worker read: one after a stop in its share (always later in `items` than that answer), or one whose worker
-/// panicked, which read nothing it can vouch for.
+// None for an item no worker read: one after a stop in its share, or one whose worker panicked.
 pub(crate) fn parallel_map<T: Sync, R: Send>(
     items: &[T],
     f: impl Fn(&T) -> R + Sync,

@@ -1,10 +1,4 @@
-//! `pinax commit [-m MSG] [--log E] [paths] [--paths-from-stdin]` (brain.py's `cmd_commit`, `_store_relpath`). The
-//! commit is the Commits context's (`pinax_commits::commit`); here, in brain's order, a directory that is no
-//! repository is refused, then paths given both ways, then a store whose hooks git would not run (the Commits
-//! context's check: the commit would skip its gate), then a store newer than the binary (the Store lifecycle
-//! context's verdict on the highest stamp of HEAD, the index and the working tree), then the paths are read (from
-//! stdin, NUL-separated, read whole once) and made store paths, and git's own account of the commit is printed. The
-//! fixed clock's refusal comes before all of it, at the root.
+//! `pinax commit [-m MSG] [--log E] [paths] [--paths-from-stdin]` (brain.py's `cmd_commit`, `_store_relpath`).
 //!
 //! A bare relative path is the store's, whatever the working directory: an agent in another repository names
 //! `projects/x.md` and means the store's. Only `.`, `..`, `./…` and `../…` are read from the working directory, and
@@ -26,7 +20,6 @@ use super::check::stamps;
 use super::{Context, Ran, encrypted, generated_files};
 use crate::args::CommitArgs;
 
-/// Runs `commit` with `args`: git's output, then, when it did not commit, why; its exit status.
 pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let recorded = committed(args, cx)?;
     out.write_all(&recorded.stdout)?;
@@ -37,7 +30,6 @@ pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     Err(failed().into())
 }
 
-/// The commit `args` ask for, or the refusal that stops it.
 fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports::Recorded, Refusal> {
     cx.repository()?;
     if args.paths_from_stdin && !args.paths.is_empty() {
@@ -69,8 +61,7 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
     commit(&request, &store)
 }
 
-/// The paths on stdin, NUL-separated (`git ls-files -z … | pinax commit --paths-from-stdin`): names with spaces stay
-/// whole, and however many there are, one commit. Read whole, once (D-011).
+// NUL-separated, read whole once (D-011): names with spaces stay whole, and however many there are, one commit.
 fn stdin_paths() -> Result<Vec<PathBuf>, Refusal> {
     let mut text = String::new();
     io::stdin()
@@ -83,9 +74,7 @@ fn stdin_paths() -> Result<Vec<PathBuf>, Refusal> {
     Ok(paths)
 }
 
-/// The store path `raw` names: absolute as it is, `.`/`..`-led from the working directory, any other from the
-/// store's root; its links followed as far as it exists (as brain's `resolve`), and refused outside the store or on
-/// its root.
+// As brain's `resolve`: links followed as far as the path exists.
 fn store_path(raw: &Path, cx: &Context<'_>) -> Result<RelPath, Refusal> {
     let text = raw.to_string_lossy();
     let from_cwd = text == "." || text == ".." || text.starts_with("./") || text.starts_with("../");

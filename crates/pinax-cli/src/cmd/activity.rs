@@ -1,8 +1,4 @@
-//! `pinax activity [--warm] [--json]` (brain.py's `_warm` and `cmd_activity`, 11985–12016): the activity clock by
-//! hand, each page's activity date and its evidence; `--warm` builds its cache in full and says how many pages it
-//! dated. The clock and both renderings are the Activity context's (`clock`); its history and its cache are read
-//! through the git adapter, with no time budget. Every page is dated, with frontmatter or without; a page that cannot
-//! be read is passed over, as brain passes it over.
+//! `pinax activity [--warm] [--json]` (brain.py's `_warm` and `cmd_activity`, 11985–12016).
 
 use std::io::Write;
 
@@ -15,8 +11,6 @@ use pinax_pages::page::Page;
 use super::{Context, Ran, json};
 use crate::args::ActivityArgs;
 
-/// Runs `activity` with `args`: the dates on stdout, the degraded clock's note on stderr; exit 0. With `--warm`, the
-/// count of pages dated, exit 0, or the degraded clock's state on stderr, exit 1.
 pub fn run(args: &ActivityArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let pages: Vec<(RelPath, Option<Page>)> = discover::pages(&cx.universe.files())
         .into_iter()

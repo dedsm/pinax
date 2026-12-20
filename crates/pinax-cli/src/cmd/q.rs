@@ -1,8 +1,4 @@
-//! `pinax q` (brain.py's `cmd_query`, 3818–3904): the pages passing every filter given, as text rows or as page JSON.
-//! The filters, the order and both renderings are the Pages context's (`query`), the page `--under` names and its
-//! descendants the Links context's reference graph; here the pages are read, each one's milestones scanned from its
-//! body as the lints read it, and the rows printed. `--stale DAYS` keeps the pages the Activity context finds quiet
-//! for more than DAYS (`effective::stale`, over the activity clock), the degraded clock's warning on stderr.
+//! `pinax q` (brain.py's `cmd_query`, 3818–3904).
 
 use std::io::Write;
 
@@ -19,8 +15,6 @@ use pinax_pages::query::{Filter, Listed, json as page_json, query, text};
 use super::{Context, Ran, json, unreadable};
 use crate::args::QueryArgs;
 
-/// Runs `q` with `args`: the rows on stdout (with `--stale`, the degraded clock's warning on stderr), exit 0; a refusal (`--under` names no page, a page cannot be read) on
-/// stderr, exit 1.
 pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let (filter, mut pages) = listed(args, cx)?;
     if let Some(days) = args.stale {
@@ -43,8 +37,7 @@ pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     Ok(0)
 }
 
-/// The filter `args` give, and the store's pages with frontmatter, each with its body's milestones. The page `--under`
-/// names is resolved before any page is read, as brain does.
+// The page `--under` names is resolved before any page is read, as brain does.
 fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), Refusal> {
     // brain tests the text flags for truth: an empty one filters nothing (`--due-before` and `--tag` below too).
     let under = args.under.as_deref().filter(|u| !u.is_empty()).map(|named| cx.page(named)).transpose()?;

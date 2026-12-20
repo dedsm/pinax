@@ -1,13 +1,5 @@
 //! The write set of a commit (brain.py 12083–12180: `_generated_files`, `_classify_path`, `_stageable`, `_git_add`,
-//! `_stage_text`, `_covered`): the paths a commit owns, each classified before anything is staged; the staged paths
-//! it does not own, which it refuses to commit; the generated files, which the staged reindex stages without anyone
-//! asking and so are no one's to refuse; and a text staged without its working file, never as plaintext for a path
-//! that must be encrypted.
-//!
-//! The write set is an aggregate (AGENTS.md rule 8): a `WriteSet` is built only by `WriteSet::claim`, which has found
-//! every path and refused any staged path the commit does not own, and only it stages paths; a `CheckedBlob` is built
-//! only by `checked_blob`, which refuses plaintext where ciphertext must be, and only it is placed in the index. No
-//! caller can stage a path or a blob that skipped its check.
+//! `_stage_text`, `_covered`).
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -21,22 +13,19 @@ use crate::ports::{Index, IndexError};
 pub fn generated_files(providers: &[&dyn GeneratedFile]) -> Vec<RelPath> {
     std::iter::once(INDEX.clone()).chain(providers.iter().map(|p| p.path())).collect()
 }
-
 /// Where a path is: what staging it does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Found {
-    /// In the working tree: `add -A` stages its content, or the deletion of what is gone under it.
+    // In the working tree: `add -A` stages its content, or the deletion of what is gone under it.
     Tree,
-    /// In the index alone, gone from the working tree: `add -A` stages its deletion.
+    // In the index alone, gone from the working tree: `add -A` stages its deletion.
     Index,
-    /// In HEAD alone: already a staged deletion, nothing to add.
+    // In HEAD alone: already a staged deletion, nothing to add.
     Head,
-    /// Nowhere: a typo.
+    // Nowhere: a typo.
     Nowhere,
 }
 
-/// Where `path` is, the working tree asked first (anything there, a directory or a file that cannot be read
-/// included).
 fn find(path: &RelPath, files: &dyn StoreFiles, index: &dyn Index) -> Result<Found, Refusal> {
     if !matches!(files.read_prefix(path, 0), Err(ReadError::Missing)) {
         return Ok(Found::Tree);
@@ -50,9 +39,8 @@ fn find(path: &RelPath, files: &dyn StoreFiles, index: &dyn Index) -> Result<Fou
     Ok(Found::Nowhere)
 }
 
-/// The paths among `paths` that `add -A` stages, every one classified first: a path that is nowhere refuses the
-/// commit before anything is staged (a typo must not become a half-staged commit), and a path in HEAD alone is
-/// already a staged deletion.
+// Every path is classified first: one that is nowhere refuses the commit before anything is staged (a typo must not
+// become a half-staged commit).
 fn stageable(paths: &[RelPath], files: &dyn StoreFiles, index: &dyn Index) -> Result<Vec<RelPath>, Refusal> {
     let mut todo = Vec::new();
     let mut unknown = Vec::new();
@@ -69,12 +57,10 @@ fn stageable(paths: &[RelPath], files: &dyn StoreFiles, index: &dyn Index) -> Re
     Ok(todo)
 }
 
-/// Whether the staged path `staged` is one of `paths`, or under one of them.
 fn covered(staged: &str, paths: &[RelPath]) -> bool {
     paths.iter().any(|p| staged == p.as_str() || staged.strip_prefix(p.as_str()).is_some_and(|r| r.starts_with('/')))
 }
 
-/// The staged paths the commit of `paths` does not own: neither among them nor one of the `generated` files.
 fn foreign(staged: &[String], paths: &[RelPath], generated: &[RelPath]) -> Vec<String> {
     staged
         .iter()
@@ -83,7 +69,6 @@ fn foreign(staged: &[String], paths: &[RelPath], generated: &[RelPath]) -> Vec<S
         .collect()
 }
 
-/// The refusal of a commit while `foreign` paths are staged.
 fn foreign_refusal(foreign: &[String]) -> Refusal {
     Refusal::new(
         RefusalCode::ForeignStaged,
@@ -96,7 +81,6 @@ fn foreign_refusal(foreign: &[String]) -> Refusal {
     )
 }
 
-/// Stages `paths` (`add -A`); git's refusal stops the commit.
 fn add(paths: &[RelPath], index: &dyn Index) -> Result<(), Refusal> {
     if paths.is_empty() {
         return Ok(());
@@ -106,13 +90,12 @@ fn add(paths: &[RelPath], index: &dyn Index) -> Result<(), Refusal> {
         .map_err(|e| Refusal::new(RefusalCode::BadValue, format!("staging failed:\n{}", e.to_string().trim())))
 }
 
-/// The write set of a commit: the paths it owns, each found in the working tree, the index or HEAD, with no staged
-/// path it does not own; and the log entry's blob, checked, when it has one.
+/// The write set of a commit: the paths it owns, found in the working tree, the index or HEAD, with no staged path it
+/// does not own, and the log entry's blob, checked, when it has one. Only `WriteSet::claim` builds one, and only it
+/// stages paths.
 #[derive(Debug)]
 pub struct WriteSet {
-    /// What `add -A` stages: the paths in the working tree or the index (one in HEAD alone is already a deletion).
     todo: Vec<RelPath>,
-    /// The log's checked blob, placed after the paths.
     log: Option<CheckedBlob>,
 }
 
@@ -146,8 +129,8 @@ impl WriteSet {
     }
 }
 
-/// A blob written through the clean filter its path takes, known to be ciphertext where it must be: the one thing a
-/// text is staged as.
+/// A blob written through the clean filter its path takes, known to be ciphertext where it must be. Only
+/// `checked_blob` builds one, and only it is placed in the index.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckedBlob {
     path: RelPath,
@@ -171,7 +154,6 @@ pub fn checked_blob(path: &RelPath, text: &str, encrypted: bool, index: &dyn Ind
     Ok(CheckedBlob { path: path.clone(), id: blob.id })
 }
 
-/// Stages `blob` at its path.
 fn place(blob: &CheckedBlob, index: &dyn Index) -> Result<(), Refusal> {
     let path = &blob.path;
     index
@@ -185,7 +167,6 @@ pub fn stage_text(path: &RelPath, text: &str, encrypted: bool, index: &dyn Index
     place(&checked_blob(path, text, encrypted, index)?, index)
 }
 
-/// A read or a write of the index git could not do, as a refusal; the fixed clock's own refusal as itself.
 pub(crate) fn git_refusal(error: IndexError) -> Refusal {
     match error {
         IndexError::FixedClock(why) => Refusal::new(RefusalCode::FixedClockCommit, why),

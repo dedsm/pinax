@@ -1,6 +1,5 @@
 //! A day item (brain.py 8157–8218 `_ITEM_BLANK`, `_item`, `_page_item`, 8789 `_milestone_id`; 7998–8000
-//! `FLAG_ORDER`; 8671–8680, a task's): one entry of a section or of the pick (a page, a milestone, a task, later a
-//! meeting or a review), with the figures that rank it and its flags, kept in the flags' order.
+//! `FLAG_ORDER`; 8671–8680, a task's).
 
 use std::collections::BTreeSet;
 
@@ -143,7 +142,6 @@ pub struct Item {
     pub series: Option<SeriesRef>,
 }
 
-/// The text of `key` when the page has a value Python reads as true (`f.get(key) or None`).
 pub(crate) fn truthy(page: &Page, key: &str) -> Option<String> {
     page.get(key).filter(|v| !v.is_falsy()).map(Value::to_python_str)
 }
@@ -275,7 +273,6 @@ impl Item {
 
 #[cfg(test)]
 impl Item {
-    /// An item `id` of no page, with no flag: what a test of the ranking needs.
     pub(crate) fn bare(id: &str) -> Item {
         Item {
             kind_of: ItemType::Page,
@@ -304,9 +301,8 @@ impl Item {
     }
 }
 
-/// The dated items a context contributes to the day beside the pages', the milestones' and the tasks' (the Meetings
-/// context's meetings, brain's `_meeting_items`): those overdue, which join the Overdue section, and those upcoming,
-/// the Meetings section's. The day reads them through this port, so Attention never depends on the context.
+/// The dated items a context contributes to the day beside the pages', the milestones' and the tasks' (brain's
+/// `_meeting_items`): those overdue and those upcoming, which the day reads through this port.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Dated {
     pub overdue: Vec<Item>,

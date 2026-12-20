@@ -1,17 +1,11 @@
-//! Page discovery: which of the store's files are pages, and which are `.gitkeep`s, in brain's order (brain.py's
-//! `bucket_pages`, `all_pages`, `_not_a_page_dir`, `_store_md_files` and `_store_gitkeeps`).
-//!
-//! A page is a `.md` file under a page bucket; a file under a hidden directory (`.git`, `.obsidian`, Obsidian's
-//! `.trash`) or under the scratch folder `tmp/` is never one. Pages come bucket by bucket in the buckets' order, then
-//! by path, a path compared part by part as Python compares paths (`a/x.md` before `a-b/x.md`, where the text's order
-//! would put `-` first).
+//! Page discovery (brain.py's `bucket_pages`, `all_pages`, `_not_a_page_dir`, `_store_md_files` and
+//! `_store_gitkeeps`).
 
 use pinax_kernel::relpath::RelPath;
 
 use crate::page::stem;
 use crate::schema::{Bucket, GITKEEP_NAME};
 
-/// The directories of `path` (its parts but the last).
 fn dirs(path: &RelPath) -> Vec<&str> {
     let mut parts: Vec<&str> = path.as_str().split('/').collect();
     parts.pop();
@@ -44,7 +38,6 @@ pub fn bucket_of(path: &RelPath) -> Option<Bucket> {
     dirs(path).first().and_then(|d| Bucket::of_dir(d))
 }
 
-/// The parts of `path`, the key Python sorts paths by.
 fn parts(path: &RelPath) -> Vec<&str> {
     path.as_str().split('/').collect()
 }

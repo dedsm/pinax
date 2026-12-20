@@ -1,8 +1,5 @@
 //! The store's hooks directory (the Commits context's HooksDir; brain.py 12470–12538: `_hooks_dir`,
-//! `_hooks_problems`' reads and `_install_hooks`): `.git/hooks`, or in a linked worktree (whose `.git` is a file) the
-//! common git directory's, which every worktree shares; the shims in it; and where git runs hooks from
-//! (`rev-parse --git-path hooks`, which a `core.hooksPath` moves). Paths are compared with their links resolved as
-//! far as they exist, as Python's `os.path.realpath` resolves them.
+//! `_hooks_problems`' reads and `_install_hooks`).
 
 use std::ffi::OsStr;
 use std::fs;
@@ -15,7 +12,6 @@ use pinax_exec::run::RunOutcome;
 
 use crate::repo::Repo;
 
-/// The git config key that names the directory git runs hooks from.
 const HOOKS_PATH: &str = "core.hooksPath";
 
 impl HooksDir for Repo {
@@ -71,8 +67,7 @@ impl HooksDir for Repo {
     }
 }
 
-/// `path` with its links resolved as far as it exists (Python's non-strict `realpath`): the longest part that
-/// exists resolved, the rest joined to it as it is.
+// As Python's non-strict `os.path.realpath`: links resolved as far as the path exists.
 fn resolved(path: &Path) -> PathBuf {
     let mut rest = Vec::new();
     let mut head = path;

@@ -1,33 +1,25 @@
-//! Generated regions (brain.py 344–349 and 6697–6701, `GEN_REGION_RE` and `_blank_generated`): the text between
-//! `<!-- BEGIN generated: <what> -->` and `<!-- END generated -->`, which the CLI writes and the author does not. The
-//! link lint reads it; the lints of what the author wrote (the state lint, milestones) read a page's text with its
-//! generated regions blanked (`blank`), its newlines kept so no line moves, as the blanking module builds it.
+//! Generated regions (brain.py 344–349 and 6697–6701, `GEN_REGION_RE` and `_blank_generated`).
 
 use std::sync::LazyLock;
 
 use regex::Regex;
 
-/// A generated region, across lines.
 static REGION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)<!-- BEGIN generated:[^\n]*?-->.*?<!-- END generated -->").expect("a valid pattern")
 });
 
-/// The marker that opens the region `pinax reindex` writes in index.md (brain's `GEN_BEGIN`, renamed).
+/// The marker that opens the region `pinax reindex` writes in index.md (brain's `GEN_BEGIN`).
 pub const BEGIN: &str = "<!-- BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->";
 
-/// The marker brain wrote where `BEGIN` goes: recognised as the region's opening, and rewritten as `BEGIN`.
+/// The marker brain wrote where `BEGIN` goes: read as the region's opening and rewritten as `BEGIN`.
 pub const BRAIN_BEGIN: &str = "<!-- BEGIN generated: run `brain reindex` — hand edits here are overwritten -->";
 
 /// The marker that closes a generated region (brain's `GEN_END`).
 pub const END: &str = "<!-- END generated -->";
 
-/// `text` with the region `BEGIN` (or `BRAIN_BEGIN`) opens holding `body`, between `BEGIN` and `END`, each a blank
-/// line apart (brain's `_reindex_render`, 3571–3585). Everything before the opening marker and after the `END` that
-/// closes it is kept, the blank lines around the region made one; a text without a whole region (no opening marker,
-/// or none closed after it) keeps all it has and gets the region at its end.
-///
-/// The region closes at the first `END` after its opening marker, where brain took the text's first `END`: another
-/// generated region written before the index's would have duplicated the index's region at every run.
+/// `text` with the region `BEGIN` (or `BRAIN_BEGIN`) opens holding `body`, between `BEGIN` and `END` (brain's
+/// `_reindex_render`, 3571–3585). A text without a whole region keeps all it has and gets the region at its end. The
+/// region closes at the first `END` after its opening marker, where brain took the text's first `END`.
 pub fn rewrite(text: &str, body: &str) -> String {
     let region = format!("{BEGIN}\n\n{body}\n\n{END}");
     let opened = [BEGIN, BRAIN_BEGIN].into_iter().filter_map(|m| text.find(m).map(|at| (at, m.len()))).min();

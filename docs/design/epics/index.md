@@ -66,7 +66,7 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
   - **Open decisions**: `none`, or what must be decided first (the story is not ready until then).
   - **Done when**: the commands that prove the story, run on the branch after the build: the black-box tests that
     show what it delivers (`scripts/dev test tests/tests/<name>.rs`…), then `scripts/dev check`
-    (`scripts/dev check --nix` adds the Nix module checks, from ST36). Never a crate's own tests (see "Slicing").
+    (`scripts/dev check --nix` adds the Nix module checks). Never a crate's own tests (see "Slicing").
   - **Contexts**: the runtime contexts of the architecture declaration the story works in (each with a crate), by their
     declared names, separated by semicolons (a name may hold a comma), in the declaration's order:
     `- **Contexts**: Pages; Command line (composition root)`. Acceptance tests and Documentation are every story's and
@@ -91,7 +91,7 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     it is, so a refactor whose tests commit holds no failing test has no red; the gate refuses its change when it edits
     or deletes a black-box test or a golden it did not add (on the net change from the base: a test file it only adds
     lines to, a test of the fix the swap makes, is named for the reviewer, never refused; a golden stays byte for
-    byte), and the general reviewer checks the deletion it names against the diff. The loop reads the field from ST78 on.
+    byte), and the general reviewer checks the deletion it names against the diff.
 
 Story ids are unique across all epics.
 
@@ -103,7 +103,7 @@ story. Small outcomes cheaper to build and review together than apart (the same 
 outside read they all need) may share a story as a declared bundle: its text names each outcome and says what bundles
 them, its criteria name each, the reviewers judge each, and a revert takes the bundle whole. A fix, a feature and a
 refactor never share a story, except a refactor the feature needs, which its text declares with what must not change,
-and a small fix of an earlier story's code in the same context, which the next story there may carry when David
+and a small fix of an earlier story's code in the same context, which the next story there may carry when the owner
 chooses it (a few lines, in commits of their own naming `Fixes-story:`, its criterion and its outcome named in the
 story's text), rather than pay a build's fixed cost alone.
 Every split pays a build's fixed cost again (a brief, the tests, the reviews, the full checks, CI): an outcome is
@@ -132,27 +132,27 @@ A crate's own tests (unit tests in its `src/`, a `tests/` of its own) cover what
 timeout, a codec's grammar with proptest, a refusal an earlier one always pre-empts. They are written with the code,
 the reviewers read them, and they are never a story's done check. The build loop's own stories (EP16) are the one
 exception: their black box is the loop's scripts, driven by `.claude/skills/pinax/test/`. The loop is one capability,
-so a story of it carries the proposals a retro has David accept together, each a behaviour of the loop, and is split
-only by what it risks: a change to the declaration goes apart, with its decision record (ST50).
+so a story of it carries the proposals the owner accepts from a retro together, each a behaviour of the loop, and is split
+only by what it risks: a change to the declaration goes apart, with its decision record.
 
 ## Epics
 
-| Epic | Title | Stories |
-|---|---|---|
-| [EP1](ep01-foundation.md) | The binary, the clock, enforced boundaries and the store files | ST01, ST38, ST02, ST03 |
-| [EP2](ep02-configuration.md) | The store configuration | ST04, ST05 |
-| [EP3](ep03-git-and-crypt-state.md) | Git and the encryption state | ST40 |
-| [EP4](ep04-pages-and-links.md) | Pages and links | ST41, ST08 |
-| [EP5](ep05-check.md) | Checking a store | ST09, ST10, ST53, ST11, ST43 |
-| [EP6](ep06-writers.md) | Writing pages | ST12, ST13 |
-| [EP7](ep07-mv.md) | Moving pages | ST14 |
-| [EP8](ep08-capture.md) | Capture and the log | ST15, ST56, ST87 |
-| [EP9](ep09-commit-gate.md) | The commit gate, commits and hooks | ST16, ST17, ST18, ST21 |
-| [EP10](ep10-activity.md) | The activity clock | ST19, ST20, ST51 |
-| [EP11](ep11-encryption-and-lifecycle.md) | Encryption verbs and starting a store | ST22, ST23, ST55, ST24, ST44 |
-| [EP12](ep12-day-and-review.md) | What now: promises, day, health, review and notify | ST25, ST45, ST52, ST27, ST28, ST29 |
-| [EP13](ep13-workspaces.md) | Workspaces | ST30 |
-| [EP14](ep14-meetings-and-reviews.md) | Meetings, evidence and performance reviews | ST31, ST32, ST33, ST34 |
-| [EP15](ep15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module | ST35, ST37, ST36 |
-| [EP16](ep16-build-loop.md) | The build loop | ST48, ST49, ST50, ST57, ST54, ST60, ST61, ST58, ST59, ST62, ST63, ST64, ST65, ST66, ST67, ST68, ST69, ST70, ST71, ST72, ST73, ST74, ST76, ST78, ST79, ST80, ST86 |
-| [EP17](ep17-tools-before-our-own-code.md) | Tools before our own code: the landed code's swaps | ST81, ST82, ST83, ST84, ST85 |
+| Epic | Title |
+|---|---|
+| [EP1](ep01-foundation.md) | The binary, the clock, enforced boundaries and the store files |
+| [EP2](ep02-configuration.md) | The store configuration |
+| [EP3](ep03-git-and-crypt-state.md) | Git and the encryption state |
+| [EP4](ep04-pages-and-links.md) | Pages and links |
+| [EP5](ep05-check.md) | Checking a store |
+| [EP6](ep06-writers.md) | Writing pages |
+| [EP7](ep07-mv.md) | Moving pages |
+| [EP8](ep08-capture.md) | Capture and the log |
+| [EP9](ep09-commit-gate.md) | The commit gate, commits and hooks |
+| [EP10](ep10-activity.md) | The activity clock |
+| [EP11](ep11-encryption-and-lifecycle.md) | Encryption verbs and starting a store |
+| [EP12](ep12-day-and-review.md) | What now: promises, day, health, review and notify |
+| [EP13](ep13-workspaces.md) | Workspaces |
+| [EP14](ep14-meetings-and-reviews.md) | Meetings, evidence and performance reviews |
+| [EP15](ep15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module |
+| [EP16](ep16-build-loop.md) | The build loop |
+| [EP17](ep17-tools-before-our-own-code.md) | Tools before our own code: the landed code's swaps |

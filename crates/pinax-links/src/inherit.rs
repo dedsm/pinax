@@ -1,11 +1,5 @@
 //! Field inheritance (brain.py 2374–2444: `Resolved`, `_FIELD_CONFIG_KEY`, `_quiet_config_key`, `_own_field`,
-//! `_resolve_field`): the value in force for a per-page setting and where it comes from. The layers, lowest first:
-//! the configuration key the setting answers to (its default, pinax.toml or local.toml, as the configuration says),
-//! then each ancestor through `parent` that sets the field, farthest first, for a field that inherits, then the page
-//! itself where the field is allowed on it; the last layer applies. A value the field does not take sets nothing.
-//!
-//! `quiet_days` answers to `quiet.blocked` on a blocked page, which nothing overrides; otherwise to the key of the
-//! page's attention (`quiet.ordinary` without one), and an ancestor's reaches only a page with no attention.
+//! `_resolve_field`).
 
 use std::fmt;
 
@@ -33,12 +27,10 @@ pub enum PerPage {
 }
 
 impl PerPage {
-    /// The field's name.
     pub fn name(self) -> &'static str {
         self.into()
     }
 
-    /// The field of the registry.
     fn field(self) -> &'static Field {
         // Each name is a field of the registry; the tests resolve every one.
         field(self.name()).unwrap_or_else(|| panic!("{} is not a field of the registry", self.name()))
@@ -91,7 +83,7 @@ impl fmt::Display for Source {
 /// A setting in force: every layer that sets it, lowest first; the last applies.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Setting {
-    /// The configuration's layer, then the others; never empty.
+    // Never empty: `resolve` always gives the configuration's layer.
     chain: Vec<(Source, Value)>,
 }
 
@@ -101,7 +93,6 @@ impl Setting {
         &self.chain
     }
 
-    /// The layer that applies, and its value.
     fn applied(&self) -> &(Source, Value) {
         // `resolve` always gives the configuration's layer.
         self.chain.last().unwrap_or_else(|| unreachable!("a setting has its configuration's layer"))
@@ -130,8 +121,6 @@ impl Setting {
     }
 }
 
-/// The configuration key `quiet_days` answers to on `page`: its status first (a blocked page has its own), then its
-/// attention.
 fn quiet_key(page: &Page) -> &'static str {
     if page.text("status") == Some(Status::Blocked.name()) {
         return "quiet.blocked";
@@ -143,7 +132,6 @@ fn quiet_key(page: &Page) -> &'static str {
     }
 }
 
-/// `page`'s own value of `f`, typed, when it has one the field takes.
 fn own(page: &Page, f: &Field) -> Option<Value> {
     let written = page.get(f.name)?;
     let Written::Text(text) = written else { return None };
@@ -244,7 +232,7 @@ mod tests {
         }
     }
 
-    /// brain's test_fast_config, `PageChain.test_worked_table`'s rows on an ancestor and an attention.
+    // brain's test_fast_config, `PageChain.test_worked_table`'s rows on an ancestor and an attention.
     #[test]
     fn an_ancestors_quiet_days_reaches_only_a_page_with_no_attention() {
         let config = Resolved::defaults();

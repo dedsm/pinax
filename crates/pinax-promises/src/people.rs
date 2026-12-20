@@ -1,10 +1,5 @@
 //! Who a task is with, and whether it is owed or waited on (brain.py 8384–8411 `_person_tags`, `_owed_threshold`;
 //! 8683–8701, the day's owed and waiting tasks).
-//!
-//! A task names people by its dstask tags: a person page's `dstask_tag`, else its file's stem; a series' tag stands
-//! for the people it is `with`. A task tagged `tasks.owed_tag` is one I owe, one tagged `tasks.waiting_tag` one owed
-//! to me (both tags: both); an owed task alerts past the smallest non-zero `owed_alert_days` among its people (a
-//! person without one takes the store's), else the store's; 0 is never.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,14 +12,10 @@ use pinax_pages::schema::ShapeTag;
 
 use crate::task::Task;
 
-/// The key of the tag marking a task I owe.
 const OWED_TAG: &str = "tasks.owed_tag";
-/// The key of the tag marking a task I wait on.
 const WAITING_TAG: &str = "tasks.waiting_tag";
-/// The key of the store's owed alert.
 const OWED_ALERT: &str = "tasks.owed_alert_days";
 
-/// The text of `key` on `page` when Python reads it as true.
 fn truthy(page: &Page, key: &str) -> Option<String> {
     page.get(key).filter(|v| !v.is_falsy()).map(Value::to_python_str)
 }
@@ -65,9 +56,7 @@ impl Tags {
 
 /// The store's people as dstask tags name them, and what each sets of the owed alert.
 pub struct People<'a> {
-    /// Each tag and the person stems it stands for.
     tags: BTreeMap<String, Vec<String>>,
-    /// The person pages, by stem.
     persons: BTreeMap<&'a str, &'a Node>,
     index: RefIndex<'a>,
     config: &'a Resolved,
@@ -109,7 +98,6 @@ impl<'a> People<'a> {
         age.filter(|&age| threshold > 0 && age > threshold).map(|_| threshold)
     }
 
-    /// The days an owed task with `people` may age before it alerts; 0 is never.
     fn owed_threshold(&self, people: &[String]) -> i64 {
         let store = self.config.value(OWED_ALERT).as_int().unwrap_or(0);
         let values: Vec<i64> = people

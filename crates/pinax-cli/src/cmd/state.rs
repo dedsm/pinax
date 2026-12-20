@@ -1,11 +1,5 @@
-//! What `day` and `health` read (brain.py 8617–8664 `_state`'s reads, 6929–6992 `_collect`, 8521–8616): the store, or
-//! the fact that there is none, or that it is locked; then its configuration (its defaults when it is invalid or cannot
-//! be read, and why), its pages with frontmatter and their milestones (a page that cannot be read is named, one still
-//! ciphertext left to the encryption token), the activity clock (within this machine's `activity.budget_seconds` when
-//! the reader is bounded), dstask's open tasks and the pages' mentions of them, git, the crypt state, and the store's
-//! upkeep the store tokens come from: the encryption findings, the stamp, the hooks, the inbox, log.md, the digests,
-//! the links, mocs/now.md and the remote (fetched first when the reader asks). Both commands compute the one briefing
-//! from it, so they cannot disagree.
+//! What `day` and `health` read (brain.py 8617–8664 `_state`'s reads, 6929–6992 `_collect`, 8521–8616): both compute
+//! the one briefing from it, so they cannot disagree.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -49,40 +43,26 @@ use pinax_views::day::{DayConfig, DayStore};
 
 use super::Context;
 
-/// What a reader asks of the read.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Ask {
-    /// `--no-dstask`: dstask never runs.
     pub no_dstask: bool,
-    /// Fetch from the remote first, within this bound.
     pub fetch: Option<Duration>,
-    /// `--stale N`: N over every page's quiet threshold.
     pub stale: Option<i64>,
-    /// Read the activity clock with no time budget (`health --notify`).
     pub unbounded: bool,
-    /// `review`: its view too, with this many log entries.
     pub review: Option<usize>,
 }
 
-/// The briefing, and what the documents say of the store beside it.
 pub struct Briefed {
     pub briefing: Briefing,
-    /// The store, as the day's document names it; none when there is no store.
     pub store: Option<DayStore>,
     pub config: DayConfig,
-    /// `due.window_days`, which the day's text counts within.
     pub window: i64,
-    /// Whether the store is locked: nothing of it was read.
     pub locked: bool,
-    /// PERSONAL.md's text, when it can be read.
     pub personal: Option<String>,
-    /// The review's view, when the reader asked for it.
     pub review: Option<ReviewView>,
-    /// The configuration's problems, each its message; or why it could not be read at all.
     pub config_read: ConfigRead,
 }
 
-/// The store's repository, as the briefing reads it.
 pub(super) fn git(cx: &Context<'_>) -> Git {
     match cx.repo.checkout() {
         Checkout::Repository { .. } => Git::Repository,
@@ -92,7 +72,6 @@ pub(super) fn git(cx: &Context<'_>) -> Git {
     }
 }
 
-/// Reads the store for `ask` and computes its briefing.
 pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     let path = cx.store.display().to_string();
     if !has_store(cx.store) {
@@ -213,8 +192,6 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     }
 }
 
-/// The store's pages with frontmatter, each with its body's milestones; their bodies with the generated regions
-/// blanked, where the tasks' mentions are read; their lines; and the pages that cannot be read.
 pub struct Paged {
     pub pages: Vec<Listed>,
     pub bodies: Vec<String>,
@@ -222,8 +199,6 @@ pub struct Paged {
     pub unreadable: Vec<RelPath>,
 }
 
-/// Reads the pages among `listed`: a page that cannot be read is named, one still ciphertext left to the encryption
-/// token.
 pub fn paged(cx: &Context<'_>, listed: &[RelPath]) -> Paged {
     let mut out = Paged { pages: Vec::new(), bodies: Vec::new(), lines: Vec::new(), unreadable: Vec::new() };
     for path in discover::pages(listed) {
@@ -248,7 +223,6 @@ pub fn paged(cx: &Context<'_>, listed: &[RelPath]) -> Paged {
     out
 }
 
-/// What the upkeep is read beside.
 struct UpkeepOf<'a> {
     crypt: &'a CryptState,
     git: &'a Git,
@@ -259,7 +233,6 @@ struct UpkeepOf<'a> {
     ask: Ask,
 }
 
-/// The store's upkeep: what the store tokens come from.
 fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     let files = cx.files;
     let version = match store_version(files) {

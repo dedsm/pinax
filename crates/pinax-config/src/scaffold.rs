@@ -1,7 +1,4 @@
-//! The scaffold (brain.py's `_scaffold_text` and `_describe_valid`): every key a store's pinax.toml may set, its
-//! default and one line on it, all commented out, so a store with the scaffold behaves exactly as one with no file.
-//! `config --defaults` prints it and a new store's pinax.toml is it: both come from the registry, so they cannot
-//! drift from it or from each other.
+//! The scaffold (brain.py `_scaffold_text`, `_describe_valid`): every key a store's pinax.toml may set, commented out.
 
 use crate::registry::{self, ConfigKey, Items, Rule, Scope};
 use crate::validate::STORE_NAME;
@@ -35,7 +32,7 @@ pub fn text() -> String {
     out.join("\n") + "\n"
 }
 
-/// What a value of `key` may be, in words (brain's `_describe_valid`).
+// brain's `_describe_valid`.
 fn valid(key: &ConfigKey) -> Option<String> {
     if let Some(note) = key.note {
         return Some(note.to_owned());

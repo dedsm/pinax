@@ -1,0 +1,95 @@
+---
+status: accepted
+date: 2026-12-20
+---
+
+# D-031: Own code is explained in a record, and its comment cites it
+
+## Context
+
+AGENTS.md rule 10 and D-003 ask that code written in place of a library says why where it is written. Over the first
+epics those reasons grew into paragraphs at the head of files, repeating each other and drifting from the code, while
+the code, comments and documents are meant to describe the system as it is today, briefly (the prose pass of
+2026-12-20, which also refuses story, criterion and proposal ids and names in comments). A reason that must stay
+findable but is longer than a line belongs in a record.
+
+## Decision
+
+Where a comment says "our own code, because no library does the job", the reason is a section below and the comment is
+one line: `Our own code: D-031, "<section name>".` A new piece of own code adds its section here, or a record of its own
+that its comment cites, in the change that writes it. A reason of one line (a library's limit, a std fallback) may stay
+as a one-line comment citing D-003.
+
+### frontmatter codec (`pinax-pages`, `frontmatter.rs`)
+A YAML library reads and writes other bytes than brain v22 (its quoting, its escapes, its reading of
+`key: [a, "b, c"]`), and the bytes are the published store format. Whitespace is Python's, as brain's `strip` and `\s`
+read it (the `py` module).
+
+### Python string semantics (`pinax-pages`, `py.rs`)
+Brain's frontmatter bytes rest on Python's `str.strip` (whitespace is Python's `isspace`, which Rust's `trim` does not
+match) and on the `repr` of a list of strings (what `str(value)` gives when `normalize` reads a list where it expects
+text). Built over the kernel's `isspace` and `repr`.
+
+### Python str helpers (`pinax-kernel`, `py.rs`)
+Rust's `char::is_whitespace` differs from Python's `str.isspace` by the four information separators (U+001C to
+U+001F), and no crate gives Python's `repr`; the few lines are written once, because pages write them into store bytes
+and the contexts quote values in messages as brain does.
+
+### verbatim spans (`pinax-links`, `verbatim.rs`)
+These are brain's spans, not a Markdown parser's: an indented code block is not one, a run of two backticks is an empty
+inline code, and the scan is the regex's. pulldown-cmark reads CommonMark whole, so its spans would differ from brain's
+and change what the lint reports. A line of three or more backticks or tildes, indented by at most three spaces, opens a
+fence; it closes on a line of the same character, at least as long, with only whitespace after; an unclosed fence runs
+to the end; then each HTML comment and inline code not starting inside an earlier span.
+
+### worker pool (`pinax-git`, `pool.rs`)
+std's scoped threads do it; rayon is not worth a dependency for the pool's two callers.
+
+### key-file name check (`pinax-encryption`, `fixed.rs`, `is_key_file`)
+A git-crypt key file is `.git-crypt/keys/default/0/<40 hex>.gpg`: a literal prefix, 40 hexadecimal digits and a suffix.
+No pattern crate is worth it for that.
+
+### evidence line parser (`pinax-meetings`, `evidence.rs`)
+Brain matches an evidence line with one pattern whose text is lazy and holds no `[[`, a lookahead the regex crate does
+not have. Since the text holds no `[[` and each optional part holds one, the parts are unambiguous, so each is taken off
+the end instead.
+
+### log link pattern (`pinax-meetings`, `perf.rs`)
+A link in a log entry as brain reads it. Meetings does not read the Links context's scanner, and a perf review reads one
+shape (`[[target]]`, an alias or heading cut off by `ref_target`) of one line.
+
+### heading matcher (`pinax-meetings`, `topics.rs`)
+`^##\s+<name>\s*$`, matched by hand because the name changes per call and a pattern would be compiled per lookup.
+
+### remote normalisation (`pinax-workspaces`, `identity.rs`)
+The identity is published language that outlives a run (`workspaces.md` and every page's `repos:` hold it, brain's
+stores included), so it must be brain's normalisation character for character. No URL parser gives that: scp-like
+`host:path` is no URL, and a parser's normal form is not brain's.
+
+### whole-word scan (`pinax-workspaces`, `suggest.rs`)
+Brain's pattern bounds the word with lookarounds (`(?<![a-z0-9])…(?![a-z0-9])`), which the regex crate does not have; a
+match that fails a bound is dropped and the scan resumes one character on, as Python's `search` and `findall` do.
+fancy-regex has lookarounds, but a second, backtracking engine for two one-character bounds costs more than these few
+lines, and bounding the word by consuming its neighbours (`(?:^|[^a-z0-9])…`) would miss a word whose left neighbour
+ended the previous match.
+
+### published glob containment (`tools/archcheck`, `paths.rs`, `check_published`)
+No glob library decides whether one glob's paths are all another's, so each is judged by what it can name: the path it
+reads as with each wildcard a plain name (`crates/*/src/hook.rs` is `crates/x/src/hook.rs`, which is no one context's),
+and every file of the tree it matches.
+
+### PATH lookup (`tests/src/crypt.rs`, `on_path`)
+A walk of PATH's directories, as the shell's `command -v` does; the one lookup the harness needs is not worth a crate.
+
+## Rejected
+
+- Keeping the reasons in comments: they repeat, drift, and are what the prose pass removed.
+- One record per piece of own code: the sections are short, and a reader looks for them in one place.
+
+## Costs
+
+A new piece of own code touches a record as well as the file.
+
+## Reversal
+
+A maintained library that gives the same bytes retires its section with the code it replaces.

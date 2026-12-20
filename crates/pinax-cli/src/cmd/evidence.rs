@@ -1,8 +1,5 @@
-//! `pinax evidence [<person>] "<text>" [--page REF] [--from PERSON] [--date D|today]` and `pinax evidence [<person>]
-//! --list [--json]` (brain.py's `cmd_evidence`): a line prepended to the subject's evidence page, or the subject's
-//! lines as text or as pinax.evidence/1. What an evidence page and its lines are is the Meetings context's, the
-//! renderings the Views context's; here the flags are judged in brain's order, the store read, the page written and
-//! its path printed.
+//! `pinax evidence` (brain.py's `cmd_evidence`): a line prepended to the subject's evidence page, or its lines with
+//! `--list`.
 
 use std::collections::BTreeSet;
 use std::io::Write;
@@ -18,12 +15,10 @@ use super::meet::head;
 use super::{Context, Ran, apply, json};
 use crate::args::EvidenceArgs;
 
-/// A refusal of the flags given, saying `why`.
 fn usage(why: &str) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-/// Runs `evidence` with `args`.
 pub fn run(args: &EvidenceArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     if args.json && !args.list {
         return Err(usage("--json goes with --list: pinax evidence [<person>] --list --json").into());
@@ -50,8 +45,6 @@ pub fn run(args: &EvidenceArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// `--list`: the subject's lines as text, or as pinax.evidence/1 (a store the document cannot read gives its head and
-/// nothing in it).
 fn list(args: &EvidenceArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let (made, head) = head(cx);
     let readable = !args.json || head.readable();

@@ -1,7 +1,4 @@
-//! GnuPG keys in the sandbox's own GnuPG home (never the person's keyring), made without a passphrase so gpg decrypts
-//! with them and no pinentry is ever asked, and a store's key encrypted to one of them, as `pinax init --gpg-key` and
-//! `git-crypt add-gpg-user` leave it: a recipient file under `.git-crypt/keys/default/0/`. The GnuPG agent such a key
-//! starts is stopped with the sandbox.
+//! GnuPG keys in the sandbox's own GnuPG home, and a store's key encrypted to one.
 
 use std::path::Path;
 
@@ -53,7 +50,6 @@ impl Sandbox {
         format!("{RECIPIENTS}/{fpr}.gpg")
     }
 
-    /// Stops the GnuPG agent a key of the sandbox started, if any (`gpgconf --kill all`): nothing outlives the test.
     pub(crate) fn stop_gpg_agent(&self) {
         if self.gpg_used.get() {
             let _ = self.command(Path::new("gpgconf"), self.root()).args(["--kill", "all"]).output();

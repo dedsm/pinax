@@ -1,15 +1,12 @@
-//! The sandbox reached through a link (EP16's AC101): every run names the store, its home and its GnuPG home under a
-//! symbolic link, as macOS names every temporary directory through `/var` → `/private/var`, so code that resolves
-//! links names another path on Linux too. The real-store guard compares stores as they resolve (brain's
-//! `_store_key`): a store named by the directory the link leads to is the store named through the link, the default
-//! store among them, which the fixed clock still refuses.
+//! The sandbox reached through a link: every run names the store, its home and its GnuPG home under a symbolic link,
+//! as macOS names its temporary directories through `/var` → `/private/var`. The real-store guard compares stores as they
+//! resolve (brain's `_store_key`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use pinax_spec::Sandbox;
 
-/// The value of `key` in the environment a run of `s` sees, from `env`'s output.
 fn seen(s: &Sandbox, key: &str) -> Option<PathBuf> {
     let run = s.tool_in(Path::new("env"), s.root(), &[]).ok();
     run.stdout.lines().find_map(|l| l.strip_prefix(&format!("{key}=")).map(PathBuf::from))
@@ -23,9 +20,8 @@ fn every_run_names_the_sandbox_through_a_link_and_the_directory_it_names_elsewhe
     assert_ne!(s.root(), s.real());
     let resolved = fs::canonicalize(s.root()).expect("the link resolves");
     assert_eq!(resolved, fs::canonicalize(s.real()).expect("the directory resolves"));
-    // Both inside the temporary directory: a path resolved through the link stays in the sandbox. The real directory is
-    // canonical (P53), so the link's parent is compared as it resolves (macOS names the temporary directory through
-    // `/var` → `/private/var`).
+    // The real directory is canonical, so the link's parent is compared as it resolves (macOS names the temporary
+    // directory through `/var` → `/private/var`).
     let parent = s.root().parent().expect("the link's parent");
     assert_eq!(Some(fs::canonicalize(parent).expect("the parent resolves").as_path()), s.real().parent());
 
@@ -48,7 +44,6 @@ fn the_default_store_named_by_the_directory_the_link_leads_to_is_refused() {
     assert!(run.stderr.contains("pinax: refusing `today` on the default store"), "stderr:\n{}", run.stderr);
     assert!(!s.default_store().exists(), "the refused run made the default store");
 
-    // And the other way round: HOME by the directory, the store named through the link.
     let s = Sandbox::new();
     let home = s.real().join("home").display().to_string();
     let default = s.default_store().display().to_string();

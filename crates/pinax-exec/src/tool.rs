@@ -1,6 +1,5 @@
-//! Finding the program a tool's name means (brain.py's `_tool`): its PINAX_* variable when it is set and not empty,
-//! else the path the build baked in (the Nix package sets one; a dev build has none), else the bare name, which the
-//! system looks up on PATH when the program starts. The values are read at the composition root and passed in.
+//! Finding the program a tool's name means (brain.py's `_tool`): its PINAX_* variable, else the path the build baked
+//! in, else the bare name, which the system looks up on PATH.
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::fs::PermissionsExt;
@@ -55,10 +54,8 @@ impl Tool {
         self.name
     }
 
-    /// The absolute path of its program, when one is there to run: the program itself when it names a path (an
-    /// absolute one, or one read from `cwd`), else the first directory of `path` (PATH's value) that holds it, as the
-    /// system's lookup finds it; none when no executable file is there. What a program that must be named by its
-    /// absolute path is given as (git-crypt's filter, which a hook started elsewhere must find).
+    /// The absolute path of its program, when one is there to run: the program itself when it names a path, else the
+    /// first directory of `path` (PATH's value) that holds it; none when no executable file is there.
     pub fn locate(&self, path: Option<&OsStr>, cwd: &Path) -> Option<PathBuf> {
         let program = Path::new(&self.program);
         if program.components().count() > 1 || program.is_absolute() {
@@ -88,8 +85,7 @@ impl Tool {
     }
 }
 
-/// An existing regular file someone may execute (through any link): the one test of it, which finding a tool and the
-/// crypt state's filter check both use.
+/// An existing regular file someone may execute (through any link).
 pub fn is_executable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }

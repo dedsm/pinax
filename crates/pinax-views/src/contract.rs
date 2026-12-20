@@ -1,15 +1,7 @@
-//! The contracts: versioned JSON documents other programs read (`pinax.<view>/<major>`, brain.py 130–142's
-//! `CONTRACTS`, renamed), each a Rust type whose JSON schema is derived from it, never kept by hand (D-001 §11); and
-//! JSON as brain prints it, byte for byte.
-//!
-//! Every contract is listed once, in `schemas`: its type names its contract and major (`Contract`), its `schema` key
-//! is written from them (`SchemaName`), and its schema is generated from the type. The `pinax-schemas` binary prints
-//! them; the tests validate every document against them.
-//!
-//! brain prints JSON with Python's `json.dumps(value, indent=2)`, which escapes every character past ASCII unless a
-//! call site says `ensure_ascii=False` (notes §1.12: the writers' output keeps it). serde_json's pretty printer gives
-//! the same bytes but for that escaping, and has no switch for it, so `dumps` is its formatter with the string writer
-//! changed (D-003): one `serde_json::ser::Formatter`, never a hand-written JSON writer.
+//! The contracts: versioned JSON documents other programs read (`pinax.<view>/<major>`, brain.py 130–142's `CONTRACTS`,
+//! renamed), each a Rust type whose JSON schema is derived from it (D-001 §11); and JSON as brain prints it.
+//! `dumps` is serde_json's formatter with the string writer changed, which escapes past ASCII as Python's `ensure_ascii`
+//! does (D-003).
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -72,9 +64,8 @@ impl<C: Contract> JsonSchema for SchemaName<C> {
     }
 }
 
-/// Every key of a contract's object is always present, `null` when it has no value (brain's schemas: "Every key is
-/// always present"); schemars leaves an `Option` field out of `required`, so each object's properties are all made
-/// required.
+// brain's schemas: "Every key is always present"; schemars leaves an `Option` field out of `required`, so each
+// object's properties are all made required.
 fn every_key_required(schema: &mut Schema) {
     let Some(object) = schema.as_object_mut() else { return };
     let Some(Value::Object(properties)) = object.get("properties") else { return };
@@ -92,7 +83,6 @@ fn every_key_required(schema: &mut Schema) {
     object.insert("required".to_owned(), Value::Array(required));
 }
 
-/// Contract `C`'s schema, titled with its id.
 fn schema_of<C: Contract>() -> Value {
     let settings = SchemaSettings::draft2020_12().with_transform(RecursiveTransform(every_key_required));
     let mut schema = settings.into_generator().into_root_schema_for::<C>();
@@ -138,7 +128,6 @@ pub fn dumps<T: Serialize + ?Sized>(value: &T, non_ascii: NonAscii) -> String {
     String::from_utf8(out).unwrap_or_else(|e| unreachable!("JSON is UTF-8: {e}"))
 }
 
-/// serde_json's pretty formatter, its string fragments escaped to ASCII when `non_ascii` says so.
 struct Python<'a> {
     pretty: PrettyFormatter<'a>,
     non_ascii: NonAscii,

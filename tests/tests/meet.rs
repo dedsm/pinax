@@ -1,33 +1,21 @@
-//! `pinax meet REF [--date --topic --prep --list --series]` (E14 ST32; brain.py 5332–5814: `_topic_id`, `_topics_of`,
-//! `_series_state`, `_resolve_series`, the Promises region, `_meeting_body`, `_refresh_meeting_text`, `_meet_prep`,
-//! `cmd_meet`, `_add_topic` and `_plan_meet`; 624–645, the cadence; test_fast_series' Topics, Meet and SeriesState,
-//! test_fast_plan's meet --topic, renamed by the glossary).
-//!
-//! A meeting page of a series sits at `resources/<series id>/<date>-<series id>.md`. `meet` creates it (planned from
-//! today on, held before) with four sections, every topic still open after the held meetings before it carried in
-//! by its identity (`<origin date>#<sha1 of its text, 6 hex>`), and a generated Promises region from dstask; on a page
-//! that exists it restores what is missing, and a held page is never rewritten. `--topic` adds a topic to the
-//! series' next meeting. `--list`, `--prep` and `--series` only read.
+//! `pinax meet` (brain.py 5332–5814: `_topic_id`, `_topics_of`, `_series_state`, `_resolve_series`, the Promises region,
+//! `_meeting_body`, `_refresh_meeting_text`, `_meet_prep`, `cmd_meet`, `_add_topic`, `_plan_meet`; 624–645, the cadence;
+//! test_fast_series' Topics, Meet and SeriesState, test_fast_plan's meet --topic).
 
 use pinax_spec::{Run, Sandbox, fm, meeting_with, task};
 use serde_json::json;
 
-/// The day the runs see: brain's workload day.
+// brain's workload day.
 const DAY: &str = "2026-12-09";
 
-/// The 1:1 series with Pat the stores start with.
 const SID: &str = "n-0000a1";
 
-/// The task tags the promises are read by.
 const OWED: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
-/// The line every meeting page's Topics section opens with.
 const TOPICS_COMMENT: &str = "<!-- Checkboxes: tick a topic once it has been talked through. `pinax meet` copies every \
                               still-open\n     topic of the series here, marked with an arrow. Drop one on purpose by \
                               striking it: - [ ] ~~text~~ -->";
 
-/// A clean store at `DAY` with Pat and the weekly 1:1 series `SID` with Pat, created on 2026-12-01, and the stub
-/// dstask holding no task.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY).with_dstask();
     s.clean_store();
@@ -35,19 +23,16 @@ fn store() -> Sandbox {
     s
 }
 
-/// Where the meeting of `SID` on `date` sits.
 fn path(date: &str) -> String {
     format!("resources/{SID}/{date}-{SID}.md")
 }
 
-/// `pinax meet <args>`.
 fn meet(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["meet"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// `pinax meet <args>`, which must exit 1, print nothing on stdout and write nothing; what it said on stderr.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str]) -> String {
     let before = s.tree();
@@ -57,20 +42,16 @@ fn refused(s: &Sandbox, args: &[&str]) -> String {
     run.said().join("\n")
 }
 
-/// The meeting of `SID` on `date`, of `status`, with `topics` and `decisions`, at its path.
 fn meeting(s: &Sandbox, date: &str, status: &str, topics: &[&str], decisions: &[&str]) {
     s.write(&path(date), &meeting_with(SID, date, status, topics, decisions));
 }
 
-/// A dstask task `uuid` tagged `tags`, created on `created`, saying `summary`.
 fn told(uuid: &str, tags: &[&str], created: &str, summary: &str) -> serde_json::Value {
     let mut t = task(uuid, 1, tags, "");
     t["created"] = json!(format!("{created}T10:00:00+01:00"));
     t["summary"] = json!(summary);
     t
 }
-
-// ------------------------------------------------------------------ creating and refreshing
 
 #[test]
 fn a_meeting_page_by_person_and_by_series() {
@@ -314,8 +295,6 @@ fn an_empty_promises_region_says_why() {
     assert!(!text.contains("I owe:"), "{text}");
 }
 
-// ------------------------------------------------------------------ --topic
-
 #[test]
 fn a_topic_goes_on_the_next_meeting() {
     let s = store();
@@ -353,8 +332,6 @@ fn a_topic_goes_on_the_next_meeting() {
          --date"
     );
 }
-
-// ------------------------------------------------------------------ the reads
 
 #[test]
 fn prep_is_read_only_and_lists_state_topics_promises_and_decisions() {
@@ -416,9 +393,6 @@ fn series_lists_every_series_where_it_stands() {
     assert_eq!(empty.pinax(&["meet", "--series"]).ok().stdout, "(no series)\n");
 }
 
-// ------------------------------------------------------------------ the carry rule
-
-/// The carry finding of the meeting of `SID` on `date` that lacks the open topic "carry me" of 2026-12-02.
 fn carry_finding(date: &str) -> String {
     format!(
         "{}: missing open topic(s) from earlier meetings of [[{SID}]]: ↩ 2026-12-02#5e2a5d — carry me — `pinax meet \
@@ -437,7 +411,6 @@ fn a_meeting_missing_an_open_topic_is_a_warning_in_check() {
     assert!(run.stderr.contains(&format!("warning: {}", carry_finding("2026-12-09"))), "{}", run.stderr);
 }
 
-/// `pinax check --staged` with the meeting pages `dates` staged, the index then put back.
 fn staged_check(s: &Sandbox, dates: &[&str]) -> Run {
     let mut argv = vec!["add", "--"];
     let paths: Vec<String> = dates.iter().map(|d| path(d)).collect();
@@ -448,7 +421,6 @@ fn staged_check(s: &Sandbox, dates: &[&str]) -> Run {
     run
 }
 
-/// Drops the carried line from the meeting of `SID` on `date`.
 fn drop_carry(s: &Sandbox, date: &str) {
     let text = s.read(&path(date));
     let kept: Vec<&str> = text.lines().filter(|l| !l.contains("↩")).collect();
@@ -481,13 +453,11 @@ fn the_carry_rule_in_the_gate() {
         let run = staged_check(&s, &["2026-12-09"]);
         assert_eq!(run.code, 0, "the carried line, ticked or struck, satisfies it: {}", run.stderr);
     }
-    // a page older than the latest held one is only warned about
     s.write(&path("2026-12-09"), &text.replace("status: planned", "status: done"));
     meeting(&s, "2026-12-05", "done", &[], &[]);
     let run = staged_check(&s, &["2026-12-09", "2026-12-05"]);
     assert_eq!(run.code, 0, "{}", run.stderr);
     assert!(run.stderr.contains(&format!("warning: {}", carry_finding("2026-12-05"))), "{}", run.stderr);
-    // every page after the latest held one owes the carry, not only the next
     s.write(&path("2026-12-09"), &text);
     std::fs::remove_file(s.store().join(path("2026-12-05"))).expect("removing the page");
     meet(&s, &["pat-doe", "--date", "2026-12-16"]).ok();

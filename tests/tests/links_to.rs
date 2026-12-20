@@ -1,36 +1,22 @@
-//! `pinax links --to P [--json]` (E08): the pages that link to P (brain.py's `resolve_page`, `_backlink_pages`,
-//! `cmd_links`, `_store_head`, `_ui_store`, `_doc_head`, `_links_doc` and `_link_ref`; test_fast_readmodels' links
-//! cases, test_fast_contracts' links document and golden, test_fast_fields' `with` and `subject` backlinks).
-//!
-//! P is resolved by slug or path: a store file named by its path (with or without `.md`, or absolute), else the one
-//! page whose stem is P's; none is NotFound (`pinax: no page matching 'P'`), several Ambiguous (`pinax: ambiguous ref
-//! 'P': <paths>`), exit 1. A page links to P when its links (as the lint reads them: `parent`, `source`, `links`,
-//! `with`, `subject`, the body outside verbatim spans) name P's stem or its path; P itself is never its own backlink.
-//!
-//! The text form is one line per page, its reference as a link would write it (the slug for a page directly under a
-//! bucket, the path without `.md` deeper), sorted; `(no pages link to <stem>)` when there is none. The `--json` form is
-//! pinax.links/1: the contract's head (schema, date, generated_at, the StoreHead) then `to` and `from`, each a PageRef
-//! (path, stem, title, sensitive), `from` sorted by path. It answers a locked store, or no store, with its own
-//! document; the text form refuses a locked store.
+//! `pinax links --to P [--json]` (brain.py `resolve_page`, `_backlink_pages`, `cmd_links`, `_store_head`, `_ui_store`,
+//! `_doc_head`, `_links_doc`, `_link_ref`; test_fast_readmodels' links cases, test_fast_contracts' links document and golden,
+//! test_fast_fields' `with` and `subject` backlinks).
 
 use std::fs;
 
 use pinax_spec::{Run, Sandbox, golden};
 use serde_json::{Value, json};
 
-/// A page with frontmatter titled `title`, its body after it.
 fn page(title: &str, body: &str) -> String {
     format!("---\ntitle: {title}\nkind: project\nstatus: active\nowner: me\n---\n\n{body}")
 }
 
-/// `pinax links --to <to> <args>`.
 fn to(s: &Sandbox, to: &str, args: &[&str]) -> Run {
     let mut argv = vec!["links", "--to", to];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// The stamped store every test starts from: `projects/p.md` and `others` (path, text).
 fn store(others: &[(&str, &str)]) -> Sandbox {
     let s = Sandbox::new();
     s.write(".pinax-version", "23\n");
@@ -41,17 +27,13 @@ fn store(others: &[(&str, &str)]) -> Sandbox {
     s
 }
 
-/// The store's path as the contract names it: absolute, its links resolved.
 fn store_path(s: &Sandbox) -> String {
     fs::canonicalize(s.store()).expect("the store exists").to_str().expect("UTF-8").to_owned()
 }
 
-/// A PageRef as the contract writes it.
 fn page_ref(path: &str, stem: &str, title: &str) -> Value {
     json!({"path": path, "stem": stem, "title": title, "sensitive": false})
 }
-
-// ------------------------------------------------------------------ backlinks as text
 
 #[test]
 fn the_pages_that_link_to_a_page_one_per_line_sorted_by_reference() {
@@ -103,8 +85,6 @@ fn a_page_that_cannot_be_read_is_no_backlink() {
     s.write_bytes("projects/b.md", b"\xff\xfe [[p]]\n");
     assert_eq!(to(&s, "p", &[]).ok().stdout, "(no pages link to p)\n");
 }
-
-// ------------------------------------------------------------------ resolving the page
 
 #[test]
 fn the_page_is_named_by_slug_path_or_absolute_path() {
@@ -172,8 +152,6 @@ fn a_page_not_found_prints_no_document() {
     assert_eq!(run.stdout, "");
     assert_eq!(run.said(), ["pinax: no page matching 'nope'"]);
 }
-
-// ------------------------------------------------------------------ pinax.links/1
 
 #[test]
 fn the_document_matches_its_golden() {
@@ -279,8 +257,6 @@ fn the_same_store_and_clock_give_the_same_bytes() {
     let once = to(&s, "p", &["--json"]).ok().stdout;
     assert_eq!(to(&s, "p", &["--json"]).ok().stdout, once);
 }
-
-// ------------------------------------------------------------------ the store's state
 
 #[test]
 fn a_locked_store_answers_with_an_empty_document_and_the_text_form_refuses() {

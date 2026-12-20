@@ -1,13 +1,5 @@
-//! Evidence is prepend-only, judged from HEAD (brain.py 5924–5980, `_evidence_successors`): every evidence page HEAD
-//! holds with lines, at a path the commit modifies or removes, has a successor in the staged tree that keeps those
-//! lines. The successor is the page at the same path, else the one evidence page the commit adds for the same subject
-//! (a page renamed is one). Brain also asks git's rename pairing, which differs in one case: a page renamed with its
-//! `subject` changed in the same commit, which brain accepts as the renamed page and this refuses as deleted, since
-//! moving committed evidence to another subject is no rename of the subject's page; the pairing is by subject alone.
-//! There the committed lines must be its last lines, which
-//! `rules::evidence` judges from what this returns. When the subject's lines went into an evidence page the commit
-//! does not add (two pages for one subject, merged), each line must be in one of the subject's pages, judged here. A
-//! page deleted, or stripped of its `evidence` tag, while it holds committed lines is an error.
+//! Evidence is prepend-only, judged from HEAD (brain.py 5924–5980, `_evidence_successors`). Brain also asks git's rename
+//! pairing; the successor of an evidence page here is found by path, else by subject alone.
 
 use std::collections::{BTreeMap, BTreeSet};
 

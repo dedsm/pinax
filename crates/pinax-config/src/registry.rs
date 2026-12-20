@@ -1,11 +1,5 @@
-//! The registry: every configuration key, declared once (brain.py's `CONFIG_KEYS`, `LOCAL_ONLY_KEYS` and
-//! `ALL_CONFIG_KEYS`, renamed). Its rule validates a value, its default is the value in force when no file sets it,
-//! and its scope says which file may set it. Validation, and later `config`, its JSON and the scaffold, all come from
-//! this one table, and so does the manual's table of the keys (`KeysTable`).
-//!
-//! Brain's `ui.order`, `ui.show` and `ui.hide` are retired keys (`retired`): a file may still hold them, with a
-//! warning, and they set nothing. Pinax adds the context switches (`contexts.*`, from `switches`) and two machine keys
-//! that replace brain's test switches (`activity.budget_seconds`, `hooks.warm`).
+//! The registry: every configuration key, declared once (brain.py `CONFIG_KEYS`, `LOCAL_ONLY_KEYS`,
+//! `ALL_CONFIG_KEYS`).
 
 use std::fmt;
 use std::sync::LazyLock;
@@ -166,7 +160,6 @@ pub fn live_children(prefix: &str) -> Vec<&'static str> {
     below(prefix, REGISTRY.iter().map(|k| k.key))
 }
 
-/// The names one level below `prefix` among `names`, sorted and once each.
 fn below(prefix: &str, names: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
     let mut names: Vec<&'static str> = names
         .filter_map(|name| {
@@ -208,12 +201,9 @@ pub const REPEATS: &[&str] = &["always", "change"];
 pub const DAYS: &[&str] = &["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const TAG: &str = r"[A-Za-z0-9_.-]+";
 const QUIET_OVER: &str = "page or ancestor `quiet_days`";
-/// What overrides a machine key.
 const LOCAL: &str = "local.toml";
-/// What a tag may be, in words.
 const TAG_NOTE: &str = "letters, digits, _ . -";
 
-/// Brain's views, retired with the brain space they were tabs of.
 const VIEWS_GONE: &str = "brain's views are not part of Pinax; delete it";
 
 static RETIRED: &[RetiredKey] = &[
@@ -281,13 +271,11 @@ fn text(
     }
 }
 
-/// A context's switch (`switches`): auto, on or off.
 fn switch(context: ContextSwitch) -> ConfigKey {
     choice(context.key(), Switch::Auto.into(), Switch::VARIANTS, Scope::Store, "", context.doc())
 }
 
-/// A group of work-in-progress limits (brain's `_limit_keys`): its keys' names are written out, so each is found
-/// by a search for it.
+// brain's `_limit_keys`: the keys' names are written out, so each is found by a search for it.
 fn limits(names: [&'static str; 5], kinds: &[&str], statuses: &[&str], attentions: &[&str]) -> [ConfigKey; 5] {
     let [max, kinds_key, statuses_key, attentions_key, owner] = names;
     [
