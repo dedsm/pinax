@@ -7,7 +7,7 @@
 //! read fails closed: what cannot be read is an error, never an empty answer (an empty list would judge nothing and
 //! pass).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 use pinax_kernel::relpath::RelPath;
@@ -90,9 +90,10 @@ pub trait StagedTree {
     /// The text HEAD records at `path`, decrypted; none when HEAD has no such file (or there is no HEAD).
     fn at_head(&self, path: &RelPath) -> Result<Option<String>, StagedTreeError>;
 
-    /// The lines the commit adds to each text page among `paths` (`diff --cached -U0 --textconv`; every line of a
-    /// page HEAD does not hold). A diff git shows as binary is an error.
-    fn added_lines(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, BTreeSet<usize>>, StagedTreeError>;
+    /// The text HEAD records at each of `paths`, decrypted, a byte that is not UTF-8 replaced; a path HEAD does not
+    /// hold (or no HEAD) is left out. A copy that does not decrypt is an error. The gate weighs the lines a commit
+    /// adds against it.
+    fn head_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, StagedTreeError>;
 
     /// Every entry of the index at stage 0, by path; an unmerged entry, or a path that is not a store path, is an
     /// error.

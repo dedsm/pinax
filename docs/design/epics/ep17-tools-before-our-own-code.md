@@ -266,7 +266,7 @@ ports.rs` 93–95, gives HEAD's texts instead), testable in memory, and the thir
   glossary lines.
 - **Risk**: high: `crates/pinax-gate/**` and `crates/pinax-git/**` are high triggers, and it changes how the commit
   gate reads what a commit adds, and its published wording.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST83
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check_staged.rs tests/tests/commit.rs tests/tests/hooks.rs tests/tests/state_lint.rs && scripts/dev check`

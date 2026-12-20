@@ -30,7 +30,7 @@ The quirks below are the format specification. Write them down as grammar tests 
 
 ### 1.4 Staged reads fail closed (1161–1357, 2163–2267)
 - Every staged text is read through textconv (git-crypt diff), so a missing filter must fail. StagedTreeError → the verdict fails.
-- Added lines come from `diff --cached -U0 --textconv` in chunks of 200 paths. "Binary files" fails closed. Quoted paths need `_git_unquote` (octal escapes).
+- Brain takes the added lines from `diff --cached -U0 --textconv` in chunks of 200 paths ("Binary files" fails closed). Pinax diffs HEAD's decrypted text against the index's itself (`similar`, ST84), so no textconv runs and no diff is parsed.
 - The snapshot is cached by index stat in brain. In Pinax it is a value built once per command.
 
 ### 1.5 git-crypt (7348–7604, 12918–13358)

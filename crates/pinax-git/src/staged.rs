@@ -9,9 +9,8 @@
 //! The snapshot (the index's entries and HEAD's tree, by path) is listed once a run. A text the commit changes (the
 //! index's blob is not HEAD's) comes from its blob, decrypted through git's own smudge route (`cat-file --filters`);
 //! an unchanged one from the working file when git lists no difference before and after the read, else from its
-//! blob. The lines the commit adds come from `diff --cached -U0 --textconv`, at most 200 pages a diff, the diffs read
-//! side by side as the decrypting reads are, each file's section named by its blob ids (`--full-index`), so no path
-//! is read back out of git's quoting. Every read fails closed.
+//! blob. HEAD's text of a page comes from its blob, decrypted the same way, for the gate to weigh the lines the
+//! commit adds against. Every read fails closed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -25,11 +24,8 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::is_ciphertext;
 
 use crate::listing::{entries, fields, names};
-use crate::pool::{WORKERS, parallel_map};
+use crate::pool::parallel_map;
 use crate::repo::Repo;
-
-/// The lines a commit adds to a page, by their numbers in its text, from 1.
-type Added = BTreeSet<usize>;
 
 /// Why a read of blobs given a deadline stopped: it failed, or it ran past the deadline and git was killed (the
 /// activity clock's budget; the gate's reads have none).
@@ -74,13 +70,6 @@ fn left(deadline: Option<Instant>) -> Result<Option<Duration>, BlobsStopped> {
     }
 }
 
-/// How many pages one staged diff reads.
-const CHUNK: usize = 200;
-
-/// How long one staged diff may run before it fails closed (brain's 120 s): a textconv waiting on a key never hangs
-/// the commit.
-const DIFF_LIMIT: Duration = Duration::from_secs(120);
-
 /// The index's entries and HEAD's tree, listed once.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Snapshot {
@@ -106,35 +95,6 @@ pub(crate) fn failure(verb: &str, out: &RunOutcome) -> String {
         _ => None,
     };
     format!("git {verb}: {}", last.or(out.detail()).unwrap_or_default())
-}
-
-/// The new-side lines each hunk header of a diff section adds (`@@ -a[,b] +c[,d] @@`).
-fn hunk_lines(section: &str) -> Added {
-    let mut added = Added::new();
-    for line in section.lines() {
-        let Some(rest) = line.strip_prefix("@@ -") else { continue };
-        let Some(new) = rest.split(' ').nth(1).and_then(|w| w.strip_prefix('+')) else { continue };
-        let (start, count) = new.split_once(',').unwrap_or((new, "1"));
-        if let (Ok(start), Ok(count)) = (start.parse::<usize>(), count.parse::<usize>()) {
-            added.extend(start..start + count);
-        }
-    }
-    added
-}
-
-/// The sections of a staged diff, one a file, each keyed by its blob ids (HEAD's, the index's).
-fn sections(diff: &str) -> BTreeMap<(String, String), Added> {
-    let mut found = BTreeMap::new();
-    for section in diff.split("\ndiff --git ").filter(|s| !s.trim().is_empty()) {
-        let ids = section.lines().find_map(|l| {
-            let (old, new) = l.strip_prefix("index ")?.split(' ').next()?.split_once("..")?;
-            Some((old.to_owned(), new.to_owned()))
-        });
-        if let Some(ids) = ids {
-            found.insert(ids, hunk_lines(section));
-        }
-    }
-    found
 }
 
 impl Repo {
@@ -373,41 +333,6 @@ impl Repo {
         .collect()
     }
 
-    /// The staged diff of `chunk` (`diff --cached -U0 --textconv`, blob ids in full), or why git could not give it:
-    /// a failure, or a page git shows as binary because the textconv did not run.
-    fn staged_diff(&self, snap: &Snapshot, chunk: &[&RelPath]) -> Result<String, StagedTreeError> {
-        let first = chunk.first().map(|p| p.as_str()).unwrap_or_default();
-        let mut args = vec![
-            "diff",
-            "--cached",
-            "-U0",
-            "--textconv",
-            "--no-color",
-            "--no-renames",
-            "--no-ext-diff",
-            "--full-index",
-            "--src-prefix=a/",
-            "--dst-prefix=b/",
-            "--",
-        ];
-        args.extend(chunk.iter().map(|p| p.as_str()));
-        let command = self.staged_command(snap.index_file.as_deref(), args).map_err(StagedTreeError)?;
-        let diff = match command.timeout(DIFF_LIMIT).run() {
-            RunOutcome::Ok(out) => String::from_utf8_lossy(&out.stdout).into_owned(),
-            out => {
-                let why = failure("diff --cached --textconv", &out);
-                return Err(StagedTreeError(format!("cannot read the staged diff of {first}: {why}")));
-            }
-        };
-        if diff.lines().any(|l| l.starts_with("Binary files ") && l.ends_with(" differ")) {
-            return Err(StagedTreeError(format!(
-                "cannot read the staged diff of {first}: git shows a page as binary (the git-crypt textconv did not \
-                 run)"
-            )));
-        }
-        Ok(diff)
-    }
-
     /// The working file at `path`, when it is a regular file (a link is never followed out of the store) that can
     /// be read and is not ciphertext.
     pub(crate) fn working_file(&self, path: &str) -> Option<Vec<u8>> {
@@ -510,47 +435,19 @@ impl StagedTree for Repo {
     }
 
     fn at_head(&self, path: &RelPath) -> Result<Option<String>, StagedTreeError> {
-        let snap = self.snapshot()?;
-        let Some(id) = snap.head.get(path.as_str()) else { return Ok(None) };
-        let raw = self.raw_blobs(&BTreeSet::from([id.as_str()]))?.remove(id).unwrap_or_default();
-        let data = self.plaintext(id, path.as_str(), raw)?;
-        Ok(String::from_utf8(data).ok())
+        Ok(self.head_texts(std::slice::from_ref(path))?.remove(path))
     }
 
-    fn added_lines(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, Added>, StagedTreeError> {
+    fn head_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, StagedTreeError> {
         let snap = self.snapshot()?;
-        let mut found = BTreeMap::new();
-        // A page HEAD does not hold adds every line it holds: its staged text says which, with no diff to run.
-        let new: Vec<RelPath> = paths.iter().filter(|p| !snap.head.contains_key(p.as_str())).cloned().collect();
-        for (path, text) in self.texts(&new)? {
-            let lines = if text.is_empty() { 0 } else { text.split('\n').count() };
-            found.insert(path, (1..=lines).collect());
-        }
-        let old: Vec<&RelPath> = paths.iter().filter(|p| snap.head.contains_key(p.as_str())).collect();
-        // At most CHUNK pages a diff (one command line), spread over the workers: each page costs two textconv runs.
-        let size = old.len().div_ceil(WORKERS).clamp(1, CHUNK);
-        let chunks: Vec<&[&RelPath]> = old.chunks(size).collect();
-        for wave in chunks.chunks(WORKERS) {
-            let diffs: Vec<Result<String, StagedTreeError>> = std::thread::scope(|scope| {
-                let workers: Vec<_> = wave.iter().map(|chunk| scope.spawn(|| self.staged_diff(snap, chunk))).collect();
-                workers
-                    .into_iter()
-                    .map(|w| w.join().unwrap_or_else(|_| Err(StagedTreeError("a staged diff failed".to_owned()))))
-                    .collect()
-            });
-            for (chunk, diff) in wave.iter().zip(diffs) {
-                let sections = sections(&format!("\n{}", diff?));
-                for path in *chunk {
-                    let ids = (snap.head.get(path.as_str()).cloned(), snap.index.get(path.as_str()).cloned());
-                    let lines = match ids {
-                        (Some(old), Some(new)) => sections.get(&(old, new)).cloned().unwrap_or_default(),
-                        _ => Added::new(),
-                    };
-                    found.insert((*path).clone(), lines);
-                }
-            }
-        }
-        Ok(found)
+        let held: Vec<(&str, &str)> =
+            paths.iter().filter_map(|p| snap.head.get(p.as_str()).map(|id| (p.as_str(), id.as_str()))).collect();
+        let raw = self.raw_blobs(&held.iter().map(|(_, id)| *id).collect())?;
+        Ok(self
+            .decrypt_all(&held, &raw)?
+            .into_iter()
+            .filter_map(|(path, data)| Some((store_path(path)?, String::from_utf8_lossy(&data).into_owned())))
+            .collect())
     }
 
     fn entries(&self) -> Result<BTreeMap<RelPath, Entry>, StagedTreeError> {
@@ -625,27 +522,15 @@ mod tests {
     }
 
     #[test]
-    fn a_hunk_header_names_the_lines_it_adds() {
-        let section = "a/x b/x\nindex 1..2 100644\n--- a/x\n+++ b/x\n@@ -1,0 +2,3 @@\n+a\n+b\n+c\n@@ -9 +12 @@\n-x\n+y\n@@ -4 +4,0 @@\n-z\n";
-        assert_eq!(hunk_lines(section), BTreeSet::from([2, 3, 4, 12]));
-    }
-
-    #[test]
-    fn sections_are_named_by_their_blob_ids() {
-        let diff = "\ndiff --git \"a/\\303\\251.md\" \"b/\\303\\251.md\"\nindex aa..bb 100644\n@@ -1 +1,2 @@\n+x\n\
-                    diff --git a/m b/m\nold mode 100644\nnew mode 100755\n";
-        let found = sections(diff);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found.get(&("aa".to_owned(), "bb".to_owned())), Some(&BTreeSet::from([1, 2])));
-    }
-
-    #[test]
-    fn a_page_git_shows_as_binary_fails_the_read() {
-        let (dir, repo) = crate::repo::tests::repo(&[(".gitattributes", "*.md -diff\n"), ("p.md", "a\n")]);
+    fn heads_text_is_read_for_the_paths_head_holds() {
+        let (dir, repo) = crate::repo::tests::repo(&[("p.md", "a\n"), ("q.md", "q\n")]);
         std::fs::write(dir.path().join("p.md"), "a\nb\n").expect("written");
-        crate::repo::tests::git(dir.path(), &["add", "p.md"]);
-        let error = repo.added_lines(&[RelPath::new("p.md").expect("a path")]).expect_err("no lines");
-        assert!(error.0.contains("git shows a page as binary"), "{error}");
+        std::fs::write(dir.path().join("n.md"), "n\n").expect("written");
+        crate::repo::tests::git(dir.path(), &["add", "p.md", "n.md"]);
+        let paths: Vec<RelPath> = ["n.md", "p.md"].iter().map(|p| RelPath::new(p).expect("a path")).collect();
+        let found: Vec<(String, String)> =
+            repo.head_texts(&paths).expect("HEAD").into_iter().map(|(p, t)| (p.to_string(), t)).collect();
+        assert_eq!(found, [("p.md".to_owned(), "a\n".to_owned())]);
     }
 
     #[test]
