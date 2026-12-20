@@ -35,6 +35,9 @@ the crates of contexts with no `crate` key (the tests crate, xtask, tools/*) are
 reads, so they depend on no Pinax crate. The fixtures `unused-read-while-building` (a declared crate missing: a note)
 and `unused-read-at-parity` (every declared crate present: a failure) prove both modes.
 
+Amended by D-024 (2026-12-20): parity is `[project] parity` in the declaration, no longer the last crate's arrival,
+which came with ST31 long before parity.
+
 ## Rejected
 
 - **Keep equality and grow `reads` epic by epic.** Every epic that adds a read would be a map change, with a

@@ -2,7 +2,7 @@
 //! the project names, and the contexts: what each owns on disk (`paths`, `crate`), offers other crates (`surface`),
 //! owns of the published language (`published`), reads and uses, and the ports: those a context lists (`ports`) and
 //! where each is defined (`[[port]]`), which the loop's table carries. Keys archcheck does not judge (`owns`,
-//! `implements`, `switch`, the rest of `[project]`, a port's adapters) are left to their readers; a context's keys are
+//! `implements`, `switch`, the rest of `[project]` but its glossary and parity, a port's adapters) are left to their readers; a context's keys are
 //! all known here, so a misspelt one is refused rather than dropped unread.
 
 use std::collections::BTreeSet;
@@ -46,6 +46,10 @@ const DEFINED_OUTSIDE: [&str; 2] = ["outside the binary", "none"];
 pub struct Project {
     /// The published language's document, from the tree's root: where a change to a published part is described.
     pub glossary: String,
+    /// Whether the code has reached parity, which the story that reaches it declares: then A2 is equality, before it
+    /// only "nothing more" (D-004, D-024).
+    #[serde(default)]
+    pub parity: bool,
 }
 
 #[derive(Debug, Deserialize)]
