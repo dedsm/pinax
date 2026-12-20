@@ -304,8 +304,8 @@ impl Unlock<'_> {
     }
 
     /// Tracked working files that are plaintext but stat-dirty, whose clean id is still their index entry's: what an
-    /// unlock that stopped midway decrypted without refreshing their index entries. Cheap when there are none: `diff-files` lists only
-    /// stat-dirty entries.
+    /// unlock that stopped midway decrypted without refreshing their index entries. Cheap when there are none:
+    /// `diff-files` lists only stat-dirty entries.
     fn stale_plaintext(&self, index: &BTreeMap<RelPath, Entry>) -> Vec<RelPath> {
         let plain: Vec<RelPath> = self
             .repo
