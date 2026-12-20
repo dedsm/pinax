@@ -150,9 +150,9 @@ test('the runner records when each conformance check started and ended where CHE
 })
 
 test("the runner records each check's own CPU beside its wall, never another process's", () => {
-  // busy spins a second of CPU in its turn; idle, beside the build, sleeps through it: its CPU is its own, near none,
-  // however busy the machine was around it.
-  const spin = 's=${EPOCHREALTIME/[.,]/}; while (( ${EPOCHREALTIME/[.,]/} - s < 1000000 )); do :; done'
+  // busy does a fixed amount of work in its turn (a few tenths of a CPU second, however loaded the machine: its own
+  // CPU, never its wall); idle, beside the build, sleeps through it: its CPU is its own, near none.
+  const spin = "awk 'BEGIN { for (i = 0; i < 5000000; i++) s += i }'"
   const dir = tree('cpu', { busy: { body: spin }, idle: { beside: true, body: 'sleep 1.5' } }, { phase: '#!/usr/bin/env bash\nsleep 0.1\n' })
   const times = path.join(dir, 'phases.tsv')
   const done = run(dir, [RUNNER, '--', './phase'], { CHECK_TIMES: times })
@@ -169,8 +169,8 @@ test("the runner records each check's own CPU beside its wall, never another pro
     assert.equal(row.length, 3, `${name}: its start, its end and its own CPU, no load: ${row}`)
     assert.match(row[2], /^\d+\.\d{3}$/, `${name}'s own CPU in seconds: ${row}`)
   }
-  assert.ok(Number(rows['scripts/check.d/busy'][2]) >= 0.7, `busy's own CPU: ${rows['scripts/check.d/busy']}`)
-  assert.ok(Number(rows['scripts/check.d/idle'][2]) < 0.3, `idle's own CPU, busy's not counted: ${rows['scripts/check.d/idle']}`)
+  assert.ok(Number(rows['scripts/check.d/busy'][2]) >= 0.1, `busy's own CPU: ${rows['scripts/check.d/busy']}`)
+  assert.ok(Number(rows['scripts/check.d/idle'][2]) < 0.05, `idle's own CPU, busy's not counted: ${rows['scripts/check.d/idle']}`)
 })
 
 // The loop's check, copied into a planted tree whose loop test files are planted too.
