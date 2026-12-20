@@ -18,7 +18,10 @@ globset = "0.4"
 insta = "1"
 # pinax-lifecycle (D-003): the manual and the store's scaffold, embedded in the binary as a directory tree.
 include_dir = "0.7"
-jiff = { version = "0.2", default-features = false, features = ["std"] }
+# Pinned exactly: archcheck bans, outside the adapters, every public way into its zone database as this version has
+# them (tools/archcheck/src/clippy.rs, THIRD_PARTY); a bump checks that list against the new version's callers of
+# `crate::tz::db()` and changes both together.
+jiff = { version = "=0.2.46", default-features = false, features = ["std"] }
 # The tests crate (D-003): every contract document a test reads validated against the schema derived from its type.
 jsonschema = { version = "0.66", default-features = false }
 path-clean = "1"
