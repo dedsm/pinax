@@ -450,3 +450,78 @@ fn mv_neutral_of_an_evidence_page_its_person_links_is_refused_with_three_commits
          again, then `pinax commit resources/sam-roe.md`"
     );
 }
+
+#[test]
+fn mv_neutral_refuses_a_parent_a_dateless_meeting_two_meetings_on_one_day_and_a_taken_path() {
+    // brain.py 4946–5010 `_mv_neutral`: its refusals of what it cannot place.
+    let s = store();
+    s.series(SID, "1:1 with Pat", &["pat-doe"]);
+    s.write(&format!("resources/{SID}/2026-12-09-{SID}.md"), &meeting(SID, "2026-12-09", "done"));
+    s.write("resources/2026-12-09-pat.md", &meeting(SID, "2026-12-09", "done"));
+    s.write("resources/sync-sam.md", &series_page("Sync", &["sam-roe"], ""));
+    s.write(
+        "resources/notes-sam.md",
+        "---\ntitle: Notes\nkind: resource\nstatus: done\ncreated: someday\nupdated: 2026-12-01\nparent: \
+         \"[[sync-sam]]\"\n---\n",
+    );
+    s.write("resources/sync-team.md", &series_page("Team", &["pat-doe", "sam-roe"], ""));
+    s.write("resources/sync-team/2026-12-02-sync-team.md", &meeting("sync-team", "2026-12-02", "done"));
+    s.write("resources/team-notes.md", &dated("Notes", "done", "2026-12-02", &[], "parent: \"[[sync-team]]\"\n"));
+    assert_eq!(
+        refused(&s, &["sync-sam", "--neutral", "--parent", "example-area"]),
+        "pinax: --event/--parent do not combine with --neutral"
+    );
+    assert_eq!(
+        refused(&s, &["sync-sam", "--neutral"]),
+        "pinax: resources/notes-sam.md is a meeting page with no date (none in its file name, no valid `created`): \
+         set `created` to the meeting's date, then run this again"
+    );
+    let two = refused(&s, &["sync-team", "--neutral"]);
+    let to = two
+        .strip_prefix("pinax: two meeting pages would both move to resources/")
+        .and_then(|rest| rest.strip_suffix(": one page per series per date — merge them first"))
+        .unwrap_or_else(|| panic!("{two}"));
+    let (id, file) = to.split_once('/').expect("a folder");
+    assert!(is_neutral(id) && file == format!("2026-12-02-{id}.md"), "{two}");
+    assert_eq!(
+        refused(&s, &["2026-12-09-pat", "--neutral"]),
+        format!("pinax: destination already exists: resources/{SID}/2026-12-09-{SID}.md")
+    );
+}
+
+#[test]
+fn mv_neutral_of_a_meeting_page_its_person_links_is_refused_with_three_commits() {
+    let s = git_store();
+    s.write("resources/2026-12-09-pat.md", &meeting(SID, "2026-12-09", "done"));
+    s.write("resources/pat-doe.md", &format!("{}\nLast 1:1: [[2026-12-09-pat]]\n", s.read("resources/pat-doe.md")));
+    let said = refused(&s, &["2026-12-09-pat", "--neutral"]);
+    assert!(
+        said.starts_with(
+            "pinax: resources/2026-12-09-pat.md: renaming it rewrites links in resources/pat-doe.md and in \
+             resources/2026-12-09-pat.md — "
+        ) && said.contains("(one meeting page per series and date). Do it in three commits:"),
+        "{said}"
+    );
+}
+
+#[test]
+fn renaming_a_live_workspace_claim_a_series_and_its_person_link_is_refused_and_a_done_one_is_not() {
+    // brain.py 4840–4845: a page that claims a workspace (`_claims`: live, a list of repos) cannot stand beside its
+    // copy; a done project claims nothing, so its rename gets the commit order.
+    let s = git_store();
+    let repos = "repos:\n  - github.com/example/tool\n";
+    s.write("projects/tool.md", &fm("Tool", "project", "active", &[], repos));
+    s.write("projects/old-tool.md", &dated("Old tool", "done", "2026-11-01", &[], repos));
+    let series = format!("resources/{SID}.md");
+    s.write(&series, &format!("{}\nWe talk of [[tool]] and [[old-tool]].\n", s.read(&series)));
+    let person = "resources/pat-doe.md";
+    s.write(person, &format!("{}\nWorks on [[tool]] and [[old-tool]].\n", s.read(person)));
+    let said = refused(&s, &["tool", "projects/tool-2"]);
+    assert!(
+        said.starts_with("pinax: projects/tool.md: renaming it rewrites links in resources/pat-doe.md and in ")
+            && said.contains("(one page per workspace claim). Do it in three commits:"),
+        "{said}"
+    );
+    let run = mv(&s, &["old-tool", "projects/old-tool-2"]).ok();
+    assert!(run.stdout.contains(N2_PLAN), "{}", run.stdout);
+}
