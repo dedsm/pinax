@@ -507,17 +507,24 @@ thing is, tried on a few M builds and judged against the builds before it.
   restated (the facts file prints them); about 20,000 tokens at most. The loop's tests show the step named and its
   brief written for an M build, and neither for an S build or after the trial has counted its builds.
 - **AC122** `check`: (ST86) The report counts the scout as a role of its own (its dollars by kind of token, its
-  requests, its model) and, for a build the trial covers, the builder's requests before its tests commit and the bytes
-  it read before that commit of files the digest named. The loop's tests show both on planted transcripts.
+  requests, its model) and, for a build the trial covers, the bytes the builder read before its first write of files
+  the digest named, beside the reading before the first write every feat report already keeps (`reading`: its
+  requests and its context). The loop's tests show both on planted transcripts.
 - **AC123** `check`: (ST86) The scout's measure is declared in the loop config's measures with the decision it serves
   (keeping the scout on Haiku, moving it to Sonnet, or dropping it) and retires at the retro after the trial has counted
-  its builds; the tally sets the trial's builds against the M builds before ST86 on dollars, the builder's requests
-  before its tests commit and the general reviewer's findings.
+  its builds; the tally sets the trial's builds against the M builds before ST86 on dollars, the reading before the
+  first write (its requests and its context, from `reading`, which both sides' reports hold) and the general
+  reviewer's findings.
 - **AC124** `doc`: (ST86) The feat skill's first step says to start the scout when `next` names it and to write the
   tests from its digest, opening only the ranges it will edit; the loop's README names the scout's role, its trial
   and its measure; AGENTS.md's table names the agent's file.
 - **AC125** `person`: (ST86) After the first build the trial covers, David reads its digest beside the builder's
-  reads before its tests commit, and the report's line for them.
+  reads before its first write and finds that the digest named what the builder then opened, and that the report's
+  line counts those reads as the transcript shows them.
+- **AC126** `check`: (ST86) The facts file gives brain's cited lines whole before the glossary's text and every
+  outline, and leaves a cited range out only when it alone passes the bound; the glossary's text of a command the
+  story only touches (one its section adds a finding or a refusal to, as `check`) is what is cut first. The loop's
+  tests show ST30's case: brain.py 9613–9639 and 13359–13762 printed whole, where at 2e92d94 both were left out.
 
 ## Reference
 
@@ -1710,10 +1717,12 @@ the builder's 102k of reading becomes a 20k digest over ~80 requests (−$3.28 o
 and digest cost about a fifth of an Opus reader's ($1.9 → about $0.4): about −$3.5 a M build net of the builder's
 ranged re-reads, against −$2.0 with the reader on Opus. A trial, not a rule: three M builds, judged by the retro after
 them; if the builder re-reads most of what the digest named, the scout moves to Sonnet before it is dropped. Only the
-reading before the tests: the builder's later reads are of exact ranges it edits, fixes or a finding names.
+reading before the tests: the builder's later reads are of exact ranges it edits, fixes or a finding names. And what
+must be exact must reach it: ST30's facts file filled its 32 KB with the glossary's text and outlines and left both of
+brain's cited ranges out, so its builder read brain.py again in 11 requests.
 
-- **Size**: M: one concern, a role added to the builder's first step and measured, in the brief, the report, the
-  tally, the config and an agent file.
+- **Size**: M: one concern, what the builder has in hand before its tests: a role added to its first step and
+  measured (the brief, the report, the tally, the config and an agent file) and the facts file's order.
 - **Risk**: medium: `.claude/**` is a medium trigger; it changes what every M builder reads before its tests, and a
   digest that misleads gives tests aimed wrong, which red and review still catch; it touches no product code and no
   published language.
@@ -1724,4 +1733,5 @@ reading before the tests: the builder's later reads are of exact ranges it edits
 - **Contexts**: Build and verification
 - **Read**: `.claude/skills/pinax/loop/config.json` — `models` (its `trial`), `prices`, `measures`;
   `.claude/agents/pinax-reader.md` — the agent file the scout's follows; `.claude/skills/pinax/loop/span.mjs` — how a
-  role is named (206–240); `.claude/skills/pinax/skills/feat/SKILL.md` — step 1
+  role is named (206–240); `.claude/skills/pinax/skills/feat/SKILL.md` — step 1; `.claude/skills/pinax/loop/report.mjs` —
+  `readingOf` (123–175)

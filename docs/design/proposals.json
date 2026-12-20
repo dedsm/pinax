@@ -2459,12 +2459,7 @@
         {
           "size": "M",
           "measure": "dollars",
-          "change": -2
-        },
-        {
-          "size": "S",
-          "measure": "dollars",
-          "change": -1
+          "change": -3.5
         }
       ],
       "advice": {
@@ -2472,8 +2467,9 @@
         "why": "It moves the builder's knowledge of the code into an agent's summary and touches the feat skill (red, gate, review, ready and push, ci) and span.mjs (the judge's role counting); try it on five M builds judged on the judge's quality measures, as P42 proposes for compaction"
       },
       "state": "accepted",
-      "story": "EP16",
-      "decided": "2026-12-20T04:27:07.807Z"
+      "decided": "2026-12-20T04:31:01.128Z",
+      "story": "ST86",
+      "accepted_as": "a three-build trial on M builds with the reader on Haiku (David, 2026-12-20): ST86's arithmetic, about -$3.5 a M build net, against -$2.0 with the reader on Opus"
     },
     {
       "id": "P52",
