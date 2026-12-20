@@ -129,7 +129,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   down.reviewer('g1', briefOf(down.records, 'general'), [], { ...RERATING, risk: 'medium', risk_reason: 'it adds a link and nothing else' })
   const held = down.loop('review', 'record', 'general', 'g1')
   assert.equal(held.status, 0, held.out + held.err)
-  assert.match(held.out, /risk now: high, the highest re-rating, medium, held at its floor \([^)]*the declared high\)/)
+  assert.match(held.out, /risk now: high, held at its floor \([^)]*the declared high\)/)
   next = nextOf(down)
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /security/)

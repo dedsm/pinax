@@ -341,7 +341,7 @@ test('the gate sets a check that compiled the workspace\'s crates only against a
 
   // An earlier landed build that compiled them too: the check is set against it, past the later one that did not.
   landedBefore(w, {}, { story: 'ST00', minute: '20' })
-  landedBefore(w, { rust: false, phases: FRESH.map(([name, a, b, cpu]) => ({ name, seconds: b - a, cpu })) }, { story: 'ST01', minute: '40' })
+  landedBefore(w, { rust: false, phases: FRESH.map(([name, a, b, cpu]) => ({ name, seconds: b - a, cpu })) }, { story: 'ST03', minute: '40' })
   said = w.loop('gate')
   assert.equal(gateOf().suite?.against, 'ST00')
   assert.deepEqual(gateOf().suite?.grew.map((g) => g.name), ['tests'])
@@ -350,7 +350,7 @@ test('the gate sets a check that compiled the workspace\'s crates only against a
   plantPhases(w, FRESH)
   w.loop('gate')
   assert.equal(gateOf().suite?.rust, false)
-  assert.equal(gateOf().suite?.against, 'ST01')
+  assert.equal(gateOf().suite?.against, 'ST03')
 })
 
 test("the gate sets nothing against phases whose check counted no dependencies compiled", () => {
