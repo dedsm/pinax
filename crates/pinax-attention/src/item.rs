@@ -102,6 +102,14 @@ pub struct NextMilestone {
     pub text: String,
 }
 
+/// The series a meeting item stands for: its page, its title, and whether it is sensitive (a series always is).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeriesRef {
+    pub path: RelPath,
+    pub title: String,
+    pub sensitive: bool,
+}
+
 /// One entry of a section or of the pick. Every part is always there, none when it has no value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
@@ -130,6 +138,8 @@ pub struct Item {
     pub stem: Option<String>,
     /// A task's context from the store; none on every other item.
     pub context: Option<Context>,
+    /// A meeting item's series; none on every other item.
+    pub series: Option<SeriesRef>,
 }
 
 /// The text of `key` when the page has a value Python reads as true (`f.get(key) or None`).
@@ -173,6 +183,7 @@ impl Item {
             flags,
             stem: Some(slug),
             context: None,
+            series: None,
         }
     }
 
@@ -201,6 +212,7 @@ impl Item {
             flags: BTreeSet::new(),
             stem: None,
             context: Some(context),
+            series: None,
         }
     }
 
@@ -257,8 +269,23 @@ impl Item {
             flags: BTreeSet::new(),
             stem: None,
             context: None,
+            series: None,
         }
     }
+}
+
+/// The dated items a context contributes to the day beside the pages', the milestones' and the tasks' (the Meetings
+/// context's meetings, brain's `_meeting_items`): those overdue, which join the Overdue section, and those upcoming,
+/// the Meetings section's. The day reads them through this port, so Attention never depends on the context.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Dated {
+    pub overdue: Vec<Item>,
+    pub meetings: Vec<Item>,
+}
+
+/// A context's dated items, as the day of the reading the context was given computes them.
+pub trait DatedSource {
+    fn dated(&self) -> Dated;
 }
 
 #[cfg(test)]

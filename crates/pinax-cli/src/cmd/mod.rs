@@ -19,6 +19,7 @@ mod init;
 mod json;
 mod links;
 mod log;
+mod meet;
 mod mv;
 mod new;
 mod normalize;
@@ -56,6 +57,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteError};
 use pinax_links::directory::DIRECTORIES;
 use pinax_links::generated::GeneratedFile;
+use pinax_meetings::generated::MeetingsMoc;
 use pinax_pages::fields;
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::resolve;
@@ -218,10 +220,15 @@ fn rel_path(rel: &Path) -> Option<RelPath> {
     rel.to_str().and_then(|rel| RelPath::new(rel).ok())
 }
 
-/// The files reindex regenerates beside index.md, each context's provider: the one list `reindex`, `reindex
-/// --staged` and `commit` (whose generated files are never foreign) all read.
-fn generated_files() -> Vec<&'static dyn GeneratedFile> {
-    DIRECTORIES.iter().map(|d| d as &dyn GeneratedFile).collect()
+/// The Meetings context's generated file: the directory of series.
+static MEETINGS_MOC: MeetingsMoc = MeetingsMoc;
+
+/// The files reindex regenerates beside index.md, each context's provider, `cx` saying which contexts run (mocs/
+/// meetings.md only when the meetings context does): the one list `reindex`, `reindex --staged` and `commit` (whose
+/// generated files are never foreign) all read.
+fn generated_files(cx: &Context<'_>) -> Vec<&'static dyn GeneratedFile> {
+    let meetings = cx.meetings().is_ok().then_some(&MEETINGS_MOC as &dyn GeneratedFile);
+    DIRECTORIES.iter().map(|d| d as &dyn GeneratedFile).chain(meetings).collect()
 }
 
 /// Whether a path of the store must be stored encrypted: any but the fixed plaintext files, in a store git-crypt
@@ -324,6 +331,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Track(args) => workspaces::track(args, cx, out),
         Command::Ignore(args) => workspaces::ignore(args, cx, out),
         Command::Snooze(args) => workspaces::snooze(args, cx, out),
+        Command::Meet(args) => meet::run(args, cx, out, err),
     };
     match ran {
         Ok(status) => Ok(status),

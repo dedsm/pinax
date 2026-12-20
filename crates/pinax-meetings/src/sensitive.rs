@@ -3,7 +3,7 @@
 //!
 //! A series (tagged `series`), a meeting page (one whose `parent` is a series) and a report (a perf-review or evidence
 //! page whose `subject` is a person, not `me`) are the whole list: nothing else gets a neutral id. A series and a
-//! report sit at their neutral stem; a meeting page at `resources/<series id>/<date>-<series id>.md`, its date from
+//! report sit directly under their bucket at their neutral stem; a meeting page at `resources/<series id>/<date>-<series id>.md`, its date from
 //! its file name.
 
 use std::collections::BTreeMap;
@@ -81,10 +81,13 @@ pub fn meeting_path(series_id: &str, date: Date) -> RelPath {
 }
 
 /// Whether the page `page` at `path`, sensitive as `kind` says, already sits at its neutral path: a series and a
-/// report by its stem, a meeting page at its series' path for its date.
+/// report directly under its bucket by a neutral stem (`<bucket>/<id>.md`), a meeting page at its series' path for its
+/// date. The whole path is judged, never the stem alone: git-crypt leaves every folder name in plaintext, so a neutral
+/// stem in a folder that names the person (`resources/jane-doe/n-7k3q9x.md`) still says who the page is about (brain
+/// judged the stem alone, `_stem_is_neutral`: a bug this does not keep).
 pub fn at_neutral_path(path: &RelPath, page: &Page, kind: Sensitive, index: &RefIndex<'_>) -> bool {
     if kind != Sensitive::Meeting {
-        return is_neutral(stem(path.as_str()));
+        return path.as_str().split('/').count() == 2 && is_neutral(stem(path.as_str()));
     }
     let Some((series, _)) = index.parent_of(page) else { return false };
     let id = stem(series.as_str());

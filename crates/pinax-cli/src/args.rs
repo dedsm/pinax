@@ -117,6 +117,8 @@ pub enum Command {
     Ignore(PlaceArgs),
     /// Ask about this repository or folder again later: in --days N days (30 by default; workspaces.md).
     Snooze(SnoozeArgs),
+    /// A meeting of a 1:1 or group series: create or refresh its page (open topics carried, promises listed).
+    Meet(MeetArgs),
 }
 
 impl Command {
@@ -132,6 +134,7 @@ impl Command {
         match self {
             Command::Encrypt(args) => args.json,
             Command::Links(args) => args.json,
+            Command::Meet(args) => args.json,
             Command::Q(args) => args.json,
             Command::Review(args) => args.json,
             Command::Activity(args) => args.json || args.warm,
@@ -172,6 +175,10 @@ impl Command {
             Command::Normalize(_) => CommandClass::Writer,
             Command::Links(args) if args.page().is_some() && args.json => CommandClass::ContractRead,
             Command::Links(_) => CommandClass::PageReader,
+            // meet's reads: a document answers a locked store with its head; the text forms read the pages.
+            Command::Meet(args) if args.reads() && args.json => CommandClass::ContractRead,
+            Command::Meet(args) if args.reads() => CommandClass::PageReader,
+            Command::Meet(_) => CommandClass::Writer,
             Command::Reindex(args) if args.check && !args.staged => CommandClass::PageReader,
             Command::Reindex(_) => CommandClass::Writer,
             Command::Q(_) | Command::Activity(_) | Command::Review(_) => CommandClass::PageReader,
@@ -257,6 +264,44 @@ impl LinksArgs {
     /// The page `--to` names: none when it is not given or empty (brain tests it for truth, so an empty one lints).
     pub fn page(&self) -> Option<&str> {
         self.to.as_deref().filter(|to| !to.is_empty())
+    }
+}
+
+/// `meet`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct MeetArgs {
+    /// A series ID, or the person a 1:1 series is with.
+    pub reference: Option<String>,
+    /// The meeting's date (default: today; with --topic, the next meeting).
+    #[arg(long, value_name = "YYYY-MM-DD|today")]
+    pub date: Option<String>,
+    /// Add a topic to the series' next meeting (the earliest planned page, else the date its cadence gives; created
+    /// when it does not exist).
+    #[arg(long, value_name = "TEXT", allow_hyphen_values = true)]
+    pub topic: Option<String>,
+    /// Read only: last and next, open topics, promises, last decisions.
+    #[arg(long, group = "meet_read")]
+    pub prep: bool,
+    /// Read only: the series' meetings, newest first.
+    #[arg(long, group = "meet_read")]
+    pub list: bool,
+    /// Read only: every series, with where each stands.
+    #[arg(long, group = "meet_read")]
+    pub series: bool,
+    /// With --series, --prep or --list: the document (pinax.series/1, pinax.prep/1, pinax.meetings/1).
+    #[arg(long)]
+    pub json: bool,
+}
+
+impl MeetArgs {
+    /// Whether it only reads: --prep, --list or --series.
+    pub fn reads(&self) -> bool {
+        self.prep || self.list || self.series
+    }
+
+    /// The series or person named: none when none is given or it is empty (brain tests it for truth).
+    pub fn named(&self) -> Option<&str> {
+        self.reference.as_deref().filter(|r| !r.is_empty())
     }
 }
 

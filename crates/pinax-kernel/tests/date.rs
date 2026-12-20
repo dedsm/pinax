@@ -4,7 +4,7 @@
 //! local `datetime`, to the second.
 
 use pinax_kernel::clock::Clock;
-use pinax_kernel::date::{Date, LocalDateTime};
+use pinax_kernel::date::{Cadence, Date, LocalDateTime};
 
 /// The date `text` names; the test fails when it names none.
 #[track_caller]
@@ -154,4 +154,29 @@ fn the_days_since_a_date_are_negative_before_it() {
     assert_eq!(ymd("2026-12-09").days_since(ymd("2026-12-10")), -1);
     assert_eq!(ymd("2027-03-01").days_since(ymd("2026-03-01")), 365);
     assert_eq!(ymd("9999-12-31").days_since(ymd("0001-01-01")), 3_652_058);
+}
+
+// brain's test_cadence_arithmetic_clamps_to_the_month_end_and_refuses_a_bad_spec (test_fast_dates)
+#[test]
+fn cadence_arithmetic_clamps_to_the_month_end_and_refuses_a_bad_spec() {
+    let date = |s: &str| s.parse::<Date>().expect("a date");
+    let add = |d: &str, c: &str| date(d).add_cadence(c.parse::<Cadence>().expect("a cadence")).expect("a date");
+    for (from, cadence, to) in [
+        ("2026-12-02", "1w", "2026-12-09"),
+        ("2026-12-02", "3d", "2026-12-05"),
+        ("2026-12-30", "2w", "2027-01-13"),
+        ("2026-01-31", "1m", "2026-02-28"),
+        ("2024-01-31", "1m", "2024-02-29"),
+        ("2026-03-31", "1m", "2026-04-30"),
+        ("2026-11-30", "3m", "2027-02-28"),
+        ("2026-05-15", "12m", "2027-05-15"),
+    ] {
+        assert_eq!(add(from, cadence), date(to), "{from} + {cadence}");
+    }
+    for bad in ["", "w", "0w", "0m", "01w", "1y", "weekly", "1.5w", "-1w", "1W"] {
+        let refused = bad.parse::<Cadence>().expect_err(bad);
+        assert_eq!(refused.to_string(), format!("'{bad}' is not a cadence (Nd, Nw or Nm, N at least 1)"));
+    }
+    assert_eq!(date("2026-01-31").add_months(-1), Some(date("2025-12-31")));
+    assert_eq!(date("9999-12-01").add_cadence("1m".parse().expect("a cadence")), None);
 }

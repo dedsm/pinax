@@ -28,14 +28,14 @@ use pinax_pages::query::Listed;
 use pinax_pages::schema::{Horizon, Kind, is_live_work, is_work};
 use pinax_promises::context::{Contexts, Mention};
 use pinax_promises::people::{People, Tags};
-use pinax_promises::task::{Task, TaskRead};
+use pinax_promises::task::{ReadState, Task, TaskRead};
 use strum::{IntoStaticStr, VariantArray};
 
 use crate::hygiene::{self, Upkeep};
-use crate::item::{Flag, Item, NextMilestone, ThresholdSource};
+use crate::item::{Dated, DatedSource, Flag, Item, NextMilestone, ThresholdSource};
 use crate::limits::{Selected, groups};
 use crate::pick::{Candidate, More, Rank, badge, pick};
-use crate::token::{Key, Token, sorted};
+use crate::token::{Key, Token, TokenSource, sorted};
 
 /// A limit group, in the order the day lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
@@ -142,6 +142,12 @@ pub struct Reading<'a> {
     pub upkeep: &'a Upkeep,
     /// `health --stale N`: N over every page's quiet threshold.
     pub stale: Option<i64>,
+    /// The sensitive pages (the Meetings context's set): their items say so, and the summary counts them.
+    pub sensitive: &'a BTreeSet<RelPath>,
+    /// The contexts' dated items (the meetings).
+    pub dated: &'a [&'a dyn DatedSource],
+    /// The contexts' workload tokens (the `meetings` token).
+    pub token_sources: &'a [&'a dyn TokenSource],
 }
 
 /// How a source the briefing read stands.
@@ -162,6 +168,15 @@ pub enum SourceState {
 impl SourceState {
     pub fn name(self) -> &'static str {
         self.into()
+    }
+
+    /// The state of the dstask source: the one named as Promises names the task read's state, so the day's
+    /// `sources.dstask.state` and meet's `tasks_state` are one word.
+    pub fn of_tasks(read: ReadState) -> SourceState {
+        *SourceState::VARIANTS
+            .iter()
+            .find(|s| s.name() == read.name())
+            .expect("every state of the task read is a state of a source")
     }
 }
 
@@ -407,6 +422,10 @@ impl Pass<'_> {
         if self.over_pages.contains(&node.0) {
             item.flag(Flag::OverLimit);
         }
+        if self.reading.sensitive.contains(&node.0) {
+            item.sensitive = true;
+            item.flag(Flag::Sensitive);
+        }
         if is_live_work(&node.1) && !is_kind(node, Kind::Goal) {
             item.quiet_days = self.quiet_days.get(&node.0).copied().flatten();
             if let Some(threshold) = self.thresholds.get(&node.0) {
@@ -558,7 +577,8 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         }
         for (date, text) in milestones {
             // The page's identity and flags; a milestone has no quiet figures of its own.
-            let item = Item::milestone(&node.0, &node.1, date, &text).with_flags_of(&pass.item(node));
+            let mut item = Item::milestone(&node.0, &node.1, date, &text).with_flags_of(&pass.item(node));
+            item.sensitive = pass.reading.sensitive.contains(&node.0);
             add(item, date, lead, planned);
         }
     }
@@ -571,6 +591,12 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     dated.sort_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)));
     let (overdue, due_soon): (Vec<Item>, Vec<Item>) = dated.into_iter().partition(|i| i.has(Flag::Overdue));
     let in_lead: Vec<&Item> = due_soon.iter().filter(|i| i.has(Flag::InLead)).collect();
+    let contributed = reading.dated.iter().map(|source| source.dated()).fold(Dated::default(), |mut all, more| {
+        all.overdue.extend(more.overdue);
+        all.meetings.extend(more.meetings);
+        all
+    });
+    let Dated { overdue: meet_overdue, meetings } = contributed;
 
     // -- quiet and goals ---------------------------------------------------------------------------------------------
     let mut quiet_items: Vec<Item> = quiet
@@ -687,14 +713,21 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             .with_line(said(" · ", &|g| format!("{} {}/{}", g.key.name(), g.items.len(), g.max))),
         );
     }
+    tokens.extend(reading.token_sources.iter().flat_map(|source| source.tokens()));
     tokens.extend(store_tokens(reading, &unmatched));
     let tokens = sorted(tokens);
 
     // -- the pick ----------------------------------------------------------------------------------------------------
     let mut candidates: Vec<Candidate> = overdue
         .iter()
+        .chain(&meet_overdue)
         .map(|i| Candidate { reason: Reason::Overdue, rank: Rank::Date(i.date), item: i.clone() })
         .collect();
+    candidates.extend(meetings.iter().filter(|i| i.days_until == Some(0)).map(|i| Candidate {
+        reason: Reason::MeetingToday,
+        rank: Rank::Date(i.date),
+        item: i.clone(),
+    }));
     let by_age = |reason: Reason, items: &mut dyn Iterator<Item = &Item>| -> Vec<Candidate> {
         items.map(|i| Candidate { reason, rank: Rank::Number(-i.age_days.unwrap_or(0)), item: i.clone() }).collect()
     };
@@ -732,10 +765,15 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let counted: BTreeSet<&RelPath> = all_groups.iter().flat_map(|g| g.items.iter()).collect();
     let balance = balance(&pass, &counted, &quiet_paths, &alerts);
     let (owed_count, waiting_count) = (owed.len(), waiting.len());
+    let meetings_today = meetings.iter().filter(|i| i.days_until == Some(0)).count();
+    let mut overdue = overdue;
+    overdue.extend(meet_overdue);
+    overdue.sort_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)));
     let sections = Sections {
         overdue,
         owed,
         due_soon,
+        meetings,
         in_flight,
         quiet: quiet_items.into_iter().chain(goal_items).collect(),
         waiting,
@@ -756,7 +794,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         owed_alert: alerts.len(),
         due_lead: sections.due_soon.iter().filter(|i| i.has(Flag::InLead)).count(),
         due_soon: sections.due_soon.len(),
-        meetings_today: 0,
+        meetings_today,
         quiet: quiet.len(),
         waiting: waiting_count,
         blocked: sections.blocked.len(),
@@ -866,13 +904,7 @@ fn summary_line(s: &Summary, limits: &[Group], pick: &[Picked]) -> String {
 /// The sources the briefing read: dstask, git, the activity clock, the encryption, and the remote (ST27 reads it).
 fn sources(reading: &Reading<'_>) -> Sources {
     use SourceState as S;
-    let dstask = match reading.tasks {
-        TaskRead::Ok(_) => Source::new(S::Ok, None),
-        TaskRead::Unavailable(why) => Source::new(S::Unavailable, Some(why.clone())),
-        TaskRead::Off => Source::new(S::Off, Some("local.toml".to_owned())),
-        TaskRead::Skipped => Source::new(S::Skipped, Some("--no-dstask".to_owned())),
-        TaskRead::Absent(why) => Source::new(S::Absent, Some(why.clone())),
-    };
+    let dstask = Source::new(S::of_tasks(reading.tasks.state()), reading.tasks.detail());
     let git = git_source(&reading.git);
     let clock = match &reading.activity.state {
         State::Ok => Source::new(S::Ok, None),
@@ -1046,6 +1078,13 @@ mod tests {
 
     fn d(text: &str) -> Date {
         text.parse().expect("a date")
+    }
+
+    #[test]
+    fn every_state_of_the_task_read_is_a_source_state_of_its_name() {
+        for read in <ReadState as strum::VariantArray>::VARIANTS {
+            assert_eq!(SourceState::of_tasks(*read).name(), read.name());
+        }
     }
 
     #[test]

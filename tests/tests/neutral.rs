@@ -561,3 +561,79 @@ fn a_commit_after_an_empty_root_commit_is_judged_by_n2() {
     let err = s.pinax(&["check", "--staged"]).code(1).stderr;
     assert!(err.contains("are staged in one commit — commit them separately"), "{err}");
 }
+
+// ------------------------------------------------------------------ N1 on the whole path (ST32's fix of ST31)
+
+#[test]
+fn a_neutral_id_in_a_folder_that_names_the_person_is_an_n1_error() {
+    // git-crypt leaves every folder name in plaintext: N1 judges a sensitive page's whole path under its bucket, never
+    // its stem alone (brain judged the stem, a bug here)
+    let s = store();
+    s.write("resources/jane-doe/n-7k3q9x.md", &series_page("Sync", &["pat-doe"], ""));
+    s.write("resources/sam-roe/n-7k3q9y.md", &report("R", "perf-review", "sam-roe"));
+    s.write("resources/n-0000a2.md", &series_page("Placed", &["sam-roe"], ""));
+    let err = errors(&s);
+    for says in [
+        "error: resources/jane-doe/n-7k3q9x.md: a sensitive page needs a neutral ID — `pinax mv n-7k3q9x --neutral`\n",
+        "error: resources/sam-roe/n-7k3q9y.md: a sensitive page needs a neutral ID — `pinax mv n-7k3q9y --neutral`\n",
+    ] {
+        assert!(format!("{err}\n").contains(says), "{says:?} in\n{err}");
+    }
+    assert!(!err.contains("n-0000a2"), "a neutral id directly under its bucket is at its neutral path: {err}");
+    assert_eq!(
+        refused(&s, &["n-7k3q9x", "resources/x"]),
+        "pinax: resources/jane-doe/n-7k3q9x.md: a sensitive page needs a neutral ID — `pinax mv n-7k3q9x --neutral` \
+         (it is never given a readable stem)",
+        "plain mv judges the path as N1 does"
+    );
+}
+
+#[test]
+fn neutral_moves_a_page_out_of_a_named_folder_under_a_fresh_id() {
+    let s = store();
+    s.write("resources/jane-doe/n-7k3q9x.md", &series_page("Sync", &["pat-doe"], ""));
+    s.write("resources/n-7k3q9x/2026-12-02-n-7k3q9x.md", &meeting("n-7k3q9x", "2026-12-02", "done"));
+    s.write("projects/p1.md", &project("P1", "See [[n-7k3q9x]] and [[resources/jane-doe/n-7k3q9x]]."));
+    let run = mv(&s, &["n-7k3q9x", "--neutral"]).ok();
+    let arrows = renamed(&run);
+    assert_eq!(arrows.len(), 2, "{}", run.stdout);
+    assert!(arrows[0].starts_with("renamed resources/jane-doe/n-7k3q9x.md → resources/n-"), "{}", arrows[0]);
+    let new = new_id(arrows[0]);
+    assert_ne!(new, "n-7k3q9x", "never the id the folder's path tied to the name in history");
+    assert_eq!(
+        arrows[1],
+        format!("renamed resources/n-7k3q9x/2026-12-02-n-7k3q9x.md → resources/{new}/2026-12-02-{new}.md")
+    );
+    assert!(!exists(&s, "resources/jane-doe/n-7k3q9x.md") && !exists(&s, "resources/n-7k3q9x"), "the old paths");
+    assert!(s.read("projects/p1.md").contains(&format!("See [[{new}]] and [[resources/{new}]].")), "forms kept");
+    s.pinax(&["check"]).ok();
+}
+
+#[test]
+fn the_gate_judges_a_neutral_id_in_a_named_folder_by_its_whole_path() {
+    let s = git_store();
+    s.write("resources/jane-doe/n-7k3q9x.md", &series_page("Sync", &["pat-doe"], ""));
+    let run = staged_check(&s).code(1);
+    assert!(
+        run.stderr.contains(
+            "error: resources/jane-doe/n-7k3q9x.md: a sensitive page needs a neutral ID — `pinax mv n-7k3q9x --neutral`"
+        ),
+        "a commit never records a neutral id under a folder that names the person: {}",
+        run.stderr
+    );
+}
+
+#[test]
+fn neutral_moves_a_report_out_of_a_named_folder_under_a_fresh_id() {
+    let s = store();
+    s.write("resources/sam-roe/n-7k3q9y.md", &report("Review", "perf-review", "sam-roe"));
+    let run = mv(&s, &["n-7k3q9y", "--neutral"]).ok();
+    let arrows = renamed(&run);
+    assert_eq!(arrows.len(), 1, "{}", run.stdout);
+    assert!(arrows[0].starts_with("renamed resources/sam-roe/n-7k3q9y.md → resources/n-"), "{}", arrows[0]);
+    let new = new_id(arrows[0]);
+    assert_ne!(new, "n-7k3q9y", "never the id the folder's path tied to the name in history");
+    assert!(s.read(&format!("resources/{new}.md")).contains("subject: \"[[sam-roe]]\""), "its subject kept");
+    assert!(!exists(&s, "resources/sam-roe/n-7k3q9y.md"));
+    s.pinax(&["check"]).ok();
+}

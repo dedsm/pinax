@@ -26,6 +26,7 @@ use serde_json::ser::{Formatter, PrettyFormatter};
 use crate::day::DayDoc;
 use crate::health::HealthDoc;
 use crate::links::LinksDoc;
+use crate::meet::{MeetingsDoc, PrepDoc, SeriesDoc};
 
 /// A contract: a document type, its published name and its major version.
 pub trait Contract: Serialize + JsonSchema {
@@ -103,6 +104,9 @@ pub fn schemas() -> BTreeMap<String, Value> {
         (DayDoc::id(), schema_of::<DayDoc>()),
         (HealthDoc::id(), schema_of::<HealthDoc>()),
         (LinksDoc::id(), schema_of::<LinksDoc>()),
+        (MeetingsDoc::id(), schema_of::<MeetingsDoc>()),
+        (PrepDoc::id(), schema_of::<PrepDoc>()),
+        (SeriesDoc::id(), schema_of::<SeriesDoc>()),
     ])
 }
 
@@ -216,7 +220,10 @@ mod tests {
     #[test]
     fn every_contract_is_listed_with_a_schema_titled_by_its_id() {
         let all = schemas();
-        assert_eq!(all.keys().collect::<Vec<_>>(), ["pinax.day/1", "pinax.health/1", "pinax.links/1"]);
+        assert_eq!(
+            all.keys().collect::<Vec<_>>(),
+            ["pinax.day/1", "pinax.health/1", "pinax.links/1", "pinax.meetings/1", "pinax.prep/1", "pinax.series/1"]
+        );
         for (id, schema) in &all {
             assert_eq!(schema["title"], *id);
             assert_eq!(schema["properties"]["schema"], json!({"type": "string", "enum": [id]}));

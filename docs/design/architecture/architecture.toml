@@ -452,14 +452,15 @@ published = [
                              "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/perf.rs",
                              "crates/pinax-meetings/src/neutral.rs", "crates/pinax-meetings/src/sensitive.rs"] },
   { part = "output", paths = ["crates/pinax-meetings/src/rules.rs", "crates/pinax-meetings/src/relocate.rs",
-                              "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs"] },
+                              "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs",
+                              "crates/pinax-meetings/src/meet.rs", "crates/pinax-meetings/src/items.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "store", "finding", "refusal"] },
-  { context = "pages", surface = ["page", "schema", "fields", "new", "shapes", "plan", "resolve"] },
-  { context = "links", surface = ["graph", "generated", "relocate", "hooks", "region"] },
+  { context = "pages", surface = ["page", "schema", "fields", "new", "shapes", "plan", "resolve", "frontmatter"] },
+  { context = "links", surface = ["graph", "generated", "relocate", "hooks", "region", "blanking", "inherit"] },
   { context = "config", surface = ["resolved", "switches"] },
-  { context = "promises", surface = ["people", "read"] },
+  { context = "promises", surface = ["people", "read", "task"] },
   { context = "attention", surface = ["item", "token"] },
 ]
 uses = []
@@ -480,7 +481,8 @@ owns = [
 ]
 published = [
   { part = "contracts", paths = ["crates/pinax-views/**"] },
-  { part = "output", paths = ["crates/pinax-views/src/review.rs", "crates/pinax-views/src/day_text.rs"] },
+  { part = "output", paths = ["crates/pinax-views/src/review.rs", "crates/pinax-views/src/day_text.rs",
+                             "crates/pinax-views/src/meet.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath"] },

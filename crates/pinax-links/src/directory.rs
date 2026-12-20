@@ -11,7 +11,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_pages::schema::ShapeTag;
 use regex::Regex;
 
-use crate::generated::{Catalog, Entry, GeneratedFile};
+use crate::generated::{Catalog, Entry, GeneratedFile, MEETINGS};
 use crate::wikilink::{page_targets, wikilink_targets};
 
 /// The people directory's path.
@@ -19,9 +19,6 @@ const PEOPLE: RelPath = RelPath::from_static("mocs/people.md");
 
 /// The organisations directory's path.
 const ORGS: RelPath = RelPath::from_static("mocs/orgs.md");
-
-/// The meetings directory's path: the Meetings context generates it.
-const MEETINGS: RelPath = RelPath::from_static("mocs/meetings.md");
 
 /// The directories, each with the tag its rows' pages carry.
 pub static DIRECTORIES: [Directory; 2] =

@@ -1,5 +1,5 @@
 //! Series, meetings and the people they are with, as brain's tests write them (workload.py's `person`, `series` and
-//! `meeting`), and the shape of a neutral id (`n-` and six characters of Crockford's base32, in lower case).
+//! `meeting`, a meeting with its topics and decisions too), and the shape of a neutral id (`n-` and six characters of Crockford's base32, in lower case).
 
 use crate::{Sandbox, fm};
 
@@ -30,6 +30,19 @@ pub fn meeting_page(sid: &str, date: &str) -> String {
     format!(
         "{}\n## Topics\n\n## Notes\n\n## Decisions\n",
         dated(&format!("Sync — {date}"), "done", date, &["event"], &fields)
+    )
+}
+
+/// A meeting page of the series `sid` on `date` as brain's workload `meeting` writes one: titled `1:1 with Pat —
+/// <date>`, of `status`, an unticked line under `## Topics` for each of `topics`, then `## Notes`, and `## Decisions`
+/// with a line for each of `decisions`.
+pub fn meeting_with(sid: &str, date: &str, status: &str, topics: &[&str], decisions: &[&str]) -> String {
+    let fields = format!("parent: \"[[{sid}]]\"\n");
+    let topics: String = topics.iter().map(|t| format!("- [ ] {t}\n")).collect();
+    let decisions: String = decisions.iter().map(|d| format!("- {d}\n")).collect();
+    format!(
+        "{}\n## Topics\n{topics}\n## Notes\n\n## Decisions\n{decisions}",
+        dated(&format!("1:1 with Pat — {date}"), status, date, &["event"], &fields)
     )
 }
 

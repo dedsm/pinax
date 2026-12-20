@@ -10,6 +10,7 @@
 use std::fmt;
 use std::sync::LazyLock;
 
+use pinax_kernel::date::CADENCE;
 use pinax_kernel::manual_table::{ManualTable, Table};
 use regex::Regex;
 use strum::{VariantArray, VariantNames};
@@ -206,8 +207,6 @@ pub const REPEATS: &[&str] = &["always", "change"];
 /// The weekdays a day-list key (`notify.days`) may name, Monday first.
 pub const DAYS: &[&str] = &["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const TAG: &str = r"[A-Za-z0-9_.-]+";
-/// A zero count never moves a date on: refused.
-const CADENCE: &str = r"[1-9]\d*[dwm]";
 const QUIET_OVER: &str = "page or ancestor `quiet_days`";
 /// What overrides a machine key.
 const LOCAL: &str = "local.toml";

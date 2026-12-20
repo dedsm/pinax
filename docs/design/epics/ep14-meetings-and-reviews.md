@@ -74,7 +74,7 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
 - **Risk**: high: N1 decides whether a person's name reaches a plaintext path, in `check` and the gate, and a wrong
   judgement or a `mv --neutral` that keeps the exposed id leaks it (ST31's reason); meet also writes topics into
   meeting pages and adds three contracts, and its item and token change what day and health report.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST31, ST27
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev test tests/tests/meetings_md.rs && scripts/dev test tests/tests/meet_contracts.rs && scripts/dev test tests/tests/meet_day.rs && scripts/dev test tests/tests/neutral.rs && scripts/dev check`

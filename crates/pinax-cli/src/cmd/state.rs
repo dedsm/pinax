@@ -7,17 +7,21 @@
 //! the links, mocs/now.md and the remote (fetched first when the reader asks). Both commands compute the one briefing
 //! from it, so they cannot disagree.
 
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use pinax_activity::clock::{Dating, Sources, read};
 use pinax_attention::briefing::{Briefing, Git, Reading, briefing, empty, locked};
 use pinax_attention::hygiene::{ConfigRead, NOW_PAGE, NowPage, Upkeep};
+use pinax_attention::item::DatedSource;
 use pinax_attention::review::{ReviewReads, ReviewView, review};
+use pinax_attention::token::TokenSource;
 use pinax_capture::log;
 use pinax_capture::rotate::due;
 use pinax_commits::hooks::problems;
 use pinax_commits::remote::state as remote_state;
 use pinax_config::resolved::Resolved;
+use pinax_config::switches::ContextSwitch;
 use pinax_encryption::fixed::{moved, still_ciphertext};
 use pinax_encryption::ports::Checkout;
 use pinax_encryption::state::CryptState;
@@ -30,10 +34,12 @@ use pinax_lifecycle::version::{CLI_VERSION, StoreVersion, store_version};
 use pinax_links::blanking::texts;
 use pinax_links::generated::{Entry, INDEX};
 use pinax_links::lint::lint;
+use pinax_meetings::items::Meetings;
 use pinax_pages::discover;
 use pinax_pages::milestones::scan;
 use pinax_pages::page::Page;
 use pinax_pages::query::Listed;
+use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::PERSONAL_FILE;
 use pinax_pages::validate::{Store, digests, named_date};
 use pinax_promises::context;
@@ -161,8 +167,19 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         cx,
         UpkeepOf { crypt: &crypt, git: &git, config: read_as.clone(), listed, nodes: &nodes, unreadable, ask },
     );
+    // The meetings and reviews context, when it runs: its sensitive pages, and its meetings in the day and health.
+    let meetings_on = pinax_meetings::sensitive::switched_on(config.switch(ContextSwitch::Meetings)).is_ok();
+    let sensitive: BTreeSet<RelPath> =
+        if meetings_on { pinax_meetings::sensitive::set(&nodes).into_keys().collect() } else { BTreeSet::new() };
+    let index = RefIndex::of(&nodes);
+    let meetings = Meetings::new(&nodes, &index, &config, &sensitive, cx.clock.today());
+    let dated: Vec<&dyn DatedSource> = if meetings_on { vec![&meetings] } else { Vec::new() };
+    let token_sources: Vec<&dyn TokenSource> = if meetings_on { vec![&meetings] } else { Vec::new() };
     let reading = Reading {
         today: cx.clock.today(),
+        sensitive: &sensitive,
+        dated: &dated,
+        token_sources: &token_sources,
         pages: &pages,
         activity: &activity,
         config: &config,

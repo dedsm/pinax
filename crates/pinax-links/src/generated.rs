@@ -25,6 +25,10 @@ pub static INDEX: RelPath = RelPath::from_static(INDEX_NAME);
 /// The index's path as text.
 const INDEX_NAME: &str = "index.md";
 
+/// The meetings directory's path: one of the files reindex writes, whose text the Meetings context generates through
+/// the provider point (`GeneratedFile`), its path declared here once for both.
+pub const MEETINGS: RelPath = RelPath::from_static("mocs/meetings.md");
+
 /// The files reindex writes: index.md and each directory (people.md, orgs.md, and meetings.md, which the Meetings
 /// context generates; brain's `_generated_files`). A commit plan leaves them to the commit that regenerates them.
 pub fn written() -> Vec<RelPath> {

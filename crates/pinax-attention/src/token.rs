@@ -128,6 +128,12 @@ impl Token {
     }
 }
 
+/// The workload tokens a context raises beside the briefing's own (the Meetings context's `meetings`): the day and
+/// health read them through this port, so Attention never depends on the context.
+pub trait TokenSource {
+    fn tokens(&self) -> Vec<Token>;
+}
+
 /// `tokens` in the table's order.
 pub fn sorted(mut tokens: Vec<Token>) -> Vec<Token> {
     tokens.sort_by_key(|t| t.key);
