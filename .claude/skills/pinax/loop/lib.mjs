@@ -117,6 +117,9 @@ export const globRe = (glob) => {
   return globCache.get(glob)
 }
 export const matches = (globs, file) => globs.some((g) => globRe(g).test(file))
+// A document (the config's `documents`): a file whose change no build, test, flake or loop test reads, so a change of
+// documents alone runs only the checks that read them. A loop path never is one, whatever the globs say.
+export const isDocument = (cfg, file) => matches(cfg.documents || [], file) && !matches(cfg.loopPaths || [], file)
 
 export const readJson = (file, fallback = null) => {
   try {

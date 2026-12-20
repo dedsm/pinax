@@ -37,17 +37,26 @@ env:
   CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=
 
 # Jobs side by side, so a run takes as long as the slowest. On each platform the check's Rust phases and its other
-# conformance checks run (`scripts/dev check --without loop`), on Linux in one job and on macOS, whose runners start
-# processes slowly and which set the run's wall (EP16's ST76), in two, each a share of the workspace's tests
+# conformance checks run (`scripts/dev check --without loop`) in two jobs, each a share of the workspace's tests
 # (`--tests-share`, nextest's partition: the build in each, formatting, clippy and the conformance checks in the first,
-# the doctests in the last); and the build loop's own tests in jobs of their own, which need only node and git: on
-# macOS in two shares (scripts/check.d/loop --shard), so every test still runs on both platforms, and only when the
-# push touches the loop's paths (the loop config's loopPaths): each loop job's first step asks, and otherwise ends it. A run then holds
-# five macOS jobs, as many as the runners a free account may hold at once; when five ran before (three loop shares
-# then), the package job waited 79 s for one, so the ci step's record of each job's start shows whether one waits. Linux runs the check in the flake's dev shell and builds the package in a job of its own. macOS runs
-# the check with the tools the flake pins installed
-# without Nix (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this
-# job too), since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
+# the doctests in the last): macOS's runners start processes slowly and set the run's wall (EP16's ST76), and Linux's
+# one job was the run's longest before it split too; a job of the old name, `check (linux, nix)`, which the ruleset on
+# main requires, passes when both Linux shares did. What a check job runs follows what the push touches, as its first
+# step decides and says, before anything is installed: a pull request of documents alone (the loop config's
+# `documents`: the specs' epics but the loop's, the decision records the loop does not read, the architecture notes,
+# the README) runs only the checks that read them (prose and archcheck, archcheck built alone) in share 1, and skips
+# every other step, share 2 all of them, each job still a success for the ruleset; a push to main (a merge) whose tree
+# is its pull request head's, which passed on that same tree, runs no tests, and in share 1 compiles (clippy, the build
+# and the tests' build, `--no-run`) only when its compile cache's key is new, so the cache it saves holds what pull
+# requests then restore; any other pull request or push runs every check. The build loop's own tests run in jobs of
+# their own, which need only node and git: on macOS in two shares (scripts/check.d/loop --shard), so every test still
+# runs on both platforms, and only when the push touches the loop's paths (the loop config's loopPaths): each loop
+# job's first step asks, and otherwise ends it. A run then holds five macOS jobs, as many as the runners a free account
+# may hold at once; when five ran before (three loop shares then), the package job waited 79 s for one, so the ci
+# step's record of each job's start shows whether one waits. Linux runs the check in the flake's dev shell and builds
+# the package in a job of its own. macOS runs the check with the tools the flake pins installed without Nix
+# (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this job too),
+# since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 # Compiled dependencies are cached by Swatinem/rust-cache: keyed by the toolchain, Cargo.lock and the manifests, saved
 # whenever that key is new, holding no workspace crate (they are rebuilt from the checkout every run anyway); a step
 # after each restore records what came back (warm, partial or cold), which the loop's ci step reads.
@@ -62,17 +71,59 @@ env:
 # version and source sum (the sums guard that build; a bash restored from the cache is not checked again). git-crypt is cloned at its tag and dstask fetched from its GitHub release, as before.
 jobs:
   linux:
-    name: check (linux, nix)
+    name: check (linux, ${{ matrix.share }})
     runs-on: ubuntu-latest
     # Every job times out at 10 minutes, past the longest of the last 30 runs (4.4), so a runner that stops answering
     # fails the job in minutes, never at GitHub's default of 6 hours (run 50587258488's macOS loop share hung, and
     # neither cancel nor force-cancel ended it).
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1/2, 2/2]
     steps:
-      - uses: actions/checkout@v4
-      - &nix
-        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - &checkout
+        uses: actions/checkout@v4
         with:
+          # A push to main (a merge) with its parents, to tell whether its tree is its pull request head's.
+          fetch-depth: ${{ github.event_name == 'push' && 2 || 1 }}
+      # What this share checks, decided before anything is installed, with the runner's node and git, and said in the
+      # step's log: `all`; `documents`, a pull request of documents alone (the loop config's documents, as
+      # .claude/skills/pinax/loop/touches.mjs --documents answers for the range since its base, fetched here), whose
+      # checks (prose, archcheck) run in share 1, the steps the Rust phases need skipped; or `merge`, a push to main
+      # whose tree is its second parent's, the pull request head whose run passed on that same tree, which runs no
+      # tests and compiles only when its compile cache's key is new, in share 1, so the cache it saves holds what pull
+      # requests then restore. `run` is whether this share runs any step after this one; a skipped step is the job's
+      # success all the same, for the ruleset.
+      - &what
+        id: what
+        name: what this share checks
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          SHARE: ${{ matrix.share }}
+        run: |
+          what=all
+          if [[ $EVENT == pull_request ]]; then
+            git fetch -q --no-tags --depth=1 origin "$BASE" || true
+            said=$(node .claude/skills/pinax/loop/touches.mjs --documents --since "$BASE" 2>&1) || said="run: what the pull request touches could not be read: $said"
+            echo "$said"
+            if [[ $said == skip:* ]]; then what=documents; fi
+          else
+            merged=$(git rev-parse -q --verify 'HEAD^2^{tree}' || true)
+            if [[ -n $merged && $merged == "$(git rev-parse 'HEAD^{tree}')" ]]; then what=merge; fi
+          fi
+          run=true
+          case $what/${SHARE%/*} in
+            documents/1) echo "Documents alone: this share runs the checks that read them (prose, archcheck); formatting, clippy, the build, the tests and the doctests are left out, and the steps only they need are skipped." ;;
+            documents/*) run=false; echo "Documents alone: their checks run in share 1; this share's other steps are skipped." ;;
+            merge/1) echo "A merge whose tree is its pull request head's, which passed: no tests run; clippy, the build and the tests' build run only when the compile cache's key is new, so the cache saved holds what pull requests restore." ;;
+            merge/*) run=false; echo "A merge whose tree is its pull request head's, which passed: no tests run, and share 1 keeps the compile cache; this share's other steps are skipped." ;;
+          esac
+          { echo "what=$what"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        if: steps.what.outputs.run == 'true'
+        with: &nix
           # CI's binary cache, read and trusted by its pinned key alone; one down or slow costs a build, never the job.
           extra_nix_config: |
             accept-flake-config = false
@@ -81,26 +132,62 @@ jobs:
             connect-timeout = 5
             fallback = true
       - name: the dev shell's cargo and rustc on PATH, for the cache's key
+        if: steps.what.outputs.run == 'true'
         run: nix develop -c which cargo rustc | xargs -n 1 dirname >> "$GITHUB_PATH"
+      # Both shares restore one key (rust-cache's names the job, never its matrix), and the first to save it wins: only
+      # share 1, whose clippy and build compile every dependency share 2 needs and more, saves it.
       - uses: Swatinem/rust-cache@v2
         id: cache
+        if: steps.what.outputs.run == 'true'
+        with:
+          save-if: ${{ matrix.share == '1/2' }}
       # What the compile cache restored, which the loop's ci step reads from which of the three steps below ran, the
       # others skipped (ST80): warm on an exact hit (rust-cache's cache-hit), partial when a previous cache came back
       # under a new key (the target directory restored without it), cold when nothing did.
       - name: whether the compile cache restored a target directory
         id: restored
+        if: steps.what.outputs.run == 'true'
         run: if [ -d target ]; then echo "target=yes" >> "$GITHUB_OUTPUT"; fi
       - name: "compile cache: warm"
-        if: steps.cache.outputs.cache-hit == 'true'
+        if: steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit == 'true'
         run: "true"
       - name: "compile cache: partial"
-        if: steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target == 'yes'
+        if: steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target == 'yes'
         run: "true"
       - name: "compile cache: cold"
-        if: steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target != 'yes'
+        if: steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target != 'yes'
         run: "true"
-      - name: scripts/dev check, its loop tests in the loop job
-        run: nix develop -c scripts/dev check --without loop
+      - name: "a merge, its compile cache warm: nothing to compile or save, no step runs"
+        if: steps.what.outputs.what == 'merge' && steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit == 'true'
+        run: "true"
+      # The check of this share: of a pull request (its range since its base, which scripts/dev check reads to tell a
+      # change of documents alone) or another push, every check of the share; of a merge whose compile cache's key is
+      # new, formatting, clippy, the build, the tests' build and the conformance checks, no test run (--no-run).
+      - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop job
+        if: steps.what.outputs.run == 'true' && (steps.what.outputs.what != 'merge' || steps.cache.outputs.cache-hit != 'true')
+        env:
+          WHAT: ${{ steps.what.outputs.what }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          SHARE: ${{ matrix.share }}
+        run: |
+          if [[ $WHAT == merge ]]; then args=(--no-run); else args=(--tests-share "$SHARE" ${BASE:+--since "$BASE"}); fi
+          nix develop -c scripts/dev check --without loop "${args[@]}"
+
+  # The name the ruleset on main requires, the Linux check's before it ran in two shares: this job passes only when
+  # both shares did, so the ruleset holds the shares without a change of its own.
+  linux-shares:
+    name: check (linux, nix)
+    needs: linux
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: both Linux shares passed
+        env:
+          RESULT: ${{ needs.linux.result }}
+        run: |
+          echo "The Linux check's shares: $RESULT."
+          [[ $RESULT == success ]]
 
   # The flake's checks on each platform (the package builds and runs), and the cache's only writers: on a push to main
   # each names the environment `cachix` and pushes what it built; elsewhere it names none and only reads.
@@ -117,7 +204,8 @@ jobs:
           - { platform: macos, os: macos-latest }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - *nix
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with: *nix
       - name: what this job builds goes to the cache (pushes to main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         # v17. Every action of this job is pinned by its commit: the token, once this step has it, stays in the job,
@@ -140,29 +228,37 @@ jobs:
       matrix:
         share: [1/2, 2/2]
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
+      - *what
       - name: the tool versions the flake pins
+        if: steps.what.outputs.run == 'true'
         run: grep -v '^#' .github/tools.env >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@master
+        if: steps.what.outputs.run == 'true'
         with:
           toolchain: ${{ env.RUST }}
           components: clippy, rustfmt
+      # The tools only the Rust phases and the tools check need, which a change of documents alone runs none of.
       - uses: taiki-e/install-action@v2
+        if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
         with:
           tool: cargo-nextest
       - name: node at the version the flake pins
+        if: steps.what.outputs.run == 'true'
         uses: ./.github/actions/node
       - name: a bin directory on PATH
+        if: steps.what.outputs.run == 'true'
         run: |
           mkdir -p "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - id: gitcrypt
+        if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
         uses: actions/cache@v4
         with:
           path: ~/.local/bin/git-crypt
           key: git-crypt-macos-${{ env.GIT_CRYPT }}-${{ hashFiles('nix/git-crypt-short-files.patch') }}
       - name: git-crypt, patched as nix/git-crypt.nix patches it
-        if: steps.gitcrypt.outputs.cache-hit != 'true'
+        if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents' && steps.gitcrypt.outputs.cache-hit != 'true'
         run: |
           src=$RUNNER_TEMP/git-crypt
           git clone -q --depth 1 --branch "$GIT_CRYPT" https://github.com/AGWA/git-crypt "$src"
@@ -173,39 +269,54 @@ jobs:
             LDFLAGS="-L$ssl/lib -lcrypto"
           cp "$src/git-crypt" "$HOME/.local/bin/git-crypt"
       - name: dstask
+        if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download "v$DSTASK" -R naggie/dstask -p dstask-darwin-arm64 -O "$HOME/.local/bin/dstask"
           chmod +x "$HOME/.local/bin/dstask"
       - name: gnupg
+        if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
         env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1 }
         run: command -v gpg >/dev/null || brew install gnupg
       - name: bash at the version the flake pins (macOS ships 3.2)
+        if: steps.what.outputs.run == 'true'
         uses: ./.github/actions/bash
-      # Both shares restore one key (rust-cache's names the job, never its matrix), and the first to save it wins: only
-      # share 1, whose clippy and build compile every dependency share 2 needs and more, saves it.
+      # As on Linux: only share 1 saves the compile cache both shares restore.
       - uses: Swatinem/rust-cache@v2
         id: cache
+        if: steps.what.outputs.run == 'true'
         with:
           save-if: ${{ matrix.share == '1/2' }}
-      # What the compile cache restored, which the loop's ci step reads from which of the three steps below ran, the
-      # others skipped (ST80): warm on an exact hit (rust-cache's cache-hit), partial when a previous cache came back
-      # under a new key (the target directory restored without it), cold when nothing did.
+      # What the compile cache restored, as on Linux.
       - name: whether the compile cache restored a target directory
         id: restored
+        if: steps.what.outputs.run == 'true'
         run: if [ -d target ]; then echo "target=yes" >> "$GITHUB_OUTPUT"; fi
       - name: "compile cache: warm"
-        if: steps.cache.outputs.cache-hit == 'true'
+        if: steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit == 'true'
         run: "true"
       - name: "compile cache: partial"
-        if: steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target == 'yes'
+        if: steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target == 'yes'
         run: "true"
       - name: "compile cache: cold"
-        if: steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target != 'yes'
+        if: steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit != 'true' && steps.restored.outputs.target != 'yes'
         run: "true"
+      - name: "a merge, its compile cache warm: nothing to compile or save, no step runs"
+        if: steps.what.outputs.what == 'merge' && steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit == 'true'
+        run: "true"
+      # The tools the job installed stand for the dev shell's (PINAX_DEV_SHELL): scripts/dev never looks for Nix here,
+      # and a change of documents alone runs without the ones it skipped.
       - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop jobs
-        run: scripts/dev check --without loop --tests-share ${{ matrix.share }}
+        if: steps.what.outputs.run == 'true' && (steps.what.outputs.what != 'merge' || steps.cache.outputs.cache-hit != 'true')
+        env:
+          WHAT: ${{ steps.what.outputs.what }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          SHARE: ${{ matrix.share }}
+          PINAX_DEV_SHELL: "1"
+        run: |
+          if [[ $WHAT == merge ]]; then args=(--no-run); else args=(--tests-share "$SHARE" ${BASE:+--since "$BASE"}); fi
+          scripts/dev check --without loop "${args[@]}"
 
   # The build loop's own tests (scripts/check.d/loop), every share of them on each platform: node at the version the
   # flake pins (.github/actions/node), the runner's git, and on macOS the flake's bash (.github/actions/bash), as the

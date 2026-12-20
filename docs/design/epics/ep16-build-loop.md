@@ -1774,7 +1774,7 @@ its dollars −0.15 (the builder's wait on CI).
   workflow.
 - **Risk**: medium: `scripts/**` and `.github/**` are medium triggers; a class drawn too wide lets a product change
   skip its tests, which AC97b and the reviewers guard.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST86
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`

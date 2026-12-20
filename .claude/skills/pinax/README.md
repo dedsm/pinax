@@ -280,7 +280,11 @@ Everything that is Pinax's own is in `loop/config.json`:
   (its scripts, skills, tests and agent, the dev and check scripts its tests drive, CI's workflow and actions, and the
   docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read
   (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's
-  paths; `refactor`: what a refactor keeps (`kept`, a pattern of the black-box tests and the goldens), which the gate
+  paths; `documents`: the files whose change no build, test, flake or loop test reads (the specs' epics, the decision
+  records, the architecture notes, the README), save any of the loop's paths, which a document never is
+  (`lib.mjs` `isDocument`): a change of documents alone runs, in the check and in CI, only the checks that read them,
+  and the class holds no file the loop or its tests read and no path of a context but the documentation's (a test
+  holds each); `refactor`: what a refactor keeps (`kept`, a pattern of the black-box tests and the goldens), which the gate
   refuses its change to delete or edit when it did not add them, judged on the net change from the base, save lines
   added to a test file (`grows`, a pattern of those that may gain lines and lose none: a test of the fix the swap
   makes), which it names for the reviewer. The loop keeps no map of the tree of its own: the declaration's contexts and
@@ -510,14 +514,29 @@ none is refused), and where it cannot tell they run. Files given always run.
 `scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n shares of the test files (of those
 given, or all), every file once across the n shares.
 
+A change's checks scale with what it touches. `scripts/dev check` asks `loop/touches.mjs --documents` whether the change
+touches the documents alone (the config's `documents`, from where HEAD left `origin/main` with the working tree's
+changes, or the range since `<rev>` with `--since`, as CI asks): when it does, it runs only the conformance checks whose
+header says `# check.d: reads documents` (prose, archcheck, archcheck built alone for its own), leaves out formatting,
+clippy, the build, the tests, the doctests and every other conformance check, and says which and why; the gate takes
+that as the change's full check, and sets its phases only against a base whose check ran no tests either (and a check
+that ran them never against one of documents alone). A change of any other file, of no file, or one it cannot tell runs
+every check.
+
 CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a
 time per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs
-`scripts/dev check --without loop` on Linux and on macOS, which leaves the loop's tests out and says so, on macOS in
+`scripts/dev check --without loop` on Linux and on macOS, which leaves the loop's tests out and says so, on each in
 two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each,
-formatting, clippy and the conformance checks in the first, the doctests in the last), and the loop's tests in jobs of
+formatting, clippy and the conformance checks in the first, the doctests in the last; on Linux a job of the name the
+ruleset on `main` requires, `check (linux, nix)`, passes when both shares did), and the loop's tests in jobs of
 their own beside it: one on Linux, two shares on macOS, each of which first fetches the pull request's or the push's
 base and asks `loop/touches.mjs` whether the push touches the loop's paths, and when it does not ends there, in
-seconds, in a step that says so. With the macOS check's two shares and the macOS package job, a run holds five macOS
+seconds, in a step that says so. Each check job's first step decides what it runs and says so, before anything is
+installed: a pull request of documents alone runs their checks in share 1 and skips every other step (share 2 all of
+them), each job still a success for the ruleset; a push to `main` whose tree is its merged pull request head's, which
+passed on that tree, runs no tests, and in share 1 compiles (`scripts/dev check --no-run`: formatting, clippy, the build
+and the tests' build) only when its compile cache's key is new, so the cache it saves holds what pull requests then
+restore; any other pull request or push runs every check. With the macOS check's two shares and the macOS package job, a run holds five macOS
 jobs, as many as the runners a free account holds at once, so the `ci` step's record of each job's start shows whether
 one waits; the flake's checks run in a package job per platform. Compiled dependencies are cached by
 `Swatinem/rust-cache`, keyed by the lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of

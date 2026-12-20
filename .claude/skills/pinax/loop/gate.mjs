@@ -320,15 +320,20 @@ const phasesOf = (dir, since) => {
 // and did the same kind of work, compiling the workspace's crates (`rust`) or none of them, as this check did: a build
 // that compiled none (a loop-only or a spec build) set against one that did would read clippy, the build and the
 // doctests as grown on every product build after it.
-const comparable = (r, checkout, rust) =>
-  [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => Array.isArray(x?.phases) && x.checkout === checkout && x.warm === true && x.rust === rust) || null
+// A check of documents alone (scripts/dev check on the loop config's documents) runs no tests: it is set only against one
+// that ran none either, and one that ran them never against it, whose clippy and tests would have nothing to grow from.
+const ranTests = (phases) => phases.some((p) => p.name === 'tests')
+const comparable = (r, checkout, rust, tests) =>
+  [...(Array.isArray(r.suite) ? r.suite : [])]
+    .reverse()
+    .find((x) => Array.isArray(x?.phases) && x.checkout === checkout && x.warm === true && x.rust === rust && ranTests(x.phases) === tests) || null
 
 // The base's last gated build: the latest landed story but this one whose report keeps its full check's phases
 // measured warm in this checkout, doing the same kind of work (a build measured cold, or in another checkout under its
 // own build cache, is no measure of this one, AC100), and whose head the base this change left holds (a build another
 // checkout landed after it is not its base's), from the reports the clone keeps (P10) and this worktree's records. Null
 // when none does.
-export const lastGated = (root, cfg, story, from, rust = true) => {
+export const lastGated = (root, cfg, story, from, rust = true, tests = true) => {
   const files = []
   const kept = path.join(sharedDir(root), 'reports')
   const own = allRecords(root, cfg)
@@ -341,10 +346,10 @@ export const lastGated = (root, cfg, story, from, rust = true) => {
   return (
     files
       .map((f) => readJson(f))
-      .filter((r) => r && !oldShape(r) && r.status === 'landed' && r.story !== story && comparable(r, root, rust) && Number.isFinite(Date.parse(r.at)))
+      .filter((r) => r && !oldShape(r) && r.status === 'landed' && r.story !== story && comparable(r, root, rust, tests) && Number.isFinite(Date.parse(r.at)))
       .filter((r) => /^[0-9a-f]{40}$/.test(String(r.head)) && git(['merge-base', '--is-ancestor', r.head, from], { cwd: root, allow: true }) !== null)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, root, rust).phases, crates: comparable(r, root, rust).crates || {} }))
+      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, root, rust, tests).phases, crates: comparable(r, root, rust, tests).crates || {} }))
       .pop() || null
   )
 }
@@ -365,7 +370,7 @@ const phasesAgainst = (root, cfg, story, from, reports, since) => {
   const own = { phases, checkout: root, warm, rust, compiled, crates }
   const none = { ...own, against: null, before: null, grew: [], apart: [] }
   if (warm !== true || rust === null) return none
-  const last = lastGated(root, cfg, story, from, rust)
+  const last = lastGated(root, cfg, story, from, rust, ranTests(phases))
   if (!last) return none
   const { threshold, least } = timeCfg(cfg)
   const grew = []

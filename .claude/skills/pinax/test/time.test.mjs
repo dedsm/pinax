@@ -367,6 +367,37 @@ test('the gate sets a check that compiled the workspace\'s crates only against a
   assert.match(said.out + said.err, /compiled another number of the workspace's crates than ST00's same phase, not set against it: clippy \(15 crates, was 2\), build \(15 crates, was 2\)/)
 })
 
+// The phases of a check of documents alone: archcheck built alone, and the checks that read documents.
+const DOCUMENTS = [
+  ['build (archcheck)', 1000, 1002, 1.5, 0, 0],
+  ['scripts/check.d/prose', 1000.1, 1000.4, 0.2],
+  ['scripts/check.d/archcheck', 1002, 1003, 0.9],
+]
+
+test("ac97a: the gate takes a check of documents alone as the change's full check, and sets no later check against its phases", () => {
+  const w = world('gate-documents', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  plantPhases(w, DOCUMENTS)
+  builtToGate(w)
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
+  const gateOf = () => readJson(path.join(w.records, `gate-${tip}.json`))
+  const gate = gateOf()
+  assert.equal(gate.ok, true, JSON.stringify(gate.why))
+  assert.deepEqual(gate.done.find((d) => d.command === 'scripts/dev check'), { command: 'scripts/dev check', exit: 0, reused: true }, 'the done check counts it')
+  assert.deepEqual(gate.suite?.phases.map((p) => p.name), DOCUMENTS.map((p) => p[0]))
+
+  // A loop-only build's check is set against the last base whose check ran its phases, past a later one of documents.
+  const ofRows = (rows) => rows.map(([name, a, b, cpu]) => ({ name, seconds: b - a, cpu }))
+  landedBefore(w, { rust: false, crates: { clippy: 0, build: 0 }, phases: ofRows(FRESH) }, { story: 'ST03', minute: '20' })
+  landedBefore(w, { rust: false, crates: { 'build (archcheck)': 0 }, phases: ofRows(DOCUMENTS) }, { story: 'ST04', minute: '40' })
+  plantPhases(w, FRESH)
+  w.loop('gate')
+  assert.equal(gateOf().suite?.against, 'ST03', "a check of documents alone is no base for one that ran clippy and the tests")
+  // A check of documents alone is set against one of documents alone.
+  plantPhases(w, DOCUMENTS)
+  w.loop('gate')
+  assert.equal(gateOf().suite?.against, 'ST04')
+})
+
 test("the gate sets nothing against phases whose check counted no dependencies compiled", () => {
   const w = world('gate-phases-uncounted', { config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)

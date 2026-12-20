@@ -78,6 +78,14 @@
     "docs/design/decisions/d-005-published-parts-in-the-declaration.md",
     "docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md"
   ],
+  "documents": [
+    "docs/design/epics/ep*.md",
+    "docs/design/decisions/d-*.md",
+    "docs/design/architecture/notes.md",
+    "docs/design/architecture/code-map.md",
+    "README.md",
+    "LICENSE"
+  ],
   "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/", "grows": "^tests/tests/[^/]+\\.rs$" },
   "models": {
     "builder": {
@@ -115,11 +123,16 @@
     "threshold": 1.25,
     "last": 20,
     "ci": {
-      "baseline": { "seconds": 160, "provisional": true, "at": "2026-12-19", "builds": ["ST68"], "from": "ST68's measure of a warm run after its change (its cold run took 236 s, a cold cache costing about 110 s more, once)" },
+      "baseline": { "seconds": 347, "provisional": true, "at": "2026-12-21", "builds": ["ST97"], "run": 50692836551, "from": "the first warm run after CI's Linux check split into two shares (P59), its wall set by check (linux, 2/2) at 330 s; provisional until its first five warm runs" },
       "settle": 5,
       "last": 10,
       "threshold": 1.25,
-      "ceiling": 180
+      "ceiling": 180,
+      "linux_split": {
+        "about": "CI's Linux check before it ran in two shares of the workspace's tests and after (P59): each job's wall and its steps' walls in seconds, read from GitHub's record of the run (gh run view --json jobs). The baseline above is the first warm run after the split, once one has run.",
+        "before": { "run": 50687354836, "at": "2026-12-20", "jobs": { "check (linux, nix)": { "seconds": 389, "steps": { "set up": 1, "checkout": 1, "install nix": 5, "the dev shell's cargo and rustc on PATH": 23, "rust-cache": 9, "compile cache: warm": 1, "scripts/dev check": 344, "post rust-cache": 1 } } } },
+        "after": { "run": 50692836551, "at": "2026-12-21", "jobs": { "check (linux, 1/2)": { "seconds": 229, "steps": { "set up": 2, "checkout": 2, "what this share checks": 2, "install nix": 3, "the dev shell's cargo and rustc on PATH": 14, "rust-cache": 9, "scripts/dev check --tests-share 1/2": 192 } }, "check (linux, 2/2)": { "seconds": 330, "steps": { "set up": 2, "checkout": 1, "install nix": 4, "the dev shell's cargo and rustc on PATH": 21, "rust-cache": 7, "scripts/dev check --tests-share 2/2": 290, "post rust-cache": 1 } }, "check (linux, nix)": { "seconds": 3 } }, "note": "share 2's check step: the tests' build 127 s (every share compiles the workspace's crates, the cache holding none), the tests 66 s, the doctests' build 41 s for no doctest" }
+      }
     }
   },
   "checkTime": { "threshold": 1.25, "least": 5 },

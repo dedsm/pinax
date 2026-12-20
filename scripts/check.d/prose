@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# check.d: reads documents
 # check.d: beside the build
 # The prose rule (AGENTS.md rule 11): code comments (the Rust files of crates/, tests/, tools/ and xtask/) and the
 # living documents (AGENTS.md, the build loop's README, skills and agent, the glossary, the architecture notes, the

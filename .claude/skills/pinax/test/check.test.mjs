@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { BASE, CHECKOUT } from './harness.mjs'
+import { BASE, CHECKOUT, LOOP } from './harness.mjs'
 
 const RUNNER = path.join(CHECKOUT, 'scripts/conformance')
 const LOOP_CHECK = path.join(CHECKOUT, 'scripts/check.d/loop')
@@ -343,4 +343,190 @@ test("scripts/dev check --junit writes each phase's and each check's own CPU, an
   fs.writeFileSync(path.join(dir, 'crates'), '0')
   assert.equal(dev(dir, ['--junit', 'junit']).status, 0)
   assert.deepEqual(rowsOf().build.slice(3), ['0', '0'], 'a warm build that found every crate fresh compiled none')
+})
+
+// A clone whose origin's main holds the checkout's scripts/dev, its runner, its conformance checks (tools a stand-in,
+// since the real one reads the dev shell's pins) and its loop, beside a crate file, the documents of each kind and the
+// loop's epic; with a stand-in cargo, an archcheck that notes it ran, and one loop test. Its check runs as CI runs it.
+const GIT_ENV = {
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.invalid',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.invalid',
+}
+const changeTree = (name, tweak = null) => {
+  const dir = path.join(BASE, name)
+  const work = path.join(dir, 'work')
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const sh = (argv, cwd = work) => {
+    const done = spawnSync(argv[0], argv.slice(1), { cwd, env: envOf(dir, GIT_ENV), encoding: 'utf8' })
+    if (done.status !== 0) throw new Error(`setting up the test: ${argv.join(' ')} failed: ${done.stderr}`)
+    return done.stdout.trim()
+  }
+  const write = (rel, text, mode = 0o644) => {
+    fs.mkdirSync(path.dirname(path.join(work, rel)), { recursive: true })
+    fs.writeFileSync(path.join(work, rel), text, { mode })
+  }
+  sh(['git', 'init', '-q', '--bare', '-b', 'main', path.join(dir, 'remote.git')], dir)
+  sh(['git', 'clone', '-q', path.join(dir, 'remote.git'), work], dir)
+  fs.cpSync(LOOP, path.join(work, '.claude/skills/pinax/loop'), { recursive: true })
+  if (tweak) {
+    const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
+    tweak(cfg)
+    write('.claude/skills/pinax/loop/config.json', JSON.stringify(cfg, null, 2))
+  }
+  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
+    write(rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), 0o755)
+  }
+  write('scripts/check.d/tools', '#!/usr/bin/env bash\necho tools >> "$D/checks"\n', 0o755)
+  write('.claude/skills/pinax/test/one.test.mjs', passing('one'))
+  write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
+  write('docs/design/epics/ep03-a.md', '# EP03: A\n')
+  write('docs/design/epics/ep16-build-loop.md', '# EP16: The build loop\n')
+  write('docs/design/decisions/d-099-a-product-choice.md', '# D-099: A product choice\n')
+  write('README.md', '# Pinax\n')
+  write('.gitignore', 'tmp/\ntarget/\nbin/\njunit/\n')
+  sh(['git', 'add', '.'])
+  sh(['git', 'commit', '-q', '-m', 'chore: the start'])
+  sh(['git', 'push', '-q', 'origin', 'main'])
+  write('bin/cargo', FAKE_CARGO, 0o755)
+  write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
+  // archcheck notes it ran, and fails while $D/archcheck-fails is there.
+  write('target/debug/archcheck', '#!/usr/bin/env bash\necho archcheck >> "$D/checks"\n[[ ! -e "$D/archcheck-fails" ]] || { echo "archcheck: A1 crossed"; exit 1; }\n', 0o755)
+  fs.writeFileSync(path.join(dir, 'tests'), 'a::one\n')
+  const commit = (files, subject) => {
+    for (const [rel, text] of Object.entries(files)) write(rel, text)
+    if (Object.keys(files).length) sh(['git', 'add', ...Object.keys(files)])
+    sh(['git', 'commit', '-q', '-m', subject])
+  }
+  // scripts/dev check: its status and output, cargo's calls, the conformance checks that noted they ran, which loop
+  // tests ran, and the phases it timed.
+  const check = (...args) => {
+    for (const f of ['ran', 'cargo-calls', 'checks']) fs.rmSync(path.join(dir, f), { force: true })
+    fs.rmSync(path.join(work, 'junit'), { recursive: true, force: true })
+    const done = spawnSync('scripts/dev', ['check', '--junit', 'junit', ...args], {
+      cwd: work,
+      env: envOf(dir, { ...GIT_ENV, PATH: `${path.join(work, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' }),
+      encoding: 'utf8',
+      timeout: 60000,
+    })
+    const out = `${done.stdout || ''}${done.stderr || ''}${done.error ? `${done.error}\n` : ''}`
+    const ran = lines(dir, 'ran')
+    return {
+      status: done.status,
+      all: out,
+      cargo: lines(dir, 'cargo-calls').filter((c) => !/^fetch\b/.test(c)),
+      checks: lines(dir, 'checks').sort(),
+      tests: ran.filter((t) => t.includes('::')),
+      loop: ran.filter((t) => !t.includes('::')),
+      phases: lines(work, 'junit/phases.tsv').map((l) => l.split('\t')[0]),
+    }
+  }
+  // What touches.mjs --documents answers here, the verdict scripts/dev check acts on: its first line.
+  const touches = (...args) =>
+    spawnSync('node', ['.claude/skills/pinax/loop/touches.mjs', '--documents', ...args], { cwd: work, env: envOf(dir, GIT_ENV), encoding: 'utf8' }).stdout.split('\n')[0]
+  return { dir, work, sh, write, commit, check, touches }
+}
+const RUST_PHASES = ['formatting', 'clippy', 'build', 'tests', 'doctests']
+// Every check ran: each Rust phase, every test, every conformance check (the loop's tests by what the change touches).
+const everyCheck = (done, why) => {
+  assert.equal(done.status, 0, `${why}: ${done.all}`)
+  assert.match(done.cargo.join('\n'), /^fmt --all --check$/m, `${why}: formatting`)
+  assert.match(done.cargo.join('\n'), /^clippy /m, `${why}: clippy`)
+  assert.match(done.cargo.join('\n'), /^build .*-p pinax-cli/m, `${why}: the build`)
+  assert.match(done.cargo.join('\n'), /^nextest run /m, `${why}: the tests`)
+  assert.match(done.cargo.join('\n'), /^test .*--doc/m, `${why}: the doctests`)
+  assert.deepEqual(done.tests, ['a::one'], `${why}: every test`)
+  assert.deepEqual(done.checks, ['archcheck', 'tools'], `${why}: every conformance check`)
+  assert.match(done.all, /== scripts\/check\.d\/prose$/m, `${why}: prose`)
+  for (const p of RUST_PHASES) assert.ok(done.phases.includes(p), `${why}: ${p} timed: ${done.phases}`)
+  assert.doesNotMatch(done.all, /documents alone/, `${why}: never the documents' check`)
+}
+
+test("ac97a: scripts/dev check on a change of documents alone runs prose and archcheck and no Rust phase, saying what it left out and why", () => {
+  const t = changeTree('documents-alone')
+  t.commit({ 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n', 'docs/design/decisions/d-099-a-product-choice.md': '# D-099: A product choice, kept\n', 'README.md': '# Pinax, again\n' }, 'docs: three documents')
+  const documentsOnly = (done, why) => {
+    assert.equal(done.status, 0, `${why}: ${done.all}`)
+    // Nothing of cargo's but what yields archcheck, which its check runs: no formatting, clippy, workspace build or test.
+    for (const c of done.cargo) {
+      assert.match(c, /^(build|run)\b.*-p archcheck\b/, `${why}: cargo yields archcheck alone: ${done.cargo}`)
+      assert.doesNotMatch(c, /pinax-cli|--workspace/, `${why}: ${c}`)
+    }
+    assert.deepEqual(done.tests, [], `${why}: no test of the workspace`)
+    assert.deepEqual(done.loop, [], `${why}: no loop test`)
+    assert.deepEqual(done.checks, ['archcheck'], `${why}: archcheck runs, tools does not`)
+    assert.match(done.all, /== scripts\/check\.d\/prose$/m, `${why}: prose runs`)
+    for (const p of ['formatting', 'clippy', 'tests', 'doctests']) assert.ok(!done.phases.includes(p), `${why}: no ${p} phase: ${done.phases}`)
+    // What it left out, each on a line that says why: the change touches documents alone.
+    const said = done.all.split('\n').filter((l) => /left out/.test(l) && /documents alone/.test(l)).join('\n')
+    for (const what of ['formatting', 'clippy', 'build', 'tests', 'doctests', 'check.d/tools', 'check.d/loop']) {
+      assert.ok(said.includes(what), `${why}: says it left out ${what} because the change touches documents alone: ${done.all}`)
+    }
+  }
+  documentsOnly(t.check(), 'against where HEAD left origin/main')
+  // CI's form: the range a push made.
+  documentsOnly(t.check('--since', 'HEAD~1'), 'the range since HEAD~1')
+  // Documents changed in the working tree alone, tracked or not.
+  t.write('docs/design/epics/ep03-a.md', '# EP03: A\n\nA story, edited.\n')
+  t.write('docs/design/decisions/d-100-another-choice.md', '# D-100: Another choice\n')
+  documentsOnly(t.check(), "documents in the working tree")
+  // The documents' checks decide its status: a failing prose or archcheck fails it.
+  t.write('docs/design/architecture/notes.md', 'Notes, after ST12.\n')
+  const prose = t.check()
+  assert.notEqual(prose.status, 0, `prose's failure fails the check: ${prose.all}`)
+  assert.match(prose.all, /prose: a story id in a living document/)
+  fs.rmSync(path.join(t.work, 'docs/design/architecture/notes.md'))
+  fs.writeFileSync(path.join(t.dir, 'archcheck-fails'), '')
+  const arch = t.check()
+  assert.notEqual(arch.status, 0, `archcheck's failure fails the check: ${arch.all}`)
+  assert.match(arch.all, /archcheck: A1 crossed/)
+})
+
+test("ac97a: the documents are the loop config's: the check follows the list it declares", () => {
+  const t = changeTree('documents-declared', (cfg) => Object.assign(cfg, { documents: ['notes/*.md'] }))
+  t.commit({ 'notes/a.md': 'A note.\n' }, 'docs: a note')
+  const note = t.check()
+  assert.equal(note.status, 0, note.all)
+  assert.match(note.all, /documents alone/)
+  assert.deepEqual(note.tests, [], 'no test runs for a document the config names')
+  t.commit({ 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n' }, 'docs: an epic')
+  everyCheck(t.check(), 'an epic the config no longer names')
+})
+
+test('ac97b: a change that touches any file outside the documents runs every check', () => {
+  // Whole checks show scripts/dev runs every check on the verdict to run; the other edges are the verdict itself.
+  const t = changeTree('every-check')
+  const runs = (why, ...args) => assert.match(t.touches(...args), /^run: /, why)
+  everyCheck(t.check(), 'a change of nothing')
+  t.commit({ 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n' }, 'docs: an epic')
+  // A file outside the class in the working tree, tracked or not, beside committed documents; with --since too.
+  t.write('crates/pinax-kernel/src/new.rs', 'pub fn new() {}\n')
+  everyCheck(t.check(), 'an untracked crate file beside a document')
+  fs.rmSync(path.join(t.work, 'crates/pinax-kernel/src/new.rs'))
+  t.write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() { }\n')
+  runs('a crate file changed in the working tree')
+  runs('a crate file changed in the working tree, beside the range since HEAD~1 of a document', '--since', 'HEAD~1')
+  t.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n' }, 'feat(kernel): a change')
+  runs('a crate file committed beside a document')
+  // The range is the one given, not origin/main's: a crate commit pushed to origin, then a document committed.
+  t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  t.commit({ 'README.md': '# Pinax, again\n' }, 'docs: the readme')
+  assert.match(t.touches(), /^skip: /, 'against origin/main, documents alone')
+  everyCheck(t.check('--since', 'HEAD~2'), 'the range since HEAD~2, the pushed crate commit within it')
+  // A crate file moved to a document's path is a change of the crate.
+  t.sh(['git', 'mv', 'crates/pinax-kernel/src/lib.rs', 'docs/design/decisions/d-101-moved.md'])
+  t.commit({}, 'docs: a crate file moved')
+  runs('a crate file moved to a document', '--since', 'HEAD~1')
+  runs('a crate file moved to a document, against origin/main')
+  // The loop's own epic is no document.
+  t.commit({ 'docs/design/epics/ep16-build-loop.md': '# EP16: The build loop\n\nA story.\n' }, 'docs(build): a loop story')
+  runs("the loop's epic", '--since', 'HEAD~1')
+  // Where it cannot tell what the change touches, every check runs.
+  runs('a base it cannot read', '--since', '0123456789abcdef0123456789abcdef01234567')
+  t.sh(['git', 'update-ref', '-d', 'refs/remotes/origin/main'])
+  runs('no origin/main')
 })
