@@ -43,7 +43,8 @@ import {
   saidOf,
   sharedDir,
   specChange,
-  storyGrep,
+  storyCommits,
+  oldShape,
   storyOf,
   spentSince,
   top,
@@ -145,8 +146,8 @@ export const gate = async () => {
   // The glossary gap on the diff (AGENTS.md rule 7, D-010): each changed file in a published part while the change
   // leaves the glossary unchanged, a fact the reviewer weighs, never a refusal.
   const glossary_gap = glossaryGap(declarationTable(), [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))])
-  const epicDone = spec ? null : epicStatus(root, cfg, said)
-  if (epicDone === false) why.push(`${story} is not marked done in its epic`)
+  const notDone = spec ? null : epicStatus(root, cfg, said)
+  if (notDone) why.push(notDone)
   why.push(...decisionClashes(root, cfg, from))
 
   // A change to the loop's paths runs the loop's tests in the check (scripts/check.d/loop): a passing check that wrote no
@@ -300,7 +301,7 @@ export const lastGated = (root, cfg, story, from) => {
   return (
     files
       .map((f) => readJson(f))
-      .filter((r) => r && r.status === 'landed' && r.story && r.story !== story && comparable(r, root) && Number.isFinite(Date.parse(r.at)))
+      .filter((r) => r && !oldShape(r) && r.status === 'landed' && r.story !== story && comparable(r, root) && Number.isFinite(Date.parse(r.at)))
       .filter((r) => /^[0-9a-f]{40}$/.test(String(r.head)) && git(['merge-base', '--is-ancestor', r.head, from], { cwd: root, allow: true }) !== null)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
       .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, root).phases, cpus: comparable(r, root).cpus ?? null }))
@@ -385,17 +386,20 @@ const namedIn = (root, ran, file) => {
   return Boolean(pkg) && ran.suites.has(`${pkg}::${path.basename(file, '.rs')}`)
 }
 
-// Whether the epic at HEAD marks the story done, as the epic reader gives it: true, false, or null when the reader
-// gives no story (EP16's AC112: the loop parses no epic's Markdown).
+// Whether the epic at HEAD marks the story done, as the epic reader gives it (EP16's AC112: the loop parses no epic's
+// Markdown): null when it does, else why not, the reader's own reasons when it gives no story at all (a problem in
+// the epic, or a run that failed), which fail the gate as a story not marked done does.
 const epicStatus = (root, cfg, said) => {
   const done = launch(root, cfg, ['epic', said.epic || '', '--story', said.story.id])
   let out
   try {
     out = JSON.parse(done.stdout)
   } catch {
-    return null
+    out = null
   }
-  return out.story ? out.story.status === 'done' : null
+  if (out?.story) return out.story.status === 'done' ? null : `${said.story.id} is not marked done in its epic`
+  const why = out?.not_ready?.length ? out.not_ready.join('; ') : `it exited ${done.status}: ${`${done.stderr || ''}`.trim().split('\n').slice(-3).join(' ')}`
+  return `the epic reader at HEAD gives no story ${said.story.id}, so whether it is marked done is unknown: ${why}`
 }
 
 // What the push asks: the gate's record for HEAD, passed, and a settled review the state accepts. Written as the
@@ -634,7 +638,7 @@ const secondsBetween = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b)
 
 // The base a change left, `tip` holding it: the parent of the story's first commit `tip` holds. Null when none is.
 const leftOf = (root, story, tip) => {
-  const shas = (git(['log', '--format=%H', '-E', `--grep=${storyGrep(story)}`, tip], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+  const shas = storyCommits(root, story, tip)
   return shas.length ? git(['rev-parse', '--verify', '-q', `${shas[shas.length - 1]}^`], { cwd: root, allow: true }) : null
 }
 

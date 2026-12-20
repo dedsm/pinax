@@ -330,8 +330,24 @@ export const TRAILERS = '%(trailers:key=Story,valueonly,separator=%x2C)%x1f%(tra
 const idsOf = (values) => [...new Set(String(values || '').split(',').map((v) => v.trim()).filter(Boolean))]
 // The story a commit builds, by its last Story: trailer; null with none.
 export const storyOf = (root, rev) => idsOf(git(['log', '-1', '--format=%(trailers:key=Story,valueonly,separator=%x2C)', rev], { cwd: root, allow: true })).pop() ?? null
-// An extended regular expression for `git log -E --grep` that finds a story's commits by its Story: trailer.
-export const storyGrep = (id) => `^Story:[[:space:]]*${String(id).replace(/[.[\]()*+?^$\\|{}]/g, '\\$&')}[[:space:]]*$`
+// The commits of `range` (newest first, as git log gives them) whose Story: trailer names the story, read by git's own
+// trailer parser as every other reader of a trailer here: a Story: line outside the trailer block names none.
+export const storyCommits = (root, story, range) =>
+  (git(['log', '--format=%H%x1f%(trailers:key=Story,valueonly,separator=%x2C)', range], { cwd: root, allow: true }) || '')
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => l.split('\x1f'))
+    .filter(([, ids]) => idsOf(ids).includes(story))
+    .map(([sha]) => sha)
+// Why a report is in a shape no reader takes any more, or null when it is in today's (EP16's AC109): one from before
+// D-012 (its story an E id, its epic an S id), the kind or the span is named with this and passed over, never mapped.
+export const oldShape = (r) => {
+  const epic = r.epic === undefined || r.epic === null || (typeof r.epic === 'string' && /^EP\d+$/.test(r.epic))
+  if (typeof r.story !== 'string' || /^E\d+$/.test(r.story) || !epic) return 'its story and its epic in the words from before D-012'
+  if (!r.kind) return 'no kind: written before a report said what its run was'
+  if (!r.span?.start || !r.span?.end) return 'no span: written before the span (P32)'
+  return null
+}
 export const commits = (root, from) => {
   const out = git(['log', '--reverse', `--format=%x1e%H%x1f%T%x1f%B%x1f${TRAILERS}%x1f`, '--name-status', '--no-renames', `${from}..HEAD`], {
     cwd: root,

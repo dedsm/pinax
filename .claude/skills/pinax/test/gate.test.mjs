@@ -223,4 +223,11 @@ test("the gate runs the done check the epic reader gave and takes the story's st
   const open = w.loop('gate')
   assert.equal(open.status, 1)
   assert.match(open.out, /ST01 is not marked done in its epic/)
+
+  // The reader at HEAD giving no story at all (a problem anywhere in its epic) fails the gate too, with its reasons.
+  w.answers({ 'epic.json': { not_ready: ['EP1: ST02 names a context the declaration does not hold: Gone'] }, 'epic.exit': '1' })
+  w.commit({ 'crates/pinax-new/src/most.rs': 'pub fn most() {}\n' }, 'feat(new): most')
+  const none = w.loop('gate')
+  assert.equal(none.status, 1, none.out + none.err)
+  assert.match(none.out, /the epic reader at HEAD gives no story ST01, .*ST02 names a context the declaration does not hold: Gone/)
 })

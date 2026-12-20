@@ -31,6 +31,7 @@ import {
   measure,
   now,
   offOf,
+  oldShape,
   options,
   priceOf,
   readJson,
@@ -118,15 +119,6 @@ export const reports = (root, cfg, passedOver = []) => {
     out.push({ ...r, where: tree })
   }
   return out.sort(byTime)
-}
-
-// Why a report is in a shape the tally no longer reads, or null when it is in today's.
-const oldShape = (r) => {
-  const epic = r.epic === undefined || r.epic === null || (typeof r.epic === 'string' && /^EP\d+$/.test(r.epic))
-  if (typeof r.story !== 'string' || /^E\d+$/.test(r.story) || !epic) return 'its story and its epic in the words from before D-012'
-  if (!r.kind) return 'no kind: written before a report said what its run was'
-  if (!r.span?.start || !r.span?.end) return 'no span: written before the span (P32)'
-  return null
 }
 
 const sizeOf = (r) => r.size?.declared || r.size?.size || null

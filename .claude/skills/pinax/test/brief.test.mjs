@@ -230,3 +230,12 @@ test('the brief takes the size, the risk and the done check from the epic reader
   const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
   assert.match(calls, new RegExp(`^epic EP1 --story ST01 --at ${base}$`, 'm'), `the reader asked at the base: ${calls}`)
 })
+
+test('a story the reader gives no answer for at the base is not ready, with the reasons the reader gave', () => {
+  const w = world('base-reasons')
+  w.answers({ 'epic-at.json': { path: 'docs/design/epics/ep01-a.md', epic: 'EP1', not_ready: ['EP1: two stories ST01'] }, 'epic.exit': '0' })
+  const brief = w.loop('brief', 'EP1', 'ST01')
+  assert.equal(brief.status, 1, brief.out + brief.err)
+  assert.match(brief.out, /^ {2}- EP1: two stories ST01$/m, brief.out)
+  assert.match(brief.out, /ST01 is in no epic on the base as the reader gives it/)
+})

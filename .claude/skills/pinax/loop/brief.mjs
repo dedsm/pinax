@@ -40,7 +40,7 @@ import {
   riskNow,
   riskOf,
   sameChange,
-  storyGrep,
+  storyCommits,
   specChange,
   splitOf,
   testsCommitOf,
@@ -705,7 +705,9 @@ const planOf = (root, cfg, args, usage) => {
   const at = base(root, cfg, out.story.id)
   const based = epic(root, cfg, out.epic || ref, out.story.id, at)
   if (!based.story) {
-    return { status: 1, text: `not ready:\n  - ${out.story.id} is in no epic on the base: a change to the specs lands a story, its size and its risk before its build` }
+    // The reader says why it gives no story at the base (the epic's own problems among them); the remedy follows.
+    const why = [...(based.not_ready || []), `${out.story.id} is in no epic on the base as the reader gives it: a change to the specs lands a story, its size and its risk before its build`]
+    return { status: 1, text: `not ready:\n${why.map((r) => `  - ${r}`).join('\n')}` }
   }
   const declared = declaredOf(out.story.id, based.story)
   if (declared.missing.length) return { status: 1, text: `not ready:\n${declared.missing.map((r) => `  - ${r}`).join('\n')}` }
@@ -971,7 +973,7 @@ const landedState = (root, cfg, dir, story) => {
     // A fix pushed by hand with no gate: the base holds commits of the story past the red head that no gate saw, and
     // the loop follows only what it gated; it is built again on the red head, gated and reviewed, and found in the base
     // by its patches.
-    const later = (git(['log', '--format=%H', '-E', `--grep=${storyGrep(story)}`, `${pushed.head}..${cfg.base}`], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+    const later = storyCommits(root, story, `${pushed.head}..${cfg.base}`)
     if (later.length) {
       const oldest = later[later.length - 1].slice(0, 12)
       return go(

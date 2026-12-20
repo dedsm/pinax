@@ -126,3 +126,16 @@ test("a reviewer's brief gives each context the story declares, with its paths a
   assert.equal(report.status, 0, report.err)
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).contexts, ['Kernel'])
 })
+
+test("a story's commits are those whose trailer names it, as git's own trailer parser reads it", async () => {
+  const { storyCommits } = await import(path.join(LOOP, 'lib.mjs'))
+  const w = world('story-commits')
+  const base = w.sh(['git', 'rev-parse', 'HEAD'])
+  const own = w.commit({ 'crates/pinax-new/src/a.rs': 'pub fn a() {}\n' }, 'feat(new): a')
+  // A Story: line in the body, a paragraph after it: no trailer, as git reads one, so no commit of the story's.
+  fs.writeFileSync(path.join(w.work, 'crates/pinax-new/src/b.rs'), 'pub fn b() {}\n')
+  w.sh(['git', 'add', 'crates/pinax-new/src/b.rs'])
+  w.sh(['git', 'commit', '-q', '-m', 'feat(new): b', '-m', 'Story: ST01', '-m', 'A last paragraph that is no trailer.'])
+  assert.deepEqual(storyCommits(w.work, 'ST01', `${base}..HEAD`), [own])
+  assert.deepEqual(storyCommits(w.work, 'ST0', `${base}..HEAD`), [], 'an id is matched whole')
+})
