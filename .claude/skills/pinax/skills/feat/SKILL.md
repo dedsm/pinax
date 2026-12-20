@@ -1,12 +1,6 @@
 ---
 description: Build the next ready story of an epic, tests first, then review it, push it to main and watch its CI
 argument-hint: <epic id or path> [story id]
-hooks:
-  PreToolUse:
-    - matcher: 'Read|Bash'
-      hooks:
-        - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR/.claude/skills/pinax/loop/guard.mjs"'
 ---
 
 Builds one story of an epic in this session, the one that reads this: you write its tests and its code yourself, and a
@@ -28,8 +22,7 @@ record names the loop's commit and digest. Each step exits 0 when it did its wor
 
 A build session starts at the model and the effort its brief sets, since nothing inside a session changes its effort:
 `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>` prints its command line (`claude --model <model> --effort
-<effort> '/pinax:feat <epic> <story>'`), which David runs. This skill carries the loop's read guard (`loop/guard.mjs`,
-in its frontmatter): reading a file past 32 KB whole is refused; search it, then read the range you need.
+<effort> '/pinax:feat <epic> <story>'`), which David runs.
 
 ## Current state
 

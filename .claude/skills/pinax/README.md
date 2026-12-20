@@ -78,13 +78,10 @@ start `.claude/agents/pinax-scout.md` (Haiku, the read tools) with a question, "
 story?", which answers with paths, line ranges, signatures and the tools or crates that already do a job, changing
 nothing; the report counts it as the role `scout`, by its description. Which files to read was the brief's from D-010
 to D-024 (a computed Read list in a 32 KB facts file, P16 and P37), and a scout's step on M builds was P51's trial
-(ST86); neither measured a saving, and both are gone. The loop's sessions alone carry a read guard (`loop/guard.mjs`,
-P19): a PreToolUse hook the feat and review skills and the loop's agents declare in their frontmatter, never a
-project setting, which would bind every session in the checkout. It refuses reading a file past the config's
-`bounds.file` whole, by Read without a range or by a shell command that prints it whole (`cat`, `rtk read`, `git show <rev>:<file>`…), with its
-remedy: search it, then read the range. A ranged read passes, the one an Edit needs before it among them, and so do the
-loop's records a step reads whole (a brief), but not the loop's copy of its scripts under them. The
-guard runs as the checkout has it: it judges no change.
+(ST86); neither measured a saving, and both are gone. So is the read guard (P19, ST73), a hook that refused a whole
+read of a file past 32 KB: its effect was never separated from P37's, and it ran on every Read and Bash call of a
+build. Claude Code's own limits stand in for it (Read caps what it returns, and a long shell output is saved to a
+file with a preview), with no hook or setting in its place (D-024).
 
 ## The steps run as origin/main has them
 
@@ -325,7 +322,7 @@ confirm (the rows its build found beyond the story's table are marked so):
 | CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never | keep, its cold jobs read from the caches |
 | The unit costs, `costs.units` (`costs`) | the general reviewer's added-time finding | never | keep |
 | Each role's dollars by kind of token, turns, tool calls and reads (`roles`) | which role a retro's proposal works on | never | keep; found by ST80's build, for David to confirm |
-| The builder's shell commands by kind and what they carried into later turns (`shell`) | which shell reads the read guard or a script takes over | never | keep; found by ST80's build, for David to confirm |
+| The builder's shell commands by kind and what they carried into later turns (`shell`) | which shell reads a script takes over | never | keep; found by ST80's build, for David to confirm |
 | Each role's model and effort judged before and after their last change (`models`) | keeping a role's model and effort | never | keep; found by ST80's build, for David to confirm |
 | The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never | keep; found by ST80's build, for David to confirm |
 | The proposals' states (`proposals`) | what the next retro proposes | never | keep; found by ST80's build, for David to confirm |
