@@ -5,7 +5,7 @@
 // test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EPIC, RED, atBase, briefText, epicJson, junit, nextOf, world } from './harness.mjs'
+import { EPIC, RED, atBase, briefText, epicJson, junit, nextOf, reviewBy, world } from './harness.mjs'
 
 const REFACTOR = "keeps every page the store reads; deletes our own YAML parser for serde_yaml's"
 const EPIC_REFACTOR = EPIC.replace('- **Contexts**: Kernel\n', `- **Contexts**: Kernel\n- **Refactor**: ${REFACTOR}\n`)
@@ -128,4 +128,21 @@ test('the brief and the general reviewer name a refactor with what it keeps and 
   assert.match(said, /a refactor/i)
   assert.ok(said.includes(REFACTOR), `the deletion its field names: ${said}`)
   assert.match(said, /deletion[^.]*against the diff/, 'checked against the diff')
+})
+
+test("a refactor with no tests commit keeps its general review, before a rebase and after one that leaves its patch as it was (ST82's fault)", () => {
+  const w = refactoring('refactor-reviewed')
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  w.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n', 'docs/design/epics/ep01-a.md': DONE }, 'refactor(kernel): the swap')
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, w.records, 'general', 'g1')
+  let next = nextOf(w)
+  assert.equal(next.step, 'push', `its code commit's review is no tests review: ${next.why}`)
+  // Another lane lands; the refactor is rebased onto it, its one commit's patch unchanged.
+  w.land({ 'crates/pinax-pages/src/lib.rs': 'pub fn pages() {}\n' }, 'feat(pages): another lane')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  w.sh(['git', 'rebase', '-q', 'origin/main'])
+  assert.equal(w.loop('gate').status, 0)
+  next = nextOf(w)
+  assert.equal(next.step, 'push', `its review stands through the rebase: ${next.why}`)
 })
