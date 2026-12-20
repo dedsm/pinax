@@ -39,6 +39,12 @@ impl std::fmt::Display for MissingTable {
     }
 }
 
+/// The text of the scaffold's file at `path` as the template holds it, its marks not filled: none when the scaffold
+/// has no such file, or it is no text.
+pub fn template(path: &RelPath) -> Option<&'static str> {
+    TEMPLATES.get_file(path.as_str()).and_then(|file| file.contents_utf8())
+}
+
 /// Every file of the scaffold, by its path in a store, the manual's tables in place: those `contributed` and this
 /// context's own. A table a template marks and nobody gives is `MissingTable`.
 pub fn render(contributed: &[&dyn ManualTable]) -> Result<Vec<(RelPath, Vec<u8>)>, MissingTable> {

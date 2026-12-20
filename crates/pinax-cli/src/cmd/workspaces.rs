@@ -14,11 +14,13 @@ use pinax_attention::briefing::locked;
 use pinax_attention::health::{store_line, store_lines};
 use pinax_attention::hygiene::plain_token;
 use pinax_config::resolved::Resolved;
-use pinax_config::switches::ContextSwitch;
+use pinax_config::switches::{ContextSwitch, Switch};
+use pinax_config::validate::Unavailable;
 use pinax_encryption::state::CryptState;
 use pinax_fs::store::{enclosing, is_dir, store_key};
 use pinax_kernel::refusal::Refusal;
 use pinax_kernel::relpath::RelPath;
+use pinax_lifecycle::manual::template;
 use pinax_lifecycle::version::STAMP;
 use pinax_pages::new::Store;
 use pinax_pages::page::Page;
@@ -52,7 +54,7 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     }
     switched(cx)?;
     if args.all {
-        let file = File::read(cx.files).map_err(|e| unreadable(&WORKSPACES, e))?;
+        let file = file(cx)?;
         return said(&all(&pages(cx), &file), out);
     }
     if !is_dir(&named) {
@@ -63,7 +65,7 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         Ok(Where::store(&dir))
     } else {
         let ws = workspace(&dir, cx);
-        Where::locate(&dir, &ws, &pages(cx), || File::read(cx.files), cx.clock.today())
+        Where::locate(&dir, &ws, &pages(cx), || File::read(cx.files, scaffold()), cx.clock.today())
     };
     let found = match found {
         Ok(found) => found,
@@ -101,7 +103,7 @@ pub fn track(args: &TrackArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let more = |page: &Page| claims::findings(&path, page);
     let plan = add_item(&path, FIELD, &key, &store, cx.clock.today(), &more).map_err(refusal)?;
     apply(cx, pages_set(plan.set()))?;
-    let mut file = File::read(cx.files).map_err(|e| unreadable(&WORKSPACES, e))?;
+    let mut file = file(cx)?;
     if file.names(&key) {
         file.forget(&key);
         write(cx, &WORKSPACES, &file.text())?;
@@ -115,7 +117,7 @@ pub fn ignore(args: &PlaceArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     switched(cx)?;
     let key = claim(args, cx)?;
     claims::untracked(&key, &pages(cx))?;
-    let mut file = File::read(cx.files).map_err(|e| unreadable(&WORKSPACES, e))?;
+    let mut file = file(cx)?;
     file.ignore(&key, cx.clock.today());
     write(cx, &WORKSPACES, &file.text())?;
     writeln!(out, "{WORKSPACES}: ignoring {key}")?;
@@ -127,7 +129,7 @@ pub fn snooze(args: &SnoozeArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     switched(cx)?;
     let key = claim(&args.place, cx)?;
     let until = until(cx.clock.today(), args.days)?;
-    let mut file = File::read(cx.files).map_err(|e| unreadable(&WORKSPACES, e))?;
+    let mut file = file(cx)?;
     file.snooze(&key, until);
     write(cx, &WORKSPACES, &file.text())?;
     writeln!(out, "{WORKSPACES}: {key} snoozed until {until}")?;
@@ -142,11 +144,26 @@ fn said(lines: &[String], out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// The ContextOff refusal, when workspaces are switched off (`contexts.workspaces` in force: its default when the
-/// configuration cannot be read, which `check` reports).
+/// The ContextOff refusal, when workspaces are switched off.
 fn switched(cx: &Context<'_>) -> Result<(), Refusal> {
-    let config = cx.config().unwrap_or_else(|_| Resolved::defaults());
-    switched_on(config.switch(ContextSwitch::Workspaces), cx.files)
+    switched_on(setting(&cx.config()), cx.files)
+}
+
+/// `contexts.workspaces` in force: as `config` sets it, or its default when the configuration cannot be read (which
+/// `check` reports).
+pub(super) fn setting(config: &Result<Resolved, Unavailable>) -> Switch {
+    let defaults = Resolved::defaults();
+    config.as_ref().unwrap_or(&defaults).switch(ContextSwitch::Workspaces)
+}
+
+/// workspaces.md as the store holds it, or the scaffold a new store starts with.
+fn file(cx: &Context<'_>) -> Result<File, Refusal> {
+    File::read(cx.files, scaffold()).map_err(|e| unreadable(&WORKSPACES, e))
+}
+
+/// The workspaces.md a new store starts with (the Lifecycle context's template).
+fn scaffold() -> &'static str {
+    template(&WORKSPACES).unwrap_or_else(|| unreachable!("the scaffold holds {WORKSPACES}"))
 }
 
 /// The folder `--dir` names (`~` expanded, from the working directory), or the working directory.

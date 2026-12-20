@@ -23,16 +23,6 @@ pub const WORKSPACES: RelPath = RelPath::from_static("workspaces.md");
 /// How many days a snooze lasts unless `--days` says otherwise.
 pub const SNOOZE_DAYS: i64 = 30;
 
-/// What a store without the file reads as: the scaffold's prose, before its two sections (which a write appends).
-const SCAFFOLD: &str = "# Workspaces
-
-Which repositories and directories this pinax tracks, ignores, or will ask about
-later — see `.agents/rules/workspaces.md`. Tracked ones are not listed here: a
-page claims a workspace in its `repos:` frontmatter (`pinax track <page>`), and
-`pinax where --all` prints every claim. The two sections below are written by
-`pinax ignore` and `pinax snooze`; keep them last and edit them only through the CLI.
-";
-
 /// The CLI's two sections, in the file's order.
 const SECTIONS: [&str; 2] = ["Ignored", "Snoozed"];
 
@@ -59,13 +49,14 @@ pub struct File {
 }
 
 impl File {
-    /// The file the store holds, or its scaffold when it has none, or one that cannot be read as text; a file still
-    /// ciphertext is never the scaffold, and is said (`ReadError::Locked`).
-    pub fn read(files: &dyn StoreFiles) -> Result<File, ReadError> {
+    /// The file the store holds, or `scaffold` (the file a new store starts with, the Lifecycle context's) when it has
+    /// none, or one that cannot be read as text; a file still ciphertext is never the scaffold, and is said
+    /// (`ReadError::Locked`).
+    pub fn read(files: &dyn StoreFiles, scaffold: &str) -> Result<File, ReadError> {
         let text = match files.read_text(&WORKSPACES) {
             Ok(text) => text,
             Err(ReadError::Locked) => return Err(ReadError::Locked),
-            Err(_) => SCAFFOLD.to_owned(),
+            Err(_) => scaffold.to_owned(),
         };
         Ok(File::parse(text))
     }
@@ -196,12 +187,18 @@ mod tests {
         s.parse().unwrap_or_else(|e| panic!("{s}: {e:?}"))
     }
 
+    /// A scaffold as a new store's: its prose, then the two sections, empty.
+    const SCAFFOLD: &str = "# Workspaces\n\nprose\n\n## Ignored\n\n_(none)_\n\n## Snoozed\n\n_(none)_\n";
+
     #[test]
     fn a_store_without_the_file_reads_and_writes_the_scaffold() {
-        let mut file = File::read(&MemoryStore::new()).expect("the scaffold");
+        let mut file = File::read(&MemoryStore::new(), SCAFFOLD).expect("the scaffold");
         assert!(file.ignored.is_empty() && file.snoozed.is_empty());
         file.ignore("~/a", day("2026-12-09"));
-        assert_eq!(file.text(), format!("{SCAFFOLD}\n## Ignored\n\n- `~/a` — 2026-12-09\n\n## Snoozed\n\n_(none)_\n"));
+        assert_eq!(
+            file.text(),
+            "# Workspaces\n\nprose\n\n## Ignored\n\n- `~/a` — 2026-12-09\n\n## Snoozed\n\n_(none)_\n"
+        );
     }
 
     #[test]
@@ -222,7 +219,7 @@ mod tests {
     #[test]
     fn ciphertext_is_never_the_scaffold() {
         let locked = MemoryStore::new().with(WORKSPACES, pinax_kernel::store::CRYPT_HEADER.to_vec());
-        assert_eq!(File::read(&locked), Err(ReadError::Locked));
+        assert_eq!(File::read(&locked, SCAFFOLD), Err(ReadError::Locked));
         assert!(switched_on(Switch::Auto, &locked).is_ok());
     }
 
