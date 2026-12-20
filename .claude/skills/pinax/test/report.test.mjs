@@ -305,7 +305,8 @@ test('a later report of a run never starts later than an earlier report of it', 
 test('a report records its findings by reviewer kind and severity', () => {
   const w = world('findings-by-kind')
   pushStory(w, { push: false })
-  const file = path.join(w.records, fs.readdirSync(w.records).find((n) => /^review-[0-9a-f]{40}\.json$/.test(n)))
+  // The general review's record: the tests review's, at the tests commit, is another.
+  const file = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => path.join(w.records, n)).find((f) => JSON.parse(fs.readFileSync(f, 'utf8')).reviews.some((v) => v.kind === 'general'))
   const record = JSON.parse(fs.readFileSync(file, 'utf8'))
   record.reviews.push({ kind: 'docs', agent: 'd1', findings: [{ id: 'R1', severity: 'low', title: 'a word' }, { id: 'R2', severity: 'high', title: 'a claim' }] })
   record.reviews[0].findings = [{ id: 'R3', severity: 'medium', title: 'a branch', answer: { fixed: 'abc' } }]
@@ -315,6 +316,7 @@ test('a report records its findings by reviewer kind and severity', () => {
   assert.deepEqual(r.review?.by_kind, {
     docs: { findings: 2, severities: { high: 1, low: 1 } },
     general: { findings: 1, severities: { medium: 1 } },
+    tests: { findings: 0, severities: {} },
   })
 })
 

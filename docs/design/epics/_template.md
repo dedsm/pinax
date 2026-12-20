@@ -21,9 +21,14 @@ brain.py lines whose behaviour it matches at the published language, never code 
 
 ### ST<nn>: <title: the capability a person or an agent gets>
 
-<What the slice delivers through `pinax`, and the plumbing that arrives with it (index.md, "Slicing").>
+<The outcome: what the slice delivers through `pinax`, in a sentence (index.md, "Slicing"); never how to build it.>
 
-Brain's behaviour (brain.py lines): <the ranges whose behaviour it matches, e.g. 390–512> (or `— (new)`)
+- **AC<n>** `test`: <the command, what it prints, writes and refuses, its exit and refusal code; an example where a
+  result could be computed two ways>
+
+Departures from brain: <what Pinax does differently on purpose, and who decided> (or leave the line out)
+
+Brain's behaviour (brain.py lines): <the ranges whose behaviour it matches, labelled, e.g. 390–512 (its output)> (or `— (new)`)
 
 - **Size**: XS | S | M: <why, in a sentence, when it shows a sign of holding too much> (index.md: what it risks and holds, not lines)
 - **Risk**: low | medium | high: <why, in a sentence, the risk table's triggers weighed>

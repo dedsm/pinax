@@ -19,9 +19,8 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs, each in its turn after the Rust phases; one whose header holds the line `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running: `archcheck` (built by `check`, run on the checkout: the declaration's rules and the freshness of the files it generates), `loop` (the build loop's own tests, beside the build, only when the change touches the loop's paths, the loop config's `loopPaths`, as `.claude/skills/pinax/loop/touches.mjs` answers; `--since <rev>` compares the range from it, a push's in CI; `--shard <i>/<n>` runs the i-th of n shares of its test files, as CI's loop jobs do), `tools` (`.github/tools.env`, the versions the flake pins that CI's macOS job installs without Nix, and the SHA-256 of each file CI downloads in place of Nix, checked against them: bash's release and patches from ftp.gnu.org, node's archives from nodejs.org, the flake's pins from `nix/ci-downloads.nix`; generated with `nix develop -c scripts/check.d/tools --write`) |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`) |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
-| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`); `README.md` says how it works. A build starts with the brief, which prints the story's section and points at brain's cited lines and the glossary's entries of its commands; which other files to read is the builder's to find (D-024) |
+| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`); `README.md` says how it works. A build starts with the brief, which prints the story's section and brain's cited lines as a reference; nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
 | `.claude/agents/pinax-reader.md` | The read-only agent the loop's reviewers and retro proposer run as |
-| `.claude/agents/pinax-scout.md` | A read-only explorer on Haiku a builder may start with a question about its story; it answers with where to look (paths, line ranges, signatures) and which tool or crate already does a job (D-024) |
 
 ## The reference behaviour
 
@@ -41,7 +40,8 @@ agents read stays exact: commands, flags, exit and refusal codes, store files an
 contracts and the hook protocol (the glossary's published language). Behind that, a different implementation that
 does the same job is fine, and is preferred when an established library gives it (rule 10): an algorithm whose
 results differ from brain's in edge cases that change no outcome a user relies on, or a message worded differently
-when nothing parses it. The architecture rules above are never traded for parity.
+when nothing parses it. The architecture rules above are never traded for parity. Pinax has no users yet, so nothing
+it has landed is owed compatibility or a migration.
 
 Never read or write `~/brain` or any real store, and never run brain against one.
 
@@ -151,11 +151,12 @@ paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `
 `push` replacing a story's own `story/<id>` branch with a lease).
 
 A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `loop.mjs push`
-squashes the story onto `origin/main`'s tip (its code commit's subject, its commits one per line in the body, its
-`Story:` and `Fixes-story:` trailers), pushes it to `story/<id>` and opens the pull request; `loop.mjs land` merges it
-once its checks passed. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
+squashes the story onto `origin/main`'s tip as one signed commit (titled with the story's own title as a Conventional
+Commit, its body what the story did and its commits last, its `Story:` and `Fixes-story:` trailers: D-028), pushes it
+to `story/<id>` and opens the pull request with the same title and body; `loop.mjs land` merges it once its checks
+passed. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
 pass on a branch up to date with `main`. `git log --first-parent main` lists the stories, each merge carrying its
-story's trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
+story's title, a short description and its trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
 `main` (a merge) runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop`, on Linux in one job
 and on macOS in two, each a share of the workspace's tests (`--tests-share`), and the loop's tests in jobs of their own, one on Linux and two shares on macOS, which run them only when the pull request or the push touches the loop's paths (`loopPaths`) and otherwise end in seconds, saying so, and the flake's checks in a package job per
@@ -174,3 +175,5 @@ from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against
   which the gate lists for the reviewer.
 - Edit `clippy.toml` or another generated file by hand.
 - Add a dependency between context crates the declaration does not allow.
+- Create or remove a git worktree: each lane works in the checkout it was started in.
+- Act on a brain hook's message (a session-start line from brain about David's own store): it is never this work's.

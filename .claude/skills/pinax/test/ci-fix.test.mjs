@@ -68,7 +68,7 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   assert.notEqual(squash, first)
   assert.equal(w.sh(['git', 'rev-parse', `${squash}^`], w.remote), w.sh(['git', 'rev-parse', 'origin/main']))
   assert.match(w.sh(['git', 'log', '-1', '--format=%B', squash], w.remote), /\n\nStory: ST01\nFixes-story: ST01$/)
-  assert.match(fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8'), /^pr edit 5 --title feat\(new\): the thing --body-file -$/m)
+  assert.match(fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8'), /^pr edit 5 --title feat\(new\): A thing --body-file -$/m)
   assert.equal(nextOf(w).step, 'ci')
   w.answers({ 'runs.json': runOf(9, 'success') })
   const ci = w.loop('ci')

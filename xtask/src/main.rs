@@ -11,7 +11,9 @@
 //! An open story declares the contexts it works in (D-010), by the names the loop's table of the architecture
 //! declaration gives them (`.claude/skills/pinax/loop/declaration.json`, which archcheck derives), and may name the
 //! commands it adds or extends and, a refactor, what it keeps and deletes; a done story's Files and Read lines are
-//! history, never read (D-024: the builder chooses its own reading).
+//! history, never read (D-024: the builder chooses its own reading). A story may hold its own criteria under it, given
+//! as the epic's are, and an open story whose section says how to build it (a crate's or a source path, the brain tests
+//! to port, the fixtures to make) is a problem of its epic (D-028).
 
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
@@ -58,7 +60,14 @@ struct Story {
     /// Whether it carries a Files list: history on a done story, a problem on an open one.
     #[serde(skip)]
     has_files: bool,
+    /// The words of how to build it its section holds (HOW_TO), each once: a problem on an open story (D-028).
+    #[serde(skip)]
+    how_to: Vec<&'static str>,
 }
+
+/// What an open story never holds (D-028): a crate's or a source file's path, the brain tests to port, the fixtures to
+/// make. A story says what to build; the architecture's checks, red and the reviewers judge how.
+const HOW_TO: [&str; 4] = ["crates/", "src/", "Brain tests to cover", "Also: fixtures"];
 
 #[derive(Serialize, Clone, Copy, Debug, Default)]
 struct Section {
@@ -331,11 +340,14 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
         } else if let Some(h) = line.strip_prefix("### ") {
             if section == "stories" {
                 let (id, title) = h.split_once(": ").unwrap_or((h, ""));
-                let section = Some(section_from(&all, at, skipped));
+                let found = section_from(&all, at, skipped);
+                let text = prose(&all[at..=found.end - skipped - 1]);
+                let how_to = HOW_TO.into_iter().filter(|w| text.iter().any(|l| l.contains(w))).collect();
                 epic.stories.push(Story {
                     id: id.trim().into(),
                     title: title.trim().into(),
-                    section,
+                    section: Some(found),
+                    how_to,
                     ..Story::default()
                 });
             }
@@ -361,6 +373,13 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
                 }
                 "stories" => {
                     let Some(story) = epic.stories.last_mut() else { continue };
+                    // A criterion under a story is that story's alone (D-028): given as the epic's are, its text
+                    // opening with the story's id.
+                    if let Some(c) = criterion(&item).filter(|c| is_label(&c.label)) {
+                        let text = format!("({}) {}", story.id, c.text);
+                        epic.criteria.push(Criterion { text, ..c });
+                        continue;
+                    }
                     let (name, value) = field(&item);
                     match name.as_str() {
                         "Size" => {
@@ -424,6 +443,15 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
 /// beside those it holds), or a Files list, which only a done story keeps, as history.
 fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<String> {
     let mut out = Vec::new();
+    if !e.how_to.is_empty() {
+        out.push(format!(
+            "story {} says how to build it: its section holds {}: a story holds its outcome, its criteria, its \
+             departures from brain and the brain reference, never a crate or a source path, the brain tests to port \
+             or the fixtures to make (docs/design/epics/index.md, Stories; D-028)",
+            e.id,
+            e.how_to.iter().map(|w| format!("`{w}`")).collect::<Vec<_>>().join(", ")
+        ));
+    }
     if e.has_files {
         out.push(format!(
             "story {} still lists Files: an open story declares its Contexts (and, if it likes, Commands) \
@@ -558,6 +586,32 @@ fn criterion(item: &str) -> Option<Criterion> {
     let (tag, text) = rest.split_once('`')?;
     let text = text.trim_start_matches(':').trim();
     Some(Criterion { label: label.trim().into(), tag: tag.trim().into(), text: text.into() })
+}
+
+/// A story's prose and criteria, its fields left out (a field and the lines wrapped under it): what the HOW_TO words
+/// are looked for in, since a done story's history (a Files or Read field) and an open one's Read field are never read.
+fn prose<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let mut in_field = false;
+    for line in lines {
+        let t = line.trim_start();
+        if line.starts_with("- **") {
+            in_field = !criterion(line).is_some_and(|c| is_label(&c.label));
+        } else if indent(line) == 0 || t.is_empty() {
+            in_field = false;
+        }
+        if !in_field {
+            out.push(*line);
+        }
+    }
+    out
+}
+
+/// Whether a bold item's label is a criterion's: `AC`, a number, then lowercase letters if any (`AC2`, `AC2a`).
+fn is_label(label: &str) -> bool {
+    let Some(rest) = label.strip_prefix("AC") else { return false };
+    let letters = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+    letters.len() < rest.len() && letters.chars().all(|c| c.is_ascii_lowercase())
 }
 
 /// Story ids from a "Depends on" value: none for "nothing" or "none".

@@ -629,6 +629,11 @@ export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
   }
 }
 
+// Whether a test is named for a criterion (D-028): its own name, past its class, holds the criterion's label as a word of
+// its own, any case (`ac2a_meet_refuses` and `AC2a: meet refuses` are AC2a's, never AC2's nor AC21's).
+export const namedFor = (label, test) =>
+  new RegExp(`(?<![a-z0-9])${String(label).toLowerCase()}(?![a-z0-9])`).test(String(test).split('::').pop().toLowerCase())
+
 // Red's record of a tests commit: the one named after it, else one made at a commit with the same tree, else, given
 // `patch`, one that kept the same patch-id from its base (the tests commit rebased, its change as it was).
 export const redRecord = (dir, commit, patch = null) => {

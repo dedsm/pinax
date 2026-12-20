@@ -23,6 +23,9 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.match(red.out, /red at [0-9a-f]{12}: red: 1 failed on an assertion/)
 
   w.answers({ 'test.exit': '0' })
+  // Every story with a red has its tests read before the build (D-028).
+  assert.equal(nextOf(w).step, 'review-tests')
+  reviewBy(w, w.records, 'tests', 't1')
   assert.match(w.loop('next').out, /build/)
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   const gate = w.loop('gate')
@@ -59,17 +62,21 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   const squash = w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
   assert.equal(w.sh(['git', 'rev-parse', `${squash}^{tree}`], w.remote), w.sh(['git', 'rev-parse', 'HEAD^{tree}']), "the squashed commit holds HEAD's tree")
   assert.equal(w.sh(['git', 'rev-parse', `${squash}^@`], w.remote), base, "one commit, on the base's tip")
-  assert.equal(
-    w.sh(['git', 'log', '-1', '--format=%B', squash], w.remote),
-    `feat(new): the thing\n\n${tests.slice(0, 7)} test(kernel): the thing works\n${code.slice(0, 7)} feat(new): the thing\n\nStory: ST01`,
-    "its subject the code commit's, its body the story's commits, its trailer its Story:",
-  )
   const gh = () => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
-  assert.match(gh(), /^pr create --base main --head story\/ST01 --title feat\(new\): the thing --body-file -$/m, 'the pull request opened into main')
+  // The title is the story's own as a Conventional Commit, never its first commit's subject (D-028).
+  assert.match(gh(), /^pr create --base main --head story\/ST01 --title feat\(new\): A thing --body-file -$/m, 'the pull request opened into main')
   const body = fs.readFileSync(path.join(w.fake, 'pr-body'), 'utf8')
-  for (const fact of [/ST01: A thing \(EP1\)/, /Size: S/, /Risk: low/, /R1 \(general, low\) a nit: rejected: it reads well as it is/, new RegExp(`${tests.slice(0, 12)} test\\(kernel\\)`), new RegExp(`${code.slice(0, 12)} feat\\(new\\)`)]) {
-    assert.match(body, fact, 'the pull request says the facts so far')
+  // The body says what was done, in its order: the outcome and the criteria, what changed by area, the reviews, size
+  // and risk, the commits last.
+  const facts = [/^ST01: A thing \(EP1\)$/m, /^What the thing does\.$/m, /^- AC1 \(test\): \(ST01\) the thing works$/m, /^What changed, by area:$/m, /^- kernel: the thing works \(tests\)$/m, /^- new: the thing$/m, /R1 \(general, low\) a nit: rejected: it reads well as it is/, /Size: S/, /Risk: low/, new RegExp(`${tests.slice(0, 12)} test\\(kernel\\)`), new RegExp(`${code.slice(0, 12)} feat\\(new\\)`)]
+  let last = -1
+  for (const fact of facts) {
+    const at = body.search(fact)
+    assert.ok(at > last, `the pull request says ${fact}, in its order: ${body}`)
+    last = at
   }
+  assert.equal(w.sh(['git', 'log', '-1', '--format=%B', squash], w.remote), `feat(new): A thing\n\n${body.trimEnd()}\n\nStory: ST01`, 'the squashed commit says the same, then its trailers')
+  assert.doesNotMatch(w.sh(['git', 'cat-file', 'commit', squash], w.remote), /^gpgsig /m, 'unsigned where commit.gpgsign is off')
 
   const toCi = w.loop('next', '--json')
   assert.equal(JSON.parse(toCi.out).step, 'ci', toCi.out)
@@ -86,7 +93,12 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.match(gh(), new RegExp(`^pr merge 5 --merge --match-head-commit ${squash} `, 'm'), 'only the head CI passed is merged')
   const merge = w.sh(['git', 'rev-parse', 'main'], w.remote)
   assert.deepEqual(w.sh(['git', 'rev-parse', `${merge}^@`], w.remote).split('\n'), [base, squash], 'a merge commit of the squashed commit')
-  assert.equal(w.sh(['git', 'log', '-1', '--format=%B', merge], w.remote), 'feat(new): the thing (#5)\n\nStory: ST01', 'the merge carries the subject and the trailers')
+  // The merge commit, which git log --first-parent shows, says what the story did: its title, a short description (the
+  // outcome and what changed), its trailers; the reviews and the commits stay in the pull request.
+  const merged = w.sh(['git', 'log', '-1', '--format=%B', merge], w.remote)
+  assert.match(merged, /^feat\(new\): A thing \(#5\)\n\nST01: A thing \(EP1\)\n\nWhat the thing does\.\n\nWhat changed, by area:\n\n- kernel: the thing works \(tests\)\n- new: the thing\n\nStory: ST01$/, merged)
+  assert.doesNotMatch(merged, /Commits, squashed|R1 /)
+  assert.match(gh(), /^pr merge 5 --merge --match-head-commit \S+ --subject feat\(new\): A thing \(#5\) --body ST01: A thing/m, 'land passes the subject and the body')
   assert.equal(w.sh(['git', 'rev-parse', 'HEAD']), merge, "the checkout's branch is reset to the base")
   assert.equal(w.sh(['git', 'rev-parse', 'refs/pinax/landed/ST01']), tip, "the story's own commits kept in the clone")
   assert.equal(w.sh(['git', 'status', '--porcelain']), '')

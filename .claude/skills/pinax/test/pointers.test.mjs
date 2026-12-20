@@ -1,11 +1,11 @@
-// The build loop's offline tests of the brief's section and pointers (D-024): `scripts/dev test
+// The build loop's offline tests of the brief's section and its brain reference (D-024, D-028): `scripts/dev test
 // .claude/skills/pinax/test/pointers.test.mjs`, and every file of the folder in scripts/check.d/loop. The world each test
 // builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, BASE, GLOSSARY, epicJson, atBase, porting } from './harness.mjs'
+import { CHECKOUT, BASE, GLOSSARY, RED, epicJson, atBase, porting, portingEpic, reviewBy, briefText } from './harness.mjs'
 
 const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')
 const flat = (s) => s.replace(/\s+/g, ' ')
@@ -33,7 +33,7 @@ const GLOSSARY_TEXT = [
   '',
 ].join('\n')
 
-test("the brief prints the story's section and points at brain's cited lines and the glossary's entries, writes no facts file, and next goes straight to the tests", () => {
+test("the brief prints the story's section and brain's cited lines as a reference, never an instruction nor the glossary's entries, writes no facts file, and next goes straight to the tests", () => {
   const w = porting('pointers-brief', { commands: ['q'] })
   const brain = planted('pointers-brief')
   atBase(w, { [GLOSSARY]: GLOSSARY_TEXT })
@@ -49,27 +49,26 @@ test("the brief prints the story's section and points at brain's cited lines and
   const section = text.slice(at)
   assert.match(section, /^### ST01: A thing$/m, "the section's text")
   assert.match(section, /^- \*\*Done when\*\*:/m, 'whole')
-  // Brain's cited lines: a pointer naming the ranges and the file, never their text. An id, a code span and a decimal
-  // cite none.
-  const pointer = text.match(/^brain: lines ([^\n]*?) of (\S+):([^\n]*)$/m)
-  assert.ok(pointer, `a brain pointer: ${text}`)
-  assert.equal(pointer[1], '2–4, 7')
-  assert.equal(pointer[2], brain)
-  assert.match(pointer[3], /published language/, 'the behaviour to match where the glossary pins it')
-  assert.match(pointer[3], /never code to translate/)
-  assert.match(pointer[3], /when you write the tests/)
+  // Brain's cited lines: a reference naming the ranges and the file, never their text, and no instruction (D-028). An
+  // id, a code span and a decimal cite none.
+  const reference = text.match(/^brain: lines ([^\n]*?) of (\S+) ([^\n]*)$/m)
+  assert.ok(reference, `a brain reference: ${text}`)
+  assert.equal(reference[1], '2–4, 7')
+  assert.equal(reference[2], brain)
+  assert.match(reference[3], /^define the behaviour at the published language/)
+  assert.match(reference[3], /never code to translate/)
+  assert.doesNotMatch(reference[3], /read them|when you write/, 'no instruction to the builder')
   assert.doesNotMatch(text, /brain line \d/, "never brain's text")
-  // The glossary: where it has the story's commands, never its text.
-  const glossary = text.match(/^glossary: ([^\n]*)$/m)
-  assert.ok(glossary, `a glossary pointer: ${text}`)
-  assert.match(glossary[1], new RegExp(`^${GLOSSARY.replace(/[.]/g, '\\.')}: \`pinax q\`: the Command-line surface at line 4; paragraphs naming them at lines 7, 13;`))
+  // No pointer at the glossary, no tools-first line: the tests reviewer and the general reviewer judge them (D-028).
+  assert.doesNotMatch(text, /^glossary: /m, 'no glossary pointer')
+  assert.doesNotMatch(text, /^tools first: /m, 'no tools-first instruction')
   assert.doesNotMatch(text, /lists the pages that pass every filter/, "never the glossary's text")
   // No facts file, no Read list, no scout.
   const record = JSON.parse(brief.out)
   for (const key of ['facts', 'facts_whole', 'read', 'unbuilt', 'scout_brief']) assert.equal(record[key], undefined, `the record has no ${key}`)
   assert.equal(record.models.scout, undefined, 'the brief sets no scout')
-  assert.deepEqual(record.pointers.brain.ranges, [[2, 4], [7, 7]])
-  assert.deepEqual(record.pointers.glossary.lines, [7, 13])
+  assert.deepEqual(record.reference.ranges, [[2, 4], [7, 7]])
+  assert.equal(record.pointers, undefined, 'no pointers')
   assert.doesNotMatch(text, /^(?:facts|scout): /m)
   const records = fs.readdirSync(w.records)
   for (const f of ['facts.md', 'scout-brief.md', 'scout.json', 'digest.md']) assert.ok(!records.includes(f), `no ${f}: ${records}`)
@@ -85,28 +84,38 @@ test("brain's cited lines are found by the config's pattern: a section citing br
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   assert.match(brief.err, /^brain: its section cites no lines of brain's behaviour$/m)
-  assert.equal(JSON.parse(brief.out).pointers.brain, null)
-  assert.doesNotMatch(brief.err, /^glossary: /m, 'a story naming no command has no glossary pointer')
+  assert.equal(JSON.parse(brief.out).reference, null)
 })
 
 test('a brain.py not where the config says is named so, and the brief goes on', () => {
   const w = porting('pointers-no-brain', { brain: 'nowhere/brain.py' })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
-  assert.match(brief.err, /^brain: lines 2–4, 7 of \S*nowhere\/brain\.py, not there \(the loop's config, reference\.file\):/m)
+  assert.match(brief.err, /^brain: lines 2–4, 7 of \S*nowhere\/brain\.py, not there \(the loop's config, reference\.file\) define the behaviour/m)
   assert.equal(JSON.parse(brief.out).next.step, 'tests')
 })
 
-test('the builder is told to reach for a tool before writing its own, in the brief and the feat skill', () => {
+test('no instruction to reach for a tool first reaches the builder: AGENTS.md rule 10 says it, the general reviewer judges it (D-028)', () => {
   const w = porting('pointers-tools')
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   for (const [where, text] of [['the brief', brief.err], ['the feat skill', read('.claude/skills/pinax/skills/feat/SKILL.md')]]) {
-    const said = flat(text)
-    assert.match(said, /before writing a parser, a format, a matcher, a date or path routine, a worker pool or a test helper/, `${where}: what it asks before`)
-    assert.match(said, /the standard library, a crate the workspace has, a maintained crate or a feature of git, git-crypt, gpg or dstask/, `${where}: what comes first`)
-    assert.match(said, /our own code only where none does the job, with the reason in a comment where it is written/, `${where}: our own code only then`)
+    assert.doesNotMatch(flat(text), /before writing a parser|Tools first|tools first/, `${where} says no tools-first`)
   }
+  assert.match(flat(read('AGENTS.md')), /Established libraries and tools before our own code/, 'rule 10 stays')
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn ac1_works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  reviewBy(w, w.records, 'tests', 't1')
+  w.answers({ 'test.exit': '0' })
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': portingEpic().replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+  assert.equal(w.loop('gate').status, 0)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const general = flat(briefText(w.records, 'general'))
+  assert.match(general, /what here does a tool, the standard library or a maintained crate already do\?/)
+  assert.match(general, /A second mechanism beside one the context already has for the same job/, 'a duplicate mechanism is a finding (G2)')
+  assert.match(general, /Each dependency the change adds, as the gate lists them below, is judged/, 'an added dependency is judged (G3)')
+  assert.match(general, /- Dependencies the change adds \(the lock file's packages from outside the workspace, new since the base\): none\./)
 })
 
 test("no epic, the template or the loop holds the old line citing brain, and the format, the template and each epic's Reference name the new one", () => {
@@ -140,24 +149,19 @@ test('no open story names files to read, the format has no Read field, and its C
   }
 })
 
-test('the feat skill has the builder read the section, then brain and the glossary for its tests, and find the rest its own way, a scout its to start', () => {
-  const skill = read('.claude/skills/pinax/skills/feat/SKILL.md')
-  const step = flat(skill.split(/\n(?=\d+\. \*\*)/).find((s) => s.startsWith('1. **Brief**')) || '')
-  assert.ok(step, 'the feat skill has its Brief step')
-  assert.match(step, /Read the section/)
-  assert.match(step, /read brain's cited lines and the glossary's entries when you write the tests/)
-  assert.match(step, /Find the rest your own way/)
-  assert.match(step, /`pinax-scout` \(the Agent tool, `subagent_type: pinax-scout`, description `scout`\) with a question/)
-  assert.doesNotMatch(flat(skill), /facts file|scout record|digest\.md|Issue together the reads/, 'no facts file, no scout step, no P43')
-  assert.match(flat(skill), /The loop's verdicts \(ready, red, the gate, a settled review, CI\) come from its scripts/)
-  const scout = read('.claude/agents/pinax-scout.md')
-  assert.match(scout, /^model: haiku$/m)
-  assert.match(scout, /^tools: Bash, Read, Grep, Glob$/m, 'read-only')
-  assert.match(flat(scout), /with a question/)
+test('the feat skill tells the builder no way to build: no reading list, no scout, no test recipe, and the loop keeps its verdicts (D-028)', () => {
+  const skill = flat(read('.claude/skills/pinax/skills/feat/SKILL.md'))
+  for (const how of [/read brain's cited lines/, /pinax-scout/, /port their cases/, /insta/, /cargo fmt/, /archcheck -- --write/, /the seams the criteria name/, /a helper several tests need/]) {
+    assert.doesNotMatch(skill, how, `the skill holds no how-to: ${how}`)
+  }
+  assert.match(skill, /each named for it \(`ac<n>_\.\.\.`\)/, 'the tests are named for their criteria, which red checks')
+  assert.match(skill, /The loop's verdicts \(ready, red, the gate, a settled review, CI\) come from its scripts/)
+  assert.match(skill, /Do not run a retro/, 'the parent session runs retros')
+  assert.ok(!fs.existsSync(path.join(CHECKOUT, '.claude/agents/pinax-scout.md')), 'no scout agent')
   const config = JSON.parse(read('.claude/skills/pinax/loop/config.json'))
   assert.equal(config.models.scout, undefined, 'no scout trial')
   assert.equal(config.facts, undefined, 'no facts file')
   assert.ok(!config.measures.list.some((m) => m.key === 'scout'), 'no scout measure')
   assert.ok(!fs.existsSync(path.join(CHECKOUT, '.claude/skills/pinax/loop/scout.mjs')))
-  for (const rel of ['.claude/skills/pinax/README.md', 'AGENTS.md']) assert.match(flat(read(rel)), /D-024/, `${rel} names D-024`)
+  for (const rel of ['.claude/skills/pinax/README.md', 'AGENTS.md']) assert.match(flat(read(rel)), /D-028/, `${rel} names D-028`)
 })

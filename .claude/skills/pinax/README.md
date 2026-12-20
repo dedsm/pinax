@@ -24,16 +24,16 @@ brief → tests commit → red → code commit → gate → review → fixes (�
 
 A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `main` takes no
 direct push, only a tree CI passed on a branch up to date with it (the ruleset on `main` asks for a pull request and
-every CI check, strict), and `git log --first-parent main` lists the stories, each merge carrying its story's `Story:`
-and `Fixes-story:` trailers. `push` sends only a HEAD with its ready record whose base is `origin/main`'s tip (else
+every CI check, strict), and `git log --first-parent main` lists the stories, each merge carrying its story's title, a
+short description and its `Story:` and `Fixes-story:` trailers. `push` sends only a HEAD with its ready record whose base is `origin/main`'s tip (else
 the build rebases and gates first): it squashes the story into one commit on that tip with HEAD's tree (`git
-commit-tree`; its subject the code commit's, its body the story's commits one per line, then the trailers), pushes it
+commit-tree`, signed as `git commit` would sign it; its title and body as "Each step" below says, at Push), pushes it
 to `story/<id>` (`story/<record id>` for a change to the specs alone, with no `Story:`) and opens the pull request,
-its text the story, its size and risk, each finding and its answer, and the commits it squashes; a later push of the
+with the same title and body; a later push of the
 story (a CI fix) squashes it again and replaces the branch with a lease on the head the loop last knew (`push.json`'s
 `pr_head`), the one forced push the loop makes, never to `main`. `ci` follows the pull request's checks, the runs of
 the head it holds now. `land` merges it once they passed (`gh pr merge --merge`, the merge's subject the squashed
-commit's and the pull request's number, its body the trailers) and resets the checkout to `origin/main`, writing
+commit's title and the pull request's number, its body the short description and the trailers) and resets the checkout to `origin/main`, writing
 `land.json`; a branch GitHub refuses as behind `main` is rebased by GitHub (`gh pr update-branch --rebase`, no local
 rebase and no new gate: CI's full check on both platforms is the proof), its new head recorded and its checks followed
 again, and a rebase GitHub cannot make sends the build to rebase, gate and push again. The report reads the story's own
@@ -94,15 +94,100 @@ session changes its effort, so the trial and the risk's effort hold only when th
 started at another effort builds at that one, and the tally counts it so. `start` refuses a story the brief would, and
 writes nothing; the session briefs the story itself.
 
-How the builder prepares is its own (D-024). The brief prints the story's section and two pointers, never their text:
-brain's cited lines (`brain:`) and where the glossary has the story's commands (`glossary:`); the builder reads those
-when it writes the tests, since the published language must match them exactly, and finds the rest its own way. It may
-start `.claude/agents/pinax-scout.md` (Haiku, the read tools) with a question, "where would I look to do X, given this
-story?", which answers with paths, line ranges, signatures and the tools or crates that already do a job, changing
-nothing; the report counts it as the role `scout`, by its description. Which files to read was the brief's from D-010
-to D-024 (a computed Read list in a 32 KB facts file, P16 and P37), and a scout's step on M builds was P51's trial
-(ST86); neither measured a saving, and both are gone. Claude Code's own limits bound what a read returns (Read caps
-it, and a long shell output is saved to a file with a preview); the loop adds no hook or setting of its own (D-024).
+How the builder prepares and builds is its own (D-024, D-028). The brief prints the story's section and brain's cited
+lines as a reference, never their text and never an instruction (`brain: lines … define the behaviour at the published
+language`); nothing in the brief, the skill or the story says how to build: which files to read, which seams, crates,
+libraries or tools to use, which tests to port. Quality comes from what judges the change instead: the architecture's
+deterministic checks (archcheck, the generated clippy files), the criteria and red's proof that a test named for each
+failed, the tests reviewer before the code, and the reviewers after it. Which files to read was the brief's from D-010
+to D-024 (a computed Read list in a 32 KB facts file, P16 and P37), a scout agent was the builder's to start from D-024
+to D-028, and a scout's step on M builds was P51's trial (ST86); none measured a saving, and all are gone (the report
+still counts a past build's `scout` role, by its description). Claude Code's own limits bound what a read returns
+(Read caps it, and a long shell output is saved to a file with a preview); the loop adds no hook or setting of its own
+(D-024).
+
+## Each step
+
+What each step of the feat skill does, as its script runs it. `next` names the step, the reason and the command.
+
+- **Brief**: refuses a story that is not ready (an open decision, a dependency not done, a story already done, a story
+  `origin/main`'s epic does not hold or whose risk it does not declare with a reason). Otherwise it prints, and keeps in
+  its record, the story, the criteria naming it, its done check's commands, the size and the risk the story declares
+  with their reasons as the epic reader gives them at `origin/main` (D-007), the risk never below what its diff already
+  triggers or a spec's own `Risk: high.` (no list of paths predicts a trigger or calls a reviewer before the code: the
+  diff's paths do, D-010), the contexts its Contexts line declares, the models (the builder's, at the risk's effort or
+  the effort trial's, and each reviewer's), and the story's own section of its epic with brain's cited lines as a
+  reference. A size declared with no reason is a gap it names. A flag (a done check long enough to prescribe its
+  proofs, or one that runs more than the black-box tests and `scripts/dev check`) never stops the build.
+- **Tests**: the story opens with commits that hold test paths alone (the config's `testPaths`). A refactor's tests,
+  when it adds any, pin what it keeps and pass on the code as it is; with none to add, its first commit is its code.
+- **Red**: runs the tests the tests commits hold once, through `scripts/dev test --junit`, and reads its JUnit report
+  (nextest's, and node's for the loop's own tests): red when at least one test failed on an assertion (Rust: it built,
+  ran and panicked; the loop's tests: an AssertionError), none errored, none failed while it was set up (the harness's
+  own panics the config's `red.setup` names, each named in red's output), and each `test` criterion naming the story has
+  a test named for it (`ac<n>_…`, its label a word of the test's own name, any case) among those that failed on an
+  assertion (D-028): a criterion none proves is named, and the run is not red. Tests that do not build are not red. Red
+  proves the last of the tests-only commits the story opens with. A story that reshapes the tests alone has no red; a
+  refactor whose tests all pass on the code as it is has none either (red says so, exit 0), one whose tests commit holds
+  a failing test is red as any story, and one with no tests commit skips red.
+- **Tests review**: every story with a red (D-028) has a reviewer read its tests commits before any code, on Opus,
+  whatever its risk: each criterion proven by a test that failed for the right reason, a wrong implementation that
+  would pass named, the published language asserted and nothing behind it, brain's cases (its tests and goldens beside
+  brain.py) that the criteria reach and no test covers, and the text against brain's cited lines and the glossary. Its
+  brief gives each criterion with the tests named for it that failed at red, the tests already passing by name, brain's
+  reference and where its tests are. `next` names `build` only once every one of its findings is answered: a fix is a
+  tests-only commit, answered `--fixed`, which red proves again; a rejected critical or high finding stops for David.
+  Code committed before the review skips nothing: the review of the tests commits stays due.
+- **Build**: a test fixed after red keeps the proof, and the gate lists it for the reviewer.
+- **Gate**: once per commit, on a clean tree: the formatter must change nothing, the full check (`scripts/dev check`)
+  runs once, each command of the done check runs, the size is measured (one number, the lines of code and of tests
+  together, the loop's own included; no line count refuses or flags a story), the story must be marked done in its
+  epic, no decision record it adds may take a number `origin/main` already holds in another file, every test path
+  changed since the red commit is listed (a fixture and the harness named as such), and each dependency the change adds
+  is listed (the lock file's packages from outside the workspace whose name the base holds none of, the config's
+  `dependencies.lock`; D-028), a fact the general reviewer judges. A refactor may not edit or delete a black-box test or
+  a golden it did not add, judged on the net change from the base; a test file it only adds lines to is named for the
+  reviewer. A change that touches the loop's paths must have its loop tests run by the full check. A rebase that leaves
+  the change as it was (the same patch-id) keeps its red proof and its reviews, and asks only for the gate again.
+- **Review**: general always, which re-rates the size and the risk from the code, each with a reason (a review without
+  it is not recorded); docs when the change touches the docs; security once the general review is in and the risk is
+  high (the highest re-rating, never below its floors); architecture, on Opus, when the change touches the declaration,
+  its check or a decision record. Each brief is the script's, from the story, the criteria, the facts and the diff
+  (inlined, each file's diff up to 32 KB and 96 KB in all), never the builder's notes. `review record` reads the
+  reviewer's findings from its own transcript and numbers them (R1, R2, …); a block that does not parse is reported
+  with the parser's message.
+- **Fix**: an answer keeps its fix's commit and patch-id: after a rebase, `next` and the briefs name each fix by the
+  commit that holds it now, and an answer whose commit the branch no longer holds is stale (`ready` refuses until it
+  is answered again). At high risk, or when a critical or high finding was fixed in any record, `next` asks for a
+  reviewer of the fixes, and no other review stands in for it. A fix after the architecture review that changes the
+  declaration, its check or a decision record calls the architecture reviewer again.
+- **Ready**: the gate's record for HEAD passed and the review is settled; it writes the record `push` looks for.
+- **Push**: only with its ready record and only when `origin/main`'s tip is under HEAD. It squashes the story into one
+  commit on that tip (HEAD's tree), signed as `git commit` would sign it (`-S`, with the key `user.signingkey` names,
+  when `commit.gpgsign` is true; a signature that fails ends the push with its message, never an unsigned commit in its
+  place), pushes it to `story/<id>` and opens the pull request into `main`. The pull request and the squashed commit
+  have the story's own title as a Conventional Commit (`feat(<scope>): <the story's title>`; `fix`, `refactor`, `docs`
+  or `test` by what the story is; its scope the one its code commits name most; a change to the specs alone titled by
+  its first commit) and a body that says what was done: the story's outcome and its criteria, what changed by area (its
+  commits grouped by scope), the reviews' findings and their answers, its size and risk, and its own commits last; the
+  squashed commit's trailers follow (`Story:` and each `Fixes-story:` once). A later push squashes it again and
+  replaces `story/<id>` with a lease on the head the loop last pushed, keeping the commit the branch holds when it is
+  the same one.
+- **CI**: follows the pull request's checks, every run GitHub made for its head, and returns within 240 s; `next` names
+  `ci` again while a run goes on. A job that never ran for want of a runner is rerun once. A red run on the story's
+  pushed head is fixed before the next story, in a commit carrying `Story: <id>` and `Fixes-story: <id>`, then the gate,
+  the fix reviewer on the commits since the red head, ready, push and `ci` again; a red run whose failing jobs failed the
+  same way at the head it was stacked on, another story's, is that run's.
+- **Land**: merges the pull request with a merge commit, its subject the story's title with `(#n)`, its body a short
+  description (the outcome and what changed by area) and the story's trailers, so `git log --first-parent main` says
+  what each story did; then resets the checkout to `origin/main`. A branch behind `main` is rebased by GitHub
+  (`gh pr update-branch --rebase`) and its checks followed again; GitHub cannot sign its commit, so when commits are
+  signed here `land` signs it again (its tree, parent, message and dates kept) and sends it in its place with a lease;
+  a rebase GitHub cannot make, or a signature that fails, is the builder's.
+- **Report**: `landed` is refused until the pull request has merged. It reads the session's records and its
+  reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults; `health`
+  compares the recent runs with the baseline and says when a retro is due, which the session that started the build
+  runs (`/pinax:retro`).
 
 ## The steps run as origin/main has them
 
@@ -304,7 +389,7 @@ passed: still running, rerun for want of a runner, failed, or not yet seen.
 
 A story's size and risk are judged, each with a reason, by the agent that writes it, and re-rated from its code
 (D-007): the brief reads both as `origin/main`'s epic has them and refuses a story with no risk or a risk with no
-reason; what runs before the code (the builder's effort, a reviewer of the tests at high risk) follows the declared
+reason; what runs before the code (the builder's effort) follows the declared
 risk, never below its floors (what the diff's paths trigger, a spec's own `Risk: high.`); the general reviewer
 re-rates both from the facts its brief gives (the calls with their reasons, the diff's triggers, the lines measured,
 the contexts reached, and the changed files of a context with published parts that no part names, P31), giving the
@@ -377,7 +462,7 @@ David: the loop reverts nothing and builds no proposal by itself.
 `scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI that a change to the
 loop reaches) runs the loop offline
 with `node --test`, every test file at once (P34): one file per step (red, the gate, review, ready and push, ci, the
-report, the tally, its judge and the retro, the brief and its pointers, CI's and the check's time), each within the brief's per-file bound, over
+report, the tally, its judge and the retro, the brief and its reference, CI's and the check's time), each within the brief's per-file bound, over
 one harness module, `harness.mjs`, which is no test file; red runs only the files its tests commit changes. Each test
 builds throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop
 committed as `origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's

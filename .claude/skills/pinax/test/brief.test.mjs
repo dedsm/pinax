@@ -138,8 +138,8 @@ test('the brief refuses a story with no risk or a risk with no reason, naming wh
 })
 
 test('what runs before the code follows the declared risk alone: the brief computes no triggers from a list of paths', () => {
-  // Declared low in a context a high trigger's paths hold: the builder's effort and no reviewer of the tests follow the
-  // call, and no path predicts a trigger or calls a reviewer.
+  // Declared low in a context a high trigger's paths hold: the builder's effort follows the call, and no path predicts a
+  // trigger or calls a reviewer; the tests are read before the build at every risk (D-028).
   const low = world('declared-low', { story: declaring('low: it adds one function and publishes nothing', 'M: one command') })
   low.land({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', [TOML_FILE]: '[project]\n' }, 'feat(gate): the gate')
   low.sh(['git', 'pull', '-q', '--rebase', 'origin', 'main'])
@@ -149,14 +149,15 @@ test('what runs before the code follows the declared risk alone: the brief compu
   let brief = JSON.parse(made.out)
   assert.equal(brief.risk.level, 'low')
   assert.equal(brief.models.builder.effort, 'medium', "the declared risk's effort")
-  assert.ok(!brief.models.reviewers.some((r) => r.kind === 'tests' || r.kind === 'architecture'), JSON.stringify(brief.models.reviewers))
+  assert.ok(!brief.models.reviewers.some((r) => r.kind === 'security' || r.kind === 'architecture'), JSON.stringify(brief.models.reviewers))
+  assert.ok(brief.models.reviewers.some((r) => r.kind === 'tests'), 'a reviewer of the tests at every risk')
   assert.equal(brief.risk.files, undefined, `no triggers from a list of paths: ${JSON.stringify(brief.risk)}`)
   assert.equal(brief.risk.touches, undefined, `no risk from a list of paths: ${JSON.stringify(brief.risk)}`)
   assert.doesNotMatch(made.err, /trigger in the Files/)
   low.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')
   low.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(low.loop('red').status, 0)
-  assert.equal(nextOf(low).step, 'build', 'no reviewer of the tests at the declared low')
+  assert.equal(nextOf(low).step, 'review-tests', 'a reviewer of the tests at the declared low too (D-028)')
 
   // Declared high on Files no trigger names: the builder at high effort, and a reviewer of the tests before the code.
   const high = world('declared-high', { story: declaring('high: it rewrites how commits are made', 'M: one command') })
