@@ -155,3 +155,16 @@ test("ci never follows a head pushed to the story's branch by other hands, a fix
   assert.equal(pushed.pr_head, pushedAt, 'the push record keeps the head the loop pushed')
   assert.equal(w.loop('land').status, 2, 'and land merges nothing')
 })
+
+test("push squashes the story's own commits alone: one of another story, or of none, under HEAD is refused", () => {
+  const w = world('push-strays', fast)
+  w.write('crates/pinax-kernel/src/other.rs', 'pub fn other() {}\n')
+  w.sh(['git', 'add', 'crates/pinax-kernel/src/other.rs'])
+  w.sh(['git', 'commit', '-q', '-m', 'feat(kernel): another story, not landed', '-m', 'Why.', '-m', 'Story: ST09'])
+  const stray = w.sh(['git', 'rev-parse', 'HEAD'])
+  pushStory(w, { push: false })
+  const refused = w.loop('push')
+  assert.equal(refused.status, 1, refused.out + refused.err)
+  assert.match(refused.out, new RegExp(`${stray.slice(0, 12)} \\(ST09\\) feat\\(kernel\\): another story, not landed`))
+  assert.throws(() => remoteRev(w, 'refs/heads/story/ST01'), 'nothing pushed')
+})

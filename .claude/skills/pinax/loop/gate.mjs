@@ -476,6 +476,16 @@ export const push = async () => {
   }
   const list = commits(root, onto)
   if (!list.length) refuse(`HEAD ${tip.slice(0, 12)} holds nothing past ${cfg.base}: there is nothing to push`)
+  // The squashed commit carries this story's trailer alone, so it holds this story's commits alone: another story's
+  // commits not yet landed under it (stacked on it, or left by a run that stopped) land on their own first.
+  const strays = isSpec(story) ? [] : list.filter((c) => c.story !== story)
+  if (strays.length) {
+    return {
+      status: 1,
+      text: `HEAD holds ${strays.length > 1 ? 'commits' : 'a commit'} past ${cfg.base} that ${strays.length > 1 ? 'are' : 'is'} not ${story}'s, which its squashed commit would carry under its trailer: ${strays.map((c) => `${c.sha.slice(0, 12)} ${c.story ? `(${c.story})` : '(no Story:)'} ${c.subject}`).join('; ')}: land ${strays.length > 1 ? 'them' : 'it'} first, or rebuild the branch on ${cfg.base} with the story's commits alone (git cherry-pick), then gate, ready and push`,
+      story,
+    }
+  }
   const squash = squashOf(root, cfg, story, tip, onto, list)
   const branch = `story/${story}`
   const before = readJson(path.join(dir, 'push.json'))
