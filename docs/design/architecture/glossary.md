@@ -950,7 +950,8 @@ its dstask project names, else null; `sources` each page that mentions it as `ds
 or more>` in its body outside generated regions or in its `links`, one entry per page, `{page, date, line}`, `date` the
 page's `date` field or its dated file name's, `line` the first mentioning line's words (no list marker, checkbox or
 reference, whitespace collapsed, at most 200 characters, null when none or from `links`), dated ones newest first, then
-by path; `created` its creation date); `task` and `context` are null on every other item. A milestone's id is
+by path; `created` its creation date; each of its PageRefs `sensitive` true for a page of the Meetings context's
+sensitive set); `task` and `context` are null on every other item. A milestone's id is
 `<path>#m-<date>-<the first 8 hex of the SHA-1 of its text>`.
 
 The text: `pinax day — <Mon…Sun> <date> · store v<N> (unstamped, locked) · dstask <state>` (then ` · fetched HH:MM` once

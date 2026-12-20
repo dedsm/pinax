@@ -486,7 +486,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let tasks = reading.tasks.tasks();
     let tags = Tags::of(config);
     let people = People::of(&nodes, config);
-    let contexts = Contexts::of(&nodes, reading.mentions);
+    let contexts = Contexts::of(&nodes, reading.mentions, reading.sensitive);
     let task_item = |t: &Task| Item::task(t, people.of_task(t), contexts.of_task(t), today);
     let (mut owed, mut waiting): (Vec<Item>, Vec<Item>) = (Vec::new(), Vec::new());
     let mut alerts: Vec<(i64, i64)> = Vec::new();

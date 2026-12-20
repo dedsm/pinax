@@ -1,7 +1,7 @@
 //! A task's context from the store (brain.py 14768–14826 `_task_mentions`, `_mention_line`, `_task_context`; 5370–5374
 //! `_meeting_date`): the page its dstask `project:` names, the pages that mention it by uuid, and its creation date.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use pinax_kernel::date::Date;
@@ -22,25 +22,26 @@ static MEETING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4}-\d{2}-\d
 
 const LINE_MAX: usize = 200;
 
-/// A page as the day names it: its path and its title (its stem when it has none).
+/// A page as the day names it: its path, its title (its stem when it has none), and whether it is in the store's
+/// sensitive set, so a consumer counts it and never names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageLink {
     pub path: RelPath,
     pub title: String,
+    pub sensitive: bool,
 }
 
-impl PageLink {
-    fn of(path: &RelPath, page: &Page) -> PageLink {
-        let title = page.get("title").filter(|v| !v.is_falsy()).map(Value::to_python_str);
-        PageLink { path: path.clone(), title: title.unwrap_or_else(|| stem(path.as_str()).to_owned()) }
-    }
+fn title(path: &RelPath, page: &Page) -> String {
+    let title = page.get("title").filter(|v| !v.is_falsy()).map(Value::to_python_str);
+    title.unwrap_or_else(|| stem(path.as_str()).to_owned())
 }
 
-/// One mention of a task in a page: the page, its own date, the uuid's prefix as written (lower case), and the line
-/// it is on (none for a mention in `links`).
+/// One mention of a task in a page: the page's path and title, its own date, the uuid's prefix as written (lower
+/// case), and the line it is on (none for a mention in `links`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mention {
-    page: PageLink,
+    path: RelPath,
+    title: String,
     date: Option<Date>,
     prefix: String,
     line: Option<String>,
@@ -58,7 +59,8 @@ pub fn mentions<'p>(pages: impl IntoIterator<Item = (&'p Node, &'p str)>) -> Vec
         let mut found = |text: &str, line: Option<&str>| {
             for m in MENTION.captures_iter(text) {
                 out.push(Mention {
-                    page: PageLink::of(path, page),
+                    path: path.clone(),
+                    title: title(path, page),
                     date: page_date(path, page.text("date")),
                     prefix: m[1].to_lowercase(),
                     line: line.map(str::to_owned),
@@ -111,16 +113,22 @@ pub struct Context {
     pub created: Option<Date>,
 }
 
-/// The store's pages and their mentions of tasks, read once for every task's context.
+/// The store's pages, their mentions of tasks and its sensitive set, read once for every task's context.
 pub struct Contexts<'a> {
     index: RefIndex<'a>,
     mentions: &'a [Mention],
+    sensitive: &'a BTreeSet<RelPath>,
 }
 
 impl<'a> Contexts<'a> {
-    /// The contexts among `pages` (the store's pages with frontmatter), which hold `mentions`.
-    pub fn of(pages: &'a [Node], mentions: &'a [Mention]) -> Contexts<'a> {
-        Contexts { index: RefIndex::of(pages), mentions }
+    /// The contexts among `pages` (the store's pages with frontmatter), which hold `mentions`, the pages of
+    /// `sensitive` flagged.
+    pub fn of(pages: &'a [Node], mentions: &'a [Mention], sensitive: &'a BTreeSet<RelPath>) -> Contexts<'a> {
+        Contexts { index: RefIndex::of(pages), mentions, sensitive }
+    }
+
+    fn link(&self, path: &RelPath, title: String) -> PageLink {
+        PageLink { path: path.clone(), title, sensitive: self.sensitive.contains(path) }
     }
 
     /// The context of `task`.
@@ -128,7 +136,7 @@ impl<'a> Contexts<'a> {
         let uuid = task.uuid.to_lowercase();
         let mut by_page: BTreeMap<&RelPath, &Mention> = BTreeMap::new();
         for m in self.mentions.iter().filter(|m| !uuid.is_empty() && uuid.starts_with(&m.prefix)) {
-            let kept = by_page.entry(&m.page.path).or_insert(m);
+            let kept = by_page.entry(&m.path).or_insert(m);
             if kept.line.is_none() && m.line.is_some() {
                 *kept = m;
             }
@@ -136,13 +144,17 @@ impl<'a> Contexts<'a> {
         // by path (the map's order), then dated ones newest first, undated last
         let mut sources: Vec<Source> = by_page
             .into_values()
-            .map(|m| Source { page: m.page.clone(), date: m.date, line: m.line.as_deref().and_then(words) })
+            .map(|m| Source {
+                page: self.link(&m.path, m.title.clone()),
+                date: m.date,
+                line: m.line.as_deref().and_then(words),
+            })
             .collect();
         sources.sort_by_key(|s| std::cmp::Reverse(s.date));
         let project = (!task.project.is_empty())
             .then(|| self.index.resolve(&task.project))
             .flatten()
-            .map(|(path, page)| PageLink::of(path, page));
+            .map(|(path, page)| self.link(path, title(path, page)));
         Context { project, sources, created: task.created }
     }
 }

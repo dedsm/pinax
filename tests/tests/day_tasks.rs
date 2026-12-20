@@ -1,7 +1,7 @@
 //! The tasks in `pinax day` (brain.py 6650–6656, 8256–8295, 8384–8416, 8663–8706, 14774–14826).
 
 use pinax_spec::workload::{DAY, page, project};
-use pinax_spec::{Sandbox, fm, task};
+use pinax_spec::{Sandbox, evidence_page, fm, meeting_page, review_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -382,8 +382,8 @@ fn tasks_with_due_dates_join_the_dated_items() {
 
 #[test]
 fn a_task_carries_its_project_page_its_sources_and_its_creation_date() {
-    // test_fast_day: Documents.test_a_task_carries_its_project_page_its_sources_and_its_creation_date, less the
-    // meeting page's sensitivity (the Meetings context's).
+    // test_fast_day: Documents.test_a_task_carries_its_project_page_its_sources_and_its_creation_date; the meeting
+    // page's sensitivity is the next tests'.
     let s = tagged();
     let uuid = "4f2a9c1e-0000-4000-8000-000000000001";
     let short = &uuid[..8];
@@ -475,4 +475,127 @@ fn a_project_two_pages_carry_names_no_page() {
     let doc = s.day(&[]);
     assert_eq!(item(&doc, "owed", "dstask:u1")["context"]["project"], Value::Null);
     assert_eq!(item(&doc, "owed", "dstask:u2")["context"]["project"]["path"], "projects/single.md");
+}
+
+/// A store where the task `uuid` is mentioned in a meeting of a 1:1 series, in evidence about Pat, in a project page and
+/// in a plain resource; the other tasks' `project:` names the series, a review of Pat and Pat's own page.
+fn sensitive_context(uuid: &str) -> Sandbox {
+    let s = tagged();
+    s.series("n-0000a1", "1:1 with Pat", &["pat-doe"]);
+    let short = &uuid[..8];
+    let meeting = meeting_page("n-0000a1", "2026-12-02");
+    s.write(
+        "resources/n-0000a1/2026-12-02-n-0000a1.md",
+        &format!("{meeting}- [ ] Pat asked for the options audit by Friday (dstask:{short})\n"),
+    );
+    s.write(
+        "projects/platform-direction.md",
+        &format!("{}\nThe audit feeds the decision: dstask:{uuid}\n", project("Platform direction", &[])),
+    );
+    s.write(
+        "resources/pat-evidence.md",
+        &evidence_page(Some("pat-doe"), &[&format!("- ran the audit dstask:{short}")]),
+    );
+    s.write(
+        "resources/notes.md",
+        &format!("{}\nThe audit: dstask:{short}\n", fm("Notes", "resource", "active", &[], "")),
+    );
+    s.write("areas/example-area.md", &fm("Example area", "area", "active", &[], ""));
+    s.write("areas/pat-review.md", &review_page("2027-01-08", "planned", Some("pat-doe"), "2026-12-03", ""));
+    let mut first = made(uuid, &["owed", "pat-doe"], "2026-12-02T10:00:00+01:00");
+    first["summary"] = json!("send the options audit");
+    first["project"] = json!("platform-direction");
+    let mut second = made("u2", &["owed", "pat-doe"], "2026-12-03T10:00:00+01:00");
+    second["summary"] = json!("book the follow-up");
+    second["project"] = json!("n-0000a1");
+    let mut third = made("u3", &["waiting", "pat-doe"], "2026-12-03T10:00:00+01:00");
+    third["summary"] = json!("the review's self-assessment");
+    third["project"] = json!("pat-review");
+    let mut fourth = made("u4", &["waiting", "pat-doe"], "2026-12-04T10:00:00+01:00");
+    fourth["summary"] = json!("the budget figures");
+    fourth["project"] = json!("pat-doe");
+    s.tasks(&json!([first, second, third, fourth]));
+    s
+}
+
+#[test]
+fn ac92a_a_task_s_context_pages_carry_their_sensitivity() {
+    // brain.py 14800–14826 `_task_context`: each PageRef's `sensitive` is the page's place in the sensitive set.
+    let uuid = "4f2a9c1e-0000-4000-8000-000000000001";
+    let doc = sensitive_context(uuid).day(&[]);
+    let ctx = item(&doc, "owed", &format!("dstask:{uuid}"))["context"].clone();
+    let sources: Vec<(Value, Value)> = ctx["sources"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|x| (x["page"]["path"].clone(), x["page"]["sensitive"].clone()))
+        .collect();
+    assert_eq!(
+        sources,
+        [
+            (json!("resources/n-0000a1/2026-12-02-n-0000a1.md"), json!(true)),
+            (json!("projects/platform-direction.md"), json!(false)),
+            (json!("resources/notes.md"), json!(false)),
+            (json!("resources/pat-evidence.md"), json!(true)),
+        ]
+    );
+    assert_eq!(
+        ctx["project"],
+        json!({"path": "projects/platform-direction.md", "stem": "platform-direction",
+               "title": "Platform direction", "sensitive": false})
+    );
+    assert_eq!(
+        item(&doc, "owed", "dstask:u2")["context"]["project"],
+        json!({"path": "resources/n-0000a1.md", "stem": "n-0000a1", "title": "1:1 with Pat", "sensitive": true})
+    );
+    assert_eq!(
+        item(&doc, "waiting", "dstask:u3")["context"]["project"],
+        json!({"path": "areas/pat-review.md", "stem": "pat-review", "title": "Review", "sensitive": true})
+    );
+    assert_eq!(
+        item(&doc, "waiting", "dstask:u4")["context"]["project"],
+        json!({"path": "resources/pat-doe.md", "stem": "pat-doe", "title": "pat-doe", "sensitive": false})
+    );
+}
+
+#[test]
+fn ac92b_the_text_is_unchanged_by_the_flag() {
+    // The flag is in the JSON (the change happened), and the text is as brain's `_item_line` (brain.py 9984–10006)
+    // shows a task, its summary, its people, its age and its alert, naming no context page.
+    let uuid = "4f2a9c1e-0000-4000-8000-000000000001";
+    let s = sensitive_context(uuid);
+    let doc = s.day(&[]);
+    let ctx = item(&doc, "owed", &format!("dstask:{uuid}"))["context"].clone();
+    assert_eq!(ctx["sources"][0]["page"]["sensitive"], true, "{ctx}");
+    insta::assert_snapshot!(s.pinax(&["day", "--full"]).ok().stdout, @r"
+    pinax day — Wed 2026-12-09 · store v23 · dstask ok
+
+    Pick
+      1. owed alert  send the options audit · pat-doe · 7d old · owed alert
+      2. owed alert  book the follow-up · pat-doe · 6d old · owed alert
+      3. meeting today 1:1 with Pat · meeting 2026-12-09 (today)
+
+    + 2 waiting (6d)
+
+    Owed (2)
+      send the options audit · pat-doe · 7d old · owed alert
+      book the follow-up · pat-doe · 6d old · owed alert
+
+    Meetings (1)
+      1:1 with Pat · meeting 2026-12-09 (today)
+
+    In flight (1)
+      Platform direction
+
+    Waiting on others (2)
+      the review's self-assessment · pat-doe · 6d old
+      the budget figures · pat-doe · 5d old
+
+    Tokens
+      unverified [store] 1 never verified — check its claims, then pinax set <page> verified <today>
+      owed [workload] 2 owed, oldest 7d — answer or renegotiate it: pinax day
+      clock [store] activity clock degraded (not a git repository) — run `pinax activity --warm` (a shallow clone: git fetch --unshallow)
+
+    git off (not a git repository) · clock degraded (not a git repository) · encryption off (not a git repository)
+    ");
 }

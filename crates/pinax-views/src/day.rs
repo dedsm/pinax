@@ -367,8 +367,8 @@ pub struct ContextJson {
     pub created: Option<String>,
 }
 
-fn page_ref(path: &RelPath, title: &str) -> PageRef {
-    PageRef { path: path.to_string(), stem: stem(path.as_str()).to_owned(), title: title.to_owned(), sensitive: false }
+fn page_ref(path: &RelPath, title: &str, sensitive: bool) -> PageRef {
+    PageRef { path: path.to_string(), stem: stem(path.as_str()).to_owned(), title: title.to_owned(), sensitive }
 }
 
 impl ItemJson {
@@ -415,12 +415,12 @@ impl ItemJson {
             }),
             actions: Vec::new(),
             context: item.context.as_ref().map(|c| ContextJson {
-                project: c.project.as_ref().map(|p| page_ref(&p.path, &p.title)),
+                project: c.project.as_ref().map(|p| page_ref(&p.path, &p.title, p.sensitive)),
                 sources: c
                     .sources
                     .iter()
                     .map(|m| MentionJson {
-                        page: page_ref(&m.page.path, &m.page.title),
+                        page: page_ref(&m.page.path, &m.page.title, m.page.sensitive),
                         date: m.date.map(|d| d.to_string()),
                         line: m.line.clone(),
                     })
