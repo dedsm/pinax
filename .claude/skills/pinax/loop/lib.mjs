@@ -869,6 +869,93 @@ export const priceOf = (prices, model) => {
   return key ? models[key] : null
 }
 
+// Every measure in dollars reads today's prices (ST96). A report names the table that priced it by the day it was
+// read (`usage.prices`), a baseline by its `prices`; a report that names none was priced at the config's `unmarked`
+// table. Its dollars of each kind of token are read again at today's rate over that table's. A report keeps one count
+// of cache writes, the 5-minute and the hour's together; each model's two write rates fall by the same factor, so
+// the 5-minute rates' factor reprices them exactly.
+// The kinds of token a request is billed by, each at its own rate.
+export const KINDS = ['input', 'output', 'cache_read', 'cache_write']
+const RATE = { input: 'input', output: 'output', cache_read: 'cache_read', cache_write: 'cache_write_5m' }
+const cents = (n, places) => Math.round(n * 10 ** places) / 10 ** places
+// The table the day names, today's or an earlier one the config keeps; null when it keeps none of that day.
+export const tableOf = (prices, day) => {
+  const read = day ?? prices.unmarked
+  if (!read || read === prices.read) return prices
+  return (prices.earlier || []).find((t) => t.read === read) || null
+}
+// Dollars by kind at `then`'s rates for `model`, at today's; null when either table has no price for it.
+const kindsToday = (prices, then, model, kinds) => {
+  const [p, q] = [priceOf(then, model), priceOf(prices, model)]
+  if (!p || !q) return null
+  return Object.fromEntries(KINDS.map((k) => [k, p[RATE[k]] ? ((kinds[k] || 0) * q[RATE[k]]) / p[RATE[k]] : kinds[k] || 0]))
+}
+// An agent's or a role's dollars by kind of token at the table that priced it: as the report kept them (from ST86), or
+// from its tokens at that table's rates, the cache writes what its dollars leave (each at its own cache's rate). Null
+// when the table has no price for its model or it has no dollars.
+export const kindsAt = (table, x) => {
+  if (x?.by_kind && KINDS.every((k) => Number.isFinite(x.by_kind[k]))) return x.by_kind
+  const p = priceOf(table, x?.model)
+  if (!p || !Number.isFinite(x.dollars)) return null
+  const t = x.tokens || {}
+  const read = { input: ((t.input || 0) * p.input) / 1e6, output: ((t.output || 0) * p.output) / 1e6, cache_read: ((t.cache_read || 0) * p.cache_read) / 1e6 }
+  return { ...read, cache_write: Math.max(0, x.dollars - read.input - read.output - read.cache_read) }
+}
+// An agent's or a role's spending at today's prices.
+const spentToday = (prices, then, x) => {
+  const kinds = Number.isFinite(x?.dollars) ? kindsAt(then, x) : null
+  const today = kinds && kindsToday(prices, then, x.model, kinds)
+  if (!today) return x
+  return { ...x, dollars: cents(KINDS.reduce((n, k) => n + today[k], 0), 4), by_kind: Object.fromEntries(KINDS.map((k) => [k, cents(today[k], 6)])) }
+}
+// A report at today's prices: each agent's and each role's dollars, the run's, and the carry's (its tool results
+// written once to the hour's cache and read again by the requests after them); as written when today's priced it,
+// null when it names a table the config does not keep.
+export const reportToday = (prices, r) => {
+  const u = r?.usage
+  if (!u) return r
+  const then = tableOf(prices, u.prices)
+  if (!then) return null
+  if (then === prices) return r
+  const roles = Object.fromEntries(Object.entries(u.roles || {}).map(([k, v]) => [k, spentToday(prices, then, v)]))
+  const moved = Object.keys(roles).reduce((n, k) => n + (Number.isFinite(u.roles[k].dollars) ? roles[k].dollars - u.roles[k].dollars : 0), 0)
+  const usage = {
+    ...u,
+    prices: prices.read,
+    written: { prices: then.read, dollars: u.dollars },
+    agents: (u.agents || []).map((a) => spentToday(prices, then, a)),
+    roles,
+    ...(Number.isFinite(u.dollars) ? { dollars: cents(u.dollars + moved, 2) } : {}),
+  }
+  const model = u.roles?.builder?.model
+  const [p, q] = [priceOf(then, model), priceOf(prices, model)]
+  const carried = (c) => {
+    if (!p || !q || !Number.isFinite(c?.dollars)) return c
+    const write = ((c.tokens || 0) * p.cache_write_1h) / 1e6
+    return { ...c, dollars: cents((write * q.cache_write_1h) / p.cache_write_1h + (Math.max(0, c.dollars - write) * q.cache_read) / p.cache_read, 4) }
+  }
+  const each = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, carried(v)]))
+  const carry = r.carry ? { ...carried(r.carry), by_tool: each(r.carry.by_tool), by_step: each(r.carry.by_step) } : r.carry
+  return { ...r, usage, carry }
+}
+// What a dollar of `rs`' builds as their reports were written is at today's prices: the factor an amount set against
+// them at an earlier table (a proposal's expected change) is read again by, its kinds of token unknown; 1 when none
+// was repriced.
+export const writtenToday = (rs) => {
+  const [today, written] = rs.reduce(([t, w], r) => (Number.isFinite(r.usage?.dollars) ? [t + r.usage.dollars, w + (r.usage.written?.dollars ?? r.usage.dollars)] : [t, w]), [0, 0])
+  return written > 0 ? today / written : 1
+}
+// A baseline at today's prices: one measured at an earlier table holds its dollars by model and kind (`by_kind`), each
+// read again at today's rate; one that names no table, or today's, as written.
+export const baselineToday = (prices, b) => {
+  if (!b?.prices || !b.by_kind) return b
+  const then = tableOf(prices, b.prices)
+  if (!then || then === prices) return b
+  const by = Object.fromEntries(Object.entries(b.by_kind).map(([model, kinds]) => [model, kindsToday(prices, then, model, kinds) || kinds]))
+  const dollars = Object.values(by).reduce((n, k) => n + KINDS.reduce((m, x) => m + (k[x] || 0), 0), 0)
+  return { ...b, dollars: cents(dollars, 2), measured: { dollars: b.dollars, prices: b.prices }, prices: prices.read, by_kind: by }
+}
+
 // The minutes a build waited on CI (P22): from each push, and each land that had GitHub bring the pull request up to
 // date, to the next ci step that gave a verdict (passed or red), summed; what the run's minutes hold beside the build's
 // own work. Its events, as events.jsonl keeps them; `inside`, a time's test, keeps those of one run's span.

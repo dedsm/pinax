@@ -14,9 +14,8 @@
 // <synthetic>) counts not. Dollars are each request's tokens at its model's prices (the config's, dated).
 import fs from 'node:fs'
 import path from 'node:path'
-import { priceOf, readJson, readLines, requestOfLine, splitOf } from './lib.mjs'
+import { KINDS, priceOf, readJson, readLines, requestOfLine, splitOf } from './lib.mjs'
 
-export const KINDS = ['input', 'output', 'cache_read', 'cache_write']
 export const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]))
 export const add = (into, t) => KINDS.forEach((k) => (into[k] += t[k]))
 export const sum = (t) => KINDS.reduce((n, k) => n + t[k], 0)
