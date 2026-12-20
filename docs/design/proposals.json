@@ -2802,6 +2802,225 @@
         "why": "One rule in the judge's defect count, provable with a judge test that plants a self-fix beside a red head; ci_red still counts the run, so no quality signal is lost."
       },
       "state": "open"
+    },
+    {
+      "id": "P57",
+      "retro": "2026-12-20T11:08:14.559Z",
+      "kind": "model",
+      "title": "A trial: the builder runs Sonnet (at the risk's effort) for low and medium risk stories over five builds, high risk and the reviewers staying on their models (general, tests, security, spec and architecture on Opus; docs and fix on Sonnet), judged by the judge's quality signals",
+      "why": "The builder is 78% of the role dollars ($395.35 of $504.02 over 20 builds), 72% of it cache reads, and its cost per request is set by price times context, which a model changes and the loop (D-024, D-028) otherwise leaves alone. ST34 is the first M build on Sonnet: 3026 lines at medium declared risk for $23.42 in all, against $30.37 and $26.32 for the nearest Opus builds by size. Its quality held: no critical or high finding, green CI. The launcher prints the command line with --model (P36) but does not enforce it (ST34 ran on Sonnet while the configured builder was Opus); what keeps the trial's count right is the apart rule, which sets a build off the configured model apart.",
+      "arithmetic": "Opus builder at low/medium risk, the last 11 M builds on record (ST25 $12.58/102 req, ST45 $25.17/157, ST52 $10.36/80, ST28 $14.59/106, ST29 $12.83/96, ST78 $16.87/114, ST81 $9.91/94, ST79 $27.87/189, ST80 $26.04/159, ST86 $16.71/108, ST33 $21.34/138): median builder $16.71, $0.145 a request over them ($200.27 / 1343 requests; the median per build is $0.1475). ST34, Sonnet at high: 163 requests, mean context 194k, builder $14.68 = $0.090 a request (0.62x Opus; config prices are Sonnet = 0.6x Opus on every kind of token). Nearest Opus builds by size: ST45 (3315 lines, 157 requests, builder $25.17, $30.37 in all) and ST66 (3844 lines, 131 requests, $22.08, $26.32 in all). With 4-25% more requests on Sonnet (163 vs 131-157), the builder costs 0.62-0.75x: -$4.2 to -$6.3 on the $16.71 median, so -$5 an M build. S at low/medium risk (ST68 $7.95, ST51 $12.25, ST71 $5.29, ST56 $7.48, ST62 $8.41, ST43 $8.81, ST60 $3.60): median builder $7.95, 0.62-0.75x gives -$2.0 to -$3.0, so -$2.5. ST53 (S, Sonnet at medium, 38 requests) cost $2.80 in all against S's $9.58 baseline. Quality: ST34's general reviewer found 5 low, and all reviewers 2 medium and 17 low, with no critical or high finding and CI green. The judge's M low window before 431df89 has 0.13 severe and 4.5 general findings a build. The judge's thresholds (severe, ci_red and defects 0) end the trial at the first critical or high finding, red run or later defect. Reviewers' $108.67 is unchanged, and the tests reviewer stays on Opus as D-028 decided.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/loop.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/loop.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -5
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -2.5
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "The builder's model is one value today. A model per risk, a trial's count and the apart rule (builds off the configured model are left out) touch the files that enforce the done check, the risk floor and the judge (config.json, brief.mjs, report.mjs, tally.mjs), and the trial needs a verdict it can reach, which P17 shows the effort trial lacks."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P58",
+      "retro": "2026-12-20T11:08:14.559Z",
+      "kind": "launcher",
+      "title": "Build sessions start without David's user-scope skills, plugins and SessionStart hooks (the command-output hook kept): the start command line loads Pinax's own skills alone",
+      "why": "Every builder request re-reads its opening context. That context is 51.5k-58k tokens against a reviewer's ~12k, and part of it is David's own: a skill listing of about 37 skills, among them brain's, and brain's SessionStart hook, which runs against his real store and whose message AGENTS.md tells the build never to act on. This re-prices and widens the open P21's second half.",
+      "arithmetic": "Builder first_request: ST30 55,425, ST31 55,993, ST32 57,998, ST33 51,524, ST34 51,770 tokens. In ST33's transcript, the skill listing's text is 23,097 chars, 365 of them Pinax's three skills. Brain's SessionStart hook adds 3,688 chars of context and a 709-char message, and the plugins' MCP instructions and deferred-tool names add about 3.4k chars. That is about 7.5k tokens removable at 4 chars a token. Each request re-reads it: 7.5k x $0.50/M = $0.0038 a request on Opus. M median about 140 builder requests gives -$0.53 (ST32's 307 requests: -$1.15); S about 80 requests gives -$0.30. Plus one cache write at the 1-hour rate, 7.5k x $10/M = $0.075.",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/loop.mjs",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/loop.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.5
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.3
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "brief.mjs enforces review, land, the done check and the risk floor. Claude Code's settings scopes (--setting-sources, plugins and skills directories) must be checked so the build keeps the command-output hook it relies on and its permissions while losing the user's skills and brain's hook."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P59",
+      "retro": "2026-12-20T11:08:14.559Z",
+      "kind": "ci",
+      "title": "CI's Linux check runs in two shares of the workspace's tests (--tests-share 1/2, 2/2), as macOS's does, so the run ends inside the ci step's 240 s bound",
+      "why": "check (linux, nix) is the run's longest job in 7 of the last 10 warm runs, and health flags it past the 180 s ceiling on nearly every build. The run's 233.5 s baseline sits 6.5 s under ci's 240 s bound, so the builder almost always calls ci twice, each call a request at its largest context. Linux runners are outside the 5-runner macOS limit ci.yml is built around.",
+      "arithmetic": "check (linux, nix) walls in the last 10 warm runs: ST83 210, ST80 153, ST84 160, ST85 236, ST30 164, ST86 234, ST31 276, ST32 214, ST33 260, ST34 238 s, median 224 s. The macOS shares' medians are 193.5 s (1/2) and 176 s (2/2). ci calls: 2 in 10 of the last 12 builds, 1 in ST30 (its run 179 s), 8 in ST80. The workspace's tests took 474 s of CPU in ST34's local check, about 120 s on a 4-vCPU Linux runner, which a second share halves (about 60 s). Linux would then take about 165 s, the run would be set by macOS 1/2 (about 195 s), and about 30 s would come off each run's wall, which is in every build's minutes. One ci call less a build is one builder request at the after-review context (142k-336k, about 300k x $0.50/M, roughly $0.15). The cost is one more Linux job, about 3 runner minutes, with its Nix shell and rust-cache restore paid again.",
+      "files": [
+        ".github/workflows/ci.yml",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -0.5
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.15
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -0.5
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.15
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "ci.json holds no step walls, so the share of the Linux job that is tests (rather than the Nix shell or the build) is estimated from the local check's CPU. One run's steps (gh run view --json jobs) should confirm it before the split, and the CI baseline in config.json is reset after it."
+      },
+      "state": "open"
     }
   ]
 }
