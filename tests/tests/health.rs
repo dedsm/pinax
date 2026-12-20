@@ -76,8 +76,7 @@ fn the_hook_lines() {
     let s = clean();
     let hook = |s: &Sandbox| health(s, &["--no-fetch", "--hook"]);
     let named = named(&s);
-    let pointer =
-        format!("Pinax owner's instructions: {}/PERSONAL.md — read before writing to the store", s.store().display());
+    let pointer = s.instructions_line();
 
     // the owner's pointer appears once PERSONAL.md says something; it is no token
     s.write("PERSONAL.md", "# Mine\n\nRead the index first.\n");
@@ -809,3 +808,25 @@ fn is_local_seconds(text: &str) -> bool {
 const HEAVY_SHA256: &str = "5c9845eec62c53db7fc8dcfc9e563b9e32611ad5ac07969ea202adda0210bf88";
 
 const ONCE_SHA256: &str = "be7d01e6f13c43f20168101701d377844aa2ebc8794854c7eaff00af30528423";
+
+#[test]
+fn ac93a_a_store_pinax_init_made_gives_no_owner_s_instructions_line() {
+    let s = Sandbox::new().at(NOW);
+    s.committed_store();
+    let template = s.read("PERSONAL.md");
+    assert!(!template.trim().is_empty(), "the new store's PERSONAL.md is its template, which is not blank");
+    let lines = s.hook_lines();
+    assert!(!lines.iter().any(|l| l.contains("owner's instructions")), "{lines:?}");
+    let run = health(&s, &["--no-fetch", "--json"]);
+    assert!(!run.json()["hook"].as_str().expect("the hook's text").contains("owner's instructions"), "{}", run.stdout);
+}
+
+#[test]
+fn ac93c_the_template_with_the_owner_s_own_text_gives_the_line() {
+    let s = Sandbox::new().at(NOW);
+    s.committed_store();
+    let template = s.read("PERSONAL.md");
+    s.write("PERSONAL.md", &format!("{template}\nRead the index first.\n"));
+    let lines = s.hook_lines();
+    assert_eq!(lines.last(), Some(&s.instructions_line()), "{lines:?}");
+}

@@ -6,7 +6,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{BRAIN_GITATTRIBUTES, GITATTRIBUTES, HOOKS, Sandbox, fm, git_crypt, resolved};
+use pinax_spec::{BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, HOOKS, Sandbox, fm, git_crypt, resolved};
 
 const BEGIN: &str = "<!-- BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->";
 const BRAIN_BEGIN: &str = "<!-- BEGIN generated: run `brain reindex` — hand edits here are overwritten -->";
@@ -500,4 +500,29 @@ fn ac2e_where_takes_a_brain_store_as_the_store_enclosing_a_folder() {
         "{}",
         run.stdout
     );
+}
+
+#[test]
+fn ac93b_an_adopted_store_s_brain_template_gives_no_owner_s_instructions_line() {
+    let s = Sandbox::new();
+    brain_store(&s);
+    s.write("PERSONAL.md", BRAIN_PERSONAL);
+    brain_commit(&s, "2026-01-03", "store: 1 file");
+    s.pinax(&["sync"]).ok();
+    assert_eq!(s.read("PERSONAL.md"), BRAIN_PERSONAL, "sync replaces no PERSONAL.md");
+    let lines = s.hook_lines();
+    assert!(!lines.iter().any(|l| l.contains("owner's instructions")), "{lines:?}");
+}
+
+#[test]
+fn ac93c_an_adopted_store_keeps_the_owner_s_own_text_and_gives_the_line() {
+    let s = Sandbox::new();
+    brain_store(&s);
+    let own = "# Personal instructions\n\nRead the index first; never touch archive/.\n";
+    s.write("PERSONAL.md", own);
+    brain_commit(&s, "2026-01-03", "store: 1 file");
+    s.pinax(&["sync"]).ok();
+    assert_eq!(s.read("PERSONAL.md"), own, "adoption keeps the owner's text");
+    let lines = s.hook_lines();
+    assert_eq!(lines.last(), Some(&s.instructions_line()), "{lines:?}");
 }

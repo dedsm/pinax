@@ -5,6 +5,16 @@ use crate::{Run, Sandbox};
 /// The stamp of a store at the CLI's format.
 pub const STAMP: (&str, &str) = (".pinax-version", "23\n");
 
+/// Brain's v22 PERSONAL.md template as brain's `sync` wrote it into a store (brain's `templates/PERSONAL.md`), which an
+/// adopted store keeps.
+pub const BRAIN_PERSONAL: &str = "# Personal instructions\n\n<!--\nThis file is yours. `brain sync` creates it once and \
+                                  never touches it again, and it is not\npart of the manual: write standing \
+                                  instructions for any agent working in this store here.\nIt may tighten the manual; \
+                                  it cannot relax its guardrails or its governance.\n\nKeep it short, because agents \
+                                  load it every session. Facts (your role, who you work with)\nbelong on pages: write \
+                                  the instruction here and link the page, for example [[example-area]].\nThis comment \
+                                  is the stub; delete it once you have written something of your own.\n-->\n";
+
 /// A PERSONAL.md `check` finds clean: small, no frontmatter, no links.
 pub const PERSONAL: (&str, &str) = ("PERSONAL.md", "# Personal\n\nStanding instructions to agents.\n");
 
@@ -57,5 +67,20 @@ impl Run {
     /// The `warning: ` lines of stderr, each without its prefix.
     pub fn warnings(&self) -> Vec<&str> {
         self.stderr.lines().filter_map(|l| l.strip_prefix("warning: ")).collect()
+    }
+}
+
+impl Sandbox {
+    /// The line `pinax health --hook` points a session at the owner's instructions with, the store as a run names it.
+    pub fn instructions_line(&self) -> String {
+        format!("Pinax owner's instructions: {}/PERSONAL.md — read before writing to the store", self.store().display())
+    }
+
+    /// `pinax health --no-fetch --hook`'s lines, a run that found something or nothing, never one that failed.
+    #[track_caller]
+    pub fn hook_lines(&self) -> Vec<String> {
+        let run = self.pinax(&["health", "--no-fetch", "--hook"]);
+        assert!(run.code < 2, "expected exit 0 or 1\nstdout:\n{}\nstderr:\n{}", run.stdout, run.stderr);
+        run.stdout.lines().map(str::to_owned).collect()
     }
 }

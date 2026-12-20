@@ -23,6 +23,7 @@ use pinax_gate::crypt_rules::attribute_sources;
 use pinax_gate::ports::StagedTree;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, log_path};
+use pinax_lifecycle::manual::untouched_personal;
 use pinax_lifecycle::version::{CLI_VERSION, StoreVersion, store_version};
 use pinax_links::blanking::texts;
 use pinax_links::generated::{Entry, INDEX};
@@ -57,6 +58,7 @@ pub struct Briefed {
     pub config: DayConfig,
     pub window: i64,
     pub locked: bool,
+    // PERSONAL.md's text, none when it is unread or still a template's
     pub personal: Option<String>,
     pub review: Option<ReviewView>,
     pub config_read: ConfigRead,
@@ -185,7 +187,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         config: DayConfig { ok: Some(errors.is_empty()), errors },
         window: config.value("due.window_days").as_int().unwrap_or(14),
         locked: false,
-        personal: cx.files.read_text(&PERSONAL_FILE).ok(),
+        personal: cx.files.read_text(&PERSONAL_FILE).ok().filter(|text| !untouched_personal(text)),
         review,
         config_read: read_as,
     }
