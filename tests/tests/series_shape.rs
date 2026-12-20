@@ -18,7 +18,12 @@ const DAY: &str = "2026-12-16";
 
 /// A clean store at `DAY` with two people and an area.
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(DAY);
+    store_at(DAY)
+}
+
+/// The same store, its clock at `now`.
+fn store_at(now: &str) -> Sandbox {
+    let s = Sandbox::new().at(now);
     s.clean_store();
     s.write("now.md", "# Now\n");
     s.person("pat-doe");
@@ -117,10 +122,7 @@ fn a_group_series_names_several_people_and_the_optional_fields() {
 fn the_neutral_id_is_derived_from_the_clock_so_the_same_clock_gives_the_same_id() {
     let first = one_on_one(&store());
     assert_eq!(one_on_one(&store()), first, "the same store and clock give the same id");
-    let later = Sandbox::new().at("2026-12-16T10:30:00Z");
-    later.clean_store();
-    later.person("pat-doe");
-    assert_ne!(one_on_one(&later), first, "another moment gives another id");
+    assert_ne!(one_on_one(&store_at("2026-12-16T10:30:00Z")), first, "the same store at another moment: another id");
 }
 
 #[test]
@@ -169,15 +171,18 @@ fn refusals_write_nothing() {
         (&["x1", "--cadence", "1w"], "pinax: --cadence applies to --series"),
         (&["x1", "--grace-days", "2"], "pinax: --grace-days applies to --series"),
         (&["x1", "--dstask-tag", "leads"], "pinax: --dstask-tag applies to --series"),
+        (
+            &["--series", "--with", "pat-doe", "--cadence", "weekly"],
+            r"pinax: cadence 'weekly' does not match [1-9]\d*[dwm]",
+        ),
+        (&["--series", "--with", "pat-doe", "--cadence", "0w"], r"pinax: cadence '0w' does not match [1-9]\d*[dwm]"),
+        (&["--series", "--with", "pat-doe", "--cadence", "0m"], r"pinax: cadence '0m' does not match [1-9]\d*[dwm]"),
     ] {
         assert_eq!(refused(&s, args, 1), says, "{args:?}");
     }
     for (args, says) in [
         (&["--series", "--with", "nobody"][..], "[[nobody]]"),
         (&["--series", "--with", "example-area"], "not a person page"),
-        (&["--series", "--with", "pat-doe", "--cadence", "weekly"], "cadence"),
-        (&["--series", "--with", "pat-doe", "--cadence", "0w"], "cadence"),
-        (&["--series", "--with", "pat-doe", "--cadence", "0m"], "cadence"),
     ] {
         let said = refused(&s, args, 1);
         assert!(said.starts_with("pinax: refusing to write invalid page:"), "{args:?}: {said}");

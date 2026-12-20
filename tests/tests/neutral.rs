@@ -263,20 +263,32 @@ fn switched_off_meetings_refuse_mv_neutral_and_check_says_nothing_of_n1() {
     readable_series(&s);
     let said = refused(&s, &["sync-sam", "--neutral"]);
     assert!(said.starts_with("pinax: meetings and reviews are switched off (contexts.meetings = off)"), "{said}");
-    let run = s.pinax(&["check"]);
+    let run = s.pinax(&["check"]).ok();
     assert!(!run.stderr.contains("neutral ID"), "{}", run.stderr);
+}
+
+#[test]
+fn switched_off_meetings_judge_no_n2_in_the_gate() {
+    let s = git_store();
+    s.write("pinax.toml", "[contexts]\nmeetings = \"off\"\n");
+    s.commit_all("pinax.toml: switched off");
+    s.write("resources/n-0000a2.md", &series_page("Second", &["pat-doe"], ""));
+    touch_person(&s, "pat-doe");
+    staged_check(&s).ok();
 }
 
 // ------------------------------------------------------------------ N2 in the gate
 
-/// A store whose hooks run the gate, with Pat, Sam and the series `SID` with Pat committed.
+/// A store whose hooks run the gate, with Pat, Sam and the series `SID` with Pat committed: the people first, then
+/// the series, as N2 has them committed.
 fn git_store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.hooked_store();
     s.person("pat-doe");
     s.person("sam-roe");
+    s.commit_all("resources: 2 files");
     s.series(SID, "1:1 with Pat", &["pat-doe"]);
-    s.commit_all("resources: 3 files");
+    s.commit_all("resources: 1 file");
     s
 }
 
@@ -337,6 +349,28 @@ fn n1_judges_the_pages_a_commit_writes() {
     s.git(&["mv", &format!("resources/{SID}.md"), "resources/sync-pat.md"]).set_up();
     let err = staged_check(&s).code(1).stderr;
     assert!(err.contains("resources/sync-pat.md: a sensitive page needs a neutral ID"), "{err}");
+    reset(&s);
+    s.write("resources/notes.md", &fm("Notes", "resource", "active", &[], ""));
+    s.write("resources/evidence-me.md", &fm("Mine", "resource", "active", &["evidence"], ""));
+    s.commit_all("resources: 2 files");
+    s.write("resources/notes.md", &series_page("Notes", &["pat-doe"], ""));
+    let err = staged_check(&s).code(1).stderr;
+    assert!(err.contains("resources/notes.md: a sensitive page needs a neutral ID"), "an edit making a series: {err}");
+    reset(&s);
+    let mine = s.read("resources/evidence-me.md").replace("tags:", "subject: \"[[sam-roe]]\"\ntags:");
+    s.write("resources/evidence-me.md", &mine);
+    let err = staged_check(&s).code(1).stderr;
+    assert!(err.contains("resources/evidence-me.md: a sensitive page needs a neutral ID"), "a subject added: {err}");
+}
+
+#[test]
+fn n1_leaves_a_page_the_commit_does_not_write_alone() {
+    let s = git_store();
+    s.write("resources/sync-pat.md", &series_page("Sync", &["pat-doe"], ""));
+    s.git(&["add", "--", "resources/sync-pat.md"]).set_up();
+    s.commit_past_hooks("resources: 1 file");
+    s.write("resources/notes.md", &fm("Notes", "resource", "active", &[], ""));
+    staged_check(&s).ok();
 }
 
 #[test]
@@ -368,11 +402,17 @@ fn renaming_a_person_a_series_names_prints_an_order_that_commits() {
     assert!(run.stdout.contains(N2_PLAN), "{}", run.stdout);
     let steps = plan(&run);
     assert_eq!(steps, [vec!["resources/pat-roe.md"], vec!["resources/n-0000a1.md"], vec!["resources/pat-doe.md"]]);
+    let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
+    let said = s.pinax(&["commit", "resources"]).code(1).stderr;
+    assert!(said.contains("commit in the order it printed"), "all at once is refused: {said}");
+    assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head, "no commit made");
+    s.git(&["reset", "-q"]).set_up();
     for step in steps {
         let mut argv = vec!["commit"];
         argv.extend(step);
         s.pinax(&argv).ok();
     }
+    assert_eq!(s.git(&["status", "--porcelain", "--", "resources"]).ok().stdout, "", "every change committed");
 }
 
 #[test]
