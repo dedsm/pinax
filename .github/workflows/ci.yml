@@ -52,6 +52,10 @@ jobs:
   linux:
     name: check (linux, nix)
     runs-on: ubuntu-latest
+    # Every job has a timeout, set well past its longest recent run, so a runner that stops answering fails the job in
+    # minutes, never at GitHub's default of 6 hours (run 50587258488's macOS loop share hung, and neither cancel nor
+    # force-cancel ended it). A check job's longest of the last 30 runs: 4.4 minutes.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - &nix
@@ -91,6 +95,8 @@ jobs:
   package:
     name: package (${{ matrix.platform }}, nix)
     runs-on: ${{ matrix.os }}
+    # Its longest of the last 30 runs: 3.7 minutes; a cold binary cache rebuilds git-crypt and the crates' dependencies.
+    timeout-minutes: 30
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'cachix' || '' }}
     strategy:
       fail-fast: false
@@ -117,6 +123,7 @@ jobs:
   macos:
     name: check (macos, ${{ matrix.share }})
     runs-on: macos-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -199,6 +206,8 @@ jobs:
   loop:
     name: loop tests (${{ matrix.platform }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
+    # Its longest of the last 30 runs: 2.4 minutes.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
