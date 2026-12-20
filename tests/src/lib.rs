@@ -36,7 +36,8 @@
 //! the test (`crypt`), GnuPG keys of the sandbox's own and a store's key encrypted to one (`gpg`), the hooks installed
 //! and a bare remote with another machine's clone (`hooks`), and a store `pinax init` made (`store`). A run may be
 //! left running (`Sandbox::start`) while the test holds what it waits on, its stderr read as it comes (`Running`). The
-//! briefing's workload pages and its document are `workload`'s.
+//! briefing's workload pages and its document are `workload`'s; the directories a session starts in (git repositories
+//! and folders under the home) and a store that keeps workspaces are `workspace`'s.
 
 mod contract;
 mod crypt;
@@ -49,6 +50,7 @@ mod machine;
 mod pages;
 mod store;
 pub mod workload;
+mod workspace;
 
 pub use contract::{golden, schema};
 pub use crypt::{
@@ -58,6 +60,7 @@ pub use dstask::task;
 pub use gpg::RECIPIENTS;
 pub use hooks::HOOKS;
 pub use pages::{PERSONAL, STAMP, bucket, fm};
+pub use workspace::{WORKSPACES, resolved};
 
 use std::fs;
 use std::io::Write;
