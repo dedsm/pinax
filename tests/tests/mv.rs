@@ -354,7 +354,7 @@ fn each_refusal_says_why_and_moves_nothing() {
     s.write("log.md", "# Log\n");
     let cases: [(&[&str], &str); 10] = [
         (&["projects/p", "archive/p"], "pinax: destination already exists: archive/p.md"),
-        (&["projects/p"], "pinax: give a destination (<bucket>/<slug>)"),
+        (&["projects/p"], "pinax: give a destination (<bucket>/<slug>), or --neutral for a sensitive page"),
         (&["projects/p", "p2"], "pinax: invalid destination 'p2' — use <bucket>/<slug>, e.g. archive/p"),
         (
             &["projects/p", "/projects/p2"],

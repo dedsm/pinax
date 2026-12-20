@@ -37,7 +37,8 @@
 //! and a bare remote with another machine's clone (`hooks`), and a store `pinax init` made (`store`). A run may be
 //! left running (`Sandbox::start`) while the test holds what it waits on, its stderr read as it comes (`Running`). The
 //! briefing's workload pages and its document are `workload`'s; the directories a session starts in (git repositories
-//! and folders under the home) and a store that keeps workspaces are `workspace`'s.
+//! and folders under the home) and a store that keeps workspaces are `workspace`'s;
+//! people, series and meetings, and a neutral id's shape, are `series`'s.
 
 mod contract;
 mod crypt;
@@ -48,6 +49,7 @@ mod gpg;
 mod hooks;
 mod machine;
 mod pages;
+mod series;
 mod store;
 pub mod workload;
 mod workspace;
@@ -60,6 +62,7 @@ pub use dstask::task;
 pub use gpg::RECIPIENTS;
 pub use hooks::HOOKS;
 pub use pages::{PERSONAL, STAMP, bucket, fm};
+pub use series::{dated, is_neutral, meeting_page, series_page};
 pub use workspace::{WORKSPACES, resolved};
 
 use std::fs;
