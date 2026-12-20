@@ -2636,7 +2636,9 @@
         "route": "obvious",
         "why": "One line in the harness makes real() keep the promise its doc already states; the file is outside the loop and enforces no guarantee"
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T16:26:53.181Z"
     },
     {
       "id": "P54",
@@ -3051,6 +3053,302 @@
       "advice": {
         "route": "design",
         "why": "ci.json holds no step walls, so the share of the Linux job that is tests (rather than the Nix shell or the build) is estimated from the local check's CPU. One run's steps (gh run view --json jobs) should confirm it before the split, and the CI baseline in config.json is reset after it."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P60",
+      "retro": "2026-12-20T16:26:45.596Z",
+      "kind": "effort",
+      "title": "Act on the effort trial's verdict: XS and S builders keep medium effort whatever their risk, and the trial and its measure are deleted",
+      "why": "The trial measure is due for deletion: it has counted its 5 builds and its verdict is 'held'. brief.mjs's builderFor now stops putting XS and S builds in the trial, so S medium and S high builds go back to high effort, a choice nobody has made. Quality held under the trial. Cost does not move with effort either way, so following the verdict costs nothing and closes the measure. One trial build, ST55 (S high), drew the 2 high findings. That equals S high's single earlier build at high effort (ST70, 1.0 medium-or-higher a build), so the verdict stands, but David should weigh it for S high.",
+      "arithmetic": "From the tally's trial: 0.6 medium-or-higher findings a build over 5 trial builds (ST71, ST55, ST44, ST84, ST85) against 1.25 for the 8 earlier builds at the default effort. Per 100 lines it is 1.49 against 0.47, but the trial builds are tiny (ST85 has 21 lines, ST84 83), which inflates that rate. Cost is read against the tally's fit (dollars = 7.253 + 0.010675 x lines). The trial builds cost 0.42, 0.60, 0.80, 0.95 and 0.97 of predicted, a median of 0.80. The S builds briefed into the trial that ran at high effort (ST70, ST68, ST62, ST51, ST56, ST43) cost 0.51, 0.66, 0.73, 0.82, 0.97 and 1.05, a median of 0.77. Expected change: 0.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/test/brief.test.mjs",
+        ".claude/skills/pinax/test/tally.test.mjs",
+        ".claude/skills/pinax/README.md",
+        "docs/design/epics/index.md",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/brief.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/epics/index.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "The measure's own retirement rule asks for this: one effort entry by size in the config replaces the trial, and the trial's code and measure are deleted. It touches the risk floor's files (brief.mjs, config.json) only by setting effort, never the risk level or its floors."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P61",
+      "retro": "2026-12-20T16:26:45.596Z",
+      "kind": "epic rule",
+      "title": "A story whose Contexts name a context whose crate a high row of the risk table holds whole (git adapter, Gate, Commits, Encryption, git-crypt, gpg) declares high; the brief refuses one declared lower, as it does P39's new-crate case",
+      "why": "The tally names three declared-medium misses: ST27, ST44 and ST30. In all three the diff's own paths set the floor at high, and the general reviewer agreed: ST27 'the diff's paths set the floor at high (the Commits Remote port and the git adapter)', ST44 'the floor from setup.rs sets it', ST30 'adds findings to the commit gate's verdict'. ST30's Contexts line names the git adapter, so the brief could have known before any code. The index's Risk text names the logic of Gate, Encryption and Commits as high, but never says that the risk table puts all of crates/pinax-git/** in the high row. The index should also name the store's selection (crates/pinax-cli/src/root.rs, ST29's miss) among the floors a story declares. These misses are also what the windows go wrong on: in the judge, ST27 is the only red CI head and the $52.75 maximum of the P44/P45/P47 window (M medium), and the source of S medium's health crossing (ST44, one run).",
+      "arithmetic": "misses.declared medium under: ST27, ST44, ST30, 3 of 3 with a high trigger. Their high paths: ST27 7 (commits, encryption, git), ST44 1 (pinax-git/src/setup.rs), ST30 4 (gate staged.rs, git lib.rs, probe.rs, Cargo.toml). Health's M medium window, 8 runs with median $27.91, holds ST27 ($52.75) and ST30 ($36.01). Without them its median is $22.89, and adding them to M high leaves M high's median at $45.33. S medium's crossing ($14.95 against $9.46) is ST44's one run. The builder's effort is 'high' at both medium and high risk, and the highest re-rating already called security, so the cost change is 0: the effect is in the forecast and the windows.",
+      "files": [
+        "docs/design/epics/index.md",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/test/brief.test.mjs",
+        ".claude/skills/pinax/README.md",
+        "docs/design/epics/ep16-build-loop.md"
+      ],
+      "facts": [
+        {
+          "path": "docs/design/epics/index.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/brief.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/epics/ep16-build-loop.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It extends the risk floor's guarantee (brief.mjs) past P39's new-crate case. David needs to choose between refusing and flagging, and D-010's line that 'no list of paths predicts a trigger before the code' needs a sentence saying that a story's own Contexts are its declaration, not a path prediction. It also needs one specs pass that re-weighs the open stories whose Contexts name those crates."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P62",
+      "retro": "2026-12-20T16:26:45.596Z",
+      "kind": "agent",
+      "title": "P50 re-priced on the first build with carry by step: review findings and post-ready fixes go to one fresh fixer agent per build instead of the builder at 200k to 378k tokens of context",
+      "why": "The carry measure now shows where the builder's context is spent. In ST35, 62.6% of the builder's calls came after its first gate: the review steps and the fix of its red CI head. They carried 74% of what its tool results cost to carry, at an average context of 223k that reached 378k before the auto compaction. A fresh fixer briefed with the findings starts small. The price is its own cache writes and the reads it must make again, which a builder that already holds the code would not make. The README's 'The shape' chose the builder fixing its own findings while it holds the context, so the judge must weigh quality, not only cost. Past expectations of reading-related changes came out with the wrong sign (P19/P43, P37/P38), so the expectation here is set well under the arithmetic.",
+      "arithmetic": "Roles: builder $436.39 of $552.47 (79%). Builder by kind: cache_read $314.51, cache_write $66.32, output $55.52. Builder: 3,090 turns at about 203k tokens of context. ST35 carry by_step: review brief $7.80 (60 calls, 100,669 tokens), review record $1.06 (71 calls), review answer $0.10 (12 calls), report $4.22 (96 calls, 71,345 tokens). That is 239 of 382 calls and $13.18 of $17.77 carried. Builder requests: 333 at 223k average, so the post-gate share is about 208 requests x 223k x $0.50/M = $23.2 of cache reads. The fixer's price uses reviewer:general as the analog for a fresh Opus agent: its cache_write $15.75 at $6.25/M is 2.52M tokens over 21 agents, about 120k each, and its average context is 100k (57.6M cache-read tokens over 573 turns). A fixer that re-reads the 194.7k tokens of results the builder took after the gate ends near 250k, averaging about 140k: 208 x 140k x $0.50/M = $14.6 in reads, plus about 250k x $6.25/M = $1.56 in writes. ST35 would save about $7.0. For a median M build of about 150 requests, assuming half come after the gate at about 210k: $7.9 against $3.75 + $0.8, a saving of about $3.3. Discounted to -$2.0 for the record of missed expectations.",
+      "files": [
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/loop/review.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/loop.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/span.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/agents/pinax-fixer.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/review-fixes.test.mjs",
+        ".claude/skills/pinax/test/report.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/loop.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/span.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/agents/pinax-fixer.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-fixes.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -2
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It adds a writing agent to the review and gate path (feat SKILL.md, review.mjs, loop.mjs) and changes who commits a fix, which the fix reviewer, the audit's trail and the report's span all read. The handoff and the agent's permissions need design first, and P42's compaction trial should be weighed against it."
       },
       "state": "open"
     }
