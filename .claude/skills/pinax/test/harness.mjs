@@ -470,29 +470,6 @@ export const series = (w, day, n, ranOn, opts = {}, first = 0) => {
   }
   return stories
 }
-// A retro held at `at`, as the retro step records one in the clone's shared git directory.
-export const retroHeld = (w, at, landed = 1) => {
-  const shared = path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'pinax-loop')
-  fs.mkdirSync(shared, { recursive: true })
-  fs.appendFileSync(path.join(shared, 'retros.jsonl'), `${JSON.stringify({ at, landed, crossed: [], proposals: [] })}\n`)
-}
-// The scout of a build (ST86), as Claude Code records one: an agent of session-1 of the scout's type, told only to read
-// the brief given, its requests on Haiku from `at` on, a second apart, its last message the digest given.
-export const scoutAgent = (w, id, briefFile, digest, { at = new Date().toISOString(), requests = 2, use = usage(100000, 1000, 10000), type = 'pinax-scout', description = 'scout' } = {}) => {
-  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
-  fs.mkdirSync(folder, { recursive: true })
-  const t0 = Date.parse(at)
-  const lines = [
-    { type: 'user', timestamp: at, message: { role: 'user', content: `Read ${briefFile} and do what it says.` } },
-    ...Array.from({ length: requests }, (_, i) => ({
-      type: 'assistant',
-      timestamp: new Date(t0 + (i + 1) * 1000).toISOString(),
-      message: { id: `${id}-${i + 1}`, model: 'claude-haiku-5-5', content: [{ type: 'text', text: i === requests - 1 ? digest : 'Reading.' }], usage: use },
-    })),
-  ]
-  fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
-  fs.writeFileSync(path.join(folder, `agent-${id}.meta.json`), JSON.stringify({ agentType: type, description }))
-}
 export const tallied = (w) => {
   const json = w.loop('tally', '--json')
   assert.equal(json.status, 0, json.err)
