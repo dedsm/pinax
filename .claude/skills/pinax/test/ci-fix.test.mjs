@@ -148,25 +148,29 @@ test("a red run whose failing jobs failed at the head it was stacked on, another
   assert.equal(w.loop('ci').status, 0)
   assert.equal(nextOf(w).step, 'ci')
 
-  // ST09's fix lands on the base and its CI passes: this run's head passes with it.
+  // ST09's fix lands on the base and its CI passes: no pass for this pull request, whose own head never ran on the fixed
+  // base; land has GitHub rebase it there, and its checks are followed again.
   w.land({ 'crates/pinax-kernel/src/again.rs': 'fixed by ST09\n' }, 'fix(kernel): ST09 is green again')
   w.sh(['git', 'fetch', '-q', 'origin'])
-  w.answers({ [`runs-${w.sh(['git', 'rev-parse', 'origin/main'])}.json`]: runOf(7, 'success') })
+  const fixed = w.sh(['git', 'rev-parse', 'origin/main'])
+  w.answers({ [`runs-${fixed}.json`]: runOf(7, 'success') })
   const again = w.loop('ci')
   assert.equal(again.status, 0, again.out + again.err)
-  assert.match(again.out, /passed/)
+  assert.match(again.out, /passed since at .*run land, which has GitHub rebase pull request #5 onto it/)
+  assert.equal(ciOf(w).ok, null, 'no verdict of passed')
   assert.equal(ciOf(w).head, mine, 'the record follows its own head')
   next = nextOf(w)
   assert.equal(next.step, 'land', next.why)
-  // Its branch is behind the base that passed: GitHub rebases it, and its checks are followed again before it merges.
-  const behind = w.loop('land')
-  assert.equal(behind.status, 0, behind.out + behind.err)
-  assert.match(behind.out, /behind origin\/main: GitHub rebased it/)
+  const updated = w.loop('land')
+  assert.equal(updated.status, 0, updated.out + updated.err)
+  assert.match(updated.out, /its red was fixed on origin\/main: GitHub rebased it/)
+  assert.equal(w.sh(['git', 'rev-parse', 'main'], w.remote), fixed, 'nothing merged')
   assert.equal(nextOf(w).step, 'ci')
-  w.answers({ 'runs.json': runOf(8, 'success') })
-  assert.equal(w.loop('ci').status, 0)
-  assert.equal(w.loop('land').status, 0)
-  assert.equal(nextOf(w).step, 'report')
+  // The rebased head fails the same job on the fixed base: its own red now, a verdict.
+  const red = w.loop('ci')
+  assert.equal(red.status, 1, red.out + red.err)
+  next = nextOf(w)
+  assert.equal(next.step, 'fix', next.why)
 })
 
 test('a red run stacked on another story whose failing job did not fail there is its own to fix', () => {

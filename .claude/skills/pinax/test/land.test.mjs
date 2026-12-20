@@ -67,6 +67,7 @@ test('land refuses before the checks passed, and a branch behind the base is reb
   assert.equal(first.status, 0, first.out + first.err)
   assert.match(first.out, /was behind origin\/main: GitHub rebased it, its head now [0-9a-f]{12}: run ci, then land again/)
   assert.match(ghCalls(w), /^pr update-branch 5 --rebase$/m)
+  assert.doesNotMatch(ghCalls(w), /^pr merge /m, 'the loop itself merges nothing that is behind the base')
   assert.equal(remoteRev(w, 'main'), lane, 'nothing merged while behind')
   const rebased = remoteRev(w, 'refs/heads/story/ST01')
   assert.equal(remoteRev(w, `${rebased}^`), lane)

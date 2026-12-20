@@ -586,12 +586,14 @@ const pullOf = (root, number) => {
 }
 
 // The pull request merged, once its checks passed at the head it holds (the ci record's, with the push's), with a merge
-// commit carrying the story's trailers, so the base's first-parent history names each story. GitHub refuses a branch
-// behind the base (the ruleset on main asks every check to pass on a branch up to date with it): its branch is then
-// rebased by GitHub (`gh pr update-branch --rebase`, the one squashed commit on the base's tip, no local rebase and no new
-// gate: CI's full check is the proof), its new head recorded, and `next` names ci again, then land. A rebase GitHub
-// cannot make (a conflict) sends the build to rebase locally, gate and push again. Once merged, the checkout's branch is
-// reset to the base, and the land record names the merge, which the report reads.
+// commit carrying the story's trailers, so the base's first-parent history names each story. The loop's own guard, the
+// ruleset on main aside: it merges only the head CI passed (`--match-head-commit`), and only when that head is on the
+// base's tip as fetched now. A branch behind the base (another story merged first), or one whose red was another's that
+// the base has fixed since, is rebased by GitHub (`gh pr update-branch --rebase`, the one squashed commit on the base's
+// tip, no local rebase and no new gate: CI's full check is the proof), its new head and base recorded, and `next` names
+// ci again, then land; GitHub refusing a branch as behind takes the same way. A rebase GitHub cannot make (a conflict)
+// sends the build to rebase locally, gate and push again. Once merged, the checkout's branch is reset to the base, and the
+// land record names the merge, which the report reads.
 export const land = async () => {
   const root = top()
   const cfg = config()
@@ -601,36 +603,28 @@ export const land = async () => {
   const pushed = readJson(path.join(dir, 'push.json'))
   if (!pushed?.pr || pushed.head !== tip) refuse(`HEAD ${tip.slice(0, 12)} has no pull request: run push`)
   const seen = readJson(path.join(dir, 'ci.json'))
-  if (cfg.ci && !(seen?.head === tip && seen.checked === pushed.pr_head && seen.ok === true)) {
+  const current = seen?.head === tip && seen.checked === pushed.pr_head
+  // Red as another story's head was, which the base has passed past since: brought onto the base and checked again,
+  // never merged on that verdict.
+  const redFixed = Boolean(current && seen.ok === null && seen.update)
+  if (cfg.ci && !(current && (seen.ok === true || redFixed))) {
     refuse(`the checks of pull request #${pushed.pr.number} have not passed at ${String(pushed.pr_head).slice(0, 12)}: run ci`)
   }
   const changed = dirty(root)
   if (changed.length) refuse(`the tree is not clean, so nothing is merged: ${changed.join(', ')}`)
   const number = String(pushed.pr.number)
+  fetchBase(root, cfg)
+  fetchBranch(root, pushed)
+  const onto = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
+  const known = Boolean(git(['cat-file', '-e', `${pushed.pr_head}^{commit}`], { cwd: root, allow: true }) !== null)
+  if (redFixed || (onto && known && !isAncestor(root, onto, pushed.pr_head))) return updateBranch(root, cfg, story, dir, pushed, redFixed ? 'its red was fixed on' : 'was behind')
   const subject = `${pushed.subject || `Merge ${pushed.branch}`} (#${number})`
-  const merge = run(['gh', 'pr', 'merge', number, '--merge', '--subject', subject, '--body', trailersOf(story, pushed.commits || []).join('\n')], { cwd: root, timeout: 120000 })
+  const merge = run(['gh', 'pr', 'merge', number, '--merge', '--match-head-commit', pushed.pr_head, '--subject', subject, '--body', trailersOf(story, pushed.commits || []).join('\n')], { cwd: root, timeout: 120000 })
   if (merge.status === null || merge.status === 126 || merge.status === 127) fault(`gh pr merge could not run: ${(merge.error || merge.stderr).trim()}`)
-  let pr = pullOf(root, number)
+  const pr = pullOf(root, number)
   if (merge.status !== 0 && pr?.state !== 'MERGED') {
-    const said = `${merge.stderr}${merge.stdout}`.trim()
-    if (pr?.mergeStateStatus !== 'BEHIND') return { status: 1, text: `pull request #${number} was not merged:\n${said}`, story }
-    const update = run(['gh', 'pr', 'update-branch', number, '--rebase'], { cwd: root, timeout: 120000 })
-    if (update.status === null || update.status === 126 || update.status === 127) fault(`gh pr update-branch could not run: ${(update.error || update.stderr).trim()}`)
-    const after = pullOf(root, number)
-    if (update.status !== 0 || !after?.headRefOid || after.headRefOid === pushed.pr_head) {
-      return {
-        status: 1,
-        text: `pull request #${number} is behind ${cfg.base}, and GitHub could not rebase it (${`${update.stderr}${update.stdout}`.trim() || 'no new head'}): rebase onto it here (git rebase ${cfg.base}), gate again, then ready and push`,
-        story,
-      }
-    }
-    writeJson(path.join(dir, 'push.json'), { ...pushed, pr_head: after.headRefOid, updated: [...(pushed.updated || []), { from: pushed.pr_head, to: after.headRefOid, at: now() }] })
-    return {
-      status: 0,
-      text: `pull request #${number} was behind ${cfg.base}: GitHub rebased it, its head now ${after.headRefOid.slice(0, 12)}: run ci, then land again`,
-      story,
-      fields: { commit: tip, pr: pushed.pr.number, updated: after.headRefOid },
-    }
+    if (pr?.mergeStateStatus === 'BEHIND') return updateBranch(root, cfg, story, dir, pushed, 'was behind')
+    return { status: 1, text: `pull request #${number} was not merged (${pr?.mergeStateStatus || 'its state unknown'}):\n${`${merge.stderr}${merge.stdout}`.trim()}`, story }
   }
   const mergedAt = pr?.mergeCommit?.oid
   if (!/^[0-9a-f]{40}$/.test(String(mergedAt))) fault(`pull request #${number} merged, but gh names no merge commit`)
@@ -653,6 +647,38 @@ export const land = async () => {
     text: `merged pull request #${number} as ${mergedAt.slice(0, 12)}; ${where}: write the run's report`,
     story,
     fields: { commit: tip, pr: pushed.pr.number, merge: mergedAt },
+  }
+}
+
+// The story's branch fetched into its remote-tracking ref, so the head GitHub holds is here to read; a fetch that fails
+// leaves what was there.
+const fetchBranch = (root, pushed) =>
+  run(['git', 'fetch', '--quiet', pushed.remote, `+refs/heads/${pushed.branch}:refs/remotes/${pushed.remote}/${pushed.branch}`], { cwd: root, env: quiet, timeout: 120000 })
+
+// GitHub rebases the pull request's one commit onto the base's tip: its new head and the base under it recorded in the
+// push record (the base the ci step sets an inherited red against), and `next` names ci again. A rebase GitHub cannot make
+// sends the build to rebase here.
+const updateBranch = (root, cfg, story, dir, pushed, why) => {
+  const number = String(pushed.pr.number)
+  const update = run(['gh', 'pr', 'update-branch', number, '--rebase'], { cwd: root, timeout: 120000 })
+  if (update.status === null || update.status === 126 || update.status === 127) fault(`gh pr update-branch could not run: ${(update.error || update.stderr).trim()}`)
+  const after = pullOf(root, number)
+  if (update.status !== 0 || !after?.headRefOid || after.headRefOid === pushed.pr_head) {
+    return {
+      status: 1,
+      text: `pull request #${number} ${why} ${cfg.base}, and GitHub could not rebase it (${`${update.stderr}${update.stdout}`.trim() || 'no new head'}): rebase onto it here (git rebase ${cfg.base}), gate again, then ready and push`,
+      story,
+    }
+  }
+  fetchBase(root, cfg)
+  fetchBranch(root, pushed)
+  const under = git(['rev-parse', '--verify', '-q', `${after.headRefOid}^`], { cwd: root, allow: true }) || git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true }) || pushed.base
+  writeJson(path.join(dir, 'push.json'), { ...pushed, base: under, pr_head: after.headRefOid, updated: [...(pushed.updated || []), { from: pushed.pr_head, to: after.headRefOid, base: under, at: now() }] })
+  return {
+    status: 0,
+    text: `pull request #${number} ${why} ${cfg.base}: GitHub rebased it, its head now ${after.headRefOid.slice(0, 12)}: run ci, then land again`,
+    story,
+    fields: { commit: pushed.head, pr: pushed.pr.number, updated: after.headRefOid },
   }
 }
 // CI on the pushed HEAD, from GitHub's own records through gh: every run made for the commit, followed for the
@@ -791,9 +817,14 @@ export const ci = async () => {
   }
   // A red run is a verdict as soon as it ends, whatever else still runs; a run still going, or one rerun for want of a
   // runner, leaves the verdict open.
-  const ok = failed.length ? (inherited ? (passedAt ? true : null) : false) : running.length || starved.length ? null : true
+  // A pull request's red that was another's, the base passed past it since, is no pass: its own head never ran on the
+  // fixed base, so `land` has GitHub rebase it there and ci follows the new head (`update`).
+  const update = Boolean(viaPr && inherited && passedAt)
+  const ok = failed.length ? (inherited ? (passedAt && !update ? true : null) : false) : running.length || starved.length ? null : true
   const open = ok !== null
     ? null
+    : update
+      ? `failed as at ${inherited.head.slice(0, 12)}, ${inherited.by}'s head (${inherited.jobs.join(', ')} failed there too), and ${cfg.base}'s CI has passed since at ${passedAt.slice(0, 12)}: run land, which has GitHub rebase pull request #${viaPr.number} onto it, then ci follows its new head`
     : inherited
       ? `failed as at ${inherited.head.slice(0, 12)}, ${inherited.by}'s pushed head (${inherited.jobs.join(', ')} failed there too): ${inherited.by}'s run to answer, not this one's; waiting for the base's CI to pass again at a commit that holds ${tip.slice(0, 12)}: run ci again`
       : starved.length
@@ -819,6 +850,7 @@ export const ci = async () => {
     why,
     red,
     ...(inherited ? { inherited, passed_at: passedAt } : {}),
+    ...(update ? { update } : {}),
     cache,
     runs,
     at: now(),

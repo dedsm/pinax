@@ -649,6 +649,7 @@ const outgoing = (root, cfg, dir, story, tip) => {
     if (cfg.ci && (!ci || ci.head !== tip || ci.checked !== pushed.pr_head)) {
       return go('ci', `pushed as ${pr} (${pushed.pr.url}), its head ${where}: follow its checks (ci returns within ${cfg.ci.timeout || 240} s; run it again while they go on)`, `${ENTRY} ci`)
     }
+    if (cfg.ci && ci.update && ci.ok === null) return go('land', `CI on ${pr} at ${where}: ${ci.open}`, `${ENTRY} land`)
     if (cfg.ci && ciOpen(ci)) return go('ci', `CI on ${pr} at ${where}: ${ciOpen(ci)}`, `${ENTRY} ci`)
     if (cfg.ci && !ci.ok) return redCi(story, tip.slice(0, 12), ci)
     return go('land', `the checks of ${pr} passed at ${where}: merge it`, `${ENTRY} land`)

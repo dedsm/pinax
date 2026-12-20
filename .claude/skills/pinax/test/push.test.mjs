@@ -83,6 +83,7 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.equal(w.loop('report', '--status', 'landed').status, 2, 'not landed before the merge')
   const landed = w.loop('land')
   assert.equal(landed.status, 0, landed.out + landed.err)
+  assert.match(gh(), new RegExp(`^pr merge 5 --merge --match-head-commit ${squash} `, 'm'), 'only the head CI passed is merged')
   const merge = w.sh(['git', 'rev-parse', 'main'], w.remote)
   assert.deepEqual(w.sh(['git', 'rev-parse', `${merge}^@`], w.remote).split('\n'), [base, squash], 'a merge commit of the squashed commit')
   assert.equal(w.sh(['git', 'log', '-1', '--format=%B', merge], w.remote), 'feat(new): the thing (#5)\n\nStory: ST01', 'the merge carries the subject and the trailers')
