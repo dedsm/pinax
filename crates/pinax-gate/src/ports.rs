@@ -1,6 +1,6 @@
 //! The Gate's ports, both implemented by the git adapter. The staged tree (StagedTree): the index a commit would
-//! record (brain.py 1161–1357 `_snapshot`, `_staged_texts`, `_index_entries`, `_head_entries`; 2081–2160
-//! `_staged_added_lines`; 3438–3450 `_staged_raw_modifications`, `_staged_pages`), its raw blobs and their decrypting
+//! record (brain.py 1161–1357 `_snapshot`, `_staged_texts`, `_index_entries`, `_head_entries`; HEAD's
+//! texts, which the added lines are weighed against, 2081–2160 `_staged_added_lines`; 3438–3450 `_staged_raw_modifications`, `_staged_pages`), its raw blobs and their decrypting
 //! reads (7257–7330 `_raw_blobs`, `_decrypt`), and the repository's attribute sources (2798–2855). The pushed range
 //! (PushRange): the history a push would send, or each local ref reaches (2957–3049 `_object_types`,
 //! `_range_objects`, `_introducing_commits`, `_message_findings`, `_has_object`; 3084–3106 `_deep_findings`). Every

@@ -1,5 +1,6 @@
 //! The staged tree, as the commit gate reads it (the Gate's StagedTree; brain.py 1161–1357 `_snapshot`,
-//! `_staged_texts`, `_blobs`, `_decrypt`; 2081–2160 `_staged_added_lines`; 3438–3450).
+//! `_staged_texts`, `_blobs`, `_decrypt`; 3438–3450). HEAD's texts are read for the gate's added lines, which Pages
+//! weighs (brain's `_staged_added_lines`, 2081–2160, is a diff this adapter no longer runs).
 //!
 //! The index is the one git commits: a commit hook on the store is given it in GIT_INDEX_FILE (`.git/index.lock`
 //! under `git commit -a`, a temporary index under `git commit <paths>`), which every other git run here clears with
