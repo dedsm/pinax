@@ -31,6 +31,8 @@ const MSG_STAMP: &str = "{prog} sync: stamp v{version}";
 const MSG_SYNC: &str = "{prog} sync:";
 const MSG_REFRESH: &str = "{prog} sync: mechanical refresh (v{old} → v{new})";
 const MSG_ROTATE: &str = "{prog} rotate-log: {n} entries";
+// Only Pinax writes it: brain never adopted a store.
+const MSG_ADOPT: &str = "{prog} sync: adopt brain v{old} (v{old} → v{new})";
 
 const PROGRAM: &str = "pinax";
 
@@ -45,6 +47,8 @@ pub enum Mechanical {
     SyncRefresh { old: Option<i64>, new: i64 },
     /// `rotate-log` moved `entries` entries out of log.md into the yearly archives.
     RotateLog { entries: usize },
+    /// `sync` adopted a brain store at `old` as a Pinax store at `new`, the stamp in the same commit.
+    SyncAdopt { old: i64, new: i64 },
 }
 
 impl fmt::Display for Mechanical {
@@ -58,6 +62,9 @@ impl fmt::Display for Mechanical {
                 fill(MSG_REFRESH, &[("prog", PROGRAM), ("old", &old), ("new", &new.to_string())])
             }
             Mechanical::RotateLog { entries } => fill(MSG_ROTATE, &[("prog", PROGRAM), ("n", &entries.to_string())]),
+            Mechanical::SyncAdopt { old, new } => {
+                fill(MSG_ADOPT, &[("prog", PROGRAM), ("old", &old.to_string()), ("new", &new.to_string())])
+            }
         };
         f.write_str(&text)
     }
@@ -124,6 +131,7 @@ static MECHANICAL_FORMS: LazyLock<Vec<String>> = LazyLock::new(|| {
         pattern(MSG_STAMP, &[("prog", PROGRAMS), ("version", num)]),
         pattern(MSG_REFRESH, &[("prog", PROGRAMS), ("old", r"\d+|\?"), ("new", num)]),
         pattern(MSG_ROTATE, &[("prog", PROGRAMS), ("n", num)]),
+        pattern(MSG_ADOPT, &[("prog", PROGRAM), ("old", num), ("new", num)]),
     ]
 });
 
@@ -241,6 +249,7 @@ mod tests {
             Mechanical::SyncRefresh { old: None, new: 23 }.to_string(),
             "pinax sync: mechanical refresh (v? → v23)"
         );
+        assert_eq!(Mechanical::SyncAdopt { old: 22, new: 23 }.to_string(), "pinax sync: adopt brain v22 (v22 → v23)");
         assert_eq!(mechanical("pinax sync: stamp v23"), format!("pinax sync: stamp v23{TRAILER}"));
     }
 
@@ -289,6 +298,7 @@ mod tests {
             Mechanical::SyncRefresh { old: Some(19), new: 20 }.to_string(),
             Mechanical::SyncRefresh { old: None, new: 20 }.to_string(),
             Mechanical::RotateLog { entries: 150 }.to_string(),
+            Mechanical::SyncAdopt { old: 22, new: 23 }.to_string(),
             "brain sync: stamp v20".to_owned(),
             "brain sync: mechanical refresh (v19 → v20)".to_owned(),
             "brain sync: mechanical refresh (v? → v20)".to_owned(),
@@ -324,6 +334,8 @@ mod tests {
             "brain sync: reindex after rebase\n\nBrain-Mechanical: true",
             "brain transfer: content of a v19 store (41 pages, 13 raw files, 2 renamed to neutral IDs)",
             "other sync: stamp v20",
+            "brain sync: adopt brain v22 (v22 → v23)",
+            "pinax sync: adopt brain v (v22 → v23)",
         ] {
             assert!(!is_generated(text), "{text:?}");
         }

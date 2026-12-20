@@ -1007,9 +1007,11 @@ version = "0.1.0"
 dependencies = [
  "include_dir",
  "pinax-capture",
+ "pinax-commits",
  "pinax-config",
  "pinax-encryption",
  "pinax-kernel",
+ "pinax-links",
  "pinax-pages",
  "regex",
  "shlex",

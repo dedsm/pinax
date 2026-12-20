@@ -91,6 +91,9 @@ pub struct Context<'a> {
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
     pub home: Option<&'a Path>,
+    // XDG_CONFIG_HOME and XDG_STATE_HOME, as the root read them: where brain kept this machine's files.
+    pub config_home: Option<&'a Path>,
+    pub state_home: Option<&'a Path>,
     pub fixed_clock: bool,
     pub attr_source_set: bool,
     pub exe: Result<&'a Path, &'a str>,

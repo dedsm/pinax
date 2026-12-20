@@ -390,7 +390,7 @@ published = [
   { part = "output", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/skew.rs",
                               "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs",
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs",
-                              "crates/pinax-lifecycle/src/ports.rs"] },
+                              "crates/pinax-lifecycle/src/ports.rs", "crates/pinax-lifecycle/src/adopt.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/sync_apply.rs"] },
 ]
 reads = [

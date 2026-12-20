@@ -9,7 +9,11 @@ use pinax_kernel::store::ReadError;
 
 use crate::store::store_key;
 
-const DIR: &str = "pinax";
+/// The folder Pinax keeps this machine's files in, under the configuration and state homes.
+pub const DIR: &str = "pinax";
+
+/// The folder brain kept them in, which a store brain made may still have (the glossary's rename table).
+pub const BRAIN_DIR: &str = "brain";
 
 const LOCAL: &str = "local.toml";
 
@@ -23,12 +27,18 @@ impl DiskMachine {
     /// The machine whose configuration home is `config_home` (XDG_CONFIG_HOME, as the composition root read it; an
     /// empty one is none) or else `.config` under `home`.
     pub fn new(config_home: Option<&Path>, home: Option<&Path>) -> DiskMachine {
-        let base = config_home
-            .filter(|p| !p.as_os_str().is_empty())
-            .map(Path::to_path_buf)
-            .or_else(|| home.map(|h| h.join(".config")));
-        DiskMachine { local: base.map(|b| b.join(DIR).join(LOCAL)) }
+        DiskMachine { local: local_toml(config_home, home, DIR) }
     }
+}
+
+/// The local.toml in the folder `dir` of the machine whose configuration home is `config_home` (an empty one is none)
+/// or else `.config` under `home`.
+pub fn local_toml(config_home: Option<&Path>, home: Option<&Path>, dir: &str) -> Option<PathBuf> {
+    let base = config_home
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .or_else(|| home.map(|h| h.join(".config")));
+    base.map(|b| b.join(dir).join(LOCAL))
 }
 
 impl MachineConfig for DiskMachine {
@@ -67,6 +77,10 @@ mod tests {
         let unreadable = DiskMachine::new(None, Some(&dir.path().join("dir")));
         std::fs::create_dir_all(dir.path().join("dir/.config/pinax/local.toml")).expect("a directory in its place");
         assert!(matches!(unreadable.read_local(), Err(ReadError::Unreadable(_))));
+        assert_eq!(
+            local_toml(None, Some(Path::new("/h")), BRAIN_DIR),
+            Some(PathBuf::from("/h/.config/brain/local.toml"))
+        );
     }
 
     #[test]

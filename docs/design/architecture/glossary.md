@@ -44,8 +44,9 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   cli classifies]
 - **write-set** — the complete set of files a writer will change, computed before writing (brain's "plan"). [Pages;
   commit write-set: Commits]
-- **mechanical commit** — subject `pinax sync: …` / `pinax rotate-log: …` or trailer `Pinax-Mechanical: true` (brain
-  forms recognised); ignored by the activity clock. [Kernel message language]
+- **mechanical commit** — subject `pinax sync: …` / `pinax rotate-log: …` (among them the adoption's, `pinax sync:
+  adopt brain v<a> (v<a> → v<b>)`) or trailer `Pinax-Mechanical: true` (brain forms recognised); ignored by the
+  activity clock. [Kernel message language]
 - **hook / shim** — the four git hooks and the tiny script that execs `pinax hook <name>`. [Commits]
 - **activity / activity clock** — date of the last substantive change of a page. Clash: not the **fixed clock** (test
   seam). [Activity]
@@ -192,11 +193,12 @@ installed; locked). Next: run `<pinax> encrypt --unlock` (needs your GPG key)`, 
 it. Its class is none the table refuses, and it waits on no unlock before the clone.
 
 ### Version
-`pinax version` prints one line, `cli v23, store <shown>`: `vN` when the working `.pinax-version` reads as a whole
+`pinax version` prints one line, `cli v23, store <shown>`: `vN` when the working stamp reads as a whole
 number (Python's `int` in base 10, as brain reads it: whitespace around it dropped, an optional sign, ASCII digits with
 single underscores between them, leading zeros allowed, any size), `unknown (locked)` when it is still git-crypt's
 ciphertext (it starts with `\0GITCRYPT\0`), and `unstamped` otherwise (no store, no stamp, a stamp that cannot be read,
-is not UTF-8 or is not a number). It exits 0 only when the store's version is 23, and 1 otherwise (version skew,
+is not UTF-8 or is not a number). The working stamp is `.pinax-version`, else, in a brain store not yet adopted,
+`.brain-version`. It exits 0 only when the store's version is 23, and 1 otherwise (version skew,
 unstamped, locked). `pinax version --stamp` (a writer: a locked or plain store refuses it) writes `.pinax-version` as
 `23` and a newline and prints `stamped .pinax-version = v23`, exit 0; a stamp that cannot be written is `pinax:
 .pinax-version: cannot be written (<why>)`, exit 1.
@@ -248,6 +250,38 @@ and no judgment migration (each is below v22), the empty `.gitkeep`s filled (bra
 newly ignored files untracked before anything is normalized, a path git quotes named and untracked as any other, and
 the put-back done on any failure and to each file as it was (brain's, on a refused commit alone, removes a file HEAD
 lacks even when it was there before).
+
+`pinax sync` adopts a brain store: one whose working stamp is `.brain-version` (no `.pinax-version`), read as its
+version, so the refusals above hold for it (a plain one, one below v22, one dirty), and one whose `.brain-version` is
+no number is refused, `pinax: .brain-version is no version — bring the store to v22 with `brain sync` first`
+(VersionSkew). Brain's hooks are no refusal: the adoption replaces them. Its plan is the sync's with the adoption's own
+steps beside it: first `rename   brain.toml → pinax.toml` (when brain.toml is there; pinax.toml is then not created)
+and `rename   .brain-version → .pinax-version`; then the sync's steps; then `convert  <path>` for each markdown file
+git sees whose generated regions brain opened (`<!-- BEGIN generated: run `brain reindex` …` and every `<!-- BEGIN
+generated: brain …`, rewritten to Pinax's), by path; `hooks    pre-commit, commit-msg, pre-push, post-commit (pinax's
+shims in place of brain's)`; `filter   git-crypt (re-pointed at this machine's)`; `cache    .git/pinax/ (the activity
+cache, rebuilt; .git/brain/ left as it is)`. Its dry run prints `pinax sync (dry run, adopting brain v<a>, v<a> →
+v23):`, the steps, a `  machine  <move>` line for each machine file that moves, then `  then: normalize, reindex,
+untrack newly-ignored, commit with the stamp as one adoption commit`, and changes nothing. A machine file moves when
+brain's local.toml (`$XDG_CONFIG_HOME/brain/`, else `~/.config/brain/`) holds a `[stores."<store>"]` table matching
+this store (or cannot be read as TOML), and when brain's notify state (`$XDG_STATE_HOME/brain/notify.json`, else
+`~/.local/state/brain/`) is there; the adoption names each and moves neither: `<brain's local.toml>: pinax reads this
+store's table from <pinax's local.toml>: ` then `mkdir -p <its folder> && mv <brain's> <pinax's>` when Pinax has no
+local.toml, `copy [stores."<store>"] into it, then remove it from <brain's>` when it has one without this store's
+table, and, when it has one with it, `, which has one already: merge [stores."<store>"] into it, then remove it from
+<brain's>` after the file's name; `<brain's notify.json>: pinax keeps the notify state in <pinax's>: ` then `mkdir -p
+<its folder> && mv <brain's> <pinax's>`, or `rm <brain's>` when Pinax has one (paths in commands quoted for a POSIX
+shell). The adoption runs as the sync's phase does, its steps in order: brain.toml's bytes become pinax.toml's,
+`.brain-version` is removed, the regions converted, Pinax's shims installed and checked (as `pinax hooks --install`),
+the filter re-pointed (as `pinax encrypt --repoint`); then the normalize, untracking, staging and reindex; the entry
+`- <today> — pinax sync: adopt brain v<a>, v<a> → v23` in log.md; `.pinax-version` written last as `23`; and one
+commit, `pinax sync: adopt brain v<a> (v<a> → v23)` with the mechanical trailer, its hooks (Pinax's) run. On stdout:
+`committed adoption of brain v<a>: <n> step(s), <n> file(s), <n> untracked`, `git-crypt filter → <git-crypt>`,
+`installed pre-commit, commit-msg, pre-push, post-commit in <hooks folder>`, `stamped v23 — store is current`, then
+`move by hand: <move>` for each machine file that moves; then the activity cache is rebuilt whole in `.git/pinax/`,
+`.git/brain/` left as it is; exit 0. Anything that stops it puts the store back as the sync's phase does, and the
+hook files brain had and the filter's earlier values too (`mechanical commit failed (pre-commit gate?), and the store is as it was; …`).
+Brain never adopted a store: this is Pinax's own.
 
 ### Encryption state
 `pinax encrypt --status` prints `state: <state>` (then ` (<detail>)` when the detail says more than the state's name)
@@ -781,9 +815,9 @@ ciphertext for a path that must be encrypted, `pinax: <path>: the clean filter d
 plaintext (pinax encrypt --status)` (PlaintextStaged); `git add -A` of the paths (`pinax: staging failed:\n<git's
 reason>`, BadValue); nothing staged, judged on the blobs (`diff --cached --quiet --no-textconv`), `pinax: nothing to
 commit — none of the given paths changed` (NothingToCommit). The message is `-m`'s, a mechanical subject without a
-trailer (`pinax rotate-log: <n> entries`, `pinax sync: stamp v<n>`, `pinax sync: mechanical refresh (v<a> → v<b>)`, or
-brain's) gaining `\n\nPinax-Mechanical: true`; without `-m`, the generated message: one `<bucket>: <n> file` / `<n>
-files` part per bucket the staged paths are in (goals, projects, areas, resources, mocs, archive, raw, log-archive,
+trailer (`pinax rotate-log: <n> entries`, `pinax sync: stamp v<n>`, `pinax sync: mechanical refresh (v<a> → v<b>)`,
+`pinax sync: adopt brain v<a> (v<a> → v<b>)`, or brain's) gaining `\n\nPinax-Mechanical: true`; without `-m`, the
+generated message: one `<bucket>: <n> file` / `<n> files` part per bucket the staged paths are in (goals, projects, areas, resources, mocs, archive, raw, log-archive,
 modules, in that order, then `store` for every other path), `; `-joined, then `, log` when the commit adds a log entry
 or log.md (`log` alone when that is all), the generated files counted only when nothing else is staged. git's own output
 follows on stdout and stderr, exit 0; a commit git does not record (its pre-commit gate) adds `pinax: commit failed
@@ -1273,8 +1307,8 @@ body 1 (at most 4), 2 to count; a finished page, a MOC and a person, org, event,
 `pinax where --hook [--session S]` (no command class: it never unlocks) prints, one per line: `store: <store, links
 resolved>` unless it is the default store; `this folder is the pinax store <other>, but pinax works in <store>: start
 with PINAX_DIR=<other, quoted for a POSIX shell>` when D is inside another store (the nearest folder at or above it
-holding `.pinax-version`); in a locked store, the hooks line when they are missing and the locked line (as health's),
-and nothing else; in a plain store, `store is not encrypted (plain) — pinax encrypt --status`; then for a tracked
+holding `.pinax-version` or a brain store's `.brain-version`); in a locked store, the hooks line when they are missing
+and the locked line (as health's), and nothing else; in a plain store, `store is not encrypted (plain) — pinax encrypt --status`; then for a tracked
 workspace `pinax: this workspace (<claim>) is tracked by [[<page>]] (<status>[; next: <next>]). At natural checkpoints —
 …`, for an undecided one `pinax: this workspace (<identity>) is not tracked yet. Once, at the first natural pause …
 (likely pages: <[[page]], …, or none found>; areas: <[[area]], …, or none>; or a new project) … (asks again in 30 days)

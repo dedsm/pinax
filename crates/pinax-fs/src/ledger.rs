@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use pinax_attention::ports::{Entry, Ledger, LedgerError, LedgerErrorKind, NotifyLedger, date_time, slot_text};
 use serde_json::{Map, Value, json};
 
-const DIR: &str = "pinax";
+use crate::machine::DIR;
 
 const FILE: &str = "notify.json";
 const LOCK: &str = "notify.lock";
@@ -27,11 +27,7 @@ impl DiskLedger {
     /// The ledger of the machine whose state home is `state_home` (XDG_STATE_HOME, as the composition root read it; an
     /// empty one is none) or else `.local/state` under `home` (or the working directory's, with neither).
     pub fn new(state_home: Option<&Path>, home: Option<&Path>) -> DiskLedger {
-        let base = state_home
-            .filter(|p| !p.as_os_str().is_empty())
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| home.unwrap_or(Path::new("")).join(".local").join("state"));
-        DiskLedger { path: base.join(DIR).join(FILE) }
+        DiskLedger { path: notify_json(state_home, home, DIR) }
     }
 
     fn error(&self, kind: LedgerErrorKind) -> LedgerError {
@@ -132,6 +128,16 @@ impl NotifyLedger for DiskLedger {
     }
 }
 
+/// The notify state in the folder `dir` of the machine whose state home is `state_home` (an empty one is none) or else
+/// `.local/state` under `home` (or the working directory's, with neither).
+pub fn notify_json(state_home: Option<&Path>, home: Option<&Path>, dir: &str) -> PathBuf {
+    let base = state_home
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| home.unwrap_or(Path::new("")).join(".local").join("state"));
+    base.join(dir).join(FILE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +148,7 @@ mod tests {
         assert_eq!(path(Some("/x"), Some("/h")), Path::new("/x/pinax/notify.json"));
         assert_eq!(path(Some(""), Some("/h")), Path::new("/h/.local/state/pinax/notify.json"));
         assert_eq!(path(None, Some("/h")), Path::new("/h/.local/state/pinax/notify.json"));
+        assert_eq!(notify_json(None, Some(Path::new("/h")), "brain"), Path::new("/h/.local/state/brain/notify.json"));
     }
 
     #[test]

@@ -1,7 +1,9 @@
 //! The store's lifecycle: the format version and the stamp (`version`, `stamp`, `skew`), the manual and the scaffold a
 //! store is made from (`manual`), a new store (`init`), a cloned store (`clone`), the place they are made at
-//! (`ports`), and a sync of a store to the current templates (`sync_plan`, `sync_apply`).
+//! (`ports`), a sync of a store to the current templates (`sync_plan`, `sync_apply`), and the adoption of a brain
+//! store by one (`adopt`).
 
+pub mod adopt;
 pub mod clone;
 pub mod init;
 pub mod manual;

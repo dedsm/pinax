@@ -552,7 +552,8 @@
             "crates/pinax-lifecycle/src/clone.rs",
             "crates/pinax-lifecycle/src/sync_plan.rs",
             "crates/pinax-lifecycle/src/sync_apply.rs",
-            "crates/pinax-lifecycle/src/ports.rs"
+            "crates/pinax-lifecycle/src/ports.rs",
+            "crates/pinax-lifecycle/src/adopt.rs"
           ]
         },
         {

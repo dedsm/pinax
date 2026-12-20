@@ -2,7 +2,7 @@
 
 use std::io::Write;
 
-use pinax_commits::hooks::{NOT_INSTALLED, install, names, problems};
+use pinax_commits::hooks::{NOT_INSTALLED, install, problems};
 use pinax_commits::ports::HooksDir;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -31,7 +31,7 @@ fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<
         return Ok(());
     }
     install_hooks(cx)?;
-    writeln!(out, "installed {} in {}", names(), HooksDir::location(cx.git).display())?;
+    writeln!(out, "{}", pinax_commits::hooks::installed(&HooksDir::location(cx.git)))?;
     Ok(())
 }
 

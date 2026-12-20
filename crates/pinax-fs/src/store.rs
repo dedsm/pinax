@@ -24,15 +24,23 @@ pub fn has_store(root: &Path) -> bool {
     std::fs::read_dir(root).is_ok_and(|mut entries| entries.next().is_some())
 }
 
+/// Whether `path` is a regular file (through any link): a file of this machine a verb names.
+pub fn is_file(path: &Path) -> bool {
+    path.is_file()
+}
+
 /// Whether `path` is a directory (through any link): a folder a verb is given by name, the store's included.
 pub fn is_dir(path: &Path) -> bool {
     path.is_dir()
 }
 
-/// The nearest folder at or above `dir` (its links resolved) that holds a file named `marker` (brain.py 9613
+/// The nearest folder at or above `dir` (its links resolved) that holds a file named by one of `markers` (brain.py 9613
 /// `_enclosing_store`).
-pub fn enclosing(dir: &Path, marker: &str) -> Option<PathBuf> {
-    store_key(dir).ancestors().find(|folder| folder.join(marker).is_file()).map(Path::to_path_buf)
+pub fn enclosing(dir: &Path, markers: &[&str]) -> Option<PathBuf> {
+    store_key(dir)
+        .ancestors()
+        .find(|folder| markers.iter().any(|marker| folder.join(marker).is_file()))
+        .map(Path::to_path_buf)
 }
 
 /// The bytes of the file at `path`, a file a verb is given by name outside the store.
