@@ -130,6 +130,12 @@ impl Snapshot {
     pub fn new_files(&self) -> &[RelPath] {
         &self.new_files
     }
+
+    /// The markdown files the commit adds, copies or modifies, whose pages it judges; the text of each is the
+    /// snapshot's.
+    pub fn written(&self) -> &[RelPath] {
+        &self.written
+    }
 }
 
 /// The store's files as the commit records them: a path the index does not hold is missing.

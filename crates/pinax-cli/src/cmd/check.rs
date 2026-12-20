@@ -4,13 +4,16 @@
 //! directory (one outside the store is passed over, as brain passes over a path it cannot place), and the verdict is
 //! printed: the warnings, then the errors, then the version note, then their count. With no path named, the working
 //! tree's pass ends with the Capture context's inbox findings (brain.py 3308–3311), added to the Gate's verdict here:
-//! the Gate reads no capture.
+//! the Gate reads no capture. While workspaces are on, the Workspaces context's findings join it the same way: each
+//! judged page's claims that are no identity (brain's `validate_page`, 2616–2619, here after the Gate's own findings),
+//! and, on the store's pass, after the inbox, each workspace two live pages claim (3312–3318).
 //!
 //! Under `--staged`, the commit gate: G1 first, then the fixed clock's refusal unless the store opts in to fixed-clock
 //! commits (brain.py 3125–3126), then the staged tree read once through the git adapter, its configuration loaded from
 //! the index, and the store version's verdicts on the commit (the Store lifecycle context's, judged from HEAD's, the
 //! index's and the working stamp) handed to the Gate. The version note is the index's stamp's. With no path named,
-//! the store's pass ends with the inbox findings on the captures the commit adds (brain.py 3301–3303). In an unlocked
+//! the store's pass ends with the inbox findings on the captures the commit adds (brain.py 3301–3303), and the claims
+//! are judged on the pages the commit writes and, on the store's pass, those the index holds. In an unlocked
 //! store the encryption rules come first (G2–G5, the Gate's), with the repository's attribute sources and whether
 //! GIT_ATTR_SOURCE is set; when they fail, their findings and their count are all that is said.
 //!
@@ -24,6 +27,8 @@ use std::path::Path;
 
 use pinax_capture::findings as inbox;
 use pinax_config::resolved::Resolved;
+use pinax_config::switches::{ContextSwitch, Switch};
+use pinax_config::validate::Unavailable;
 use pinax_encryption::state::CryptState;
 use pinax_fs::store::read_named;
 use pinax_gate::message_rules;
@@ -33,13 +38,18 @@ use pinax_gate::staged::{self, Snapshot, Staged};
 use pinax_gate::verdict::{FAILED, PASSED, Verdict};
 use pinax_gate::worktree::{Target, Worktree, check, stopped};
 use pinax_git::objects::push_lines;
-use pinax_kernel::finding::FindingSource;
+use pinax_kernel::finding::{Finding, FindingSource};
 use pinax_kernel::relpath::RelPath;
+use pinax_kernel::store::StoreFiles;
 use pinax_lifecycle::skew::{self, Stamps};
 use pinax_lifecycle::stamp;
 use pinax_lifecycle::version::{STAMP, Stamp, StoreVersion, VersionReport, store_version};
 use pinax_pages::discover::markdown;
+use pinax_pages::page::Page;
+use pinax_pages::resolve::store_pages;
 use pinax_pages::validate::Store;
+use pinax_workspaces::claims::{claimed_twice, findings as claim_findings};
+use pinax_workspaces::file::switched_on;
 
 use super::{Context, Ran};
 use crate::args::CheckArgs;
@@ -88,10 +98,28 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     // Version drift is a note, never a finding: the verdict and its exit status are the Gate's alone.
     let note = stamp::note(&store_version(cx.files));
     let mut verdict = check(&tree, target);
+    let claims = workspaces_on(&loaded, cx.files).then(|| store_pages(&listed, cx.files));
+    if let Some(pages) = &claims {
+        let judged = pages.iter().filter(|(path, _)| matches!(target, Target::Store) || named.contains(path));
+        verdict.extend(claims_of(judged));
+    }
     if let Target::Store = target {
         verdict.extend(inbox::worktree(&listed, cx.files));
+        verdict.extend(claims.as_deref().map(claimed_twice).unwrap_or_default());
     }
     report(&verdict, note, args.strict, err)
+}
+
+/// Whether the Workspaces context's findings are judged: workspaces are on, as `contexts.workspaces` in `config` (its
+/// default when it cannot be read) and the store's `files` say.
+fn workspaces_on(config: &Result<Resolved, Unavailable>, files: &dyn StoreFiles) -> bool {
+    let setting = config.as_ref().map_or(Switch::Auto, |config| config.switch(ContextSwitch::Workspaces));
+    switched_on(setting, files).is_ok()
+}
+
+/// The claims of `pages` that are no identity.
+fn claims_of<'a>(pages: impl IntoIterator<Item = &'a (RelPath, Page)>) -> Vec<Finding> {
+    pages.into_iter().flat_map(|(path, page)| claim_findings(path, page)).collect()
 }
 
 /// The three copies of the stamp a commit is judged by: HEAD's, the index's and the working tree's. The index's is
@@ -167,8 +195,16 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
                 store: &store,
             };
             let mut verdict = staged::check(&staged, args.paths.is_empty());
+            // the switch's file as the working tree holds it: the snapshot reads only what the gate judges
+            let claims = workspaces_on(&loaded, cx.files);
+            if claims {
+                verdict.extend(claims_of(&store_pages(snapshot.written(), &snapshot)));
+            }
             if args.paths.is_empty() {
                 verdict.extend(inbox::staged(snapshot.new_files(), snapshot.listed(), &snapshot));
+                if claims {
+                    verdict.extend(claimed_twice(&store_pages(snapshot.listed(), &snapshot)));
+                }
             }
             verdict
         }

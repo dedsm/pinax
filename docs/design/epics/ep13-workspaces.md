@@ -31,7 +31,7 @@ Brain tests to cover: track cases of test_slow_encryption (on a locked store), t
 
 - **Size**: M
 - **Risk**: medium: track writes claims into pages and workspaces.md, and where --hook is the text every session start is told; its git adapter file (`probe.rs`, under a high trigger) only probes a workspace's repository, read-only.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST27, ST09
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/workspaces.rs && scripts/dev test tests/tests/where.rs && scripts/dev check`

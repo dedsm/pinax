@@ -5,14 +5,16 @@
 //! history a push sends), the Commits context's Index (the index a commit stages and records), HooksDir (the store's
 //! hooks directory and where git runs hooks from) and Remote (the push after a commit and its rebase), and Activity's
 //! History (the commits, blobs and working-tree changes the activity clock folds) and ActivityCache (what it folded,
-//! kept under the git directory), and lifecycle's RepoSetup (a new store's place and repository). Every git verb that
-//! records a commit passes one place, which refuses it under the fixed clock unless the store opts in.
+//! kept under the git directory), lifecycle's RepoSetup (a new store's place and repository), and workspaces' DirProbe
+//! (the repository a session's folder is in, which need be no store). Every git verb that records a commit passes one
+//! place, which refuses it under the fixed clock unless the store opts in.
 
 pub mod activity_cache;
 pub mod history;
 pub mod hooks_dir;
 pub mod index;
 pub mod objects;
+pub mod probe;
 pub mod remote;
 pub mod repo;
 pub mod setup;

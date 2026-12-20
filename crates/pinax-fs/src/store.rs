@@ -28,6 +28,18 @@ pub fn has_store(root: &Path) -> bool {
     std::fs::read_dir(root).is_ok_and(|mut entries| entries.next().is_some())
 }
 
+/// Whether `path` is a directory (through any link): a folder a verb is given by name, the store's included.
+pub fn is_dir(path: &Path) -> bool {
+    path.is_dir()
+}
+
+/// The nearest folder at or above `dir` (its links resolved, as `store_key` resolves them) that holds a file named
+/// `marker`, the stamp a store keeps: the store `dir` is in (brain's `_enclosing_store`, brain.py 9613); none when no
+/// folder does.
+pub fn enclosing(dir: &Path, marker: &str) -> Option<PathBuf> {
+    store_key(dir).ancestors().find(|folder| folder.join(marker).is_file()).map(Path::to_path_buf)
+}
+
 /// The bytes of the file at `path`, a file a verb is given by name outside the store (git's commit message file, for
 /// `check --commit-msg`): input the composition root reads once and hands on as a value, as it reads stdin (D-014).
 pub fn read_named(path: &Path) -> std::io::Result<Vec<u8>> {

@@ -33,6 +33,7 @@ pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-promises = { path = "../pinax-promises" }
 pinax-views = { path = "../pinax-views" }
+pinax-workspaces = { path = "../pinax-workspaces" }
 serde.workspace = true
 serde_json.workspace = true
 shellexpand.workspace = true

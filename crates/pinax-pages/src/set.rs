@@ -13,6 +13,9 @@
 //! `horizon` or `parent` a horizon nesting error it would add.
 //!
 //! `unset` removes any field but a required one, re-validated the same way; a field the page lacks is no write.
+//!
+//! `add_item` adds one item to a list field (`track`'s claim in `repos`), `updated` stamped and the page re-validated
+//! the same way, with the findings of a rule another context owns on it beside its own.
 
 use pinax_kernel::date::Date;
 use pinax_kernel::finding::Finding;
@@ -69,7 +72,7 @@ pub(crate) fn bad(why: impl Into<String>) -> EditError {
 
 /// The page at `path`, read from the store's files: Unreadable when it cannot be read as text, NoFrontmatter when it
 /// has none.
-pub(crate) fn read(files: &dyn StoreFiles, path: &RelPath) -> Result<Page, EditError> {
+pub fn read(files: &dyn StoreFiles, path: &RelPath) -> Result<Page, EditError> {
     let text =
         files.read_text(path).map_err(|error| EditError::Unreadable(Unreadable { path: path.clone(), error }))?;
     parse(&text).ok_or_else(|| Refusal::new(RefusalCode::NoFrontmatter, format!("{path} has no frontmatter")).into())
@@ -292,6 +295,36 @@ pub fn unset(unsetting: &Unsetting, path: &RelPath, store: &Store<'_>, today: Da
     }
     plan.put(store.files, path.clone(), serialize(&page));
     plan.say(format!("{path}: {field} unset"));
+    Ok(plan)
+}
+
+/// The plan that adds `item` to the list field `field` of the page at `path` in `store`, after the items it holds,
+/// today being `today`: `updated` is today, and the page is refused when the write would break it, by its validation's
+/// errors and the errors `more` finds on it (a rule another context owns, such as a workspace claim's). It says
+/// nothing: the caller words what it did.
+pub fn add_item(
+    path: &RelPath,
+    field: &str,
+    item: &str,
+    store: &Store<'_>,
+    today: Date,
+    more: &dyn Fn(&Page) -> Vec<Finding>,
+) -> Result<Plan, EditError> {
+    let mut page = read(store.files, path)?;
+    let mut items = match page.get(field) {
+        Some(Value::List(items)) => items.clone(),
+        _ => Vec::new(),
+    };
+    items.push(item.to_owned());
+    page.set(field, Value::List(items));
+    page.set("updated", Value::Text(today.to_string()));
+    let mut errors = errors(path, &page, store);
+    errors.extend(more(&page).into_iter().filter(Finding::is_error));
+    if !errors.is_empty() {
+        return Err(invalid(INVALID, &errors));
+    }
+    let mut plan = Plan::default();
+    plan.put(store.files, path.clone(), serialize(&page));
     Ok(plan)
 }
 

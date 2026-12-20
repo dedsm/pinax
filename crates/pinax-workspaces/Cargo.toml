@@ -1,0 +1,21 @@
+[package]
+name = "pinax-workspaces"
+description = "Pinax's workspaces: which page a folder's work belongs to (where, track, ignore, snooze) and the session hook's text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-config = { path = "../pinax-config" }
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-pages = { path = "../pinax-pages" }
+regex.workspace = true
+serde.workspace = true
+shlex.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true

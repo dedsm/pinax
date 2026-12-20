@@ -16,6 +16,7 @@ use pinax_kernel::manual_table::{ManualTable, Table};
 use pinax_pages::new::Request;
 use pinax_pages::schema::{Attention, Horizon, Kind, Status};
 use pinax_pages::shapes::{DigestOf, Event, Org, Person, ShapeCreator};
+use pinax_workspaces::file::SNOOZE_DAYS;
 
 /// A local-first second brain that coding agents keep.
 #[derive(Debug, Parser)]
@@ -105,6 +106,16 @@ pub enum Command {
     Init(InitArgs),
     /// Clone a store, install its hooks, then unlock it (--key-file) or say how.
     Clone(CloneArgs),
+    /// Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home)
+    /// and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a
+    /// session starting there is told.
+    Where(WhereArgs),
+    /// Claim this repository or folder for a page: its workspace added to the page's repos.
+    Track(TrackArgs),
+    /// Never ask about this repository or folder again (workspaces.md).
+    Ignore(PlaceArgs),
+    /// Ask about this repository or folder again later: in --days N days (30 by default; workspaces.md).
+    Snooze(SnoozeArgs),
 }
 
 impl Command {
@@ -124,6 +135,8 @@ impl Command {
             Command::Review(args) => args.json,
             Command::Activity(args) => args.json || args.warm,
             Command::Config(args) => args.json,
+            // the session hook, as brain leaves it out of the unlock (brain.py 14255)
+            Command::Where(args) => args.json || args.hook,
             _ => false,
         }
     }
@@ -140,6 +153,11 @@ impl Command {
             Command::Init(_) => CommandClass::Other,
             // clone makes the store as init does: nothing is there for the table to refuse yet.
             Command::Clone(_) => CommandClass::Other,
+            // The session hook answers a locked store itself, with the store lines and the locked line (brain's
+            // `_state_refusal`), and never unlocks it.
+            Command::Where(args) if args.hook => CommandClass::Other,
+            Command::Where(_) => CommandClass::PageReader,
+            Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,
             // day reads whatever the state, and says what it could not read (ST27: the locked and empty documents).
             Command::Day(_) => CommandClass::Other,
             // health reads whatever the state, as day does: a locked store is its `locked` token.
@@ -416,6 +434,56 @@ pub struct CloneArgs {
     /// printed.
     #[arg(long, value_name = "F")]
     pub key_file: Option<PathBuf>,
+}
+
+/// `where`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct WhereArgs {
+    /// The folder to resolve (default: the working directory).
+    #[arg(long, value_name = "D")]
+    pub dir: Option<PathBuf>,
+    /// The workspace and its state as JSON.
+    #[arg(long)]
+    pub json: bool,
+    /// What a session here should be told, or nothing (for a harness's session-start wrapper; never fails).
+    #[arg(long)]
+    pub hook: bool,
+    /// With --hook: the session's reference, for filing it later.
+    #[arg(long, value_name = "HARNESS:ID")]
+    pub session: Option<String>,
+    /// Every tracked, ignored and snoozed workspace.
+    #[arg(long)]
+    pub all: bool,
+}
+
+/// The folder `track`, `ignore` and `snooze` answer for.
+#[derive(Debug, clap::Args)]
+pub struct PlaceArgs {
+    /// The folder (default: the working directory).
+    #[arg(long, value_name = "D")]
+    pub dir: Option<PathBuf>,
+    /// Only this subfolder of the repository (repo//path).
+    #[arg(long)]
+    pub subdir: bool,
+}
+
+/// `track`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct TrackArgs {
+    /// The page that claims the workspace.
+    pub page: String,
+    #[command(flatten)]
+    pub place: PlaceArgs,
+}
+
+/// `snooze`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct SnoozeArgs {
+    #[command(flatten)]
+    pub place: PlaceArgs,
+    /// How many days until a session asks again.
+    #[arg(long, value_name = "N", default_value_t = SNOOZE_DAYS, allow_negative_numbers = true)]
+    pub days: i64,
 }
 
 /// The manual's table of the verbs (`verbs`): each, with the first clause of what its help says it does.

@@ -76,7 +76,7 @@ pub struct Briefed {
 }
 
 /// The store's repository, as the briefing reads it.
-fn git(cx: &Context<'_>) -> Git {
+pub(super) fn git(cx: &Context<'_>) -> Git {
     match cx.repo.checkout() {
         Checkout::Repository { .. } => Git::Repository,
         Checkout::NotARepository => Git::NotARepository,

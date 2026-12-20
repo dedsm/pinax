@@ -423,7 +423,7 @@ published = [
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
-  { context = "pages", surface = ["page", "rules", "resolve"] },
+  { context = "pages", surface = ["page", "rules", "resolve", "schema"] },
   { context = "config", surface = ["resolved", "switches"] },
 ]
 uses = []

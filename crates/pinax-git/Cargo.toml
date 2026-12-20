@@ -15,6 +15,7 @@ pinax-gate = { path = "../pinax-gate" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-pages = { path = "../pinax-pages" }
+pinax-workspaces = { path = "../pinax-workspaces" }
 tempfile.workspace = true
 walkdir.workspace = true
 

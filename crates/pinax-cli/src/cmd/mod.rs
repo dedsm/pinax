@@ -30,6 +30,7 @@ mod rotate_log;
 mod state;
 mod today;
 mod version;
+mod workspaces;
 
 use std::collections::BTreeSet;
 use std::io::{self, Write};
@@ -306,6 +307,10 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Init(args) => init::run(args, cx, out, err),
         Command::Clone(args) => clone::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),
+        Command::Where(args) => workspaces::locate(args, cx, out),
+        Command::Track(args) => workspaces::track(args, cx, out),
+        Command::Ignore(args) => workspaces::ignore(args, cx, out),
+        Command::Snooze(args) => workspaces::snooze(args, cx, out),
     };
     match ran {
         Ok(status) => Ok(status),

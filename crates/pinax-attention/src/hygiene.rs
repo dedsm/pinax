@@ -177,6 +177,15 @@ pub fn hooks_token() -> Token {
     Token::new(Key::Hooks, 1, "commit gate not installed — run pinax hooks --install".to_owned())
 }
 
+/// What a plain store's `encryption` token says.
+const PLAIN: &str = "store is not encrypted (plain)";
+
+/// The `encryption` token of a plain store as the session hook words it (brain's `where --hook`, brain.py 13661–13663):
+/// the detail alone, with the token's own remedy.
+pub fn plain_token() -> Token {
+    Token::new(Key::Encryption, 1, PLAIN.to_owned())
+}
+
 /// An unlocked store's encryption findings, each its detail and its remedy (brain's `_encryption_findings`).
 fn encryption_findings(upkeep: &Upkeep) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = upkeep
@@ -200,7 +209,7 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
     let mut tokens = Vec::new();
     let encryption = if *crypt == CryptState::Plain {
         let remedy = crypt.remedy().map(|r| r.to_string()).unwrap_or_default();
-        vec![("store is not encrypted (plain)".to_owned(), remedy)]
+        vec![(PLAIN.to_owned(), remedy)]
     } else {
         encryption_findings(upkeep)
     };

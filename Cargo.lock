@@ -869,6 +869,7 @@ dependencies = [
  "pinax-pages",
  "pinax-promises",
  "pinax-views",
+ "pinax-workspaces",
  "serde",
  "serde_json",
  "shellexpand",
@@ -968,6 +969,7 @@ dependencies = [
  "pinax-kernel",
  "pinax-lifecycle",
  "pinax-pages",
+ "pinax-workspaces",
  "tempfile",
  "walkdir",
 ]
@@ -1072,6 +1074,18 @@ dependencies = [
  "serde",
  "serde_json",
  "strum 0.27.2",
+]
+
+[[package]]
+name = "pinax-workspaces"
+version = "0.1.0"
+dependencies = [
+ "pinax-config",
+ "pinax-kernel",
+ "pinax-pages",
+ "regex",
+ "serde",
+ "shlex",
 ]
 
 [[package]]
