@@ -70,12 +70,16 @@ fn renaming_a_person_prints_the_retag_line_of_each_open_task_tagged_with_its_old
 
 #[test]
 fn renaming_a_series_prints_the_retag_line_of_its_tasks() {
-    // test_fast_series: the dstask retag line for a task tagged with the old stem.
+    // test_fast_series: the dstask retag line for a task tagged with the old stem. A series is renamed only to its
+    // neutral id (`mv --neutral`, ST31), never by hand.
     let s = store();
     s.write("resources/sync-sam.md", &fm("Sync Sam", "resource", "active", &["series"], ""));
     s.tasks(&json!([task("u1", 4, &["owed", "sync-sam"], "")]));
-    let run = mv(&s, &["sync-sam", "resources/sync-sam-weekly"]);
-    assert_eq!(retags(&run), ["dstask 4 modify -sync-sam +sync-sam-weekly"]);
+    let run = mv(&s, &["sync-sam", "--neutral"]);
+    let retags = retags(&run);
+    let [line] = retags.as_slice() else { panic!("one retag line: {retags:?}") };
+    let new = line.strip_prefix("dstask 4 modify -sync-sam +").expect("the old stem's tag replaced");
+    assert!(pinax_spec::is_neutral(new), "by the neutral id: {line}");
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # A planted tree for tools/archcheck (tests/tests/archcheck.rs): unused-read-at-parity, the passing tree with one
-# crossing planted. pages reads config and does not depend on it, and every declared crate exists: at parity
-# an unused read fails A2 (D-004).
+# crossing planted. pages reads config and does not depend on it, every declared crate exists, and the project
+# declares parity: an unused read fails A2 (D-004, D-024).
 
 [project]
 name = "pinax"
@@ -12,6 +12,7 @@ contract_prefix = "pinax."
 default_store = "~/pinax"
 glossary = "docs/design/architecture/glossary.md"
 architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program; one composition root"
+parity = true
 
 # ---------------------------------------------------------------- shared kernel
 [[context]]

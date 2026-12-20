@@ -734,8 +734,18 @@ fn an_unused_read_while_building_passes_with_a_note() {
 }
 
 #[test]
+fn an_unused_read_with_every_crate_present_but_no_parity_declared_passes_with_a_note() {
+    // Every declared crate exists, but the project does not declare parity: the read is still a note (D-024).
+    let t = Tree::plant("unused-read-at-parity");
+    t.edit(DECLARATION, "parity = true\n", "");
+    t.generate();
+    let run = passes(t.check());
+    assert!(said(&run).contains("A2 pages"), "expected the note to name pages:\n{}", said(&run));
+}
+
+#[test]
 fn an_unused_read_at_parity_fails() {
-    // The same read with every declared crate present: "nothing less" holds again.
+    // The same read with every declared crate present and parity declared: "nothing less" holds again.
     let t = Tree::plant("unused-read-at-parity");
     assert!(t.exists("crates/pinax-config/Cargo.toml"), "the fixture's config crate must be present");
     t.generate();
