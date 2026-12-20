@@ -2,7 +2,7 @@
 // file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, bulk, porting, builderFacts, briefText } from './harness.mjs'
+import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, bulk, briefText } from './harness.mjs'
 
 test("each reviewer's brief inlines the diff of the range it reviews: the whole change, the tests commit, the fixes", () => {
   // At high risk, a reviewer of the tests commit reads its diff alone.
@@ -76,15 +76,4 @@ test("a reviewer's diff is bounded: a file's cut at 32 KB and past 96 KB left ou
   const named = said.split('\n').filter((l) => /^- `[^`]+`: (?:cut|left out)/.test(l))
   const bytes = Buffer.byteLength(said.split('\n## Your answer')[0]) - named.reduce((n, l) => n + Buffer.byteLength(l) + 1, 0)
   assert.ok(bytes <= 98304 + 256, `the brief up to its diff's end stays within 96 KB: ${bytes}`)
-})
-
-test('a Read file whose first line alone passes 32 KB is outlined and named so, and the files after it are still given', () => {
-  const files = ['crates/pinax-kernel/src/long.rs', 'crates/pinax-kernel/src/lib.rs']
-  const w = porting('facts-long-line', files, { texts: { [files[0]]: `${'x'.repeat(40000)}\n` } })
-  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
-  assert.equal(brief.status, 0, brief.err)
-  const facts = builderFacts(w, brief)
-  assert.match(facts, /^### `crates\/pinax-kernel\/src\/long\.rs` \(1 line, 40001 bytes\)[^\n]*outlined/m, 'outlined and named so (ST72)')
-  assert.doesNotMatch(facts, /xxxxxxxx/, 'never its text')
-  assert.match(facts, /^ +1\tpub fn kernel\(\) \{\}$/m, 'the file after it still given')
 })

@@ -325,10 +325,9 @@ test("the report records the builder's reading before its first write, through a
     'a heredoc redirected after its delimiter': { type: 'tool_use', id: 'w1', name: 'Bash', input: { command: "cat <<'EOF' > tests/tests/a.rs\nfn a() {}\nEOF" } },
   }
   // One world and one brief: each writer's transcript is reported in turn, the report written again.
-  const w = porting('report-reading', ['crates/pinax-kernel/src/lib.rs'])
+  const w = porting('report-reading')
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
-  const facts = JSON.parse(brief.out).facts
   let n = 0
   for (const [name, writer] of Object.entries(writers)) {
     const t0 = Date.now() + 60000 + 1000000 * n++
@@ -337,13 +336,13 @@ test("the report records the builder's reading before its first write, through a
     const shell = (id, command) => ({ type: 'tool_use', id, name: 'Bash', input: { command } })
     w.transcript([
       // Its opening context: 25,010 tokens.
-      request('m1', at(10), usage(20000, 10, 5000), [read('r1', facts)]),
+      request('m1', at(10), usage(20000, 10, 5000), [read('r1', 'docs/design/epics/ep01-a.md')]),
       toolResult('r1', at(11), 'f'.repeat(3000)),
-      // A file the facts file printed whole, read again, and the facts file read through the shell.
-      request('m2', at(20), usage(26000, 10, 1000), [read('r2', 'crates/pinax-kernel/src/lib.rs'), shell('r3', `cat ${facts}`)]),
+      // Two reads in one request, one through the shell.
+      request('m2', at(20), usage(26000, 10, 1000), [read('r2', 'crates/pinax-kernel/src/lib.rs'), shell('r3', 'cat Cargo.toml')]),
       toolResult('r2', at(21), 'k'.repeat(500)),
       toolResult('r3', at(21), 'f'.repeat(200)),
-      // A ranged read of it through the shell, and a file the facts file did not print, which counts not.
+      // A ranged read through the shell, and another file.
       request('m3', at(30), usage(30000, 10, 1000), [shell('r4', 'sed -n 1,5p crates/pinax-kernel/src/lib.rs'), read('r5', 'Cargo.toml')]),
       toolResult('r4', at(31), 'k'.repeat(100)),
       toolResult('r5', at(31), 'c'.repeat(700)),
@@ -351,7 +350,7 @@ test("the report records the builder's reading before its first write, through a
       request('m4', at(40), usage(60000, 10, 1000), [writer]),
       toolResult('w1', at(41), 'ok'),
       // After it, nothing counts.
-      request('m5', at(50), usage(62000, 10, 1000), [read('r6', facts)]),
+      request('m5', at(50), usage(62000, 10, 1000), [read('r6', 'Cargo.toml')]),
       toolResult('r6', at(51), 'f'.repeat(999)),
     ])
     const done = w.loop('report', '--status', 'stopped')
@@ -359,8 +358,8 @@ test("the report records the builder's reading before its first write, through a
     const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
     assert.deepEqual(
       r.reading,
-      { first_write: at(40), requests: 3, context: 36000, facts_bytes: 3200, reread_bytes: 600 },
-      `${name}: the requests before the first write, its context there less the opening one, the facts file's bytes read and the whole-printed files' read again`,
+      { first_write: at(40), requests: 3, context: 36000 },
+      `${name}: the requests before the first write and its context there less the opening one`,
     )
   }
 })

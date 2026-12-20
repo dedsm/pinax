@@ -10,11 +10,10 @@ hooks:
 ---
 
 Builds one story of an epic in this session, the one that reads this: you write its tests and its code yourself, and a
-few scripts give you the facts, prove each step and keep the records (`.claude/skills/pinax/loop/loop.mjs`, run with
+few scripts brief the story, prove each step and keep the records (`.claude/skills/pinax/loop/loop.mjs`, run with
 `node`). There is no plan and no approval step: the design is settled in the epic before this runs, and a story that
-is not ready goes back to its epic. Your judgment goes to the code, the tests and the answers to findings; every fact
-(the story, its criteria, its done check, where each crate lives, the risk, the models, whether the tests were red,
-whether the gate passed, whether CI passed) comes from a script, never from browsing or from memory.
+is not ready goes back to its epic. The loop's verdicts (ready, red, the gate, a settled review, CI) come from its
+scripts, never from your own reading; how you prepare is yours (D-024).
 
 A story is two commits or more on the checkout's `main`, ahead of `origin/main`, each with the `Story: <id>` trailer:
 first its tests alone, which the red script proves fail, then the code that makes them pass, and a commit per fix after
@@ -29,12 +28,8 @@ record names the loop's commit and digest. Each step exits 0 when it did its wor
 
 A build session starts at the model and the effort its brief sets, since nothing inside a session changes its effort:
 `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>` prints its command line (`claude --model <model> --effort
-<effort> '/pinax:feat <epic> <story>'`), which David runs. Issue together the reads you already know you need, as
-several tool calls in one message or one shell command that prints several ranges: each request re-reads the whole
-context, and the tally counts the read requests that directly follow another. This skill carries the loop's read
-guard (`loop/guard.mjs`, in its frontmatter, and in the reviewers' agent): reading a file past 32 KB whole, by Read
-without a range or a shell command such as `cat`, is refused; search it, then read the range you need. The loop's own
-records (the facts file, a brief) pass whole.
+<effort> '/pinax:feat <epic> <story>'`), which David runs. This skill carries the loop's read guard (`loop/guard.mjs`,
+in its frontmatter): reading a file past 32 KB whole is refused; search it, then read the range you need.
 
 ## Current state
 
@@ -59,34 +54,22 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    story, the criteria naming it, its done check's commands, the size and the risk the story declares with their
    reasons, as the epic reader gives them at `origin/main` (D-007), the risk never below
    what its diff already triggers or a spec's own `Risk: high.` (no list of paths predicts a trigger or calls a
-   reviewer before the code: the diff's paths do, D-010), the contexts its Contexts line declares, and the models:
+   reviewer before the code: the diff's paths do, D-010), the contexts its Contexts line declares (the crates it may
+   touch; they choose no files, D-024), and the models:
    yours (Opus, at the risk's effort, or the effort trial's for an XS or S story) and each reviewer's. A size declared
-   with no reason is a gap it names. A Read line naming a file `origin/main` does not hold makes the story not ready.
+   with no reason is a gap it names.
    A flag (a done check long enough to prescribe its proofs, or one that runs more than the black-box tests and
    `scripts/dev check`: the epics index's "Slicing") never stops the build: your report says so.
-   It also writes the builder's facts file, which its `facts:` line names: the story's own section of its epic, then
-   the Read list it computes at `origin/main` (D-010), each entry with why. It prints whole, numbered, only what you
-   must work from word for word: the story's section, the glossary's text of each command its Commands line names, the
-   lines of brain.py its `Brain's behaviour (brain.py lines):` line cites, under a heading that calls them brain's
-   behaviour to match at the published language, never code to translate, and the files its Read line names. Every
-   other file it computes
-   (each command's module, each declared context's crate root, the files declaring its ports and its published files)
-   it gives as an outline: its path, size and why, and its public items each with its line number, never its text; a
-   generated file by its path and size alone. It stays within 32 KB: a cited range past it is cut at a line's end,
-   a Read file past it outlined and named so. It says what to read, never what to change. Read the facts file
-   before any other; open an outlined file at the ranges you need, never whole, and explore
-   (grep, ls, find) as you need. Brain is the
-   reference for what the story does (AGENTS.md, "The reference behaviour"): read it read-only, for what a command
-   prints, refuses, writes and exits with, never for how. A refactor (its `refactor:` line, the story's Refactor field)
-   changes no behaviour: its outcome is our own code gone, a tool in its place, with every behaviour kept.
-   For a build P51's trial covers (an M story while three have not landed with one; its `scout:` line), `next` names
-   the scout before the tests: start it with the Agent tool as `subagent_type: pinax-scout` (on Haiku, read-only),
-   its description `scout`, its prompt only `Read <its brief's path> and do what it says.` (the brief writes
-   `scout-brief.md` beside the facts file), and when it ends run `node .claude/skills/pinax/loop/loop.mjs scout record
-   <agent id>`, which keeps its digest (`digest.md`): where each thing the story's code will call, extend or follow
-   is, by path, line range and signature. Read the facts file and the digest, then write the tests from them, opening
-   only the ranges you will edit; the report counts what you read of the files the digest named before your first
-   write.
+   It prints the story's own section of its epic (its path and lines, then its text) and two pointers, never their
+   text: the lines of brain.py its `Brain's behaviour (brain.py lines):` line cites (`brain:`), and where the glossary
+   has each command its Commands line names (`glossary:`). Read the section; read brain's cited lines and the
+   glossary's entries when you write the tests, since the published language must match them exactly. Brain is the
+   reference for what the story does, never how (AGENTS.md, "The reference behaviour"): read it read-only. Find the
+   rest your own way; if you want a map first, start `pinax-scout` (the Agent tool, `subagent_type: pinax-scout`,
+   description `scout`) with a question, such as where you would look to do something, given this story: on Haiku and
+   read-only, it answers with paths, line ranges and signatures, and the tools or crates that already do a job. A
+   refactor (its `refactor:` line, the story's Refactor field) changes no behaviour: its outcome is our own code
+   gone, a tool in its place, with every behaviour kept.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
    harness, `pinax_spec::Sandbox`); a helper several tests need goes into the harness (`tests/src/lib.rs`). The tests
    commit holds test paths alone (`tests/`, `crates/<crate>/tests/`), and they must build against the code as it is:

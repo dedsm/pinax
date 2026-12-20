@@ -7,10 +7,9 @@
 // the commit and its digest in every record. PINAX_LOOP=branch runs the branch's own copy instead, for a change
 // built while origin/main has no loop, and every record says so.
 //
-//   brief <epic> [<story>]       the story, its criteria, its done check, its facts, its risk, and the next step
+//   brief <epic> [<story>]       the story, its criteria, its done check, its risk, its section and pointers, and the next step
 //   start <epic> <story>         the command line that starts the story's build session, at its brief's model and effort
 //   next                         the one next step, from the branch's state
-//   scout record <agent>         the scout's digest, read from its own transcript (P51's trial on M builds, ST86)
 //   red                          the tests commit, proven failing on an assertion
 //   gate                         the formatter, the full check, the done check's commands, the size: a record per commit
 //   review brief <kind>          a reviewer's brief, written by the script (general, docs, security, tests, fix,
@@ -35,7 +34,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { HERE, Stop, config, currentStory, event, fault, git, now, refuse, top } from './lib.mjs'
 
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
-const EVENTS = new Set(['brief', 'scout', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'report'])
+const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'report'])
 
 // The modules of a loop's folder that do not parse, by path: an import's error names none (node 24's SyntaxError
 // stack holds only node's own frames), node --check names each. Run only once a module has failed to load.
@@ -110,7 +109,6 @@ const STEPS = {
   brief: () => import('./brief.mjs').then((m) => m.brief),
   next: () => import('./brief.mjs').then((m) => m.next),
   start: () => import('./brief.mjs').then((m) => m.start),
-  scout: () => import('./scout.mjs').then((m) => m.scout),
   red: () => import('./red.mjs').then((m) => m.red),
   gate: () => import('./gate.mjs').then((m) => m.gate),
   ready: () => import('./gate.mjs').then((m) => m.ready),

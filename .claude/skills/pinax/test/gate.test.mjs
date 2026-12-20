@@ -93,10 +93,8 @@ test('the gate and the general reviewer\'s brief name a published file the chang
 test("the glossary gap follows the declaration's table alone, on the diff, and the brief no longer looks for it in a list of paths", () => {
   // The cli's arguments are published language in the checkout, but this table's contexts publish no such path.
   const w = world('glossary-table-only', { declaration: TABLE })
-  // A Read line naming a published file is something to read, never a gap.
   w.land({ 'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n' }, 'feat(new): the wire')
   w.sh(['git', 'pull', '-q', '--rebase', 'origin', 'main'])
-  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, read: [{ path: 'crates/pinax-new/src/wire.rs', why: 'the wire' }] } } })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.out + brief.err)
   assert.deepEqual(JSON.parse(brief.out).gaps, [], 'no gap at brief time: the brief reads no list of paths for it')

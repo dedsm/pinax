@@ -10,8 +10,8 @@
 //!
 //! An open story declares the contexts it works in (D-010), by the names the loop's table of the architecture
 //! declaration gives them (`.claude/skills/pinax/loop/declaration.json`, which archcheck derives), and may name the
-//! commands it adds or extends and the files worth reading first, and, a refactor, what it keeps and deletes; a done
-//! story's Files are history, never read.
+//! commands it adds or extends and, a refactor, what it keeps and deletes; a done story's Files and Read lines are
+//! history, never read (D-024: the builder chooses its own reading).
 
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
@@ -50,8 +50,6 @@ struct Story {
     contexts: Vec<String>,
     /// The verbs of the commands it adds or extends (its optional Commands line: `pinax <verb>`, …).
     commands: Vec<String>,
-    /// The existing files worth reading as context, each with its reason (its optional Read line).
-    read: Vec<ReadEntry>,
     /// What a story that changes no behaviour keeps and deletes (its optional Refactor line); none for any other.
     refactor: Option<String>,
     /// Where its section is in its epic's file: from its heading's line to its last line before the next heading, each
@@ -66,12 +64,6 @@ struct Story {
 struct Section {
     start: usize,
     end: usize,
-}
-
-#[derive(Serialize, Clone, Debug, Default)]
-struct ReadEntry {
-    path: String,
-    why: String,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -392,10 +384,10 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
                         }
                         "Contexts" => story.contexts = contexts(&value),
                         "Commands" => story.commands = commands(&value),
-                        "Read" => story.read = reads(&value),
                         "Refactor" => story.refactor = Some(value).filter(|v| !v.is_empty()),
-                        // A done story's Files are history: noted, never read (D-010). Its entries are nested list
-                        // items, which no field takes.
+                        // A done story's Read line is history, never read (D-024): which files to read is the
+                        // builder's to find. Its Files are history too: noted, never read (D-010). Their entries are
+                        // nested list items, which no field takes.
                         "Files" => story.has_files = true,
                         _ => {}
                     }
@@ -434,7 +426,7 @@ fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<String> {
     let mut out = Vec::new();
     if e.has_files {
         out.push(format!(
-            "story {} still lists Files: an open story declares its Contexts (and, if it likes, Commands and Read) \
+            "story {} still lists Files: an open story declares its Contexts (and, if it likes, Commands) \
              in their place (docs/design/epics/index.md, Format; D-010)",
             e.id
         ));
@@ -522,24 +514,6 @@ fn spec_risk(value: &str) -> Option<String> {
         let rest = &after[level.len() + 1..];
         (starts && (rest.is_empty() || rest.starts_with(char::is_whitespace))).then(|| level.to_string())
     })
-}
-
-/// The entries of a Read line, `` `path` — why; `path` — why ``: each path its code span, each reason the words after
-/// it, an entry ending where a `;` is followed by the next entry's code span.
-fn reads(value: &str) -> Vec<ReadEntry> {
-    let mut out = Vec::new();
-    let mut rest = value.trim();
-    while let Some(after) = rest.strip_prefix('`') {
-        let Some((path, tail)) = after.split_once('`') else { break };
-        let (why, next) = match tail.find("; `") {
-            Some(at) => (&tail[..at], &tail[at + 2..]),
-            None => (tail, ""),
-        };
-        let why = why.trim().trim_start_matches(['—', '–', '-']).trim().trim_end_matches(['.', ';']).trim();
-        out.push(ReadEntry { path: path.trim().to_string(), why: why.to_string() });
-        rest = next.trim_start();
-    }
-    out
 }
 
 /// Whether a line, its indent trimmed, starts a list item that interrupts the lines it follows: a bullet (`-`, `*`,

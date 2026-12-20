@@ -101,7 +101,6 @@ export const epicJson = (status = 'open') => ({
           done_commands: ['scripts/dev test tests/tests/a.rs', 'scripts/dev check'],
           contexts: ['Kernel'],
           commands: [],
-          read: [],
           refactor: null,
           section: { start: 3, end: EPIC.trimEnd().split('\n').length },
         }
@@ -437,23 +436,11 @@ export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/S
 // A landed build as its report has it: the loop its brief ran on, its cost and time, its findings by severity and the
 // CI runs red on its pushed head (none known when null); given, the risk it declared, its findings by reviewer kind and
 // its builder's reading before its first write. Its findings are the general reviewer's unless `byKind` says otherwise.
-export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, reading = null, scout = null } = {}) => {
+export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, reading = null } = {}) => {
   const r = reportOf(story, { size, dollars, at, start: at, end: at })
   r.usage.minutes = minutes
   // The builder's reading before its first write, as its report recorded it (ST72); none for a report from before.
   if (reading) r.reading = reading
-  // A build the scout's trial covered (ST86): briefed with a scout, and the scout's role, its dollars as given.
-  if (scout) {
-    r.models = { ...(r.models || {}), scout: { model: 'haiku', trial: true } }
-    r.usage.roles.scout = {
-      model: 'claude-haiku-5-5',
-      tokens: { input: 200, output: 20000, cache_read: 2000000, cache_write: 100000 },
-      dollars: scout.dollars,
-      requests: 25,
-      tools: { Read: 10, Bash: 10 },
-      failures: 0,
-    }
-  }
   r.ran_on = ranOn
   const n = Object.values(severities).reduce((a, b) => a + b, 0)
   r.review = { findings: n, fixed: n, rejected: 0, severities, by_kind: byKind || { general: { findings: n, severities } } }
@@ -512,11 +499,11 @@ export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn n
 export const pubFns = (n, tag = 'f') => Array.from({ length: n }, (_, i) => `pub fn ${tag}_${String(i + 1).padStart(5, '0')}() {} //${'.'.repeat(39 - tag.length - 21)}`).join('\n') + '\n'
 // `n` numbered lines of 40 bytes each: 1,000 of them pass the 32 KB a file is given whole.
 export const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
-// The planted epic with its story's line citing brain and a Read line naming `read`.
-export const portingEpic = (read, ports = "Brain's behaviour (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.") =>
+// The planted epic with its story's line citing brain, and a Commands line naming `commands` when given.
+export const portingEpic = (ports = "Brain's behaviour (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.", commands = []) =>
   EPIC.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
     /- \*\*Contexts\*\*: Kernel\n$/,
-    `- **Contexts**: Kernel\n- **Read**: ${read.map((f) => `\`${f}\` — worth reading`).join('; ')}\n`,
+    `- **Contexts**: Kernel\n${commands.length ? `- **Commands**: ${commands.map((v) => `\`pinax ${v}\``).join(', ')}\n` : ''}`,
   )
 // Files committed and pushed, so origin/main holds them.
 export const atBase = (w, files, subject = 'chore: files the base holds') => {
@@ -525,22 +512,18 @@ export const atBase = (w, files, subject = 'chore: files the base holds') => {
   w.sh(['git', 'commit', '-q', '-m', subject])
   w.sh(['git', 'push', '-q', 'origin', 'main'])
 }
-// A world whose story ports brain.py lines and names `read` on its Read line, in the context Kernel; `texts`, given,
+// A world whose story cites brain.py lines, in the context Kernel, brain.py where the config's reference.file says
+// (`brain`, under the world's folder), its section where the epic reader says and its commands given; `texts`, given,
 // are files origin/main holds.
-export const porting = (name, read, { brain = 'brain/brain.py', ports, texts = {} } = {}) => {
-  const w = world(name, { epic: portingEpic(read, ports), config: (c) => { c.facts = { ...(c.facts || {}), reference: path.join(BASE, name, brain) } } })
+export const porting = (name, { brain = 'brain/brain.py', ports, commands = [], texts = {}, declaration } = {}) => {
+  const epic = portingEpic(ports, commands)
+  const w = world(name, { epic, declaration, config: (c) => { c.reference = { ...(c.reference || {}), file: path.join(BASE, name, brain) } } })
   if (Object.keys(texts).length) atBase(w, texts)
   const said = epicJson()
-  said.story.read = read.map((p) => ({ path: p, why: 'worth reading' }))
-  said.story.section = { start: 3, end: portingEpic(read, ports).trimEnd().split('\n').length }
+  said.story.commands = commands
+  said.story.section = { start: 3, end: epic.trimEnd().split('\n').length }
   w.answers({ 'epic.json': said })
   return w
-}
-export const builderFacts = (w, brief) => {
-  const data = JSON.parse(brief.out)
-  assert.ok(data.facts, `the brief names its facts file: ${brief.out}`)
-  assert.match(brief.err, new RegExp(`^facts: ${data.facts.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b.*read it before any other file`, 'm'))
-  return fs.readFileSync(path.resolve(w.work, data.facts), 'utf8')
 }
 // The reviewer's brief of a kind, its text.
 export const briefText = (dir, kind) => fs.readFileSync(briefOf(dir, kind), 'utf8')

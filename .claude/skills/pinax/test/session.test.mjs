@@ -156,18 +156,12 @@ test("the loop's sessions alone carry the guard: the feat and review skills and 
   }
 })
 
-test('AGENTS.md and the README say how a build session starts and why; the feat skill and the reader agent ask for reads together; the retro skill gives the proposer the brief alone', () => {
+test('AGENTS.md and the README say how a build session starts and why; the retro skill gives the proposer the brief alone', () => {
   const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8').replace(/\s+/g, ' ')
   for (const rel of ['AGENTS.md', '.claude/skills/pinax/README.md']) {
     const text = read(rel)
     assert.match(text, /loop\.mjs start <epic> <story>/, `${rel} names the start command`)
     assert.match(text, /nothing inside a session (?:can )?changes? its effort/i, `${rel} says why`)
-  }
-  for (const rel of ['.claude/skills/pinax/skills/feat/SKILL.md', '.claude/agents/pinax-reader.md']) {
-    const text = read(rel)
-    assert.match(text, /reads you already know you need/i, `${rel} asks for the reads together`)
-    assert.match(text, /several tool calls in one message/i, rel)
-    assert.match(text, /re-reads the whole context/i, `${rel} says why`)
   }
   const retro = read('.claude/skills/pinax/skills/retro/SKILL.md')
   assert.match(retro, /never a prompt of your own/i, 'the proposer gets the brief retro brief writes')

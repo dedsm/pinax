@@ -373,61 +373,6 @@ const trialOf = (cfg, all, landed) => {
   }
 }
 
-// The scout's trial (P51, ST86): its builds, landed, briefed with a scout that ran (its role in the report).
-export const scoutBuilds = (rs) => rs.filter((r) => r.models?.scout && r.usage?.roles?.scout)
-// Its builds against the builds of its sizes before the first of them, none briefed with a scout (the last
-// retro.judge.before of them, as the judge takes a side): each side's median dollars, its median reading before the
-// first write (its requests and its context, from `reading`, which both sides' reports hold) and the general reviewer's
-// findings a build; the trial's side adds the scout's dollars and the bytes the builder read of the files its digest
-// named. Nothing here keeps or drops the scout: the retro after its builds proposes, David decides. Null with no scout
-// in the config.
-const scoutOf = (cfg, all) => {
-  const s = cfg.models?.scout
-  if (!s) return null
-  const trial = scoutBuilds(all)
-  const first = trial[0] || null
-  const before = all.filter((r) => !r.models?.scout && (s.sizes || []).includes(sizeOf(r)) && (!first || byTime(r, first) < 0)).slice(-(cfg.retro?.judge?.before || 10))
-  const med = (xs, places = 2) => {
-    const known = xs.filter(Number.isFinite)
-    return known.length ? round(median(known), places) : null
-  }
-  const side = (rs) => {
-    const general = rs.map((r) => generalOf(r)?.findings).filter(Number.isFinite)
-    return {
-      builds: rs.length,
-      dollars: med(rs.map((r) => r.usage?.dollars)),
-      requests: med(rs.map((r) => r.reading?.requests), 0),
-      context: med(rs.map((r) => r.reading?.context), 0),
-      findings: general.length ? round(mean(general)) : null,
-    }
-  }
-  return {
-    model: s.model,
-    sizes: s.sizes || [],
-    of: s.builds,
-    builds: trial.length,
-    // The landed time of the build that completed the count: the retro after it retires the measure.
-    counted_at: trial.length >= s.builds ? trial[s.builds - 1].at || null : null,
-    trial: {
-      ...side(trial),
-      scout_dollars: med(trial.map((r) => r.usage.roles.scout.dollars)),
-      digest_bytes: med(trial.map((r) => r.reading?.digest_bytes), 0),
-    },
-    before: side(before),
-  }
-}
-const scoutText = (x) => {
-  if (!x) return []
-  const or = (n, f = String) => (n === null || n === undefined ? 'not recorded' : f(n))
-  const t = x.trial
-  const b = x.before
-  return [
-    `scout on ${x.model} over ${x.sizes.join(' and ')} builds: ${x.builds} of ${x.of} builds; dollars ${or(t.dollars, money)} a build against ${or(b.dollars, money)} before (${b.builds} build${b.builds === 1 ? '' : 's'}); ` +
-      `reading before the first write ${or(t.requests)} requests, context ${or(t.context, grouped)} tokens against ${or(b.requests)} requests, ${or(b.context, grouped)} tokens; ` +
-      `general findings ${or(t.findings)} a build against ${or(b.findings)}; the scout ${or(t.scout_dollars, money)} a build; the builder read ${or(t.digest_bytes, grouped)} bytes of the files its digest named`,
-  ]
-}
-
 // What CI and the full check spent on a build (AC73), from its report: its CI runs' wall (the longest of them, the
 // runs going side by side), its longest job, each job's wall, whether the compile cache was cold, and the full check's
 // wall per phase from its last gate that measured them. A report written before CI was recorded records none.
@@ -598,7 +543,8 @@ export const defectsOf = (root, cfg) => {
 
 // The builder's reading before its first write, beside dollars (P38): each measure's median over the builds whose
 // report recorded it, with how many did; null when none did. Never a regression by itself: it says why dollars moved.
-const READING = ['requests', 'context', 'facts_bytes', 'reread_bytes']
+// A report from before D-024 also holds the bytes of the facts file read and read again, which nothing reads now.
+const READING = ['requests', 'context']
 const readingSide = (rs) => {
   const known = rs.filter((r) => r.reading && READING.every((k) => Number.isFinite(r.reading[k])))
   if (!known.length) return null
@@ -606,7 +552,7 @@ const readingSide = (rs) => {
 }
 const readingText = (x) =>
   x
-    ? `context ${grouped(x.context)} tokens, ${x.requests} requests, facts read ${grouped(x.facts_bytes)} bytes, read again ${grouped(x.reread_bytes)} bytes (${x.builds} build${x.builds === 1 ? '' : 's'})`
+    ? `context ${grouped(x.context)} tokens, ${x.requests} requests (${x.builds} build${x.builds === 1 ? '' : 's'})`
     : 'not recorded'
 
 // Each landed loop change on the base: a story whose commits change a file of the loop (or a commit with no story that
@@ -1031,8 +977,7 @@ export const tallyOf = (root, cfg) => {
     every: cfg.retro.every,
     proposals: cfg.proposals,
   }
-  const scout = scoutOf(cfg, all)
-  const measures = measuresOf(cfg, { trial, waits, retros, every, scout })
+  const measures = measuresOf(cfg, { trial, waits, retros, every })
   return {
     measures,
     undeclared: PRINTED.filter((key) => !measures.some((m) => m.key === key)),
@@ -1052,7 +997,6 @@ export const tallyOf = (root, cfg) => {
     cache: waits,
     models,
     trial,
-    scout,
     specs,
     misses,
     proposals: list,
@@ -1094,7 +1038,6 @@ const LINES = {
       ]
     : [],
   forecast: (t, cfg) => missesText(t.misses),
-  scout: (t, cfg) => scoutText(t.scout),
   judge: (t, cfg) => [
     ...changesText(t.changes, t.shown, cfg.retro.judge.least),
     ...(t.defects.length ? [`defects found in landed code: ${t.defects.slice(-10).map((d) => `${d.fixes} (fixed by ${d.commit.slice(0, 12)}${d.story ? ` in ${d.story}` : ''})`).join(', ')}`] : []),
@@ -1113,9 +1056,8 @@ const linesOf = (t, cfg) => Object.fromEntries(PRINTED.map((key) => [key, LINES[
 
 // Each measure the config declares, with whether it is past the point at which it retires (its `retires.rule`): the
 // trial once it has counted its builds, the cache measure once it has measured the cache rule's builds, a measure set to
-// retire at a retro once one is held after the story it names landed, the scout's once a retro is held after the build
-// that completed its trial's count landed (ST86).
-const measuresOf = (cfg, { trial, waits, retros, every, scout }) =>
+// retire at a retro once one is held after the story it names landed.
+const measuresOf = (cfg, { trial, waits, retros, every }) =>
   (cfg.measures?.list || []).map((m) => {
     const r = m.retires || null
     const landedAt = r?.after ? every.find((b) => b.story === r.after)?.at : null
@@ -1127,9 +1069,7 @@ const measuresOf = (cfg, { trial, waits, retros, every, scout }) =>
           ? waits.last >= (cfg.cache?.builds || Infinity)
           : r.rule === 'retro'
             ? Boolean(landedAt) && retros.some((x) => Date.parse(x.at) > Date.parse(landedAt))
-            : r.rule === 'scout'
-              ? Boolean(scout?.counted_at) && retros.some((x) => Date.parse(x.at) > Date.parse(scout.counted_at))
-              : false
+            : false
     return { key: m.key, measure: m.measure, decision: m.decision, retires: r?.when || null, due, from: m.from || null }
   })
 

@@ -825,19 +825,6 @@ const messageText = (m) =>
     .map((b) => (b && b.type === 'text' ? b.text : b && b.type === 'tool_use' && /handback/i.test(b.name || '') ? String(b.input?.message || b.input?.report || '') : ''))
     .filter(Boolean)
     .join('\n')
-// What an agent's last message said, read from its own transcript, never retold: its text and its hand-back, the
-// last message that has either (ST86's scout keeps it as its digest).
-export const finalText = (transcript) => {
-  const lines = readLines(transcript)
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = lines[i].message
-    if (lines[i].type !== 'assistant' || !m || !Array.isArray(m.content)) continue
-    const text = messageText(m).trim()
-    if (text) return { text, model: m.model || null }
-  }
-  return { text: '', model: null }
-}
-
 // The JSON an agent's last message ends with, in a ```json fence: what the agent itself said, read from its own
 // transcript, never retold. A fence whose JSON does not parse gives no data and the parser's message, so a block that
 // is there but broken is told from one that is missing (P29).

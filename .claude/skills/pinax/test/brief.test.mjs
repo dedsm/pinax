@@ -138,12 +138,12 @@ test('the brief refuses a story with no risk or a risk with no reason, naming wh
 })
 
 test('what runs before the code follows the declared risk alone: the brief computes no triggers from a list of paths', () => {
-  // Declared low in a context a high trigger's paths hold, its Read line naming the declaration: the builder's effort
-  // and no reviewer of the tests follow the call, and no path predicts a trigger or calls a reviewer.
+  // Declared low in a context a high trigger's paths hold: the builder's effort and no reviewer of the tests follow the
+  // call, and no path predicts a trigger or calls a reviewer.
   const low = world('declared-low', { story: declaring('low: it adds one function and publishes nothing', 'M: one command') })
   low.land({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', [TOML_FILE]: '[project]\n' }, 'feat(gate): the gate')
   low.sh(['git', 'pull', '-q', '--rebase', 'origin', 'main'])
-  low.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'M', size_reason: 'one command', contexts: ['Gate'], read: [{ path: TOML_FILE, why: 'the map' }] } } })
+  low.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'M', size_reason: 'one command', contexts: ['Gate'] } } })
   const made = low.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(made.status, 0, made.out + made.err)
   let brief = JSON.parse(made.out)

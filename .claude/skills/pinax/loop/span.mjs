@@ -239,7 +239,7 @@ export const entriesOf = ({ project, session, span, prices, unpriced, reviewers 
     const meta = readJson(path.join(folder, `agent-${id}.meta.json`), {})
     const label = meta.description || id
     const kind = String(label).match(/^review:\s*(\S+)/)
-    // The scout of P51's trial is a role of its own (ST86), by its record's agent or its description.
+    // A scout the builder starts (its description `scout`) is a role of its own (D-024).
     const role = reviewers.get(id) || (kind ? `reviewer:${kind[1]}` : /^retro\b/.test(label) ? 'retro' : /^scout\b/.test(label) ? 'scout' : 'agent')
     // From its first request on: the prompt before it carries the parent session's start.
     entries.push({ id, label, role, ...measure(path.join(folder, n), (t) => t >= first, prices, unpriced) })
