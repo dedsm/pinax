@@ -29,6 +29,7 @@ mod reindex;
 mod review;
 mod rotate_log;
 mod state;
+mod sync;
 mod today;
 mod version;
 mod workspaces;
@@ -243,6 +244,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     let ran = match command {
         Command::Today => today::run(cx.clock, out).map(|()| 0).map_err(Stop::from),
         Command::Version(args) => version::run(args, cx, out),
+        Command::Sync(args) => sync::run(args, cx, out, err),
         Command::Config(args) => config::run(args, cx, out, err),
         Command::Encrypt(args) => encrypt::run(args, cx, out, err),
         Command::Normalize(args) => normalize::run(args, cx, out),

@@ -44,7 +44,7 @@ and 14134–14153 (the stamp), 14112–14131 (the put-back).
 - **Size**: M: one command and its dry run, in one context with the git adapter; the put-back on a refused commit is
   part of the sync it undoes, never usable apart.
 - **Risk**: high: sync rewrites a whole store and commits the result itself, putting it back on failure.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST24, ST34, ST30
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/sync.rs && scripts/dev check`

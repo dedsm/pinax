@@ -388,8 +388,10 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**"] },
   { part = "output", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/skew.rs",
-                              "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs"] },
-  { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs"] },
+                              "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs",
+                              "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs",
+                              "crates/pinax-lifecycle/src/ports.rs"] },
+  { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/sync_apply.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "manual_table", "clock"] },
@@ -401,7 +403,7 @@ reads = [
   { context = "capture", surface = ["log", "inbox"] },
 ]
 uses = []
-ports = ["RepoSetup"]
+ports = ["RepoSetup", "SyncRepo"]
 
 # ---------------------------------------------------------------- optional
 [[context]]
@@ -523,11 +525,12 @@ surface = ["repo", "universe", "snapshot", "staged", "diff", "index", "objects",
            "hooks_dir", "remote", "probe", "setup"]
 implements = ["kernel::Revisions", "pages::PageUniverse", "encryption::RepoProbe", "gate::StagedTree",
               "gate::PushRange", "gate::History", "commits::Index", "commits::HooksDir", "commits::Remote",
-              "activity::History", "activity::ActivityCache", "workspaces::DirProbe", "lifecycle::RepoSetup"]
+              "activity::History", "activity::ActivityCache", "workspaces::DirProbe", "lifecycle::RepoSetup",
+              "lifecycle::SyncRepo"]
 published = [
   { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs"] },
   { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/history.rs",
-                              "crates/pinax-git/src/objects.rs"] },
+                              "crates/pinax-git/src/objects.rs", "crates/pinax-git/src/index.rs"] },
   { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs", "crates/pinax-git/src/cmd.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"] }, { context = "pages", surface = ["ports"] },
@@ -535,7 +538,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"]
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
          { context = "exec", surface = ["run", "tool"] }]
-uses = ["git", "processes", "file system (.git/pinax; the store's files PageUniverse lists, and its walk, D-006; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020)"]
+uses = ["git", "processes", "file system (.git/pinax; the store's files PageUniverse lists, and its walk, D-006; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032)"]
 
 [[context]]
 id = "gitcrypt"
@@ -741,6 +744,10 @@ defined_in = "workspaces"
 adapters = ["git"]
 [[port]]
 name = "RepoSetup"
+defined_in = "lifecycle"
+adapters = ["git"]
+[[port]]
+name = "SyncRepo"
 defined_in = "lifecycle"
 adapters = ["git"]
 [[port]]

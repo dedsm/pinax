@@ -1,0 +1,62 @@
+//! `pinax sync [--dry-run]` (brain.py's `cmd_sync`, 13896–14109).
+
+use std::io::Write;
+
+use pinax_commits::hooks::require;
+use pinax_commits::reindex_staged::reindex_staged;
+use pinax_commits::writeset;
+use pinax_config::registry::KeysTable;
+use pinax_fs::store::is_dir;
+use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_kernel::relpath::RelPath;
+use pinax_lifecycle::init::files;
+use pinax_lifecycle::sync_apply::{Owners, Stopped, Store, sync};
+use pinax_lifecycle::sync_plan::{Plan, gap};
+use pinax_lifecycle::version::store_version;
+use pinax_pages::normalize::{Target, normalize};
+use pinax_pages::ports::PageUniverse;
+
+use super::{Context, Ran, Stop, activity, encrypted, generated_files, unreadable};
+use crate::args::{SyncArgs, VerbsTable};
+
+// The files a sync normalizes: what the index holds and what sync created, never an untracked draft.
+struct Listed(Vec<RelPath>);
+
+impl PageUniverse for Listed {
+    fn files(&self) -> Vec<RelPath> {
+        self.0.clone()
+    }
+}
+
+pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    cx.repository()?;
+    let gap = gap(&store_version(cx.files))?;
+    let template = files(&[&KeysTable, &VerbsTable])
+        .map_err(|missing| Refusal::new(RefusalCode::BadValue, format!("the manual: {missing}")))?;
+    let is_dir = |dir: &RelPath| is_dir(&cx.store.join(dir.as_str()));
+    let plan = Plan::make(gap, template, cx.files, &cx.universe.files(), &is_dir);
+    if args.dry_run {
+        write!(out, "{}", plan.dry_run())?;
+        return Ok(0);
+    }
+    let encrypted = encrypted(&cx.crypt_state());
+    let generated = generated_files(cx);
+    let paths = writeset::generated_files(&generated);
+    let owners = Owners {
+        hooks: &|| require(cx.git),
+        normalize: &|paths| {
+            let set = normalize(&Target::Store, &Listed(paths), cx.files, cx.clock.today())
+                .map_err(|e| unreadable(&e.path, e.error))?;
+            Ok(set.writes().iter().map(|write| (write.path.clone(), write.text.clone())).collect())
+        },
+        reindex: &|| reindex_staged(&generated, cx.git, cx.files, cx.writer, &encrypted),
+        generated: &paths,
+        warm: &|| activity::warm(cx),
+    };
+    let store = Store { files: cx.files, writer: cx.writer, clock: cx.clock, is_dir: &is_dir };
+    match sync(&plan, &store, cx.git, &owners, out, err) {
+        Ok(synced) => Ok(synced.exit_status()),
+        Err(Stopped::Refused(refusal)) => Err(Stop::Refused(refusal)),
+        Err(Stopped::Output(error)) => Err(Stop::Output(error)),
+    }
+}

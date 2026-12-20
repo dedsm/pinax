@@ -528,6 +528,10 @@
         {
           "name": "RepoSetup",
           "defined_in": "lifecycle"
+        },
+        {
+          "name": "SyncRepo",
+          "defined_in": "lifecycle"
         }
       ],
       "published": [
@@ -545,14 +549,18 @@
             "crates/pinax-lifecycle/src/version.rs",
             "crates/pinax-lifecycle/src/skew.rs",
             "crates/pinax-lifecycle/src/init.rs",
-            "crates/pinax-lifecycle/src/clone.rs"
+            "crates/pinax-lifecycle/src/clone.rs",
+            "crates/pinax-lifecycle/src/sync_plan.rs",
+            "crates/pinax-lifecycle/src/sync_apply.rs",
+            "crates/pinax-lifecycle/src/ports.rs"
           ]
         },
         {
           "part": "exit-statuses",
           "what": "exit statuses",
           "paths": [
-            "crates/pinax-lifecycle/src/version.rs"
+            "crates/pinax-lifecycle/src/version.rs",
+            "crates/pinax-lifecycle/src/sync_apply.rs"
           ]
         }
       ]
@@ -703,7 +711,8 @@
           "paths": [
             "crates/pinax-git/src/staged.rs",
             "crates/pinax-git/src/history.rs",
-            "crates/pinax-git/src/objects.rs"
+            "crates/pinax-git/src/objects.rs",
+            "crates/pinax-git/src/index.rs"
           ]
         },
         {

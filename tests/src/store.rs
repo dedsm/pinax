@@ -30,4 +30,16 @@ impl Sandbox {
     pub fn initialised_store_with(&self, args: &[&str]) -> Run {
         self.pinax(&[&["init"], args].concat())
     }
+
+    /// Makes the store's path a new store (`initialised_store`) with every file it holds committed, past the hooks (the
+    /// gate's first commit costs seconds no test of what follows needs): the store opted in to fixed-clock commits and
+    /// the activity warm off, so it ends current (v23) and clean, its hooks the real ones.
+    #[track_caller]
+    pub fn committed_store(&self) {
+        self.initialised_store().set_up();
+        self.git(&["config", "pinax.fixedClockCommits", "true"]).set_up();
+        self.warm("off");
+        self.git(&["add", "-A"]).set_up();
+        self.commit_past_hooks("store: the new store's files");
+    }
 }
