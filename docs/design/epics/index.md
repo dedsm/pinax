@@ -10,13 +10,23 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
   `test` (a black-box test), `check` (`scripts/dev check`), `doc` (a document), `person` (only the owner can check
   it). Required. A criterion, like a story's field, may wrap onto lines indented under it (by two spaces), which the
   epic reader joins; a nested list item under it is never part of it.
-- `## Stories`: one `### <story id>: <title>` per story, built in order. Under its title, its prose, and, for a story
-  that matches something brain does, a line of its own, `Brain's behaviour (brain.py lines):` then the ranges it
+- `## Stories`: one `### <story id>: <title>` per story, built in order. A story says what to build, never how
+  (D-028). Under its title: its outcome, one sentence through `pinax` (one per outcome when it bundles several); its
+  criteria, each `- **AC<n>** `<tag>`: <text>` as in the epic's list, at the published language (the command, what it
+  prints, writes and refuses, its exit and refusal code, and one example where a result could be computed two ways),
+  a criterion under a story being that story's alone, with no `(<story id>)` before its text, and held once, in the
+  story or in the epic's list; its departures from brain, what Pinax does differently on purpose, with who decided;
+  and, for a story that matches something brain does, a line of its own, `Brain's behaviour (brain.py lines):` then the ranges it
   cites (`Brain's behaviour (brain.py lines): 390–512, 9361–9366.`), the brain.py lines whose behaviour it matches: what a command prints, refuses, writes and exits with, matched at the
   published language (the glossary), never code to translate; brain's loops, parsers and Python types carry over only
   where the published result depends on them (AGENTS.md, "The reference behaviour" and rule 10). The brief finds the
-  line by the loop config's `reference.cited` and points the builder at the lines it cites, as the behaviour to
-  match, never printing them (D-024); `— (new)` cites none. Then these fields:
+  line by the loop config's `reference.cited` and prints the lines it cites as a reference, never their text (D-024)
+  and never an instruction (D-028); `— (new)` cites none. An open story never holds a crate, module, type, trait, port
+  or function name, a library or a tool invocation, an earlier story as the place a mechanism came from, which tests to
+  port, fixtures to create or helpers to write, nor a count of brain's lines: the epic reader refuses an open story
+  whose prose holds `crates/`, `src/`, `Brain tests to cover` or `Also: fixtures` as a problem of its epic, and the spec
+  reviewer judges what a pattern cannot. The architecture's checks, red, the tests reviewer and the reviewers judge how
+  it is built. Then these fields:
   - **Size**: XS, S or M, a judgement of what the story risks and holds, never its line count. The size picks the
     build's baseline in the loop's health and its effort trial; the guidelines below inform the call and set no limit.
     XS: one behaviour in one context, nothing published changing beyond a message. S: one behaviour or a small family
@@ -38,8 +48,8 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     relies on beyond its own new command. It is declared once the story's work starts, in a change to the specs that
     lands before the build, and the spec reviewer judges the call and its reason. `/pinax:feat`'s brief reads the
     size and the risk as `origin/main` has them, never as the build's checkout changes them, and refuses a story with
-    no risk or a risk with no reason (D-007, which says why). The declared risk sets the builder's effort and, at
-    high, a reviewer of the tests before the code, never below what the diff's paths already trigger or a done
+    no risk or a risk with no reason (D-007, which says why). The declared risk sets the builder's effort (every story with a red has a reviewer of its tests before the code,
+    whatever its risk, D-028), never below what the diff's paths already trigger or a done
     check's own `Risk: high.` sentence; before the code no list of paths predicts a trigger or calls a reviewer: the
     diff's paths do, once there is one (D-010).
     Once the code is in, the general reviewer re-rates the size and the risk, each with a reason, lower or higher;
@@ -57,9 +67,7 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     declared names, separated by semicolons (a name may hold a comma), in the declaration's order:
     `- **Contexts**: Pages; Command line (composition root)`. Acceptance tests and Documentation are every story's and
     are not named; Build and verification is named when the story changes the loop, the epic reader, archcheck, the
-    dev commands, Nix or CI, never for a dependency alone. Whatever
-    the build needs that a path alone would hint at (a harness helper, a fixture, a new crate, a library, a crate's own
-    tests, a Nix input) the story's prose says. The epic reader holds the names to the declaration's: an open story
+    dev commands, Nix or CI, never for a dependency alone. The epic reader holds the names to the declaration's: an open story
     with no Contexts, with a name the declaration does not hold, or with a Files list is a problem of its epic. The
     Contexts say which crates the story may touch and brief the architecture reviewer; they never choose the files the
     builder reads, which is the builder's to find (D-024). A story that changes the published language (a command,
@@ -70,8 +78,8 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     read: D-024).
   - **Commands** (optional): the commands the story adds or extends, `` `pinax <verb>`, `pinax <verb>` ``, each a verb
     the glossary's Command-line surface lists or one the story adds; left out when the story touches no command. A
-    command a criterion or the prose only mentions (another story's, or one the story runs) is not on it. The brief
-    points the builder at the glossary's entries of the commands on this line alone, never from the prose (D-024).
+    command a criterion or the prose only mentions (another story's, or one the story runs) is not on it. The
+    reviewers' briefs name the commands on this line, and the tests reviewer greps brain's tests for them (D-028).
   - **Refactor** (optional): for a story that changes no behaviour a person or an agent can see through `pinax` (see
     "Slicing"), what it keeps and what it deletes, in a sentence. Its done check is the black-box tests that already
     show what it keeps, then `scripts/dev check`. A test it adds pins what must not change and passes on the code as

@@ -47,6 +47,7 @@
   },
   "bounds": { "file": 32768, "total": 98304 },
   "decisions": "^docs/design/decisions/d-(\\d+)-[^/]+\\.md$",
+  "dependencies": { "lock": "Cargo.lock" },
   "generated": ["**/clippy.toml", ".claude/skills/pinax/loop/declaration.json"],
   "blackBox": {
     "check": "^scripts/dev check(?: --nix)?$",

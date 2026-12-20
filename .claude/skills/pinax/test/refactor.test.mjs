@@ -54,7 +54,7 @@ test('a refactor whose tests commit holds a failing test, a fix the swap makes, 
   const red = w.loop('red')
   assert.equal(red.status, 0, red.out + red.err)
   assert.match(red.out, /: red: 1 failed on an assertion/)
-  assert.equal(nextOf(w).step, 'build')
+  assert.equal(nextOf(w).step, 'review-tests', 'a story with a red has its tests read before the build (D-028)')
 })
 
 test('a refactor with no tests commit goes from its code to its gate', () => {
@@ -128,6 +128,9 @@ test('the brief and the general reviewer name a refactor with what it keeps and 
   assert.match(said, /a refactor/i)
   assert.ok(said.includes(REFACTOR), `the deletion its field names: ${said}`)
   assert.match(said, /deletion[^.]*against the diff/, 'checked against the diff')
+  // No tests reviewer read a refactor with no red: the general reviewer maps the criteria itself (D-028).
+  assert.match(said, /Then map each clause of each criterion below/)
+  assert.doesNotMatch(said, /the tests reviewer judged the tests/)
 })
 
 test("a refactor with no tests commit keeps its general review, before a rebase and after one that leaves its patch as it was (ST82's fault)", () => {

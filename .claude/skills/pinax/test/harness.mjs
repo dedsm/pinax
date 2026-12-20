@@ -341,7 +341,7 @@ export const reportOf = (story, { status = 'landed', size = 'S', dollars = 10, s
     },
   },
 })
-export const RED = junit([['works', 'assertion `left == right` failed']])
+export const RED = junit([['ac1_works', 'assertion `left == right` failed']])
 // node --test's JUnit report: a test case, no suite around it, its failure's cause written out.
 export const nodeJunit = (name, cause) =>
   `<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n<testcase name="${name}" classname="test" file="/x/.claude/skills/pinax/test/x.test.mjs" failure="m"><failure type="testCodeFailure" message="m">[Error [ERR_TEST_FAILURE]: m] {\n  code: 'ERR_TEST_FAILURE',\n  failureType: 'testCodeFailure',\n  cause: ${cause}: m\n}</failure></testcase>\n</testsuites>\n`
@@ -372,6 +372,7 @@ export const pushStory = (w, { push = true, extra = {} } = {}) => {
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
+  reviewBy(w, w.records, 'tests', 't1')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done'), ...extra }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
@@ -520,7 +521,7 @@ export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn n
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
-  if (nextOf(w).step === 'review-tests') reviewBy(w, w.records, 'tests', 't1')
+  reviewBy(w, w.records, 'tests', 't1')
   w.commit({ ...code, 'docs/design/epics/ep01-a.md': epic.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
 }

@@ -8,6 +8,8 @@
 // A refactor (its Refactor field, index.md) whose tests all pass on the code as it is has no red, and red says so
 // rather than failing it (exit 0, its record's `refactor` true); one whose tests commit holds a failing test is red as
 // any story; one with no tests commit is refused, its gate next.
+// Each `test` criterion naming the story, as its brief has them, needs a test named for it (`ac<n>_…`, lib.mjs namedFor)
+// that failed on an assertion: a criterion none proves red is named, and the run is not red (D-028).
 //
 // It runs where HEAD is the tests commit; when the branch has moved on, in a worktree of that commit of its own beside
 // the checkout, removed after.
@@ -24,6 +26,7 @@ import {
   git,
   head,
   launch,
+  namedFor,
   now,
   patchOf,
   readBrief,
@@ -175,16 +178,26 @@ export const red = async () => {
     if (tree) git(['worktree', 'remove', '--force', tree], { cwd: root, allow: true })
   }
   const onAssertion = proof.failed.filter((f) => f.assertion)
+  // Each `test` criterion of the brief needs a test named for it that failed on an assertion (D-028); a refactor's are
+  // kept, never proven red. One whose named tests all pass already is no refusal, since a criterion an earlier story made
+  // true has nothing left to fail: red names it, and the tests reviewer judges whether it was true or its tests assert
+  // nothing new.
+  const criteria = refactor ? [] : (said?.criteria || []).filter((c) => c.tag === 'test')
+  const failing = (c) => onAssertion.some((f) => namedFor(c.label, f.test))
+  const passing = criteria.filter((c) => !failing(c) && proof.passed.some((t) => namedFor(c.label, t))).map((c) => c.label)
+  const unproven = criteria.filter((c) => !failing(c) && !passing.includes(c.label)).map((c) => c.label)
   const why = proof.errors.length
     ? `${proof.errors.length} errored: ${proof.errors.map((e) => e.test).join(', ')}`
     : proof.setup.length
     ? `${proof.setup.length} failed in ${proof.setup.length === 1 ? 'its' : 'their'} setup: ${[...new Set(proof.setup.map((f) => f.what))].join(', ')}`
     : onAssertion.length
-      ? `${onAssertion.length} failed on an assertion`
+      ? unproven.length
+        ? `no test named for ${unproven.join(', ')} failed on an assertion: name each test for the criterion it proves (\`${unproven[0].toLowerCase()}_…\`), one at least failing for each`
+        : `${onAssertion.length} failed on an assertion`
       : proof.failed.length
         ? 'none failed on an assertion'
         : 'none failed'
-  const ok = onAssertion.length > 0 && proof.errors.length === 0 && proof.setup.length === 0
+  const ok = onAssertion.length > 0 && proof.errors.length === 0 && proof.setup.length === 0 && unproven.length === 0
   // A refactor's tests that all pass on the code as it is prove what it must keep: no red, and no verdict against it.
   const kept = Boolean(refactor) && !ok && !proof.failed.length && !proof.errors.length && !proof.setup.length && proof.passed.length > 0
   const record = {
@@ -197,6 +210,8 @@ export const red = async () => {
     ok,
     why: kept ? `a refactor: its ${proof.passed.length} ${proof.passed.length === 1 ? 'test passes' : 'tests pass'} on the code as it is, so it has no red` : why,
     refactor: kept,
+    unproven,
+    passing,
     ...proof,
     at: now(),
   }
@@ -206,6 +221,7 @@ export const red = async () => {
       ? `red at ${testsCommit.sha.slice(0, 12)}: a refactor with no red: ${record.why.replace(/^a refactor: /, '')}, as a refactor's should (the gate holds it to the black-box tests and goldens already there)`
       : `red at ${testsCommit.sha.slice(0, 12)}: ${ok ? 'red' : 'not red'}: ${why}`,
     ...onAssertion.map((f) => `  failed: ${f.test}`),
+    ...passing.map((l) => `  ${l}: its tests pass already, none failed: the tests reviewer judges whether it was true before this story or its tests assert nothing new`),
     ...proof.failed.filter((f) => !f.assertion).map((f) => `  failed, not on an assertion: ${f.test}: ${f.message}`),
     ...proof.errors.map((e) => `  errored: ${e.test}: ${e.message}`),
     ...proof.setup.map((f) => `  failed in its setup (${f.what}): ${f.test}: ${f.message}`),

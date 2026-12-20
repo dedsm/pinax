@@ -18,9 +18,12 @@ raised it, or, when the re-rating alone made it high, on the whole diff by the r
 architecture one (Opus) when the change, a story's or the specs', touches the declaration, its check or a decision
 record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`): AGENTS.md rules 1 to
 5, the declaration against the code, the generated files and a decision record in the same change; a fix after its
-review that touches those paths calls the architecture reviewer again, on the fixes since. A `tests` reviewer reads a
-tests commit before the build, and a `fix` reviewer the fixes, at high risk or once a critical or high finding of any
-record was fixed (the tests reviewer's included), from where they begin or since its own last review; a review first
+review that touches those paths calls the architecture reviewer again, on the fixes since. A `tests` reviewer (Opus) reads the
+tests commits of every story with a red before the build, whatever its risk (D-028): each criterion proven by a test
+named for it that failed at red, a wrong implementation that would pass named, the published language asserted alone,
+brain's cases the criteria reach that no test covers, and the text against brain's cited lines; `next` names `build`
+only once its findings are answered. A `fix` reviewer reads the fixes, at high risk or once a critical or high finding
+of any record was fixed (the tests reviewer's included), from where they begin or since its own last review; a review first
 due after the fixes never stands in for it. The general reviewer's brief lists the changed files of a context with
 published parts that no part names, and the glossary gap found on the diff: each file the change touches in a published
 part while it leaves the glossary unchanged, a fact to judge, never a refusal (AGENTS.md rule 7, D-010); it gives its

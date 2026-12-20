@@ -72,3 +72,9 @@ the land record and the report. Every Cachix write now waits for a merge.
 
 CI that is red on `main` itself after a merge (a tree the pull request's checks passed failing there), or the wait for
 checks costing more per story than the red runs on `main` cost before, in the tally's CI and health measures.
+
+## Amended (D-028)
+
+The squashed commit and the pull request are titled with the story's own title as a Conventional Commit, their body
+says what the story did, the merge commit carries the title, a short description and the trailers, and the squashed
+commit is signed as `git commit` would sign it.

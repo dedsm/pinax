@@ -7,7 +7,7 @@
 // the commit and its digest in every record. PINAX_LOOP=branch runs the branch's own copy instead, for a change
 // built while origin/main has no loop, and every record says so.
 //
-//   brief <epic> [<story>]       the story, its criteria, its done check, its risk, its section and pointers, and the next step
+//   brief <epic> [<story>]       the story, its criteria, its done check, its risk, its section and brain reference, and the next step
 //   start <epic> <story>         the command line that starts the story's build session, at its brief's model and effort
 //   next                         the one next step, from the branch's state
 //   red                          the tests commit, proven failing on an assertion

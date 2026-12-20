@@ -13,6 +13,7 @@ test('a red CI run asks for its fix before the next story', () => {
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
+  reviewBy(w, w.records, 'tests', 't1')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('review', 'brief', 'general').status, 0)

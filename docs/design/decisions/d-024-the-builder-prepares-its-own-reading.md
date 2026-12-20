@@ -77,3 +77,9 @@ The builds after this change against those before it, as the tally's judge compa
 risk, `retro.judge`): the reading before the first write, dollars, and the general reviewer's findings. Dollars or
 findings rising past the judge's thresholds with the reading no lower reverses it; a story class that misses brain's
 behaviour more often brings back a pointer, not a printed text.
+
+## Superseded in part (D-028)
+
+The brief no longer points the builder at the glossary's entries or tells it to read brain's cited lines when it
+writes the tests: it prints them as a reference. The scout agent is gone. That the builder chooses its own reading
+stands.

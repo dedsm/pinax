@@ -469,3 +469,38 @@ fn a_done_checks_own_risk_sentence_outside_a_code_span_is_its_spec_risk() {
     assert_eq!(with("`scripts/dev check`, which proves the rule `Risk: high.` quoted"), serde_json::Value::Null);
     assert_eq!(with("`scripts/dev check`; Risk: high."), serde_json::Value::Null, "not a sentence of its own");
 }
+
+#[test]
+fn a_criterion_under_a_story_is_that_storys_given_as_the_epics_are() {
+    let text = format!(
+        "{HEAD}- **AC1** `test`: (ST1) The epic's own.\n\n## Stories\n\n### ST1: The planted story\n\nWhat it does.\n\n\
+         - **AC2a** `test`: `pinax q` prints the page,\n  and exits 0.\n- **AC2b** `person`: David reads it.\n\n\
+         {READY}{ONE_CONTEXT}"
+    );
+    let read = read(&text);
+    assert_eq!(criterion(&read, "AC1"), "(ST1) The epic's own.");
+    assert_eq!(criterion(&read, "AC2a"), "(ST1) `pinax q` prints the page, and exits 0.");
+    assert_eq!(criterion(&read, "AC2b"), "(ST1) David reads it.");
+    assert_eq!(read["story"]["size"], "XS", "a criterion is no field");
+}
+
+#[test]
+fn an_open_story_that_says_how_to_build_it_is_a_problem_of_its_epic_and_a_done_one_is_not() {
+    for (how, word) in [
+        ("Neutral ids live in crates/pinax-meetings.", "`crates/`"),
+        ("The parser goes in src/parse.rs.", "`src/`"),
+        ("Brain tests to cover: test_fast_series.", "`Brain tests to cover`"),
+        ("Also: fixtures: tests/fixtures/golden/series", "`Also: fixtures`"),
+    ] {
+        let text = planted("- **AC1** `test`: (ST1) It works.\n", &format!("{how}\n\n{READY}{ONE_CONTEXT}"));
+        let why = not_ready(&text, &["EP9", "--story", "ST1"]);
+        assert!(
+            why.iter().any(|w| w.contains("story ST1 says how to build it") && w.contains(word) && w.contains("D-028")),
+            "{how}: {why:?}"
+        );
+        let done = text.replace("- **Status**: open", "- **Status**: done");
+        let read = epic(&done, &["EP9", "--story", "ST1"]).code(1).json();
+        let why = read["not_ready"].as_array().cloned().unwrap_or_default();
+        assert!(!why.iter().any(|w| w.as_str().unwrap_or("").contains("says how to build it")), "{why:?}");
+    }
+}

@@ -6,27 +6,40 @@
 
 ## Acceptance criteria
 
-- **AC1** `test`: (ST35) plan (fixed/exclude/mkdir/create/replace/remove), dry run, refusals (plain, dirty, skew ahead), apply, normalize, gitkeeps, untrack ignored, staged reindex, log entry, mechanical commit, put-back on failure, stamp last, warm. An unstamped store is not stamped, and says why. A store stamped below v22 is refused (VersionSkew, exit 1), the store unchanged.
-- **AC2** `test`: (ST37) `pinax sync` on a store with .brain-version 22 / brain.toml:; Renames brain.toml → pinax.toml and .brain-version → .pinax-version (23, stamped last).; Rewrites .gitattributes (G4 still accepts brain's released blobs in history).; Replaces the manual files and converts generated-region markers.; Reinstalls the hook shims and re-points the filters.; Rebuilds the activity cache into .git/pinax/ (the old .git/brain/ is left alone).; Reports the machine-config moves: ~/.config/brain/local.toml store table and notify state, with exact remedies.; Makes one mechanical commit `pinax sync: adopt brain v22 (v22 → v23)` with the Pinax-Mechanical trailer, passing the gate. `--dry-run` lists all of the above.; Refuses brain stores below v22 ("run brain sync first"), plain stores, and dirty trees.; History stays readable: brain mechanical commits stay mechanical, and brain-gate messages stay generated.
-- **AC3** `test`: (ST36) what brain.nix plus agent-harness/default.nix do:; git-crypt with the short-files patch baked into the package together with dstask and Neovim (tool paths compiled in through build env; no source placeholders).; `home.packages` = pinax + the patched git-crypt.; An activation step that runs `pinax hooks --install` and `pinax encrypt --repoint` on every switch when ~/pinax/.git exists, and otherwise prints the init hint.; A systemd user timer (`*:0/15`, Persistent) and a launchd agent (0/15/30/45) running `notify --claim` (rc 3 → exit), then `health --notify`, through notify-send / the macOS notifier.; Claude Code skill + templates and a SessionStart health hook (jq systemMessage + additionalContext; `where --hook --dir --session claude-code:<sid>`).; An Antigravity plugin (plugin.json, skill, hooks.json SessionStart, timeout 15).; Hook wrappers switch on the typed exit statuses (0 ok, 1 tokens, 2 internal error); no guessing from output.; No herdr mod.; `scripts/dev check --nix` runs `nix flake check` (module eval test + hook-script tests + package checks).
+Each story holds its own criteria, under it (D-028).
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate), and names the brain tests whose cases it must cover. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`. Stories plug into the hooks and traits their host context already has; none needs a stand-in.
+Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate). The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`.
 
 ## Stories
 
 ### ST35: Lifecycle III: sync [--dry-run]
 
-`pinax sync [--dry-run]`: plan (fixed/exclude/mkdir/create/replace/remove), dry run, refusals (plain, dirty, skew ahead), apply, normalize, gitkeeps, untrack ignored, staged reindex, log entry, mechanical commit, put-back on failure, stamp last, warm. An unstamped store is not stamped, and says why.
+`pinax sync` brings a Pinax store's mechanical files up to the current templates and commits the result itself, and
+`--dry-run` shows what it would do.
 
-Pinax accepts no store below v22: a Pinax store is v23 from `pinax init`, and ST37 refuses a brain store below v22. So brain's migrations of earlier versions are dead code for Pinax and are not carried over: no `inbox` action (the v21 → v22 inbox, brain.py 13864–13909, its plan entry 13986–13990 and its apply 14039–14040; the dry run never lists it), and no judgment-migration table (`JUDGMENT_MIGRATIONS`, brain.py 13814–13861: v8, v11, v12, v14, v16 and v17, every one below v22). The stamp (brain.py 14099–14105, 14134–14153) keeps the one case left: a store with no stamp is NOT stamped, with brain's reason ("the store has never been stamped — its schema state is unknown"); a stamped store is stamped v23. Pinax is not in use, so nothing it landed is owed such a migration either. So that no store below v22 reaches a sync that has dropped them, `pinax sync` (and its dry run) refuses a store whose `.pinax-version` reads below 22 before it plans anything, the store unchanged: VersionSkew, exit 1, its message naming the store's version and that sync starts at v22, with the remedy ST37 gives a brain store below v22 (bring it to v22 with brain sync first). It is a new refusal of the published language, which the glossary names with `pinax sync` in this story (AGENTS.md rule 7), and a black-box test in tests/tests/sync.rs shows it.
+- **AC1a** `test`: `pinax sync --dry-run` prints the plan, each entry one of fixed, exclude, mkdir, create, replace or
+  remove, and changes nothing.
+- **AC1b** `test`: `pinax sync` refuses a plain (unencrypted) store, a dirty tree, and a store stamped ahead of the
+  binary, exit 1 and the store unchanged; and a store whose `.pinax-version` reads below 22, before it plans anything:
+  VersionSkew, exit 1, naming the store's version, that sync starts at v22, and the remedy (bring it to v22 with
+  brain sync first).
+- **AC1c** `test`: `pinax sync` applies the plan, normalizes the pages, keeps the `.gitkeep` files, untracks the files
+  now ignored, reindexes, logs an entry, and makes one mechanical commit that passes the gate, then stamps
+  `.pinax-version` last (23) and warms the activity cache. A store with no stamp is not stamped, and sync says why
+  ("the store has never been stamped — its schema state is unknown").
+- **AC1d** `test`: when the commit is refused, sync puts back what it changed: a file and the folder sync created for
+  it are gone, and an unstaged edit to another page is kept.
+- **AC1e** `test`: the dirty check and the untracking take a path git quotes (a space, a non-ASCII name) as any other.
 
-The put-back after a refused mechanical commit is git's, scoped as brain's is (brain.py 14112–14131, `_sync_put_back`): one `git restore --source=HEAD --staged --worktree --pathspec-from-file=- --pathspec-file-nul`, fed the paths `git diff --cached --name-only -z` lists, which are sync's own (the dirty check ran first). Restore's default no-overlay mode deletes from the index and the working tree a path HEAD lacks and removes the folders it empties, so no per-path loop of checkout, `rm --cached`, unlink and rmdir is ported; never `reset --hard`, which would take another session's unstaged edit with it. A test shows a file and the folder sync created for it gone after a refused commit, and an unstaged edit to another page kept. Two of brain's reads become git's machine forms: the dirty check reads `git status --porcelain -z`, parsed once in the git adapter (brain's `ln[3:]` on the quoted form misses a path git quotes, brain.py 14015–14029), and the newly ignored files are untracked by one `git rm -r --cached -q --pathspec-from-file=- --pathspec-file-nul` (brain.py 14075–14078 runs one per file).
+Departures from brain: no `inbox` action and no judgment migrations: every one migrates a store below v22, which
+Pinax refuses, and Pinax has no users owed a migration (David). The refusal of a store below v22 is new published
+language, which the glossary names with `pinax sync`. Brain misses a path git quotes in its dirty check (brain.py
+14015–14029), a bug here.
 
-Brain's behaviour (brain.py lines): 13763–14156 (minus adoption, minus the pre-v22 migrations above).
-
-Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_slow_config / test_slow_gate_clock.
+Brain's behaviour (brain.py lines): 13763–14156 (sync, minus adoption, minus the migrations below v22), 14099–14105
+and 14134–14153 (the stamp), 14112–14131 (the put-back).
 
 - **Size**: M
 - **Risk**: high: sync rewrites a whole store and commits the result itself, putting it back on failure.
@@ -39,29 +52,30 @@ Brain tests to cover: test_slow_sync, sync cases of test_slow_encryption / test_
 
 ### ST37: Adopting a brain v22 store with pinax sync
 
-`pinax sync` on a store with .brain-version 22 / brain.toml:
-- Renames brain.toml → pinax.toml and .brain-version → .pinax-version (23, stamped last).
-- Rewrites .gitattributes (G4 still accepts brain's released blobs in history).
-- Replaces the manual files and converts generated-region markers.
-- Reinstalls the hook shims and re-points the filters.
-- Rebuilds the activity cache into .git/pinax/ (the old .git/brain/ is left alone).
-- Reports the machine-config moves: ~/.config/brain/local.toml store table and notify state, with exact remedies.
-- Makes one mechanical commit `pinax sync: adopt brain v22 (v22 → v23)` with the Pinax-Mechanical trailer, passing the gate. `--dry-run` lists all of the above.
-- Refuses brain stores below v22 ("run brain sync first"), plain stores, and dirty trees.
-- History stays readable: brain mechanical commits stay mechanical, and brain-gate messages stay generated.
+`pinax sync` adopts a brain store at v22 as a Pinax store at v23, in one mechanical commit, its history still
+readable.
 
-The harness builds the brain-v22 repository (git, git-crypt, brain-form commits) from the fixture files; a fixture cannot hold a .git directory.
+- **AC2a** `test`: on a store with `.brain-version` 22 and `brain.toml`, `pinax sync` renames `brain.toml` to
+  `pinax.toml` and `.brain-version` to `.pinax-version` (23, stamped last), rewrites `.gitattributes` (the gate still
+  accepts brain's released blobs in history), replaces the manual files, converts the generated-region markers,
+  reinstalls the hook shims, re-points the git-crypt filters, and rebuilds the activity cache into `.git/pinax/`
+  (`.git/brain/` left as it was).
+- **AC2b** `test`: it reports the machine configuration that moves (`~/.config/brain/local.toml`'s store table and the
+  notify state), each with its exact remedy.
+- **AC2c** `test`: it makes one mechanical commit, `pinax sync: adopt brain v22 (v22 → v23)` with the Pinax-Mechanical
+  trailer, which passes the gate, and the glossary names the subject among the mechanical ones; `--dry-run` lists all
+  of the above and changes nothing.
+- **AC2d** `test`: it refuses a brain store below v22 ("run brain sync first"), a plain store and a dirty tree.
+- **AC2e** `test`: after adoption, `pinax activity` reads brain's mechanical commits as mechanical and brain-gate
+  messages as generated; a store whose working stamp is still `.brain-version` is read as one, and `pinax where`
+  takes it as the store enclosing a folder.
 
-The kernel's message language gains the adopt subject, which the glossary names among the mechanical subjects (AGENTS.md rule 7). A store whose working stamp is still `.brain-version` is read as one, and the workspaces' hook takes such a store as the store enclosing a folder (notes §1.11).
-
-Brain's behaviour (brain.py lines): 13763–14156 (structure of a sync), every renamed constant in the glossary table.
-
-Brain tests to cover: test_slow_sync (migration pattern), test_slow_activity (history with brain messages), test_slow_crypt_gate (released blobs).
-
-Also: fixtures: tests/fixtures/stores/brain-v22/**
+Brain's behaviour (brain.py lines): 13763–14156 (a sync's structure), and every renamed constant in the glossary's
+table.
 
 - **Size**: M
-- **Risk**: high: it rewrites .gitattributes, re-points the git-crypt filters of a person's real, encrypted brain store, and commits.
+- **Risk**: high: it rewrites .gitattributes, re-points the git-crypt filters of a person's real, encrypted brain
+  store, and commits.
 - **Status**: open
 - **Depends on**: ST35, ST30
 - **Open decisions**: none
@@ -71,30 +85,34 @@ Also: fixtures: tests/fixtures/stores/brain-v22/**
 
 ### ST36: Nix Home Manager module
 
-what brain.nix plus agent-harness/default.nix do:
-- git-crypt with the short-files patch baked into the package together with dstask and Neovim (tool paths compiled in through build env; no source placeholders).
-- `home.packages` = pinax + the patched git-crypt.
-- An activation step that runs `pinax hooks --install` and `pinax encrypt --repoint` on every switch when ~/pinax/.git exists, and otherwise prints the init hint.
-- A systemd user timer (`*:0/15`, Persistent) and a launchd agent (0/15/30/45) running `notify --claim` (rc 3 → exit), then `health --notify`, through notify-send / the macOS notifier.
-- Claude Code skill + templates and a SessionStart health hook (jq systemMessage + additionalContext; `where --hook --dir --session claude-code:<sid>`).
-- An Antigravity plugin (plugin.json, skill, hooks.json SessionStart, timeout 15).
-- Hook wrappers switch on the typed exit statuses (0 ok, 1 tokens, 2 internal error); no guessing from output.
-- No herdr mod.
-- `scripts/dev check --nix` runs `nix flake check` (module eval test + hook-script tests + package checks).
+The flake's Home Manager module installs Pinax as brain's module installed brain (brain.nix and agent-harness's
+default.nix), so nixos-config can switch to it in one step.
 
-package.nix runs the cli crate's pinax-schemas bin and installs share/pinax/schemas (D-001 §11), and sets the compile-time tool paths ST40, ST22, ST23 and ST25 read. Plugin and hooks JSON are generated with `builtins.toJSON`; the hook-script tests run as flake checks. The flake gains a home-manager input for the module's eval test.
+- **AC3a** `check`: the package carries git-crypt with the short-files patch, dstask and Neovim at paths compiled in,
+  and installs the JSON schemas under `share/pinax/schemas`; `home.packages` holds pinax and the patched git-crypt.
+- **AC3b** `check`: on every switch, when `~/pinax/.git` exists, an activation step runs `pinax hooks --install` and
+  `pinax encrypt --repoint`; otherwise it prints the init hint.
+- **AC3c** `check`: a systemd user timer (`*:0/15`, Persistent) and a launchd agent (0, 15, 30, 45) run `pinax notify
+  --claim` (exit 3 ends the run), then `pinax health --notify`, through notify-send or the macOS notifier.
+- **AC3d** `check`: the Claude Code skill and its templates, and a SessionStart hook that runs `pinax where --hook
+  --dir <dir> --session claude-code:<sid>` and gives jq's systemMessage and additionalContext; an Antigravity plugin
+  (plugin.json, the skill, hooks.json's SessionStart, timeout 15). Each hook wrapper acts on the typed exit statuses
+  (0 ok, 1 tokens, 2 internal error), never on the output's words. No herdr mod.
+- **AC3e** `check`: `scripts/dev check --nix` runs `nix flake check`: the module's evaluation, the hook scripts' tests
+  and the package's checks.
 
-It stays whole though its notifier and its agents' hooks could be used apart: nixos-config switches from brain's module to this one in a single step (the epic's outcome), so no part ships to anyone before the whole, and every part is proven by the one `nix flake check`.
+It stays whole though its notifier and its agents' hooks could be used apart: nixos-config switches from brain's
+module to this one in a single step (the epic's outcome), so no part ships to anyone before the whole, and every part
+is proven by the one `nix flake check`.
 
-Brain's behaviour (brain.py lines): brain.nix (462 lines), agent-harness/default.nix (brain parts).
-
-Brain tests to cover: brain.nix hookTests and notifyTests.
+Brain's behaviour (brain.py lines): — (brain.nix and agent-harness/default.nix's brain parts, and their hookTests and
+notifyTests, in nixos-config beside brain.py)
 
 - **Size**: M
-- **Risk**: high: it builds the patched git-crypt every store encrypts with, and runs hooks --install and encrypt --repoint on every switch.
+- **Risk**: high: it builds the patched git-crypt every store encrypts with, and runs hooks --install and encrypt
+  --repoint on every switch.
 - **Status**: open
 - **Depends on**: ST35, ST29, ST30
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`
 - **Contexts**: Build and verification
-

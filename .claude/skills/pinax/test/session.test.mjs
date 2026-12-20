@@ -60,7 +60,7 @@ const frontmatter = (rel) => {
 
 test('no session of the loop carries a read guard, and nothing stands in its place: Claude Code\'s own limits do (D-024)', () => {
   assert.ok(!fs.existsSync(path.join(CHECKOUT, '.claude/skills/pinax/loop/guard.mjs')), 'the guard is gone')
-  for (const rel of ['.claude/skills/pinax/skills/feat/SKILL.md', '.claude/skills/pinax/skills/review/SKILL.md', '.claude/agents/pinax-reader.md', '.claude/agents/pinax-scout.md']) {
+  for (const rel of ['.claude/skills/pinax/skills/feat/SKILL.md', '.claude/skills/pinax/skills/review/SKILL.md', '.claude/agents/pinax-reader.md']) {
     assert.doesNotMatch(frontmatter(rel), /^hooks:/m, `${rel} declares no hook`)
     assert.doesNotMatch(fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), /read guard|guard\.mjs/, `${rel} names no guard`)
   }

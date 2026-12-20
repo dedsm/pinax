@@ -8,7 +8,6 @@ import {
   HERE,
   LEVELS,
   base,
-  blobAt,
   byTime,
   commitPatch,
   commits,
@@ -26,6 +25,7 @@ import {
   launch,
   loopInfo,
   matches,
+  namedFor,
   now,
   offText,
   options,
@@ -160,10 +160,12 @@ export const calledBy = (cfg, paths) => [
   ...new Set((cfg.risk || []).filter((row) => row.reviewer && paths.some((p) => matches(row.paths, p))).map((row) => row.reviewer)),
 ]
 
-// The reviewers a risk calls for, each with its model: the general one and the docs part at every risk, at high risk
-// one on the triggered paths (security) and one on the tests before the build, and those the paths call.
-const reviewersFor = (cfg, level, paths) => {
-  const kinds = ['general', 'docs', ...(level === 'high' ? ['security', 'tests'] : []), ...calledBy(cfg, paths)]
+// The reviewers a risk calls for, each with its model: the general one and the docs part at every risk, one on the
+// tests before the build for every story with a red (a refactor's tests pass on the code as it is, so it has none
+// unless one fails: D-028), at high risk one on the triggered paths (security), and those the paths call.
+const reviewersFor = (cfg, level, paths, story = {}) => {
+  // The tests reviewer reads every story whose tests commit red proves red, a refactor's too when one fails (D-028).
+  const kinds = ['general', 'docs', 'tests', ...(level === 'high' ? ['security'] : []), ...calledBy(cfg, paths)]
   return kinds.map((kind) => ({ kind, model: cfg.models.reviewers[kind] }))
 }
 
@@ -270,61 +272,9 @@ const sectionOf = (root, record) => {
   return { from: at.start, text: text.split('\n').slice(at.start - 1, at.end).join('\n') }
 }
 
-const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-// Where the glossary has the commands a story names: each verb's entry in its Command-line surface (the paragraph
-// under that heading, its entries `·`-separated, the first opening with `pinax`), and every other paragraph naming one
-// as a command (`pinax <verb>` opening a code span), by its line numbers. Prose naming a verb never counts.
-const glossaryOf = (text, verbs) => {
-  const lines = text.replace(/\n$/, '').split('\n')
-  const heading = lines.findIndex((l) => /^#{2,4} Command-line surface\s*$/.test(l))
-  let surface = null
-  const entries = []
-  if (heading >= 0) {
-    let i = heading + 1
-    while (i < lines.length && !lines[i].trim()) i++
-    if (i < lines.length && !/^#/.test(lines[i])) {
-      surface = i + 1
-      const segments = lines[i].split(/\s+·\s+/).map((x) => x.trim().replace(/\.$/, ''))
-      for (const verb of verbs) {
-        const entry = segments.find((x) => x.replace(/^pinax\s+/, '').split(/\s+/)[0] === verb)
-        if (entry) entries.push(entry)
-      }
-    }
-  }
-  // Paragraphs: runs of lines that are neither blank nor headings.
-  const paragraphs = []
-  let run = []
-  lines.forEach((l, i) => {
-    if (!l.trim() || /^#/.test(l)) {
-      if (run.length) paragraphs.push(run)
-      run = []
-    } else run.push(i + 1)
-  })
-  if (run.length) paragraphs.push(run)
-  const names = verbs.length ? new RegExp(`\`pinax (?:${verbs.map(escaped).join('|')})(?=[\\s\`])`) : null
-  const named = names ? paragraphs.filter((p) => !p.includes(surface) && p.some((n) => names.test(lines[n - 1]))) : []
-  return { surface, entries, numbers: named.flat() }
-}
-
-// Line numbers as runs, `12–40, 44`, named in a line that stays short.
-const spans = (ns) =>
-  ns
-    .reduce((out, n) => {
-      const last = out[out.length - 1]
-      if (last && n === last[1] + 1) last[1] = n
-      else out.push([n, n])
-      return out
-    }, [])
-    .map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`))
-    .join(', ')
-// What brain's cited lines are to the builder (EP16's AC103): the behaviour to match at the published language, never
-// code to translate.
+// What brain's cited lines are (EP16's AC103): the behaviour at the published language, never code to translate.
 const BEHAVIOUR =
-  "the behaviour to match where the glossary pins it, at the published language (what a command prints, refuses, writes and exits with), never code to translate: brain's loops, parsers and Python types carry over only where the published result depends on them (AGENTS.md, \"The reference behaviour\")"
-// What the builder is told before it writes its own code (EP16's AC104), in the brief and the feat skill.
-export const TOOLS_FIRST =
-  'Tools first: before writing a parser, a format, a matcher, a date or path routine, a worker pool or a test helper, use the standard library, a crate the workspace has, a maintained crate or a feature of git, git-crypt, gpg or dstask; our own code only where none does the job, with the reason in a comment where it is written (AGENTS.md rule 10, D-003).'
+  "define the behaviour at the published language (what a command prints, refuses, writes and exits with), never code to translate (AGENTS.md, \"The reference behaviour\")"
 // The diff of a reviewer's range, inlined under the config's bounds: each file's diff whole, cut at
 // a line's end, or left out, each one cut or left out named with the git diff that shows the rest; the brief's text
 // before it counts toward the whole. The paths the gate
@@ -364,36 +314,18 @@ const diffOf = (root, cfg, range, before = []) => {
   ]
 }
 
-// Where the builder finds what its tests must match word for word, as pointers, never the text (D-024): the lines of
-// brain's behaviour its section cites, with where brain is, and where the glossary has the commands its Commands line
-// names (the Command-line surface's line, and the lines of the paragraphs naming each as a command, at the base). Which
-// other files to read is the builder's to find.
-const pointersOf = (root, cfg, at, table, story, section) => {
+// The reference a story cites (D-028): the lines of brain's behaviour its section cites and where brain is, never their
+// text and never an instruction; the brain's tests beside it, which the tests reviewer reads. Null when it cites none.
+const referenceOf = (root, cfg, section) => {
   const ranges = section ? citedOf(cfg, section) : []
-  const reference = referenceAt(root, cfg)
-  const verbs = story.commands || []
-  const glossary = table?.glossary || null
-  const text = glossary && verbs.length ? blobAt(root, at, glossary) : null
-  const said = text ? glossaryOf(text.toString('utf8'), verbs) : null
-  return {
-    brain: ranges.length ? { file: reference, there: Boolean(reference && fs.existsSync(reference)), ranges } : null,
-    glossary: said ? { file: glossary, verbs, surface: said.surface, entries: said.entries, lines: said.numbers } : null,
-  }
+  if (!ranges.length) return null
+  const file = referenceAt(root, cfg)
+  return { file, there: Boolean(file && fs.existsSync(file)), ranges }
 }
-const pointerLines = (p) => {
-  const runs = (ranges) => ranges.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ')
-  const out = []
-  if (p.brain) {
-    const where = p.brain.file ? `${p.brain.file}${p.brain.there ? '' : ', not there (the loop\'s config, reference.file)'}` : 'no path in the loop\'s config (reference.file)'
-    out.push(`brain: lines ${runs(p.brain.ranges)} of ${where}: ${BEHAVIOUR}; read them when you write the tests`)
-  } else out.push("brain: its section cites no lines of brain's behaviour")
-  if (p.glossary) {
-    const g = p.glossary
-    const surface = g.surface ? `the Command-line surface at line ${g.surface}${g.entries.length ? '' : ', naming none of them'}` : 'no Command-line surface'
-    out.push(`glossary: ${g.file}: ${g.verbs.map((v) => `\`pinax ${v}\``).join(', ')}: ${surface}; ${g.lines.length ? `paragraphs naming them at lines ${spans(g.lines)}` : 'no other paragraph names them'}; read them when you write the tests (AGENTS.md rule 7)`)
-  }
-  return out
-}
+const runsOf = (ranges) => ranges.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ')
+const whereOf = (ref) => (ref.file ? `${ref.file}${ref.there ? '' : ", not there (the loop's config, reference.file)"}` : "no path in the loop's config (reference.file)")
+const referenceLine = (ref) =>
+  ref ? `brain: lines ${runsOf(ref.ranges)} of ${whereOf(ref)} ${BEHAVIOUR}` : "brain: its section cites no lines of brain's behaviour"
 
 // The story as the base declares it, whether it is ready, its risk at its floors and the builder's model and effort:
 // what the brief records and what `start` sets the session at, computed once for both. Writes nothing. The epic reader
@@ -443,7 +375,7 @@ export const brief = async (args) => {
   const cfg = config()
   const plan = planOf(root, cfg, args, 'usage: brief <epic> [<story>]')
   if (plan.status) return plan
-  const { out, saved, story, criteria, declared, doneCommands, at, changed, fromDiff, spec, level } = plan
+  const { out, saved, story, criteria, declared, doneCommands, changed, fromDiff, spec, level } = plan
   const table = declarationTable()
   // The contexts the story declares, in the declaration's order (D-010).
   const declaredContexts = (table?.contexts || []).filter((c) => (story[cfg.epic?.contexts || 'contexts'] || []).includes(c.name))
@@ -465,14 +397,14 @@ export const brief = async (args) => {
     models: {
       builder: plan.builder,
       // The reviewers paths call, from the diff's paths alone.
-      reviewers: reviewersFor(cfg, level, [...new Set(changed.map((f) => f.path))]),
+      reviewers: reviewersFor(cfg, level, [...new Set(changed.map((f) => f.path))], story),
     },
     loop: loopInfo(),
     at: now(),
   }
   record.flags = flagsOf(cfg, story, record.done_commands)
   const section = sectionOf(root, record)
-  record.pointers = pointersOf(root, cfg, at, table, story, section.text)
+  record.reference = referenceOf(root, cfg, section.text)
   writeJson(path.join(recordsOf(root, cfg, story.id), 'brief.json'), record)
   record.next = state(root, cfg, story.id)
   writeJson(path.join(recordsOf(root, cfg, story.id), 'brief.json'), record)
@@ -487,8 +419,7 @@ export const brief = async (args) => {
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.trial ? ` (the effort trial on ${cfg.models.builder.trial.sizes.join(' and ')} builds)` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
-    TOOLS_FIRST.replace(/^Tools first: /, 'tools first: '),
-    ...pointerLines(record.pointers),
+    referenceLine(record.reference),
     `loop: ${record.loop.source} ${record.loop.commit || ''} ${record.loop.digest.slice(0, 12)}`,
     `next: ${record.next.step}: ${record.next.why}`,
     '',
@@ -783,13 +714,32 @@ export const state = (root, cfg, story) => {
       ? ' (only a story that changes no behaviour and reshapes the tests alone has none: mark it done in its epic, commit, then gate)'
       : ''
   if (!only && !noRed && (!red || !red.ok)) return go('red', `${red ? `the tests commit is not red: ${red.why}` : 'the tests commit is not proven red yet'}${tail}`)
-  // What runs before the code follows the declared risk, at its floors as the tests commits had them, so code that
-  // raises the diff later asks for no reviewer of tests already built on; what runs after it, the re-rating (D-007).
-  const before = riskNow(root, cfg, said, mine.slice(0, testsCommit.count)).level
   const records = reviewRecords(root, cfg, story)
   const kinds = (rs) => new Set(rs.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
-  if (before === 'high' && !only && !untested && !kinds(records.filter((r) => same(r, testsCommit.sha))).has('tests')) {
-    return go('review-tests', 'at high risk a reviewer reads the tests commit before the build')
+  // The commits the story opens with that hold tests alone: a review made at one of them is of the tests, before the
+  // code.
+  const leading = untested ? [] : mine.slice(0, testsCommit.count)
+  const ofTests = (r) => leading.some((c) => same(r, c.sha))
+  // Every story with a red has its tests read before the build, whatever its risk (D-028): a reviewer of the tests
+  // commits, then each of its findings answered, a fix a tests-only commit that red proves again, before any code.
+  // Code committed before it skips nothing: the review is still due, of the tests commits alone.
+  const tested = records.filter((r) => ofTests(r) && (r.reviews || []).some((v) => v.kind === 'tests'))
+  if (!only && !noRed && !tested.length) return go('review-tests', 'the tests are red: a reviewer reads them before the build')
+  if (!only && !noRed && mine.length === testsCommit.count) {
+    const said = tested.flatMap((r) => (r.reviews || []).filter((v) => v.kind === 'tests').flatMap((v) => v.findings || []))
+    const stopped = said.filter((f) => f.answer?.stopped).map((f) => f.id)
+    if (stopped.length) return go('stop', `a rejected critical or high finding of the tests review (${stopped.join(', ')}) waits for David`)
+    const open = said.filter((f) => !f.answer).map((f) => f.id)
+    if (open.length) {
+      return go(
+        'fix',
+        `the tests review's findings open: ${open.join(', ')}: answer each before the build: fix it in a tests-only commit with the Story: trailer and answer it --fixed, then run red again; or answer it in writing`,
+        `${ENTRY} review answer ${open[0]} --fixed <commit> | --reject "<why>"`,
+      )
+    }
+    // A tests commit made since the proof red holds (a finding's fix) is proven again before the build.
+    const unproven = leading.slice(testsCommit.index + 1)
+    if (unproven.length) return go('red', `${unproven.map((c) => c.sha.slice(0, 12)).join(', ')} changed the tests since red proved ${testsCommit.sha.slice(0, 12)}: red proves the last tests commit`)
   }
   if (!untested && mine.length === testsCommit.count) {
     return go('build', noRed ? 'a refactor with no red: its tests pass on the code as it is: build the swap, keeping them, and commit it with the Story: trailer' : 'the tests are red: build the code, and commit it with the Story: trailer', 'git commit')
@@ -808,8 +758,8 @@ export const state = (root, cfg, story) => {
   const gated = readJson(path.join(dir, `gate-${tip}.json`))
   if (!gated) return go('gate', `no gate record for HEAD ${tip.slice(0, 12)}`)
   if (!gated.ok) return go('build', `the gate failed at HEAD: ${(gated.why || []).join('; ')}`, 'git commit')
-  // The reviews after the tests commit; a refactor with no tests commit opens with its code, whose reviews are all after.
-  const after = untested ? records : records.filter((r) => !same(r, testsCommit.sha))
+  // The reviews after the tests commits; a refactor with no tests commit opens with its code, whose reviews are all after.
+  const after = untested ? records : records.filter((r) => !ofTests(r))
   const level = riskNow(root, cfg, said, mine, reratingOf(after)).level
   // Every finding waits for its answer, the tests reviewer's too.
   const all = findingsOf(records)
@@ -900,14 +850,20 @@ const findingLine = (root, list, f) =>
 
 // A reviewer's brief, written by the script from the story, its criteria, the records and the diff, never by the
 // builder: the agent is told to read it and nothing else of the builder's.
+// The general reviewer maps the criteria's clauses to their assertions only when no tests reviewer did (a refactor with no
+// red, a change before D-028): MAPPED in its focus becomes UNMAPPED.
+const MAPPED =
+  '; the tests reviewer judged the tests red proved against the criteria before the build, so judge that each test changed since still proves its criterion, by file and line, or name the criterion it no longer proves.'
+const UNMAPPED =
+  '. Then map each clause of each criterion below (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven.'
 const FOCUS = {
   general:
-    'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit. Then map each clause of each criterion below (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does, and above all a port of brain\'s internals (its loops, parsers and Python types carried over where the published result does not depend on them) where one does, is a finding, unless a comment where it is written says why none does the job (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
+    'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit; the tests reviewer judged the tests red proved against the criteria before the build, so judge that each test changed since still proves its criterion, by file and line, or name the criterion it no longer proves. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does, and above all a port of brain\'s internals (its loops, parsers and Python types carried over where the published result does not depend on them) where one does, is a finding, unless a comment where it is written says why none does the job (AGENTS.md rule 10). A second mechanism beside one the context already has for the same job (a second source, provider, parser, id scheme or date routine where the crate or its context has one) is a finding (AGENTS.md rule 4). Each dependency the change adds, as the gate lists them below, is judged: one whose job a crate the workspace already has does is a finding (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
   docs: 'Docs alone: every behaviour, command or file the change adds or alters is described where the docs keep it (AGENTS.md, the glossary for the published language, the store manual), every link resolves, and nothing documented is now false. Do not judge the code.',
   security:
     'Security, on the triggered paths below alone (or, when none is triggered and the risk is high by the general reviewer\'s re-rating, on the whole diff, by the re-rating\'s reason below), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
   tests:
-    'The tests commit alone, before any code is written: does each test observe the seam the criterion names, and would each criterion below be proven once these tests pass? Map each clause to a test, or mark it unproven.',
+    "The tests commits alone, before any code is written: after the change the tests are the story's specification, so judge them as one. 1. Each `test` criterion naming the story is proven by a black-box test, named for it (`ac<n>_…`), that failed at red for the right reason: map each clause of each criterion (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven; the tests red found failing and already passing are named below. 2. No test is weaker than its criterion: for each criterion, name a wrong implementation that would pass these tests (one that skips a case, hard-codes an output, ignores a flag, or answers only the example), and make each one you find a finding. 3. The tests assert the published language alone: what a command prints, its exit and refusal codes, the store files it writes, its `--json`; an assertion that fixes a structure (a crate, a type, a file layout behind the published language) is a finding. 4. Brain's cases: for each command on the story's Commands line, grep brain's tests and goldens (the folder named below; never read them whole) and name each case the criteria reach that no test covers, renamed by the glossary's table; a contract's golden is an `insta` snapshot. 5. The text the tests assert matches brain's cited lines (named below), renamed by the glossary's table, and the glossary's entries of the commands; a departure the story declares from brain is matched as the story says, never brain.",
   fix: 'The fixes alone: the diff since the last review, against the findings and the answers listed below. Is each fixed finding fixed, without breaking anything else?',
   architecture:
     'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml), its check (tools/archcheck, the generated clippy.toml files) or a decision record (docs/design/decisions/). When this brief says you read a change again, judge the fixes since your last review, in the range below. Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
@@ -1082,7 +1038,8 @@ export const reviewBrief = (root, cfg, story, kind) => {
   const testsCommit = proven.sha
   const records = reviewRecords(root, cfg, story)
   // A refactor with no tests commit opens with its code: every review of it is after (ST82's fault).
-  const after = proven.tests ? records.filter((r) => !sameChange(root, from, r, testsCommit)) : records
+  const leading = proven.tests ? mine.slice(0, proven.count) : []
+  const after = records.filter((r) => !leading.some((c) => sameChange(root, from, r, c.sha)))
   const rerating = reratingOf(after)
   const risk = riskNow(root, cfg, said, mine, rerating)
   // The fixes since a review, read from its head while HEAD still holds it; after a rebase, the whole change. The
@@ -1111,7 +1068,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
     '',
     `## Your focus`,
     '',
-    FOCUS[kind],
+    kind === 'general' && !records.some((r) => (r.reviews || []).some((v) => v.kind === 'tests')) ? FOCUS.general.replace(MAPPED, UNMAPPED) : FOCUS[kind],
     ...(only ? ['', RESHAPE] : []),
     ...(said.story.refactor && kind === 'general' ? ['', refactorLine(said.story.refactor)] : []),
     '',
@@ -1131,13 +1088,14 @@ export const reviewBrief = (root, cfg, story, kind) => {
     `## The facts`,
     '',
     `- The commits: ${mine.map((c) => `${c.sha.slice(0, 12)} ${c.subject}`).join('; ')}. The tests commit is ${testsCommit.slice(0, 12)}.`,
-    `- Red: ${only ? 'none: the story changes the tests alone, its epic aside, so no test should fail' : said.story.refactor && !proven.tests ? 'none: a refactor with no tests commit' : red?.refactor ? `none: a refactor whose tests passed on the code as it was at ${testsCommit.slice(0, 12)} (${red.passed.length})` : red ? `${red.ok ? 'red' : 'not red'} at ${testsCommit.slice(0, 12)}: failed on an assertion ${red.failed.filter((f) => f.assertion).map((f) => f.test).join(', ') || 'none'}; already passing ${red.passed.length}` : 'not run'}.`,
+    `- Red: ${only ? 'none: the story changes the tests alone, its epic aside, so no test should fail' : said.story.refactor && !proven.tests ? 'none: a refactor with no tests commit' : red?.refactor ? `none: a refactor whose tests passed on the code as it was at ${testsCommit.slice(0, 12)} (${red.passed.length})` : red ? `${red.ok ? 'red' : 'not red'} at ${testsCommit.slice(0, 12)}: failed on an assertion ${red.failed.filter((f) => f.assertion).map((f) => f.test).join(', ') || 'none'}; already passing ${red.passed.length ? `${red.passed.length} (${red.passed.join(', ')})` : 'none'}` : 'not run'}.`,
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test paths changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(rerating ? [`- Re-rated by the general reviewer: size ${rerating.size}, because "${rerating.size_reason}"; risk ${rerating.risk}, because "${rerating.risk_reason}".`] : []),
     ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since, ${range}.`] : []),
     ...(redFix ? [`- CI failed at ${redAt.slice(0, 12)}, the story's pushed head: ${(readJson(path.join(dir, 'ci.json'))?.why || []).join('; ') || 'its record names no run'}. The fix is the commits since, ${range}: judge whether it fixes what failed, without breaking anything else.`] : []),
-    ...(kind === 'general' ? [unnamedLine(root, from, tip), gapLine(root, from, tip)] : []),
+    ...(kind === 'general' ? [unnamedLine(root, from, tip), gapLine(root, from, tip), dependencyLine(gate)] : []),
+    ...(kind === 'tests' ? testsLines(root, cfg, said, red) : []),
     ...contextLines(root, cfg, said),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, mine, f))] : []),
     ...(kind === 'general' ? ['', ...timeLines(cfg, gate), '', ...rerateLines(cfg, said, mine, gate, risk)] : []),
@@ -1145,6 +1103,37 @@ export const reviewBrief = (root, cfg, story, kind) => {
   ]
   lines.push(...diffOf(root, cfg, range, lines), '', ...answerFor(kind))
   return writeBrief(cfg, dir, kind, kind === 'tests' ? testsCommit : tip, range, lines)
+}
+
+// What the tests reviewer reads beside the diff (D-028): each `test` criterion with the tests red found failing on an
+// assertion that are named for it; the tests already passing, by name; brain's cited lines and brain's tests and goldens
+// beside it; the glossary, whose table renames brain's words.
+const testsLines = (root, cfg, said, red) => {
+  const failed = (red?.failed || []).filter((f) => f.assertion).map((f) => f.test)
+  const criteria = (said.criteria || []).filter((c) => c.tag === 'test')
+  // A brief written before D-028 kept the reference as its brain pointer.
+  const ref = said.reference || said.pointers?.brain || null
+  const brainDir = ref?.file ? path.dirname(ref.file) : null
+  const glossary = declarationTable()?.glossary || null
+  return [
+    ...(said.story?.refactor ? ["- A refactor: red holds none of its criteria to a failing test; judge each failing test against the criterion it proves."] : []),
+    ...(said.story?.refactor ? [] : criteria).map((c) => {
+      const named = failed.filter((t) => namedFor(c.label, t))
+      const passed = (red?.passed || []).filter((t) => namedFor(c.label, t))
+      return `- ${c.label}: ${named.length ? `failed at red: ${named.join(', ')}` : passed.length ? `none failed at red, its tests pass already: ${passed.join(', ')}: judge whether it was true before this story, or its tests assert nothing new` : 'no test named for it failed at red'}.`
+    }),
+    `- Already passing at red: ${(red?.passed || []).join(', ') || 'none'}.`,
+    `- ${referenceLine(ref)}.`,
+    `- Brain's tests and goldens: ${brainDir ? `${path.join(brainDir, 'tests')} (test_*.py, golden/*.json)` : "none: the loop's config names no brain (reference.file)"}.`,
+    `- The glossary, its rename table and its entries of the story's commands: ${glossary || 'none named'}.`,
+  ]
+}
+
+// The dependencies the change adds, as the gate found them in the lock file (D-028): a fact the general reviewer judges.
+const dependencyLine = (gate) => {
+  const added = gate?.dependencies_added
+  if (!Array.isArray(added)) return '- Dependencies the change adds: not recorded (no gate at HEAD listed them).'
+  return `- Dependencies the change adds (the lock file's packages from outside the workspace, new since the base): ${added.join(', ') || 'none'}.`
 }
 
 // Each context the story declares, with its paths and the stories built in it before, from the declaration and the
