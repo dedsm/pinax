@@ -149,6 +149,30 @@ test('the runner records when each conformance check started and ended where CHE
   assert.equal(fs.existsSync(times), false)
 })
 
+test("the runner records each check's own CPU beside its wall, never another process's", () => {
+  // busy spins a second of CPU in its turn; idle, beside the build, sleeps through it: its CPU is its own, near none,
+  // however busy the machine was around it.
+  const spin = 's=${EPOCHREALTIME/[.,]/}; while (( ${EPOCHREALTIME/[.,]/} - s < 1000000 )); do :; done'
+  const dir = tree('cpu', { busy: { body: spin }, idle: { beside: true, body: 'sleep 1.5' } }, { phase: '#!/usr/bin/env bash\nsleep 0.1\n' })
+  const times = path.join(dir, 'phases.tsv')
+  const done = run(dir, [RUNNER, '--', './phase'], { CHECK_TIMES: times })
+  assert.equal(done.status, 0, done.all)
+  const rows = Object.fromEntries(
+    fs
+      .readFileSync(times, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => l.split('\t'))
+      .map(([name, ...rest]) => [name, rest]),
+  )
+  for (const [name, row] of Object.entries(rows)) {
+    assert.equal(row.length, 3, `${name}: its start, its end and its own CPU, no load: ${row}`)
+    assert.match(row[2], /^\d+\.\d{3}$/, `${name}'s own CPU in seconds: ${row}`)
+  }
+  assert.ok(Number(rows['scripts/check.d/busy'][2]) >= 0.7, `busy's own CPU: ${rows['scripts/check.d/busy']}`)
+  assert.ok(Number(rows['scripts/check.d/idle'][2]) < 0.3, `idle's own CPU, busy's not counted: ${rows['scripts/check.d/idle']}`)
+})
+
 // The loop's check, copied into a planted tree whose loop test files are planted too.
 const loopTree = (name, tests, files = {}) => {
   const planted = Object.fromEntries(Object.entries(tests).map(([n, text]) => [`.claude/skills/pinax/test/${n}.test.mjs`, text]))
@@ -203,13 +227,16 @@ test("--shard <i>/<n> runs the i-th of n shares of the loop's test files, every 
 // A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest run` runs the planted tests ($D/tests, a name a
 // line) as nextest's `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1),
 // each test it runs appended to $D/ran; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
-// dependency, a workspace crate compiled, and as many dependencies compiled as $D/compiled says (none without it); every
-// other command does nothing.
+// dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
+// compiled as $D/compiled says (none without them); every other command does nothing.
 const FAKE_CARGO = `#!/usr/bin/env bash
 echo "$*" >> "$D/cargo-calls"
 if [[ $1 == clippy || $1 == build ]] && [[ " $* " == *" --message-format=json-render-diagnostics "* ]]; then
   echo '{"reason":"compiler-artifact","package_id":"registry+https://github.com/rust-lang/crates.io-index#fresh@1.0.0","fresh":true}'
-  echo '{"reason":"compiler-artifact","package_id":"path+file:///w/crates/pinax-cli#0.1.0","fresh":false}'
+  echo '{"reason":"compiler-artifact","package_id":"path+file:///w/crates/pinax-fresh#0.1.0","fresh":true}'
+  for ((c = 0; c < $(cat "$D/crates" 2>/dev/null || echo 0); c++)); do
+    echo '{"reason":"compiler-artifact","package_id":"path+file:///w/crates/pinax-c'$c'#0.1.0","fresh":false}'
+  done
   for ((c = 0; c < $(cat "$D/compiled" 2>/dev/null || echo 0); c++)); do
     echo '{"reason":"compiler-artifact","package_id":"registry+https://github.com/rust-lang/crates.io-index#dep'$c'@1.0.0","fresh":false}'
   done
@@ -288,7 +315,7 @@ test("scripts/dev check --tests-share <i>/<n> runs the i-th of n shares of the w
   }
 })
 
-test("scripts/dev check --junit writes each phase's and each check's load at its start, and the dependencies clippy and the build compiled", () => {
+test("scripts/dev check --junit writes each phase's and each check's own CPU, and the dependencies and the workspace's crates clippy and the build compiled", () => {
   const dir = devTree('phases-written', ['a::one'])
   const rowsOf = () =>
     Object.fromEntries(
@@ -297,21 +324,23 @@ test("scripts/dev check --junit writes each phase's and each check's load at its
         .map(([name, ...rest]) => [name, rest]),
     )
   fs.writeFileSync(path.join(dir, 'compiled'), '3')
+  fs.writeFileSync(path.join(dir, 'crates'), '2')
   const cold = dev(dir, ['--junit', 'junit'])
   assert.equal(cold.status, 0, cold.all)
   const rows = rowsOf()
   assert.deepEqual(Object.keys(rows).sort(), ['build', 'clippy', 'doctests', 'formatting', 'scripts/check.d/one', 'tests'])
-  for (const [name, [start, end, load]] of Object.entries(rows)) {
+  for (const [name, [start, end, cpu]] of Object.entries(rows)) {
     assert.ok(Number(end) >= Number(start), `${name}: ${rows[name]}`)
-    assert.match(load, /^\d+(\.\d+)?$/, `${name} has the load at its start: ${rows[name]}`)
+    assert.match(cpu, /^\d+\.\d{3}$/, `${name} has its own CPU in seconds: ${rows[name]}`)
   }
-  // Three dependencies compiled in each of clippy and the build, the fresh one and the workspace's crate not counted;
-  // no count for a phase that compiles nothing it says.
-  assert.equal(rows.clippy[3], '3')
-  assert.equal(rows.build[3], '3')
+  // Three dependencies and two of the workspace's crates compiled in each of clippy and the build, the fresh ones not
+  // counted; no count for a phase that compiles nothing it says.
+  assert.deepEqual(rows.clippy.slice(3), ['3', '2'])
+  assert.deepEqual(rows.build.slice(3), ['3', '2'])
   for (const name of ['formatting', 'tests', 'doctests', 'scripts/check.d/one']) assert.equal(rows[name].length, 3, `${name}: ${rows[name]}`)
 
   fs.writeFileSync(path.join(dir, 'compiled'), '0')
+  fs.writeFileSync(path.join(dir, 'crates'), '0')
   assert.equal(dev(dir, ['--junit', 'junit']).status, 0)
-  assert.equal(rowsOf().build[3], '0', 'a warm build compiled none')
+  assert.deepEqual(rowsOf().build.slice(3), ['0', '0'], 'a warm build that found every crate fresh compiled none')
 })

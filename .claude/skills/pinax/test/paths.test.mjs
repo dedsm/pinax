@@ -206,3 +206,35 @@ test("AGENTS.md and the loop's README say the loop's tests run, in the check and
     assert.match(said, /loopPaths/, `${rel} names the list`)
   }
 })
+
+// The files of the checkout outside the loop's own folders that a loop test reads by name (`read('…')`, or
+// `path.join(CHECKOUT, '…')`): each one a change to which can fail the loop's tests.
+const readByTests = () => {
+  const folder = path.join(CHECKOUT, '.claude/skills/pinax/test')
+  const named = new Set()
+  for (const name of fs.readdirSync(folder).filter((n) => n.endsWith('.mjs'))) {
+    const text = fs.readFileSync(path.join(folder, name), 'utf8')
+    for (const m of text.matchAll(/\bread\('([^'$`]+)'\)|path\.join\(CHECKOUT, '([^'$`]+)'\)/g)) named.add(m[1] || m[2])
+  }
+  return [...named].filter((p) => !p.startsWith('.claude/') && fs.statSync(path.join(CHECKOUT, p), { throwIfNoEntry: false })?.isFile()).sort()
+}
+
+test("the loop's paths hold each file of the checkout the loop's tests read, and no decision record they do not read", () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
+  const globs = cfg.loopPaths || []
+  const toRe = (g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`)
+  const isLoop = (p) => globs.some((g) => toRe(g).test(p))
+  const read = readByTests()
+  assert.ok(read.includes('AGENTS.md') && read.includes('docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md'), `the tests' reads found: ${read}`)
+  for (const p of read) assert.ok(isLoop(p), `${p}, which a loop test reads, is one of the loop's paths`)
+  assert.ok(!globs.includes('docs/design/decisions/**'), 'not every decision record')
+  assert.equal(isLoop('docs/design/decisions/d-099-a-product-choice.md'), false, 'a decision record no loop test reads is no loop path')
+
+  // A product story's decision record runs none of the loop's tests (ST81's R3).
+  const t = gitTree('paths-decision')
+  t.commit({ 'docs/design/decisions/d-099-a-product-choice.md': '# D-099: A product choice\n' }, 'docs(decisions): D-099')
+  const decided = t.check('--since', 'HEAD~1')
+  assert.equal(decided.status, 0, decided.all)
+  assert.match(decided.all, /touches none of the loop's paths/)
+  assert.deepEqual(decided.ran, [])
+})

@@ -388,3 +388,30 @@ test('many Read files whose outlines alone pass 32 KB: their items go, and the f
   for (const f of files) assert.ok(facts.includes(`\`${f}\``), `${f} named`)
   assert.match(facts, /^### `crates\/pinax-kernel\/src\/m23\.rs` \(100 lines, 4000 bytes\)[^\n]*outlined/m, 'the last outlined and named so')
 })
+
+test('the facts file names, before any file, each published part of a declared context whose files origin/main does not hold yet, with the glossary that lists it', () => {
+  // Tasks, a context the story creates: declared with its crate and a published part, none of its files there yet.
+  const tasks = {
+    id: 'tasks',
+    name: 'Tasks',
+    crate: 'crates/pinax-tasks',
+    paths: ['crates/pinax-tasks/**'],
+    ports: [],
+    published: [{ part: 'output', what: 'the task views and their --json output', paths: ['crates/pinax-tasks/src/view.rs', 'crates/pinax-tasks/src/json/**'] }],
+  }
+  const w = world('facts-unbuilt', { declaration: { ...READ_TABLE, contexts: [...READ_TABLE.contexts, tasks] } })
+  atBase(w, READ_BASE)
+  w.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, contexts: ['Pages', 'Tasks'], commands: ['q'], read: [{ path: 'Cargo.toml', why: 'the workspace' }] } } })
+  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(brief.status, 0, brief.out + brief.err)
+  const facts = builderFacts(w, brief)
+  const line = facts.split('\n').find((l) => l.includes('the task views and their --json output'))
+  assert.ok(line, `Tasks' published part is named: ${facts.slice(0, 3000)}`)
+  for (const x of ['Tasks', '`crates/pinax-tasks/src/view.rs`', '`crates/pinax-tasks/src/json/**`', GLOSSARY]) assert.ok(line.includes(x), `${x} in ${line}`)
+  const before = facts.indexOf('the task views and their --json output')
+  assert.ok(before < facts.indexOf('- `crates/pinax-cli/src/cmd/q.rs`'), 'named before any file')
+  assert.match(facts, /published parts? of (?:a )?declared contexts? whose files origin\/main does not hold yet/i)
+  // Pages' part holds a file origin/main has (query.rs), though another of its paths (gone.rs) is not there: not named.
+  assert.ok(!facts.split('\n').some((l) => l.includes('text and --json output outside the contracts') && l.includes(GLOSSARY)), 'an existing context\'s part is given by its files')
+  assert.deepEqual(JSON.parse(brief.out).unbuilt?.map((u) => [u.context, u.what]), [['Tasks', 'the task views and their --json output']])
+})

@@ -185,6 +185,7 @@ test("the epics index says how a story declares its risk and its size's reason, 
   assert.match(format, /\*\*Risk\*\*: low, medium or high, a colon, then its reason/)
   assert.match(format, /`M: <[^`>]+>`/, "the size's reason on its line, after its size and a colon")
   assert.match(format, /D-007/)
+  assert.match(format.replace(/\s+/g, ' '), /a risk the story declares above them is a floor too/, "a declared raise holds against a lower re-rating (ST80's AC118)")
   assert.doesNotMatch(format, /Until ST59 lands/, 'no word of the loop before it')
   assert.match(read('docs/design/epics/_template.md'), /^- \*\*Size\*\*: XS \| S \| M(?:: | \[)/m)
   const why = read('docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md')

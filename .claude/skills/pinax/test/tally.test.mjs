@@ -6,22 +6,67 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { LOOP, world, request, toolResult, usage, buildLines, reportOf, pushStory, landChange, build, series, tallied, changeOf, lineOf } from './harness.mjs'
 
-test('the tally prices a move by the requests it would remove, not by its share of the calls', () => {
-  const w = world('tally-moves')
-  const t0 = Date.parse('2026-12-01T10:00:00Z')
-  const at = (s) => new Date(t0 + s * 1000).toISOString()
-  w.transcript(buildLines(at))
-  w.report('ST01', reportOf('ST01', { start: at(0), end: at(460), at: at(470) }))
+// The measures the loop keeps of itself, as its config declares them (ST80's AC114).
+const measuresOf = () => JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8')).measures
+
+test('every measure the tally prints is declared once in the config with the decision it serves, and where it has one, the point at which it retires', async () => {
+  const declared = measuresOf()?.list || []
+  assert.ok(declared.length >= 10, `the config declares the measures: ${JSON.stringify(measuresOf())}`)
+  const keys = declared.map((m) => m.key)
+  assert.equal(new Set(keys).size, keys.length, `each declared once: ${keys}`)
+  for (const m of declared) {
+    assert.ok(m.key && m.measure && m.decision, `each names its measure and its decision: ${JSON.stringify(m)}`)
+    if (m.retires) assert.ok(m.retires.when && ['trial', 'cache', 'retro'].includes(m.retires.rule), `a retirement says when, by a rule the tally reads: ${JSON.stringify(m)}`)
+  }
+  // Every measure the tally can print has its entry: one with none is refused here.
+  const { PRINTED } = await import(path.join(LOOP, 'tally.mjs'))
+  assert.ok(Array.isArray(PRINTED) && PRINTED.length >= 10, `the tally names what it prints: ${PRINTED}`)
+  for (const key of PRINTED) assert.ok(keys.includes(key), `the tally prints ${key}, which the config declares no decision for`)
+  // The measures ST80's table deletes are gone.
+  for (const gone of ['moves', 'remeasure', 'machine']) assert.ok(!PRINTED.includes(gone) && !keys.includes(gone), `${gone} is deleted`)
+  // The trial and the cache measure retire on their own counts, the reading measures at the retro after ST80.
+  const of = (key) => declared.find((m) => m.key === key) || {}
+  assert.equal(of('trial').retires?.rule, 'trial')
+  assert.equal(of('cache').retires?.rule, 'cache')
+  assert.deepEqual([of('reading').retires?.rule, of('reading').retires?.after], ['retro', 'ST80'])
+})
+
+test('the tally prints each measure under its decision, names one past its retirement as due for deletion, and one with no entry as declaring none', () => {
+  const w = world('tally-measures', {
+    config: (c) => {
+      // The cache measure retires at the first retro after ST10 here; the proposals' count has no entry.
+      assert.ok(c.measures?.list?.some((m) => m.key === 'cache'), 'the config declares its measures')
+      c.measures.list.find((m) => m.key === 'cache').retires = { when: 'the first retro after ST10 decides the cache lifetime', rule: 'retro', after: 'ST10' }
+      c.measures.list = c.measures.list.filter((m) => m.key !== 'proposals')
+    },
+  })
+  w.report('ST10', reportOf('ST10', { start: '2026-12-01T10:00:00Z', end: '2026-12-01T10:30:00Z', at: '2026-12-01T10:31:00Z' }))
   const tally = w.loop('tally', '--json')
   assert.equal(tally.status, 0, tally.err)
-  const move = JSON.parse(tally.out).moves.find((m) => m.role === 'builder')
-  assert.ok(move, `a move for the builder: ${tally.err}`)
-  // The one request that only read: its 200,000 cache-read tokens at $0.5/M and 400 output tokens at $25/M, less the
-  // 1-hour cache write of the 500 tokens of facts it read ($10/M): $0.1 + $0.01 - $0.005. Its share of the calls
-  // (1 of 2) times the builder's $10 would say $5.
-  assert.equal(move.dollars, 0.105, move.arithmetic)
-  assert.match(move.arithmetic, /\b1 of 3 requests\b/)
-  assert.doesNotMatch(move.arithmetic, /\$5\.00/)
+  let out = JSON.parse(tally.out)
+  const cache = (out.measures || []).find((m) => m.key === 'cache')
+  assert.ok(cache, `the tally lists its measures: ${JSON.stringify(out.measures)}`)
+  assert.equal(cache.due, false, 'no retro after ST10 yet')
+  assert.deepEqual(out.undeclared, ['proposals'])
+  const text = tally.err
+  // Each line under its decision's heading: the cache line after the cache's decision and before the next heading.
+  const heading = (decision) => text.split('\n').findIndex((l) => l === `== ${decision}`)
+  const at = heading(cache.decision)
+  assert.ok(at >= 0, `a heading for ${cache.decision}: ${text}`)
+  const lines = text.split('\n')
+  const next = lines.findIndex((l, i) => i > at && l.startsWith('== '))
+  assert.ok(lines.slice(at + 1, next < 0 ? undefined : next).some((l) => /^cache lifetime/.test(l)), `the cache line under its decision: ${text}`)
+  assert.ok(heading('no decision declared') >= 0, `a measure with no entry printed under none: ${text}`)
+  assert.ok(lines.slice(heading('no decision declared') + 1).some((l) => /^proposals: /.test(l)), text)
+
+  // A retro after ST10: the cache measure is past its retirement, named due for deletion.
+  const shared = path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'pinax-loop')
+  fs.mkdirSync(shared, { recursive: true })
+  fs.appendFileSync(path.join(shared, 'retros.jsonl'), `${JSON.stringify({ at: '2026-12-02T10:00:00Z', landed: 1, crossed: [], proposals: [] })}\n`)
+  const after = w.loop('tally', '--json')
+  out = JSON.parse(after.out)
+  assert.equal(out.measures.find((m) => m.key === 'cache').due, true)
+  lineOf(after.err, 'due for deletion', cache.measure, 'the first retro after ST10')
 })
 
 test("the tally records each build's longest wait and its cache writes at the 5-minute rate", () => {
@@ -67,44 +112,14 @@ test('the tally counts a file read through rtk read as a read', () => {
   w.report('ST01', reportOf('ST01', { start: at(0), end: at(460), at: at(470) }))
   const tally = w.loop('tally', '--json')
   assert.equal(tally.status, 0, tally.err)
-  const move = JSON.parse(tally.out).moves.find((m) => m.role === 'builder')
-  assert.ok(move, `a move for the builder: ${tally.err}`)
-  assert.match(move.arithmetic, /\b1 of 3 requests only read facts \(1 reads, 1 through the shell\)/)
-})
-
-test('the tally names a risk trigger predicted over or under its diff in two builds or more, and changes nothing', () => {
-  const w = world('misses')
-  const pair = (predicted, actual) => ({
-    risk: {
-      predicted: { level: predicted.length ? 'medium' : 'low', triggers: predicted.map((t) => ({ trigger: t, level: 'medium' })) },
-      actual: { level: actual.length ? 'medium' : 'low', triggers: actual.map((t) => ({ trigger: t, level: 'medium' })) },
-    },
-  })
-  const LOOPS = "the loop's own scripts"
-  const DEV = 'the sandbox, the dev commands or CI'
-  const SCOPE = 'the real-store guard or the store\'s selection'
-  for (const [story, hour, forecast] of [
-    ['ST101', '10', pair([LOOPS], [])],
-    ['ST102', '11', pair([LOOPS], [])],
-    ['ST103', '12', pair([LOOPS], [LOOPS])],
-    ['ST104', '13', pair([], [DEV])],
-    ['ST105', '14', pair([], [SCOPE])],
-    ['ST106', '15', pair([], [SCOPE])],
-  ]) {
-    const r = reportOf(story, { at: `2026-12-13T${hour}:00:00Z`, start: `2026-12-13T${hour}:00:00Z`, end: `2026-12-13T${hour}:00:00Z` })
-    r.forecast = forecast
-    w.report(story, r)
-  }
-  const before = w.sh(['git', 'status', '--porcelain'])
-  const { out, text } = tallied(w)
-  const named = Object.fromEntries((out.misses?.risk || []).map((m) => [m.name, m]))
-  assert.deepEqual(named[LOOPS], { name: LOOPS, over: ['ST101', 'ST102'], under: [] })
-  assert.deepEqual(named[SCOPE], { name: SCOPE, over: [], under: ['ST105', 'ST106'] })
-  assert.ok(!named[DEV], `a miss in one build is not named: ${JSON.stringify(out.misses)}`)
-  const line = lineOf(text, LOOPS, 'over')
-  assert.ok(line.includes('ST101, ST102'), line)
-  assert.ok(lineOf(text, SCOPE, 'under').includes('ST105, ST106'))
-  assert.equal(w.sh(['git', 'status', '--porcelain']), before, 'the tally changed nothing')
+  const out = JSON.parse(tally.out)
+  const builder = out.roles.find((r) => r.role === 'builder')
+  assert.equal(builder?.reads?.calls, 1, JSON.stringify(builder?.reads))
+  assert.equal(builder.reads.shell, 1)
+  // The price of a move that gives a role its facts from a script is deleted (ST80): decided, it informs nothing.
+  assert.equal(out.moves, undefined)
+  assert.equal(builder.scriptable, undefined)
+  assert.doesNotMatch(tally.err, /reading facts|^move: /m)
 })
 
 test('the tally names a declared size or risk its re-ratings set lower or higher in two builds or more', () => {
@@ -236,7 +251,7 @@ test('the effort trial counts no build off the configured model, and the brief c
   assert.deepEqual(brief.models.builder, trial, 'four builds counted, of the five the trial counts')
 })
 
-test('a report predicts no triggers, and the tally counts trigger misses only in the reports that predicted some', () => {
+test('a report predicts no triggers, and the tally names no trigger miss', () => {
   const w = world('no-predicted-triggers', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
   assert.equal(w.loop('ci').status, 0)
@@ -244,26 +259,19 @@ test('a report predicts no triggers, and the tally counts trigger misses only in
   const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
   assert.equal(r.forecast.risk.predicted.triggers, undefined, `no triggers predicted: ${JSON.stringify(r.forecast.risk.predicted)}`)
 
-  // Two builds whose reports predicted no triggers, their diffs raising one: no miss. Two that predicted one their
-  // diffs did not raise: a miss, as before.
+  // A risk trigger predicted over or under its diff, in reports from before stories declared their calls, is no
+  // measure (ST80): reports that predicted some name no miss.
   const t = world('no-predicted-misses')
-  const DEV = 'the sandbox, the dev commands or CI'
   const LOOPS = "the loop's own scripts"
   const raised = (triggers) => ({ level: triggers.length ? 'medium' : 'low', triggers: triggers.map((x) => ({ trigger: x, level: 'medium' })) })
-  for (const [story, hour, predicted, actual] of [
-    ['ST201', '10', { level: 'low' }, raised([DEV])],
-    ['ST202', '11', { level: 'low' }, raised([DEV])],
-    ['ST203', '12', raised([LOOPS]), raised([])],
-    ['ST204', '13', raised([LOOPS]), raised([])],
-  ]) {
+  for (const [story, hour] of [['ST203', '12'], ['ST204', '13']]) {
     const each = reportOf(story, { at: `2026-12-14T${hour}:00:00Z`, start: `2026-12-14T${hour}:00:00Z`, end: `2026-12-14T${hour}:00:00Z` })
-    each.forecast = { risk: { predicted, actual } }
+    each.forecast = { risk: { predicted: raised([LOOPS]), actual: raised([]) } }
     t.report(story, each)
   }
-  const { out } = tallied(t)
-  const named = Object.fromEntries((out.misses?.risk || []).map((m) => [m.name, m]))
-  assert.ok(!named[DEV], `no miss where nothing was predicted: ${JSON.stringify(out.misses)}`)
-  assert.deepEqual(named[LOOPS], { name: LOOPS, over: ['ST203', 'ST204'], under: [] })
+  const { out, text } = tallied(t)
+  assert.equal(out.misses?.risk, undefined, JSON.stringify(out.misses))
+  assert.doesNotMatch(text, /the risk trigger/)
 })
 
 test("health names each baseline's date, the loop commit whose tally computed it and the builds it was taken from", () => {

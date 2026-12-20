@@ -121,12 +121,18 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /security/)
 
-  // Declared high and re-rated low, above no floor: no security reviewer.
-  const down = world('rerate-down', { story: declaring('high: it might touch the commit path') })
+  // Declared high above every path its diff triggers, and re-rated medium (ST76's case: declared high so the security
+  // reviewer would read the harness's link): the declared risk is a floor, and the security reviewer is still due.
+  const down = world('rerate-down', { story: declaring('high: the security reviewer should read the harness\'s link') })
   builtToGate(down)
-  reviewBy(down, down.records, 'general', 'g1')
+  assert.equal(down.loop('review', 'brief', 'general').status, 0)
+  down.reviewer('g1', briefOf(down.records, 'general'), [], { ...RERATING, risk: 'medium', risk_reason: 'it adds a link and nothing else' })
+  const held = down.loop('review', 'record', 'general', 'g1')
+  assert.equal(held.status, 0, held.out + held.err)
+  assert.match(held.out, /risk now: high, the highest re-rating, medium, held at its floor \([^)]*the declared high\)/)
   next = nextOf(down)
-  assert.equal(next.step, 'push', next.why)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /security/)
 
   // Re-rated low, its floor high: the diff's paths hold it there.
   const floor = world('rerate-floor')
@@ -252,4 +258,27 @@ test("the general and the spec reviewers each ask what a tool, the standard libr
   const spec = fs.readFileSync(briefOf(specDir(s), 'spec'), 'utf8').replace(/\s+/g, ' ')
   assert.match(spec, question)
   assert.match(spec, /story that asks for a port of brain's internals[^.]*finding/, 'the spec reviewer names a story asking for such a port as a finding')
+})
+
+test('a review recorded again numbers its new findings from the highest id recorded: no id repeats, and an answer reaches its own finding', () => {
+  const w = world('review-ids')
+  builtToGate(w)
+  const f = (title) => ({ severity: 'low', title, where: 'crates/pinax-new/src/lib.rs:1', why: 'why' })
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const general = briefOf(w.records, 'general')
+  w.reviewer('g1', general, [f('first'), f('second')])
+  assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
+  // The same reviewer recorded again, as ST22's builder did to get past a parse: its findings replace its own.
+  const again = w.loop('review', 'record', 'general', 'g1')
+  assert.equal(again.status, 0, again.out + again.err)
+  w.reviewer('g2', general, [f('third')])
+  assert.equal(w.loop('review', 'record', 'general', 'g2').status, 0)
+  const records = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => JSON.parse(fs.readFileSync(path.join(w.records, n), 'utf8')))
+  const ids = records.flatMap((r) => r.reviews.flatMap((v) => v.findings.map((x) => [x.id, x.title])))
+  assert.equal(new Set(ids.map(([id]) => id)).size, ids.length, `no id repeats: ${JSON.stringify(ids)}`)
+  const third = ids.find(([, title]) => title === 'third')[0]
+  const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the third')
+  assert.equal(w.loop('review', 'answer', third, '--fixed', fix).status, 0)
+  const after = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).flatMap((n) => JSON.parse(fs.readFileSync(path.join(w.records, n), 'utf8')).reviews.flatMap((v) => v.findings))
+  assert.deepEqual(after.filter((x) => x.answer).map((x) => x.title), ['third'], 'the answer reached its own finding alone')
 })

@@ -225,3 +225,45 @@ test('a fix pushed by hand after a red run with no gate is named, with the way t
   assert.equal(ciOf(w).head, fix, 'followed at the commit the base holds')
   assert.equal(nextOf(w).step, 'report')
 })
+
+// A story pushed and run red in CI, and a change to the specs committed after it with no story: what `next` takes the
+// change for.
+const redThenSpec = (name) => {
+  const w = world(name, fast)
+  pushStory(w)
+  const red = headOf(w)
+  w.answers({ 'runs.json': runOf(8, 'failure') })
+  assert.equal(w.loop('ci').status, 1)
+  return { w, red }
+}
+const specAfter = (w) => {
+  w.write('docs/design/epics/ep01-a.md', `${fs.readFileSync(path.join(w.work, 'docs/design/epics/ep01-a.md'), 'utf8')}\nA clearer line.\n`)
+  w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
+  return headOf(w)
+}
+
+test("a stopped run's red push, or one a later CI run of the base passed past, claims none of the commits after it", () => {
+  // Stopped: its report written, the red head left; the next change is the specs' own, not the stopped story's.
+  const { w: stopped } = redThenSpec('red-stopped')
+  assert.equal(stopped.loop('report', '--status', 'stopped').status, 0)
+  specAfter(stopped)
+  let next = nextOf(stopped)
+  assert.match(String(next.story), /^spec-/, `the change after a stopped run's red push is its own: ${JSON.stringify(next)}`)
+
+  // Not reported, but a later CI run passed at a commit holding its red head (another change's, recorded in its own
+  // folder): the red is past, and the change after it is its own.
+  const { w: passed } = redThenSpec('red-passed-past')
+  const later = specAfter(passed)
+  fs.mkdirSync(path.join(passed.work, 'tmp/loop/ST02'), { recursive: true })
+  fs.writeFileSync(path.join(passed.work, 'tmp/loop/ST02/ci.json'), JSON.stringify({ head: later, ok: true, red: [], at: new Date().toISOString() }))
+  next = nextOf(passed)
+  assert.match(String(next.story), /^spec-/, `the change after a red push a later run passed is its own: ${JSON.stringify(next)}`)
+
+  // Neither: the red push still claims what follows it, its fix (AC93).
+  const { w: open, red } = redThenSpec('red-still-open')
+  specAfter(open)
+  next = nextOf(open)
+  assert.equal(next.story, 'ST01', `a red push with no report and nothing passed past it still claims its fix: ${JSON.stringify(next)}`)
+  assert.ok(red)
+})
