@@ -2617,6 +2617,193 @@
         "why": "One line in the harness makes real() keep the promise its doc already states; the file is outside the loop and enforces no guarantee"
       },
       "state": "open"
+    },
+    {
+      "id": "P54",
+      "retro": "2026-12-20T01:12:35.522Z",
+      "kind": "check",
+      "title": "The loop's tests and its risk row skip generated files, and the local check compares from the merge base: touches.mjs, the gate's skipped-loop rule and the risk table's loop row pass over config.generated (the declaration's table) as the judge already does, and touches.mjs's local form diffs from merge-base(origin/main, HEAD) plus the working tree instead of origin/main's tree",
+      "why": "The generated declaration.json sits under .claude/** and so counts as a loop path. Nearly every product story regenerates it, which runs the loop's tests in the gate and in CI and raises the loop row's medium floor, the opposite of ST78's 'only when the loop changes'. ST81's general reviewer flagged this ('worth a retro proposal'). Separately, the local two-dot diff counts another lane's newly landed loop change as this change's.",
+      "arithmetic": "Of the 14 product builds in the tally's last 20, 12 changed .claude/skills/pinax/loop/declaration.json: ST25, ST22, ST45, ST52, ST23, ST55, ST27, ST24, ST28, ST44, ST29, ST81. Since ST78, ST81 shows the cost. Its gates on 9288efb and a972395 (the table's commits) ran the loop phase for 73.7 and 77 s, with walls of 76.3 and 80.3 s against Rust test phases of 57.3 and 42.5 s, about 52 s of wall. Its CI ran three loop jobs of 91+139+122 = 352 runner-seconds. ST82's gates with the loop skipped took 33.7 to 53 s. ST56's only risk floor was the table: its re-rating says 'in itself the work is low ... the regenerated declaration.json sets a floor of medium', which is 1 of the 7 low-declared misses. The merge-base issue: ST82's gate at 00:09:56 on 81fb11d6, a head without ST79's 47c4332 that had just landed, ran the loop phase for 73 s (wall 75.9 s). After ST82 rebased, its six later gates skipped it (0.1 s), and ST82's own range touches no loop path. Estimate: about 2 gates after the table's commit per product build at about 35 s each, plus the occasional cross-lane run, is about 1 minute of wall per M or S product build. No dollars change, because the builder waits on its 1-hour cache.",
+      "files": [
+        ".claude/skills/pinax/loop/touches.mjs",
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/test/paths.test.mjs",
+        "scripts/check.d/loop",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/touches.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/paths.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "scripts/check.d/loop",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -0.8
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -0.5
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It narrows the gate's refusal of a skipped loop phase (the done check) and lowers the loop row's floor (the risk floor) to hand-written loop files. archcheck's freshness check still guards the table, and ST78's own answer accepted that a break would show on the next loop change, but David should take that trade knowingly."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P55",
+      "retro": "2026-12-20T01:12:35.522Z",
+      "kind": "measure",
+      "title": "The two measures due now retire with their verdicts: the reading measure (P37 kept, no saving claimed; P43 had no measured effect) and the cache measure (config.cache records David's P18 decision, the 1-hour cache), each deleted from the report, the tally, the config's measures and the README table",
+      "why": "ST80's table retires the reading measure at this retro and the cache measure once David sets the rule. Both decisions are now made, and a measure that serves no decision goes.",
+      "arithmetic": "P37 (ST72): at ad141023 the judge's M high window puts the facts file read before the first write at 107,698 bytes (ST76) against a median 30,378 after (ST22, ST23, ST24, ST83), −72%. But the context at the first write went only from 123,028 to 119,216 tokens (−3%), and requests before it rose from 21 to 29. Dollars rose: M high 31.39 to 32.39 and M medium 18.09 to 20.03, against −0.7 expected. P43 (ST73): in the 11 builds with transcripts, all briefed after P43 landed, 355 of the builder's 515 reads (69%) came directly after another read. All roles' reads after reads in M high went from 120.5 to 117.5 (−2.5%). The judge reads −1.5 M dollars expected with P19, against −3.9 measured for M high and +1.94 for M medium. Cache: the config's P4 rule (go to the 5-minute rate when fewer than 2 of 5 builds wait over 300 s) is met, with 0 of 20 over 300 s (longest 274 s, ST22; 253 s in the last five). At the 5-minute rate the last five builds' writes would fall from $14.32 to $8.95, −$1.07 a build. David dropped P18 and kept the 1-hour cache because a 5-minute one reaches his own sessions in the checkout. P5's 240 s ci bound stays, as his P15 reason holds.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/test/report.test.mjs",
+        ".claude/skills/pinax/test/tally.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "ST80's table already names both retirement points; this deletes measures and records a decision David has made, and moves no check, floor or gate."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P56",
+      "retro": "2026-12-20T01:12:35.522Z",
+      "kind": "check",
+      "title": "A story's fix of its own red CI head counts once, as ci_red: the judge's defect count skips a commit whose Fixes-story names its own Story (P44's red-CI fix), keeping defects for code another story's commit later fixes",
+      "why": "P44's flow has a red-CI fix carry Story: X and Fixes-story: X. The report already counts that run in ci.red, and the tally counts it again as a defect, so the judge names two regressions for one event.",
+      "arithmetic": "Of the tally's 7 defects, 4 are a story fixing its own red head: 23417d6 (ST18), 23b42a4 (ST24), 69ff28c (ST27) and 53fd2a0 (ST29). Each of those reports already counts the run as ci.red = 1. The other 3 are later defects: b21aa3c (ST55 fixing ST18), 91507a6 (ST80 fixing ST74) and 54b0ecc (ST80 fixing ST78). The M high window from 66774340 through 7f4f0f82 (after: ST76, ST22, ST23, ST24, ST83) regressed on both ci_red 0.2 and defects 0.2, and both are ST24's one red run, fixed by 23b42a4. At thresholds of 0 the verdict stands, but the regression is named once: 3 real later defects instead of 7.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/test/judge.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/judge.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "One rule in the judge's defect count, provable with a judge test that plants a self-fix beside a red head; ci_red still counts the run, so no quality signal is lost."
+      },
+      "state": "open"
     }
   ]
 }
