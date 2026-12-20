@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-20
 ---
 
-# D-023: Workspaces reads the page schema
+# D-023: Workspaces reads the page schema, and only what it uses
 
 ## Context
 
@@ -15,10 +15,15 @@ what the page schema says of a page: a page claims nothing when its status is `d
 `area` in a live status (`LIVE_STATUSES`). Each of these is declared once, in Pages' `schema` (`Status`, `Kind`,
 `Bucket`, `ShapeTag::catalogued_elsewhere`, `LIVE_STATUSES`), which the declared reads do not reach.
 
+The declaration also gives it what the built context never reads: the kernel's `clock` (the CLI hands it today's date),
+Pages' `rules` (its two rules are its own) and Config's `resolved` (it is handed the switch in force, `switches`).
+
 ## Decision
 
-Workspaces reads Pages' `schema` beside `page`, `rules` and `resolve`. Its claims, suggestions and areas name the
-statuses, kinds, bucket and shapes through the schema's own values. Nothing else in the declaration changes.
+Workspaces reads Pages' `schema` beside `page` and `resolve`. Its claims, suggestions and areas name the statuses,
+kinds, bucket and shapes through the schema's own values. The reads it does not use are dropped: the kernel's `clock`,
+Pages' `rules` and Config's `resolved`, so the declaration says what the crate reads and a later need for one of them
+is a decision of its own. Nothing else in the declaration changes.
 
 ## Rejected
 

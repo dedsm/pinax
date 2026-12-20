@@ -417,14 +417,14 @@ owns = [
   "claim field rule and claim-uniqueness finding",
 ]
 published = [
-  { part = "files", paths = ["crates/pinax-workspaces/src/file.rs"] },
+  { part = "files", paths = ["crates/pinax-workspaces/src/file.rs", "crates/pinax-workspaces/src/identity.rs"] },
   { part = "hook-protocol", paths = ["crates/pinax-workspaces/src/hook.rs"] },
-  { part = "output", paths = ["crates/pinax-workspaces/src/claims.rs"] },
+  { part = "output", paths = ["crates/pinax-workspaces/src/claims.rs", "crates/pinax-workspaces/src/suggest.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date", "clock"] },
-  { context = "pages", surface = ["page", "rules", "resolve", "schema"] },
-  { context = "config", surface = ["resolved", "switches"] },
+  { context = "kernel", surface = ["relpath", "store", "finding", "refusal", "date"] },
+  { context = "pages", surface = ["page", "resolve", "schema"] },
+  { context = "config", surface = ["switches"] },
 ]
 uses = []
 ports = ["DirProbe"]

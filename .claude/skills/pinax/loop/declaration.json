@@ -575,7 +575,8 @@
           "part": "files",
           "what": "store and machine files and their format",
           "paths": [
-            "crates/pinax-workspaces/src/file.rs"
+            "crates/pinax-workspaces/src/file.rs",
+            "crates/pinax-workspaces/src/identity.rs"
           ]
         },
         {
@@ -589,7 +590,8 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-workspaces/src/claims.rs"
+            "crates/pinax-workspaces/src/claims.rs",
+            "crates/pinax-workspaces/src/suggest.rs"
           ]
         }
       ]
