@@ -315,10 +315,14 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
         problems: Vec::new(),
     };
     let body = strip_frontmatter(text);
+    // The lines the front matter takes: a story's section is counted from the file's first line.
+    let skipped = text[..text.len() - body.len()].lines().count();
+    let all: Vec<&str> = body.lines().collect();
     let mut section = "";
-    let mut lines = body.lines().peekable();
-    while let Some(line) = lines.next() {
+    let mut lines = body.lines().enumerate().peekable();
+    while let Some((at, line)) = lines.next() {
         if let Some(h) = line.strip_prefix("# ") {
+            section = "";
             let (id, title) = h.split_once(": ").unwrap_or((h, ""));
             epic.id = id.trim().to_string();
             epic.title = title.trim().to_string();
@@ -335,13 +339,19 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
         } else if let Some(h) = line.strip_prefix("### ") {
             if section == "stories" {
                 let (id, title) = h.split_once(": ").unwrap_or((h, ""));
-                epic.stories.push(Story { id: id.trim().into(), title: title.trim().into(), ..Story::default() });
+                let section = Some(section_from(&all, at, skipped));
+                epic.stories.push(Story {
+                    id: id.trim().into(),
+                    title: title.trim().into(),
+                    section,
+                    ..Story::default()
+                });
             }
         } else if line.starts_with("- **") {
             // A field or a criterion, with its continuation lines: indented under it (the epics wrap by two
             // spaces), never a nested list item.
             let mut item = line.to_string();
-            while let Some(next) = lines.peek() {
+            while let Some((_, next)) = lines.peek() {
                 let t = next.trim_start();
                 if indent(next) > 0 && !t.is_empty() && !list_item(t) {
                     item.push(' ');
@@ -393,9 +403,6 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
                 _ => {}
             }
         }
-    }
-    for (story, section) in epic.stories.iter_mut().zip(sections(text)) {
-        story.section = Some(section);
     }
     if epic.id.is_empty() {
         epic.problems.push("no `# <id>: <title>` heading".into());
@@ -474,25 +481,14 @@ fn commands(value: &str) -> Vec<String> {
     out
 }
 
-/// Where each story's section is in an epic's text, in their order: from its `### ` heading under `## Stories` to its
-/// last line that is not blank before the next heading of the levels the epic uses (`#`, `##`, `###`), counted from 1.
-fn sections(text: &str) -> Vec<Section> {
-    let lines: Vec<&str> = text.lines().collect();
+/// A story's section, its heading at `at` of the epic's body: from the heading to its last line that is not blank before
+/// the next heading of the levels the epic uses (`#`, `##`, `###`), counted from the file's first line (`skipped`, the
+/// lines of its front matter, before the body).
+fn section_from(lines: &[&str], at: usize, skipped: usize) -> Section {
     let heading = |l: &str| l.starts_with("# ") || l.starts_with("## ") || l.starts_with("### ");
-    let mut out = Vec::new();
-    let mut stories = false;
-    for (i, line) in lines.iter().enumerate() {
-        if let Some(h) = line.strip_prefix("## ") {
-            stories = h.trim() == "Stories";
-        } else if line.starts_with("# ") {
-            stories = false;
-        } else if stories && line.starts_with("### ") {
-            let next = lines[i + 1..].iter().position(|l| heading(l)).map_or(lines.len(), |at| i + 1 + at);
-            let end = (i..next).rev().find(|&j| !lines[j].trim().is_empty()).unwrap_or(i);
-            out.push(Section { start: i + 1, end: end + 1 });
-        }
-    }
-    out
+    let next = lines[at + 1..].iter().position(|l| heading(l)).map_or(lines.len(), |n| at + 1 + n);
+    let end = (at..next).rev().find(|&j| !lines[j].trim().is_empty()).unwrap_or(at);
+    Section { start: skipped + at + 1, end: skipped + end + 1 }
 }
 
 /// The commands of a Done when line: each of its code spans, split at `&&`, each trimmed.

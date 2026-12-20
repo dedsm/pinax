@@ -402,6 +402,23 @@ fn a_story_gives_its_risk_with_its_reason_its_done_commands_and_its_status() {
 }
 
 #[test]
+fn a_storys_section_is_counted_from_the_files_first_line_past_any_front_matter() {
+    let epic_text = planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}{ONE_CONTEXT}"));
+    let plain = read(&epic_text);
+    let start = plain["story"]["section"]["start"].as_u64().expect("a section");
+    let fronted = read(&format!("---\nkind: epic\n---\n{epic_text}"));
+    assert_eq!(
+        fronted["story"]["section"]["start"].as_u64(),
+        Some(start + 3),
+        "the front matter's three lines: {fronted:#}"
+    );
+    assert_eq!(
+        fronted["story"]["section"]["end"].as_u64().unwrap(),
+        plain["story"]["section"]["end"].as_u64().unwrap() + 3
+    );
+}
+
+#[test]
 fn a_story_with_no_risk_or_a_risk_with_no_reason_gives_none() {
     let bare = read(&planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}{ONE_CONTEXT}")));
     assert_eq!(bare["story"]["risk"], serde_json::Value::Null, "no Risk line, no risk");
