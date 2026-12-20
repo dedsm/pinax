@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, RERATING, world, reportOf, tallied, lineOf, landChange, builtToGate, briefOf } from './harness.mjs'
+import { CHECKOUT, LOOP, RERATING, TABLE, world, reportOf, tallied, lineOf, landChange, builtToGate, briefOf } from './harness.mjs'
 
 // The loop's own scripts and its config, as text, each by its name.
 const loopFiles = () =>
@@ -108,4 +108,21 @@ test('the loop keeps no map of the tree of its own: its own files are its config
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   assert.equal(JSON.parse(brief.out).domains, undefined, 'no domain sheet in the brief')
+})
+
+test("a reviewer's brief gives each context the story declares, with its paths and the stories its reports name built in it", () => {
+  const w = world('context-lines', { declaration: TABLE })
+  // A story built before, whose report names the context it declared.
+  const before = { ...reportOf('ST00', { start: '2026-12-01T10:00:00Z', end: '2026-12-01T11:00:00Z', at: '2026-12-01T11:00:00Z' }), contexts: ['Kernel'] }
+  fs.mkdirSync(path.join(path.dirname(w.records), 'ST00'), { recursive: true })
+  fs.writeFileSync(path.join(path.dirname(w.records), 'ST00', 'report.json'), JSON.stringify(before))
+  builtToGate(w)
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const text = fs.readFileSync(briefOf(w.records, 'general'), 'utf8')
+  assert.match(text, /^- Context Kernel: crates\/pinax-kernel\/\*\*; 1 past story \(the last: ST00\)\.$/m, text)
+  assert.doesNotMatch(text, /^- Context Views/m, 'a context the story does not declare is not given')
+  // The story's own report names the contexts it declared, for the next brief to count.
+  const report = w.loop('report', '--status', 'stopped')
+  assert.equal(report.status, 0, report.err)
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).contexts, ['Kernel'])
 })
