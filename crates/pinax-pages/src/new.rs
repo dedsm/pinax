@@ -277,8 +277,19 @@ const SERIES: &str = "
 <!-- Meetings: `pinax meet <person or id>`. Last and next dates are computed from the meeting pages. -->
 ";
 
-/// The skeleton of a page of the shape `tag`, when the shape has one of its own here: a perf review's and evidence's
-/// come with their stories (ST33, ST34).
+/// An evidence page's skeleton (brain's `_EVIDENCE_BODY`): the dated lines collected for one subject, newest first.
+const EVIDENCE: &str = "
+<!-- What this page collects, and about whom. -->
+
+## Evidence
+
+<!-- One line per item, newest first, prepended with `pinax evidence \"<text>\"`:
+     - YYYY-MM-DD — what happened and its impact[ — [[page]]][ (from [[person]])]
+     Existing lines are never edited. -->
+";
+
+/// The skeleton of a page of the shape `tag`, when the shape has one of its own here: a perf review's comes with its
+/// story (ST34).
 fn shape_skeleton(tag: ShapeTag) -> Option<&'static str> {
     match tag {
         ShapeTag::Person => Some(PERSON),
@@ -286,7 +297,8 @@ fn shape_skeleton(tag: ShapeTag) -> Option<&'static str> {
         ShapeTag::Event => Some(EVENT),
         ShapeTag::Digest => Some(DIGEST),
         ShapeTag::Series => Some(SERIES),
-        ShapeTag::PerfReview | ShapeTag::Evidence => None,
+        ShapeTag::Evidence => Some(EVIDENCE),
+        ShapeTag::PerfReview => None,
     }
 }
 

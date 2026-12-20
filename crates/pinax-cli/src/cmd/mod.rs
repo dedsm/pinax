@@ -12,6 +12,7 @@ mod config_page;
 mod day;
 mod edit;
 mod encrypt;
+mod evidence;
 mod health;
 mod hook;
 mod hooks;
@@ -332,6 +333,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Ignore(args) => workspaces::ignore(args, cx, out),
         Command::Snooze(args) => workspaces::snooze(args, cx, out),
         Command::Meet(args) => meet::run(args, cx, out, err),
+        Command::Evidence(args) => evidence::run(args, cx, out),
     };
     match ran {
         Ok(status) => Ok(status),

@@ -1,10 +1,11 @@
 //! `pinax new KIND SLUG` (brain.py's `cmd_new`): the page is the Pages context's to plan (`pinax_pages::new`), its
-//! shape the flag's (`pinax_pages::shapes`; a series the Meetings context's, `pinax_meetings::series`, while meetings
-//! are switched on); here the store's configuration gives the fields it declares, the Links context answers what only
+//! shape the flag's (`pinax_pages::shapes`; a series or an evidence page the Meetings context's,
+//! `pinax_meetings::series` and `pinax_meetings::evidence`, while meetings are switched on); here the store's configuration gives the fields it declares, the Links context answers what only
 //! it can say about a series' people, the plan is applied, and its path printed.
 
 use std::io::Write;
 
+use pinax_meetings::evidence::asked as evidence_asked;
 use pinax_meetings::series::asked;
 use pinax_pages::new::{NewError, Store, new};
 use pinax_pages::shapes::ShapeCreator;
@@ -15,13 +16,15 @@ use crate::args::NewArgs;
 
 /// Runs `new` with `args`: the page's path on stdout, exit 0; a refusal, exit 1, with nothing written.
 pub fn run(args: &NewArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
-    if args.series {
+    if args.series || args.evidence {
         cx.meetings()?;
     }
     let series = asked(args.kind, &args.series(), cx.clock.now(), cx.clock.today())?;
-    let shape: Option<Box<dyn ShapeCreator>> = match series {
-        Some(series) => Some(Box::new(series)),
-        None => args.shape(),
+    let evidence = evidence_asked(args.kind, &args.evidence(), cx.clock.now(), cx.clock.today())?;
+    let shape: Option<Box<dyn ShapeCreator>> = match (series, evidence) {
+        (Some(series), _) => Some(Box::new(series)),
+        (None, Some(evidence)) => Some(Box::new(evidence)),
+        (None, None) => args.shape(),
     };
     let extra = cx.extra_fields();
     let listed = cx.universe.files();

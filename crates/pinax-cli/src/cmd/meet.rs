@@ -113,7 +113,7 @@ pub fn run(args: &MeetArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
 }
 
 /// The document's head: when it was made, and the store as it stands.
-fn head(cx: &Context<'_>) -> (Made, StoreHead) {
+pub(super) fn head(cx: &Context<'_>) -> (Made, StoreHead) {
     let now = cx.clock.now();
     let made = Made::at(now, cx.clock.utc_offset(now));
     let path = store_key(cx.store);

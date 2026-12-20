@@ -21,7 +21,7 @@ use pinax_kernel::store::StoreFiles;
 
 use crate::discover;
 use crate::frontmatter::parse;
-use crate::page::{Page, Value, stem, strip};
+use crate::page::{Page, Value, reference, stem, strip};
 use crate::ports::PageUniverse;
 
 /// Whether the store holds a file at `path`: something a read can open, never a directory.
@@ -81,6 +81,13 @@ pub fn shared_stems(files: &[RelPath]) -> BTreeSet<&str> {
         }
     }
     shared
+}
+
+/// The page at `path` as a link names it (brain's `page_ref` with `_dup_stems`), `shared` being the stems more than
+/// one markdown file has (`shared_stems`): its path without `.md` when its stem is one of them, else as `reference`
+/// names it.
+pub fn link_ref<'a>(path: &'a str, shared: &BTreeSet<&str>) -> &'a str {
+    if shared.contains(stem(path)) { path.strip_suffix(".md").unwrap_or(path) } else { reference(path) }
 }
 
 /// The store's pages that have frontmatter, among `files`, in discovery's order, each read from the working tree

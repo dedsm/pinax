@@ -11,9 +11,14 @@
 //! (`generated`, reindex's provider point) and by the day's and health's meeting items and `meetings` token (`items`,
 //! Attention's ports).
 //!
+//! An evidence page collects dated lines about you or a person (`evidence`): `pinax evidence` prepends one, `--list`
+//! reads them, and `check` and the gate keep them: their form, one page per subject, and in the gate prepend-only,
+//! judged from HEAD (`successors`, `rules`).
+//!
 //! The domain is pure: it reads the store's files through the kernel's StoreFiles and is given the files git sees and
 //! the clock's reading; what to write comes back as a value.
 
+pub mod evidence;
 pub mod generated;
 pub mod items;
 pub mod meet;
@@ -23,4 +28,5 @@ pub mod rules;
 pub mod sensitive;
 pub mod series;
 pub mod state;
+pub mod successors;
 pub mod topics;
