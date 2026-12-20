@@ -16,7 +16,7 @@ test('every measure the tally prints is declared once in the config with the dec
   assert.equal(new Set(keys).size, keys.length, `each declared once: ${keys}`)
   for (const m of declared) {
     assert.ok(m.key && m.measure && m.decision, `each names its measure and its decision: ${JSON.stringify(m)}`)
-    if (m.retires) assert.ok(m.retires.when && ['trial', 'cache', 'retro'].includes(m.retires.rule), `a retirement says when, by a rule the tally reads: ${JSON.stringify(m)}`)
+    if (m.retires) assert.ok(m.retires.when && ['trial', 'retro'].includes(m.retires.rule), `a retirement says when, by a rule the tally reads: ${JSON.stringify(m)}`)
   }
   // Every measure the tally can print has its entry: one with none is refused here.
   const { PRINTED } = await import(path.join(LOOP, 'tally.mjs'))
@@ -24,21 +24,20 @@ test('every measure the tally prints is declared once in the config with the dec
   for (const key of PRINTED) assert.ok(keys.includes(key), `the tally prints ${key}, which the config declares no decision for`)
   // The measures ST80's table deletes are gone.
   for (const gone of ['moves', 'remeasure', 'machine']) assert.ok(!PRINTED.includes(gone) && !keys.includes(gone), `${gone} is deleted`)
-  // The trial and the cache measure retire on their own counts; the reading measures serve D-024's comparison and
-  // retire never.
+  // The trial retires on its own count and verdict; the reading and cache measures retired with their verdicts (P55).
   const of = (key) => declared.find((m) => m.key === key) || {}
   assert.equal(of('trial').retires?.rule, 'trial')
-  assert.equal(of('cache').retires?.rule, 'cache')
-  assert.equal(of('reading').retires, undefined)
-  assert.match(of('reading').decision, /^D-024: /)
+  for (const gone of ['reading', 'cache']) assert.ok(!PRINTED.includes(gone) && !keys.includes(gone), `${gone} is retired`)
+  // The measures this change adds, each with its decision (D-030, P41, P46, P48).
+  for (const key of ['fit', 'model_trials', 'carry', 'compactions', 'spec_runs']) assert.ok(PRINTED.includes(key) && keys.includes(key), `${key} is printed and declared`)
 })
 
 test('the tally prints each measure under its decision, names one past its retirement as due for deletion, and one with no entry as declaring none', () => {
   const w = world('tally-measures', {
     config: (c) => {
-      // The cache measure retires at the first retro after ST10 here; the proposals' count has no entry.
-      assert.ok(c.measures?.list?.some((m) => m.key === 'cache'), 'the config declares its measures')
-      c.measures.list.find((m) => m.key === 'cache').retires = { when: 'the first retro after ST10 decides the cache lifetime', rule: 'retro', after: 'ST10' }
+      // The CI measure retires at the first retro after ST10 here; the proposals' count has no entry.
+      assert.ok(c.measures?.list?.some((m) => m.key === 'ci'), 'the config declares its measures')
+      c.measures.list.find((m) => m.key === 'ci').retires = { when: 'the first retro after ST10 decides CI', rule: 'retro', after: 'ST10' }
       c.measures.list = c.measures.list.filter((m) => m.key !== 'proposals')
     },
   })
@@ -46,7 +45,7 @@ test('the tally prints each measure under its decision, names one past its retir
   const tally = w.loop('tally', '--json')
   assert.equal(tally.status, 0, tally.err)
   let out = JSON.parse(tally.out)
-  const cache = (out.measures || []).find((m) => m.key === 'cache')
+  const cache = (out.measures || []).find((m) => m.key === 'ci')
   assert.ok(cache, `the tally lists its measures: ${JSON.stringify(out.measures)}`)
   assert.equal(cache.due, false, 'no retro after ST10 yet')
   assert.deepEqual(out.undeclared, ['proposals'])
@@ -57,35 +56,18 @@ test('the tally prints each measure under its decision, names one past its retir
   assert.ok(at >= 0, `a heading for ${cache.decision}: ${text}`)
   const lines = text.split('\n')
   const next = lines.findIndex((l, i) => i > at && l.startsWith('== '))
-  assert.ok(lines.slice(at + 1, next < 0 ? undefined : next).some((l) => /^cache lifetime/.test(l)), `the cache line under its decision: ${text}`)
+  assert.ok(lines.slice(at + 1, next < 0 ? undefined : next).some((l) => /^CI/.test(l)), `the CI line under its decision: ${text}`)
   assert.ok(heading('no decision declared') >= 0, `a measure with no entry printed under none: ${text}`)
   assert.ok(lines.slice(heading('no decision declared') + 1).some((l) => /^proposals: /.test(l)), text)
 
-  // A retro after ST10: the cache measure is past its retirement, named due for deletion.
+  // A retro after ST10: the CI measure is past its retirement, named due for deletion.
   const shared = path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'pinax-loop')
   fs.mkdirSync(shared, { recursive: true })
   fs.appendFileSync(path.join(shared, 'retros.jsonl'), `${JSON.stringify({ at: '2026-12-02T10:00:00Z', landed: 1, crossed: [], proposals: [] })}\n`)
   const after = w.loop('tally', '--json')
   out = JSON.parse(after.out)
-  assert.equal(out.measures.find((m) => m.key === 'cache').due, true)
+  assert.equal(out.measures.find((m) => m.key === 'ci').due, true)
   lineOf(after.err, 'due for deletion', cache.measure, 'the first retro after ST10')
-})
-
-test("the tally records each build's longest wait and its cache writes at the 5-minute rate", () => {
-  const w = world('tally-cache')
-  const t0 = Date.parse('2026-12-01T10:00:00Z')
-  const at = (s) => new Date(t0 + s * 1000).toISOString()
-  w.transcript(buildLines(at))
-  w.report('ST01', reportOf('ST01', { start: at(0), end: at(460), at: at(470) }))
-  const tally = w.loop('tally', '--json')
-  assert.equal(tally.status, 0, tally.err)
-  const builds = JSON.parse(tally.out).cache?.builds || []
-  const build = builds.find((b) => b.story === 'ST01')
-  assert.ok(build, `the build's cache measure: ${JSON.stringify(builds)}`)
-  assert.equal(build.longest_wait_seconds, 400)
-  // 1,600 tokens written at the 1-hour rate ($10/M), against the 5-minute rate ($6.25/M).
-  assert.deepEqual(build.cache_writes, { tokens: 1600, dollars: 0.016, at_5m: 0.01 })
-  assert.match(tally.err, /cache lifetime over the last 1 build: 1 waited over 300 s \(longest 400 s\); builder cache writes \$0\.02, \$0\.01 at the 5-minute rate/)
 })
 
 test('health, the builds and the retro rhythm count landed stories only', () => {
@@ -312,75 +294,9 @@ const calling = (id, at, calls) => [
 ]
 const READ = ['Read', { file_path: 'crates/x.rs' }]
 
-test('the tally counts, for each role of each build, the read requests that directly follow another read request', () => {
-  const w = world('reads-together')
-  const t0 = Date.parse('2026-12-01T10:00:00Z')
-  const at = (s) => new Date(t0 + s * 1000).toISOString()
-  // The builder: a read, two reads together (after a read), the tests, a shell read (after a command), two reads (after a
-  // read), an edit, a read beside an edit (no read request), the end: 4 read requests, 2 of them right after another.
-  w.transcript([
-    ...calling('m1', at(0), [READ]),
-    ...calling('m2', at(2), [READ, ['Grep', { pattern: 'x' }]]),
-    ...calling('m3', at(4), [['Bash', { command: 'scripts/dev test tests/tests/a.rs' }]]),
-    ...calling('m4', at(6), [['Bash', { command: "sed -n '1,20p' crates/x.rs" }]]),
-    ...calling('m5', at(8), [READ, READ]),
-    ...calling('m6', at(10), [['Edit', { file_path: 'crates/x.rs' }]]),
-    ...calling('m7', at(12), [READ, ['Edit', { file_path: 'crates/x.rs' }]]),
-    request('m8', at(14), usage(1000, 10, 10)),
-  ])
-  // The general reviewer: two reads one a request, then its findings: 2 read requests, 1 right after another.
-  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
-  fs.mkdirSync(folder, { recursive: true })
-  const reviewer = [...calling('g1', at(20), [READ]), ...calling('g2', at(22), [READ]), request('g3', at(24), usage(1000, 10, 10))]
-  fs.writeFileSync(path.join(folder, 'agent-a1.jsonl'), `${reviewer.map((l) => JSON.stringify(l)).join('\n')}\n`)
-  const r = reportOf('ST01', { start: at(0), end: at(15), at: at(30) })
-  r.usage.agents.push({ id: 'a1', label: 'review: general', role: 'general', model: 'claude-opus-5-5', start: at(20), end: at(25) })
-  r.usage.roles.general = { model: 'claude-opus-5-5', tokens: { input: 30, output: 30, cache_read: 3000, cache_write: 30 }, dollars: 1, requests: 3, tools: { Read: 2 }, failures: 0 }
-  w.report('ST01', r)
-
-  const { out, text } = tallied(w)
-  const build = (out.reads_together || []).find((b) => b.story === 'ST01')
-  assert.ok(build, `the build's reads together: ${JSON.stringify(out.reads_together)}`)
-  assert.deepEqual(build.roles, { builder: { reads: 4, after_read: 2 }, general: { reads: 2, after_read: 1 } })
-  const builder = out.roles.find((x) => x.role === 'builder')
-  assert.deepEqual(builder.together, { builds: 1, reads: 4, after_read: 2 })
-  lineOf(text, 'role builder', '2 of 4 read requests right after another')
-  lineOf(text, 'role general', '1 of 2 read requests right after another')
-})
-
-test('the tally sets the read requests that follow another by loop change, beside dollars', () => {
-  const w = world('reads-together-judged')
-  const start = w.sh(['git', 'rev-parse', 'origin/main'])
-  const before = series(w, 13, 5, start)
-  const { head } = landChange(w, 'ST07')
-  const after = series(w, 14, 5, head)
-  // Before the change each builder read four files one a request (3 right after another); on it, in two requests (1).
-  const builder = (story, at, groups) => [...groups.flatMap((n, j) => calling(`${story}-r${j}`, at, Array(n).fill(READ))), request(`${story}-end`, at, usage(1000, 10, 10))]
-  w.transcript([
-    ...before.map((s, i) => builder(s, `2026-12-13T${String(i).padStart(2, '0')}:00:00Z`, [1, 1, 1, 1])).flat(),
-    ...after.map((s, i) => builder(s, `2026-12-14T${String(i).padStart(2, '0')}:00:00Z`, [2, 2])).flat(),
-  ])
-  const { out, text } = tallied(w)
-  const m = changeOf(out, 'ST07').sizes.M
-  assert.deepEqual([m.before.dollars, m.after.dollars], [12, 12])
-  assert.deepEqual([m.before.reads_after_reads, m.after.reads_after_reads], [3, 1], JSON.stringify(m))
-  // The verdict's line and the reading measure's, each under its own decision (ST80).
-  lineOf(text, 'ST07', 'dollars $12.00 before')
-  lineOf(text, 'ST07', 'reads after reads 3 a build before, 1 after')
-})
-
-test('the trial retires once it has counted its builds, and the cache measure once it has measured the cache rule\'s builds', () => {
+test('the trial retires once it has counted its builds and given its verdict', () => {
   const dueOf = (w, key) => (JSON.parse(w.loop('tally', '--json').out).measures || []).find((m) => m.key === key)?.due
   // The trial counts five builds and none ran: not due. One that counts none has counted them all.
   assert.equal(dueOf(world('trial-running'), 'trial'), false)
   assert.equal(dueOf(world('trial-counted', { config: (c) => (c.models.builder.trial.builds = 0) }), 'trial'), true)
-  // The cache rule asks for one build here: none measured, not due; one measured, due.
-  const w = world('cache-counted', { config: (c) => (c.cache.builds = 1) })
-  assert.equal(dueOf(w, 'cache'), false)
-  const t0 = Date.parse('2026-12-01T10:00:00Z')
-  const at = (s) => new Date(t0 + s * 1000).toISOString()
-  w.transcript(buildLines(at))
-  w.report('ST01', reportOf('ST01', { start: at(0), end: at(460), at: at(470) }))
-  assert.equal(dueOf(w, 'cache'), true)
-  lineOf(w.loop('tally').out, 'due for deletion', 'the cache measure')
 })

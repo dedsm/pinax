@@ -23,8 +23,11 @@ fn every_run_names_the_sandbox_through_a_link_and_the_directory_it_names_elsewhe
     assert_ne!(s.root(), s.real());
     let resolved = fs::canonicalize(s.root()).expect("the link resolves");
     assert_eq!(resolved, fs::canonicalize(s.real()).expect("the directory resolves"));
-    // Both inside the temporary directory: a path resolved through the link stays in the sandbox.
-    assert_eq!(s.root().parent(), s.real().parent());
+    // Both inside the temporary directory: a path resolved through the link stays in the sandbox. The real directory is
+    // canonical (P53), so the link's parent is compared as it resolves (macOS names the temporary directory through
+    // `/var` → `/private/var`).
+    let parent = s.root().parent().expect("the link's parent");
+    assert_eq!(Some(fs::canonicalize(parent).expect("the parent resolves").as_path()), s.real().parent());
 
     assert_eq!(seen(&s, "HOME"), Some(s.home()));
     assert_eq!(seen(&s, "GNUPGHOME"), Some(s.root().join("gnupg")));

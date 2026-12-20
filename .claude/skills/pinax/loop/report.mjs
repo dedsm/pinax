@@ -19,7 +19,8 @@ import { baselineOf, builds } from './tally.mjs'
 import {
   allRecords,
   base,
-  cacheLifetime,
+  changeOf,
+  ciWaitOf,
   commits,
   config,
   currentStory,
@@ -40,6 +41,7 @@ import {
   readBrief,
   readJson,
   readLines,
+  recordAt,
   recordsOf,
   redHeadsOf,
   requestOfLine,
@@ -109,50 +111,92 @@ const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
   }
 }
 
-// A shell command that writes a file: an in-place edit (sed -i, perl -i), a script run by python, tee, or output
-// redirected to a file (never /dev/null, never another stream); its quoted text and heredoc bodies aside.
-const shellWrites = (command) => {
-  // A heredoc's body goes, the rest of its opening line (a redirection after the delimiter) stays.
-  const bare = String(command || '').replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\2(?:\n|$)/g, '<<heredoc$3\n').replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''")
-  if (/(?:^|[\s;&|(])(?:sed|perl)(?=\s)[^;&|\n]*?\s(?:-[A-Za-z]*i|--in-place)\b/.test(bare)) return true
-  if (/(?:^|[\s;&|(])(?:python3?|tee)(?:\s|$)/.test(bare)) return true
-  return /(?:^|[^\d&<>])>>?\s*(?!&|\/dev\/null\b)[^\s;&|]/.test(bare)
-}
-const WRITING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-
-// The builder's reading before its first write (P38): the requests of the session in the span up to the first that
-// writes through any tool (Edit, Write, or a shell command that writes, as sed -i or python3 do); its context there
-// (input, cache read and cache write) less the opening request's; and the requests before it: what D-024 compares, the
-// builds after it against those before. With no write yet, the whole span is its reading. Null with no transcript.
-const readingOf = (transcript, span) => {
+// What the builder's reads cost to carry (D-030), from its transcript: each tool call's result in tokens (the context's
+// growth to the next request less that request's output, shared among its calls by their characters; at most one token
+// for two characters, so a notice that lands between two requests is not taken for a result), times the requests that
+// carry it, from the next to the compaction that drops it or the span's end; priced as written once to the cache and
+// read once by each request after. By tool and by the loop's step the call ran in (the last step the story's events
+// started before it). And each compaction (P41): when, in which step, the context before and after, and the requests
+// and cache reads that followed until the next. Null with no transcript.
+const trailOf = (transcript, span, events, prices) => {
   if (!fs.existsSync(transcript)) return null
   const inside = insideOf(span)
-  const order = new Map()
-  const contexts = []
+  const requests = []
+  const byKey = new Map()
   const calls = []
+  const chars = new Map()
+  const compactions = []
   for (const line of readLines(transcript)) {
     const t = Date.parse(line.timestamp)
-    const m = line.message
-    if (!m || !Array.isArray(m.content) || line.type === 'user') continue
     if (!inside(t)) continue
+    if (line.type === 'system' && line.subtype === 'compact_boundary') {
+      compactions.push({ at: new Date(t).toISOString(), from: requests.length, trigger: line.compactMetadata?.trigger || null, pre_tokens: line.compactMetadata?.preTokens ?? null })
+      continue
+    }
+    if (line.type === 'user' && Array.isArray(line.message?.content)) {
+      for (const b of line.message.content) {
+        if (b?.type !== 'tool_result') continue
+        const text = typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? b.content.map((x) => x?.text || '').join('') : ''
+        chars.set(b.tool_use_id, text.length)
+      }
+      continue
+    }
     const r = requestOfLine(line)
     if (!r) continue
-    if (!order.has(r.key)) {
-      order.set(r.key, order.size)
-      const u = m.usage || {}
-      contexts.push({ at: t, context: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) })
+    if (!byKey.has(r.key)) {
+      const u = r.message.usage || {}
+      byKey.set(r.key, requests.length)
+      requests.push({ at: t, model: r.model, context: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), output: u.output_tokens || 0, cache_read: u.cache_read_input_tokens || 0 })
     }
-    for (const b of m.content) if (b && b.type === 'tool_use') calls.push({ id: b.id, at: order.get(r.key), name: b.name, input: b.input || {} })
+    for (const b of r.message.content || []) if (b?.type === 'tool_use') calls.push({ id: b.id, at: byKey.get(r.key), time: t, name: b.name, input: JSON.stringify(b.input || {}).length })
   }
-  if (!contexts.length) return null
-  const writes = (c) => WRITING_TOOLS.has(c.name) || (c.name === 'Bash' && shellWrites(c.input.command))
-  const first = calls.find(writes)
-  const k = first ? first.at : contexts.length
-  const there = first ? contexts[k].context : contexts[contexts.length - 1].context
+  if (!requests.length) return null
+  const steps = events.filter((e) => e.step && e.at).map((e) => ({ step: e.step, at: Date.parse(e.at) })).sort((x, y) => x.at - y.at)
+  const stepAt = (t) => [...steps].reverse().find((e) => e.at <= t)?.step || 'before the brief'
+  const ends = compactions.map((c) => c.from)
+  const carry = { tokens: 0, carried: 0, dollars: 0, by_tool: {}, by_step: {} }
+  const byRequest = new Map()
+  for (const c of calls) byRequest.set(c.at, [...(byRequest.get(c.at) || []), c])
+  for (const [i, own] of byRequest) {
+    if (i + 1 >= requests.length) continue
+    const r = requests[i]
+    const grow = Math.max(0, requests[i + 1].context - r.context - r.output)
+    const sizes = own.map((c) => (chars.get(c.id) || 0) + c.input)
+    const all = sizes.reduce((a, b) => a + b, 0) || 1
+    const p = priceOf(prices, r.model)
+    own.forEach((c, k) => {
+      const tokens = Math.min(Math.round((grow * sizes[k]) / all), Math.round(sizes[k] / 2))
+      const end = ends.find((x) => x > i) ?? requests.length
+      const after = Math.max(0, end - i - 1)
+      const dollars = p ? (tokens * ((p.cache_write_1h ?? p.cache_write ?? 0) + after * p.cache_read)) / 1e6 : 0
+      for (const [key, name] of [['by_tool', c.name], ['by_step', stepAt(c.time)]]) {
+        const x = (carry[key][name] = carry[key][name] || { calls: 0, tokens: 0, carried: 0, dollars: 0 })
+        x.calls += 1
+        x.tokens += tokens
+        x.carried += tokens * after
+        x.dollars += dollars
+      }
+      carry.tokens += tokens
+      carry.carried += tokens * after
+      carry.dollars += dollars
+    })
+  }
+  const rounded = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1].dollars - a[1].dollars).map(([k, v]) => [k, { ...v, dollars: round(v.dollars, 4) }]))
   return {
-    first_write: first ? new Date(contexts[k].at).toISOString() : null,
-    requests: k,
-    context: there - contexts[0].context,
+    carry: { ...carry, dollars: round(carry.dollars, 4), by_tool: rounded(carry.by_tool), by_step: rounded(carry.by_step) },
+    compactions: compactions.map((c, k) => {
+      const until = compactions[k + 1]?.from ?? requests.length
+      const after = requests.slice(c.from, until)
+      return {
+        at: c.at,
+        step: stepAt(Date.parse(c.at)),
+        trigger: c.trigger,
+        pre_tokens: c.pre_tokens,
+        context_after: after[0]?.context ?? null,
+        requests_after: after.length,
+        cache_read_after: after.reduce((n, x) => n + x.cache_read, 0),
+      }
+    }),
   }
 }
 
@@ -187,8 +231,11 @@ export const report = async (args) => {
   const merged = readJson(path.join(dir, 'land.json'))
   // Read from git while the clone holds them (land keeps them under refs/pinax/landed/<id>); else as the land record
   // keeps them, each with its paths, from another clone.
+  // A land record whose commits carry their paths (push records the commits its squash stands for, D-030) is read as
+  // it is; one before, from git while the clone holds them.
+  const recorded = (merged?.commits || []).length && merged.commits.every((c) => Array.isArray(c.files))
   const held = merged?.merge && merged.base && merged.head && git(['cat-file', '-e', `${merged.head}^{commit}`], { cwd: root, allow: true }) !== null
-  const ownCommits = merged?.merge && merged.base && merged.head ? (held ? commits(root, merged.base, merged.head) : (merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject, story: c.story ?? null, fixes: c.fixes || [], files: c.files || [] }))) : null
+  const ownCommits = merged?.merge && merged.base && merged.head ? (!recorded && held ? commits(root, merged.base, merged.head) : (merged.commits || []).map((c) => ({ sha: c.sha, tree: c.tree || null, subject: c.subject, story: c.story ?? null, fixes: c.fixes || [], files: c.files || [], ...(c.lock_adds ? { lock_adds: true } : {}) }))) : null
   const change = kind === 'specs' ? (ownCommits ? specChangeOf(root, cfg, ownCommits) : specChange(root, cfg)) : null
   const own = change && change.id === story
   const project = projectDir(root)
@@ -222,9 +269,6 @@ export const report = async (args) => {
   const { tokens, dollars, roles, minutes } = usageOf(entries, span)
   if (roles.builder) {
     roles.builder.failures = failures
-    // How long the builder waited between two requests at most, and its cache writes as billed against the 5-minute
-    // rate: what the retro chooses the cache lifetime from (the first retro's P4).
-    Object.assign(roles.builder, cacheLifetime(builder.list, cfg.prices))
     // A transcript that names no effort: the one the brief set the builder.
     roles.builder.effort = roles.builder.effort || said.models?.builder?.effort || null
   }
@@ -255,9 +299,9 @@ export const report = async (args) => {
   loop.summary = faults.length ? `loop: ${Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(', ')}` : 'loop: clean'
 
   const tip = head(root)
-  const mine = (ownCommits || commits(root, base(root, cfg))).filter((c) => c.story === story)
+  const mine = (ownCommits || changeOf(root, cfg, base(root, cfg))).filter((c) => c.story === story)
   const gates = events.filter((e) => e.step === 'gate' && e.exit !== 3)
-  const lastGate = gates.length ? readJson(path.join(dir, `gate-${gates[gates.length - 1].commit}.json`)) : null
+  const lastGate = gates.length ? recordAt(dir, 'gate', root, gates[gates.length - 1].commit) : null
   const reviews = reviewRecords(root, cfg, story)
   const findings = reviews.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
   const rerating = reratingOf(reviews)
@@ -270,6 +314,9 @@ export const report = async (args) => {
     dollars: round(dollars, 2),
     unpriced: [...unpriced].sort(),
     minutes: round(minutes, 1),
+    // The minutes waiting on CI, and the build's own (P22): the tally counts the build's own.
+    ci_wait_minutes: ciWaitOf(events),
+    build_minutes: round(Math.max(0, minutes - ciWaitOf(events)), 1),
     full_checks: events.filter((e) => e.step === 'gate' && e.full_check).length,
     ...(missing ? { missing } : {}),
   }
@@ -296,7 +343,7 @@ export const report = async (args) => {
     // How it landed (D-026): its pull request, the squashed commit merged, the merge, and the commits it squashed, each
     // with its subject; null for a run that has not merged one, and absent from a report written before.
     pull_request: merged?.merge
-      ? { number: merged.pr?.number ?? null, url: merged.pr?.url ?? null, branch: merged.branch || null, head: merged.head, squash: merged.squash || null, merge: merged.merge, commits: (ownCommits || merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject })) }
+      ? { number: merged.pr?.number ?? null, url: merged.pr?.url ?? null, branch: merged.branch || null, head: merged.built || merged.head, squash: merged.squash || null, merge: merged.merge, commits: (ownCommits || merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject })) }
       : null,
     at: now(),
     session,
@@ -332,8 +379,11 @@ export const report = async (args) => {
       by_kind: findingsByKind(reviews),
     },
     usage,
-    // What the builder read before its first write (P38): the tally sets it by loop change beside dollars.
-    reading: kind === 'feat' ? readingOf(transcript, span) : null,
+    // What the builder's tool results cost to carry, by tool and by step, and each compaction of its session (D-030,
+    // P41).
+    ...((t) => ({ carry: t?.carry || null, compactions: t ? t.compactions.map((c) => ({ ...c, findings_after: reviews.flatMap((r) => r.reviews || []).filter((v) => Date.parse(v.at || '') > Date.parse(c.at)).reduce((n, v) => n + (v.findings || []).length, 0) })) : null }))(trailOf(transcript, span, events, cfg.prices)),
+    // A declared model trial the brief put the story in (D-030): the tally counts the build there, not apart.
+    trials: said.models?.trials || [],
     loop,
     line,
   }

@@ -365,7 +365,7 @@ export const TABLE = {
     { id: 'acceptance', name: 'Acceptance', crate: null, paths: ['tests/**'], ports: [], published: [] },
   ],
 }
-// A story taken through its build: brief, tests, red, code, gate, an empty review, ready, push (unless told not to).
+// A story through its build: brief, tests, red, code, gate, empty reviews and audit, ready, push (unless told not to).
 export const pushStory = (w, { push = true, extra = {} } = {}) => {
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
@@ -375,10 +375,8 @@ export const pushStory = (w, { push = true, extra = {} } = {}) => {
   reviewBy(w, w.records, 'tests', 't1')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done'), ...extra }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
-  w.reviewer('a1', path.join(w.records, file), [])
-  assert.equal(w.loop('review', 'record', 'general', 'a1').status, 0)
+  reviewBy(w, w.records, 'general', 'a1')
+  reviewBy(w, w.records, 'audit', 'au1')
   assert.equal(w.loop('ready').status, 0)
   if (!push) return
   const pushed = w.loop('push')

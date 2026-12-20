@@ -48,6 +48,10 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.match(recorded.out, /R1 \(low\) a nit/)
   assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'fix', 'a low finding waits for its answer too')
   assert.equal(w.loop('review', 'answer', 'R1', '--reject', 'it reads well as it is').status, 0)
+  // Before ready, the audit reads the builder's trail against the records (D-030).
+  assert.equal(nextOf(w).step, 'review', 'the audit is due before ready')
+  assert.match(nextOf(w).why, /no audit yet/)
+  reviewBy(w, w.records, 'audit', 'au1')
 
   assert.equal(w.loop('push').status, 1, 'no push before the ready record')
   const base = w.sh(['git', 'rev-parse', 'origin/main'])
@@ -62,6 +66,10 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   const squash = w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
   assert.equal(w.sh(['git', 'rev-parse', `${squash}^{tree}`], w.remote), w.sh(['git', 'rev-parse', 'HEAD^{tree}']), "the squashed commit holds HEAD's tree")
   assert.equal(w.sh(['git', 'rev-parse', `${squash}^@`], w.remote), base, "one commit, on the base's tip")
+  // An ordinary squash (D-030): HEAD is the commit pushed, and the story's own commits stay kept under its ref.
+  assert.equal(w.sh(['git', 'rev-parse', 'HEAD']), squash, 'HEAD is what was pushed')
+  assert.equal(w.sh(['git', 'rev-parse', 'refs/pinax/landed/ST01']), tip, "the story's own commits kept in the clone")
+  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'ci', 'the squash keeps the records its tree was gated and reviewed by')
   const gh = () => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
   // The title is the story's own as a Conventional Commit, never its first commit's subject (D-028).
   assert.match(gh(), /^pr create --base main --head story\/ST01 --title feat\(new\): A thing --body-file -$/m, 'the pull request opened into main')
@@ -141,6 +149,7 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
   reviewBy(w, w.records, 'security', 's1')
+  reviewBy(w, w.records, 'audit', 'au1')
   assert.equal(nextOf(w).step, 'push', 'gated and reviewed')
 
   // Another change lands; the build is rebased onto it, its own diff byte for byte the same.
@@ -154,6 +163,37 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
   assert.equal(next.step, 'push', `neither red nor a review again: ${next.why}`)
   const ready = w.loop('ready')
   assert.equal(ready.status, 0, ready.out + ready.err)
+})
+
+test('the gate, the reviews and ready stand by the tree they read: a reworded commit and the code squashed into one keep them all (D-030)', () => {
+  const w = world('by-tree')
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(new): the thing works')
+  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+  assert.equal(w.loop('red').status, 0)
+  w.answers({ 'test.exit': '0' })
+  reviewBy(w, w.records, 'tests', 't1')
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'feat(new): the thing')
+  w.commit({ 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'docs(new): the story is done')
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, w.records, 'general', 'g1')
+  reviewBy(w, w.records, 'audit', 'au1')
+  const ready = w.loop('ready')
+  assert.equal(ready.status, 0, ready.out + ready.err)
+  const files = () => fs.readdirSync(w.records).filter((n) => /^(gate|review|ready)-/.test(n)).sort()
+  const before = files()
+  const tree = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
+  assert.ok(before.includes(`gate-${tree}.json`) && before.includes(`ready-${tree}.json`), `keyed by the tree: ${before}`)
+  // Reworded: a new commit, the same tree; nothing runs again.
+  w.sh(['git', 'commit', '-q', '--amend', '-m', 'docs(new): the story is done, said better', '-m', 'Story: ST01'])
+  let next = nextOf(w)
+  assert.equal(next.step, 'push', `a reword keeps the gate and the reviews: ${next.why}`)
+  // The two code commits squashed into one: the same tree again.
+  w.sh(['git', 'reset', '-q', '--soft', 'HEAD~2'])
+  w.sh(['git', 'commit', '-q', '-m', 'feat(new): the thing, with its story done', '-m', 'Story: ST01'])
+  next = nextOf(w)
+  assert.equal(next.step, 'push', `a squash keeps them: ${next.why}`)
+  assert.deepEqual(files(), before, 'no record written again')
 })
 
 test('a change to the specs alone keeps its records through a rebase that leaves it as it was', () => {

@@ -14,7 +14,9 @@
 //!   is drift). A1 also holds each context's `published` parts to its own `paths` and to the files of the tree: a
 //!   published path that names no file fails once its context's crate exists, and is a note while the crate, or the
 //!   module of its surface the path names, is not written yet; and the glossary the declaration names is a file of
-//!   the tree. The declaration itself is refused (exit 2) when a context holds a key archcheck does not know or a
+//!   the tree. A1 also holds each decision record's number (`docs/design/decisions/d-<n>-…`) to one record: two in
+//!   the tree that share one cross it, and so does one origin/main does not hold at its path whose number origin/main
+//!   holds in another file; with no origin/main to read, that comparison is a note. The declaration itself is refused (exit 2) when a context holds a key archcheck does not know or a
 //!   published part is not one of the parts.
 //! - `archcheck --write` writes the generated files: a clippy.toml for each crate of a non-adapter context and one
 //!   for the tests crate, none for an adapter or a tooling crate (xtask, tools/*); and the build loop's table of the
@@ -700,6 +702,63 @@ fn a_path_in_two_contexts_fails() {
     t.edit(DECLARATION, "paths = [\"Cargo.toml\", ", "paths = [\"README.md\", \"Cargo.toml\", ");
     t.track();
     crosses(t.check(), "A1", &["README.md", "docs", "tooling"]);
+}
+
+// ---------------------------------------------------------------- A1: each decision record's number its own
+
+/// Where the planted trees keep their decision records.
+const DECISIONS: &str = "docs/design/decisions";
+
+impl Tree {
+    /// The tree committed and its commit made the base a branch's records are held against (`origin/main`).
+    fn based(&self) {
+        self.track();
+        self.s.git(&["commit", "-q", "-m", "base"]).ok();
+        self.s.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]).ok();
+    }
+}
+
+#[test]
+fn a_decision_record_whose_number_the_base_holds_in_another_file_fails() {
+    let t = Tree::plant("passing");
+    t.generate();
+    t.s.write(&format!("{DECISIONS}/d-001-the-first.md"), "# D-001: the first\n");
+    t.based();
+    // The base checked against itself finds nothing.
+    passes(t.check());
+    // A branch takes the number the base already holds, in a record of its own.
+    t.s.write(&format!("{DECISIONS}/d-001-another-lane.md"), "# D-001: another lane\n");
+    t.track();
+    crosses(
+        t.check(),
+        "A1",
+        &[
+            "docs/design/decisions/d-001-another-lane.md takes D-001",
+            "origin/main already holds in docs/design/decisions/d-001-the-first.md",
+        ],
+    );
+}
+
+#[test]
+fn two_decision_records_of_the_tree_with_one_number_fail() {
+    let t = Tree::plant("passing");
+    t.generate();
+    t.s.write(&format!("{DECISIONS}/d-002-one.md"), "# D-002: one\n");
+    t.s.write(&format!("{DECISIONS}/d-002-two.md"), "# D-002: two\n");
+    t.track();
+    crosses(t.check(), "A1", &["D-002", "d-002-one.md", "d-002-two.md"]);
+}
+
+#[test]
+fn with_no_base_to_read_the_numbers_are_a_note() {
+    // A clone with no origin/main (CI's shallow checkout of a pull request): nothing to compare, nothing failed.
+    let t = Tree::plant("passing");
+    t.generate();
+    t.s.write(&format!("{DECISIONS}/d-003-alone.md"), "# D-003: alone\n");
+    t.track();
+    let run = passes(t.check());
+    let said = said(&run);
+    assert!(said.contains("note: the decision records' numbers were not compared with origin/main"), "{said}");
 }
 
 // ---------------------------------------------------------------- A2: dependencies and reads (D-004)

@@ -90,7 +90,9 @@
         "from": "Proofhouse's retro proposal P7, accepted by David on 2026-12-13, ported on his word the same day"
       }
     },
-    "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "fix": "sonnet", "spec": "opus", "architecture": "opus" }
+    "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "fix": "sonnet", "spec": "opus", "architecture": "opus", "audit": "sonnet" },
+    "trials": [],
+    "trials_about": "Declared model trials (D-030), none until David declares one: each {name, role (builder, or reviewer:<kind> naming its stories), model, effort (the builder's, optional), and stories (ids), or builds (how many) with sizes (optional)}. A story the brief puts in one runs on its model and is counted in it, never kept apart as off-model."
   },
   "prices": {
     "read": "2026-12-13",
@@ -98,8 +100,10 @@
     "models": {
       "claude-opus-5-5": { "input": 5, "output": 25, "cache_read": 0.5, "cache_write_5m": 6.25, "cache_write_1h": 10 },
       "claude-sonnet-5-5": { "input": 3, "output": 15, "cache_read": 0.3, "cache_write_5m": 3.75, "cache_write_1h": 6 },
-      "claude-haiku-5-5": { "input": 1, "output": 5, "cache_read": 0.1, "cache_write_5m": 1.25, "cache_write_1h": 2 }
-    }
+      "claude-haiku-5-5": { "input": 1, "output": 5, "cache_read": 0.1, "cache_write_5m": 1.25, "cache_write_1h": 2 },
+      "claude-fable-5-2": { "input": 8, "output": 40, "cache_read": 0.2, "cache_write_5m": 10, "cache_write_1h": 16 }
+    },
+    "read_fable": "2026-12-20, from https://platform.claude.com/docs/en/about-claude/pricing (dollars per million tokens): claude-fable-5-2 alone"
   },
   "health": {
     "baseline": {
@@ -120,23 +124,26 @@
   },
   "checkTime": { "threshold": 1.25, "least": 5 },
   "measures": {
-    "about": "Every measure the report and the tally keep of the loop, each with the decision David makes with it and, where it has one, the point at which it retires (ST80): the tally prints each under its decision and names one past that point as due for deletion; a measure that informs no decision is deleted. `retires.rule` is how the tally knows the point: `trial` once the effort trial has counted its builds, `cache` once the cache measure has measured the cache rule's builds, `retro` once a retro is held after the story `after` landed. `from` says whether ST80's table set it or its build found it beyond the table, for David to confirm.",
+    "about": "Every measure the report and the tally keep of the loop, each with the decision David makes with it and, where it has one, the point at which it retires (ST80): the tally prints each under its decision and names one past that point as due for deletion; a measure that informs no decision is deleted. `retires.rule` is how the tally knows the point: `trial` once the effort trial has counted its builds and given its verdict, `retro` once a retro is held after the story `after` landed. `from` says whether ST80's table set it or its build found it beyond the table, for David to confirm.",
     "list": [
-      {"key": "health", "measure": "a build's dollars, minutes and agents (the report, its span), health by size against its baselines, and the retro's rhythm", "decision": "when a retro is due", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "health", "measure": "a build's dollars, its own minutes (its CI wait aside, P22) and agents (the report, its span), health by window (a size and a declared risk, P40) against its baselines, and the retro's rhythm", "decision": "when a retro is due", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "fit", "measure": "dollars against measured lines, the least-squares line over the counted builds, which health and the judge read dollars against (P48)", "decision": "when a retro is due, and keeping or reverting a landed loop change", "from": "P48"},
       {"key": "judge", "measure": "the judge: each loop change on cost, time and quality, defects and red CI among it", "decision": "keeping or reverting a landed loop change", "from": "ST80's table, as David confirmed it with the spec"},
-      {"key": "trial", "measure": "the effort trial", "decision": "the effort XS and S builders run at", "retires": {"when": "the trial has counted its builds (models.builder.trial.builds)", "rule": "trial"}, "from": "ST80's table, as David confirmed it with the spec"},
-      {"key": "cache", "measure": "the cache measure: the builder's longest wait and its cache writes at the 5-minute rate (P4)", "decision": "the builder's cache lifetime", "retires": {"when": "it has measured the cache rule's builds (cache.builds), and David sets the rule", "rule": "cache"}, "from": "ST80's table, as David confirmed it with the spec"},
-      {"key": "reading", "measure": "the reading before the first write, its requests and its context (P38), and the read requests right after another (P43)", "decision": "D-024: the builds after the builder prepares its own reading against those before, by the judge", "from": "ST80's table; its decision D-024's, David's of 2026-12-20"},
+      {"key": "trial", "measure": "the effort trial: its builds against every earlier build at the default effort, by findings of medium or higher a build, the findings per 100 lines beside it (P17)", "decision": "the effort XS and S builders run at", "retires": {"when": "the trial has counted its builds (models.builder.trial.builds) and given its verdict", "rule": "trial"}, "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "model_trials", "measure": "each declared model trial with its builds against their windows (D-030)", "decision": "the model a role runs on", "from": "D-030"},
       {"key": "forecast", "measure": "the forecast: declared size and risk beside their re-ratings, a miss named twice", "decision": "how stories declare size and risk", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "apart", "measure": "a build run off its model or effort (apart, off_brief)", "decision": "which builds the baselines and the trial count", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "phases", "measure": "the full check's phases, each its wall and its own CPU", "decision": "the general reviewer's added-time finding", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "ci", "measure": "CI's run and job walls, each check job's compile cache as its step read it, and health's CI flags", "decision": "a change to CI (a share, a cache)", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "costs", "measure": "the unit costs (costs.units)", "decision": "the general reviewer's added-time finding", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "roles", "measure": "each role's dollars by kind of token, its turns, its tool calls and its reads", "decision": "which role a retro's proposal works on", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "carry", "measure": "what the builder's tool results cost to carry: their tokens times the requests that carry them, by tool and by loop step (D-030)", "decision": "which reads a script takes over, and where a step feeds the builder more than it uses", "from": "D-030"},
+      {"key": "compactions", "measure": "each compaction of the builder's context, with the build's dollars and the findings recorded after it (P41)", "decision": "how a build handles its context", "from": "P41"},
       {"key": "shell", "measure": "the builder's shell commands by kind, their output and what it carried into later turns", "decision": "which shell reads a script takes over", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
       {"key": "models", "measure": "each role's model and effort judged on the builds before and after their last change", "decision": "keeping a role's model and effort", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
       {"key": "passed_over", "measure": "the reports kept in a shape from before, passed over", "decision": "whether a kept report is rewritten into the current shape", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
       {"key": "specs", "measure": "each story's spec weight: its done check's length and its tests against its code (the tally's JSON)", "decision": "how much a story's spec prescribes (index.md's Slicing)", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "spec_runs", "measure": "the runs of a change to the specs alone, apart from the builds: dollars and minutes by role, per run and in all (P46)", "decision": "what writing and reviewing stories costs", "from": "P46"},
       {"key": "proposals", "measure": "the proposals' states: open, accepted, dropped", "decision": "what the next retro proposes, never again what David dropped or took", "from": "found by ST80's build beyond its table: kept until David confirms its decision"}
     ]
   },
@@ -168,7 +175,7 @@
       "the judge": [".claude/skills/pinax/loop/tally.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/loop/span.mjs", ".claude/skills/pinax/loop/config.json"]
     }
   },
-  "cache": { "builds": 5, "wait": 300, "from": "the first retro's P4: after 5 builds, the builder's cache goes to the 5-minute rate if fewer than 2 waited over 300 s" },
+  "cache": { "lifetime": "1h", "from": "P18, David's decision: the builder keeps the 1-hour cache, since a 5-minute cache would also reach his own conversations in this checkout and expire too often; the cache measure retired with it (P55)" },
   "ci": {
     "runs": 1,
     "appear": 180,

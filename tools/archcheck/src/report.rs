@@ -5,7 +5,7 @@ use std::fmt;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rule {
     /// Every tracked path is in exactly one context's `paths`; published parts name files of their own context; the
-    /// glossary is a file of the tree.
+    /// glossary is a file of the tree; each decision record's number is its own, in the tree and against origin/main.
     A1,
     /// A crate's dependencies on Pinax crates are among its reads, and equal them at parity (D-004).
     A2,

@@ -9,6 +9,8 @@
 //! links (git, `std::fs::canonicalize`, the real-store guard's `store_key`) then names another path on Linux too, so
 //! a test shows on every platform what only macOS's CI showed before (ST18's red run, fixed in 23417d6). The link and
 //! the directory are both inside the temporary directory, so a path resolved through the link stays in the sandbox.
+//! `Sandbox::real` is canonical, the temporary directory resolved first, so it is what a path under the link resolves
+//! to on macOS, whose temporary directory is itself behind `/var`, as on Linux.
 //!
 //! The clock is fixed: every run sees `PINAX_NOW` (an RFC 3339 instant, `DEFAULT_NOW` unless the test sets another
 //! with `Sandbox::at`), so no test races real time.
@@ -102,7 +104,7 @@ pub struct Sandbox {
     _dir: tempfile::TempDir,
     /// The link every run names the sandbox by (`root`).
     link: PathBuf,
-    /// The directory the link names (`real`).
+    /// The directory the link names (`real`), canonical.
     real: PathBuf,
     now: String,
     /// Changes to the environment every run sees, in the order the test made them: a value set, or `None` for a
@@ -281,7 +283,11 @@ impl Sandbox {
         let dir = tempfile::Builder::new().prefix("pinax-spec-").tempdir().expect("a temporary directory");
         // Short names: gpg's sockets live in GNUPGHOME, under the link, and a socket's path has a length limit (about
         // 107 bytes on Linux, 104 on macOS, whose temporary directory is long already).
-        let (real, link) = (dir.path().join("real"), dir.path().join("l"));
+        // `real` is canonical, as what a path under the link resolves to is: the temporary directory itself may sit
+        // behind a link (macOS's /var is /private/var), so `real()` holds there as on Linux (P53). The link stays
+        // under the temporary directory as the system names it.
+        let canonical = fs::canonicalize(dir.path()).expect("a temporary directory");
+        let (real, link) = (canonical.join("real"), dir.path().join("l"));
         for d in ["home", "gnupg", "dstask"] {
             fs::create_dir_all(real.join(d)).expect("a sandbox directory");
         }
@@ -324,7 +330,7 @@ impl Sandbox {
         &self.link
     }
 
-    /// The directory the link names: what a path under `root` resolves to.
+    /// The directory the link names, canonical: what a path under `root` resolves to, on macOS as on Linux.
     pub fn real(&self) -> &Path {
         &self.real
     }

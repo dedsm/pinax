@@ -14,9 +14,15 @@ import {
   allRecords,
   blobAt,
   base,
+  changeOf,
   commitPatch,
   commits,
   config,
+  fixNow,
+  keepCommits,
+  recordAt,
+  recordFile,
+  treeOf,
   currentStory,
   dirty,
   fault,
@@ -39,6 +45,7 @@ import {
   redHeadIn,
   testsCommitOf,
   testsOnly,
+  unsquash,
   recordsOf,
   refuse,
   run,
@@ -65,7 +72,7 @@ export const gate = async () => {
   if (changed.length) refuse(`the tree is not clean, so nothing is gated: commit or remove ${changed.join(', ')}`)
   const tip = head(root)
   const from = base(root, cfg)
-  const mine = commits(root, from).filter((c) => c.story === story)
+  const mine = changeOf(root, cfg, from, story)
   const why = []
 
   const fmt = launch(root, cfg, cfg.commands.fmt)
@@ -155,7 +162,8 @@ export const gate = async () => {
   // A change to the loop's paths runs the loop's tests in the check (scripts/check.d/loop): a passing check that wrote no
   // loop.xml skipped them, which stands only when no loop path changed.
   if (check.status === 0) {
-    const touched = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(cfg.loopPaths || [], p)).sort()
+    // A file generated from elsewhere (the declaration's table) is no change of the loop (P54).
+    const touched = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(cfg.loopPaths || [], p) && !matches(cfg.generated || [], p)).sort()
     const loopXml = path.join(reports, 'loop.xml')
     const wrote = fs.existsSync(loopXml) && fs.statSync(loopXml).mtimeMs >= since - 1000
     if (touched.length && !wrote) {
@@ -166,6 +174,7 @@ export const gate = async () => {
   const ok = why.length === 0
   const record = {
     commit: tip,
+    tree: treeOf(root, tip),
     story,
     ok,
     why,
@@ -183,7 +192,7 @@ export const gate = async () => {
     loop: loopInfo(),
     at: now(),
   }
-  writeJson(path.join(dir, `gate-${tip}.json`), record)
+  writeJson(recordFile(dir, 'gate', root, tip), record)
   const text = [
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
     ...why.map((w) => `  - ${w}`),
@@ -199,7 +208,7 @@ export const gate = async () => {
     ...(suite.phases ? measuredText(suite) : []),
     ...(suite.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s own CPU: ${suite.grew.map((g) => `${g.name} ${g.cpu} CPU s (was ${g.before} CPU s)`).join(', ')}`] : []),
   ].join('\n')
-  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, ok, full_check: true, suite } }
+  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, tree: record.tree, ok, full_check: true, suite } }
 }
 
 // The packages from outside the workspace a lock file holds, each `name version`: Cargo.lock's `[[package]]` tables that
@@ -251,7 +260,7 @@ const decisionClashes = (root, cfg, from) => {
   if (!cfg.decisions) return []
   const re = new RegExp(cfg.decisions)
   const numberOf = (p) => Number(p.match(re)[1])
-  const ours = [...new Set(commits(root, from).flatMap((c) => c.files).filter((f) => f.status !== 'D' && re.test(f.path)).map((f) => f.path))]
+  const ours = [...new Set(changeOf(root, cfg, from).flatMap((c) => c.files).filter((f) => f.status !== 'D' && re.test(f.path)).map((f) => f.path))]
     .filter((p) => fs.existsSync(path.join(root, p)))
     .sort()
   if (!ours.length) return []
@@ -448,7 +457,7 @@ export const ready = async () => {
   const story = currentStory(root, cfg, null)
   const dir = recordsOf(root, cfg, story)
   const tip = head(root)
-  const gated = readJson(path.join(dir, `gate-${tip}.json`))
+  const gated = recordAt(dir, 'gate', root, tip)
   const why = []
   if (!gated) why.push(`no gate record for HEAD ${tip.slice(0, 12)}: run gate`)
   else if (!gated.ok) why.push(`the gate failed at HEAD: ${gated.why.join('; ')}`)
@@ -462,28 +471,37 @@ export const ready = async () => {
   const byBranch = [gated?.loop?.source, loopInfo().source].includes('branch')
   if (mainHasLoop && byBranch) why.push(`the branch's own loop ran this: ${cfg.base} has a loop, so run without PINAX_LOOP=branch`)
   for (const r of records.filter((x) => !x.settled)) why.push(`the review of ${r.head.slice(0, 12)} is not settled`)
+  // An answer whose fix the branch holds neither by its commit nor by its patch (a rebase dropped or changed it) is
+  // stale: answered again before ready, whatever the state says (AC95).
+  const list = isSpec(story) ? specChange(root, cfg)?.commits || [] : changeOf(root, cfg, base(root, cfg), story)
+  const stale = records.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || [])).filter((f) => f.answer?.fixed && !fixNow(root, list, f.answer))
+  for (const f of stale) why.push(`${f.id}'s fix ${String(f.answer.fixed).slice(0, 12)} is no longer on the branch, by its commit or its patch: answer it again`)
   if (why.length) return { status: 1, data: { story, ready: false, why }, text: `not ready:\n${why.map((w) => `  - ${w}`).join('\n')}`, story }
-  const record = { commit: tip, story, gate: `gate-${tip}.json`, review: latest.file, at: now() }
-  writeJson(path.join(dir, `ready-${tip}.json`), record)
+  const file = recordFile(dir, 'ready', root, tip)
+  const record = { commit: tip, tree: treeOf(root, tip), story, gate: path.basename(recordFile(dir, 'gate', root, tip)), review: latest.file, at: now() }
+  writeJson(file, record)
   return { data: { ...record, ready: true }, text: `ready at ${tip.slice(0, 12)}: push it`, story }
 }
 
 // A change reaches main through a pull request, as one commit (D-026): only a HEAD with its ready record goes, and only
 // when the base's tip is under it (else the build rebases and gates first). The story is squashed into one commit on
-// the base's tip, HEAD's own tree (`git commit-tree`, signed as `git commit` would sign it): its title the story's own as a
-// Conventional Commit, its body what the story did (titleOf, describe), its trailers its Story: and every Fixes-story:
-// its commits carry, once each; the pull request has the same title and body. That commit goes to the story's branch (story/<id>), and the pull
-// request into the base's branch is opened, or, on a later push of the same story (a CI fix, squashed again), its branch
-// replaced with a lease on the head the loop last knew and its text brought up to date: the one forced push the loop
-// makes, never to the base. The record names the head, the base it left, the branch, the squashed commit and the pull
-// request, which `ci` follows and `land` merges.
+// the base's tip by an ordinary squash (D-030): `git reset --soft` onto the tip and `git commit`, so commit.gpgsign and
+// the hooks apply as to any commit and HEAD is what is pushed; its tree is HEAD's, so the gate's, the reviews' and the
+// ready record, kept by tree, stand for it. Its title is the story's own as a Conventional Commit, its body what the
+// story did (titleOf, describe), its trailers its Story: and every Fixes-story: its commits carry, once each; the pull
+// request has the same title and body. The commits it squashes stay reachable under refs/pinax/landed/<id> and are
+// recorded (`originals`), so the loop reads the change as those commits after the squash (lib.mjs unsquash). The
+// commit goes to the story's branch (story/<id>), and the pull request into the base's branch is opened, or, on a later
+// push of the same story (a CI fix, squashed again), its branch replaced with a lease on the head the loop last knew and
+// its text brought up to date: the one forced push the loop makes, never to the base. The record names the head, the
+// base it left, the branch, the squashed commit and the pull request, which `ci` follows and `land` merges.
 export const push = async () => {
   const root = top()
   const cfg = config()
   const story = currentStory(root, cfg, null)
   const dir = recordsOf(root, cfg, story)
   const tip = head(root)
-  if (!readJson(path.join(dir, `ready-${tip}.json`))) {
+  if (!recordAt(dir, 'ready', root, tip)) {
     return { status: 1, text: `not ready: no ready record for HEAD ${tip.slice(0, 12)}: run ready`, story }
   }
   const changed = dirty(root)
@@ -500,7 +518,9 @@ export const push = async () => {
       story,
     }
   }
-  const list = commits(root, onto)
+  const raw = commits(root, onto)
+  // The story's own commits, a squash an earlier push made read as the commits it stands for.
+  const list = unsquash(root, cfg, raw)
   if (!list.length) refuse(`HEAD ${tip.slice(0, 12)} holds nothing past ${cfg.base}: there is nothing to push`)
   // The squashed commit carries this story's trailer alone, so it holds this story's commits alone: another story's
   // commits not yet landed under it (stacked on it, or left by a run that stopped) land on their own first.
@@ -515,16 +535,60 @@ export const push = async () => {
   const branch = `story/${story}`
   const before = readJson(path.join(dir, 'push.json'))
   const known = before?.branch === branch && /^[0-9a-f]{40}$/.test(String(before.pr_head)) ? before.pr_head : null
-  const there = (run(['git', 'ls-remote', remote, `refs/heads/${branch}`], { cwd: root, env: quiet, timeout: 120000 }).stdout.split(/\s/)[0] || '').trim()
   const text = describe(root, cfg, story, dir, tip, list)
-  const squash = squashOf(root, story, tip, onto, list, text, there)
-  if (squash.error) return { status: 1, text: `the squashed commit was not made, so nothing is pushed: ${squash.error}`, story }
-  if (there !== squash.commit) {
+  const message = [text.title, '', text.body.trimEnd(), '', ...trailersOf(story, list)].join('\n')
+  const sign = signingOf(root)
+  // HEAD is the squash already (a push run again, or one whose send failed): it goes as it is, nothing new made.
+  const already = raw.length === 1 && raw[0].sha === tip && raw[0].sha !== list[0]?.sha && git(['log', '-1', '--format=%B', tip], { cwd: root }).trimEnd() === message.trimEnd()
+  let squash = tip
+  if (!already) {
+    keepCommits(root, story, tip)
+    const reset = run(['git', 'reset', '--soft', '--quiet', onto], { cwd: root })
+    if (reset.status !== 0) fault(`git reset --soft ${onto.slice(0, 12)} failed: ${(reset.stderr || reset.error || '').trim()}`)
+    const made = run(['git', 'commit', '--quiet', '--cleanup=whitespace', '-F', '-'], { cwd: root, input: `${message}\n` })
+    if (made.status !== 0) {
+      // A commit that fails (its signature, a hook) leaves the story as it was: HEAD back at its own commits.
+      run(['git', 'reset', '--soft', '--quiet', tip], { cwd: root })
+      return { status: 1, text: `the squashed commit was not made, so nothing is pushed: git commit${sign.length ? ' (signing it)' : ''} failed: ${`${made.stderr}${made.stdout}`.trim() || made.error}`, story }
+    }
+    squash = head(root)
+    // The squash holds the tree ready read, or nothing goes: a hook that changed the index made a tree no gate saw.
+    if (treeOf(root, squash) !== treeOf(root, tip)) {
+      run(['git', 'reset', '--soft', '--quiet', tip], { cwd: root })
+      return { status: 1, text: `the squashed commit's tree is not the tree ready read (a commit hook changed what it holds), so nothing is pushed: HEAD is back at the story's commits, the hook's changes staged; commit them, gate, ready and push again`, story }
+    }
+  }
+  const originals = list.map((c) => ({ sha: c.sha, tree: c.tree, subject: c.subject, story: c.story, fixes: c.fixes, files: c.files, ...(c.lock_adds ? { lock_adds: true } : {}) }))
+  const record = {
+    ...(before?.branch === branch && before.pr ? { pr: before.pr, pr_head: before.pr_head } : {}),
+    head: squash,
+    built: already ? before?.built || tip : tip,
+    base: onto,
+    remote,
+    branch,
+    squash,
+    squash_patch: commitPatch(root, squash),
+    // Its message, which a rebase keeps whatever it does to the patch: how the squash is known after a conflict.
+    squash_message: git(['log', '-1', '--format=%B', squash], { cwd: root }).trimEnd(),
+    tree: treeOf(root, squash),
+    subject: text.title,
+    // What the merge commit says beside the title (land): the outcome and what changed by area.
+    description: text.short,
+    signed: Boolean(sign.length),
+    originals: already && Array.isArray(before?.originals) ? before.originals : originals,
+    commits: already && Array.isArray(before?.originals) ? before.originals : originals,
+    // Written before it is sent: a send that fails leaves the squash named, and push run again sends it as it is.
+    pending: true,
+    at: now(),
+  }
+  writeJson(path.join(dir, 'push.json'), record)
+  const there = (run(['git', 'ls-remote', remote, `refs/heads/${branch}`], { cwd: root, env: quiet, timeout: 120000 }).stdout.split(/\s/)[0] || '').trim()
+  if (there !== squash) {
     // A branch the loop never pushed (no record names it) is not replaced: a lease on its absence refuses it.
     const lease = `--force-with-lease=refs/heads/${branch}:${known || ''}`
-    const done = run(['git', 'push', '--quiet', ...(known ? [lease] : []), remote, `${squash.commit}:refs/heads/${branch}`], { cwd: root, env: quiet, timeout: 300000 })
+    const done = run(['git', 'push', '--quiet', ...(known ? [lease] : []), remote, `${squash}:refs/heads/${branch}`], { cwd: root, env: quiet, timeout: 300000 })
     if (done.status === null) fault(`git push could not run: ${done.error || done.stderr}`)
-    if (done.status !== 0) return { status: 1, text: `the push of ${squash.commit.slice(0, 12)} to ${branch} was refused:\n${done.stderr.trim()}`, story }
+    if (done.status !== 0) return { status: 1, text: `the push of ${squash.slice(0, 12)} to ${branch} was refused:\n${done.stderr.trim()}`, story }
   }
   const body = text.body
   const gh = (args, input) => {
@@ -544,27 +608,14 @@ export const push = async () => {
     if (made.status !== 0 || !url) return { status: 1, text: `pushed ${branch}, but its pull request was not opened:\n${`${made.stderr}${made.stdout}`.trim()}`, story }
     pr = { number: Number(url.match(/\/pull\/(\d+)$/)[1]), url }
   }
-  const record = {
-    head: tip,
-    base: onto,
-    remote,
-    branch,
-    squash: squash.commit,
-    subject: text.title,
-    // What the merge commit says beside the title (land): the outcome and what changed by area.
-    description: text.short,
-    signed: squash.signed,
-    pr: { number: pr.number, url: pr.url },
-    pr_head: squash.commit,
-    commits: list.map((c) => ({ sha: c.sha, subject: c.subject, story: c.story, fixes: c.fixes, files: c.files })),
-    at: now(),
-  }
-  writeJson(path.join(dir, 'push.json'), record)
+  const { pending: _, ...sent } = record
+  const done = { ...sent, pr: { number: pr.number, url: pr.url }, pr_head: squash }
+  writeJson(path.join(dir, 'push.json'), done)
   return {
-    data: record,
-    text: `pushed ${tip.slice(0, 12)} squashed as ${squash.commit.slice(0, 12)} to ${branch}: pull request #${pr.number} ${pr.url}`,
+    data: done,
+    text: `pushed ${squash.slice(0, 12)} (${list.length} ${list.length === 1 ? 'commit' : 'commits'} squashed, HEAD now the squash) to ${branch}: pull request #${pr.number} ${pr.url}`,
     story,
-    fields: { commit: tip, squash: squash.commit, pr: pr.number },
+    fields: { commit: squash, built: record.built, squash, pr: pr.number },
   }
 }
 
@@ -574,32 +625,6 @@ const isAncestor = (root, a, b) => run(['git', 'merge-base', '--is-ancestor', a,
 // The story's trailers on its squashed commit and its merge: Story: (none for a change to the specs alone, which has no
 // story) and each Fixes-story: its commits carry, once each, in the order first carried.
 const trailersOf = (story, list) => [...(isSpec(story) ? [] : [`Story: ${story}`]), ...[...new Set(list.flatMap((c) => c.fixes || []))].map((s) => `Fixes-story: ${s}`)]
-
-// The story squashed into one commit on `onto`, HEAD's tree, its message the title, the body and the trailers. Dated as
-// HEAD is; signed as `git commit` would sign it (commit.gpgsign, and the key user.signingkey names), a signature that
-// fails ending the push with its message, never an unsigned commit in its place. A signature differs each time it is
-// made, so the commit the story's branch already holds is kept when it is this one (its tree, its parent and its
-// message), and a push run again sends nothing new.
-const squashOf = (root, story, tip, onto, list, text, there) => {
-  const message = [text.title, '', text.body.trimEnd(), '', ...trailersOf(story, list)].join('\n')
-  const sign = signingOf(root)
-  if (there && git(['cat-file', '-e', `${there}^{commit}`], { cwd: root, allow: true }) !== null) {
-    const was = git(['log', '-1', '--format=%T%x00%P%x00%G?%x00%B', there], { cwd: root, allow: true })
-    const [tree, parent, signed, body] = String(was).split('\0')
-    if (tree === git(['rev-parse', `${tip}^{tree}`], { cwd: root }) && parent === onto && body.trimEnd() === message.trimEnd() && (!sign.length || signed !== 'N')) {
-      return { commit: there, subject: text.title, message, signed: Boolean(sign.length) }
-    }
-  }
-  const [name, email, date] = git(['log', '-1', '--format=%cn%x1f%ce%x1f%cI', tip], { cwd: root }).split('\x1f')
-  const done = run(['git', 'commit-tree', ...sign, `${tip}^{tree}`, '-p', onto, '-F', '-'], {
-    cwd: root,
-    input: `${message}\n`,
-    env: { ...process.env, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: date, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_COMMITTER_DATE: date },
-  })
-  if (done.status === null) fault(`git commit-tree could not run: ${done.error || done.stderr}`)
-  if (done.status !== 0) return { error: `git commit-tree${sign.length ? ' (signing it)' : ''} failed: ${(done.stderr || '').trim()}` }
-  return { commit: done.stdout.trim(), subject: text.title, message, signed: Boolean(sign.length) }
-}
 
 // The flags that sign a commit as `git commit` would: `-S`, with the key user.signingkey names, when commit.gpgsign is
 // true; none otherwise.
@@ -677,7 +702,7 @@ export const describe = (root, cfg, story, dir, tip, list) => {
   const title = titleOf(cfg, story, said, list)
   const findings = reviewRecords(root, cfg, story).flatMap((r) => (r.reviews || []).flatMap((v) => (v.findings || []).map((f) => ({ ...f, kind: v.kind }))))
   const answer = (f) => (f.answer?.fixed ? `fixed in ${String(f.answer.fixed).slice(0, 12)}` : f.answer?.rejected ? `rejected: ${f.answer.rejected}` : 'open')
-  const gated = readJson(path.join(dir, `gate-${list[list.length - 1].sha}.json`))
+  const gated = recordAt(dir, 'gate', root, list[list.length - 1].sha)
   const outcome = outcomeOf(root, said, tip)
   const head = isSpec(story) ? `A change to the specs alone (${story}).` : `${story}${said.story?.title ? `: ${said.story.title}` : ''}${said.epic ? ` (${said.epic})` : ''}`
   const changed = ['What changed, by area:', '', ...areasOf(list)]
@@ -689,7 +714,7 @@ export const describe = (root, cfg, story, dir, tip, list) => {
     '',
     ...changed,
     '',
-    `Reviews: ${findings.length ? '' : 'no findings'}`,
+    `Reviews:${findings.length ? '' : ' no findings'}`,
     ...(findings.length ? ['', ...findings.map((f) => `- ${f.id} (${f.kind}, ${f.severity}) ${f.title}: ${answer(f)}`)] : []),
     ...(isSpec(story) ? [] : ['', `- Size: ${said.story?.size || 'unknown'}${gated?.size ? `, ${gated.size.lines} lines measured` : ''}`, `- Risk: ${said.risk?.level || 'unknown'}`]),
     '',
@@ -730,7 +755,7 @@ export const land = async () => {
   const dir = recordsOf(root, cfg, story)
   const tip = head(root)
   const pushed = readJson(path.join(dir, 'push.json'))
-  if (!pushed?.pr || pushed.head !== tip) refuse(`HEAD ${tip.slice(0, 12)} has no pull request: run push`)
+  if (!pushed?.pr || pushed.pending || pushed.head !== tip) refuse(`HEAD ${tip.slice(0, 12)} has no pull request: run push`)
   const seen = readJson(path.join(dir, 'ci.json'))
   const current = seen?.head === tip && seen.checked === pushed.pr_head
   // Red as another story's head was, which the base has passed past since: brought onto the base and checked again,
@@ -765,6 +790,8 @@ export const land = async () => {
     pr: pushed.pr,
     branch: pushed.branch,
     head: tip,
+    // The story's own last commit, which push squashed into HEAD (D-030); HEAD itself for a push recorded before.
+    built: pushed.built || tip,
     base: pushed.base,
     squash: pushed.pr_head,
     merge: mergedAt,
@@ -773,8 +800,9 @@ export const land = async () => {
   }
   writeJson(path.join(dir, 'land.json'), record)
   // The story's own commits kept reachable in this clone past the reset (refs/pinax/landed/<id>), so no gc takes what
-  // the report reads; its pull request and its land record name them by sha and subject besides.
-  git(['update-ref', `refs/pinax/landed/${story}`, tip], { cwd: root, allow: true })
+  // the report reads; its pull request and its land record name them by sha and subject besides. Push keeps them as it
+  // squashes (D-030); a push recorded before kept nothing.
+  if (!Array.isArray(pushed.originals)) keepCommits(root, story, tip)
   const reset = run(['git', 'reset', '--quiet', '--keep', cfg.base], { cwd: root })
   const where = reset.status === 0 ? `the checkout is at ${cfg.base}` : `the checkout could not be reset to ${cfg.base} (${reset.stderr.trim()}): reset it by hand (git reset --keep ${cfg.base})`
   return {
@@ -867,9 +895,9 @@ export const ci = async () => {
   const at = head(root)
   const pushed = readJson(path.join(dir, 'push.json'))
   const tip = (() => {
-    if (pushed?.head === at) return at
+    if (pushed?.head === at && !pushed.pending) return at
     const from = base(root, cfg)
-    const here = isSpec(story) ? specChange(root, cfg)?.id === story : commits(root, from).some((c) => c.story === story)
+    const here = isSpec(story) ? specChange(root, cfg)?.id === story : changeOf(root, cfg, from).some((c) => c.story === story)
     // The change is still on the branch: in the base only if pushed by hand, as it is or as the same patches.
     if (here) {
       fetchBase(root, cfg)

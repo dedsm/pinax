@@ -21,11 +21,14 @@ import {
   patchOf,
   readBrief,
   readJson,
+  changeOf,
+  recordFile,
   recordsOf,
   refuse,
   riskNow,
   sessionId,
   top,
+  treeOf,
   writeJson,
 } from './lib.mjs'
 
@@ -51,7 +54,7 @@ const settle = (record) => {
 
 const brief = (root, cfg, story, rest) => {
   const [kind] = rest
-  if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec|architecture>')
+  if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec|architecture|audit>')
   const made = reviewBrief(root, cfg, story, kind)
   const rel = path.relative(root, made.file)
   return {
@@ -74,20 +77,24 @@ const record = (root, cfg, story, rest, opts) => {
   const briefed = readJson(path.join(recordsOf(root, cfg, story), `${told[1]}.json`))
   if (!briefed) refuse(`no record of the brief ${told[1]}: run review brief ${kind}, and start the reviewer on it`)
   const { data, model, error } = finalJson(agent.transcript)
-  if (error) {
+  // A transcript that ends without its block (D-030): the reviewer is asked once more, with the words given here, and a
+  // second miss starts another on a fresh brief. Which reviewer was asked is kept in the story's records.
+  const missed = (why) => {
+    const dir = recordsOf(root, cfg, story)
+    const mark = path.join(dir, `asked-${agent.id}.json`)
+    if (readJson(mark)) {
+      return { status: 1, text: `the reviewer ${agent.id} ${why}, again after it was asked once more: start another on a fresh brief (review brief ${kind}), and record that one`, story }
+    }
+    writeJson(mark, { agent: agent.id, kind, why, at: now() })
     return {
       status: 1,
-      text: `the reviewer ${agent.id}'s findings block does not parse: ${error}: ask it again for one valid JSON block, or start another`,
+      text: `the reviewer ${agent.id} ${why}: ask it once more, with SendMessage to ${agent.id} and the message "End with the one fenced JSON block your brief asks for, and nothing after it.", then run review record ${kind} ${agent.id} again`,
       story,
+      fields: { asked: agent.id },
     }
   }
-  if (!data || !Array.isArray(data.findings)) {
-    return {
-      status: 1,
-      text: `the reviewer ${agent.id} ended with no findings block (a fenced JSON {"findings": [...]}): ask it again, or start another`,
-      story,
-    }
-  }
+  if (error) return missed(`ended with a findings block that does not parse (${error})`)
+  if (!data || !Array.isArray(data.findings)) return missed('ended with no findings block (a fenced JSON {"findings": [...]})')
   // A finding with no title, or with a severity outside the four, is the reviewer's to say again: none of its block is
   // recorded, so no finding stands at a severity nobody gave it.
   const malformed = data.findings.flatMap((f, i) => {
@@ -130,13 +137,18 @@ const record = (root, cfg, story, rest, opts) => {
     why: String(f.why || '').trim(),
     answer: null,
   }))
-  const file = path.join(dir, `review-${tip}.json`)
-  const existing = records.find((r) => r.head === tip)
+  // Kept by the tree reviewed (D-030): a squash or a reword of the same tree keeps the review.
+  const file = recordFile(dir, 'review', root, tip)
+  const tree = treeOf(root, tip)
+  const existing = records.find((r) => r.head === tip || (tree && r.tree === tree))
   // Its base and the change's patch-id from there: a rebase that leaves the change as it was keeps the review (P11).
   const from = base(root, cfg)
+  // A later commit of a tree reviewed before (a revert back to it) moves the record there: it is that commit's review now,
+  // so what came before it is never read as after it.
+  const moved = existing && existing.head !== tip && existing.commit !== tip
   const out = existing
-    ? { ...existing }
-    : { head: tip, base: from, patch: patchOf(root, from, tip), at: now(), reviews: [], settled: false }
+    ? { ...existing, ...(moved ? { head: tip, base: from, patch: patchOf(root, from, tip), at: now() } : {}) }
+    : { head: tip, tree, base: from, patch: patchOf(root, from, tip), at: now(), reviews: [], settled: false }
   delete out.file
   out.reviews = [
     ...(out.reviews || []).filter((v) => v.agent !== agent.id),
@@ -149,7 +161,7 @@ const record = (root, cfg, story, rest, opts) => {
   if (rerating) {
     // The risk the reviewers now follow: the highest re-rating, held at its floors.
     const said = readBrief(dir, {})
-    const mine = commits(root, from).filter((c) => c.story === story)
+    const mine = changeOf(root, cfg, from, story)
     const applied = riskNow(root, cfg, said, mine, reratingOf(reviewRecords(root, cfg, story)))
     lines.push(
       `re-rated: size ${rerating.size} (${rerating.size_reason}); risk ${rerating.risk} (${rerating.risk_reason})`,

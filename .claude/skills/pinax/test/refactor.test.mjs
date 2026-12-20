@@ -128,6 +128,8 @@ test('the brief and the general reviewer name a refactor with what it keeps and 
   assert.match(said, /a refactor/i)
   assert.ok(said.includes(REFACTOR), `the deletion its field names: ${said}`)
   assert.match(said, /deletion[^.]*against the diff/, 'checked against the diff')
+  // A structural change alone is judged by the same line (P30): reshaped as the field says, nothing published moved.
+  assert.ok(said.includes('for a structural change the code reshaped as the field says') && said.includes('nothing published'), said)
   // No tests reviewer read a refactor with no red: the general reviewer maps the criteria itself (D-028).
   assert.match(said, /Then map each clause of each criterion below/)
   assert.doesNotMatch(said, /the tests reviewer judged the tests/)
@@ -139,6 +141,7 @@ test("a refactor with no tests commit keeps its general review, before a rebase 
   w.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n', 'docs/design/epics/ep01-a.md': DONE }, 'refactor(kernel): the swap')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
+  reviewBy(w, w.records, 'audit', 'au1')
   let next = nextOf(w)
   assert.equal(next.step, 'push', `its code commit's review is no tests review: ${next.why}`)
   // Another lane lands; the refactor is rebased onto it, its one commit's patch unchanged.

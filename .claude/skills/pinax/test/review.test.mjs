@@ -79,7 +79,7 @@ test('the general reviewer is given the declared calls and the facts, and review
   assert.equal(recorded.status, 0, recorded.out + recorded.err)
   assert.match(recorded.out, /re-rated: size S/)
   assert.match(recorded.out, /risk now: medium/, 'the re-rating held at its floor, the diff')
-  assert.equal(nextOf(w).step, 'push', 'no security reviewer at medium')
+  assert.match(nextOf(w).why, /audit/, 'no security reviewer at medium: the audit is next')
 })
 
 test('after the code the risk is the highest re-rating, at its floors: the security reviewer and the reviewer of the fixes follow it', () => {

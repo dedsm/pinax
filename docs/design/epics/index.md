@@ -37,15 +37,19 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     the logic of more than one of the contexts whose invariants AGENTS.md rule 8 protects (Gate, Encryption,
     Commits) changing at once; more than one new outside program; so many contexts' rules changing that one reviewer
     cannot hold them all. Signs against a split: the part split off could not be seen through `pinax` alone, would
-    be reverted with the rest, or would pay a build's fixed cost for little. The size may carry its reason on its
-    line, after a colon, `M: <why, in a sentence>`, and must when the story shows a sign and stays whole; the brief
-    names a size with no reason as a gap, and the spec reviewer judges the call and its reason. The contexts its
+    be reverted with the rest, or would pay a build's fixed cost for little. An M story carries its reason on its
+    line, after a colon, `M: <why, in a sentence>`, weighed against the signs above (an XS or S may, and must when it
+    shows a sign and stays whole); the brief names an M with no reason as a gap, and the spec reviewer judges the call
+    and its reason. The contexts its
     Contexts line declares are what the guidelines above count; the gate reports the lines a story adds (code and
     tests) and the brief the contexts it declares; neither count refuses or splits a story.
   - **Risk**: low, medium or high, a colon, then its reason in a sentence, judged by the agent that writes the story.
     The loop's risk table (`.claude/skills/pinax/loop/config.json`, `risk`) lists known factors it weighs, and the
     logic of Gate, Encryption or Commits (AGENTS.md rule 8) is high. Low is for a story that changes nothing a person
-    relies on beyond its own new command. It is declared once the story's work starts, in a change to the specs that
+    relies on beyond its own new command. A story whose diff will raise its own floor declares that floor at least:
+    one whose Contexts name a context whose crate the base does not hold creates the crate and its generated
+    `clippy.toml` (the brief refuses it declared below the level the risk table gives that file), and one that adds to
+    the declaration (its generated table) or changes how the file system adapter writes, medium at least. It is declared once the story's work starts, in a change to the specs that
     lands before the build, and the spec reviewer judges the call and its reason. `/pinax:feat`'s brief reads the
     size and the risk as `origin/main` has them, never as the build's checkout changes them, and refuses a story with
     no risk or a risk with no reason (D-007, which says why). The declared risk sets the builder's effort (every story with a red has a reviewer of its tests before the code,
@@ -81,7 +85,8 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     command a criterion or the prose only mentions (another story's, or one the story runs) is not on it. The
     reviewers' briefs name the commands on this line, and the tests reviewer greps brain's tests for them (D-028).
   - **Refactor** (optional): for a story that changes no behaviour a person or an agent can see through `pinax` (see
-    "Slicing"), what it keeps and what it deletes, in a sentence. Its done check is the black-box tests that already
+    "Slicing"), what it keeps and what it deletes, in a sentence: a swap for a tool or a crate, or a structural change
+    alone (findings that change no output, a type, a module or a seam reshaped), each with no red of its own. Its done check is the black-box tests that already
     show what it keeps, then `scripts/dev check`. A test it adds pins what must not change and passes on the code as
     it is, so a refactor whose tests commit holds no failing test has no red; the gate refuses its change when it edits
     or deletes a black-box test or a golden it did not add (on the net change from the base: a test file it only adds
