@@ -40,7 +40,7 @@ kind = "supporting"
 pattern = "shared-kernel"
 crate = "crates/pinax-kernel"
 paths = ["crates/pinax-kernel/**"]
-surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib", "message", "manual_table"]
+surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib", "message", "manual_table", "py"]
 owns = [
   "calendar dates and local date-times as newtypes; month/cadence arithmetic (end-of-month clamp; Nd/Nw/Nm)",
   "RelPath: store-relative path newtype (no absolute paths, no `..`)",
@@ -51,6 +51,7 @@ owns = [
   "sequence similarity (ratio, opcodes) and close-match search, over a maintained crate (D-003; brain used CPython difflib)",
   "commit message language: mechanical subjects, Pinax-Mechanical trailer, recognisers incl. brain-era forms",
   "ManualTable trait (contexts contribute generated tables to the manual)",
+  "Python's str as brain's text rests on it: isspace and repr, written once (D-003, D-022)",
 ]
 published = [
   { part = "exit-statuses", paths = ["crates/pinax-kernel/src/refusal.rs"] },
@@ -97,7 +98,7 @@ published = [
                               "crates/pinax-pages/src/event.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib"] },
+  { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib", "py"] },
   { context = "config", surface = ["resolved", "registry"] },
 ]
 uses = []
@@ -189,7 +190,7 @@ published = [
                               "crates/pinax-encryption/src/filters.rs"] },
   { part = "refusal-codes", paths = ["crates/pinax-encryption/src/refusal.rs"] },
 ]
-reads = [{ context = "kernel", surface = ["relpath", "store", "refusal"] }]
+reads = [{ context = "kernel", surface = ["relpath", "store", "refusal", "py"] }]
 uses = []
 ports = ["RepoProbe", "GitCrypt", "Keyring"]
 
@@ -580,7 +581,7 @@ paths = ["crates/pinax-clock/**"]
 surface = ["system", "fixed"]
 implements = ["kernel::Clock"]
 published = [{ part = "test-seam", paths = ["crates/pinax-clock/src/fixed.rs"] }]
-reads = [{ context = "kernel", surface = ["clock", "date"] }]
+reads = [{ context = "kernel", surface = ["clock", "date", "py"] }]
 uses = ["system clock", "local time zone (TZ, TZDIR)"]
 
 [[context]]
