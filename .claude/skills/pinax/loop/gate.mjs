@@ -13,6 +13,7 @@ import { declarationTable, fixBase, gapText, glossaryGap, reviewRecords, state }
 import {
   allRecords,
   base,
+  commitPatch,
   commits,
   config,
   currentStory,
@@ -721,7 +722,22 @@ export const ci = async () => {
     const pr = pullOf(root, viaPr.number)
     if (!/^[0-9a-f]{40}$/.test(String(pr?.headRefOid))) fault(`gh names no head of pull request #${viaPr.number}`)
     checked = pr.headRefOid
-    if (checked !== pushed.pr_head) writeJson(path.join(dir, 'push.json'), { ...pushed, pr_head: checked })
+    if (checked !== pushed.pr_head) {
+      // A head the loop did not record is followed only as a rebase of the head it pushed (GitHub's update of the
+      // branch): one commit, its patch the same, on a commit the base holds. Anything else pushed to the story's branch
+      // was neither gated nor reviewed, and is never followed to a merge.
+      fetchBase(root, cfg)
+      fetchBranch(root, pushed)
+      const parent = git(['rev-parse', '--verify', '-q', `${checked}^`], { cwd: root, allow: true })
+      const same = Boolean(parent) && commitPatch(root, checked) === commitPatch(root, pushed.squash || pushed.pr_head)
+      if (!same || !isAncestor(root, parent, cfg.base)) {
+        refuse(
+          `${pushed.branch} holds ${checked.slice(0, 12)}, which is neither the commit push made (${String(pushed.pr_head).slice(0, 12)}) nor GitHub's rebase of it: ` +
+            `nothing pushed there by other hands is followed; put the branch back (git push --force-with-lease=refs/heads/${pushed.branch}:${checked} ${pushed.remote} ${pushed.pr_head}:refs/heads/${pushed.branch}), or build the change into the story and push it again`,
+        )
+      }
+      writeJson(path.join(dir, 'push.json'), { ...pushed, pr_head: checked, base: parent })
+    }
   }
   const before = readJson(path.join(dir, 'ci.json'))
   // The runs rerun for want of a runner, each with the attempt it was at: a later attempt shows the rerun.
