@@ -5,7 +5,7 @@ skills `/pinax:<name>`. No marketplace and no install step.
 
 | Skill           | Runs            | What it does                                                                                        |
 | --------------- | --------------- | --------------------------------------------------------------------------------------------------- |
-| `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, tests, red, code, gate, review, push, CI, report |
+| `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, scout (an M build in its trial), tests, red, code, gate, review, push, CI, report |
 | `/pinax:review` | `loop/loop.mjs` | reviews a story's change with fresh read-only reviewers the script briefs, and records their findings |
 | `/pinax:retro`  | `loop/loop.mjs` | tallies every run's report with a script; one agent proposes the loop's next move, with its arithmetic |
 
@@ -19,7 +19,7 @@ one. Reviewers are fresh read-only agents (`.claude/agents/pinax-reader.md`), ea
 script wrote, and a script reads their findings from their own transcripts.
 
 ```
-brief → tests commit → red → code commit → gate → review → fixes (→ gate) → ready → push → ci → report
+brief (→ scout, on an M build its trial covers) → tests commit → red → code commit → gate → review → fixes (→ gate) → ready → push → ci → report
 ```
 
 `node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
