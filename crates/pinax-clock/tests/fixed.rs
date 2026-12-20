@@ -236,6 +236,53 @@ fn a_local_time_in_a_daylight_saving_gap_or_overlap_is_kept_as_given() {
     }
 }
 
+/// Set in the environment of this test binary when `the_system_zone_is_tz_read_in_tzdir` runs it again as its
+/// child: the local times the child must read, summer's then winter's. The process's environment is the only way to
+/// give jiff a TZ and a TZDIR, and changing this process's own is `unsafe`, which the workspace forbids.
+const CHILD: &str = "PINAX_CLOCK_TEST_ZONE";
+
+/// The binary's zone (`LocalZone::system`, jiff's reading of TZ and TZDIR) for each TZ the glossary names: a zone
+/// name looked up in TZDIR, with or without `:`, a path to a TZif file, a POSIX rule, empty for UTC, and a name with no
+/// zone, which is UTC. Each is read in a child process of its own, with that TZ and TZDIR.
+#[test]
+fn the_system_zone_is_tz_read_in_tzdir() {
+    if let Ok(expected) = std::env::var(CHILD) {
+        let (summer, winter) = expected.split_once(' ').expect("two local times");
+        let zone = LocalZone::system();
+        assert_eq!(clock("2030-07-01T10:00Z", &zone).now(), local(&format!("2030-07-01 {summer}")));
+        assert_eq!(clock("2030-01-02T10:00Z", &zone).now(), local(&format!("2030-01-02 {winter}")));
+        return;
+    }
+    let tzdir = tempfile::tempdir().expect("a TZDIR");
+    install(tzdir.path(), "Test/Amsterdam", &amsterdam_tzif());
+    let other = tempfile::tempdir().expect("another TZDIR");
+    // The same name in another TZDIR: a zone 05:30 ahead of UTC all year.
+    install(other.path(), "Test/Amsterdam", &tzif(&[(19_800, false, "IST")], &[], "IST-5:30"));
+    let file = tzdir.path().join("Test/Amsterdam");
+    let file = file.to_str().expect("a UTF-8 path");
+    let name = "the_system_zone_is_tz_read_in_tzdir";
+    for (tz, dir, in_summer, in_winter) in [
+        ("Test/Amsterdam", Some(tzdir.path()), "12:00:00", "11:00:00"),
+        (":Test/Amsterdam", Some(tzdir.path()), "12:00:00", "11:00:00"),
+        (file, None, "12:00:00", "11:00:00"),
+        ("Test/Amsterdam", Some(other.path()), "15:30:00", "15:30:00"),
+        (CET, Some(other.path()), "12:00:00", "11:00:00"),
+        ("", Some(tzdir.path()), "10:00:00", "10:00:00"),
+        ("Test/Nowhere", Some(tzdir.path()), "10:00:00", "10:00:00"),
+    ] {
+        let mut child = std::process::Command::new(std::env::current_exe().expect("this test binary"));
+        child.args([name, "--exact", "--nocapture"]).env(CHILD, format!("{in_summer} {in_winter}")).env("TZ", tz);
+        match dir {
+            Some(dir) => child.env("TZDIR", dir),
+            None => child.env_remove("TZDIR"),
+        };
+        let out = child.output().expect("this test binary runs");
+        let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        // A filter that matched no test would pass too: the child must have run this one.
+        assert!(out.status.success() && said.contains("1 passed"), "TZ={tz:?} TZDIR={dir:?}:\n{said}");
+    }
+}
+
 #[test]
 fn a_zone_from_a_tzdir_a_tzif_file_or_a_posix_rule_is_local_time() {
     let tzdir = tempfile::tempdir().expect("a TZDIR");
