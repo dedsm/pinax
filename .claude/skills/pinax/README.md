@@ -78,10 +78,8 @@ start `.claude/agents/pinax-scout.md` (Haiku, the read tools) with a question, "
 story?", which answers with paths, line ranges, signatures and the tools or crates that already do a job, changing
 nothing; the report counts it as the role `scout`, by its description. Which files to read was the brief's from D-010
 to D-024 (a computed Read list in a 32 KB facts file, P16 and P37), and a scout's step on M builds was P51's trial
-(ST86); neither measured a saving, and both are gone. So is the read guard (P19, ST73), a hook that refused a whole
-read of a file past 32 KB: its effect was never separated from P37's, and it ran on every Read and Bash call of a
-build. Claude Code's own limits stand in for it (Read caps what it returns, and a long shell output is saved to a
-file with a preview), with no hook or setting in its place (D-024).
+(ST86); neither measured a saving, and both are gone. Claude Code's own limits bound what a read returns (Read caps
+it, and a long shell output is saved to a file with a preview); the loop adds no hook or setting of its own (D-024).
 
 ## The steps run as origin/main has them
 

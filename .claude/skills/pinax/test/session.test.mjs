@@ -68,6 +68,9 @@ test('no session of the loop carries a read guard, and nothing stands in its pla
     const file = path.join(CHECKOUT, rel)
     if (fs.existsSync(file)) assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /guard\.mjs|PreToolUse/, `${rel} adds no hook in its place`)
   }
+  for (const rel of ['.claude/skills/pinax/README.md', 'AGENTS.md']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), /read guard|guard\.mjs/, `${rel} names no read guard`)
+  }
 })
 
 test('AGENTS.md and the README say how a build session starts and why; the retro skill gives the proposer the brief alone', () => {
