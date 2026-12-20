@@ -24,6 +24,7 @@ use crate::rules;
 use crate::schema::{Attention, Kind, LIVE_STATUSES, ShapeTag, Status};
 
 pub use crate::personal::personal;
+pub use crate::schema::{GITKEEP, is_gitkeep};
 
 pub(crate) const REQUIRED: [&str; 5] = ["title", "kind", "status", "created", "updated"];
 
@@ -33,6 +34,13 @@ const SUMMARY_MAX: usize = 200;
 
 /// The directory of captured inputs a digest compiles.
 pub const RAW_DIR: &str = "raw";
+
+/// Whether a `.gitkeep` that held `before` and holds `after` was filled: empty, then the `.gitkeep` text. A fill keeps
+/// a folder and holds nothing captured, so raw/'s rule passes it (an empty file cannot be stored encrypted; brain
+/// refuses it, brain.py 3248–3270).
+pub fn fills_gitkeep(before: &str, after: &str) -> bool {
+    before.is_empty() && after == GITKEEP
+}
 
 const TRACKER_HOSTS: [&str; 6] =
     ["linear.app", "atlassian.net", "app.asana.com", "app.shortcut.com", "trello.com", "youtrack.cloud"];
@@ -361,6 +369,16 @@ mod tests {
 
     fn said(found: &[Finding]) -> Vec<String> {
         found.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn a_gitkeep_is_filled_from_empty_to_its_text_alone() {
+        assert!(is_gitkeep(&path("raw/.gitkeep")) && is_gitkeep(&path(".gitkeep")));
+        assert!(!is_gitkeep(&path("raw/x.gitkeep")) && !is_gitkeep(&path("raw/.gitkeep/x")));
+        assert!(fills_gitkeep("", GITKEEP));
+        for (before, after) in [("", ""), ("", "x\n"), ("x\n", GITKEEP), (GITKEEP, GITKEEP), ("", GITKEEP.trim_end())] {
+            assert!(!fills_gitkeep(before, after), "{before:?} → {after:?}");
+        }
     }
 
     #[test]

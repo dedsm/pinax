@@ -5,6 +5,9 @@ use crate::{Run, Sandbox};
 /// The stamp of a store at the CLI's format.
 pub const STAMP: (&str, &str) = (".pinax-version", "23\n");
 
+/// What a `.gitkeep` holds once filled (brain.py 4709, `GITKEEP`).
+pub const GITKEEP: &str = "# keeps this directory in git (an empty file cannot be stored encrypted)\n";
+
 /// Brain's v22 PERSONAL.md template as brain's `sync` wrote it into a store (brain's `templates/PERSONAL.md`), which an
 /// adopted store keeps.
 pub const BRAIN_PERSONAL: &str = "# Personal instructions\n\n<!--\nThis file is yours. `brain sync` creates it once and \

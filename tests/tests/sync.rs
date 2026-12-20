@@ -4,14 +4,13 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use pinax_spec::{BRAIN_GITATTRIBUTES, GITATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
+use pinax_spec::{BRAIN_GITATTRIBUTES, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, fm};
 
 const TRAILER: &str = "\n\nPinax-Mechanical: true";
 const DIRTY: &str = "pinax: store has uncommitted changes — commit yours first (pinax commit) so the sync commits stay \
                      tight and revertible; if they belong to another session, wait for it to commit:";
 const THEN: &str =
     "  then: normalize, reindex, untrack newly-ignored, commit; stamp unless the store was never stamped\n";
-const GITKEEP: &str = "# keeps this directory in git (an empty file cannot be stored encrypted)\n";
 const UNSTAMPED: &str = "the store has never been stamped — its schema state is unknown";
 const NOT_STAMPED: &str =
     "NOT stamped — check the store with `pinax check`, then stamp it with `pinax version --stamp`:";
@@ -588,4 +587,22 @@ fn ac1e_the_untracking_takes_a_path_git_quotes_as_any_other() {
     assert!(!now.iter().any(|p| p.starts_with("tmp/")), "{now:?}");
     assert_eq!((s.read("tmp/my notes.md"), s.read("tmp/café.md")), ("scratch\n".into(), "scratch\n".into()));
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
+}
+
+#[test]
+fn ac95b_sync_fills_a_current_store_s_empty_raw_gitkeep_and_commits_it() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write("raw/.gitkeep", "");
+    commit_unchecked(&s);
+    let n = count(&s);
+    let run = sync(&s, &[]).ok();
+    assert_eq!(
+        run.stdout,
+        "committed mechanical refresh: 0 template action(s), 1 file(s), 0 untracked\nstore already stamped v23\n"
+    );
+    assert_eq!(count(&s), n + 1);
+    assert_eq!(s.read("raw/.gitkeep"), GITKEEP);
+    assert_eq!(s.git(&["show", "--textconv", "HEAD:raw/.gitkeep"]).ok().stdout, GITKEEP, "the commit holds the fill");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "the store is clean");
 }

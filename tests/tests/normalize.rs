@@ -4,12 +4,9 @@
 
 use std::path::Path;
 
-use pinax_spec::{CRYPT_HEADER, Sandbox};
+use pinax_spec::{CRYPT_HEADER, GITKEEP, Sandbox};
 
 const TODAY: &str = "2026-01-15";
-
-// brain.py's `GITKEEP`.
-const GITKEEP: &str = "# keeps this directory in git (an empty file cannot be stored encrypted)\n";
 
 fn canonical(title: &str, kind: &str, extra: &str) -> String {
     format!(

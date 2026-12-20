@@ -6,7 +6,9 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, HOOKS, Sandbox, fm, git_crypt, resolved};
+use pinax_spec::{
+    BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, GITKEEP, HOOKS, Sandbox, fm, git_crypt, resolved,
+};
 
 const BEGIN: &str = "<!-- BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->";
 const BRAIN_BEGIN: &str = "<!-- BEGIN generated: run `brain reindex` — hand edits here are overwritten -->";
@@ -525,4 +527,22 @@ fn ac93c_an_adopted_store_keeps_the_owner_s_own_text_and_gives_the_line() {
     assert_eq!(s.read("PERSONAL.md"), own, "adoption keeps the owner's text");
     let lines = s.hook_lines();
     assert_eq!(lines.last(), Some(&s.instructions_line()), "{lines:?}");
+}
+
+#[test]
+fn ac95a_a_brain_store_whose_raw_gitkeep_is_empty_is_adopted_in_one_commit_with_it_filled() {
+    let s = Sandbox::new();
+    brain_store(&s);
+    s.write("raw/.gitkeep", "");
+    brain_commit(&s, "2026-01-03", "store: 1 file");
+    assert_eq!(s.git(&["ls-files", "--", "raw/.gitkeep"]).ok().stdout, "raw/.gitkeep\n", "tracked, empty");
+    let before = count(&s);
+    s.pinax(&["sync"]).ok();
+    assert_eq!(count(&s), before + 1, "one adoption commit");
+    let message = s.git(&["log", "-1", "--format=%B"]).ok().stdout;
+    assert_eq!(message.trim_end(), format!("{SUBJECT}\n\nPinax-Mechanical: true"));
+    assert_eq!(s.read("raw/.gitkeep"), GITKEEP);
+    assert_eq!(s.git(&["show", "--textconv", "HEAD:raw/.gitkeep"]).ok().stdout, GITKEEP, "the commit holds the fill");
+    assert_eq!(s.read(".pinax-version"), "23\n");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "the store is clean");
 }

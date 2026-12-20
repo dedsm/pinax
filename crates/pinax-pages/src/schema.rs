@@ -226,6 +226,11 @@ pub const GITKEEP_NAME: &str = ".gitkeep";
 /// What a `.gitkeep` holds: an empty file cannot be stored encrypted, so `normalize` fills an empty one with this.
 pub const GITKEEP: &str = "# keeps this directory in git (an empty file cannot be stored encrypted)\n";
 
+/// Whether `path` names a `.gitkeep`.
+pub fn is_gitkeep(path: &RelPath) -> bool {
+    path.as_str().rsplit('/').next() == Some(GITKEEP_NAME)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

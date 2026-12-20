@@ -3,7 +3,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use pinax_spec::{PAGE, Run, STAMP, Sandbox, fm};
+use pinax_spec::{GITKEEP, PAGE, Run, STAMP, Sandbox, fm};
 
 const FIXED_CLOCK: &str = "pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts \
                            in, with `git config pinax.fixedClockCommits true`)";
@@ -472,4 +472,47 @@ fn the_staged_reindex_refreshes_the_directories_from_the_index() {
     s.git(&["reset", "-q", "--", "projects/mine.md"]).ok();
     commit(&s, &["projects/other.md"]).ok();
     assert_eq!(count(&s), n + 1);
+}
+
+/// Commits `path` holding `text`, which the gate refuses as an edit under raw/; then puts it back as the refusal says.
+#[track_caller]
+fn gate_refuses_raw_edit(s: &Sandbox, path: &str, text: &str) {
+    let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
+    s.write(path, text);
+    let run = commit(s, &[path]).code(1);
+    let why = format!("{path}: raw/ is immutable — captured inputs are never edited.");
+    assert!(run.stderr.contains(&why), "{text:?}: expected {why:?} in:\n{}", run.stderr);
+    assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head, "{text:?}: nothing committed");
+    s.git(&["restore", "--staged", "--worktree", "--", path]).set_up();
+}
+
+#[test]
+fn ac95c_of_the_edits_under_raw_only_an_empty_gitkeep_s_fill_passes_the_gate() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write("raw/.gitkeep", "");
+    s.write("raw/2026/.gitkeep", "");
+    s.write("raw/kept/.gitkeep", "mine\n");
+    s.write("raw/2026-12-09-a.md", "doc\n");
+    s.write("raw/2026-12-09-b.md", "");
+    s.git(&["add", "-A"]).set_up();
+    s.commit_past_hooks("store: 5 files");
+
+    for text in ["mine\n", &format!("{GITKEEP}more\n"), &GITKEEP.replace('\n', "")] {
+        gate_refuses_raw_edit(&s, "raw/.gitkeep", text);
+    }
+    gate_refuses_raw_edit(&s, "raw/kept/.gitkeep", GITKEEP);
+    gate_refuses_raw_edit(&s, "raw/2026-12-09-a.md", "doc, edited\n");
+    gate_refuses_raw_edit(&s, "raw/2026-12-09-b.md", GITKEEP);
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "each refusal put back");
+
+    let n = count(&s);
+    s.write("raw/.gitkeep", GITKEEP);
+    s.write("raw/2026/.gitkeep", GITKEEP);
+    commit(&s, &["raw/.gitkeep", "raw/2026/.gitkeep"]).ok();
+    assert_eq!(count(&s), n + 1, "the fills are committed");
+    assert_eq!(show(&s, "HEAD:raw/.gitkeep"), GITKEEP);
+    assert_eq!(show(&s, "HEAD:raw/2026/.gitkeep"), GITKEEP, "a .gitkeep deeper in raw/ as well");
+
+    gate_refuses_raw_edit(&s, "raw/.gitkeep", "other\n");
 }
