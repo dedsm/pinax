@@ -42,7 +42,7 @@ pub enum RefusalCode {
     ContextOff,
     /// The store's configuration is invalid.
     ConfigInvalid,
-    /// The store is newer than this CLI.
+    /// The store's version is one this CLI does not take: newer than the CLI's, or older than sync starts at.
     VersionSkew,
     /// The working tree has changes the command would not keep apart.
     DirtyTree,

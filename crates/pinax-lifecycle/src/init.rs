@@ -170,7 +170,12 @@ fn failed(step: Step, why: &str) -> Refusal {
 
 /// A file of the new store that could not be written.
 pub fn unwritten(path: &RelPath, why: &str) -> Refusal {
-    Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be written ({why})"))
+    cannot_be(path, "written", why)
+}
+
+// A store file a step could not read, write or remove: `<path>: cannot be <what> (<why>)`.
+pub(crate) fn cannot_be(path: &RelPath, what: &str, why: impl std::fmt::Display) -> Refusal {
+    Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be {what} ({why})"))
 }
 
 fn hooks_unverified(problems: &[String]) -> Refusal {

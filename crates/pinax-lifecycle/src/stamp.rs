@@ -59,9 +59,14 @@ pub fn stamped_line() -> String {
     format!("stamped {STAMP} = v{CLI_VERSION}")
 }
 
-/// Writes the stamp: the CLI's format, a whole number and a newline.
+/// The stamp's text: the CLI's format, a whole number and a newline.
+pub fn text() -> String {
+    format!("{CLI_VERSION}\n")
+}
+
+/// Writes the stamp.
 pub fn write(writer: &dyn StoreWriter) -> Result<(), WriteError> {
-    writer.write(&STAMP, format!("{CLI_VERSION}\n").as_bytes())
+    writer.write(&STAMP, text().as_bytes())
 }
 
 #[cfg(test)]

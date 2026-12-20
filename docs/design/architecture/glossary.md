@@ -127,8 +127,8 @@ Removed from brain: ui, pages, page, inbox, module, do, tick, edit, capture --mo
 abbreviation is not accepted.
 
 ### Exit statuses
-0 success · 1 refusal (any RefusalCode), check errors, health tokens present, version skew, notify error · 2 usage
-error, internal error · 3 notify: no slot due.
+0 success · 1 refusal (any RefusalCode), check errors, health tokens present, version skew, a sync that leaves the store
+unstamped, notify error · 2 usage error, internal error · 3 notify: no slot due.
 
 ### Refusal codes (kernel::refusal::RefusalCode)
 NoStore, NotARepository, StoreLocked, StorePlain, UnlockInProgress, KeyUnavailable, NotFound, Ambiguous, InvalidSlug,
@@ -147,8 +147,8 @@ created by `pinax init`.` (brain's named its nixos-config seed).
 The manual (`AGENTS.md`, `CLAUDE.md`, `.agents/rules/*.md`) is brain v22's renamed, less what Pinax removed (the brain
 space: `app.md`, `ui`, `pages`, `page`, `inbox`, `module`, `do`, `tick`, `edit`, `capture --module/--commit/--drop`) and
 less what named brain's packaging (nixos-config, `brain.py`, the Nix store). It describes the whole of v23, as brain's
-does, so it names verbs later stories build (`sync`, `meet`, `evidence`, `perf`, `update`, `template`): a store made
-before they land carries their instructions, and its manual is refreshed by `pinax sync` once they do. Its tests check
+does, so it names verbs later stories build (`update`, `template`): a store made before they land carries their
+instructions, and its manual is refreshed by `pinax sync` once they do. Its tests check
 that it names every verb the CLI has, not the reverse. Its tables of what the CLI declares are generated, each a
 markdown table where its template's line `<!-- pinax:table <name> -->` stands: `statuses` in AGENTS.md (`| Field |
 Values |`, each choice field of the registry, `kind`, `status`, `attention`, `horizon`, its values as code,
@@ -200,6 +200,54 @@ is not UTF-8 or is not a number). It exits 0 only when the store's version is 23
 unstamped, locked). `pinax version --stamp` (a writer: a locked or plain store refuses it) writes `.pinax-version` as
 `23` and a newline and prints `stamped .pinax-version = v23`, exit 0; a stamp that cannot be written is `pinax:
 .pinax-version: cannot be written (<why>)`, exit 1.
+
+### Sync
+`pinax sync [--dry-run]` brings the store's mechanical files up to this CLI's templates (a writer; `--dry-run` a page
+reader). Without `--dry-run` the fixed clock (FixedClockCommit) and the table (a plain or locked store) refuse it first,
+as they refuse any writer. Then, in either form, exit 1 and nothing written: `pinax: <store> is not a git repository`
+(NotARepository); a stamp
+above 23, `pinax: store is v<N>, ahead of cli v23 — rebuild this machine first` (VersionSkew); a stamp below 22, before
+anything is planned, `pinax: store is v<N>, and pinax sync starts at v22 — bring it to v22 with `brain sync` first`
+(VersionSkew). The plan, in order: `fixed` for `.gitattributes` and `.gitignore` when their bytes are not the CLI's;
+`exclude <line>` for each non-blank line of the store's `.gitignore` the CLI's lacks; then the template's folders and
+files by path, part by part: `mkdir <dir>` for a folder not on disk, `create <path>` for a file not there, and
+`replace <path>` for a manual file (AGENTS.md, CLAUDE.md, `.agents/rules/**`) whose bytes differ; then `remove <path>`
+for each file under `.agents/rules/` the template lacks. Everything else of the template (pinax.toml, PERSONAL.md, the
+scaffold's pages) is the owner's once there. `--dry-run` prints `pinax sync (dry run, v<a> → v23):` (`v?` for a store
+never stamped), each step as `  <action padded to 8> <path or line>` or `  noop     template files all present and
+current`, then `  then: normalize, reindex, untrack newly-ignored, commit; stamp unless the store was never stamped`,
+exit 0, and changes nothing. Without it, each refused with exit 1 and nothing written: no commit yet, `pinax: no commit yet: commit the store's files
+first (the manual's 'First commit')` (NothingToCommit); the gate not installed, as `pinax commit` says it (GateFailed);
+a change git's status shows that is not untracked, `pinax: store has uncommitted changes — commit yours first (pinax
+commit) so the sync commits stay tight and revertible; if they belong to another session, wait for it to commit:` then
+each as `  <XY> <path>`, the path unquoted and a rename as its two halves (DirtyTree), a fixed file the plan rewrites and
+a deleted pinax.toml or PERSONAL.md the plan puts back whose HEAD copy is the template's passing. Then the plan is
+applied, a file there replaced in one step with its mode kept and never written through a link (a link stops the sync,
+`<path>: cannot be written (…)`), a new one written (an excluded line appended to the repository's `info/exclude` unless a line of it is that already, `moved to
+<file>: <line>` on stdout); each tracked file the ignore rules now cover is untracked and left on disk as it is; the
+pages among what the index then holds and what sync created outside `.agents/` are normalized and their empty
+`.gitkeep`s filled (found as `pinax normalize` finds a whole store's: none under `tmp/` or a hidden folder); what changed is staged and the generated files rebuilt from the staged tree (as `pinax reindex --staged`).
+When anything changed, the entry `- <today> — pinax sync: mechanical refresh, v<a> → v23` goes into log.md and one
+commit is made, `pinax sync: mechanical refresh (v<a> → v23)` with the mechanical trailer, its hooks run: `committed
+mechanical refresh: <n> template action(s), <n> file(s), <n> untracked`, the files counted once each; else `mechanical
+phase: nothing to do`. Once the phase has begun, anything that stops it puts back what it changed: the index as it was
+before it, and each file it wrote or removed as it was (a file it created removed, with the folders made for it; one
+there before, tracked or not, its bytes back), an edit to anything else left; the line appended to `info/exclude`
+stays. A commit git does not record is `pinax: mechanical commit failed (pre-commit gate?), and the store is as it was;
+fix what it names, then run `pinax sync` again:` and what git said (GateFailed); any other failure is `pinax: sync
+stopped, and the store is as it was: <why>` under its own code; either `putting the store back failed too (<why>)` in
+place of `the store is as it was` when the put-back fails; exit 1. Then the stamp, last: `store already stamped v23` at
+23; from 22, `.pinax-version` written, committed as `pinax sync: stamp v23` with the trailer, and `stamped v23 — store
+is current`, the stamp put back as the refresh is when it fails (`pinax: stamp commit failed (pre-commit gate?), and
+the stamp is as it was; fix what it names, then run `pinax sync` again:` and what git said, GateFailed, exit 1); a store
+never stamped is left so, `NOT stamped —
+check the store with `pinax check`, then stamp it with `pinax version --stamp`:` (brain names its `/brain --sync`
+procedure, which Pinax has not) and `the store has never been stamped — its schema state is
+unknown` on stderr, exit 1. Last, the activity cache is rebuilt whole, silently. Exit 0. Unlike brain, no `inbox` action
+and no judgment migration (each is below v22), the empty `.gitkeep`s filled (brain's fill reads only `.md` files), the
+newly ignored files untracked before anything is normalized, a path git quotes named and untracked as any other, and
+the put-back done on any failure and to each file as it was (brain's, on a refused commit alone, removes a file HEAD
+lacks even when it was there before).
 
 ### Encryption state
 `pinax encrypt --status` prints `state: <state>` (then ` (<detail>)` when the detail says more than the state's name)

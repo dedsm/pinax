@@ -1007,6 +1007,7 @@ name = "pinax-lifecycle"
 version = "0.1.0"
 dependencies = [
  "include_dir",
+ "pinax-capture",
  "pinax-config",
  "pinax-encryption",
  "pinax-kernel",

@@ -1,6 +1,6 @@
 [package]
 name = "pinax-lifecycle"
-description = "Pinax's store lifecycle: the store format version, the store's stamp, the manual and init"
+description = "Pinax's store lifecycle: the store format version, the store's stamp, the manual, init and sync"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 include_dir.workspace = true
+pinax-capture = { path = "../pinax-capture" }
 pinax-config = { path = "../pinax-config" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-kernel = { path = "../pinax-kernel" }

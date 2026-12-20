@@ -43,6 +43,10 @@ pub enum Command {
     /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal; with --stamp,
     /// writes the stamp.
     Version(VersionArgs),
+    /// Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's
+    /// templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit;
+    /// then the stamp in a second, unless the store was never stamped. --dry-run prints the plan.
+    Sync(SyncArgs),
     /// The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from.
     Config(ConfigArgs),
     /// The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy.
@@ -56,9 +60,9 @@ pub enum Command {
     /// Validate the store (the gate): its configuration, every page's frontmatter, its links and PERSONAL.md; a
     /// locked or plain store fails.
     Check(CheckArgs),
-    /// Rebuild index.md's generated region from the pages' frontmatter, and the "Where they appear" column of
-    /// mocs/people.md and mocs/orgs.md; with --check, say what is stale instead; with --staged, rebuild them from the
-    /// staged tree and stage them.
+    /// Rebuild the generated files: index.md's generated region from the pages' frontmatter, and the "Where they
+    /// appear" column of mocs/people.md and mocs/orgs.md; with --check, say what is stale instead; with --staged,
+    /// rebuild them from the staged tree and stage them.
     Reindex(ReindexArgs),
     /// Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then
     /// due), as text rows or --json.
@@ -129,7 +133,11 @@ pub enum Command {
 
 impl Command {
     pub fn commits(&self) -> bool {
-        matches!(self, Command::Commit(_))
+        match self {
+            Command::Commit(_) => true,
+            Command::Sync(args) => !args.dry_run,
+            _ => false,
+        }
     }
 
     // A `--json` read is polled by tools (a prompt per poll is a storm); the activity warm is started by a hook.
@@ -172,6 +180,9 @@ impl Command {
             // notify reads the configuration and its ledger, outside the store, whatever the state.
             Command::Notify(_) => CommandClass::Other,
             Command::Version(args) if args.stamp => CommandClass::Writer,
+            // The dry run writes nothing, but reads the manual's files to compare them (brain's `_is_writer_cmd`).
+            Command::Sync(args) if args.dry_run => CommandClass::PageReader,
+            Command::Sync(_) => CommandClass::Writer,
             Command::Version(_) => CommandClass::Other,
             Command::Config(args) if args.defaults => CommandClass::Other,
             Command::Config(_) => CommandClass::PageReader,
@@ -216,6 +227,14 @@ pub struct VersionArgs {
     /// Write the stamp: .pinax-version, at the format this CLI writes.
     #[arg(long)]
     pub stamp: bool,
+}
+
+/// `sync`'s flags.
+#[derive(Debug, clap::Args)]
+pub struct SyncArgs {
+    /// Print the plan, change nothing.
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 /// `encrypt`'s flags: exactly one mode (`--status`, `--unlock`, `--lock`, `--verify-key`, `--repoint` or `--deep`),
