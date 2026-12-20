@@ -20,7 +20,7 @@ use crate::args::ReindexArgs;
 pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.staged {
         let encrypted = encrypted(&cx.crypt_state());
-        reindex_staged(&generated_files(), cx.git, cx.files, cx.writer, &encrypted)?;
+        reindex_staged(&generated_files(cx), cx.git, cx.files, cx.writer, &encrypted)?;
         return Ok(0);
     }
     let outcome = computed(cx)?;
@@ -33,7 +33,7 @@ pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
 
 /// What reindex would write, from the store's pages and the generated files this build provides.
 pub(super) fn computed(cx: &Context<'_>) -> Result<Reindex, Refusal> {
-    let providers = generated_files();
+    let providers = generated_files(cx);
     let refuse = |Unreadable { path, error }: Unreadable| unreadable(&path, error);
     let catalog = Catalog::read(&cx.universe.files(), cx.files).map_err(refuse)?;
     reindex(&catalog, cx.files, &providers).map_err(refuse)

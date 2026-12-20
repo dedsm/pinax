@@ -1,6 +1,6 @@
 [package]
 name = "pinax-meetings"
-description = "Pinax's meetings and reviews: neutral ids, the sensitive set, series, and the N1 and N2 rules"
+description = "Pinax's meetings and reviews: neutral ids, the sensitive set, series, meet, meetings.md, meeting items, and the N1 and N2 rules"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,10 +8,14 @@ repository.workspace = true
 
 [dependencies]
 data-encoding.workspace = true
+pinax-attention = { path = "../pinax-attention" }
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
+pinax-promises = { path = "../pinax-promises" }
+regex.workspace = true
+sha1_smol.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]

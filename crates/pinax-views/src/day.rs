@@ -410,7 +410,12 @@ impl ItemJson {
             sensitive: item.sensitive,
             flags: item.flags().map(Named).collect(),
             stem: item.stem.clone(),
-            series: None,
+            series: item.series.as_ref().map(|s| PageRef {
+                path: s.path.to_string(),
+                stem: stem(s.path.as_str()).to_owned(),
+                title: s.title.clone(),
+                sensitive: s.sensitive,
+            }),
             actions: Vec::new(),
             context: item.context.as_ref().map(|c| ContextJson {
                 project: c.project.as_ref().map(|p| page_ref(&p.path, &p.title)),

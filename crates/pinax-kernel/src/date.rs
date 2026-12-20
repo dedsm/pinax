@@ -6,9 +6,11 @@
 
 use std::fmt;
 use std::str::FromStr;
+use std::sync::LazyLock;
 
 use jiff::Span;
 use jiff::civil;
+use regex::Regex;
 
 /// A calendar date, written `YYYY-MM-DD`: a day of jiff's civil calendar (D-003), from 0001-01-01 to 9999-12-31.
 ///
@@ -81,6 +83,24 @@ impl Date {
         self.0.checked_add(span).ok().filter(|d| d.year() >= 1).map(Date)
     }
 
+    /// The date `months` after this one (before it, when negative), the day clamped to that month's last day (Jan 31
+    /// plus one month is Feb 28, or 29): jiff's month arithmetic, which clamps so (D-003). None past either end of the
+    /// calendar.
+    pub fn add_months(self, months: i64) -> Option<Date> {
+        let span = Span::new().try_months(months).ok()?;
+        self.0.checked_add(span).ok().filter(|d| d.year() >= 1).map(Date)
+    }
+
+    /// The date `cadence` after this one (brain's `_add_cadence`). None past the calendar's end.
+    pub fn add_cadence(self, cadence: Cadence) -> Option<Date> {
+        let n = i64::from(cadence.count);
+        match cadence.unit {
+            CadenceUnit::Days => self.add_days(n),
+            CadenceUnit::Weeks => self.add_days(n * 7),
+            CadenceUnit::Months => self.add_months(n),
+        }
+    }
+
     /// Its day of the week, Monday 0 to Sunday 6: Python's `date.weekday()`.
     pub fn weekday(self) -> u8 {
         // jiff's offset from Monday is 0 to 6.
@@ -92,6 +112,57 @@ impl Date {
         // A civil date's difference is in days by default, and every two dates' fits a span.
         let span = self.0.since(earlier.0).expect("the days between two dates fit a span");
         i64::from(span.get_days())
+    }
+}
+
+/// How often something recurs: `Nd`, `Nw` or `Nm`, N at least 1 (a series' `cadence`, brain's `_add_cadence`). A
+/// count of zero would never move a date on, so it is no cadence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cadence {
+    count: u32,
+    unit: CadenceUnit,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CadenceUnit {
+    Days,
+    Weeks,
+    Months,
+}
+
+/// A cadence as written: `Nd`, `Nw` or `Nm`, N at least 1 (brain's `_CADENCE_PAT`). The one grammar the field check,
+/// the configuration's keys and the series state read.
+pub const CADENCE: &str = r"[1-9]\d*[dwm]";
+
+/// Text that is no cadence.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CadenceError(String);
+
+impl fmt::Display for CadenceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "'{}' is not a cadence (Nd, Nw or Nm, N at least 1)", self.0)
+    }
+}
+
+impl FromStr for Cadence {
+    type Err = CadenceError;
+
+    /// The whole text matching `CADENCE`: its count, then its unit.
+    fn from_str(s: &str) -> Result<Cadence, CadenceError> {
+        static WHOLE: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(&format!("^(?:{CADENCE})$")).expect("a valid pattern"));
+        let refused = || CadenceError(s.to_owned());
+        if !WHOLE.is_match(s) {
+            return Err(refused());
+        }
+        let (digits, unit) = s.split_at(s.len() - 1);
+        let unit = match unit {
+            "d" => CadenceUnit::Days,
+            "w" => CadenceUnit::Weeks,
+            _ => CadenceUnit::Months,
+        };
+        let count = digits.parse().map_err(|_| refused())?;
+        Ok(Cadence { count, unit })
     }
 }
 

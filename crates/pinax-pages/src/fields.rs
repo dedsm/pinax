@@ -8,7 +8,7 @@
 //! Validation, the writers and the manual's table read these rows; a key in neither the registry nor the store's
 //! `schema.extra_fields` is unknown.
 
-use pinax_kernel::date::Date;
+use pinax_kernel::date::{CADENCE, Date};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use crate::field_findings;
@@ -107,9 +107,6 @@ impl Field {
         field_findings::bad_value(self, value).is_none()
     }
 }
-
-/// A count of days or a cadence: `Nd`, `Nw` or `Nm`, N at least 1.
-const CADENCE: &str = r"[1-9]\d*[dwm]";
 
 /// Every field, in canonical serialisation order (brain's `FIELDS`).
 pub const FIELDS: &[Field] = &[

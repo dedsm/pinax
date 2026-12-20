@@ -32,7 +32,7 @@ pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
             if matches!(state, CryptState::Unlocked | CryptState::Off) {
                 // The gate below still judges the tree: a regeneration that fails is not its verdict.
                 let encrypted = encrypted(&state);
-                let _ = reindex_staged(&generated_files(), cx.git, cx.files, cx.writer, &encrypted);
+                let _ = reindex_staged(&generated_files(cx), cx.git, cx.files, cx.writer, &encrypted);
             }
             check::run(&CheckArgs { staged: true, ..gate(None, None) }, cx, err)
         }

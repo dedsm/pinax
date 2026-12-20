@@ -12,6 +12,7 @@ pinax-encryption = { path = "../pinax-encryption" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
+pinax-meetings = { path = "../pinax-meetings" }
 pinax-pages = { path = "../pinax-pages" }
 schemars.workspace = true
 serde.workspace = true

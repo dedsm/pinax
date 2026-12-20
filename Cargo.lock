@@ -1031,10 +1031,14 @@ name = "pinax-meetings"
 version = "0.1.0"
 dependencies = [
  "data-encoding",
+ "pinax-attention",
  "pinax-config",
  "pinax-kernel",
  "pinax-links",
  "pinax-pages",
+ "pinax-promises",
+ "regex",
+ "sha1_smol",
  "sha2",
 ]
 
@@ -1060,6 +1064,7 @@ dependencies = [
  "pinax-links",
  "pinax-pages",
  "regex",
+ "strum 0.27.2",
 ]
 
 [[package]]
@@ -1082,6 +1087,7 @@ dependencies = [
  "pinax-kernel",
  "pinax-lifecycle",
  "pinax-links",
+ "pinax-meetings",
  "pinax-pages",
  "schemars",
  "serde",

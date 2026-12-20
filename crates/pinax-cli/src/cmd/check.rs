@@ -45,7 +45,7 @@ use pinax_kernel::store::StoreFiles;
 use pinax_lifecycle::skew::{self, Stamps};
 use pinax_lifecycle::stamp;
 use pinax_lifecycle::version::{STAMP, Stamp, StoreVersion, VersionReport, store_version};
-use pinax_meetings::rules::{n1, n2};
+use pinax_meetings::rules::{carry, n1, n2};
 use pinax_pages::discover::markdown;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::store_pages;
@@ -111,6 +111,7 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
         if meetings_in(&loaded).is_ok() {
             let pages = claims.unwrap_or_else(|| store_pages(&listed, cx.files));
             verdict.extend(n1(&pages, None));
+            verdict.extend(carry(&pages, None, false));
         }
     }
     report(&verdict, note, args.strict, err)
@@ -230,6 +231,7 @@ fn neutral_rules(snapshot: &Snapshot) -> Vec<Finding> {
     let changed: BTreeSet<RelPath> = touched.iter().chain(snapshot.removed()).cloned().collect();
     let mut found = n1(&pages, Some(&touched));
     found.extend(n2(&pages, &touched, &changed, snapshot.has_head()));
+    found.extend(carry(&pages, Some(&touched), true));
     found
 }
 

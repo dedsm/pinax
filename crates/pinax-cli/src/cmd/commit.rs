@@ -63,7 +63,7 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
     };
     let request = Request { message: args.message.clone(), log: entry, paths };
     let encrypted = encrypted(&cx.crypt_state());
-    let generated = generated_files();
+    let generated = generated_files(cx);
     let store =
         Store { index: cx.git, files: cx.files, writer: cx.writer, generated: &generated, encrypted: &encrypted };
     commit(&request, &store)
