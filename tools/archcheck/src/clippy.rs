@@ -156,27 +156,60 @@ const BANS: &[Bans] = &[
         reach: Reach::Clock,
         methods: &["std::time::Instant::now", "std::time::SystemTime::now"],
         types: &[],
-        reason: "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW",
+        reason: CLOCK_REASON,
     },
 ];
 
-/// The real clock of the date libraries a workspace may depend on, and the system's time zone they read from the
-/// environment and the disk (jiff's, which the clock adapter turns on and Cargo then gives every crate): banned with
-/// the std clock when the workspace depends on the library. A crate that does not depend on it cannot resolve the
-/// path, hence `allow-invalid`.
-const THIRD_PARTY_NOW: &[(&str, &[&str])] = &[
-    ("chrono", &["chrono::Local::now", "chrono::Utc::now"]),
-    (
-        "jiff",
-        &[
-            "jiff::Timestamp::now",
-            "jiff::Zoned::now",
+/// What a date library a workspace may depend on reads from outside its values: its real clock, and (jiff, whose
+/// system zone and zone database the clock adapter turns on and Cargo then gives every crate) the local time zone and
+/// the zone database, from the environment (TZ, TZDIR) and the disk. Banned with the std clock when the workspace
+/// depends on the library. A crate that does not depend on it cannot resolve the path, hence `allow-invalid`.
+struct ThirdParty {
+    krate: &'static str,
+    reason: &'static str,
+    methods: &'static [&'static str],
+    types: &'static [&'static str],
+}
+
+const CLOCK_REASON: &str = "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW";
+
+const THIRD_PARTY: &[ThirdParty] = &[
+    ThirdParty {
+        krate: "chrono",
+        reason: CLOCK_REASON,
+        methods: &["chrono::Local::now", "chrono::Utc::now"],
+        types: &[],
+    },
+    ThirdParty {
+        krate: "jiff",
+        reason: CLOCK_REASON,
+        methods: &["jiff::Timestamp::now", "jiff::Zoned::now"],
+        types: &[],
+    },
+    // Each of these builds or reads jiff's global zone database (TZDIR and the zone files), or the system's zone;
+    // a Zoned is parsed through `FromStr`, which no method path names, so the type itself is the clock adapter's.
+    ThirdParty {
+        krate: "jiff",
+        reason: "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's",
+        methods: &[
             "jiff::tz::TimeZone::system",
             "jiff::tz::TimeZone::try_system",
+            "jiff::tz::TimeZone::get",
             "jiff::tz::db",
+            "jiff::tz::TimeZoneDatabase::from_env",
+            "jiff::tz::TimeZoneDatabase::from_dir",
+            "jiff::Timestamp::in_tz",
+            "jiff::civil::DateTime::in_tz",
+            "jiff::civil::Date::in_tz",
         ],
-    ),
-    ("time", &["time::OffsetDateTime::now_local", "time::OffsetDateTime::now_utc"]),
+        types: &["jiff::Zoned"],
+    },
+    ThirdParty {
+        krate: "time",
+        reason: CLOCK_REASON,
+        methods: &["time::OffsetDateTime::now_local", "time::OffsetDateTime::now_utc"],
+        types: &[],
+    },
 ];
 
 const SLEEP: &str = "std::thread::sleep";
@@ -191,11 +224,8 @@ pub struct Generated {
 
 /// Every file the declaration generates for this workspace, sorted by path.
 pub fn generate(declaration: &Declaration, ws: &Workspace) -> Vec<Generated> {
-    let third_party: Vec<&str> = THIRD_PARTY_NOW
-        .iter()
-        .filter(|(krate, _)| ws.dependency_names().contains(krate))
-        .flat_map(|(_, paths)| paths.iter().copied())
-        .collect();
+    let third_party: Vec<&ThirdParty> =
+        THIRD_PARTY.iter().filter(|t| ws.dependency_names().contains(&t.krate)).collect();
     let mut out: Vec<Generated> = ws
         .packages
         .iter()
@@ -220,7 +250,7 @@ fn reach(c: &Context) -> BTreeSet<Reach> {
         .collect()
 }
 
-fn render(package: &str, c: &Context, third_party: &[&str]) -> String {
+fn render(package: &str, c: &Context, third_party: &[&ThirdParty]) -> String {
     let granted = reach(c);
     let mut methods = Vec::new();
     let mut types = Vec::new();
@@ -228,7 +258,10 @@ fn render(package: &str, c: &Context, third_party: &[&str]) -> String {
         methods.extend(bans.methods.iter().map(|m| entry(m, bans.reason, platform_only(m))));
         types.extend(bans.types.iter().map(|t| entry(t, bans.reason, platform_only(t))));
         if bans.reach == Reach::Clock {
-            methods.extend(third_party.iter().map(|m| entry(m, bans.reason, true)));
+            for t in third_party {
+                methods.extend(t.methods.iter().map(|m| entry(m, t.reason, true)));
+                types.extend(t.types.iter().map(|ty| entry(ty, t.reason, true)));
+            }
         }
     }
     methods.push(entry(SLEEP, SLEEP_REASON, false));
