@@ -119,3 +119,31 @@ notifyTests, in nixos-config beside brain.py)
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`
 - **Contexts**: Build and verification
+
+### ST91: The flake tracks the stable channel
+
+Pinax's flake builds against the stable NixOS channel, `nixos-26.11`, and Home Manager's `release-26.11`, the channels
+the systems that install it run, so its checks and CI test Pinax with the tools those systems build it with; and the
+module puts on `PATH` the dstask the package bakes in, so the agents' `dstask` and Pinax's are one build.
+
+- **AC91a** `check`: `flake.nix`'s `nixpkgs` input is `nixos-26.11` and its `home-manager` input `release-26.11`,
+  and `flake.lock` locks both; the package, the dev shell and every check build from them, the module's checks
+  evaluating it with that Home Manager.
+- **AC91b** `check`: `.github/tools.env` matches the dev shell's pins on that channel (`scripts/check.d/tools`), and
+  CI's downloads are checked against them.
+- **AC91c** `check`: the patched git-crypt builds from that channel's git-crypt, and the module's and the package's
+  checks pass on it (`scripts/dev check --nix`), the tests that drive dstask among them, on that channel's dstask.
+- **AC91d** `check`: the module's `home.packages` hold the dstask the package bakes in, the same store path, so a
+  system that installs the module needs no dstask of its own; the module's checks say so.
+
+Brain's behaviour (brain.py lines): — (no behaviour: the channel the package and its tools are built from)
+
+- **Size**: XS: one flake input, the pins generated from it, and one package the module installs.
+- **Risk**: medium: every tool the package bakes in, the patched git-crypt among them, is rebuilt from another
+  channel. The versions match but dstask's, which goes from 1.1.0 to 1.0.1 (the version brain baked in and the
+  systems put on `PATH`), so the tests that drive dstask run on it for the first time.
+- **Status**: open
+- **Depends on**: ST36
+- **Open decisions**: none
+- **Done when**: `scripts/dev check --nix`
+- **Contexts**: Build and verification
