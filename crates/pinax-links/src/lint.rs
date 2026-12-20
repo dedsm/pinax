@@ -6,7 +6,7 @@ use std::fmt;
 
 use pinax_kernel::finding::{Finding, FindingSource, Rule};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles};
+use pinax_kernel::store::{LOG_ARCHIVE_DIR, LOG_FILE, ReadError, StoreFiles};
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
@@ -20,11 +20,8 @@ pub const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), PERSO
 
 pub(crate) const EXAMPLE_FILES: [&str; 3] = ["AGENTS.md", "CLAUDE.md", "README.md"];
 
-// log.md is history: its links may outlive their targets.
-const LOG_FILE: &str = "log.md";
-
-// raw/ is immutable and log-archive/ is history.
-const EXEMPT_DIRS: [&str; 2] = ["raw", "log-archive"];
+// raw/ is immutable and log-archive/ is history, as log.md is: their links may outlive their targets.
+const EXEMPT_DIRS: [&str; 2] = ["raw", LOG_ARCHIVE_DIR];
 
 /// What is wrong with one link.
 #[derive(Clone, Debug, PartialEq, Eq)]

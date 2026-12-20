@@ -9,6 +9,17 @@ use crate::relpath::RelPath;
 /// git-crypt's header: the first ten bytes of every file it encrypted (brain's `CRYPT_HEADER`).
 pub const CRYPT_HEADER: &[u8] = b"\0GITCRYPT\0";
 
+/// The activity log's file, at the store's root.
+pub const LOG_FILE: &str = "log.md";
+
+/// The folder at the store's root holding the activity log's yearly archives, what `rotate-log` moves out of it.
+pub const LOG_ARCHIVE_DIR: &str = "log-archive";
+
+/// The activity log's path.
+pub fn log_path() -> RelPath {
+    RelPath::new(LOG_FILE).expect("log.md is a store path")
+}
+
 /// Why a store file was not read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReadError {

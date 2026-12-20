@@ -5,7 +5,7 @@ use std::io::Write;
 
 use pinax_attention::hygiene::ConfigRead;
 use pinax_attention::review::window;
-use pinax_capture::log;
+use pinax_kernel::store::log_path;
 use pinax_views::review::{ReviewDoc, WindowDoc, text, window_text};
 
 use super::state::{Ask, briefed, paged};
@@ -16,7 +16,7 @@ pub fn run(args: &ReviewArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     if let Some(days) = args.since {
         let today = cx.clock.today();
         let pages = paged(cx, &cx.universe.files()).pages;
-        let log = cx.files.read_text(&log::path()).ok();
+        let log = cx.files.read_text(&log_path()).ok();
         let cut = window(today, days, &pages, log.as_deref()).expect("--since is at most a century");
         if args.json {
             writeln!(out, "{}", json::dumps(&WindowDoc::new(&cut)))?;

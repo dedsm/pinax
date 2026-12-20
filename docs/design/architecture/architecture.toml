@@ -48,6 +48,7 @@ owns = [
   "calendar dates and local date-times as newtypes; month/cadence arithmetic (end-of-month clamp; Nd/Nw/Nm)",
   "RelPath: store-relative path newtype (no absolute paths, no `..`)",
   "StoreFiles port + in-memory store; StoreWriter port (a write set applied to the working tree, D-006); Revisions port (a path's bytes at HEAD / index)",
+  "the activity log's file and its archives' folder: their names and the log's path (D-033)",
   "Clock port + StoppedClock (the in-memory clock domain tests hold)",
   "Finding {severity, rule, path, line, message} and FindingSource trait",
   "RefusalCode enum (the published refusal codes) and exit-status mapping",
@@ -242,10 +243,9 @@ published = [
   { part = "output", paths = ["crates/pinax-activity/src/clock.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["relpath", "date", "clock", "difflib", "message"] },
+  { context = "kernel", surface = ["relpath", "date", "clock", "difflib", "message", "store"] },
   { context = "pages", surface = ["page", "schema", "frontmatter"] },
   { context = "links", surface = ["graph", "region", "wikilink"] },
-  { context = "capture", surface = ["log"] },
 ]
 uses = []
 ports = ["History", "ActivityCache"]

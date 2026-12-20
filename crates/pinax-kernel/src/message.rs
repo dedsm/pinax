@@ -6,6 +6,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::store::LOG_ARCHIVE_DIR;
+
 /// The trailer that marks a mechanical commit.
 pub const MECHANICAL_TRAILER: &str = "Pinax-Mechanical: true";
 
@@ -14,7 +16,7 @@ const BRAIN_TRAILER: &str = "Brain-Mechanical: true";
 /// The directories whose files count under their own name in a generated message, in the order the parts appear;
 /// every other path counts under `STORE_BUCKET`.
 pub const MESSAGE_BUCKETS: [&str; 9] =
-    ["goals", "projects", "areas", "resources", "mocs", "archive", "raw", "log-archive", "modules"];
+    ["goals", "projects", "areas", "resources", "mocs", "archive", "raw", LOG_ARCHIVE_DIR, "modules"];
 
 /// The part every path outside `MESSAGE_BUCKETS` counts under.
 pub const STORE_BUCKET: &str = "store";

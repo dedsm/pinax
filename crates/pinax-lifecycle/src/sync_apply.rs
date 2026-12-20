@@ -12,7 +12,7 @@ use pinax_kernel::clock::Clock;
 use pinax_kernel::message::{Mechanical, mechanical};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter};
+use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, log_path};
 
 use crate::init::cannot_be;
 use crate::ports::{Commit, SyncRepo};
@@ -358,7 +358,7 @@ fn apply(
     }
     let entry =
         log::entry(store.clock.today(), &log::Message::new(&format!("pinax sync: mechanical refresh, {}", plan.gap))?);
-    let log_path = log::path();
+    let log_path = log_path();
     let text = match store.files.read_text(&log_path) {
         Ok(text) => Some(text),
         Err(ReadError::Missing) => None,

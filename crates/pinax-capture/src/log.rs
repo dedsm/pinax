@@ -12,26 +12,15 @@ use std::collections::BTreeSet;
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::StoreFiles;
+use pinax_kernel::store::{LOG_ARCHIVE_DIR, StoreFiles, log_path};
 use pinax_pages::page::stem;
 
 use crate::rotate::is_entry;
-
-/// The log's file.
-pub const LOG: &str = "log.md";
-
-/// The folder of the yearly archives `rotate-log` writes.
-pub const ARCHIVE_DIR: &str = "log-archive";
 
 const HEADER: &str = "# Log\n\nAppend-only activity log. Newest first.\n";
 
 // brain's `_recent_log(10_000)`: the most `- ` lines of log.md a slice and the entries' dates read.
 const RECENT: usize = 10_000;
-
-/// The log's path.
-pub fn path() -> RelPath {
-    RelPath::new(LOG).expect("log.md is a store path")
-}
 
 /// What an entry says: not empty.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,7 +77,7 @@ pub fn entries_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) ->
     let slug = format!("[[{}]]", stem(page.as_str()));
     let by_path = format!("[[{}]]", page.as_str().strip_suffix(".md").unwrap_or(page.as_str()));
     let mut hits = BTreeSet::new();
-    for line in entries(store, &path()).into_iter().take(RECENT) {
+    for line in entries(store, &log_path()).into_iter().take(RECENT) {
         if line.contains(&slug) || line.contains(&by_path) {
             hits.insert(line);
         }
@@ -119,7 +108,7 @@ impl Logged {
 /// Every entry of the log, as `perf` reads them: those of `log.md`, newest first as the file holds them, then each
 /// yearly archive's, the newest year first. A line that is no entry in that form is passed over.
 pub fn all_entries(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Logged> {
-    let mut all = entries(store, &path());
+    let mut all = entries(store, &log_path());
     for archive in archives(files).into_iter().rev() {
         all.extend(entries(store, archive));
     }
@@ -139,7 +128,7 @@ fn entries(store: &dyn StoreFiles, path: &RelPath) -> Vec<String> {
 // brain's glob also found an archive git ignores; the store's file list is how the domain sees a folder, so such an
 // archive is passed over.
 fn archives(files: &[RelPath]) -> Vec<&RelPath> {
-    crate::markdown_in(files, ARCHIVE_DIR)
+    crate::markdown_in(files, LOG_ARCHIVE_DIR)
 }
 
 #[cfg(test)]

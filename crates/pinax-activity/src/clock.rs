@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::Duration;
 
-use pinax_capture::log::{ARCHIVE_DIR, LOG};
 use pinax_kernel::clock::Clock;
 use pinax_kernel::date::Date;
 use pinax_kernel::message::is_mechanical_commit;
 use pinax_kernel::relpath::RelPath;
+use pinax_kernel::store::{LOG_ARCHIVE_DIR, LOG_FILE};
 use pinax_pages::page::{Page, Value};
 use pinax_pages::schema::Bucket;
 use serde::{Deserialize, Serialize};
@@ -133,7 +133,7 @@ struct Folded {
 
 /// Every path of the store the history read covers: the page buckets, log.md and the log's archives.
 pub fn clock_paths() -> Vec<&'static str> {
-    Bucket::ALL.iter().map(|b| b.dir()).chain([LOG, ARCHIVE_DIR]).collect()
+    Bucket::ALL.iter().map(|b| b.dir()).chain([LOG_FILE, LOG_ARCHIVE_DIR]).collect()
 }
 
 /// The name of the cache file of these rules.
@@ -154,7 +154,7 @@ fn is_page_path(p: &RelPath) -> bool {
 // no new entry.
 fn is_log_path(p: &RelPath) -> bool {
     let p = p.as_str();
-    p == LOG || (p.starts_with(&format!("{ARCHIVE_DIR}/")) && p.ends_with(".md"))
+    p == LOG_FILE || (p.starts_with(&format!("{LOG_ARCHIVE_DIR}/")) && p.ends_with(".md"))
 }
 
 fn bump(dates: &mut BTreeMap<RelPath, Entry>, path: &RelPath, entry: Entry, strict: bool) {

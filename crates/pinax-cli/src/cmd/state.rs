@@ -10,7 +10,6 @@ use pinax_attention::hygiene::{ConfigRead, NOW_PAGE, NowPage, Upkeep};
 use pinax_attention::item::DatedSource;
 use pinax_attention::review::{ReviewReads, ReviewView, review};
 use pinax_attention::token::TokenSource;
-use pinax_capture::log;
 use pinax_capture::rotate::due;
 use pinax_commits::hooks::problems;
 use pinax_commits::remote::state as remote_state;
@@ -23,7 +22,7 @@ use pinax_fs::store::{has_store, store_key};
 use pinax_gate::crypt_rules::attribute_sources;
 use pinax_gate::ports::StagedTree;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::ReadError;
+use pinax_kernel::store::{ReadError, log_path};
 use pinax_lifecycle::version::{CLI_VERSION, StoreVersion, store_version};
 use pinax_links::blanking::texts;
 use pinax_links::generated::{Entry, INDEX};
@@ -253,7 +252,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     let fixed_moved = if unlocked { moved(files) } else { Vec::new() };
     let ciphertext = if unlocked { still_ciphertext(&of.listed, files) } else { Vec::new() };
     let repository = *of.git == Git::Repository;
-    let log = files.read_text(&log::path()).ok();
+    let log = files.read_text(&log_path()).ok();
     let found = digests(of.nodes.iter().map(|(p, page)| (p, page)), Store { files, listed: &of.listed });
     let undigested = found
         .undigested
