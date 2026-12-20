@@ -279,6 +279,15 @@ fn a_filter_that_cannot_run_locks_a_store_whose_key_is_here() {
     check(&s, filter("filter.git-crypt.required is not true"));
     s.git(&["config", "filter.git-crypt.required", "yes"]).ok();
     assert_eq!(state(&s).0, "unlocked", "yes is true");
+
+    // A key set with no value (`required` alone in its section), which git reads as true.
+    s.git(&["config", "--unset", "filter.git-crypt.required"]).ok();
+    let config = s.root().join("store/.git/config");
+    let mut text = std::fs::read_to_string(&config).expect("the store's config");
+    text.push_str("[filter \"git-crypt\"]\n\trequired\n");
+    std::fs::write(&config, text).expect("written");
+    assert_eq!(s.git(&["config", "--type=bool", "--get", "filter.git-crypt.required"]).ok().stdout, "true\n");
+    assert_eq!(state(&s).0, "unlocked", "a key with no value is true");
 }
 
 // ------------------------------------------------------------------ the git it runs
