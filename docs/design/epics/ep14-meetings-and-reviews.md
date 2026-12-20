@@ -11,6 +11,7 @@ Series and meetings with carried topics, evidence lines and performance reviews,
 - **AC3** `test`: (ST32) `meet --json`: pinax.series/1, prep/1, meetings/1. Meeting items and the `meetings` token in day/health through DatedSource/TokenSource.
 - **AC4** `test`: (ST33) `new resource --evidence [--subject P]`. `pinax evidence WORDS [--page --from --date]`. `evidence --list --json` (pinax.evidence/1). Evidence line format and prepend-only successors in check.
 - **AC5** `test`: (ST34) `new resource --perf-review --due D [--subject P]`. `pinax perf [REF] [--write --json --list --new]` (pinax.perf/1, pinax.reviews/1). Review cycles (reviews.cycle/anchor, review_cycle/review_anchor). The review_missing token. The Prepare section in day.
+- **AC6** `test`: (ST32) N1 judges a sensitive page's whole path under its bucket: a neutral stem in a folder (`resources/<name>/<neutral id>.md`) is an N1 error, in `check` and in the gate.
 
 ## Reference
 
@@ -49,6 +50,12 @@ Three outcomes, bundled for the series state they all show (who a series is with
 - `pinax reindex` keeps `mocs/meetings.md`: one line per series (its title through an alias, who it is with, the cadence, the last and the next meeting), through the GeneratedFile provider point ST11 opened. It depends on the pages alone, never on the date, and a planned meeting makes it stale.
 - `pinax day` and `pinax health` show the meetings: an active series whose next meeting is overdue or within `meetings.lead_days` is a meeting item, and the `meetings` token counts the overdue ones, contributed through the dated-item and token sources the day (ST45) and health (ST27) read.
 
+And one fix of ST31's, carried here rather than built alone (its commit names `Fixes-story: ST31`): N1 judges a
+sensitive page's whole path under its bucket, never its stem alone, so a neutral id inside a folder that names the
+person (`resources/jane-doe/m-7k3q9x.md`) is an N1 error. git-crypt leaves every folder name in plaintext, and N1
+exists to keep a person's name out of paths; brain judges the stem alone (brain.py 6045), a bug here, not behaviour to
+match (ST31's review, R19; David, 2026-12-20).
+
 It stays whole though a person could use meet and the day's meetings apart: the day's part is a contributor through ports the day already has, about 35 lines of brain (8298–8332) that alone would pay a build's fixed cost for little, and every part shows the one series state.
 
 A series' next meeting is the earliest planned one, else the last held one (or the series' creation) plus the cadence (Nd, Nw or Nm, the day clamped to the month's end), on the kernel's date arithmetic (ST43). Brain adds months by its own `_add_months` (brain.py 624–632); the kernel's Date is jiff's civil date, whose month arithmetic already clamps the day to the month's end (`Date::checked_add` with a span of months), so the kernel gains adding months as one call to it, never a port of brain's index arithmetic; the kernel's own tests cover the cadence cases.
@@ -64,7 +71,7 @@ Also: fixtures: tests/fixtures/golden/{series,prep,meetings}
 - **Status**: open
 - **Depends on**: ST31, ST27
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev test tests/tests/meetings_md.rs && scripts/dev test tests/tests/meet_contracts.rs && scripts/dev test tests/tests/meet_day.rs && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/meet.rs && scripts/dev test tests/tests/meetings_md.rs && scripts/dev test tests/tests/meet_contracts.rs && scripts/dev test tests/tests/meet_day.rs && scripts/dev test tests/tests/neutral.rs && scripts/dev check`
 - **Contexts**: Kernel; Meetings and reviews; Views; Command line (composition root)
 - **Commands**: `pinax meet`, `pinax reindex`, `pinax day`, `pinax health`
 
