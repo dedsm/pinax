@@ -27,6 +27,8 @@ test('retro facts says whether each path is in the loop and which guarantees it 
     '.claude/agents/pinax-reader.md',
     '.claude/skills/pinax/README.md',
     'crates/pinax-kernel/src/lib.rs',
+    'scripts/dev',
+    'docs/design/decisions/d-099-a-thing.md',
   )
   const has = (file, ...gs) => {
     assert.equal(found[file].loop, true, `${file} is in the loop`)
@@ -42,6 +44,9 @@ test('retro facts says whether each path is in the loop and which guarantees it 
   has('.claude/agents/pinax-reader.md', 'review')
   assert.deepEqual(found['.claude/skills/pinax/README.md'], { path: '.claude/skills/pinax/README.md', loop: true, guarantees: [] })
   assert.deepEqual(found['crates/pinax-kernel/src/lib.rs'], { path: 'crates/pinax-kernel/src/lib.rs', loop: false, guarantees: [] })
+  // The loop's files are its config's loop paths, one list (EP16's AC111): its dev script and the decision records too.
+  assert.equal(found['scripts/dev'].loop, true, 'scripts/dev is one of the loop paths')
+  assert.equal(found['docs/design/decisions/d-099-a-thing.md'].loop, true, 'a decision record is one of the loop paths')
   assert.equal(w.loop('retro', 'facts').status, 2, 'facts of no path is refused')
 })
 
