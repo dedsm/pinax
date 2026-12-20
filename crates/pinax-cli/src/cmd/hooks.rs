@@ -8,7 +8,7 @@ use pinax_commits::hooks::{NOT_INSTALLED, install, names, problems};
 use pinax_commits::ports::HooksDir;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
-use super::{Context, Ran};
+use super::{Context, Ran, Stop};
 use crate::args::HooksArgs;
 
 /// Runs `hooks` with `args`. `--install`: `installed <hooks> in <directory>` on stdout, then the check. The check:
@@ -30,14 +30,13 @@ pub fn run(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
 }
 
 /// The store a repository, and with `--install` its shims written and said: the refusal that stops it otherwise.
-fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<(), Refusal> {
+fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<(), Stop> {
     cx.repository()?;
     if !args.install {
         return Ok(());
     }
     install_hooks(cx)?;
-    let said = writeln!(out, "installed {} in {}", names(), HooksDir::location(cx.git).display());
-    said.map_err(|e| Refusal::new(RefusalCode::BadValue, format!("writing the output: {e}")))?;
+    writeln!(out, "installed {} in {}", names(), HooksDir::location(cx.git).display())?;
     Ok(())
 }
 
