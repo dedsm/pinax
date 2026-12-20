@@ -1,18 +1,10 @@
-//! A stand-in for dstask (brain's `tests/fake_dstask.py`), for tests that must not depend on dstask: a shell script
-//! the sandbox installs and names in PINAX_DSTASK (`Sandbox::with_dstask`) or puts on PATH (`Sandbox::with_dstask_on_path`). It appends each call's arguments, one line
-//! each, to a log (`Sandbox::dstask_calls`), and answers as its mode says (`Sandbox::dstask_mode`): `json` (the
-//! default) prints the tasks `Sandbox::tasks` wrote, `exit1` fails with `dstask: simulated failure` on stderr,
-//! `badjson` prints something that is not JSON, `timeout` sleeps far past any timeout pinax allows, and
-//! `context-empty` behaves as a dstask with a context active: `[]` unless its arguments carry `--`, which bypasses it.
-//! Asked `show-resolved`, a mode that lists tasks prints the resolved ones (`Sandbox::resolved`) in place of the open
-//! ones.
+//! A stand-in for dstask (brain's `tests/fake_dstask.py`): a script that answers as its mode says (`Sandbox::dstask_mode`).
 
 use std::fs;
 use std::path::PathBuf;
 
 use crate::{Sandbox, SetUp};
 
-/// The stub: its mode, its tasks and its log sit beside it, so one script serves every mode.
 const STUB: &str = r#"#!/bin/sh
 d=$(dirname "$0")
 echo "$*" >> "$d/argv"
@@ -44,7 +36,6 @@ pub fn task(uuid: &str, id: u32, tags: &[&str], project: &str) -> serde_json::Va
 }
 
 impl Sandbox {
-    /// The directory the stub sits in, with its mode, tasks and log.
     fn dstask_dir(&self) -> PathBuf {
         self.real().join("dstask-stub")
     }
@@ -70,7 +61,6 @@ impl Sandbox {
         self.without("PINAX_DSTASK").with_env("PATH", &path)
     }
 
-    /// Installs the stub, in `json` mode and holding no task; its path.
     #[track_caller]
     fn install_dstask(&self) -> PathBuf {
         let dir = self.dstask_dir();

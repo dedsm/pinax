@@ -1,6 +1,5 @@
 //! The clock's own rename pairing (brain.py 7169–7207 `_pair_renames`): git's history is read without its rename
-//! detection, so a commit that moves a page deletes one path and adds another, and the clock pairs them here, the same
-//! way for plaintext and encrypted pages (the blobs are read decrypted).
+//! detection, so a commit that moves a page deletes one path and adds another.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,12 +9,10 @@ use pinax_kernel::relpath::RelPath;
 use crate::ports::BlobId;
 use crate::substance::decode;
 
-/// The least ratio of their lines at which a deletion and an addition are one page moved: git's default similarity.
+// git's default similarity.
 const SIMILAR: f32 = 0.5;
 
-/// A commit's deleted pages `dels` and added pages `adds` (each a path and its blob id) paired into moves, as (old
-/// path, new path): equal blob ids first, then by the ratio of their lines (`texts` holding each blob's plaintext; at
-/// least one half), greedily from the highest, ties by path.
+// Equal blob ids first, then by the ratio of their lines (at least one half), greedily from the highest, ties by path.
 pub(crate) fn pair(
     dels: &[(RelPath, BlobId)],
     adds: &[(RelPath, BlobId)],

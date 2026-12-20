@@ -1,13 +1,6 @@
 //! Review cycles (brain.py 6134–6212, `_next_cycle_date` and `_review_cycles`): the cycle you declare (`reviews.cycle`
 //! and `reviews.anchor` in pinax.toml) and each person's (`review_cycle` and `review_anchor` on their page), and where
 //! each stands: the next review date, whether a review of the subject already covers it, and whether it is missing.
-//!
-//! The next date is the first of `anchor`, `anchor + 1 cycle`, `anchor + 2 cycles`… not before today, each counted
-//! from the anchor and never from the date before, so a month clamped to a short month does not drag the later dates
-//! down (anchor 2026-01-31, cycle `1m`, on 2026-03-01: 2026-03-31, never 2026-03-28). A review covers a date when its
-//! `due` is within half a cycle of it, whatever its status; the review is missing when no review covers it and the date
-//! is within `reviews.lead_days`. A cycle that is not one (a zero count, a unit that is none) is declared nowhere:
-//! `check` and `config --check` report it, and a reader skips it, so no reader waits on a date that never moves.
 
 use pinax_config::resolved::Resolved;
 use pinax_kernel::date::{Cadence, Date};
@@ -18,11 +11,8 @@ use pinax_pages::schema::ShapeTag;
 use crate::evidence::{Subject, subject_key};
 use crate::state::Node;
 
-/// The key of the cycle you declare.
 const CYCLE: &str = "reviews.cycle";
-/// The key of the date it counts from.
 const ANCHOR: &str = "reviews.anchor";
-/// The key of the days before a review it is missing.
 pub(crate) const LEAD_DAYS: &str = "reviews.lead_days";
 
 /// The smallest `anchor + k·cycle` (k from 0) that is not before `today`. None when a candidate is past the

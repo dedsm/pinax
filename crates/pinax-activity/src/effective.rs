@@ -1,9 +1,5 @@
 //! Effective activity and staleness (brain.py 7902–7913 `_effective_activity`, 7922–7924 `_live_children`, 7927–7950
-//! `_quiet`, 3791–3820 `_stale_paths`): an area's activity is the newest of its own and every descendant's (area
-//! bodies rarely change; their work happens below them), and `q --stale DAYS` lists the live work quiet for more than
-//! DAYS, the flag standing in for every page's threshold, a blocked page's included. A goal is never quiet itself: it
-//! stalls when it and every live child have been quiet longer than DAYS, a page with no date counting as untouched.
-//! With `--all`, a page that is no live work is listed when its effective activity is older than DAYS.
+//! `_quiet`, 3791–3820 `_stale_paths`).
 
 use std::collections::BTreeSet;
 

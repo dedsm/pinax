@@ -1,8 +1,6 @@
-//! `pinax meet`'s reads, as text and as pinax.series/1 (`--series`), pinax.prep/1 (`--prep`) and pinax.meetings/1
-//! (`--list`): each one computed view, the Meetings context's, rendered twice (brain.py 10690–10794: `_series_entry`,
-//! `_series_list`, `_series_doc`, `_series_text`, `_prep_doc`, `_meetings_doc`; 5592–5641 `_meet_prep`; `cmd_meet`'s
-//! `--list`). A series' `actions` are always `[]` (D-001). A store the documents cannot read has no series, no topics,
-//! no meetings, and promises that are `off`.
+//! `pinax meet`'s reads, as text and as pinax.series/1, pinax.prep/1 and pinax.meetings/1 (brain.py 10690–10794:
+//! `_series_entry`, `_series_list`, `_series_doc`, `_series_text`, `_prep_doc`, `_meetings_doc`; 5592–5641 `_meet_prep`;
+//! `cmd_meet`'s `--list`).
 
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
@@ -20,7 +18,6 @@ use crate::links::PageRef;
 /// Which pages are sensitive.
 pub type Sensitive<'a> = &'a dyn Fn(&RelPath) -> bool;
 
-/// The page at `path` as the contracts name it.
 fn page_ref(path: &RelPath, page: &Page, sensitive: Sensitive<'_>) -> PageRef {
     PageRef {
         path: path.to_string(),
@@ -30,12 +27,10 @@ fn page_ref(path: &RelPath, page: &Page, sensitive: Sensitive<'_>) -> PageRef {
     }
 }
 
-/// A date as the contracts write it, or none.
 fn day(date: Option<Date>) -> Option<String> {
     date.map(|d| d.to_string())
 }
 
-/// When a date falls: `today`, `in Nd`, `Nd ago`.
 fn when(days: i64) -> String {
     match days {
         0 => "today".to_owned(),
@@ -44,7 +39,6 @@ fn when(days: i64) -> String {
     }
 }
 
-/// `last X · next Y[ · overdue]`.
 fn standing(st: &SeriesState<'_>, overdue: bool) -> String {
     let dash = |d: Option<Date>| d.map_or_else(|| "—".to_owned(), |d| d.to_string());
     format!("last {} · next {}{}", dash(st.last), dash(st.next), if overdue { " · overdue" } else { "" })

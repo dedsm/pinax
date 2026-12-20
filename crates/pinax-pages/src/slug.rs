@@ -1,9 +1,4 @@
-//! The slug a new page is named by (brain.py 4257–4275, 4289–4293): its path under its kind's bucket, less `.md`.
-//!
-//! A slug may carry directories (`scripts/deploy`), as the store grows them. It is whitelisted part by part rather
-//! than blacklisted: each part starts with a letter or a digit and holds only letters, digits, `.`, `_` and `-`
-//! (ASCII), so `..`, a hidden name, a space or a backslash never becomes a file name. Read as brain's `pathlib` reads
-//! it: an absolute slug is refused, slashes at its end, repeated slashes and `.` parts drop away.
+//! The slug a new page is named by (brain.py 4257–4275, 4289–4293).
 
 use std::fmt;
 
@@ -18,7 +13,6 @@ pub struct Slug {
     parts: Vec<String>,
 }
 
-/// The length of a `YYYY-MM-DD-` prefix (brain's `\d{4}-\d{2}-\d{2}-`), when `part` starts with one.
 pub(crate) fn date_prefix(part: &str) -> Option<usize> {
     let b = part.as_bytes();
     let digits = |r: std::ops::Range<usize>| b.get(r).is_some_and(|d| d.iter().all(u8::is_ascii_digit));
@@ -26,7 +20,6 @@ pub(crate) fn date_prefix(part: &str) -> Option<usize> {
     (digits(0..4) && dash(4) && digits(5..7) && dash(7) && digits(8..10) && dash(10)).then_some(11)
 }
 
-/// Python's `str.title()` on ASCII text: a letter after a letter is lower case, any other letter upper case.
 pub(crate) fn title_case(text: &str) -> String {
     let mut after_letter = false;
     text.chars()

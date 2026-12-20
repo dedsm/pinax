@@ -1,7 +1,4 @@
-//! `pinax links [--to P] [--strict] [--json]` (brain.py's `cmd_links`): the link lint, or a page's backlinks as text
-//! or as pinax.links/1. The lint and the backlinks are the Links context's, the page's resolution the Pages
-//! context's (`Context::page`), the view and its renderings the Views context's; here the store's state is read for
-//! the document's head, and the outcome is printed with its exit status.
+//! `pinax links [--to P] [--strict] [--json]` (brain.py's `cmd_links`).
 
 use std::io::Write;
 
@@ -20,14 +17,13 @@ use serde::Serialize;
 use super::{Context, Ran, Stop, json};
 use crate::args::LinksArgs;
 
-/// The lint's `--json` document: brain's shape, uncontracted (the glossary's "Contracts").
+// Brain's shape, uncontracted.
 #[derive(Serialize)]
 struct Lint {
     errors: Vec<String>,
     warnings: Vec<String>,
 }
 
-/// Runs `links` with `args`.
 pub fn run(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     match args.page() {
         None => return lint_store(args, cx, out, err),
@@ -37,8 +33,6 @@ pub fn run(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     Ok(0)
 }
 
-/// The lint: warnings, then errors, on `err`, then their count, or `links ok`; or its JSON. 1 on errors, and on
-/// warnings with `--strict`.
 fn lint_store(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let report = lint(&cx.universe.files(), cx.files).map_err(|StillCiphertext(path)| still_ciphertext(&path))?;
     let failed = !report.errors.is_empty() || (args.strict && !report.warnings.is_empty());
@@ -62,7 +56,6 @@ fn lint_store(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut
     Ok(u8::from(failed))
 }
 
-/// The backlinks of the page `named` names.
 fn view(named: &str, cx: &Context<'_>) -> Result<Backlinks, Refusal> {
     let to = cx.page(named)?;
     let page = cx.files.read_text(&to).ok().and_then(|text| parse(&text));
@@ -71,7 +64,6 @@ fn view(named: &str, cx: &Context<'_>) -> Result<Backlinks, Refusal> {
     Ok(Backlinks::new(&to, page.as_ref(), &backlinks(&to, &listed, cx.files), &|p| sensitive.contains_key(p)))
 }
 
-/// pinax.links/1: the head, then the backlinks of the page `named` names when the store can be read.
 fn document(named: &str, cx: &Context<'_>, out: &mut dyn Write) -> Result<(), Stop> {
     let now = cx.clock.now();
     let made = Made::at(now, cx.clock.utc_offset(now));

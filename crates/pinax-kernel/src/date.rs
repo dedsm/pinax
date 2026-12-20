@@ -1,8 +1,5 @@
-//! Calendar dates and local date-times.
-//!
-//! A date is brain's `YYYY-MM-DD` (its `DATE_RE` and `date.fromisoformat`): a day of the proleptic Gregorian
-//! calendar from 0001-01-01 to 9999-12-31, held as jiff's civil date, which does its arithmetic (D-003). A local
-//! date-time is brain's naive local `datetime`, to the second: the time the person's clock shows, with no offset.
+//! Calendar dates and local date-times: brain's `YYYY-MM-DD` (`DATE_RE`, `date.fromisoformat`) and naive local
+//! `datetime`, over jiff's civil date (D-003).
 
 use std::fmt;
 use std::str::FromStr;
@@ -182,7 +179,6 @@ impl fmt::Debug for Date {
     }
 }
 
-/// The value of `digits` when every byte is an ASCII digit.
 fn decimal(digits: &[u8]) -> Option<u32> {
     digits.iter().try_fold(0u32, |n, &b| b.is_ascii_digit().then(|| n * 10 + u32::from(b - b'0')))
 }

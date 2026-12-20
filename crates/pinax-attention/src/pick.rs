@@ -1,6 +1,4 @@
-//! The pick (brain.py 8001–8002 `REASONS`, 8447–8474 `_pick`, 8924–8930 `_badge`): ranked candidates, each item
-//! once at its best reason; `day.pick_max` places, `day.focus_reserve` of them kept for the most urgent focus items
-//! (capped by how many there are), lower ranks filling what is left; what did not fit, counted by reason.
+//! The pick (brain.py 8001–8002 `REASONS`, 8447–8474 `_pick`, 8924–8930 `_badge`).
 
 use std::collections::BTreeSet;
 
@@ -58,12 +56,10 @@ pub fn pick(candidates: Vec<Candidate>, pick_max: usize, reserve: usize) -> (Vec
     (picked, more)
 }
 
-/// A candidate's place in the ranking: its reason, its rank within it, then its id.
 fn sort_key(c: &Candidate) -> (Reason, SortRank, &str) {
     (c.reason, SortRank(c.rank), c.item.id.as_str())
 }
 
-/// A rank, an undated one after every date.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct SortRank(Rank);
 
@@ -83,7 +79,6 @@ impl Ord for SortRank {
                 (None, None) => std::cmp::Ordering::Equal,
             },
             (Rank::Number(a), Rank::Number(b)) => a.cmp(&b),
-            // One reason's candidates rank alike.
             (Rank::Date(_), Rank::Number(_)) => std::cmp::Ordering::Less,
             (Rank::Number(_), Rank::Date(_)) => std::cmp::Ordering::Greater,
         }
@@ -117,7 +112,6 @@ mod tests {
             .collect()
     }
 
-    /// The ids picked, and what did not fit, by reason, the reasons with none left out.
     fn run(candidates: Vec<Candidate>, pick_max: usize, reserve: usize) -> (Vec<String>, Vec<(&'static str, usize)>) {
         let (picked, more) = pick(candidates, pick_max, reserve);
         let ranks: Vec<usize> = picked.iter().map(|p| p.rank).collect();
@@ -130,32 +124,24 @@ mod tests {
     fn the_places() {
         let focus = |d: Option<&str>, id: &str| c(Reason::Focus, d.and_then(date), id);
         let soon = |d: &str, id: &str| c(Reason::DueSoon, date(d), id);
-        // the overflow keeps the reserved focus place
         let mut cands = over();
         cands.extend([focus(Some("2027-01-01"), "f1"), focus(None, "f2")]);
         assert_eq!(run(cands, 3, 1), (vec!["o1".into(), "o2".into(), "f1".into()], vec![("overdue", 1), ("focus", 1)]));
-        // the reserve goes to the most urgent focus items
         let mut cands = over();
         cands.extend([focus(None, "aa"), focus(Some("2027-03-01"), "zb"), focus(Some("2026-12-20"), "za")]);
         assert_eq!(run(cands, 3, 2), (vec!["o1".into(), "za".into(), "zb".into()], vec![("overdue", 2), ("focus", 1)]));
-        // no reserve lets the top ranks take every place
         let mut cands = over();
         cands.push(focus(None, "f1"));
         assert_eq!(run(cands, 3, 0), (vec!["o1".into(), "o2".into(), "o3".into()], vec![("focus", 1)]));
-        // the reserve is capped by the number of focus items
         let mut cands = over();
         cands.push(focus(None, "f1"));
         assert_eq!(run(cands, 3, 2), (vec!["o1".into(), "o2".into(), "f1".into()], vec![("overdue", 1)]));
-        // lower ranks fill what is left
         let cands = vec![over().remove(0), focus(None, "f1"), soon("2026-12-12", "s1"), soon("2026-12-13", "s2")];
         assert_eq!(run(cands, 4, 2), (vec!["o1".into(), "f1".into(), "s1".into(), "s2".into()], vec![]));
-        // the pick is capped at pick_max
         let cands = (1..=4).map(|n| soon(&format!("2026-12-1{n}"), &format!("s{n}"))).collect();
         assert_eq!(run(cands, 2, 0), (vec!["s1".into(), "s2".into()], vec![("due_soon", 2)]));
-        // ties break by date, then id
         let cands = ["b", "a", "c"].iter().map(|x| c(Reason::Overdue, date("2026-12-05"), x)).collect();
         assert_eq!(run(cands, 8, 0), (vec!["a".into(), "b".into(), "c".into()], vec![]));
-        // each item once, at its best reason
         let (picked, _) = pick(vec![focus(None, "o1"), over().remove(0)], 8, 2);
         let reasons: Vec<Reason> = picked.iter().map(|p| p.reason).collect();
         assert_eq!(reasons, [Reason::Overdue]);

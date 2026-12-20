@@ -1,6 +1,5 @@
-//! The unlock lock: `pinax/unlock.lock` in a checkout's git directory, an advisory lock on the whole file (std's
-//! `File::lock`, flock on Unix, the lock brain took), held alone by a command that unlocks and shared by one that
-//! waits for an unlock to finish. Its waits poll the non-blocking lock until a deadline: std offers no lock with a
+//! The unlock lock (brain's `_open_unlock_lock`, `_flock_within`): an advisory lock on `pinax/unlock.lock` in a git
+//! directory (std's `File::lock`). Its waits poll the non-blocking lock until a deadline: std offers no lock with a
 //! timeout, and no crate is worth adding for the loop (D-003).
 
 use std::fs::{File, OpenOptions, TryLockError};
@@ -10,15 +9,12 @@ use std::time::{Duration, Instant};
 
 use pinax_encryption::ports::{Busy, Held};
 
-/// The lock file, under a checkout's git directory.
 pub(crate) fn path(dir: &Path) -> PathBuf {
     dir.join("pinax").join("unlock.lock")
 }
 
-/// How often a wait tries the lock again.
 const POLL: Duration = Duration::from_millis(50);
 
-/// Which way the lock is taken.
 #[derive(Clone, Copy)]
 enum Mode {
     Alone,
@@ -37,7 +33,6 @@ fn try_take(file: &File, mode: Mode) -> Result<bool, ()> {
     }
 }
 
-/// Takes `mode` on `file`, waiting at most `wait`.
 fn take_within(file: &File, mode: Mode, wait: Duration) -> Result<(), Busy> {
     let deadline = Instant::now() + wait;
     loop {
@@ -49,7 +44,6 @@ fn take_within(file: &File, mode: Mode, wait: Duration) -> Result<(), Busy> {
     }
 }
 
-/// The lock in `dir`, held alone (see the GitCrypt port's `lock`).
 pub(crate) fn lock(dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Result<Held, Busy> {
     let path = path(dir);
     let opened = path
@@ -70,7 +64,6 @@ pub(crate) fn lock(dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Res
     }
 }
 
-/// Returns once nobody holds the lock in `dir` alone (see the GitCrypt port's `await_free`).
 pub(crate) fn await_free(
     dir: &Path,
     wait: Duration,

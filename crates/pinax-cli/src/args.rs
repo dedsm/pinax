@@ -1,5 +1,4 @@
-//! The argv surface: the global flags and the verbs, parsed by clap. Flags are exact, never abbreviated (decision
-//! d-001); a usage error is clap's, on stderr, exit 2.
+//! The argv surface, parsed by clap: flags are exact, never abbreviated (decision d-001).
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -129,14 +128,11 @@ pub enum Command {
 }
 
 impl Command {
-    /// Whether the verb records a commit: under the fixed clock it is refused before anything else, unless the store
-    /// opts in.
     pub fn commits(&self) -> bool {
         matches!(self, Command::Commit(_))
     }
 
-    /// Whether the verb must never stop to ask for the GPG key's PIN, even in a store it would unlock first: a `--json`
-    /// read (polled by tools: a prompt per poll is a storm) and the activity warm (a hook starts it).
+    // A `--json` read is polled by tools (a prompt per poll is a storm); the activity warm is started by a hook.
     pub fn never_asks(&self) -> bool {
         match self {
             Command::Encrypt(args) => args.json,
@@ -154,8 +150,6 @@ impl Command {
         }
     }
 
-    /// What the verb does with the store, which decides what a locked or plain store refuses it (the encryption
-    /// context's table). Each verb states its class here, once, beside its name.
     pub fn class(&self) -> CommandClass {
         match self {
             // check judges the store's state itself (G1), as brain's guard leaves it to.
@@ -171,7 +165,7 @@ impl Command {
             Command::Where(args) if args.hook => CommandClass::Other,
             Command::Where(_) => CommandClass::PageReader,
             Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,
-            // day reads whatever the state, and says what it could not read (ST27: the locked and empty documents).
+            // day reads whatever the state, and says what it could not read (the locked and empty documents).
             Command::Day(_) => CommandClass::Other,
             // health reads whatever the state, as day does: a locked store is its `locked` token.
             Command::Health(_) => CommandClass::Other,
@@ -280,7 +274,7 @@ pub struct LinksArgs {
 }
 
 impl LinksArgs {
-    /// The page `--to` names: none when it is not given or empty (brain tests it for truth, so an empty one lints).
+    // brain tests it for truth: an empty one lints.
     pub fn page(&self) -> Option<&str> {
         self.to.as_deref().filter(|to| !to.is_empty())
     }
@@ -313,12 +307,11 @@ pub struct MeetArgs {
 }
 
 impl MeetArgs {
-    /// Whether it only reads: --prep, --list or --series.
     pub fn reads(&self) -> bool {
         self.prep || self.list || self.series
     }
 
-    /// The series or person named: none when none is given or it is empty (brain tests it for truth).
+    // brain tests it for truth: an empty one names none.
     pub fn named(&self) -> Option<&str> {
         self.reference.as_deref().filter(|r| !r.is_empty())
     }
@@ -475,7 +468,7 @@ pub struct LogArgs {
 }
 
 impl LogArgs {
-    /// The page `--for` names: none when it is not given or empty (brain tests it for truth, so an empty one writes).
+    // brain tests it for truth: an empty one writes.
     pub fn page(&self) -> Option<&str> {
         self.for_page.as_deref().filter(|page| !page.is_empty())
     }
@@ -595,7 +588,7 @@ pub struct SnoozeArgs {
     pub days: i64,
 }
 
-/// The manual's table of the verbs (`verbs`): each, with the first clause of what its help says it does.
+// Each verb with the first clause of its help.
 pub struct VerbsTable;
 
 impl ManualTable for VerbsTable {
@@ -830,7 +823,6 @@ pub struct NewArgs {
 }
 
 impl NewArgs {
-    /// What the flags ask the Pages context for.
     pub fn request(&self) -> Request {
         Request {
             kind: self.kind,
@@ -847,7 +839,6 @@ impl NewArgs {
         }
     }
 
-    /// The series flags, as given.
     pub fn series(&self) -> Flags<'_> {
         Flags {
             series: self.series,
@@ -858,17 +849,14 @@ impl NewArgs {
         }
     }
 
-    /// The perf-review flags, as given.
     pub fn perf_review(&self) -> PerfFlags<'_> {
         PerfFlags { perf_review: self.perf_review, due: self.due.as_deref(), subject: self.subject.as_deref() }
     }
 
-    /// The evidence flags, as given.
     pub fn evidence(&self) -> EvidenceFlags<'_> {
         EvidenceFlags { evidence: self.evidence, subject: self.subject.as_deref(), perf_review: self.perf_review }
     }
 
-    /// The shape a flag asks for, when one does.
     pub fn shape(&self) -> Option<Box<dyn ShapeCreator>> {
         if self.person {
             Some(Box::new(Person))
@@ -886,7 +874,6 @@ impl NewArgs {
     }
 }
 
-/// A value of one of the page schema's lists, by its name: clap offers the names as the choices.
 fn one_of<T>(names: &'static [&'static str]) -> impl TypedValueParser<Value = T>
 where
     T: FromStr + Clone + Send + Sync + 'static,
@@ -895,14 +882,12 @@ where
     PossibleValuesParser::new(names).map(|name| name.parse().expect("a name the schema lists"))
 }
 
-/// A class of tokens, by its name: clap offers the Attention context's names as the choices.
 fn token_class() -> impl TypedValueParser<Value = Class> {
     PossibleValuesParser::new(Class::all().iter().map(|c| c.name()))
         .map(|name| Class::all().iter().copied().find(|c| c.name() == name).expect("a name the classes list"))
 }
 
-/// A count of days: a whole number, 0 or more (brain's `_days_arg`: a negative one is a usage error, never an empty
-/// answer).
+// brain's `_days_arg`: a negative one is a usage error, never an empty answer.
 fn days(text: &str) -> Result<u64, String> {
     let n: i64 = text.parse().map_err(|_| format!("expected a whole number of days, got '{text}'"))?;
     u64::try_from(n).map_err(|_| format!("must be 0 or more, got {n}"))
@@ -925,8 +910,7 @@ pub struct ConfigArgs {
     pub defaults: bool,
 }
 
-/// A parsed command line, with the verb's name as clap knows it: the one source of a verb's name, for refusals that
-/// name it (brain's guard names `args.cmd`, argparse's own).
+// The verb's name as clap knows it, for refusals that name it (brain's guard names `args.cmd`, argparse's own).
 #[derive(Debug)]
 pub struct Invocation {
     pub cli: Cli,
@@ -934,7 +918,6 @@ pub struct Invocation {
 }
 
 impl Invocation {
-    /// The process's arguments, parsed; a usage error is clap's, on stderr, exit 2 (as `Cli::parse` gives it).
     pub fn parse() -> Invocation {
         let matches = Cli::command().get_matches();
         // `subcommand_required` holds: a match without a verb never gets here.

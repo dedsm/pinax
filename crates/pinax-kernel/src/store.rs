@@ -1,12 +1,6 @@
-//! The StoreFiles port: the one way the domain reads a file of the store's working tree; the StoreWriter port, the one
-//! way a computed write set reaches it; and the Revisions port, the one way it reads a path as git holds it (at HEAD,
-//! in the index).
-//!
-//! Every read of a store file comes through it, as every read in brain comes through `_read_store` (brain.py:7433):
-//! a file that is still git-crypt's ciphertext (a locked checkout, or one file left encrypted) is never handed over
-//! as bytes or parsed as text; it is `ReadError::Locked`. Only `read_raw`, for a reader that looks for ciphertext,
-//! sees it. The fs adapter implements the port on disk; a context's
-//! domain tests hold a `MemoryStore`.
+//! The StoreFiles, StoreWriter and Revisions ports: how the domain reads and writes the store's files and reads a path
+//! as git holds it. Every read goes through StoreFiles, as every read in brain comes through `_read_store`
+//! (brain.py:7433): ciphertext is `ReadError::Locked`, never bytes or text.
 
 use std::fmt;
 
@@ -127,7 +121,6 @@ pub fn is_ciphertext(bytes: &[u8]) -> bool {
     bytes.starts_with(CRYPT_HEADER)
 }
 
-/// The bytes a store file holds, or `ReadError::Locked` when they are ciphertext: the one place the rule is written.
 fn plaintext(bytes: Vec<u8>) -> Result<Vec<u8>, ReadError> {
     if is_ciphertext(&bytes) { Err(ReadError::Locked) } else { Ok(bytes) }
 }
@@ -195,7 +188,6 @@ mod memory {
     use super::{ReadError, Revision, RevisionError, Revisions, StoreFiles, StoreWriter, WriteError};
     use crate::relpath::RelPath;
 
-    /// What the in-memory store holds at a path.
     #[derive(Clone, Debug)]
     enum Entry {
         File(Vec<u8>),
@@ -237,7 +229,7 @@ mod memory {
         }
     }
 
-    /// Writing replaces the file in memory; a file that cannot be read cannot be written either.
+    // Writing replaces the file in memory; a file that cannot be read cannot be written either.
     impl StoreWriter for MemoryStore {
         fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
             let mut files = self.files.borrow_mut();

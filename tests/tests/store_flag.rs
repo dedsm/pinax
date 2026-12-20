@@ -1,21 +1,8 @@
-//! The store a run reaches (E38): `--store PATH` (before the verb) > `PINAX_DIR` > `~/pinax`, and the real-store
-//! guard (brain.py's `brain_dir`, `_apply_store_flag` and `_real_store_guard`; test_fast_store_flag).
-//!
-//! `--store` sets the store for one run as `PINAX_DIR` does; given with a `PINAX_DIR` that names another store, it
-//! wins, with `warning: --store PATH wins over PINAX_DIR=VALUE` on stderr (PATH made absolute, `~` expanded). An
-//! empty `--store` is refused with `--store needs a path`. Flags are exact: no abbreviation (decision d-001).
-//!
-//! The guard: while the fixed clock is in force (PINAX_NOW), a run whose store is the default path is refused
-//! (RealStoreGuard, exit 1) before it reads or writes anything, so no test reaches the person's store. Without the
-//! fixed clock the default store is the store, and with `--store` or `PINAX_DIR` naming another the guard has
-//! nothing to refuse.
-//!
-//! `pinax today` is the one command so far: it reads no store, so these tests watch what reaches stderr and the exit
-//! code, and that nothing is made at either path.
+//! The store a run reaches: `--store`, `PINAX_DIR`, `~/pinax`, and the real-store guard (brain.py `brain_dir`,
+//! `_apply_store_flag`, `_real_store_guard`; test_fast_store_flag).
 
 use pinax_spec::{Run, Sandbox};
 
-/// The guard refused `today` on the default store of `s`, and made nothing there.
 #[track_caller]
 fn refused_on_the_default_store(s: &Sandbox, run: Run) {
     let run = run.code(1);
@@ -26,7 +13,6 @@ fn refused_on_the_default_store(s: &Sandbox, run: Run) {
     assert!(!s.default_store().exists(), "the refused run made the default store");
 }
 
-/// No line on stderr is a warning.
 #[track_caller]
 fn no_warning(run: &Run) {
     assert!(!run.stderr.contains("warning"), "expected no warning on stderr:\n{}", run.stderr);
@@ -49,14 +35,12 @@ fn an_empty_pinax_dir_is_the_default_store_and_refused() {
 
 #[test]
 fn naming_the_default_path_is_still_the_default_store() {
-    // The guard is about the path, not about how it was named.
     let s = Sandbox::new();
     let default = s.default_store().display().to_string();
     let s = s.with_env("PINAX_DIR", &default);
     let run = s.pinax(&["today"]);
     refused_on_the_default_store(&s, run);
 
-    // `--store` naming this run's own default store, with no PINAX_DIR.
     let s = Sandbox::new().without("PINAX_DIR");
     let default = s.default_store().display().to_string();
     let run = s.pinax(&["--store", &default, "today"]);
@@ -115,7 +99,6 @@ fn the_store_flag_wins_over_pinax_dir_with_a_warning() {
 
 #[test]
 fn the_store_flag_wins_over_a_pinax_dir_at_the_default_path() {
-    // PINAX_DIR names the default store, but --store chooses another: the guard has nothing to refuse.
     let s = Sandbox::new();
     let default = s.default_store().display().to_string();
     let store = s.store().display().to_string();
@@ -134,7 +117,6 @@ fn no_warning_when_both_name_the_same_store() {
     let run = s.pinax(&["--store", &store, "today"]).ok();
     no_warning(&run);
 
-    // The same store, spelt with a trailing slash.
     let s = Sandbox::new();
     let store = s.store().display().to_string();
     let s = s.with_env("PINAX_DIR", &format!("{store}/"));

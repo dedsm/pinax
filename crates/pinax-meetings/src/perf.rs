@@ -1,14 +1,5 @@
 //! Performance reviews: `new --perf-review`, and `pinax perf` (brain.py 4206–4367 `cmd_new`'s perf branch, 6307–6552:
 //! `_perf_window`, `_perf_collect`, `_perf_region`, `_write_perf_region`, `_perf_new` and `cmd_perf`).
-//!
-//! A review page (tagged `perf-review`, one per review date, named by its `due`) gathers its subject's evidence and
-//! milestones for its window: from the previous review of the same subject (exclusive), else from its subject's
-//! evidence page's creation, else from its own, to its `due`. Yours (no `subject`, or `me`) gathers the work pages
-//! that started or finished in the window under its parent and the log entries that name them; a person's, the
-//! meetings held with them. Both gather the owed and waiting tasks of the subject, and the promises kept, from dstask.
-//!
-//! `pinax perf` prints the generated Evidence region, and `--write` keeps it under the page's `## Evidence` heading
-//! (never two, none once the review is done). Nothing here writes: what `--write` writes comes back as a value.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -35,10 +26,8 @@ use crate::neutral::{derive, taken};
 use crate::state::{Node, SeriesState, is_series};
 use crate::topics::{clean, heading_range};
 
-/// The end of a generated region.
 const GEN_END: &str = "<!-- END generated -->";
 
-/// A BadValue refusal saying `why`.
 fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
@@ -52,8 +41,6 @@ pub fn is_review(page: &Page) -> bool {
 pub fn finished(page: &Page) -> bool {
     matches!(page.text("status"), Some("done" | "archived"))
 }
-
-// ------------------------------------------------------------------ new --perf-review
 
 /// The perf-review flags of `new`, as given.
 #[derive(Clone, Copy, Debug, Default)]
@@ -190,8 +177,6 @@ pub fn cycle_for<'a, 'c>(person: Option<&Node>, cycles: &'c [Cycle<'a>]) -> Resu
     Ok(cycle)
 }
 
-// ------------------------------------------------------------------ the window
-
 /// The days a review gathers: from `from` (not `from` itself when `exclusive`) to `to`, both days in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Window {
@@ -223,8 +208,6 @@ pub fn window(review: &Node, pages: &[Node], index: &RefIndex<'_>, key: &Subject
     let evidence = pages_of(pages, index, key).first().and_then(|(_, p)| created(p));
     Window { from: evidence.or_else(|| created(&review.1)).unwrap_or(due), exclusive: false, to: due }
 }
-
-// ------------------------------------------------------------------ what a review gathers
 
 /// The store a review is gathered from: its pages with frontmatter, their references, its configuration, the entry
 /// lines of `log.md` and then of `log-archive/`, and what dstask holds, open and resolved, on `today`.
@@ -337,8 +320,7 @@ pub struct Collected<'a> {
     pub today: Date,
 }
 
-/// A link in a log entry, as brain reads it. Written here because the Links context's scanner is not among Meetings'
-/// reads, and a perf review reads one shape (`[[target]]`, an alias or heading cut off by `ref_target`) of one line.
+// Our own code: D-031, "log link pattern".
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[([^\]]+)\]\]").expect("a valid pattern"));
 
 /// The review `review` (a perf review with a valid `due`, which the caller has checked) gathered from `world`.
@@ -390,8 +372,6 @@ pub fn collect<'a>(review: &'a Node, due: Date, world: &World<'a>) -> Collected<
     }
 }
 
-/// The work pages under the parent of `review` that started or finished in `win`, and the log entries in `win` that
-/// name one of them (newest first).
 fn work_of<'a>(review: &Node, win: &Window, world: &World<'a>) -> (Vec<WorkPage<'a>>, Vec<LogEntry>) {
     let (pages, index) = (world.pages, world.index);
     let Some(parent) = index.parent_of(&review.1) else { return (Vec::new(), Vec::new()) };
@@ -445,8 +425,6 @@ fn work_of<'a>(review: &Node, win: &Window, world: &World<'a>) -> (Vec<WorkPage<
     (found, log)
 }
 
-/// What dstask holds that is the subject's: those of a person tagged with theirs, all of yours; when either command
-/// could not say, how it went and no list.
 fn promises(person: Option<&Node>, win: &Window, world: &World<'_>) -> Promises {
     let mut out = Promises {
         state: ReadState::Ok,
@@ -490,8 +468,6 @@ fn promises(person: Option<&Node>, win: &Window, world: &World<'_>) -> Promises 
     }
     out
 }
-
-// ------------------------------------------------------------------ the region
 
 impl Collected<'_> {
     /// The generated Evidence region: only what was collected, dated, and what dstask could not say.
@@ -564,7 +540,6 @@ impl Collected<'_> {
     }
 }
 
-/// A review's generated region, across lines.
 static REGION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)<!-- BEGIN generated: pinax perf[^\n]*?-->.*?<!-- END generated -->").expect("a valid pattern")
 });
@@ -612,8 +587,6 @@ pub fn written(review: &Page, region: &str, today: Date) -> String {
     page.set("updated", Value::Text(today.to_string()));
     with_body(&page, &with_region(review.body(), region))
 }
-
-// ------------------------------------------------------------------ pinax perf --list
 
 /// One review of a subject, as `--list` gives it.
 #[derive(Clone, Copy, Debug)]

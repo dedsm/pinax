@@ -1,12 +1,5 @@
-//! The remote's state, as the briefings read it (brain.py 8495–8513 `_fetched_at` and `_remote_source`, 9534–9572
-//! `_remote_state`): how far the store's branch is ahead of `origin` and behind it, after a fetch when the reader asks
-//! for one, and when the store last fetched. It never fails: a store with no `origin`, a detached HEAD, a branch the
-//! remote does not have, a fetch that fails or runs past PINAX_FETCH_TIMEOUT all leave the state the last fetch left,
-//! or none, since a briefing must never fail on an offline laptop.
-//!
-//! The ahead and behind counts come from one `git rev-list --left-right --count`. The fetch head is found through git,
-//! so a store that is a linked worktree knows when it fetched: brain reads `.git/FETCH_HEAD` and so takes a linked
-//! worktree's remote for never fetched (David, 2026-12-19).
+//! The remote's state, as the briefings read it (brain.py 8495–8513 `_fetched_at`, `_remote_source`; 9534–9572
+//! `_remote_state`).
 
 use std::time::Duration;
 
@@ -40,8 +33,9 @@ pub struct RemoteState {
 }
 
 /// The state of the store's branch against `origin` through `remote`, after a fetch bounded by `fetch` when it is
-/// given; none with no `origin`, a detached HEAD, or no `origin/<branch>`. When it last fetched is read in `clock`'s
-/// time zone.
+/// given; none with no `origin`, a detached HEAD, or no `origin/<branch>`. It never fails: whatever cannot be had
+/// leaves the state the last fetch left, since a briefing must never fail on an offline laptop. When it last fetched
+/// is read in `clock`'s time zone.
 pub fn state(remote: &dyn Remote, clock: &dyn Clock, fetch: Option<Duration>) -> Option<RemoteState> {
     if !remote.has_origin() {
         return None;
@@ -105,7 +99,6 @@ mod tests {
         }
     }
 
-    /// The clock the tests read: 2026-12-09, 09:00 UTC.
     fn clock() -> StoppedClock {
         StoppedClock::on("2026-12-09", 9)
     }

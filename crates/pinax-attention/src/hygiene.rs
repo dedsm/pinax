@@ -1,10 +1,5 @@
 //! The store's upkeep (brain.py 8617–8664, 8784–8860 `_state`'s store tokens, 6566–6612, 6678–6687, 6893–6926,
-//! 8521–8557, 8955–9050): what the store tokens are raised from, read by the caller, and the tokens themselves. The
-//! encryption findings of an unlocked store, the stamp against the CLI's format, a repository whose commit gate git
-//! would not run, a configuration that is invalid or cannot be read, the inbox's oldest capture, log.md quiet for a
-//! week or long enough to rotate, heavy raw files undigested for a week, digests whose source changed, pages that
-//! cannot be read, broken links, a `now` page that holds too much or fell behind the log, and how the store stands
-//! against its remote. Each token's detail is brain's, renamed by the glossary.
+//! 8521–8557, 8955–9050): the store tokens and what they are raised from.
 
 use pinax_capture::inbox::{captured_on, captures};
 use pinax_capture::log::entry_dates;
@@ -16,22 +11,22 @@ use pinax_lifecycle::version::CLI_VERSION;
 
 use crate::token::{Key, Token};
 
-/// A pending capture this many days old is a breach (brain's `HEALTH_INBOX_AGE_DAYS`).
+// brain's `HEALTH_INBOX_AGE_DAYS`.
 const INBOX_AGE_DAYS: i64 = 3;
 
-/// Days without a log entry before health mentions it (brain's `HEALTH_LOG_QUIET_DAYS`).
+// brain's `HEALTH_LOG_QUIET_DAYS`.
 const LOG_QUIET_DAYS: i64 = 7;
 
-/// A raw file undigested longer than this is flagged (brain's `HEALTH_DIGEST_AGE_DAYS`): a fresh capture gets a week.
+// brain's `HEALTH_DIGEST_AGE_DAYS`: a fresh capture gets a week.
 const DIGEST_AGE_DAYS: i64 = 7;
 
 /// A raw file this heavy wants a digest (brain's `DIGEST_MIN_BYTES`).
 pub const DIGEST_MIN_BYTES: u64 = 16 * 1024;
 
-/// A `now` page saying more than this many lines holds generated content (brain's `NOW_MAX_LINES`).
+// brain's `NOW_MAX_LINES`.
 const NOW_MAX_LINES: usize = 60;
 
-/// A `now` page this many days behind the log has been overtaken (brain's `NOW_STALE_DAYS`).
+// brain's `NOW_STALE_DAYS`.
 const NOW_STALE_DAYS: i64 = 14;
 
 /// How the store's configuration read.
@@ -93,8 +88,7 @@ pub struct Upkeep {
     pub store_arg: String,
 }
 
-/// The lines a `now` page's body says: its HTML comments and blank lines left out (an unterminated comment hides the
-/// rest), so the template's own instructions never count against it (brain's `_now_content_lines`).
+// brain's `_now_content_lines`.
 fn content_lines(body: &str) -> usize {
     let mut said = String::new();
     let mut rest = body;
@@ -112,9 +106,7 @@ fn content_lines(body: &str) -> usize {
     said.lines().filter(|l| !l.trim().is_empty()).count()
 }
 
-/// How the `now` page stands (brain's `_now_faults`): the lines it says, the days it is behind the newest log entry
-/// when both are dated, and which of the two faults each trips; none when neither does. `review` and `health` read
-/// this one judgment, so they never disagree about which fault fired.
+// brain's `_now_faults`.
 struct NowFaults {
     lines: usize,
     behind: Option<i64>,
@@ -159,8 +151,7 @@ pub fn now_warning(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
     Some(out.join("\n"))
 }
 
-/// What is wrong with the `now` page, when something is (brain's `_now_health`): it says too much, it fell behind the
-/// newest log entry, or both, each wanting other advice.
+// brain's `_now_health`.
 fn now_fault(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
     let NowFaults { oversized, stale, behind, .. } = now_faults(now, newest_log)?;
     let behind = behind.unwrap_or_default();
@@ -177,7 +168,6 @@ pub fn hooks_token() -> Token {
     Token::new(Key::Hooks, 1, "commit gate not installed — run pinax hooks --install".to_owned())
 }
 
-/// What a plain store's `encryption` token says.
 const PLAIN: &str = "store is not encrypted (plain)";
 
 /// The `encryption` token of a plain store as the session hook words it (brain's `where --hook`, brain.py 13661–13663):
@@ -186,7 +176,7 @@ pub fn plain_token() -> Token {
     Token::new(Key::Encryption, 1, PLAIN.to_owned())
 }
 
-/// An unlocked store's encryption findings, each its detail and its remedy (brain's `_encryption_findings`).
+// brain's `_encryption_findings`.
 fn encryption_findings(upkeep: &Upkeep) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = upkeep
         .attribute_sources
@@ -306,7 +296,6 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
     tokens
 }
 
-/// A count of commits, as a token counts.
 fn count(n: u64) -> usize {
     usize::try_from(n).unwrap_or(usize::MAX)
 }

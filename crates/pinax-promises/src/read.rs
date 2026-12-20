@@ -1,9 +1,5 @@
 //! Reading the open tasks (brain.py 6620–6647 `_dstask_read`) and a capture item's project page (14829–14841
 //! `_task_project_page`).
-//!
-//! The configuration decides first: `tasks.enabled = false` (local.toml) is off and dstask is never asked; then the
-//! port answers (`show-open --` within `tasks.timeout_seconds`), and only its open tasks are kept. A dstask that cannot
-//! say is unavailable with its reason, never "no tasks".
 
 use pinax_config::resolved::Resolved;
 use pinax_kernel::relpath::RelPath;
@@ -13,11 +9,8 @@ use pinax_pages::resolve::RefIndex;
 use crate::ports::{Answer, Tasks};
 use crate::task::{Task, TaskRead};
 
-/// The key that switches the task source on or off on this machine.
 const ENABLED: &str = "tasks.enabled";
-/// The key that bounds a dstask call.
 const TIMEOUT: &str = "tasks.timeout_seconds";
-/// The prefix of a capture item that names a dstask task.
 const ITEM_PREFIX: &str = "dstask:";
 
 /// What the configuration says of reading dstask.
@@ -56,7 +49,6 @@ pub fn read_resolved(settings: Settings, skip: bool, tasks: &dyn Tasks) -> TaskR
     read_with(settings, skip, |timeout| tasks.show_resolved(timeout), |t| t.status == "resolved")
 }
 
-/// What dstask's `ask` gave, within `settings`, keeping the tasks `keep` holds.
 fn read_with(settings: Settings, skip: bool, ask: impl FnOnce(u64) -> Answer, keep: fn(&Task) -> bool) -> TaskRead {
     if skip {
         return TaskRead::Skipped;
@@ -96,7 +88,6 @@ mod tests {
     use super::*;
     use crate::task::Task;
 
-    /// dstask answering `answer`, counting its calls and keeping the timeout it was given.
     struct Stub {
         answer: Answer,
         calls: Cell<u32>,

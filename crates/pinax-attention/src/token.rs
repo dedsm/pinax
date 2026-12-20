@@ -1,6 +1,5 @@
-//! The token table (brain.py 7963–7995 `TOKEN_TABLE`, 8514–8518 `_token`): every signal a briefing can raise, its
-//! class and its remedy, declared once. Its order is the order tokens are reported in. A workload token has a section
-//! of the day that shows its items.
+//! The token table (brain.py 7963–7995 `TOKEN_TABLE`, 8514–8518 `_token`): every signal a briefing can raise, its class
+//! and its remedy, declared once.
 
 use strum::{IntoStaticStr, VariantArray};
 

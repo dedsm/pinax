@@ -1,7 +1,4 @@
-//! `pinax new KIND SLUG` (brain.py's `cmd_new`): the page is the Pages context's to plan (`pinax_pages::new`), its
-//! shape the flag's (`pinax_pages::shapes`; a series or an evidence page the Meetings context's,
-//! `pinax_meetings::series` and `pinax_meetings::evidence`, while meetings are switched on); here the store's configuration gives the fields it declares, the Links context answers what only
-//! it can say about a series' people, the plan is applied, and its path printed.
+//! `pinax new KIND SLUG` (brain.py's `cmd_new`).
 
 use std::io::Write;
 
@@ -15,7 +12,6 @@ use super::edit::Links;
 use super::{Context, Ran, apply, pages_set, unreadable};
 use crate::args::NewArgs;
 
-/// Runs `new` with `args`: the page's path on stdout, exit 0; a refusal, exit 1, with nothing written.
 pub fn run(args: &NewArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     if args.series || args.evidence || args.perf_review {
         cx.meetings()?;

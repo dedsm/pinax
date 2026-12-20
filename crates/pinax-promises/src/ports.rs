@@ -1,5 +1,4 @@
-//! The port Promises reaches dstask through. The dstask adapter implements it: it runs `<dstask> show-open --` (or
-//! `show-resolved --`) and parses what it prints, once; the domain's tests hold an in-memory one.
+//! The port Promises reaches dstask through, which the dstask adapter implements.
 
 use crate::task::Task;
 

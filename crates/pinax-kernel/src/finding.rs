@@ -1,8 +1,4 @@
-//! A finding: one thing a check found wrong with the store, an error or a warning, the rule it broke, where (a
-//! store path, a line) and why (brain's findings were bare strings, `"<path>: <why>"`; notes §2).
-//!
-//! Every context contributes the findings of the rules it owns through `FindingSource`; the Gate orders them into a
-//! verdict. The text is the published one: `<path>:<line>: <why>`, `<path>: <why>`, or `<why>` alone.
+//! A finding: one thing a check found wrong with the store, its rule, where and why.
 
 use std::fmt;
 

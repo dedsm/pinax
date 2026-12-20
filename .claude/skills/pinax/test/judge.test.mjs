@@ -209,7 +209,7 @@ test('AGENTS.md and the feat skill say how a fix of landed code names its story,
   assert.ok(read('.claude/skills/pinax/skills/feat/SKILL.md').includes('Fixes-story: <'), 'the feat skill names the trailer')
   const readme = read('.claude/skills/pinax/README.md')
   assert.match(readme, /loop changes? (?:is|are) judged/i)
-  assert.match(readme, /wait(?:s)? for David/)
+  assert.match(readme, /wait(?:s)? for the owner/)
 })
 
 test('a single critical or high finding, red CI run or later defect in a window of five is a regression; findings keep their threshold of 1', () => {

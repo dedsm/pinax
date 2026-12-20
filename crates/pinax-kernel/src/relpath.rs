@@ -1,8 +1,4 @@
-//! Store-relative paths.
-//!
-//! The store's root is a value inside the adapters, built once at the composition root; the domain names a file of
-//! the store only by its path from that root: brain's POSIX `rel` strings (`projects/p1.md`, `.brain-version`), made a
-//! type so an absolute path or one that climbs out of the store cannot be written.
+//! Store-relative paths: brain's POSIX `rel` strings (`projects/p1.md`) as a type.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -28,7 +24,6 @@ pub enum RelPathError {
     Nul,
 }
 
-/// Whether `s` is already in a `RelPath`'s form, and why not: the one rule both constructors keep.
 const fn check_normal(s: &str) -> Result<(), RelPathError> {
     let b = s.as_bytes();
     if b.is_empty() {

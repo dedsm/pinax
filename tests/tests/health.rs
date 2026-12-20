@@ -1,13 +1,4 @@
-//! `pinax health [--stale N] [--no-fetch] [--json] [--class store|workload] [--hook|--notify]` and the store tokens
-//! (E12 ST27; brain.py 6893–6992, 8485–8616, 8617–8921 the store tokens, 9512–9711 `health`): the briefing's tokens
-//! (the store's upkeep: encryption, version_drift, hooks, config, unverified, inbox, log_quiet, log_size, undigested,
-//! digest_drift, unreadable, links, now_rot, behind and ahead, dstask, dstask_unmatched, clock, locked) beside the
-//! workload's, the remote's state (a fetch bounded by PINAX_FETCH_TIMEOUT, ahead and behind, fetched_at), the
-//! pinax.health/1 document, the hook's text and the notification's, the exit statuses, and the locked and empty
-//! documents day and health share. The cases are test_fast_day's (Hook, Documents), test_fast_dstask's source states
-//! and test_fast_contracts' health golden, renamed by the glossary; a store tokens' case each where brain's fast tier
-//! stubs the state they read. Departing from brain (David, 2026-12-19): the fetch head is found through git, so a
-//! store that is a linked worktree knows when it last fetched.
+//! `pinax health` and the store tokens (brain.py 6893–6992, 8485–8616, 8617–8921, 9512–9711).
 
 use std::fs;
 
@@ -15,37 +6,30 @@ use pinax_spec::workload::{DAY, clean_store, page, project};
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm, golden, task};
 use serde_json::{Value, json};
 
-/// The instant every run here is made at: brain's workload day.
 const NOW: &str = "2026-12-09T09:00:00Z";
 
-/// pinax.toml's task tags, as brain's `OWED`.
 const OWED: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
-/// A store with nothing to say (the harness's `clean_store`), at `NOW`.
 fn clean() -> Sandbox {
     clean_store(NOW)
 }
 
-/// The hook's first line: the store, its links resolved. A run under the fixed clock never reaches the default store
-/// (the real-store guard), so the hook names every store a test reaches.
+// The hook's first line: the store, its links resolved. A run under the fixed clock never reaches the default store
+// (the real-store guard), so the hook names every store a test reaches.
 fn named(s: &Sandbox) -> String {
     format!("store: {}", resolved(s))
 }
 
-/// The store as a remedy names it: every link resolved, the sandbox's own and the system's (macOS's `/var` →
-/// `/private/var`).
 fn resolved(s: &Sandbox) -> String {
     fs::canonicalize(s.store()).expect("setting up the test: the store resolved").display().to_string()
 }
 
-/// `pinax health <args>`.
 fn health(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["health"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// `pinax health --no-fetch --json <args>`: the document, valid against pinax.health/1.
 #[track_caller]
 fn doc(s: &Sandbox, args: &[&str]) -> Value {
     let mut argv = vec!["--no-fetch", "--json"];
@@ -53,32 +37,25 @@ fn doc(s: &Sandbox, args: &[&str]) -> Value {
     health(s, &argv).json()
 }
 
-/// The token `key` of `doc`, when it has one.
 fn token(doc: &Value, key: &str) -> Option<Value> {
     doc["tokens"].as_array().expect("a list").iter().find(|t| t["key"] == key).cloned()
 }
 
-/// The token keys of `doc`, in its order.
 fn keys(doc: &Value) -> Vec<String> {
     doc["tokens"].as_array().expect("a list").iter().map(|t| t["key"].as_str().expect("a key").to_owned()).collect()
 }
 
-/// The detail of token `key` in `doc`; the test fails when there is none.
 #[track_caller]
 fn detail(doc: &Value, key: &str) -> String {
     let t = token(doc, key).unwrap_or_else(|| panic!("no {key} token in {}", doc["tokens"]));
     t["detail"].as_str().expect("a detail").to_owned()
 }
 
-/// A project overdue since 2026-12-05.
 fn overdue(s: &Sandbox) {
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
 }
 
-/// The store line of version drift from v22.
 const DRIFT: &str = "store v22 < cli v23 — run pinax sync";
-
-// -- health's output and exit status ---------------------------------------------------------------------------------
 
 #[test]
 fn a_clean_store_prints_nothing_and_exits_0() {
@@ -106,28 +83,23 @@ fn the_hook_lines() {
     s.write("PERSONAL.md", "# Mine\n\nRead the index first.\n");
     let run = hook(&s).ok();
     assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), pointer.as_str()]);
-    // nor does plain health show it
     assert_eq!(health(&s, &["--no-fetch"]).ok().stdout, "");
     s.write("PERSONAL.md", "");
 
-    // a store line alone
     s.write(".pinax-version", "22\n");
     let run = hook(&s).code(1);
     assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), DRIFT]);
     s.write(".pinax-version", "23\n");
 
-    // the workload line alone, and the JSON carries it
     overdue(&s);
     let run = hook(&s).code(1);
     assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), "Workload: 1 overdue — run pinax day"]);
-    // the JSON's hook names no store
     let run = health(&s, &["--no-fetch", "--json"]).code(1);
     assert_eq!(run.json()["hook"], "Workload: 1 overdue — run pinax day");
     s.write("projects/o1.md", &project("O1", &[]));
     let run = hook(&s).ok();
     assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str()]);
 
-    // store lines first, then one workload line, the pointer last
     s.write("pinax.toml", &format!("{OWED}[limits.active]\nmax = 1\n"));
     s.write("resources/pat-doe.md", &fm("pat-doe", "resource", "active", &["person"], "verified: 2026-12-01\n"));
     s.write(".pinax-version", "22\n");
@@ -167,7 +139,6 @@ fn class_filters() {
     assert_eq!(keys(&run.json()), ["overdue"]);
     s.write(".pinax-version", "23\n");
     health(&s, &["--no-fetch", "--class", "store"]).ok();
-    // a class that is no class is a usage error
     let run = health(&s, &["--no-fetch", "--class", "other"]).code(2);
     assert_eq!(run.stdout, "");
 }
@@ -224,8 +195,6 @@ fn notify_reads_the_clock_with_no_time_budget() {
     let run = health(&s, &["--no-fetch", "--notify"]).ok();
     assert_eq!(run.stdout, "");
 }
-
-// -- the documents ---------------------------------------------------------------------------------------------------
 
 #[test]
 fn the_no_store_documents() {
@@ -294,7 +263,6 @@ fn the_locked_documents() {
     // the hook names the store's line, and never points at PERSONAL.md, which is ciphertext here
     let run = health(&s, &["--no-fetch"]).code(1);
     assert_eq!(run.stdout, format!("{}\n", locked["detail"].as_str().expect("a detail")));
-    // without its hooks, the locked store says so too, the hooks first
     fs::remove_dir_all(s.hooks_dir()).expect("setting up the test: the hooks removed");
     s.git(&["config", "--unset", "core.hooksPath"]).set_up();
     let day = s.day(&[]);
@@ -320,10 +288,10 @@ fn day_and_health_report_the_same_tokens_and_sources() {
     assert_eq!(health["issues"], json!(issues));
 }
 
-/// brain's slow-tier golden store (test_slow_day's `rich`): the task tags, the due lead, a limit of one active page and
-/// a grace of 90 days before a page is unverified; a person, an overdue focus project, one due soon, one long quiet,
-/// one blocked, one planned with no date, a year's goal with a milestone and a quarter's goal with no live child, all
-/// written and none committed; three tasks (one owed past its alert, one waited on, one owed with no person).
+// brain's slow-tier golden store (test_slow_day's `rich`): the task tags, the due lead, a limit of one active page and
+// a grace of 90 days before a page is unverified; a person, an overdue focus project, one due soon, one long quiet,
+// one blocked, one planned with no date, a year's goal with a milestone and a quarter's goal with no live child, all
+// written and none committed; three tasks (one owed past its alert, one waited on, one owed with no person).
 fn rich() -> Sandbox {
     let s = clean();
     s.write(
@@ -415,8 +383,6 @@ fn the_day_document_of_a_plain_store_matches_its_golden() {
     golden("day-plain", &normalised);
 }
 
-// -- the store tokens ------------------------------------------------------------------------------------------------
-
 #[test]
 fn version_drift_names_the_stamp_and_is_no_remedy_of_a_plain_store() {
     let s = clean();
@@ -488,7 +454,6 @@ fn a_repository_without_the_hooks_is_a_hooks_token() {
                "detail": "commit gate not installed — run pinax hooks --install",
                "remedy": "run `pinax hooks --install`"})
     );
-    // its line carries its remedy already
     let run = health(&s, &["--no-fetch", "--class", "store"]).code(1);
     assert_eq!(run.stdout, "commit gate not installed — run pinax hooks --install\n");
 }
@@ -694,9 +659,6 @@ fn a_degraded_clock_is_a_store_token_the_hook_shows() {
     );
 }
 
-// -- the remote ------------------------------------------------------------------------------------------------------
-
-/// A clean store with a bare `origin` it pushed `main` to.
 fn with_origin() -> Sandbox {
     let s = clean();
     s.bare_remote();
@@ -728,7 +690,6 @@ fn health_fetches_and_names_the_commits_behind_but_no_fetch_does_not() {
     let s = with_origin();
     let clone = s.other_machine();
     s.push_from(&clone, "index.md", "# Index\n\nfrom the other machine\n", "theirs");
-    // without the fetch, the store knows nothing of it
     let d = doc(&s, &[]);
     assert_eq!(token(&d, "behind"), None);
     assert_eq!(d["sources"]["remote"]["behind"], 0);
@@ -833,9 +794,6 @@ fn a_store_with_no_origin_has_the_remote_off() {
     );
 }
 
-// -- helpers ---------------------------------------------------------------------------------------------------------
-
-/// Whether `text` is a local time to the second with its offset: `YYYY-MM-DDTHH:MM:SS+HH:MM`.
 fn is_local_seconds(text: &str) -> bool {
     let b = text.as_bytes();
     b.len() == 25
@@ -848,8 +806,6 @@ fn is_local_seconds(text: &str) -> bool {
         })
 }
 
-/// The sha256 of 16 KiB of `x` and a newline: the heavy raw file.
 const HEAVY_SHA256: &str = "5c9845eec62c53db7fc8dcfc9e563b9e32611ad5ac07969ea202adda0210bf88";
 
-/// The sha256 of `what it said once` and a newline: what a raw file said when it was digested.
 const ONCE_SHA256: &str = "be7d01e6f13c43f20168101701d377844aa2ebc8794854c7eaff00af30528423";

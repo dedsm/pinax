@@ -1,9 +1,5 @@
 //! The field registry's findings on one page (brain.py 2445–2559: `_label`, `_field_allowed`, `_bad_value`,
-//! `_near_miss`, `_field_findings`): a field of the registry on a page whose shape or kind it does not belong to, or
-//! with a value its type refuses; a series without `with`, a perf-review without `due`; a key that looks like a field
-//! of the registry (an error), a key neither the registry nor the store declares (a warning); and a frontmatter line
-//! nothing could read (a warning). On the working tree an unknown key and an unreadable line are warnings; the
-//! staged check makes them errors on the lines a commit adds (`Added`).
+//! `_near_miss`, `_field_findings`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -20,15 +16,12 @@ use crate::rules;
 use crate::schema::ShapeTag;
 use crate::validate::Added;
 
-/// How close a key must be to a field's name to be taken for a typo of it (brain's `cutoff=0.8`).
 const NEAR_MISS_CUTOFF: f32 = 0.8;
 
-/// The pattern of a reference as a frontmatter field writes it.
 const REFERENCE: &str = r"\[\[[^\]]+\]\]";
 
-/// Whether `pattern` matches the whole of `text` (Python's `re.fullmatch`).
 fn full_match(pattern: &'static str, text: &str) -> bool {
-    // Each pattern is a constant of the code (the registry's and REFERENCE), compiled once: a bad one fails loudly.
+    // Constant patterns: a bad one fails loudly.
     static COMPILED: LazyLock<BTreeMap<&'static str, Regex>> = LazyLock::new(|| {
         FIELDS
             .iter()
@@ -40,7 +33,6 @@ fn full_match(pattern: &'static str, text: &str) -> bool {
     COMPILED.get(pattern).is_some_and(|re| re.is_match(text))
 }
 
-/// `names` as a sentence lists them: `a`, `a or b`, `a, b or c` (brain's `_label`).
 fn label(names: &[&str]) -> String {
     match names {
         [] => String::new(),
@@ -49,7 +41,6 @@ fn label(names: &[&str]) -> String {
     }
 }
 
-/// The page's tags, when they are a list.
 pub(crate) fn tags(page: &Page) -> &[String] {
     match page.get("tags") {
         Some(Value::List(tags)) => tags,
@@ -57,12 +48,10 @@ pub(crate) fn tags(page: &Page) -> &[String] {
     }
 }
 
-/// Whether the page's tags hold `tag`.
 pub(crate) fn tagged(page: &Page, tag: ShapeTag) -> bool {
     tag.on(page)
 }
 
-/// Whether `f` may appear on `page`: on one of its shapes, or one of its kinds (brain's `_field_allowed`).
 pub(crate) fn allowed(f: &Field, page: &Page) -> bool {
     if f.shapes.is_empty() && f.kinds.is_empty() {
         return true;
@@ -71,14 +60,11 @@ pub(crate) fn allowed(f: &Field, page: &Page) -> bool {
         || page.text("kind").is_some_and(|k| f.kinds.iter().any(|kind| kind.name() == k))
 }
 
-/// Where `f` may appear, as its finding says it.
 fn where_allowed(f: &Field) -> String {
     let names: Vec<&str> = f.shapes.iter().map(|s| s.name()).chain(f.kinds.iter().map(|k| k.name())).collect();
     label(&names)
 }
 
-/// Why `value` is no good for `f`, or `None` (brain's `_bad_value`). `me` is the one value a `Ref` takes that is not
-/// a reference, on `subject`.
 pub(crate) fn bad_value(f: &Field, value: &Value) -> Option<String> {
     if f.ty == FieldType::Refs {
         let Value::List(items) = value else { return Some("must be a list of [[page]] links".to_owned()) };
@@ -112,7 +98,6 @@ pub(crate) fn bad_value(f: &Field, value: &Value) -> Option<String> {
     }
 }
 
-/// The field of the registry `key` is probably a typo of: its hyphen form, or a close spelling (brain's `_near_miss`).
 pub(crate) fn near_miss(key: &str) -> Option<&'static str> {
     if key.contains('-')
         && let Some(f) = field(&key.replace('-', "_"))
@@ -123,9 +108,6 @@ pub(crate) fn near_miss(key: &str) -> Option<&'static str> {
     close_matches(key, &names, 1, NEAR_MISS_CUTOFF).first().copied()
 }
 
-/// The registry's findings on the page at `path`, `extra` being the fields the store declares and `added` the lines
-/// a staged commit adds to it (none outside the gate): an unknown key or an unreadable line is an error on one of
-/// those, a warning anywhere else (brain's `_field_findings`).
 pub(crate) fn field_findings(
     path: &RelPath,
     page: &Page,

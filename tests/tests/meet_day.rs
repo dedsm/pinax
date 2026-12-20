@@ -1,35 +1,24 @@
-//! The meetings in `pinax day` and `pinax health` (E14 ST32; brain.py 8298–8332 `_meeting_items`, and `_state`'s
-//! meeting items, `meetings` token, `meeting_today` pick and sensitive count; test_fast_series' DayAndTokens, renamed
-//! by the glossary).
-//!
-//! An active series whose next meeting is overdue (its next meeting plus its grace days is past, or a planned page is
-//! dated before today) is an item of the Overdue section, and the `meetings` token counts them; one whose next meeting
-//! falls within `meetings.lead_days` (today included) is an item of the Meetings section, a pick when it is today.
-//! An item stands for the series' next meeting: its path is the planned page when there is one, else the series'.
-//! A sensitive page's item says so, and the summary line, the hook and the notification name none.
+//! The meetings in `pinax day` and `pinax health` (brain.py 8298–8332 `_meeting_items`, `_state`'s meeting items;
+//! test_fast_series' DayAndTokens).
 
 use pinax_spec::workload::{DAY, clean_store, project};
 use pinax_spec::{Run, Sandbox, fm, meeting_page};
 use serde_json::{Value, json};
 
-/// The 1:1 series with Pat.
 const SID: &str = "n-0000a1";
 
-/// A store at `day` with nothing to say, then Pat and the weekly 1:1 `SID` with Pat, created on 2026-12-01.
 fn store(day: &str) -> Sandbox {
     let s = clean_store(&format!("{day}T09:00:00+01:00"));
     s.series(SID, "1:1 with Pat", &["pat-doe"]);
     s
 }
 
-/// A meeting of `SID` on `date`, of `status`.
 fn meeting(s: &Sandbox, date: &str, status: &str) -> String {
     let rel = format!("resources/{SID}/{date}-{SID}.md");
     s.write(&rel, &meeting_page(SID, date).replace("status: done", &format!("status: {status}")));
     rel
 }
 
-/// `pinax health --no-fetch <args>`, which exits 0 or 1.
 fn health(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["health", "--no-fetch"];
     argv.extend_from_slice(args);
@@ -38,12 +27,10 @@ fn health(s: &Sandbox, args: &[&str]) -> Run {
     run
 }
 
-/// The keys of the tokens a health document raises.
 fn keys(doc: &Value) -> Vec<&str> {
     doc["tokens"].as_array().expect("tokens").iter().filter_map(|t| t["key"].as_str()).collect()
 }
 
-/// The items of a day document's section `name` of type `meeting`.
 fn meetings<'a>(doc: &'a Value, name: &str) -> Vec<&'a Value> {
     doc["sections"][name].as_array().expect("a section").iter().filter(|i| i["type"] == "meeting").collect()
 }

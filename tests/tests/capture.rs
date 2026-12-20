@@ -1,25 +1,11 @@
-//! `pinax capture TEXT [--text --title --about --from]` and the inbox findings of `check` (E15): brain.py's
-//! `cmd_capture` without `--commit`, `--drop` and `--module`, `_capture_file`, `_inbox_render`, `_title_file`,
-//! `_inbox_id`, `_inbox_count` and `_inbox_findings` on the working tree (the plain-capture and refusal cases of
-//! test_fast_capture_line and test_slow_capture, renamed).
-//!
-//! An inbox capture is one file, `raw/inbox/<date>-<HHMM>-e-<8 hex>.md`: frontmatter stamped by the clock
-//! (`captured: YYYY-MM-DD HH:MM`, then `about` as a link to the page, then `from`), then the text as typed with only
-//! its ends trimmed. The id is `e-` and the first eight hex digits of the SHA-1 of the file's whole content. The run
-//! says `<path> ← entry <id> (<n> pending)`, n counting the inbox's files. With `--title` the text is written as
-//! given to `raw/<date>-<title>.md`, behind an `about` link when there is one, and the run says
-//! `wrote <path> (<n> bytes)`. A raw file is never overwritten. `check` with no path named warns about each inbox file
-//! that is not a well-formed capture.
+//! `pinax capture` and the inbox findings of `check` (brain.py `cmd_capture`, `_capture_file`, `_inbox_render`, `_inbox_findings`).
 
 use pinax_spec::{Run, Sandbox, fm};
 
-/// The instant every capture here is made at, as brain's tests make theirs.
 const NOW: &str = "2026-12-09T12:00:00Z";
 
-/// The stamp a capture made at `NOW` holds.
 const STAMP: &str = "captured: 2026-12-09 12:00\n";
 
-/// A store with project-x, at `NOW`.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW);
     s.clean_store();
@@ -27,24 +13,20 @@ fn store() -> Sandbox {
     s
 }
 
-/// `pinax capture <args>`.
 fn capture(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["capture"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// The path of the inbox capture with `id` made at `NOW`.
 fn inbox_path(id: &str) -> String {
     format!("raw/inbox/2026-12-09-1200-{id}.md")
 }
 
-/// What `capture` says when it wrote the inbox capture `id`, the inbox then holding `pending` files.
 fn wrote(id: &str, pending: usize) -> String {
     format!("{} ← entry {id} ({pending} pending)\n", inbox_path(id))
 }
 
-/// Captures with `args` in `s`, which must write the capture `id` holding `content`, the only one in the inbox.
 #[track_caller]
 fn captured(s: &Sandbox, args: &[&str], id: &str, content: &str) {
     let run = capture(s, args).ok();
@@ -52,12 +34,9 @@ fn captured(s: &Sandbox, args: &[&str], id: &str, content: &str) {
     assert_eq!(s.read(&inbox_path(id)), content, "{args:?}");
 }
 
-/// The capture made at `NOW` with `keys` (frontmatter lines after the stamp) and `text`.
 fn content(keys: &str, text: &str) -> String {
     format!("---\n{STAMP}{keys}---\n{text}")
 }
-
-// ------------------------------------------------------------------ the inbox capture
 
 #[test]
 fn the_plain_capture_is_the_stamp_and_the_text() {
@@ -151,8 +130,6 @@ fn the_same_capture_in_the_same_minute_is_refused() {
     assert_eq!(s.read(&path), content("", "from an option\n"));
 }
 
-// ------------------------------------------------------------------ the named raw file
-
 #[test]
 fn title_writes_a_named_raw_file_that_may_be_about_a_page() {
     let s = store();
@@ -184,8 +161,6 @@ fn a_named_raw_file_is_never_overwritten() {
     assert_eq!(run.said(), ["pinax: raw/2026-12-09-plain.md already exists (raw captures are immutable)"]);
     assert_eq!(s.read("raw/2026-12-09-plain.md"), "just text\n");
 }
-
-// ------------------------------------------------------------------ refusals
 
 #[test]
 fn each_refusal_says_why_and_writes_nothing() {
@@ -253,10 +228,6 @@ fn a_plain_store_refuses_it() {
     assert!(!s.store().join("raw").exists());
 }
 
-// ------------------------------------------------------------------ check's inbox findings
-
-/// A clean store with project-x and the inbox file `name` holding `text`: what `check` warns, each warning without
-/// its `warning: `. A finding is a warning, so the check passes, and fails under `--strict` when there is one.
 #[track_caller]
 fn inbox_warnings(name: &str, text: &str) -> Vec<String> {
     let s = store();
@@ -268,7 +239,6 @@ fn inbox_warnings(name: &str, text: &str) -> Vec<String> {
     warnings
 }
 
-/// `raw/inbox/<name>: <finding>` for each finding.
 fn on(name: &str, findings: &[&str]) -> Vec<String> {
     findings.iter().map(|f| format!("raw/inbox/{name}: {f}")).collect()
 }

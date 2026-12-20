@@ -1,5 +1,4 @@
-//! The Cargo workspace, read once through `cargo metadata`, and the rules on its dependencies: A2 (a crate's
-//! dependencies on Pinax crates are its reads: D-004) and A4 (no domain crate depends on an adapter).
+//! The Cargo workspace, read once through `cargo metadata`, and the rules on its dependencies: A2 (D-004) and A4.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -11,24 +10,17 @@ use crate::declaration::{Context, Declaration, Reads};
 use crate::paths::Owners;
 use crate::report::{Report, Rule};
 
-/// One package of the workspace.
 pub struct Package {
     pub name: String,
-    /// Its directory, from the workspace's root.
     pub dir: String,
-    /// The name its library is imported by (`pinax_kernel`), if it has one.
     pub lib: Option<String>,
     pub deps: Vec<Dep>,
-    /// The context that owns it: the one that declares it as its `crate`, else the one whose paths hold its manifest.
     pub context: Option<String>,
 }
 
-/// One dependency of a package, of any kind (normal, dev, build).
 pub struct Dep {
     pub name: String,
-    /// The name it is imported by in the depending crate (its `package = …` rename, if any).
     pub rename: Option<String>,
-    /// Its directory, from the workspace's root, when it is a path dependency inside the workspace.
     pub dir: Option<String>,
 }
 
@@ -75,23 +67,19 @@ impl Workspace {
         Ok(Workspace { packages })
     }
 
-    /// The package at `dir`, if the workspace has one.
     pub fn at(&self, dir: &str) -> Option<&Package> {
         self.packages.iter().find(|p| p.dir == dir)
     }
 
-    /// The names of every crate the workspace's packages depend on.
     pub fn dependency_names(&self) -> BTreeSet<&str> {
         self.packages.iter().flat_map(|p| p.deps.iter().map(|d| d.name.as_str())).collect()
     }
 
-    /// Whether the declaration says the code is at parity and every context that declares a crate has it: then A2 is
-    /// equality, before it only "nothing more" (D-004; the crates alone stopped standing for parity, D-025).
+    // A2 is equality at parity (D-004, D-025), before it only "nothing more".
     pub fn at_parity(&self, declaration: &Declaration) -> bool {
         declaration.project.parity && declaration.with_crates().all(|(_, krate)| self.at(krate).is_some())
     }
 
-    /// The contexts `package` depends on through their crates (itself left out), each with the crate's name.
     pub fn pinax_deps<'a>(&self, declaration: &'a Declaration, package: &Package) -> BTreeMap<&'a str, String> {
         package
             .deps
@@ -105,12 +93,10 @@ impl Workspace {
     }
 }
 
-/// `dir/name`, or `name` at the root.
 pub fn join(dir: &str, name: &str) -> String {
     if dir.is_empty() { name.to_owned() } else { format!("{dir}/{name}") }
 }
 
-/// The contexts whose crates `c` reads: every other context with a crate for the composition root.
 fn read_ids<'a>(declaration: &'a Declaration, c: &'a Context) -> BTreeSet<&'a str> {
     match &c.reads {
         Reads::All => declaration.with_crates().map(|(d, _)| d.id.as_str()).filter(|id| *id != c.id).collect(),
@@ -118,9 +104,8 @@ fn read_ids<'a>(declaration: &'a Declaration, c: &'a Context) -> BTreeSet<&'a st
     }
 }
 
-/// A2. "Nothing more" always: a dependency on a Pinax crate is a read the declaration names (or, for an adapter
-/// that uses processes, the toolkit). "Nothing less" at parity: a read of a context with a crate is a dependency on
-/// it. Before parity an unused read is a note (D-004). Crate-less contexts (tooling, tests) have only "nothing more".
+// A2. "Nothing more" always: a dependency on a Pinax crate is a read the declaration names (or, for an adapter that
+// uses processes, the toolkit). "Nothing less" at parity. Crate-less contexts (tooling, tests) have only "nothing more".
 pub fn check_reads(declaration: &Declaration, ws: &Workspace, report: &mut Report) {
     let parity = ws.at_parity(declaration);
     for package in &ws.packages {
@@ -173,8 +158,6 @@ pub fn check_reads(declaration: &Declaration, ws: &Workspace, report: &mut Repor
     }
 }
 
-/// A4: a domain crate (every runtime context but the adapters and the composition root) depends on no adapter, as a
-/// normal, dev or build dependency.
 pub fn check_adapters(declaration: &Declaration, ws: &Workspace, report: &mut Report) {
     for package in &ws.packages {
         let Some(c) = package.context.as_deref().and_then(|id| declaration.context(id)) else { continue };

@@ -12,7 +12,7 @@ the red tests and the reviewers (D-028). What each step does in full is in the l
 "Each step").
 
 A build session starts at the model and the effort its brief sets: `node .claude/skills/pinax/loop/loop.mjs start
-<epic> <story>` prints its command line (`SKIP_BRAIN_HOOK=1 claude --model … --effort … '/pinax:feat …'`), which David
+<epic> <story>` prints its command line (`SKIP_BRAIN_HOOK=1 claude --model … --effort … '/pinax:feat …'`), which the owner
 runs.
 
 ## Current state
@@ -52,7 +52,7 @@ and say so with its output, and never work around it. Run every command from the
    names the audit: a reviewer on Sonnet that reads your own trail (what you said, ran and wrote) against the records;
    its findings are answered as any review's.
 8. **Fix**: answer every finding, `--fixed <commit>` or `--reject "<why>"`. A rejected critical or high finding stops
-   the build for David: say so with the finding and your reason, and go no further. After the fixes, gate again;
+   the build for the owner: say so with the finding and your reason, and go no further. After the fixes, gate again;
    `next` calls the reviewer of the fixes on any fixed finding, and the architecture reviewer again on a fix that
    touches the declaration, its check or a decision record.
 9. **Ready, push, CI, land**: `loop.mjs ready`, `push`, `ci` (the Bash tool's timeout at 300000; again while it says

@@ -1,8 +1,4 @@
-//! A page: its frontmatter fields, in the order the page holds them, and the body after them (brain.py's `Page`); and
-//! a page reference as a frontmatter field writes it (`[[target]]`).
-//!
-//! A page is read and written by the frontmatter codec (`frontmatter`); this is the value it reads into and writes
-//! from.
+//! A page: its frontmatter fields in order and its body (brain.py's `Page`), and a page reference (`[[target]]`).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -16,7 +12,6 @@ pub enum Value {
     List(Vec<String>),
 }
 
-/// As JSON reads a frontmatter value: a string, or a list of strings.
 impl serde::Serialize for Value {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
@@ -87,20 +82,14 @@ pub struct Reject {
 /// A page with frontmatter.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page {
-    /// Each key's value; a key the page holds twice has its last.
     fields: BTreeMap<String, Value>,
-    /// The keys in the order the page holds them, a key held twice listed twice.
     order: Vec<String>,
-    /// The line of each key's first `key:`, from 1.
     key_lines: BTreeMap<String, usize>,
-    /// The frontmatter lines nothing could read.
     rejects: Vec<Reject>,
-    /// Everything after the closing `---` line.
     body: String,
 }
 
 impl Page {
-    /// A page of `fields` (key, value and the line of its `key:`, in the page's order), `rejects` and `body`.
     pub(crate) fn new(read: Vec<(String, Value, usize)>, rejects: Vec<Reject>, body: String) -> Page {
         let mut page = Page { fields: BTreeMap::new(), order: Vec::new(), key_lines: BTreeMap::new(), rejects, body };
         for (key, value, line) in read {

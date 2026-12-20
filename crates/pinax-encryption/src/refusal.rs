@@ -1,7 +1,4 @@
-//! The command-class refusal table (brain.py's §D7 table: `_state_refusal`, `_state_message`): what a locked or
-//! plain store refuses, by the class each command states. Every writer refuses a locked or a plain store before it
-//! touches a file; a page reader refuses a locked one, which has nothing to read; a contract read answers a locked
-//! store with its own document; every other command runs whatever the state.
+//! The command-class refusal table (brain.py §D7: `_state_refusal`, `_state_message`).
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -31,15 +28,14 @@ pub fn refusal(class: CommandClass, state: &CryptState) -> Option<Refusal> {
     refused.then(|| state_refusal(state)).flatten()
 }
 
-/// The refusal of a command that met a file still ciphertext at `path` in a store the table let it run in (one file
-/// left encrypted): brain's `main`, catching `StoreLocked`.
+/// The refusal of a command that met a file still ciphertext at `path` (brain's `main`, catching `StoreLocked`).
 pub fn still_ciphertext(path: &RelPath) -> Refusal {
     let unlock = Remedy::Unlock { hooks_first: false };
     let (command, note) = unlock.command().map_or(("pinax encrypt --unlock", ""), |(c, n, _)| (c, n));
     Refusal::new(RefusalCode::StoreLocked, format!("{path} is still ciphertext — run `{command}`{note}"))
 }
 
-/// The refusal a locked or plain store gives, its message brain's `_state_message` (`CryptState::message`).
+// brain's `_state_message` (`CryptState::message`).
 fn state_refusal(state: &CryptState) -> Option<Refusal> {
     let code = match state {
         CryptState::Plain => RefusalCode::StorePlain,

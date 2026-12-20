@@ -1,8 +1,5 @@
-//! `pinax config --page P [--json]` (brain.py's `_config_page`, 11914–11968): for one page with frontmatter, each
-//! per-page setting it takes, the value in force, its layer and the chain of layers that could set it (the Links
-//! context's `inherit`); beside them its kind, status, attention and dates, its activity (the Activity context's
-//! clock, with no time budget, and an area's effective activity), and a person's or series' dstask tag. The page is
-//! resolved as every verb resolves one (`Context::page`); one without frontmatter is refused.
+//! `pinax config --page P [--json]` (brain.py's `_config_page`, 11914–11968): one page's settings in force, each with
+//! the chain of layers that could set it.
 
 use std::io::Write;
 
@@ -20,19 +17,16 @@ use serde::{Serialize, Serializer};
 use super::config::json_value;
 use super::{Context, Ran, json};
 
-/// The page's fields shown beside its settings, in brain's order.
+// In brain's order.
 const SHOWN: [&str; 3] = ["kind", "status", "attention"];
 
-/// The page's dates, in brain's order.
+// In brain's order.
 const DATES: [&str; 4] = ["created", "updated", "verified", "due"];
 
-/// The width of the first column.
 const NAME: usize = 16;
 
-/// The width of the value's column in a setting's or the activity's row.
 const VALUE: usize = 12;
 
-/// Runs `config --page named`, as JSON for `json`, by `config`: exit 0, or the refusal's status.
 pub fn run(named: &str, json: bool, config: &Resolved, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let view = View::of(named, config, cx)?;
     if json {
@@ -43,13 +37,10 @@ pub fn run(named: &str, json: bool, config: &Resolved, cx: &Context<'_>, out: &m
     Ok(0)
 }
 
-/// A page's settings and activity, computed once for both renderings.
 struct View {
     node: Node,
     settings: Vec<(PerPage, Setting)>,
-    /// The page's activity date and its evidence, when it has one.
     activity: Option<(String, String)>,
-    /// The clock's state as the JSON names it, and why when it is degraded.
     clock: (&'static str, Option<String>),
 }
 
@@ -69,12 +60,10 @@ impl View {
         Ok(View { node: node.clone(), settings, activity, clock: (state.state, state.detail) })
     }
 
-    /// The page's value of `key`, when it has one that is not empty.
     fn field(&self, key: &str) -> Option<&Written> {
         self.node.1.get(key).filter(|v| !v.is_falsy())
     }
 
-    /// The page's dates, in brain's order.
     fn dates(&self) -> Vec<(&'static str, &Written)> {
         DATES.iter().filter_map(|d| self.field(d).map(|v| (*d, v))).collect()
     }
@@ -146,7 +135,7 @@ impl View {
     }
 }
 
-/// A map written in the order its entries come (as a Python dict keeps them).
+// Written in the order its entries come, as a Python dict keeps them.
 struct Ordered<'a, V>(Vec<(&'a str, V)>);
 
 impl<V: Serialize> Serialize for Ordered<'_, V> {
@@ -155,7 +144,7 @@ impl<V: Serialize> Serialize for Ordered<'_, V> {
     }
 }
 
-/// `config --page --json`'s document, in brain's shape and order (uncontracted).
+// Brain's shape and order (uncontracted).
 #[derive(Serialize)]
 struct Document<'a> {
     page: String,
@@ -167,7 +156,6 @@ struct Document<'a> {
     settings: Ordered<'a, SettingDoc>,
 }
 
-/// The page's activity and the clock's state.
 #[derive(Serialize)]
 struct ActivityDoc {
     date: Option<String>,
@@ -176,7 +164,6 @@ struct ActivityDoc {
     detail: Option<String>,
 }
 
-/// A setting: its value in force, where it comes from, and every layer that sets it.
 #[derive(Serialize)]
 struct SettingDoc {
     value: serde_json::Value,
@@ -184,7 +171,6 @@ struct SettingDoc {
     chain: Vec<Step>,
 }
 
-/// A layer of a setting's chain: its value as the text shows it, and whether it applies.
 #[derive(Serialize)]
 struct Step {
     layer: String,

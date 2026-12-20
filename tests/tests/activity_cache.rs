@@ -1,11 +1,4 @@
-//! The activity clock's cache and `pinax activity --warm` (ST20; brain.py 7757–7822 `_cache_read`, `_cache_write`,
-//! `_clock_history`, 11985–12016 `_warm`, `cmd_activity`; the cache cases of test_slow_activity).
-//!
-//! A read of the history leaves `.git/pinax/activity-v2.json` behind: the head it read up to, the page set there (each
-//! page's blob id) and each page's history entry (date, `commit` or `log`, commit id): paths, dates and ids only,
-//! never page text. The next read reuses it at the same head, extends it from its head when that is an ancestor of
-//! HEAD, and recomputes it otherwise, or when it is not a cache of this algorithm and these paths. A read that fails
-//! writes none; a cache that cannot be written is gone without. `pinax activity --warm` builds it in full.
+//! The activity cache and `pinax activity --warm` (brain.py 7757–7822 `_cache_read`, `_cache_write`, 11985–12016 `_warm`).
 
 use pinax_spec::Sandbox;
 use serde_json::Value;
@@ -14,7 +7,6 @@ const NOW: &str = "2026-12-09T09:00:00Z";
 const CACHE: &str = ".git/pinax/activity-v2.json";
 const PX: &str = "projects/px.md";
 
-/// A project created on `created`, its body its own.
 fn project(created: &str) -> String {
     format!(
         "---\ntitle: PX\nkind: project\nstatus: active\nowner: me\ncreated: {created}\nupdated: {created}\n\
@@ -22,7 +14,6 @@ fn project(created: &str) -> String {
     )
 }
 
-/// A plain git store with px committed on 2026-11-01 and worked on, committed, on 2026-11-10; no cache yet.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW);
     s.clean_store();
@@ -47,14 +38,12 @@ fn write_cache(s: &Sandbox, doc: &Value) {
     std::fs::write(s.store().join(CACHE), doc.to_string()).expect("the cache written");
 }
 
-/// A date only the cache has, for a read that reuses it to show.
 fn mark(s: &Sandbox) {
     let mut doc = cache(s);
     doc["dates"][PX][0] = "2026-11-30".into();
     write_cache(s, &doc);
 }
 
-/// px's date, as `pinax activity --json` gives it with the clock ok.
 #[track_caller]
 fn date(s: &Sandbox) -> String {
     let doc = s.pinax(&["activity", "--json"]).ok().json();
@@ -102,7 +91,6 @@ fn a_read_reuses_the_cache_extends_it_and_recomputes_it_after_a_reset() {
     assert_eq!(cache(&s)["dates"]["projects/other.md"][0], "2026-12-01");
     s.git(&["reset", "-q", "--hard", "HEAD~1"]).ok();
     assert_eq!(date(&s), "2026-11-10", "recomputed after a reset");
-    // q --stale reads it too
     mark(&s);
     let stale = s.pinax(&["q", "--stale", "20", "--json"]).ok().json();
     assert_eq!(stale, serde_json::json!([]), "px is 9 days quiet by the cache's date, 29 by its history");

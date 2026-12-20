@@ -1,9 +1,7 @@
-//! `pinax config [--page P] [--check] [--json] [--defaults]`: the settings in force and where each came from, their
-//! check, and the scaffold (brain.py's `cmd_config`); one page's settings (`--page`) are `config_page`'s.
+//! `pinax config [--page P] [--check] [--json] [--defaults]` (brain.py's `cmd_config`); `--page` is `config_page`'s.
 //!
 //! Brain's table also lists rules compiled into the CLI (`log.max_lines`, `snooze.days`, …), and its JSON holds them
-//! under `builtin`. Each belongs to a context Pinax has not built yet; until those contexts give their rows, the table
-//! has none and `builtin` is empty.
+//! under `builtin`; here the table has none and `builtin` is empty.
 
 use std::io::{self, Write};
 
@@ -15,9 +13,6 @@ use serde::Serialize;
 use super::{Context, Ran, config_page, json};
 use crate::args::ConfigArgs;
 
-/// Runs `config` with `args`: the scaffold for `--defaults`, which reads nothing; otherwise the configuration in
-/// force, checked for `--check`, as JSON for `--json`, or as the table. A file that cannot be read at all is one
-/// error and exit 1.
 pub fn run(args: &ConfigArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.defaults {
         out.write_all(scaffold::text().as_bytes())?;
@@ -48,7 +43,6 @@ pub fn run(args: &ConfigArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     Ok(if config.ok() { 0 } else { 1 })
 }
 
-/// The retired keys and the notes, each a `warning:` line.
 fn warn(config: &Resolved, err: &mut dyn Write) -> io::Result<()> {
     for w in config.warnings() {
         writeln!(err, "warning: {w}")?;
@@ -59,7 +53,6 @@ fn warn(config: &Resolved, err: &mut dyn Write) -> io::Result<()> {
     Ok(())
 }
 
-/// `config ok` when neither file has a problem; otherwise every problem, one `error: …` line each, then their count.
 fn check(config: &Resolved, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let problems: Vec<_> = config.problems().collect();
     if problems.is_empty() {
@@ -73,7 +66,6 @@ fn check(config: &Resolved, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     Ok(1)
 }
 
-/// Every key, its value and its source, in columns two spaces apart, each as wide as its widest entry.
 fn table(config: &Resolved, out: &mut dyn Write) -> io::Result<()> {
     let rows: Vec<(&str, String, &str)> =
         config.entries().iter().map(|e| (e.key.key, e.value.shown(), e.source.name())).collect();
@@ -85,7 +77,6 @@ fn table(config: &Resolved, out: &mut dyn Write) -> io::Result<()> {
     Ok(())
 }
 
-/// `config --json`'s document, in brain's shape and order.
 #[derive(Serialize)]
 struct Document<'a> {
     keys: Vec<KeyRow<'a>>,
@@ -93,7 +84,6 @@ struct Document<'a> {
     errors: Vec<String>,
 }
 
-/// A key in force.
 #[derive(Serialize)]
 struct KeyRow<'a> {
     key: &'a str,
@@ -104,7 +94,6 @@ struct KeyRow<'a> {
     doc: &'a str,
 }
 
-/// A rule compiled into the CLI.
 #[derive(Serialize)]
 struct BuiltinRow {
     name: String,
@@ -129,7 +118,7 @@ impl Document<'_> {
     }
 }
 
-/// A value as the JSON holds it (brain's `_config_json_value`): a date as its ISO text, an unset one as null.
+// brain's `_config_json_value`: a date as its ISO text, an unset one as null.
 pub(super) fn json_value(value: &Value) -> serde_json::Value {
     match value {
         Value::Int(n) => (*n).into(),
@@ -159,7 +148,6 @@ mod tests {
 
     struct NoMachine;
 
-    /// No dstask: `config` reads no tasks.
     struct NoTasks;
 
     impl pinax_promises::ports::Tasks for NoTasks {

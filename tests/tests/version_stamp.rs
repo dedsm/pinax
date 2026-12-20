@@ -1,13 +1,5 @@
-//! The store's stamp in `check` and `pinax version --stamp` (E53; brain.py's `cmd_check` note, 3327–3335, and
-//! `cmd_version`, 3421–3428; the `version --stamp` refusals of test_fast_encryption and test_slow_encryption).
-//!
-//! `check` ends its report with a note, never an error, whenever the store's stamp is not the CLI's format: `note:
-//! store is <seen>, CLI expects v23 — <remedy>`, where `<seen>` is `vN` or `unstamped`, and the remedy is `rebuild
-//! this machine` for a store newer than the CLI and ``run `pinax sync` `` for any other. The note comes after the
-//! errors and before their count, changes neither the verdict nor the exit status, and `--strict` does not count it.
-//!
-//! `pinax version --stamp` (a writer) writes `.pinax-version` as `23` and a newline, and prints `stamped
-//! .pinax-version = v23`; a locked or plain store refuses it, as every writer, and its stamp is left alone.
+//! The store's stamp in `check` and `pinax version --stamp` (brain.py `cmd_check` note, 3327–3335, and `cmd_version`,
+//! 3421–3428; the `version --stamp` refusals of test_fast_encryption and test_slow_encryption).
 
 use pinax_spec::{Run, Sandbox, fm};
 
@@ -15,7 +7,6 @@ const STAMP: &str = ".pinax-version";
 
 const SYNC: &str = "note: store is v22, CLI expects v23 — run `pinax sync`";
 
-/// A clean store (stamped at the CLI's format) with `stamp` at `.pinax-version`, or none at all when it is `None`.
 fn store(stamp: Option<&str>) -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
@@ -31,8 +22,6 @@ fn check(s: &Sandbox, args: &[&str]) -> Run {
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
-
-// ------------------------------------------------------------------ the note in check
 
 #[test]
 fn a_store_behind_the_cli_gets_a_note_and_the_check_passes() {
@@ -97,8 +86,6 @@ fn a_locked_store_stops_the_check_before_any_note() {
     let run = check(&s, &[]).code(1);
     assert!(!run.stderr.contains("note:"), "{}", run.stderr);
 }
-
-// ------------------------------------------------------------------ version --stamp
 
 #[test]
 fn stamp_writes_the_clis_format_and_says_so() {

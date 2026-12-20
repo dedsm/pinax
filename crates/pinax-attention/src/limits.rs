@@ -1,5 +1,4 @@
-//! The limit groups (brain.py 8360–8381 `_limit_groups`, 8003 `LIMIT_GROUPS`): how many pages each group's
-//! selectors count, against its maximum. A page counts in every group that selects it; a maximum of 0 is no limit.
+//! The limit groups (brain.py 8360–8381 `_limit_groups`, 8003 `LIMIT_GROUPS`).
 
 use pinax_config::resolved::Resolved;
 use pinax_kernel::relpath::RelPath;

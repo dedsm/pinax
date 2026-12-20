@@ -1,7 +1,4 @@
-//! Workspaces: the directories a session starts in, made under the sandbox's home (git repositories with the remotes
-//! a test names, or plain folders), and a store that keeps workspaces (its workspaces.md as `pinax init` writes it).
-//! A path a run prints is the directory as pinax names it, its links resolved (`resolved`): the sandbox is reached
-//! through a link (see the crate's doc), so the path a test built is not the one pinax prints.
+//! Workspaces: the directories a session starts in, and a store that keeps workspaces.
 
 use std::fs;
 use std::path::{Path, PathBuf};

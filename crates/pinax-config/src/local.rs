@@ -1,10 +1,4 @@
-//! This machine's local.toml (brain.py's `_config_from_texts` for the machine's file): `[stores."<absolute store
-//! path>"]` tables, each holding the machine keys for the store it names.
-//!
-//! Every table is validated, not only this store's: a mistyped path or value is reported on every machine that reads
-//! the file, never silently dropped. Only a problem in this store's own table (or a second table naming it) discards
-//! that table, though: a typo under another store's path must not switch this one's machine settings back to the
-//! defaults.
+//! This machine's local.toml (brain.py `_config_from_texts` for the machine's file).
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -15,26 +9,18 @@ use crate::validate::{
     self, BuiltinFields, ConfigError, ConfigWarning, LOCAL_NAME, Place, Problem, StoreValues, check_value, flatten,
 };
 
-/// What local.toml gives this store.
 #[derive(Debug, Default)]
 pub(crate) struct LocalLayer {
-    /// The values this store's table sets, when it has one without a problem.
     pub values: Option<StoreValues>,
-    /// The file's problems, in the order found, whichever table they are in.
     pub errors: Vec<ConfigError>,
-    /// The retired keys it holds.
     pub warnings: Vec<ConfigWarning>,
-    /// That no table names this store.
     pub notes: Vec<NoTable>,
 }
 
-/// local.toml has no table for this store, so its machine keys keep their defaults: said by `config` alone, since a
-/// machine may hold a local.toml for one store and not another.
+/// local.toml has no table for this store, so its machine keys keep their defaults.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NoTable {
-    /// The store, as the run named it.
     store: String,
-    /// The paths the file's tables name, sorted.
     named: Vec<String>,
 }
 
@@ -52,7 +38,9 @@ impl fmt::Display for NoTable {
     }
 }
 
-/// What local.toml, holding `text`, gives the store at `store`, matching store paths as `machine` resolves them.
+// Every table is validated, not only this store's, so a mistyped path or value is reported on every machine that reads
+// the file. Only a problem in this store's own table discards that table: a typo under another store's path must not
+// switch this one's machine settings back to the defaults.
 pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> LocalLayer {
     let mut layer = LocalLayer::default();
     let table = match validate::parse(LOCAL_NAME, text) {
@@ -119,8 +107,7 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
     layer
 }
 
-/// The machine keys `table`, a store's table at `place`, sets, with an error in `layer` for every other key and every
-/// value off its rule (brain's `_validate_config_values` with `allowed=MACHINE_KEYS`).
+// brain's `_validate_config_values` with `allowed=MACHINE_KEYS`.
 fn machine_values(table: &toml::Table, place: &Place, layer: &mut LocalLayer) -> StoreValues {
     let mut flat = Vec::new();
     flatten(table, "", place, &mut flat, &mut layer.errors, &mut layer.warnings);
@@ -147,7 +134,6 @@ mod tests {
     use crate::value::Value;
     use pinax_kernel::store::ReadError;
 
-    /// A machine whose store paths resolve as written, but for trailing slashes and one link.
     struct Machine;
 
     impl MachineConfig for Machine {

@@ -1,7 +1,4 @@
-//! Running an outside program: the one place a process starts (brain.py's `_run`). A timeout is its own outcome,
-//! never mistaken for empty output; a program that is missing, cannot start or exits non-zero is unavailable, with a
-//! one-line detail that says why. A program may also be started and left running (`detach`): the post-commit hook's
-//! activity warm.
+//! Running an outside program, the one place a process starts (brain.py's `_run`).
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
@@ -12,8 +9,7 @@ use std::time::Duration;
 
 use wait_timeout::ChildExt;
 
-/// A program to run: what it is, its arguments, where it runs, the variables it must not inherit, what it reads on
-/// stdin and how long it may take.
+/// A program to run: its arguments, working directory, removed variables, stdin and timeout.
 #[derive(Clone, Debug)]
 pub struct Command {
     program: OsString,
@@ -100,8 +96,8 @@ impl RunOutcome {
 }
 
 impl Command {
-    /// `program`, with no arguments, in the working directory of this process, inheriting its environment, reading
-    /// nothing, with no timeout.
+    /// `program`, with no arguments, in this process's working directory, inheriting its environment, reading nothing,
+    /// with no timeout.
     pub fn new(program: impl Into<OsString>) -> Command {
         Command {
             program: program.into(),
@@ -218,9 +214,8 @@ impl Command {
 }
 
 impl Command {
-    /// Starts it and leaves it running on its own: no input, its output discarded, in a process group of its own
-    /// (a signal to the caller's group does not reach it), never waited for; its timeout does not apply. Why it did
-    /// not start, in one line, when it did not.
+    /// Starts it and leaves it running on its own: no input, output discarded, in a process group of its own, never
+    /// waited for; its timeout does not apply. Why it did not start, in one line, when it did not.
     pub fn detach(&self) -> Result<(), String> {
         use std::os::unix::process::CommandExt;
         let name = Path::new(&self.program).display().to_string();
@@ -235,13 +230,12 @@ impl Command {
         for (key, value) in &self.set {
             c.env(key, value);
         }
-        // Left running: the caller returns at once, and whoever it hands back to reaps nothing it did not start.
+        // Left running: the caller returns at once.
         c.spawn().map(drop).map_err(|e| spawn_detail(&name, &e))
     }
 }
 
-/// Why a program did not start, in one line: brain's `not found` for a path that names no program (or passes
-/// through a file that is no directory), the system's reason otherwise.
+// brain's `not found` for a path that names no program (or passes through a file that is no directory).
 fn spawn_detail(name: &str, e: &io::Error) -> String {
     match e.kind() {
         io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => format!("{name}: not found"),
@@ -249,8 +243,6 @@ fn spawn_detail(name: &str, e: &io::Error) -> String {
     }
 }
 
-/// The child's end, waiting at most `limit`: `None` when it ran past it, in which case it has been killed and
-/// reaped.
 fn wait(child: &mut Child, limit: Option<Duration>) -> io::Result<Option<std::process::ExitStatus>> {
     let Some(limit) = limit else {
         return child.wait().map(Some);
@@ -266,7 +258,6 @@ fn wait(child: &mut Child, limit: Option<Duration>) -> io::Result<Option<std::pr
     }
 }
 
-/// Reads `pipe` to its end on a thread of its own.
 fn reader<R: Read + Send + 'static>(mut pipe: R) -> JoinHandle<Vec<u8>> {
     thread::spawn(move || {
         let mut bytes = Vec::new();
@@ -276,7 +267,6 @@ fn reader<R: Read + Send + 'static>(mut pipe: R) -> JoinHandle<Vec<u8>> {
     })
 }
 
-/// What a reader read; nothing when its thread panicked.
 fn collect(handle: JoinHandle<Vec<u8>>) -> Vec<u8> {
     handle.join().unwrap_or_default()
 }
@@ -340,7 +330,7 @@ mod tests {
 
     #[test]
     fn a_program_past_its_timeout_is_killed_and_timed_out() {
-        // A real process killed at a short timeout: the one case the binary cannot show (the story's E40).
+        // A real process killed at a short timeout: the one case the binary cannot show.
         let out = sh("exec sleep 30").timeout(Duration::from_millis(50)).run();
         assert_eq!(out, RunOutcome::TimedOut { detail: "sh: timed out after 0.05s".to_owned() });
         assert!(out.did_not_run() && out.clone().ok().is_none());

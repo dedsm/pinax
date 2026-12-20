@@ -1,71 +1,45 @@
-//! `pinax check --staged`, the commit gate on the staged tree (ST16; brain.py's `cmd_check` with `--staged`,
-//! `_snapshot`, `_staged_texts`, `_staged_added_lines`, `_staged_universe`, `_staged_raw_modifications`,
-//! `_staged_pages`, `_visible_store_version`, `_stamp_drop_error` and `_skew_error`; the staged cases of
-//! test_fast_clock's GateRefusesTestClock, test_slow_config's StagedConfig, StagedFields and StagedPersonal,
-//! test_slow_crypt_gate's FailsClosed (its non-crypt rules), test_slow_day's horizon and milestone rules on the staged
-//! tree, and test_slow_commit's VersionSkew).
-//!
-//! The gate judges what the commit records: each page the commit adds, copies or modifies, read from the index (its
-//! ciphertext decrypted), with the configuration the index holds, and the whole store as the index holds it for the
-//! links, the parent cycles, horizon nesting and PERSONAL.md. An unknown key, a frontmatter line nothing could read, a
-//! state reading and a near-miss milestone are errors on a line the commit adds and stay what they are on the working
-//! tree (a warning, or nothing for a state reading) on a line it does not. A raw/ file is never modified. A store
-//! stamped newer than the binary, or a commit that would leave a stamped store with no stamp it can read, is refused.
-//! A read of the staged tree that fails is an error, never an empty answer. Under the fixed clock the gate refuses to
-//! run unless the store opts in to fixed-clock commits.
+//! `pinax check --staged`, the commit gate on the staged tree (brain.py `cmd_check` with `--staged`, `_snapshot`, `_staged_texts`).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
 use pinax_spec::{PAGE, Run, STAMP, Sandbox, bin, fm};
 
-/// The refusal of a commit verb under the fixed clock, in a store that has not opted in.
 const FIXED_CLOCK: &str = "pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts \
                            in, with `git config pinax.fixedClockCommits true`)";
 
-/// What follows each state reading's evidence.
 const REMEDY: &str = "The tracker holds the standings; this page holds the design. Cite the id without the status, \
                       move it under `## Tracker`, or mark a genuine citation with <!-- state-ok -->";
 
-/// The refusal of a store newer than the binary.
 const NEWER: &str = "store v99 is newer than this CLI (v23): rebuild before committing";
 
-/// The form a dated milestone takes.
 const FORM: &str = "- [ ] YYYY-MM-DD — <text>";
 
-/// A store the gate finds clean, opted in to fixed-clock commits, everything committed.
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.opted_in_store();
     s
 }
 
-/// `pinax check --staged`.
 fn gate(s: &Sandbox) -> Run {
     s.pinax(&["check", "--staged"])
 }
 
-/// A project page with nothing to report, its body followed by `body`.
 fn project(title: &str, body: &str) -> String {
     format!("{}{body}", fm(title, "project", "active", &[], ""))
 }
 
-/// The 1-based line of `text` that holds `needle`.
 fn line_of(text: &str, needle: &str) -> usize {
     text.lines().position(|l| l.contains(needle)).expect("the line is in the text") + 1
 }
 
-/// How many of `lines` hold `needle`.
 fn holding(lines: &[&str], needle: &str) -> usize {
     lines.iter().filter(|l| l.contains(needle)).count()
 }
 
-/// The store's path as a remedy names it.
 fn store_arg(s: &Sandbox) -> String {
     s.store().display().to_string()
 }
-
-// ------------------------------------------------------------------ the fixed clock
 
 #[test]
 fn the_fixed_clock_refuses_the_gate_unless_the_store_opts_in() {
@@ -91,8 +65,6 @@ fn a_locked_store_stops_the_gate_before_the_clock_is_asked() {
     assert!(run.said()[0].starts_with("error: store is locked (git-crypt)"), "{:?}", run.said());
     assert!(!run.stderr.contains("test clock set"), "{}", run.stderr);
 }
-
-// ------------------------------------------------------------------ pages read from the index
 
 #[test]
 fn a_clean_staged_tree_passes_in_silence() {
@@ -129,8 +101,6 @@ fn a_page_the_index_holds_in_ciphertext_is_decrypted() {
     assert_eq!(run.errors(), ["projects/q.md: broken link [[nope]] — no such page"]);
 }
 
-// ------------------------------------------------------------------ the configuration
-
 #[test]
 fn the_configuration_is_the_one_the_index_holds() {
     let s = store();
@@ -146,8 +116,6 @@ fn the_configuration_is_the_one_the_index_holds() {
     let run = gate(&s).ok();
     assert_eq!(run.said(), Vec::<&str>::new(), "a staged deletion is no configuration, and no untracked warning");
 }
-
-// ------------------------------------------------------------------ added lines
 
 #[test]
 fn an_added_line_is_an_error_where_an_old_one_is_a_warning() {
@@ -280,8 +248,6 @@ fn parent_cycles_are_judged_over_the_index() {
     gate(&s).ok();
 }
 
-// ------------------------------------------------------------------ the store as the index holds it
-
 #[test]
 fn links_resolve_against_the_index() {
     let s = store();
@@ -342,8 +308,6 @@ fn a_renamed_page_is_not_judged_again() {
     assert_eq!(run.said(), Vec::<&str>::new(), "a move adds no line of its own (brain lists renames apart)");
 }
 
-// ------------------------------------------------------------------ the inbox
-
 #[test]
 fn a_malformed_capture_the_commit_adds_is_an_error() {
     let s = store();
@@ -359,8 +323,6 @@ fn a_malformed_capture_the_commit_adds_is_an_error() {
     assert_eq!(run.warnings(), Vec::<&str>::new());
     s.pinax(&["check", "--staged", PAGE]).ok();
 }
-
-// ------------------------------------------------------------------ raw/ is immutable
 
 #[test]
 fn a_raw_file_is_added_or_removed_never_modified() {
@@ -381,8 +343,6 @@ fn a_raw_file_is_added_or_removed_never_modified() {
     s.git(&["rm", "-q", "-f", "raw/2026-12-09-a.md"]).ok();
     gate(&s).ok();
 }
-
-// ------------------------------------------------------------------ the stamp
 
 #[test]
 fn the_gate_judges_the_staged_stamp() {
@@ -436,12 +396,9 @@ fn a_committed_newer_stamp_cannot_be_hidden() {
     assert_eq!(holding(&run.errors(), NEWER), 1, "{:?}", run.said());
 }
 
-/// The count line of a check with `n` errors.
 fn count(n: usize) -> String {
     format!("pinax check: {n} error(s)")
 }
-
-// ------------------------------------------------------------------ failing closed
 
 #[test]
 fn a_textconv_that_fails_leaves_the_verdict_as_it_was() {
@@ -468,7 +425,7 @@ fn an_attribute_line_that_switches_the_diff_off_is_refused() {
     s.stage(PAGE, &project("P", "\nmore\n"));
     let info = s.store().join(".git/info/attributes");
     fs::write(&info, "*.md -diff\n").expect("info/attributes");
-    // G5 refuses the attribute line that switches the textconv off (ST18), before the staged tree is read.
+    // G5 refuses the attribute line that switches the textconv off, before the staged tree is read.
     let run = gate(&s).code(1);
     assert_eq!(
         run.errors(),
@@ -479,9 +436,6 @@ fn an_attribute_line_that_switches_the_diff_off_is_refused() {
     );
 }
 
-// ------------------------------------------------------------------ the index a commit hook is given
-
-/// Installs a pre-commit hook in the store that runs the gate.
 fn hook(s: &Sandbox) {
     let hooks = s.store().join(".git/hooks");
     fs::create_dir_all(&hooks).expect("the hooks directory");
@@ -518,7 +472,7 @@ fn a_staged_page_that_does_not_decrypt_is_an_error_never_skipped() {
     fs::write(&fail, "#!/bin/sh\nexit 1\n").expect("a script");
     fs::set_permissions(&fail, fs::Permissions::from_mode(0o755)).expect("its mode");
     s.git(&["config", "filter.git-crypt.smudge", &format!("{} smudge", fail.display())]).ok();
-    // G3 reads it first (ST18): the gate stops at its refusal, before the content rules would read nothing.
+    // G3 reads it first: the gate stops at its refusal, before the content rules would read nothing.
     let run = gate(&s).code(1);
     assert_eq!(run.errors(), ["projects/q.md: does not decrypt (tampered, or written by a locked checkout)"]);
 }

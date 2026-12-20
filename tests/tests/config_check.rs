@@ -1,34 +1,17 @@
-//! `pinax config --check` (E04): the store's pinax.toml validated against the registry of keys (brain.py's
-//! `CONFIG_KEYS`, `_check_value`, `_flatten_config`, `_validate_config_values`, `_cross_key_errors`,
-//! `_toml_error_position` and `cmd_config --check`; the registry, parsing and verb cases of test_fast_config).
-//!
-//! A valid file, or none at all, prints `config ok` and exits 0. Otherwise every problem is reported on stderr, one
-//! `error: pinax.toml: …` line each in the order found, then `pinax config: N error(s)`, and the run exits 1 with
-//! nothing on stdout: an unknown table or key (with the closest known name when one is close enough), a value of the
-//! wrong type, off its choices, out of its range or off its pattern, a per-machine key in the store's file, and, when
-//! nothing else is wrong, the rules between keys. A file that is not TOML is one error at `pinax.toml:LINE:COLUMN:`,
-//! an error at the end of the text placed at the end of its last line with content. A file that cannot be read at
-//! all (still ciphertext, not text, not a file) is one error and exit 1, never the defaults.
-//!
-//! E41 adds brain's refusal of a `schema.extra_fields` item that is already a built-in frontmatter field (brain.py
-//! 905–906; test_fast_config's `extra_fields` cases), a value error like the registry's own.
+//! `pinax config --check` (brain.py `CONFIG_KEYS`, `_check_value`, `_validate_config_values`, `cmd_config --check`).
 
 use pinax_spec::{Run, Sandbox};
 
-/// The store's configuration file.
 const CONFIG: &str = "pinax.toml";
 
-/// git-crypt's header: the first ten bytes of every file it encrypted.
 const CRYPT_HEADER: &[u8] = b"\0GITCRYPT\0";
 
-/// `pinax config --check` on a store whose pinax.toml holds `text`.
 fn check(text: &str) -> Run {
     let s = Sandbox::new();
     s.write(CONFIG, text);
     s.pinax(&["config", "--check"])
 }
 
-/// The run passed: `config ok` on stdout, exit 0, nothing else said.
 #[track_caller]
 fn passed(run: Run) {
     let run = run.ok();
@@ -36,8 +19,6 @@ fn passed(run: Run) {
     assert!(run.said().is_empty(), "expected nothing on stderr:\n{}", run.stderr);
 }
 
-/// The errors a failed check reported, `error: ` taken off, after checking the run's shape: exit 1, nothing on
-/// stdout, and the count as the last line.
 #[track_caller]
 fn errors(run: Run) -> Vec<String> {
     let run = run.code(1);
@@ -52,13 +33,11 @@ fn errors(run: Run) -> Vec<String> {
     errors
 }
 
-/// The check of `text` reported exactly `want`, in order.
 #[track_caller]
 fn refused(text: &str, want: &[&str]) {
     assert_eq!(errors(check(text)), want, "pinax.toml:\n{text}");
 }
 
-/// The check of `text` reported one error, which starts with `prefix`.
 #[track_caller]
 fn refused_at(text: &str, prefix: &str) {
     let errors = errors(check(text));
@@ -66,13 +45,10 @@ fn refused_at(text: &str, prefix: &str) {
     assert!(errors[0].starts_with(prefix), "expected {prefix:?}, got {:?}\npinax.toml:\n{text}", errors[0]);
 }
 
-/// The check of `text` reported one error, for `key`, saying `why`.
 #[track_caller]
 fn refused_value(text: &str, key: &str, why: &str) {
     refused(text, &[&format!("pinax.toml: {key}: {why}")]);
 }
-
-// ------------------------------------------------------------------ files that pass
 
 #[test]
 fn no_file_is_ok() {
@@ -130,8 +106,6 @@ fn an_empty_tag_is_off_and_a_tag_takes_letters_digits_and_dot_dash_underscore() 
     passed(check("[tasks]\nowed_tag = \"owed.me-1\"\n"));
 }
 
-// ------------------------------------------------------------------ unknown names
-
 #[test]
 fn an_unknown_key_suggests_the_closest_one() {
     refused("[quiet]\nordinry = 5\n", &["pinax.toml: quiet.ordinry: unknown key — did you mean 'quiet.ordinary'?"]);
@@ -170,7 +144,6 @@ fn an_unknown_name_with_no_close_one_suggests_nothing() {
 
 #[test]
 fn an_encrypt_table_is_unknown() {
-    // The encryption scope is fixed: nothing about it is configurable.
     refused("[encrypt]\nscope = [\"projects\"]\n", &["pinax.toml: encrypt: unknown table"]);
 }
 
@@ -184,8 +157,6 @@ fn a_value_where_a_table_goes_is_refused() {
     refused("limits = 3\n", &["pinax.toml: limits: expected a table, got integer"]);
     refused("[limits]\nfocus = \"x\"\n", &["pinax.toml: limits.focus: expected a table, got string"]);
 }
-
-// ------------------------------------------------------------------ values
 
 #[test]
 fn a_boolean_is_not_an_integer() {
@@ -345,7 +316,7 @@ fn an_extra_field_is_a_lowercase_name() {
     );
 }
 
-/// Every frontmatter field built into the CLI (brain.py's `FIELDS`), in its order.
+// Every frontmatter field built into the CLI (brain.py's `FIELDS`), in its order.
 const BUILT_IN_FIELDS: [&str; 31] = [
     "title",
     "kind",
@@ -424,8 +395,6 @@ fn a_built_in_field_stops_the_rules_between_keys() {
     );
 }
 
-// ------------------------------------------------------------------ per-machine keys
-
 #[test]
 fn a_per_machine_key_is_not_a_store_key() {
     refused(
@@ -441,8 +410,6 @@ fn a_per_machine_key_is_not_a_store_key() {
         ],
     );
 }
-
-// ------------------------------------------------------------------ rules between keys
 
 #[test]
 fn the_owed_and_waiting_tags_must_differ() {
@@ -475,8 +442,6 @@ fn the_rules_between_keys_wait_for_every_value_to_be_valid() {
         &["pinax.toml: quiet.focus: must be between 0 and 365, got -1"],
     );
 }
-
-// ------------------------------------------------------------------ files that are not TOML
 
 #[test]
 fn a_syntax_error_carries_its_line_and_column() {
@@ -514,8 +479,6 @@ fn a_column_counts_characters_not_bytes() {
     refused_at("a = \"é\" b\n", "pinax.toml:1:9: ");
 }
 
-// ------------------------------------------------------------------ files that cannot be read
-
 #[test]
 fn a_ciphertext_file_is_an_error_never_the_defaults() {
     let s = Sandbox::new();
@@ -548,8 +511,6 @@ fn a_directory_in_its_place_is_an_error() {
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].starts_with("error: pinax.toml: cannot be read: "), "{lines:?}");
 }
-
-// ------------------------------------------------------------------ the store it reads
 
 #[test]
 fn the_store_flag_names_the_store_checked() {

@@ -1,6 +1,4 @@
-//! `pinax hooks [--install|--check]` (brain.py's `cmd_hooks`, 12541–12557). The shims, the check and the install
-//! are the Commits context's (`pinax_commits::hooks`), over the store's hooks directory through the git adapter; here
-//! a directory that is no repository is refused, the shims are given this binary's path, and the verdict is said.
+//! `pinax hooks [--install|--check]` (brain.py's `cmd_hooks`, 12541–12557).
 
 use std::io::Write;
 
@@ -11,8 +9,6 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use super::{Context, Ran, Stop};
 use crate::args::HooksArgs;
 
-/// Runs `hooks` with `args`. `--install`: `installed <hooks> in <directory>` on stdout, then the check. The check:
-/// `hooks: installed` (unless installing), exit 0; or every problem on stderr, exit 1.
 pub fn run(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     installed(args, cx, out)?;
     let problems = problems(cx.git);
@@ -29,7 +25,6 @@ pub fn run(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     Ok(0)
 }
 
-/// The store a repository, and with `--install` its shims written and said: the refusal that stops it otherwise.
 fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<(), Stop> {
     cx.repository()?;
     if !args.install {
@@ -40,8 +35,7 @@ fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<
     Ok(())
 }
 
-/// Writes the hooks' shims, which run this binary, and pins core.hooksPath (brain's `_install_hooks`): what
-/// `hooks --install` does, and an unlock does first, silently.
+// brain's `_install_hooks`: what `hooks --install` does, and an unlock does first, silently.
 pub fn install_hooks(cx: &Context<'_>) -> Result<(), Refusal> {
     let exe = cx.exe.map_err(|why| {
         Refusal::new(

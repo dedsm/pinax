@@ -1,7 +1,5 @@
-//! A new store's place and repository (lifecycle's RepoSetup; brain.py's `cmd_init`, 12825–12870, and `cmd_clone`,
-//! 12899–12908): whether the place is free, the directory and `git init -b main` or `git clone -q` in it, git's
-//! user.signingkey as the new repository reads it, and the removal of what was made when a step fails (D-020: the new
-//! store's directory is this adapter's to make and remove, beside the repository it makes in it).
+//! A new store's place and repository (lifecycle's RepoSetup; brain.py `cmd_init`, 12825–12870, and `cmd_clone`,
+//! 12899–12908; D-020).
 
 use std::fs;
 use std::io::ErrorKind;
@@ -64,9 +62,6 @@ impl RepoSetup for Repo {
 }
 
 impl Repo {
-    /// Readies the place (`Free`: the directory made, those above it too; `Empty`: still an empty directory, no link),
-    /// then runs git's `args` in it, which make the repository there; what failed, in a line, with whatever was made
-    /// removed.
     fn made_in(&self, place: Place, args: &[&str]) -> Result<(), String> {
         let dest = self.git.store();
         let unmade = |e: std::io::Error| format!("{}: {e}", dest.display());
@@ -101,8 +96,7 @@ impl Repo {
     }
 }
 
-/// The repository git clones: a URL or an scp-like address as given, a path read from `from`, since git runs in the
-/// new store. git's own rule (`url_is_local_not_ssh`): a path has no `:`, or a `/` before its first one.
+// git's own rule (`url_is_local_not_ssh`): a path has no `:`, or a `/` before its first one.
 fn source(url: &str, from: &Path) -> String {
     let local = match (url.find(':'), url.find('/')) {
         (None, _) => true,
@@ -112,7 +106,6 @@ fn source(url: &str, from: &Path) -> String {
     if local { from.join(url).to_string_lossy().into_owned() } else { url.to_owned() }
 }
 
-/// Whether the directory at `dest` holds nothing (one that cannot be listed does not).
 fn empty(dest: &Path) -> bool {
     fs::read_dir(dest).is_ok_and(|mut entries| entries.next().is_none())
 }

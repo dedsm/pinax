@@ -1,12 +1,5 @@
-//! The validation of a configuration file against the registry (brain.py's `_parse_toml`, `_flatten_config`,
-//! `_validate_config_values`, `_check_value`, `_cross_key_errors`, and `_config_from_texts` for the store's file;
-//! local.toml's own frame is `local`).
-//!
-//! Every problem is found and reported, in brain's order: first the names the registry lacks (with the closest known
-//! one at the 0.6 cutoff) and the values where a table goes, then the per-machine keys, then the values off their
-//! rule, each group in the order the file holds them; then, only when all of those are fine, the rules between keys.
-//! A retired key is no problem: it is set aside with a warning. A file that cannot be read at all is never the
-//! defaults: `Unavailable`.
+//! The validation of a configuration file against the registry (brain.py `_parse_toml`, `_flatten_config`,
+//! `_validate_config_values`, `_check_value`, `_cross_key_errors`, `_config_from_texts`).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -20,16 +13,13 @@ use crate::registry::{self, ConfigKey, Items, RetiredKey, Rule, Scope};
 use crate::toml_error::{self, SyntaxError};
 use crate::value::{Value, toml_type};
 
-/// The store's configuration file's name.
 pub(crate) const STORE_NAME: &str = "pinax.toml";
 
-/// The machine's configuration file's name.
 pub(crate) const LOCAL_NAME: &str = "local.toml";
 
 /// The store's configuration file.
 pub const STORE_FILE: RelPath = RelPath::from_static(STORE_NAME);
 
-/// The cutoff of the near-miss suggestion for an unknown name.
 const NEAR_MISS: f32 = 0.6;
 
 /// Why a configuration file could not be read at all (brain's `ConfigUnavailable`).
@@ -42,8 +32,7 @@ pub enum Unavailable {
 }
 
 impl Unavailable {
-    /// The text of the file `file`, read as `read` says, `None` when there is no such file (brain's
-    /// `_read_text_or_none`).
+    // brain's `_read_text_or_none`.
     pub(crate) fn text_of(file: &'static str, read: Result<String, ReadError>) -> Result<Option<String>, Unavailable> {
         match read {
             Ok(text) => Ok(Some(text)),
@@ -66,9 +55,8 @@ impl fmt::Display for Unavailable {
     }
 }
 
-/// The frontmatter fields built into the CLI, which `schema.extra_fields` may not name again (brain's
-/// `"<item>" is already a built-in field`). They are the Pages context's field registry, which Configuration does
-/// not read: the caller passes them in.
+/// The frontmatter fields built into the CLI, which `schema.extra_fields` may not name again: the caller passes them
+/// in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BuiltinFields<'a>(pub &'a [&'a str]);
 
@@ -100,8 +88,10 @@ impl Validated {
     }
 }
 
-/// What the store's pinax.toml, holding `text`, sets, its problems and its warnings; `builtin` are the frontmatter
-/// fields built into the CLI.
+/// What the store's pinax.toml, holding `text`, sets, its problems and its warnings. Every problem is found, in
+/// brain's order: unknown names (with the closest known one at the 0.6 cutoff) and values where a table goes, then the
+/// per-machine keys, then the values off their rule; only when all of those are fine, the rules between keys.
+/// `builtin` are the frontmatter fields built into the CLI.
 pub fn validate(text: &str, builtin: BuiltinFields<'_>) -> Validated {
     let place = Place::store();
     let mut found = Validated { values: StoreValues::new(), errors: Vec::new(), warnings: Vec::new() };
@@ -138,8 +128,8 @@ pub fn validate(text: &str, builtin: BuiltinFields<'_>) -> Validated {
     found
 }
 
-/// The table `text`, the file `file`, holds, or its one syntax error: toml's, or brain's at a date the calendar has no
-/// day for (year 0), which toml reads and brain's reader refuses.
+// toml's syntax error, or brain's at a date the calendar has no day for (year 0), which toml reads and brain's reader
+// refuses.
 pub(crate) fn parse(file: &'static str, text: &str) -> Result<toml::Table, ConfigError> {
     let syntax = |error| ConfigError { place: Place { file, table: None }, problem: Problem::Syntax(error) };
     let table: toml::Table = text.parse().map_err(|e| syntax(toml_error::locate(text, &e)))?;
@@ -149,8 +139,6 @@ pub(crate) fn parse(file: &'static str, text: &str) -> Result<toml::Table, Confi
     }
 }
 
-/// The leaf values of `table`, found under `prefix` of the file at `place`, in the document's order, with an error
-/// for every name the registry lacks and every value where a table goes, and a warning for every retired key.
 pub(crate) fn flatten<'t>(
     table: &'t toml::Table,
     prefix: &str,
@@ -179,8 +167,7 @@ pub(crate) fn flatten<'t>(
     }
 }
 
-/// `raw` as a value of `key`, or why it is not one (brain's `_check_value`), `builtin` being the frontmatter fields
-/// built into the CLI.
+// brain's `_check_value`.
 pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFields<'_>) -> Result<Value, ValueError> {
     let wrong = |expected| ValueError::Type { expected, got: toml_type(raw) };
     match &key.rule {
@@ -247,8 +234,7 @@ pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFi
     }
 }
 
-/// The rules between keys that `values` (over the defaults) break (brain's `_cross_key_errors`; its rules on the
-/// retired `ui.*` keys are gone with them).
+// brain's `_cross_key_errors`.
 fn cross_key(values: &StoreValues) -> Vec<RuleBroken> {
     let get = |name: &str| values.get(name).or_else(|| registry::key(name).map(|k| &k.default));
     let text = |name| get(name).and_then(Value::as_str).unwrap_or_default();
@@ -269,8 +255,7 @@ fn cross_key(values: &StoreValues) -> Vec<RuleBroken> {
     broken
 }
 
-/// Where in a configuration file a problem is: the file, and in local.toml the table of a store other than this one
-/// (this store's own table is named by the file alone, brain's short form).
+// This store's own table is named by the file alone, as brain does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Place {
     file: &'static str,
@@ -278,22 +263,18 @@ pub(crate) struct Place {
 }
 
 impl Place {
-    /// The store's pinax.toml.
     pub(crate) fn store() -> Place {
         Place { file: STORE_NAME, table: None }
     }
 
-    /// local.toml, outside any store's table, or in this store's own.
     pub(crate) fn local() -> Place {
         Place { file: LOCAL_NAME, table: None }
     }
 
-    /// local.toml's table for the store named `path`.
     pub(crate) fn local_table(path: &str) -> Place {
         Place { file: LOCAL_NAME, table: Some(path.to_owned()) }
     }
 
-    /// `problem`, here.
     pub(crate) fn error(&self, problem: Problem) -> ConfigError {
         ConfigError { place: self.clone(), problem }
     }
@@ -424,9 +405,8 @@ impl fmt::Display for Problem {
     }
 }
 
-/// The keys a store's table in local.toml may hold, as its refusal names them: the local-only keys, then the machine
-/// keys, a table of several keys that are all machine keys as `table.*` (brain's `tasks.enabled, session.agent and
-/// notify.*`).
+// A table of several keys that are all machine keys is named `table.*` (brain's `tasks.enabled, session.agent and
+// notify.*`).
 fn machine_keys_named() -> String {
     let keys = registry::keys();
     let table = |key: &str| key.rsplit_once('.').map_or("", |(t, _)| t).to_owned();
@@ -548,12 +528,10 @@ impl fmt::Display for RuleBroken {
 mod tests {
     use super::*;
 
-    /// The validation with no frontmatter field built in.
     fn validate(text: &str) -> Validated {
         super::validate(text, BuiltinFields::default())
     }
 
-    /// The check of one value, with no frontmatter field built in.
     fn check_value(key: &ConfigKey, raw: &toml::Value) -> Result<Value, ValueError> {
         super::check_value(key, raw, BuiltinFields::default())
     }
@@ -578,13 +556,12 @@ mod tests {
         validate(text).errors.iter().map(ToString::to_string).collect()
     }
 
-    /// A TOML value of `text`, written as the value of `v`.
     fn toml_value(text: &str) -> toml::Value {
         let table: toml::Table = format!("v = {text}").parse().expect("TOML");
         table.get("v").cloned().expect("v")
     }
 
-    /// A value of the wrong type for each rule (brain's `test_every_key`).
+    // brain's `test_every_key`.
     fn wrong_type(rule: &Rule) -> &'static str {
         match rule {
             Rule::Int { .. } => "\"x\"",

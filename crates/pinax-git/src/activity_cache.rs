@@ -1,8 +1,5 @@
 //! Where the activity clock's cache lives (Activity's ActivityCache; brain.py 7757–7794 `_activity_cache_path`,
-//! `_cache_read`, `_cache_write`): `.git/pinax/<name>` (`activity-v2.json`) under the store's git directory as git
-//! names it (`rev-parse --absolute-git-dir`, so a linked worktree's own), outside the store's commits. Its content is
-//! the clock's; this file only keeps it. A write goes to a temporary file beside it, then replaces it whole, so a
-//! reader never sees half a file; a cache that cannot be written is gone without.
+//! `_cache_read`, `_cache_write`).
 
 use std::fs;
 use std::io::Write;
@@ -12,12 +9,9 @@ use pinax_activity::ports::ActivityCache;
 
 use crate::repo::Repo;
 
-/// The folder under the git directory that holds Pinax's machine state for the store.
 const DIR: &str = "pinax";
 
 impl Repo {
-    /// The folder the cache files live in, when git names the store's git directory (asked once a run, by the
-    /// history's probe when it ran first).
     fn cache_dir(&self) -> Option<PathBuf> {
         self.git_directory().ok().map(|dir| dir.join(DIR))
     }

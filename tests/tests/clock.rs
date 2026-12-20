@@ -1,41 +1,22 @@
-//! `pinax today` and the clock the binary runs on (E38): the fixed clock PINAX_NOW names, or the system clock.
-//!
-//! PINAX_NOW is `YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]`: a date alone means 12:00 local, a date and time without an
-//! offset is local time as given, and one with an offset or `Z` is converted to local time in the zone TZ names.
-//! While it is in force stderr says `pinax: clock overridden`, once. Anything else is refused with what was expected
-//! (brain.py's `_clock` and `cmd_today`, test_fast_clock's binary cases). An empty PINAX_NOW is no override, as
-//! brain's `if raw_now:` reads it.
-//!
-//! The time zones are POSIX TZ strings, so no answer depends on the machine's zone files: `<+14>-14` is fourteen
-//! hours east of UTC, `<-12>12` twelve hours west, and Central European Time changes to +02:00 in summer.
-//!
-//! No test reads the real clock: a run on the system clock is checked for the shape of what it prints, never the
-//! date.
+//! `pinax today` and the clock the binary runs on (brain.py `_clock`, `cmd_today`; test_fast_clock).
 
 use pinax_spec::{Run, Sandbox};
 
-/// Fourteen hours east of UTC.
 const EAST: &str = "<+14>-14";
 
-/// Twelve hours west of UTC.
 const WEST: &str = "<-12>12";
 
-/// Central European Time: +01:00, and +02:00 from the last Sunday of March to the last Sunday of October.
 const CET: &str = "CET-1CEST,M3.5.0,M10.5.0/3";
 
-/// What stderr says while the fixed clock is in force.
 const OVERRIDDEN: &str = "pinax: clock overridden";
 
-/// The grammar a refused PINAX_NOW is told to follow.
 const GRAMMAR: &str = "YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]";
 
-/// `pinax today` with PINAX_NOW=`now` in the zone `tz`, which must succeed.
 #[track_caller]
 fn today(now: &str, tz: &str) -> Run {
     Sandbox::new().at(now).in_zone(tz).pinax(&["today"]).ok()
 }
 
-/// The run announced the fixed clock on stderr exactly once, on a line of its own.
 #[track_caller]
 fn announced_once(run: &Run) {
     let lines = run.stderr.lines().filter(|l| l.starts_with(OVERRIDDEN)).count();
@@ -43,7 +24,6 @@ fn announced_once(run: &Run) {
     assert_eq!(run.stderr.matches("clock overridden").count(), 1, "stderr:\n{}", run.stderr);
 }
 
-/// What the run printed is one date, `YYYY-MM-DD` and a newline, and nothing else.
 #[track_caller]
 fn prints_a_date(run: &Run) {
     let b = run.stdout.as_bytes();
@@ -104,7 +84,6 @@ fn an_offset_is_converted_to_local_time() {
         ("2030-01-03T02:00:00+00:00", WEST, "2030-01-02"),
         ("2030-01-03T12:00Z", WEST, "2030-01-03"),
         ("2030-01-02T10:30+14:00", WEST, "2030-01-01"),
-        // Central European Time: +01:00 in winter, +02:00 in summer.
         ("2030-01-01T23:30Z", CET, "2030-01-02"),
         ("2030-07-01T22:30Z", CET, "2030-07-02"),
         ("2030-07-01T21:30Z", CET, "2030-07-01"),

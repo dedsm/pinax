@@ -1,20 +1,13 @@
-//! `pinax tag PAGE (+tag|-tag)…` (E13; brain.py 4536–4594): the one field `set`'s single value cannot edit. Tags
-//! are added and removed in one write, sorted once each; the last one removed drops the field; nothing to change is
-//! no write. A page is refused when the write would break it, except that a series may be tagged before it has its
-//! `with`, and when removing `person` would leave another page's `with` or `subject` naming a page that is not a
-//! person. The cases are brain's (test_fast_fields: TagVerb), renamed by the glossary.
+//! `pinax tag PAGE (+tag|-tag)…` (brain.py 4536–4594; test_fast_fields' TagVerb).
 
 use pinax_spec::{Sandbox, fm};
 
-/// A clean store after the pages' own dates.
 fn store() -> Sandbox {
     let s = Sandbox::new().at("2026-12-09");
     s.clean_store();
     s
 }
 
-/// `pinax tag <args>`, which must succeed saying nothing on stderr and change `path` alone (nothing at all when
-/// `path` is `None`); what it printed.
 #[track_caller]
 fn tagged(s: &Sandbox, args: &[&str], path: Option<&str>) -> String {
     let mut before = s.tree();
@@ -29,7 +22,6 @@ fn tagged(s: &Sandbox, args: &[&str], path: Option<&str>) -> String {
     run.stdout
 }
 
-/// `pinax tag <args>`, which must exit 1, print nothing on stdout and write nothing; what it said on stderr.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str]) -> String {
     let before = s.tree();
@@ -39,7 +31,6 @@ fn refused(s: &Sandbox, args: &[&str]) -> String {
     run.said().join("\n")
 }
 
-/// A person page at resources/<slug>.md, with `extra` frontmatter lines.
 fn person(s: &Sandbox, slug: &str, extra: &str) {
     s.write(&format!("resources/{slug}.md"), &fm(slug, "resource", "active", &["person"], extra));
 }
@@ -146,10 +137,8 @@ fn removing_the_person_tag_is_refused_where_it_breaks_a_page() {
         "pinax: refusing: other pages name this one as a person — repoint or clear their field first:\n  \
          resources/n-0000a1.md: 'with' names [[pat-doe]], which is not a person page (tag person)"
     );
-    // From a page nothing names, fine.
     tagged(&s, &["sam-roe", "-person"], Some("resources/sam-roe.md"));
     assert!(!s.read("resources/sam-roe.md").contains("person"));
-    // Other tag changes on a named person are fine.
     tagged(&s, &["pat-doe", "+example-tag"], Some("resources/pat-doe.md"));
     assert!(s.read("resources/pat-doe.md").contains("\ntags: [example-tag, person]\n"));
     tagged(&s, &["pat-doe", "-example-tag"], Some("resources/pat-doe.md"));

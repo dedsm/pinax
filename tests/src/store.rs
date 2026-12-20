@@ -1,5 +1,4 @@
-//! Where the stores are: the sandbox's own, which every run names in `PINAX_DIR`, and the default store a run
-//! reaches when neither `--store` nor `PINAX_DIR` names one.
+//! Where the stores are: the sandbox's own (`PINAX_DIR`) and the default one.
 
 use std::path::PathBuf;
 

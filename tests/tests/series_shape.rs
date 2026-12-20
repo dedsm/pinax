@@ -1,27 +1,15 @@
-//! `pinax new resource --series --with P [--cadence --grace-days --dstask-tag]` (E14 ST31; brain.py 4206–4367, its
-//! series branch, and 5213–5266, the neutral ids and the sensitive set; test_fast_series' NeutralIds and NewShapes,
-//! their series cases, renamed by the glossary).
-//!
-//! A series (a recurring 1:1 or group meeting) is a resource tagged `series` whose file name would say who it is with,
-//! so it never takes a slug: `new` names it by a neutral id, `n-` and six characters of Crockford's base32 in lower
-//! case, derived from the clock (the same clock gives the same id) and redrawn past any stem or bucket folder the
-//! store already has. Its people are `with` (a comma list of person pages), its default status `active`, its title
-//! "Meeting series" when none is given, its body brain's series skeleton. The sensitive set (a series, a meeting
-//! under one, a review or evidence page about a person) reaches pinax.links/1, whose PageRef says `sensitive: true`
-//! for each. With `contexts.meetings = off`, `new --series` is refused (ContextOff).
+//! `pinax new resource --series --with P` (brain.py 4206–4367, its series branch, and 5213–5266, the neutral ids and the
+//! sensitive set; test_fast_series' NeutralIds and NewShapes).
 
 use pinax_spec::{Run, Sandbox, fm, is_neutral, series_page};
 use serde_json::Value;
 
-/// The day the runs see.
 const DAY: &str = "2026-12-16";
 
-/// A clean store at `DAY` with two people and an area.
 fn store() -> Sandbox {
     store_at(DAY)
 }
 
-/// The same store, its clock at `now`.
 fn store_at(now: &str) -> Sandbox {
     let s = Sandbox::new().at(now);
     s.clean_store();
@@ -32,34 +20,27 @@ fn store_at(now: &str) -> Sandbox {
     s
 }
 
-/// `pinax new resource <args>`.
 fn new(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["new", "resource"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// The path `new` printed, its last line.
 fn printed(run: &Run) -> String {
     run.stdout.lines().last().expect("a path").to_owned()
 }
 
-/// The stem of the store path `rel`.
 fn stem(rel: &str) -> &str {
     rel.rsplit('/').next().and_then(|f| f.strip_suffix(".md")).expect("a markdown path")
 }
 
-/// Whether `rel` is a series' path: `resources/<neutral id>.md`.
 fn neutral_path(rel: &str) -> bool {
     rel.strip_prefix("resources/").and_then(|f| f.strip_suffix(".md")).is_some_and(is_neutral)
 }
 
-/// A new 1:1 series with Pat, which must succeed; its path.
 fn one_on_one(s: &Sandbox) -> String {
     printed(&new(s, &["--series", "--with", "pat-doe"]).ok())
 }
-
-// ------------------------------------------------------------------ creating a series
 
 #[test]
 fn a_series_is_created_at_a_neutral_path_and_prints_it() {
@@ -116,8 +97,6 @@ fn a_group_series_names_several_people_and_the_optional_fields() {
     s.pinax(&["check"]).ok();
 }
 
-// ------------------------------------------------------------------ neutral ids
-
 #[test]
 fn the_neutral_id_is_derived_from_the_clock_so_the_same_clock_gives_the_same_id() {
     let first = one_on_one(&store());
@@ -148,9 +127,6 @@ fn the_id_skips_a_stem_or_a_bucket_folder_the_store_already_has() {
     assert!(neutral_path(&got), "{got}");
 }
 
-// ------------------------------------------------------------------ refusals
-
-/// `pinax new resource <args>`, which must exit `code` and write nothing; what it said on stderr.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str], code: i32) -> String {
     let before = s.tree();
@@ -213,9 +189,6 @@ fn check_errors_on_a_zero_cadence() {
     assert!(run.said().iter().any(|l| l.contains("resources/n-0000a1.md: cadence")), "{:?}", run.said());
 }
 
-// ------------------------------------------------------------------ the sensitive set in pinax.links/1
-
-/// The PageRefs of a pinax.links/1 document: `to`'s, then each of `from`'s, as (path, sensitive).
 fn sensitivity(doc: &Value) -> Vec<(String, bool)> {
     let one = |r: &Value| (r["path"].as_str().expect("a path").to_owned(), r["sensitive"].as_bool().expect("a bool"));
     std::iter::once(one(&doc["to"])).chain(doc["from"].as_array().expect("from").iter().map(one)).collect()

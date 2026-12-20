@@ -1,6 +1,4 @@
-//! Where a TOML syntax error is (brain.py's `_toml_error_position`): its line and column, from the span the `toml`
-//! crate's error carries rather than from its message. An error at the end of the text is placed at the end of its
-//! last line with content, which is where the text stopped making sense.
+//! Where a TOML syntax error is (brain.py `_toml_error_position`), from the span the `toml` crate's error carries.
 
 /// A syntax error, placed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,12 +17,10 @@ pub fn locate(text: &str, err: &toml::de::Error) -> SyntaxError {
     SyntaxError { line, column, message: one_line(err.message()) }
 }
 
-/// Brain's words for a date TOML reads and the calendar has no day for (year 0): Python's `date` cannot hold it, so
-/// brain's TOML reader refuses the file at the value.
+/// Brain's words for a date TOML reads that the calendar has no day for (year 0).
 pub const NO_SUCH_DATE: &str = "Invalid date or datetime";
 
-/// The first date in `text`, a document that parsed, the calendar has no day for, placed at its value as brain's
-/// reader places it: toml's spanned parse gives where each value starts.
+/// The first date in `text` the calendar has no day for, placed at its value.
 pub fn no_such_date(text: &str) -> Option<SyntaxError> {
     let document = toml::de::DeTable::parse(text).ok()?;
     let offset = first_year_0(document.get_ref().values())?;
@@ -32,7 +28,6 @@ pub fn no_such_date(text: &str) -> Option<SyntaxError> {
     Some(SyntaxError { line, column, message: NO_SUCH_DATE.to_owned() })
 }
 
-/// Where the first of `values`, or of the values they hold, is a date in year 0.
 fn first_year_0<'v, 'i: 'v>(values: impl Iterator<Item = &'v toml::Spanned<toml::de::DeValue<'i>>>) -> Option<usize> {
     values
         .filter_map(|value| match value.get_ref() {
@@ -44,9 +39,8 @@ fn first_year_0<'v, 'i: 'v>(values: impl Iterator<Item = &'v toml::Spanned<toml:
         .min()
 }
 
-/// The line and column of the byte `offset` in `text` (`None`: the end of the text), moved to the end of the last
-/// line with content when it is past that line. Brain also moves an error at the first column of that line; Pinax
-/// does not, since such an error is where it says it is.
+// Past the last line with content, an error is placed at the end of that line. Unlike brain, one at the first column
+// of that line is not moved: it is where it says it is.
 fn place(text: &str, offset: Option<usize>) -> (usize, usize) {
     let lines: Vec<&str> = text.split('\n').collect();
     let last = lines.iter().rposition(|l| !l.trim().is_empty()).unwrap_or(0);
@@ -58,7 +52,6 @@ fn place(text: &str, offset: Option<usize>) -> (usize, usize) {
     if line > last + 1 { end } else { (line, column) }
 }
 
-/// The largest char boundary of `text` at or below `offset`.
 fn floor_char_boundary(text: &str, offset: usize) -> usize {
     let mut i = offset.min(text.len());
     while !text.is_char_boundary(i) {
@@ -67,7 +60,6 @@ fn floor_char_boundary(text: &str, offset: usize) -> usize {
     i
 }
 
-/// A message of several lines made one: its lines trimmed and joined by `; `.
 fn one_line(message: &str) -> String {
     message.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("; ")
 }

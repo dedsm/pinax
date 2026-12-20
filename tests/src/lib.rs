@@ -1,46 +1,4 @@
-//! The black-box harness. Every test drives the pinax binary (`PINAX_BIN`, set by `scripts/dev`) in a sandbox of
-//! its own: a temporary directory holding a home, a GnuPG home, a git configuration with a fixed identity, and the
-//! store's path, with every other variable of the caller's environment removed. Nothing a test runs can reach the
-//! person's home, keys, agents or store.
-//!
-//! The sandbox is reached through a symbolic link (`Sandbox::root`), as macOS reaches every temporary directory
-//! through `/var` → `/private/var`: the store, `HOME` and `GNUPGHOME` are given under the link, and the directory it
-//! names (`Sandbox::real`) everywhere else (`TMPDIR`, the git configuration, dstask's repository). Code that resolves
-//! links (git, `std::fs::canonicalize`, the real-store guard's `store_key`) then names another path on Linux too, so
-//! a test shows on every platform what only macOS's CI showed before (ST18's red run, fixed in 23417d6). The link and
-//! the directory are both inside the temporary directory, so a path resolved through the link stays in the sandbox.
-//! `Sandbox::real` is canonical, the temporary directory resolved first, so it is what a path under the link resolves
-//! to on macOS, whose temporary directory is itself behind `/var`, as on Linux.
-//!
-//! The clock is fixed: every run sees `PINAX_NOW` (an RFC 3339 instant, `DEFAULT_NOW` unless the test sets another
-//! with `Sandbox::at`), so no test races real time.
-//!
-//! The environment each run sees is the sandbox's alone (`env`): a test may remove a variable (`Sandbox::without`,
-//! for a run with no `PINAX_DIR`, which reaches the default store) or pick the local time zone (`Sandbox::in_zone`).
-//! Where the stores are is `store`: the sandbox's own (`PINAX_DIR`) and the default one under its home.
-//!
-//! Every run is a `Runner` (`Sandbox::runner`: the program, the directory it runs from, what it sets beside the
-//! sandbox's environment, its stdin); the named runners (`pinax`, `pinax_in`, `git_in`, `hook_in`, …) are each one
-//! line over it.
-//!
-//! The build's own tools are driven the same way: `archcheck` names tools/archcheck's binary (`PINAX_ARCHCHECK`),
-//! `Sandbox::plant` copies a fixture tree to the store's path, and `Sandbox::tool_in` runs a program there (archcheck,
-//! cargo) with the sandbox's environment and the Rust toolchain's.
-//!
-//! A helper that builds a test's world (a repository, a file, a fixture, a clone) and fails says so: its panic begins
-//! with `SETUP`, which the build loop's red step reads as a failure of the test's setup, never as the code's
-//! (`.claude/skills/pinax/loop/config.json`, `red.setup`). A test's own step of setup says so the same way: a run
-//! ended with `Run::set_up` in place of `Run::ok`.
-//!
-//! Helpers for what several tests need (an initialised store, a GnuPG key, a dstask repository) are added here, once,
-//! by the epic that first needs them: git repositories (`git`) and git-crypt stores, unlocked, locked and opted in to
-//! fixed-clock commits, their keys exported, a key of no store, a linked worktree and a checkout's unlock lock held by
-//! the test (`crypt`), GnuPG keys of the sandbox's own and a store's key encrypted to one (`gpg`), the hooks installed
-//! and a bare remote with another machine's clone (`hooks`), and a store `pinax init` made (`store`). A run may be
-//! left running (`Sandbox::start`) while the test holds what it waits on, its stderr read as it comes (`Running`). The
-//! briefing's workload pages and its document are `workload`'s; the directories a session starts in (git repositories
-//! and folders under the home) and a store that keeps workspaces are `workspace`'s;
-//! people, series and meetings, and a neutral id's shape, are `series`'s.
+//! The black-box harness: every test drives the pinax binary (`PINAX_BIN`) in a `Sandbox` of its own.
 
 mod contract;
 mod crypt;
@@ -76,7 +34,6 @@ use std::process::{Command, Output, Stdio};
 /// never as red (its config's `red.setup`).
 pub const SETUP: &str = "setting up the test: ";
 
-/// A step of a test's setup that must succeed: `what` was being set up, and a failure says so (`SETUP`).
 pub(crate) trait SetUp<T> {
     fn set_up(self, what: &str) -> T;
 }
@@ -100,17 +57,11 @@ pub const DEFAULT_NOW: &str = "2026-01-15T09:00:00Z";
 
 /// One test's world.
 pub struct Sandbox {
-    /// The temporary directory, which holds the link and the directory it names; removed with the sandbox.
     _dir: tempfile::TempDir,
-    /// The link every run names the sandbox by (`root`).
     link: PathBuf,
-    /// The directory the link names (`real`), canonical.
     real: PathBuf,
     now: String,
-    /// Changes to the environment every run sees, in the order the test made them: a value set, or `None` for a
-    /// variable removed.
     extra: Vec<(String, Option<String>)>,
-    /// Whether a GnuPG key was made or used here, so an agent may be running in the sandbox's GnuPG home (`gpg`).
     gpg_used: std::cell::Cell<bool>,
 }
 
@@ -178,7 +129,6 @@ pub struct Running {
     seen: Vec<String>,
 }
 
-/// How long a test waits for a running command's next line before it fails: far past what any run here takes.
 const LINE_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl Running {
@@ -222,7 +172,6 @@ impl Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // A run the test let go of (it failed first) is never left behind.
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -258,8 +207,6 @@ pub fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(rel)
 }
 
-/// Copies the directory tree at `from` to `to`, making `to` and every directory below it (walkdir's walk, for
-/// fixtures that hold only directories and regular files).
 fn copy_tree(from: &Path, to: &Path) {
     for entry in walkdir::WalkDir::new(from) {
         let entry = entry.set_up(&format!("walking {}", from.display()));
@@ -281,11 +228,12 @@ impl Default for Sandbox {
 impl Sandbox {
     pub fn new() -> Sandbox {
         let dir = tempfile::Builder::new().prefix("pinax-spec-").tempdir().expect("a temporary directory");
+        // The sandbox is reached through a symbolic link, as macOS reaches temporary directories through /var ->
+        // /private/var, so code that resolves links names another path on Linux too.
         // Short names: gpg's sockets live in GNUPGHOME, under the link, and a socket's path has a length limit (about
         // 107 bytes on Linux, 104 on macOS, whose temporary directory is long already).
-        // `real` is canonical, as what a path under the link resolves to is: the temporary directory itself may sit
-        // behind a link (macOS's /var is /private/var), so `real()` holds there as on Linux (P53). The link stays
-        // under the temporary directory as the system names it.
+        // `real` is canonical: the temporary directory itself may sit behind a link (macOS's /var), so it holds there
+        // as on Linux.
         let canonical = fs::canonicalize(dir.path()).expect("a temporary directory");
         let (real, link) = (canonical.join("real"), dir.path().join("l"));
         for d in ["home", "gnupg", "dstask"] {
@@ -345,7 +293,6 @@ impl Sandbox {
         if let Some(path) = std::env::var_os("PATH") {
             c.env("PATH", path);
         }
-        // The store, the home and the GnuPG home under the link; the rest by the directory it names.
         let (root, real) = (self.root(), self.real());
         c.env("HOME", root.join("home"))
             .env("GNUPGHOME", root.join("gnupg"))
@@ -553,7 +500,6 @@ impl Runner<'_> {
         self
     }
 
-    /// The command it runs with `args`.
     fn command(&self, args: &[&str]) -> Command {
         let mut c = self.sandbox.command(&self.program, &self.cwd);
         for (k, v) in &self.env {
@@ -563,8 +509,6 @@ impl Runner<'_> {
         c
     }
 
-    /// What a failure to start it says: for the binary under test, that it may not be built (the loop's red step
-    /// reads it as the setup's failure).
     fn runs(&self) -> String {
         if self.program == bin() {
             "pinax runs (is PINAX_BIN built?)".to_owned()

@@ -1,5 +1,4 @@
-//! git repositories in the sandbox: the store made one, and its changes committed, with the sandbox's identity and
-//! configuration (`gitconfig` under its root).
+//! git repositories in the sandbox: the store made one, and its changes committed.
 
 use std::fs;
 use std::path::Path;

@@ -1,52 +1,35 @@
-//! `pinax commit` and `pinax reindex --staged` (ST17; brain.py's `cmd_commit`, `_store_relpath`, `_classify_path`,
-//! `_stageable`, `_git_add`, `_stage_text`, `_covered`, `_generated_files`, `_log_insert` and `_reindex_staged`;
-//! test_slow_commit's Paths, Refusals, VersionSkew and GeneratedMessage, test_fast_paths, test_fast_commit_msg's
-//! PathRefusals, and the commit refusals of test_slow_gate_clock and test_fast_clock).
-//!
-//! A commit records exactly the paths it is given: each classified before anything is staged (a typo stages
-//! nothing), a directory covering its files, a path deleted in the working tree or with `git rm` staged as a
-//! deletion. Another session's staged change is never committed: the commit refuses while one is staged, and leaves
-//! it staged. Its `--log` entry goes into the staged log.md as well as the working one, so another session's
-//! uncommitted entries stay out of the commit. Every refusal leaves HEAD, the index and the working tree as they
-//! were. The generated files are regenerated from the staged tree by `reindex --staged`, which leaves a working copy
-//! with edits of its own alone. Under the fixed clock a commit is refused unless the store opts in.
+//! `pinax commit` and `pinax reindex --staged` (brain.py `cmd_commit`, `_classify_path`, `_stageable`, `_reindex_staged`).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
 use pinax_spec::{PAGE, Run, STAMP, Sandbox, fm};
 
-/// The refusal of a commit verb under the fixed clock, in a store that has not opted in.
 const FIXED_CLOCK: &str = "pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts \
                            in, with `git config pinax.fixedClockCommits true`)";
 
-/// The refusal of a store newer than the binary.
 const NEWER: &str = "store v99 is newer than this CLI (v23): rebuild before committing";
 
-/// The harness's date, as a log entry carries it.
 const TODAY: &str = "2026-01-15";
 
-/// A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
-/// what a commit records.
+// A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
+// what a commit records.
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.passing_hooks_store();
     s
 }
 
-/// A project page titled `title`.
 fn project(title: &str) -> String {
     fm(title, "project", "active", &[], "")
 }
 
-/// `pinax commit <args>`.
 fn commit(s: &Sandbox, args: &[&str]) -> Run {
     let mut all = vec!["commit"];
     all.extend(args);
     s.pinax(&all)
 }
 
-/// HEAD, the staged names and the working tree's status: what a refusal leaves as it was.
 fn state(s: &Sandbox) -> (String, String, String) {
     (
         s.git(&["rev-parse", "HEAD"]).ok().stdout,
@@ -55,33 +38,26 @@ fn state(s: &Sandbox) -> (String, String, String) {
     )
 }
 
-/// The names the index holds changed from HEAD.
 fn staged(s: &Sandbox) -> String {
     s.git(&["diff", "--cached", "--name-only"]).ok().stdout
 }
 
-/// How many commits HEAD has.
 fn count(s: &Sandbox) -> usize {
     s.git(&["rev-list", "--count", "HEAD"]).ok().stdout.trim().parse().expect("a count")
 }
 
-/// Whether the index holds `path`.
 fn tracked(s: &Sandbox, path: &str) -> bool {
     !s.git(&["ls-files", "--", path]).ok().stdout.trim().is_empty()
 }
 
-/// `rev:path`'s text, decrypted.
 fn show(s: &Sandbox, at: &str) -> String {
     s.git(&["show", "--textconv", at]).ok().stdout
 }
 
-/// The last commit's whole message.
 fn message(s: &Sandbox) -> String {
     s.git(&["log", "-1", "--format=%B"]).ok().stdout.trim_end().to_owned()
 }
 
-/// `pinax commit <args>` refused with `why` (a line of its stderr), exit 1 and nothing on stdout, leaving HEAD, the
-/// index and the working tree as they were.
 #[track_caller]
 fn refused(s: &Sandbox, args: &[&str], why: &str) -> Run {
     let before = state(s);
@@ -92,8 +68,6 @@ fn refused(s: &Sandbox, args: &[&str], why: &str) -> Run {
     run
 }
 
-// ------------------------------------------------------------------ paths
-
 #[test]
 fn every_kind_of_path_in_one_commit() {
     let s = store();
@@ -101,7 +75,6 @@ fn every_kind_of_path_in_one_commit() {
         s.write(&format!("projects/{slug}.md"), &project(slug));
     }
     let n = count(&s);
-    // A directory covers its files.
     commit(&s, &["projects"]).ok();
     assert_eq!(count(&s), n + 1);
     assert!(["p1", "p2", "p3", "p4", "p5"].iter().all(|p| tracked(&s, &format!("projects/{p}.md"))));
@@ -140,7 +113,6 @@ fn every_kind_of_path_in_one_commit() {
     let left: Vec<&str> = status.lines().filter(|l| &l[3..] != "index.md").collect();
     assert_eq!(left, Vec::<&str>::new());
     assert!(show(&s, "HEAD:projects/p5.md").contains("changed"));
-    // A path an earlier commit deleted is in neither the working tree, the index nor HEAD.
     refused(&s, &["projects/p1.md"], "pinax: projects/p1.md: no such path in the working tree, the index or HEAD");
 }
 
@@ -198,7 +170,6 @@ fn a_path_inside_the_store_is_its_whatever_form_names_it() {
     s.write("log.md", "# Log\n\n- 2026-01-01 — x\n");
     s.write("projects/p1.md", &project("P1"));
     let p1 = s.store().join("projects/p1.md");
-    // `..` inside a bare path, `../` from a bucket, and an absolute path.
     s.pinax_in(&s.store().join("projects"), &["commit", "projects/../log.md"]).ok();
     assert!(tracked(&s, "log.md"));
     s.pinax(&["commit", p1.to_str().expect("UTF-8")]).ok();
@@ -210,8 +181,6 @@ fn a_path_inside_the_store_is_its_whatever_form_names_it() {
     s.pinax_in(&s.store(), &["commit", "./log.md"]).ok();
     assert!(show(&s, "HEAD:log.md").contains("2026-01-03"));
 }
-
-// ------------------------------------------------------------------ refusals
 
 #[test]
 fn a_typo_refuses_before_anything_is_staged() {
@@ -357,14 +326,11 @@ fn whether_anything_is_staged_is_asked_of_the_blobs() {
     assert_eq!(count(&s), n + 1);
 }
 
-// ------------------------------------------------------------------ the log entry
-
 #[test]
 fn the_log_entry_goes_into_the_staged_and_the_working_log() {
     let s = store();
     s.pinax(&["log", "an earlier entry"]).ok();
     commit(&s, &["log.md"]).ok();
-    // Another session's entry, typed but not committed.
     s.pinax(&["log", "theirs, uncommitted"]).ok();
     s.write("projects/mine.md", &project("Mine"));
     commit(&s, &["--log", "mine", "projects/mine.md"]).ok();
@@ -391,8 +357,6 @@ fn a_log_entry_alone_is_a_commit() {
     );
     assert_eq!(show(&s, "HEAD:log.md"), s.read("log.md"));
 }
-
-// ------------------------------------------------------------------ the message
 
 #[test]
 fn the_generated_message_and_a_generated_m_end_to_end() {
@@ -436,8 +400,6 @@ fn a_mechanical_message_carries_the_trailer() {
     commit(&s, &["-m", "brain sync: stamp v22\n\nBrain-Mechanical: true", "log.md"]).ok();
     assert_eq!(message(&s), "brain sync: stamp v22\n\nBrain-Mechanical: true", "brain's trailer counts");
 }
-
-// ------------------------------------------------------------------ reindex --staged
 
 #[test]
 fn the_staged_reindex_keeps_another_session_s_page_out() {
@@ -487,7 +449,6 @@ fn the_staged_reindex_stages_ciphertext() {
     assert!(raw.as_bytes().starts_with(pinax_spec::CRYPT_HEADER), "index.md is staged encrypted");
 }
 
-/// mocs/people.md with a "Where they appear" column and one person's row.
 const PEOPLE: &str = "---\ntitle: People\nkind: moc\nstatus: active\nowner: me\ncreated: 2026-12-01\nupdated: \
                       2026-12-01\nsummary: who\ntags: [people]\n---\n\n# People\n\n| Person | Where they appear |\n\
                       |---|---|\n| [[pat]] | — |\n";

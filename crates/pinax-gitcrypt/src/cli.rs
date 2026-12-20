@@ -1,9 +1,6 @@
-//! git-crypt, run on one store: found as its tool says (PINAX_GITCRYPT > the path the build baked in > PATH) and
-//! named by its absolute path; run in the store with its own directory and git's first on PATH (git-crypt runs
-//! `git`), without the variables that would point git at another repository; and the files an unlock reads and
-//! writes beside it (D-017): the key file `--key-file` names, a key staged in, then renamed over,
-//! `git-crypt/keys/default` in a git directory (its owner's alone), and the unlock lock (`pinax/unlock.lock` in a git
-//! directory). The store's working files are the fs adapter's to write (D-006).
+//! git-crypt run on one store (D-017): named by its absolute path, with git's directory first on PATH and without the
+//! variables that would point git at another repository; and the files an unlock reads and writes beside it. The
+//! store's working files are the fs adapter's to write (D-006).
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -21,22 +18,17 @@ pub struct GitCryptCli<'a> {
     tool: Tool,
     git: Tool,
     store: PathBuf,
-    /// PATH's value, which the tools are looked up on and git-crypt runs with.
     path: Option<OsString>,
-    /// The working directory, against which a tool named by a relative path is read.
     cwd: PathBuf,
-    /// The variables git reads to find a repository (git's own list, from the git adapter): git-crypt runs git, which
-    /// must find the store's repository, never a caller's.
+    // git-crypt runs git, which must find the store's repository, never a caller's.
     local_vars: Box<dyn Fn() -> Vec<OsString> + 'a>,
 }
 
-/// The prefix of a key staged beside where it is installed.
 const STAGED_KEY: &str = ".pinax-key-";
 
 impl<'a> GitCryptCli<'a> {
-    /// git-crypt as `tool` finds it, with git as `git` finds it, on the store at `store`; `path` is PATH's value and
-    /// `cwd` the working directory, read once at the composition root; `local_vars` gives the variables git-crypt's
-    /// runs must not inherit.
+    /// git-crypt as `tool` finds it, with git as `git` finds it, on the store at `store`; `local_vars` gives the variables
+    /// its runs must not inherit.
     pub fn new(
         tool: Tool,
         git: Tool,
@@ -48,8 +40,6 @@ impl<'a> GitCryptCli<'a> {
         GitCryptCli { tool, git, store, path, cwd, local_vars }
     }
 
-    /// `git-crypt <args>` in the store, run to its end; what it said on stderr (else why it did not run) when it
-    /// failed.
     fn verb(&self, args: &[&str]) -> Result<(), String> {
         let program = self.program()?;
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
@@ -62,7 +52,6 @@ impl<'a> GitCryptCli<'a> {
         }
     }
 
-    /// `git-crypt <args>` in the store, `input` on its stdin.
     fn run(&self, program: &Path, args: &[OsString], input: &[u8]) -> RunOutcome {
         let dirs = [Some(program.to_path_buf()), self.git.locate(self.path.as_deref(), &self.cwd)]
             .into_iter()
@@ -152,7 +141,6 @@ impl GitCrypt for GitCryptCli<'_> {
     }
 }
 
-/// A key staged beside where it is installed.
 struct Staged(tempfile::NamedTempFile);
 
 impl StagedKey for Staged {

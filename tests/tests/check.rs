@@ -1,23 +1,11 @@
-//! `pinax check [paths] [--strict]` on the working tree (E09): the store-state rule G1 (a locked or plain store
-//! fails before anything is read), the configuration's errors, each page's validation (tests/tests/fields.rs has its
-//! rules), and, when no path is named, the store's pass: the link lint, `with`/`subject` naming person pages, and
-//! PERSONAL.md (brain.py's `cmd_check` on the working tree, `_personal_findings` and `_config_tracking_warning`; the
-//! working-tree cases of test_fast_gate, the check cases of test_fast_config, test_slow_config and test_fast_fields).
-//!
-//! Every finding goes to stderr, the warnings first (`warning: …`), then the errors (`error: …`), then their count,
-//! `pinax check: N error(s)`, and the exit status is 1; a store with no error prints nothing and exits 0. With
-//! `--strict` the warnings count as errors. An error a pending migration is about (a `kind` the schema no longer
-//! has, `progress` on a tracker-linked page) is a warning, marked as deferred, until the store is stamped at the
-//! CLI's format.
+//! `pinax check [paths] [--strict]` on the working tree (brain.py `cmd_check`, `_personal_findings`, `_config_tracking_warning`).
 
 use pinax_spec::{PAGE, Run, Sandbox, fm};
 
-/// The count line of a check with `n` errors.
 fn count(n: usize) -> String {
     format!("pinax check: {n} error(s)")
 }
 
-/// A clean store holding each (path, text) of `pages`.
 fn store(pages: &[(&str, &str)]) -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
@@ -27,24 +15,19 @@ fn store(pages: &[(&str, &str)]) -> Sandbox {
     s
 }
 
-/// `pinax check <args>`.
 fn check(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["check"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// A page with nothing to report.
 fn good(title: &str) -> String {
     fm(title, "project", "active", &[], "")
 }
 
-/// The broken-link error of `target` in `source`, without its `error: `.
 fn broken(source: &str, target: &str) -> String {
     format!("{source}: broken link [[{target}]] — no such page")
 }
-
-// ------------------------------------------------------------------ the verdict
 
 #[test]
 fn a_clean_store_says_nothing() {
@@ -85,8 +68,6 @@ fn strict_fails_on_warnings_alone() {
     let run = check(&s, &["--strict"]).code(1);
     assert_eq!(run.said(), ["warning: projects/a.md: status done but no 'finished' date", &count(1)]);
 }
-
-// ------------------------------------------------------------------ G1: only an unlocked store is checked
 
 #[test]
 fn a_locked_store_fails_before_anything_is_read() {
@@ -149,8 +130,6 @@ fn a_page_still_ciphertext_is_an_error() {
     assert_eq!(run.errors(), ["projects/x.md: still ciphertext — run `pinax encrypt --unlock`"]);
 }
 
-// ------------------------------------------------------------------ the configuration
-
 #[test]
 fn the_configuration_is_judged_first_and_with_paths_named() {
     let s = store(&[("projects/p.md", &good("P"))]);
@@ -212,8 +191,6 @@ fn a_directory_that_is_no_repository_has_no_tracking_warning() {
     assert_eq!(run.said(), Vec::<&str>::new());
 }
 
-// ------------------------------------------------------------------ the paths named
-
 #[test]
 fn paths_named_are_judged_alone_with_no_store_pass() {
     let s = store(&[
@@ -247,8 +224,6 @@ fn the_configuration_s_errors_come_before_the_pages() {
         ]
     );
 }
-
-// ------------------------------------------------------------------ the store's pass: links and PERSONAL.md
 
 #[test]
 fn a_relative_markdown_link_is_a_warning() {
@@ -367,8 +342,6 @@ fn personal_md_is_judged() {
         }
     }
 }
-
-// ------------------------------------------------------------------ a pending migration
 
 #[test]
 fn an_error_a_pending_migration_is_about_is_deferred_until_the_store_is_stamped() {

@@ -1,40 +1,24 @@
-//! `pinax links [--strict] [--json]` (E08): the link lint (brain.py's `_link_lint`, `_page_wiki_targets`,
-//! `_verbatim_spans`, `_link_universe`, `_link_problem` and `cmd_links`; the link cases of test_fast_gate and
-//! test_fast_fields).
-//!
-//! Internal links are `[[wikilinks]]`: a bare slug resolves by file name across the store's markdown files (what git
-//! sees, never under a hidden directory or tmp/), a path form by its store path. A broken or ambiguous one is an
-//! error. A relative markdown link (`[text](../x.md)`) is a warning; an external one (a scheme, an in-page anchor) and
-//! an image are nothing. The links read are a page's `parent` (a bare one too), `source`, `links`, `with` and
-//! `subject`, and its body outside the verbatim spans (code fences, inline code, HTML comments). The sources are the
-//! pages, then index.md and PERSONAL.md; log.md, the manual's files, raw/ and log-archive/ are never linted.
-//!
-//! Warnings, then errors, go to stderr, then the count of errors; `links ok` on stdout when there is neither. The exit
-//! status is 1 on errors, and on warnings with --strict. `--json` prints `{"errors": […], "warnings": […]}` as
-//! Python's `json.dumps(indent=2)` does, non-ASCII escaped.
+//! `pinax links [--strict] [--json]` (brain.py `_link_lint`, `_page_wiki_targets`, `_verbatim_spans`, `_link_universe`,
+//! `_link_problem`, `cmd_links`; the link cases of test_fast_gate and test_fast_fields).
 
 use std::fs;
 
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox};
 
-/// A page with frontmatter titled `title`, its body after it.
 fn page(title: &str, body: &str) -> String {
     format!("---\ntitle: {title}\nkind: project\nstatus: active\nowner: me\n---\n\n{body}")
 }
 
-/// `pinax links <args>`.
 fn links(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["links"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// The broken-link error of `target` in `source`.
 fn broken(source: &str, target: &str) -> String {
     format!("error: {source}: broken link [[{target}]] — no such page")
 }
 
-/// A store holding `projects/l.md` with `body`, and `others` (path, text) beside it.
 fn store(body: &str, others: &[(&str, &str)]) -> Sandbox {
     let s = Sandbox::new();
     s.write("projects/l.md", &page("L", body));
@@ -44,14 +28,11 @@ fn store(body: &str, others: &[(&str, &str)]) -> Sandbox {
     s
 }
 
-/// The errors and warnings `links` reports for `body` in `projects/l.md` beside `others`, without the count line.
 fn reported(body: &str, others: &[(&str, &str)]) -> Vec<String> {
     let s = store(body, others);
     let run = links(&s, &[]);
     run.said().into_iter().filter(|l| !l.starts_with("pinax links: ")).map(str::to_owned).collect()
 }
-
-// ------------------------------------------------------------------ a clean store, broken and ambiguous links
 
 #[test]
 fn a_store_whose_links_resolve_is_ok() {
@@ -167,8 +148,6 @@ fn a_page_without_frontmatter_and_a_nested_page_are_linted() {
     );
 }
 
-// ------------------------------------------------------------------ exempt files and directories
-
 #[test]
 fn the_manual_the_log_raw_and_the_archives_are_never_linted() {
     let s = Sandbox::new();
@@ -235,8 +214,6 @@ fn a_page_that_cannot_be_read_is_skipped_and_still_satisfies_a_link() {
     assert_eq!(links(&s, &[]).ok().stdout, "links ok\n");
 }
 
-// ------------------------------------------------------------------ the frontmatter's links
-
 #[test]
 fn parent_source_links_with_and_subject_are_links() {
     let fm = "---\ntitle: L\nkind: project\nstatus: active\nparent: \"[[p-nope]]\"\nsource: \"[[s-nope]]\"\nlinks:\n  - \
@@ -270,8 +247,6 @@ fn a_link_in_a_field_that_is_not_a_reference_is_not_linted() {
     s.write("projects/l.md", fm);
     assert_eq!(links(&s, &[]).ok().stdout, "links ok\n");
 }
-
-// ------------------------------------------------------------------ verbatim spans
 
 #[test]
 fn links_in_code_fences_are_left_alone() {
@@ -307,9 +282,6 @@ fn inline_code_and_html_comments_are_left_alone() {
     assert_eq!(reported(body, &[]), [broken("projects/l.md", "out"), broken("projects/l.md", "out2")]);
 }
 
-// ------------------------------------------------------------------ markdown links
-
-/// The warning a relative markdown link to `target` in projects/l.md gives.
 fn relative(target: &str) -> String {
     format!(
         "warning: projects/l.md: relative markdown link ({target}) — internal links are [[wikilinks]], external ones \
@@ -355,8 +327,6 @@ fn warnings_come_before_errors() {
     );
 }
 
-// ------------------------------------------------------------------ --json
-
 #[test]
 fn json_is_the_errors_and_the_warnings_as_python_prints_them() {
     let s = store("[x](x.md) [[nope]] [[café]]\n", &[]);
@@ -379,8 +349,6 @@ fn json_of_a_clean_store_is_empty_lists_and_strict_fails_it_on_warnings() {
     let run = links(&s, &["--json", "--strict"]).code(1);
     assert_eq!(run.json()["warnings"].as_array().map(Vec::len), Some(1));
 }
-
-// ------------------------------------------------------------------ the store's state
 
 #[test]
 fn a_locked_store_refuses_it() {

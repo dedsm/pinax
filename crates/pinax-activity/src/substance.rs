@@ -1,8 +1,5 @@
-//! What counts as a change (brain.py 7057–7166: `_fold`, `_decode`, `_substance`, `_raw_body`, `_log_diff`,
-//! `_log_net`, `_stem_index`, `_log_targets`): a page's substance is its `status` line and its body lines outside the
-//! generated regions, each folded (its wikilinks blanked, its whitespace dropped), so a link rewrite or a reflow is no
-//! change; a log file's new lines are those a commit adds that it removes nowhere else, so a line moved between log
-//! files is none.
+//! What counts as a change (brain.py 7057–7166: `_fold`, `_decode`, `_substance`, `_raw_body`, `_log_diff`, `_log_net`,
+//! `_stem_index`, `_log_targets`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -15,26 +12,20 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Value, stem};
 use regex::Regex;
 
-/// A wikilink as the fold blanks it: anything between `[[` and `]]` on one line.
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[[^\]\n]*\]\]").expect("a valid pattern"));
 
-/// A run of whitespace.
 static SPACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").expect("a valid pattern"));
 
-/// A page's substance: its status (none without frontmatter or without one), and its folded non-empty body lines.
 pub(crate) type Substance = (Option<String>, Vec<String>);
 
-/// `line` with every wikilink blanked to `[[]]` and all whitespace removed: what is left is what a person wrote.
 pub(crate) fn fold(line: &str) -> String {
     SPACE.replace_all(&LINK.replace_all(line, "[[]]"), "").into_owned()
 }
 
-/// `bytes` as text: invalid UTF-8 replaced, CRLF read as LF.
 pub(crate) fn decode(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
 
-/// The substance of a page written `text` (none: absent). A page without a closing `---` is all body.
 pub(crate) fn substance(text: Option<&str>) -> Substance {
     let Some(text) = text else { return (None, Vec::new()) };
     let page = parse(text);
@@ -43,15 +34,11 @@ pub(crate) fn substance(text: Option<&str>) -> Substance {
     (status, body.split('\n').map(fold).filter(|f| !f.is_empty()).collect())
 }
 
-/// A page's body as written (none: absent), for telling a change confined to the frontmatter from a body change that
-/// is not substantive.
 pub(crate) fn raw_body(text: Option<&str>) -> Option<String> {
     let text = text?;
     Some(parse(text).map_or_else(|| text.to_owned(), |p| p.body().to_owned()))
 }
 
-/// The folded lines going from `old` to `new` (none: absent) removes, and the (folded, raw) non-blank lines it adds,
-/// by a diff of the folded lines.
 fn log_diff(old: Option<&str>, new: Option<&str>) -> (Vec<String>, Vec<(String, String)>) {
     let a_raw: Vec<&str> = old.unwrap_or_default().split('\n').collect();
     let b_raw: Vec<&str> = new.unwrap_or_default().split('\n').collect();
@@ -65,9 +52,8 @@ fn log_diff(old: Option<&str>, new: Option<&str>) -> (Vec<String>, Vec<(String, 
     (removed, added)
 }
 
-/// The raw lines a commit adds to its log files, `changes` being every (old, new) log file it touches (none: absent).
-/// Compared folded, so a reflow or a link rewrite adds nothing; and the lines the commit removes from any of them are
-/// pooled first, so a line moved within a file or between files (a rotation into log-archive/) is not new.
+// Compared folded, so a reflow or a link rewrite adds nothing; the lines the commit removes from any of them are
+// pooled first, so a line moved within a file or between files (a rotation into log-archive/) is not new.
 pub(crate) fn log_net(changes: &[(Option<String>, Option<String>)]) -> Vec<String> {
     let diffs: Vec<_> = changes.iter().map(|(old, new)| log_diff(old.as_deref(), new.as_deref())).collect();
     let mut pool: BTreeMap<&str, usize> = BTreeMap::new();
@@ -88,7 +74,6 @@ pub(crate) fn log_net(changes: &[(Option<String>, Option<String>)]) -> Vec<Strin
     out
 }
 
-/// The pages of `pages` by their stem.
 pub(crate) fn stems(pages: &BTreeSet<RelPath>) -> BTreeMap<&str, Vec<&RelPath>> {
     let mut found: BTreeMap<&str, Vec<&RelPath>> = BTreeMap::new();
     for p in pages {
@@ -97,8 +82,7 @@ pub(crate) fn stems(pages: &BTreeSet<RelPath>) -> BTreeMap<&str, Vec<&RelPath>> 
     found
 }
 
-/// The pages a log line names, resolved as the linter resolves them: a path form must be a page, a bare stem must
-/// name exactly one (an ambiguous stem names none).
+// A path form must be a page, a bare stem must name exactly one, as the linter resolves them.
 pub(crate) fn log_targets<'p>(
     line: &str,
     pages: &'p BTreeSet<RelPath>,

@@ -1,13 +1,5 @@
 //! The review (brain.py 8922–9312: `cmd_review`, `_review_window`, `_review_dated_json`, `_horizon_json`; 6929–6992
-//! `_collect`, 6566–6583 `_read_focus` and `_recent_log`, 6859–6891 `_goal_rollup`): the read-only briefing, computed
-//! once from the same reading and briefing `day` and `health` compute, so the three never disagree. It is the one view
-//! the review's text and its JSON both render (the Views context's `review`): the focus pointer, the quarter's goals
-//! with their live children, the horizon, the live work by attention, the blocked, the never verified, the overdue
-//! (pages, milestones and tasks), the quiet past their threshold, the clock, the store's upkeep (oversized, unreadable,
-//! undigested and drifted pages, the `now` page), the recent log, dstask's open tasks and the inbox.
-//!
-//! The weekly cut (`review --since N`) is its own view: what started, finished or was touched inside the window, the
-//! log entries in it, and the live work left untouched.
+//! `_collect`, 6566–6583 `_read_focus` and `_recent_log`, 6859–6891 `_goal_rollup`): the read-only briefing and the weekly cut.
 
 use pinax_capture::inbox::captures;
 use pinax_capture::log::entry_dates;
@@ -29,10 +21,8 @@ pub const OVERSIZE_LINES: usize = 300;
 /// A raw file is heavy, and the review lists it undigested, from this many KiB.
 pub const DIGEST_MIN_KIB: u64 = DIGEST_MIN_BYTES / 1024;
 
-/// The page column is never wider than this.
 const WIDTH_MAX: usize = 34;
 
-/// The line of index.md that names the current focus.
 const FOCUS_MARK: &str = "**▶ Current focus:**";
 
 /// A page as the review lists it: its path, its frontmatter, and its days since its activity when the review shows
@@ -133,12 +123,10 @@ pub struct ReviewReads<'a> {
     pub log: usize,
 }
 
-/// The focus pointer index.md names (brain's `_read_focus`).
 fn focus_pointer(index: &str) -> Option<String> {
     index.lines().filter_map(|l| l.strip_prefix(FOCUS_MARK)).map(str::trim).find(|l| !l.is_empty()).map(str::to_owned)
 }
 
-/// The milestones a page has, (done, total), when it has any.
 fn milestones(listed: &Listed) -> Option<(usize, usize)> {
     let total = listed.milestones.len();
     (total > 0).then(|| (listed.milestones.iter().filter(|m| m.ticked).count(), total))

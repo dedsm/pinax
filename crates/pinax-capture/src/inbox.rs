@@ -7,8 +7,7 @@ use pinax_kernel::relpath::RelPath;
 use crate::capture::INBOX_DIR;
 use crate::findings::Name;
 
-/// The date a capture at `path` was taken, as its name says when it is a capture's
-/// (`<YYYY-MM-DD>-<HHMM>-e-<8 hex>.md`); none for a file added by hand under another name.
+/// The date a capture at `path` was taken, as its name says; none for a file added by hand under another name.
 pub fn captured_on(path: &RelPath) -> Option<Date> {
     let name = path.as_str().rsplit('/').next().unwrap_or_default();
     Name::of(name).and_then(|n| n.date.parse().ok())

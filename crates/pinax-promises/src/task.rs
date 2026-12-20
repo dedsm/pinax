@@ -99,7 +99,6 @@ pub enum TaskRead {
 
 #[cfg(test)]
 impl Task {
-    /// A pending task `uuid` with no tags, project or dates: what a test of the domain starts from.
     pub(crate) fn bare(uuid: &str) -> Task {
         Task {
             uuid: uuid.into(),

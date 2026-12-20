@@ -1,15 +1,5 @@
 //! Milestones (brain.py 6689–6800, `_milestone_scan` and `_milestone_findings`): the checkbox lines under a page's
-//! `## Milestones` heading, to the next `#` or `##` heading (a `###` subsection stays inside). A dated one reads
-//! `- [ ] YYYY-MM-DD — <text>`: a real date, an em dash, then the text. A line that starts like a date (year first or
-//! last, any separator) but is not one would be passed over by every date reader in silence, so a check reports it on
-//! a work page (a goal, an initiative, a project or an area).
-//!
-//! The page is read in two of its texts (`texts::PageTexts`, which the Links context's blanking module builds: generated
-//! regions and verbatim spans are its facts), each line kept: its text with its generated regions blanked, for a
-//! line's words, and that text with its verbatim spans blanked too, as the lints read it, for where the milestones
-//! are. So an example in a code fence or a comment, and the CLI's own text in a generated region, is no milestone; a
-//! line's number is its number in the file. A near miss comes back as a value (`NearMiss`), as the state lint hands
-//! back its readings: how much it weighs is the caller's (the commit gate refuses one a commit adds, D-009).
+//! `## Milestones` heading.
 
 use std::sync::LazyLock;
 
@@ -27,18 +17,11 @@ use crate::texts::PageTexts;
 /// The form a dated milestone takes.
 pub const MILESTONE_FORM: &str = "- [ ] YYYY-MM-DD — <text>";
 
-/// The patterns a scan reads with, compiled once.
 struct Patterns {
-    /// The section's heading.
     section: Regex,
-    /// A heading that ends it.
     end: Regex,
-    /// A checkbox line: its tick and what follows it.
     checkbox: Regex,
-    /// A well-formed dated milestone: its date and its text.
     dated: Regex,
-    /// What starts like a date: year first or year last, any separator, no digit after it (brain's `(?!\d)`, which
-    /// the regex crate does not have: a match is followed by a non-digit or nothing, which is the same test).
     datelike: Regex,
 }
 
@@ -132,7 +115,6 @@ pub fn near_misses(page: &Page, texts: &PageTexts) -> Vec<NearMiss> {
 mod tests {
     use super::*;
 
-    /// The texts of a page written `raw` and read as `lintable`, with no generated region.
     fn texts(raw: &str, lintable: &str) -> PageTexts {
         PageTexts::new(raw.to_owned(), raw.to_owned(), lintable.to_owned())
     }

@@ -1,6 +1,4 @@
-//! The layers a value comes from, lowest first (brain's `Config.sources`): the registry's default, the store's
-//! pinax.toml, then this machine's local.toml. Page fields and command-line flags are above them, applied by the
-//! readers that take them.
+//! The layers a value comes from, lowest first (brain's `Config.sources`).
 
 use std::fmt;
 

@@ -1,21 +1,5 @@
 //! Relocation: `pinax mv PAGE DEST` (brain.py 5051–5190, `cmd_mv`, with 1808–1823 `_sub_outside_verbatim` and
-//! 4808–4818 `_rewritable_files`; the modules' rewrite is not carried over), and `rename`, several pages renamed at
-//! once with each link keeping its form (4926–4943 `_link_rewriter`, what `mv --neutral` rewrites with; the names
-//! are the Meetings context's to pick, and N2's commit plan its hook's).
-//!
-//! The mechanical half of archiving or renaming a page: without it, moving a page breaks every path-qualified
-//! `[[bucket/slug]]` link to it, and renaming breaks the bare ones too. In brain's order: the page may move (a bucket
-//! page, or a note leaving raw/ as an event page), the destination is `<bucket>/<slug>` under the slug whitelist `new`
-//! uses, nothing is there, and a rename keeps stems store-unique both ways (the new stem is no other file's, and the
-//! old one was no other file's, or the rewrite would take links meant for that file). Then every link to the page is
-//! rewritten store-wide, textually and outside the verbatim spans, frontmatter included: its path form always, its
-//! bare form on a rename, a padded `[[ x ]]` made tight. raw/ is immutable and the root's AGENTS.md, CLAUDE.md and
-//! README.md carry example links, so they never change. The moved page's `updated` is stamped; its status or kind
-//! is judged against the bucket, a note and never a refusal (judgment stays with the caller).
-//!
-//! Everything is computed before anything is written, so a refusal leaves the store as it was (brain moved the file
-//! first, and refused an invalid adoption after it). The caller writes the files, removes the old path, rebuilds
-//! index.md and prints the lines.
+//! 4808–4818 `_rewritable_files`) and `rename` (4926–4943 `_link_rewriter`).
 
 use std::sync::LazyLock;
 
@@ -38,7 +22,7 @@ use crate::hooks::{Moving, RelocationHook, Said};
 use crate::lint::EXAMPLE_FILES;
 use crate::verbatim::spans;
 
-/// The buckets' names, sorted, as brain lists them.
+// brain lists the buckets' names sorted.
 static BUCKETS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
     let mut names = Bucket::NAMES.to_vec();
     names.sort_unstable();
@@ -88,13 +72,14 @@ impl From<Refusal> for RelocateError {
     }
 }
 
-/// A refusal with `code` saying `why`.
 fn refuse(code: RefusalCode, why: String) -> RelocateError {
     RelocateError::Refused(Refusal::new(code, why))
 }
 
 /// The move `request` asks for, in `store` (its `listed` being the files git sees before the move), `hooks` being
 /// what other contexts add, today being `today`.
+// Everything is computed before anything is written, so a refusal leaves the store as it was (brain moved the file
+// first, and refused an invalid adoption after it).
 pub fn relocate(
     request: &Request<'_>,
     store: &Store<'_>,
@@ -139,7 +124,6 @@ pub fn relocate(
         stems_stay_unique(store.listed, from, old, new)?;
     }
 
-    // The store as it is once the page has moved.
     let after: Vec<RelPath> = store.listed.iter().filter(|p| *p != from).cloned().chain([to.clone()]).collect();
     let old_ref = from.as_str().strip_suffix(".md").unwrap_or(from.as_str());
     let new_ref = link_ref(to.as_str(), &shared_stems(&after));
@@ -283,9 +267,6 @@ pub fn rename(renames: &[(RelPath, RelPath)], store: &Store<'_>, today: Date) ->
     Ok(Renaming { writes: moved.into_iter().chain(others).collect(), removes, rewritten, total })
 }
 
-/// The path `dest` names and its bucket: `<bucket>/<slug>` with `.md` optional, read as a slug is (`Slug::parse`:
-/// slashes at its ends, repeated ones and `.` parts read away, each part in the whitelist), of two parts or more, the
-/// first a bucket.
 fn destination(dest: &str, from: &RelPath) -> Result<(RelPath, Bucket), RelocateError> {
     let invalid = || {
         let why = format!("invalid destination '{dest}' — use <bucket>/<slug>, e.g. archive/{}", stem(from.as_str()));
@@ -303,8 +284,7 @@ fn destination(dest: &str, from: &RelPath) -> Result<(RelPath, Bucket), Relocate
     Ok((to, bucket))
 }
 
-/// StemClash unless renaming the page at `from` from the stem `old` to `new` keeps every bare link naming one file:
-/// no other markdown file has `new`, and none has `old` (a bare `[[old]]` meant for it would be taken).
+// A bare `[[old]]` meant for another file would be taken by the rewrite.
 fn stems_stay_unique(listed: &[RelPath], from: &RelPath, old: &str, new: &str) -> Result<(), RelocateError> {
     let others = |wanted: &str| {
         let found: Vec<&str> =
@@ -328,13 +308,11 @@ fn stems_stay_unique(listed: &[RelPath], from: &RelPath, old: &str, new: &str) -
     Ok(())
 }
 
-/// A link to `target`: `[[`, padding, the target, padding, then the `]`, `|` or `#` that ends it, kept.
 fn link_to(target: &str) -> Regex {
     Regex::new(&format!(r"\[\[[ \t]*{}[ \t]*([\]|#])", regex::escape(target))).expect("a valid pattern")
 }
 
-/// The files a move's rewrite may change, in the store as it is after the move: every markdown file of the store
-/// (what git sees, hidden directories and `tmp/` out), by path, but raw/ and the root's example files.
+// raw/ is immutable, and the root's AGENTS.md, CLAUDE.md and README.md carry example links, so they never change.
 fn rewritable(listed: &[RelPath]) -> Vec<&RelPath> {
     let mut files: Vec<&RelPath> =
         discover::markdown(listed).filter(|p| !EXAMPLE_FILES.contains(&p.as_str()) && !event::is_raw(p)).collect();
@@ -343,7 +321,6 @@ fn rewritable(listed: &[RelPath]) -> Vec<&RelPath> {
     files
 }
 
-/// `text` with each match of `pattern` outside its verbatim spans made a link to `target`, and how many there were.
 fn sub_outside_verbatim(pattern: &Regex, target: &str, text: &str) -> (String, usize) {
     let sub = |segment: &str, out: &mut String| {
         let mut n = 0;
@@ -368,8 +345,6 @@ fn sub_outside_verbatim(pattern: &Regex, target: &str, text: &str) -> (String, u
     (out, n)
 }
 
-/// The notes on a page moved into `bucket` that does not belong there: archive/ holds finished work, and any other
-/// bucket the pages of its kind.
 fn misfiled(page: &Page, bucket: Bucket, reference: &str) -> Option<String> {
     let python = |key: &str| page.get(key).map_or_else(|| "None".to_owned(), Value::to_python_str);
     if bucket == Bucket::Archive {
@@ -403,7 +378,6 @@ mod tests {
         "2026-01-15".parse().expect("a date")
     }
 
-    /// The move of `from` to `dest` in a store of `files`, each listed.
     fn moved(
         from: &str,
         dest: &str,

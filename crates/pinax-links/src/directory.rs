@@ -1,8 +1,5 @@
 //! The directories, mocs/people.md and mocs/orgs.md (brain.py 3615–3731: `DIRECTORIES`, `PEOPLE_COL_RE`,
-//! `_table_cells`, `_directory_render`): their tables are the author's, but the "Where they appear" column is a
-//! projection of the link graph, which reindex regenerates in every table that has one. A row whose first cell links
-//! a page carrying the directory's tag gets the pages that link to it (by its slug or its path), sorted, or `—`; a
-//! row without such a page keeps what is typed.
+//! `_table_cells`, `_directory_render`).
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -14,28 +11,21 @@ use regex::Regex;
 use crate::generated::{Catalog, Entry, GeneratedFile, MEETINGS};
 use crate::wikilink::{page_targets, wikilink_targets};
 
-/// The people directory's path.
 const PEOPLE: RelPath = RelPath::from_static("mocs/people.md");
 
-/// The organisations directory's path.
 const ORGS: RelPath = RelPath::from_static("mocs/orgs.md");
 
 /// The directories, each with the tag its rows' pages carry.
 pub static DIRECTORIES: [Directory; 2] =
     [Directory { path: PEOPLE, tag: ShapeTag::Person }, Directory { path: ORGS, tag: ShapeTag::Org }];
 
-/// The generated files whose links are no appearances: each directory links the pages of its entries' (an org's row
-/// lists its people), and so does the meetings directory, which the Meetings context generates; counting them would
-/// put one projection into another.
+// Counting these would put one projection into another: each directory links its entries' pages.
 pub(crate) const NOT_APPEARANCES: [RelPath; 3] = [PEOPLE, ORGS, MEETINGS];
 
-/// A header cell of the generated column.
 static COLUMN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)where\s+they\s+appear").expect("a valid pattern"));
 
-/// A table's separator row.
 static SEPARATOR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\s|:-]+$").expect("a valid pattern"));
 
-/// A wikilink inside a cell, whose pipes are no cell's.
 static WIKILINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[[^\]\n]*\]\]").expect("a valid pattern"));
 
 /// A directory MOC, and the tag its rows' pages carry.
@@ -45,8 +35,6 @@ pub struct Directory {
     pub tag: ShapeTag,
 }
 
-/// The cells of a table row, split on its pipes: a pipe inside a `[[wiki|link]]` and an escaped one (`\|`) split
-/// nothing, and come back as they were when the cells are joined with `|`.
 fn cells(row: &str) -> Vec<String> {
     let masked = row.replace("\\|", "\u{1}");
     let masked = WIKILINK.replace_all(&masked, |c: &regex::Captures<'_>| c[0].replace('|', "\u{0}"));
@@ -54,7 +42,6 @@ fn cells(row: &str) -> Vec<String> {
 }
 
 impl Directory {
-    /// The appearances of each page carrying the tag, by its path without `.md`; and those pages by their slug.
     fn appearances<'a>(&self, catalog: &'a Catalog) -> (BTreeMap<String, String>, BTreeMap<&'a str, Vec<String>>) {
         let tag = self.tag.name();
         let listed: Vec<&Entry> = catalog.pages().iter().filter(|e| e.has_tag(tag)).collect();

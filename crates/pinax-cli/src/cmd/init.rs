@@ -1,13 +1,8 @@
-//! `pinax init [DIR] [--gpg-key K|--no-gpg]` (brain.py's `cmd_init`, 12808–12880): a new store, made whole or not at
-//! all by lifecycle's `make`, which runs the steps in brain's order and undoes them when one fails. Here each step
-//! another context owns is wired to its owner: git-crypt's key and recipient to the Encryption context's GitCrypt,
-//! the filter to its `set_filter`, the dates to the Pages context's normalize, the hooks to the Commits context's;
-//! the manual's tables come from config's keys and the verbs here.
+//! `pinax init [DIR] [--gpg-key K|--no-gpg]` (brain.py's `cmd_init`, 12808–12880).
 //!
 //! The key is passed to `git-crypt add-gpg-user` as given (`--gpg-key`, else git's user.signingkey): Pinax resolves
-//! and checks no key of its own (ST23's scope change); a key git-crypt refuses is its failure. Without `--gpg-key`,
-//! the signing key is read once the repository exists (as the new repository reads it), so a store with no key to
-//! encrypt to is made and removed again, where brain asked git before: either way nothing is left.
+//! and checks no key of its own. Without `--gpg-key`, the signing key is read once the repository exists, so a store
+//! with no key to encrypt to is made and removed again.
 
 use std::io::Write;
 
@@ -21,8 +16,6 @@ use pinax_pages::normalize::{Target, normalize};
 use super::{Context, Ran, install_hooks, unreadable};
 use crate::args::{InitArgs, VerbsTable};
 
-/// Runs `init` with `args`: the store made and said on `out`, exit 0; or the refusal on `err`, exit 1, and nothing
-/// left behind.
 pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let key = match (&args.gpg_key, args.no_gpg) {
         (_, true) => Key::None,

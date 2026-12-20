@@ -1,27 +1,19 @@
-//! git's `-z` listings, split here once: the NUL-separated paths of `ls-files`, `diff --name-only` and `diff-files`,
-//! and the records of `ls-files -s` and `ls-tree`. Every path is a raw name, never quoted (no port of brain's
-//! `_git_unquote`, D-003).
+//! git's `-z` listings, split here once (no port of brain's `_git_unquote`, D-003).
 
 use pinax_kernel::relpath::RelPath;
 
-/// The fields of a `-z` listing, less the empty one its closing NUL leaves.
 pub(crate) fn fields(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
     bytes.split(|b| *b == 0).filter(|f| !f.is_empty())
 }
 
-/// The paths of a `-z` listing as text, a byte that is not UTF-8 replaced.
 pub(crate) fn names(bytes: &[u8]) -> impl Iterator<Item = String> + '_ {
     fields(bytes).map(|n| String::from_utf8_lossy(n).into_owned())
 }
 
-/// The store paths of a `-z` listing: a path that is not UTF-8 or not a store path names no page and holds no sign
-/// Pinax reads.
 pub(crate) fn store_paths(bytes: &[u8]) -> impl Iterator<Item = RelPath> + '_ {
     fields(bytes).filter_map(|p| std::str::from_utf8(p).ok()).filter_map(|p| RelPath::new(p).ok())
 }
 
-/// One entry of `git ls-tree -z` (`<mode> SP <type> SP <id> TAB <path>`) or `git ls-files -s -z`
-/// (`<mode> SP <id> SP <stage> TAB <path>`): its three words and its path.
 pub(crate) fn entries(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
     fields(bytes).filter_map(|record| {
         let record = std::str::from_utf8(record).ok()?;

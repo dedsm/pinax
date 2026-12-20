@@ -1,7 +1,5 @@
 //! The sequence matcher behind every "did you mean" (brain's `difflib.SequenceMatcher` and `get_close_matches`), over
-//! the `similar` crate (D-003) rather than a port of CPython's: a suggestion may differ from brain's in an edge case,
-//! never in whether a near name is offered for a plain typo. Each caller passes its own cutoff (0.6 for config keys,
-//! 0.8 for fields, 0.5 for renames).
+//! the `similar` crate (D-003).
 
 use std::hash::Hash;
 use std::ops::Range;

@@ -1,6 +1,4 @@
-//! A store brought to a new machine (brain.py's `cmd_clone`, 12899–12917): the clone into a place nothing holds yet,
-//! through this context's RepoSetup, and what `pinax clone` says when it leaves the clone locked. The hooks and the
-//! unlock that follow are the Commits and Encryption contexts' own, which the composition root runs after it.
+//! A store brought to a new machine (brain.py's `cmd_clone`, 12899–12917).
 
 use std::path::Path;
 
@@ -9,8 +7,9 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use crate::init::pinax_for;
 use crate::ports::{Place, RepoSetup};
 
-/// Clones `url` (a path read from the working directory `from`) into the place `setup` reaches at `dest`: refused, nothing touched, when something other than an
-/// empty directory is there; refused with git's words, whatever was made removed, when git fails.
+/// Clones `url` (a path read from the working directory `from`) into the place `setup` reaches at `dest`: refused,
+/// nothing touched, when something other than an empty directory is there; refused with git's words, whatever was
+/// made removed, when git fails.
 pub fn clone(dest: &Path, url: &str, from: &Path, setup: &dyn RepoSetup) -> Result<(), Refusal> {
     let place = setup.place();
     if place == Place::Taken {
@@ -37,7 +36,6 @@ mod tests {
 
     use super::*;
 
-    /// A place in memory, and the clones asked of it.
     struct Ground {
         place: Place,
         cloned: Result<(), String>,

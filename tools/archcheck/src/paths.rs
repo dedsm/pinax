@@ -1,6 +1,6 @@
-//! A1: every path of the tree is in exactly one context's `paths`; each context's `published` parts name files of its
-//! own, once they are written; and the glossary the declaration names is a file of the tree. The tree's paths are what
-//! git sees: tracked files and the untracked ones it does not ignore, so a new file is judged before it is committed.
+//! A1: every path of the tree is in exactly one context's `paths`, each context's `published` parts name files of its
+//! own, and the glossary the declaration names is a file of the tree. The tree's paths are what git sees: tracked files
+//! and the untracked ones it does not ignore.
 
 use std::path::Path;
 use std::process::Command;
@@ -10,7 +10,6 @@ use globset::{Glob, GlobBuilder, GlobSet, GlobSetBuilder};
 use crate::declaration::{Context, Declaration};
 use crate::report::{Report, Rule};
 
-/// The files git sees in the tree at `root`, relative to it, sorted.
 pub fn files(root: &Path) -> Result<Vec<String>, String> {
     let out = Command::new("git")
         .current_dir(root)
@@ -27,7 +26,6 @@ pub fn files(root: &Path) -> Result<Vec<String>, String> {
     Ok(files)
 }
 
-/// Each context's `paths`, compiled: `*` stays within a directory, `**` crosses them.
 pub struct Owners {
     sets: Vec<(String, GlobSet)>,
 }
@@ -45,7 +43,6 @@ impl Owners {
         Ok(Owners { sets })
     }
 
-    /// The ids of the contexts whose `paths` hold `path`.
     pub fn of(&self, path: &str) -> Vec<&str> {
         self.sets.iter().filter(|(_, set)| set.is_match(path)).map(|(id, _)| id.as_str()).collect()
     }
@@ -67,14 +64,9 @@ pub fn check(files: &[String], owners: &Owners, report: &mut Report) {
     }
 }
 
-/// A1 for the published parts: a context owns the parts it publishes, so each of their globs lies within its own
-/// `paths`. No glob library decides whether one glob's paths are all another's, so each is judged by what it can name:
-/// the path it reads as with each wildcard a plain name (`crates/*/src/hook.rs` is `crates/x/src/hook.rs`, which is no
-/// one context's), and every file of the tree it matches.
-///
-/// And each glob names a file of the tree, or a rename would silence the glossary gap the loop's brief reads from it.
-/// As D-004 treats a read, a glob that names no file is a note while what it names is not written yet (the context's
-/// crate, or a module its `surface` declares) and a crossing once it is, or when the context has no crate to wait for.
+// Our own code: D-031, "published glob containment".
+// Each glob also names a file of the tree, or a rename would silence the glossary gap. As D-004 treats a read, a glob
+// that names no file is a note while what it names is not written yet, and a crossing once it is.
 pub fn check_published(declaration: &Declaration, files: &[String], owners: &Owners, report: &mut Report) {
     for c in &declaration.contexts {
         for p in &c.published {
@@ -103,9 +95,6 @@ pub fn check_published(declaration: &Declaration, files: &[String], owners: &Own
     }
 }
 
-/// What a published glob of `c` names that is not written yet, if anything: its crate, when no file of the tree is in
-/// it; else the module of its surface the glob lies in (`<crate>/src/<module>.rs` or `<crate>/src/<module>/…`), when
-/// no file of that module is written.
 fn unwritten(c: &Context, pattern: &str, files: &[String]) -> Option<String> {
     let krate = c.krate.as_deref()?;
     let written = |prefix: &str| files.iter().any(|f| f.starts_with(prefix));
@@ -121,8 +110,6 @@ fn unwritten(c: &Context, pattern: &str, files: &[String]) -> Option<String> {
         .then(|| format!("the module {module} of its surface"))
 }
 
-/// A1 for the glossary: the published language's document the declaration names is a file of the tree, so the
-/// glossary gap names a file a story can list.
 pub fn check_glossary(declaration: &Declaration, files: &[String], report: &mut Report) {
     let glossary = &declaration.project.glossary;
     if !files.contains(glossary) {
@@ -130,7 +117,6 @@ pub fn check_glossary(declaration: &Declaration, files: &[String], report: &mut 
     }
 }
 
-/// The path a glob reads as with each wildcard (`**`, `*`, `?`) a plain name.
 fn sample(pattern: &str) -> String {
     pattern.replace("**", "x").replace(['*', '?'], "x")
 }

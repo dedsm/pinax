@@ -1,11 +1,5 @@
-//! `pinax encrypt --status [--json]`: the store's crypt state, what it rests on and its remedy (brain.py's
-//! `_encrypt_status`). It exits 0 whatever the state: the state is its answer. `pinax encrypt --deep [--json]`: the
-//! state, then the Gate's deep findings over history (`pinax_gate::deep`), on stderr (in the document with `--json`),
-//! or the clean line; exit 1 with any finding.
-//! `pinax encrypt --unlock [--key-file F]`: the unlock, under the unlock lock (brain.py's `cmd_encrypt`); the
-//! procedure is the Encryption context's (`unlock`), the hooks it installs first the Commits context's.
-//! `pinax encrypt --lock`, `--verify-key` and `--repoint`: the Encryption context's `lock`, `keys::verify_key` and
-//! `repoint`, each line they say printed here.
+//! `pinax encrypt` in its modes: `--status`, `--deep`, `--unlock`, `--lock`, `--verify-key` and `--repoint` (brain.py's
+//! `_encrypt_status`, `cmd_encrypt`).
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -23,7 +17,7 @@ use super::{Context, Ran, Stop, install_hooks, json};
 use crate::args::EncryptArgs;
 use crate::root::expand_user;
 
-/// The `--json` document: brain's shape, uncontracted (the glossary's "Contracts").
+// Brain's shape, uncontracted (the glossary's "Contracts").
 #[derive(Serialize)]
 struct Status {
     state: &'static str,
@@ -34,13 +28,10 @@ struct Status {
     findings: Option<Vec<String>>,
 }
 
-/// The line an unlock ends with.
 const UNLOCKED: &str = "unlocked";
 
-/// The line a deep check with no finding prints.
 const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed file, every message is generated";
 
-/// Runs `encrypt` in its mode: `--unlock`, `--lock`, `--verify-key`, `--repoint`, `--deep`, or `--status`.
 pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.unlock {
         unlocked(args.key_file.as_deref(), cx, out, err)?;
@@ -81,9 +72,6 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
     Ok(0)
 }
 
-/// The unlock `--unlock` runs, from the key file `named` when one is given: under the unlock lock (after another
-/// command's unlock, never during it), each step it says printed, then its last line, `unlocked` (`clone --key-file`
-/// runs it too).
 pub(super) fn unlocked(
     named: Option<&Path>,
     cx: &Context<'_>,
@@ -96,12 +84,10 @@ pub(super) fn unlocked(
     Ok(())
 }
 
-/// The key file `--key-file` names: `~` expanded, read from the working directory.
 fn key_file(named: &Path, cx: &Context<'_>) -> PathBuf {
     cx.cwd.join(expand_user(named, cx.home))
 }
 
-/// The unlock, each step it says printed as it goes (a key replaced on stderr, the rest on stdout).
 pub(super) fn unlock(
     key_file: Option<&Path>,
     cx: &Context<'_>,
@@ -121,9 +107,6 @@ pub(super) fn unlock(
     ran
 }
 
-/// Prints `state` as text (`state: <name>[ (<detail>)]`, then `remedy: <remedy>` when there is one) or as JSON, and
-/// with the deep check's `findings`, each on stderr (in the document with `--json`) or the clean line: exit 1 with
-/// any.
 fn status(
     args: &EncryptArgs,
     state: &CryptState,

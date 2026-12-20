@@ -1,34 +1,19 @@
-//! `pinax log [MSG] [--for P]` and `pinax rotate-log [--threshold --keep --force]` (E56): brain.py's `cmd_log`,
-//! `_log_insert`, `_append_log_entry`, `_recent_log`, `_archived_log`, `_log_entry_groups`, `cmd_rotate_log` and
-//! `msg_rotate_log` (the log cases of test_fast_encryption and test_slow_encryption, the rotate cases of
-//! test_slow_activity and test_fast_commit_msg's rotate line, renamed).
-//!
-//! `log MSG` puts `- <today> — MSG` above log.md's first entry (newest first), making log.md with its header when it
-//! is not there, and prints the entry. `log --for P` prints the entries of log.md that link to P (by its stem or by
-//! its path) and those of the yearly archives under log-archive/ that link to its stem, newest first, each once; or
-//! `(no log entries for <stem>)`. `rotate-log` moves the entries past the newest `--keep` (150) out of log.md when it
-//! is longer than `--threshold` (400) lines, or always with `--force`; while the entries it keeps still run past the
-//! threshold it keeps fewer, never fewer than 20. An entry moves with its continuation lines (blank or indented) into
-//! log-archive/<its year>.md, above what the archive already holds; trailing free text stays in log.md. It prints
-//! what it moved and the `pinax commit -m` line that commits it, and commits nothing itself.
+//! `pinax log` and `pinax rotate-log` (brain.py `cmd_log`, `_log_insert`, `_append_log_entry`, `_recent_log`, `_archived_log`,
+//! `_log_entry_groups`, `cmd_rotate_log`, `msg_rotate_log`; the log cases of test_fast_encryption and test_slow_encryption,
+//! the rotate cases of test_slow_activity and test_fast_commit_msg).
 
 use pinax_spec::{Run, Sandbox, fm};
 
-/// The instant every run here is at.
 const NOW: &str = "2026-12-09T12:00:00Z";
 
-/// log.md's header, as `log` writes it on a store without one.
 const HEADER: &str = "# Log\n\nAppend-only activity log. Newest first.\n\n";
 
-/// A new archive's header for `year`, as `rotate-log` writes it.
 fn archive_header(year: &str) -> String {
     format!("# Log archive {year}\n\nRotated out of log.md by `pinax rotate-log`. Newest first.\n\n")
 }
 
-/// What a locked store says to any of these verbs.
 const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
 
-/// A store with project-x and areas/home, at `NOW`.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW);
     s.clean_store();
@@ -37,22 +22,18 @@ fn store() -> Sandbox {
     s
 }
 
-/// `pinax log <args>`.
 fn log(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["log"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// `pinax rotate-log <args>`.
 fn rotate(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["rotate-log"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// `n` dated entries, newest first, from 2026-12-08 down a day each, `text <i>` each, with `extra` continuation
-/// lines after each.
 fn entries(n: usize, extra: &[&str]) -> String {
     let mut out = String::new();
     for i in 0..n {
@@ -65,7 +46,6 @@ fn entries(n: usize, extra: &[&str]) -> String {
     out
 }
 
-/// The date `back` days before `from` (YYYY-MM-DD), counting the calendar's months and leap years.
 fn day_before(from: &str, back: usize) -> String {
     let (mut y, mut m, mut d): (i32, u32, u32) =
         (from[..4].parse().unwrap(), from[5..7].parse().unwrap(), from[8..].parse().unwrap());
@@ -85,8 +65,6 @@ fn day_before(from: &str, back: usize) -> String {
     }
     format!("{y:04}-{m:02}-{d:02}")
 }
-
-// ------------------------------------------------------------------ log MSG
 
 #[test]
 fn the_first_entry_makes_log_md_with_its_header() {
@@ -133,9 +111,6 @@ fn no_message_is_refused() {
     }
 }
 
-// ------------------------------------------------------------------ log --for P
-
-/// A store whose log.md and archives name project-x and home in each form.
 fn logged() -> Sandbox {
     let s = store();
     s.write(
@@ -218,8 +193,6 @@ fn for_reads_what_rotate_log_moved() {
     rotate(&s, &["--force", "--keep", "1"]).ok();
     assert_eq!(log(&s, &["--for", "home"]).ok().stdout, "- 2026-12-08 — [[home]] new\n- 2026-12-01 — [[home]] old\n");
 }
-
-// ------------------------------------------------------------------ rotate-log
 
 #[test]
 fn with_no_log_md_there_is_nothing_to_rotate() {
@@ -378,8 +351,6 @@ fn rotate_log_commits_nothing() {
     let status = s.git(&["status", "--porcelain"]).ok().stdout;
     assert_eq!(status, " M log.md\n?? log-archive/\n");
 }
-
-// ------------------------------------------------------------------ the store's state
 
 #[test]
 fn a_locked_store_refuses_each_of_them() {

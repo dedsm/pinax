@@ -1,9 +1,4 @@
-//! `pinax init [DIR] [--gpg-key K|--no-gpg]`: a new store, made whole or not at all. Its manual and files, a git
-//! repository on `main` (whatever init.defaultBranch says), git-crypt's key, encrypted to one GPG recipient (the key
-//! given, else git's user.signingkey, passed to git-crypt as given) or kept symmetric (--no-gpg), the filter by
-//! absolute path and required, the stamp and the hooks; nothing committed. A refusal leaves nothing behind (brain.py's
-//! `cmd_init`, 12808–12880; brain's test_slow_hooks Init and test_slow_encryption InitWithGpg cases, its key
-//! resolution's refusals now git-crypt's own, ST23's scope change).
+//! `pinax init` (brain.py `cmd_init`, 12808–12880; test_slow_hooks' Init and test_slow_encryption's InitWithGpg).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -19,28 +14,23 @@ fn path(p: &Path) -> &str {
     p.to_str().expect("UTF-8")
 }
 
-/// A directory under the sandbox's root that is not the store `PINAX_DIR` names.
 fn fresh(s: &Sandbox) -> PathBuf {
     s.root().join("fresh")
 }
 
-/// The value of `key` in the repository at `dir`, `None` when it is unset.
 fn config(s: &Sandbox, dir: &Path, key: &str) -> Option<String> {
     let run = s.git_in(dir, &["config", "--get", key]);
     (run.code == 0).then(|| run.stdout.trim_end().to_owned())
 }
 
-/// Sets `key` in the sandbox's global git configuration.
 fn global(s: &Sandbox, key: &str, value: &str) {
     s.git_in(s.root(), &["config", "--global", key, value]).ok();
 }
 
-/// What `init` prints on stdout for the store at `dest`, the first commit run with `prefix` before `pinax`.
 fn initialised(dest: &Path, prefix: &str) -> String {
     initialised_as(dest, &dest.display().to_string(), prefix)
 }
 
-/// What `init` prints on stdout for the store at `dest`, `quoted` as a shell reads it.
 fn initialised_as(dest: &Path, quoted: &str, prefix: &str) -> String {
     format!(
         "initialised {d} (branch main, v23, encrypted, hooks installed); nothing is committed yet. First commit:\n  \
@@ -49,7 +39,6 @@ fn initialised_as(dest: &Path, quoted: &str, prefix: &str) -> String {
     )
 }
 
-/// The names in `dir`, sorted; none when it is not there.
 fn listing(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
         .map(|entries| entries.map(|e| e.expect("an entry").file_name().to_string_lossy().into_owned()).collect())
@@ -58,39 +47,31 @@ fn listing(dir: &Path) -> Vec<String> {
     names
 }
 
-// ------------------------------------------------------------------ the store it makes
-
 #[test]
 fn init_makes_an_unlocked_store_on_main_with_its_hooks_and_nothing_committed() {
     let s = Sandbox::new();
-    // init.defaultBranch=master in the global configuration: init still says main.
     global(&s, "init.defaultBranch", "master");
     let dest = fresh(&s);
     let run = s.pinax(&["init", path(&dest), "--no-gpg"]).ok();
-    // The store PINAX_DIR names is another: the first commit names this one.
     assert_eq!(run.stdout, initialised(&dest, &format!("PINAX_DIR={} ", dest.display())));
     let git = |args: &[&str]| s.git_in(&dest, args).ok().stdout.trim_end().to_owned();
     assert_eq!(git(&["symbolic-ref", "--short", "HEAD"]), "main");
     assert_eq!(git(&["rev-list", "--all", "--count"]), "0");
     let read = |rel: &str| fs::read_to_string(dest.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
     assert_eq!(read(".pinax-version"), "23\n");
-    // The scaffold's sentinel dates were restamped (normalize), from the clock.
     for moc in ["mocs/now.md", "mocs/goals.md", "mocs/people.md"] {
         assert!(!read(moc).contains("1970-01-01"), "{moc}: {}", read(moc));
         assert!(read(moc).contains("created: 2026-01-15\n"), "{moc}: {}", read(moc));
     }
-    // The fixed files, and pinax.toml is the scaffold `config --defaults` prints.
     assert_eq!(read(".gitattributes"), GITATTRIBUTES);
     assert_eq!(read(".gitignore"), GITIGNORE);
     assert_eq!(read("pinax.toml"), s.pinax(&["config", "--defaults"]).ok().stdout);
-    // The manual, never the examples.
     for rel in ["AGENTS.md", "CLAUDE.md", "PERSONAL.md", "README.md", "log.md", "workspaces.md", "mocs/now.md"] {
         assert!(dest.join(rel).is_file(), "{rel}");
     }
     assert!(dest.join(".agents/rules/encryption.md").is_file());
     assert!(!dest.join("examples").exists());
     assert!(!dest.join("brain.toml").exists());
-    // git-crypt's key, and the filter naming git-crypt by its absolute path, required.
     assert!(dest.join(".git/git-crypt/keys/default").is_file());
     let gc = git_crypt();
     for (key, verb) in [
@@ -101,7 +82,6 @@ fn init_makes_an_unlocked_store_on_main_with_its_hooks_and_nothing_committed() {
         assert_eq!(config(&s, &dest, key), Some(format!("{} {verb}", gc.display())), "{key}");
     }
     assert_eq!(config(&s, &dest, "filter.git-crypt.required").as_deref(), Some("true"));
-    // Unlocked, its hooks installed and verified.
     let here = [("PINAX_DIR", path(&dest))];
     assert_eq!(s.pinax_env(&here, &["encrypt", "--status"]).ok().stdout, "state: unlocked\n");
     assert_eq!(s.pinax_env(&here, &["hooks", "--check"]).ok().stdout, "hooks: installed\n");
@@ -111,7 +91,6 @@ fn init_makes_an_unlocked_store_on_main_with_its_hooks_and_nothing_committed() {
 fn init_with_no_directory_makes_the_store_pinax_names() {
     let s = Sandbox::new();
     let run = s.initialised_store().ok();
-    // A bare `pinax` reaches it: the first commit needs no prefix.
     assert_eq!(run.stdout, initialised(&s.store(), ""));
     assert_eq!(s.pinax(&["version"]).ok().stdout, "cli v23, store v23\n");
 }
@@ -121,7 +100,6 @@ fn init_makes_the_store_store_names_and_the_first_commit_names_it() {
     let s = Sandbox::new();
     let dest = fresh(&s);
     let run = s.pinax(&["--store", path(&dest), "init", "--no-gpg"]).ok();
-    // A bare `pinax` reaches PINAX_DIR's store, not this one.
     assert_eq!(run.stdout, initialised(&dest, &format!("PINAX_DIR={} ", dest.display())));
     assert!(dest.join(".pinax-version").is_file());
     assert!(!s.store().exists());
@@ -130,8 +108,7 @@ fn init_makes_the_store_store_names_and_the_first_commit_names_it() {
 #[test]
 fn a_relative_directory_is_made_from_the_working_directory_and_printed_as_a_shell_reads_it() {
     let s = Sandbox::new();
-    // The working directory is the sandbox's root, which the process knows with every link resolved (the link the
-    // sandbox's root is, and on macOS /var's to /private/var).
+    // The process knows the root with every link resolved (the link it is, and on macOS /var's to /private/var).
     let dest = fs::canonicalize(s.root()).expect("the root resolved").join("my store");
     let run = s.pinax(&["init", "my store", "--no-gpg"]).ok();
     let quoted = format!("'{}'", dest.display());
@@ -149,8 +126,6 @@ fn an_empty_directory_is_a_place_for_a_store() {
     assert!(dest.join("AGENTS.md").is_file());
 }
 
-// ------------------------------------------------------------------ the key
-
 #[test]
 fn init_encrypts_the_key_to_the_gpg_key_given_and_its_first_commit_passes_the_gate() {
     let s = Sandbox::new();
@@ -159,11 +134,8 @@ fn init_encrypts_the_key_to_the_gpg_key_given_and_its_first_commit_passes_the_ga
     let run = s.pinax(&["init", "--gpg-key", &fpr]).ok();
     assert!(run.stderr.contains(&format!("encrypting to {fpr}\n")), "{}", run.stderr);
     assert!(dest.join(RECIPIENTS).join(format!("{fpr}.gpg")).is_file());
-    // The pinned git-crypt's own file is the one the encryption gate knows.
     assert_eq!(fs::read_to_string(dest.join(".git-crypt/.gitattributes")).expect("read"), GITCRYPT_ATTRIBUTES);
-    // The recipient decrypts to the checkout's key.
     s.pinax(&["encrypt", "--verify-key"]).ok();
-    // The first commit, as init says to make it, passes the gate, and nothing in history is plaintext.
     s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
     s.warm("off");
     let files = s.git(&["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).ok().stdout;
@@ -188,7 +160,6 @@ fn without_a_key_init_refuses_and_makes_nothing() {
     let run = s.initialised_store_with(&[]).code(1);
     assert!(run.stderr.ends_with(NO_KEY), "{}", run.stderr);
     assert!(!s.store().exists());
-    // An empty directory stays as it was.
     fs::create_dir(s.store()).expect("a directory");
     let run = s.initialised_store_with(&[]).code(1);
     assert!(run.stderr.ends_with(NO_KEY), "{}", run.stderr);
@@ -217,8 +188,6 @@ fn gpg_key_and_no_gpg_together_are_a_usage_error() {
     assert!(!s.store().exists());
 }
 
-// ------------------------------------------------------------------ refusals
-
 #[test]
 fn init_refuses_a_place_that_is_taken() {
     let s = Sandbox::new();
@@ -229,13 +198,11 @@ fn init_refuses_a_place_that_is_taken() {
     assert_eq!(run.stderr.lines().last(), Some(format!("pinax: {} {NOT_EMPTY}", dest.display()).as_str()));
     assert_eq!(listing(&dest), ["notes.md"]);
     assert_eq!(fs::read_to_string(dest.join("notes.md")).expect("read"), "mine\n");
-    // A file is no place for a store either.
     let file = s.root().join("file");
     fs::write(&file, "a file\n").expect("a file");
     let run = s.pinax(&["init", path(&file), "--no-gpg"]).code(1);
     assert_eq!(run.stderr.lines().last(), Some(format!("pinax: {} {NOT_EMPTY}", file.display()).as_str()));
     assert_eq!(fs::read_to_string(&file).expect("read"), "a file\n");
-    // Nor a link to nothing, which stays.
     let link = s.root().join("link");
     std::os::unix::fs::symlink(s.root().join("missing"), &link).expect("a link");
     let run = s.pinax(&["init", path(&link), "--no-gpg"]).code(1);
@@ -262,7 +229,6 @@ fn a_failure_after_the_store_is_made_removes_it() {
     let run = s.pinax_env(&env, &["init", "--no-gpg"]).code(1);
     assert!(run.stderr.ends_with("pinax: git-crypt init failed: simulated failure\n"), "{}", run.stderr);
     assert!(!s.store().exists());
-    // Run again with a git-crypt that works, it makes the store.
     s.initialised_store().ok();
 }
 

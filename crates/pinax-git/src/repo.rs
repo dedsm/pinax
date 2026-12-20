@@ -1,5 +1,4 @@
-//! The store's repository: what the crypt state asks of it (encryption's RepoProbe) and a path as HEAD and the index
-//! hold it (the kernel's Revisions). git's output is parsed here, once, into those types.
+//! The store's repository: encryption's RepoProbe and the kernel's Revisions, over git's output parsed here once.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -21,25 +20,17 @@ use crate::staged::Snapshot;
 #[derive(Debug)]
 pub struct Repo {
     pub(crate) git: Git,
-    /// The index a commit hook was given (its GIT_INDEX_FILE, absolute), which the staged reads keep when it is the
-    /// store's own.
     pub(crate) hook_index: Option<(PathBuf, PathBuf)>,
-    /// The staged tree's snapshot, listed once a run.
     pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
-    /// The checkout's own git directory (`rev-parse --absolute-git-dir`), asked once a run: git's run when it names
-    /// none.
     pub(crate) git_dir: OnceLock<Result<PathBuf, RunOutcome>>,
-    /// The hook's index, when it is the store's own (`own_index`), judged once a run.
     pub(crate) own_index: OnceLock<Option<PathBuf>>,
-    /// The variables a push and a rebase run with, as the composition root gives them.
     pub(crate) remote_env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 }
 
 /// The store's git config key that opts it in to commits under the fixed clock (the test seam's).
 pub const FIXED_CLOCK_COMMITS: &str = "pinax.fixedClockCommits";
 
-/// The git verbs that record a commit (brain's `GIT_COMMIT_VERBS`), each refused under the fixed clock unless the
-/// store opts in (the test seam's).
+/// The git verbs that record a commit (brain's `GIT_COMMIT_VERBS`).
 pub const COMMIT_VERBS: [&str; 8] = ["commit", "commit-tree", "merge", "cherry-pick", "revert", "rebase", "pull", "am"];
 
 impl Repo {
@@ -61,20 +52,17 @@ impl Repo {
         self.git.local_vars().to_vec()
     }
 
-    /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`, in its
-    /// own config, never a global one): what only a test store does.
+    /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`).
     pub fn fixed_clock_commits(&self) -> bool {
         self.git.fixed_clock_commits()
     }
 
-    /// The same repository, every git verb that records a commit refused with `refusal` (the fixed clock is in force;
-    /// its text as the composition root words it) unless the store opts in to fixed-clock commits.
+    /// The same repository, every git verb that records a commit refused with `refusal` unless the store opts in.
     pub fn with_fixed_clock(mut self, refusal: Option<String>) -> Repo {
         self.git = self.git.with_fixed_clock(refusal);
         self
     }
 
-    /// The output of a git command that must exit 0, or why it did not.
     fn output<I, S>(&self, args: I) -> Result<Vec<u8>, RevisionError>
     where
         I: IntoIterator<Item = S>,
@@ -85,14 +73,10 @@ impl Repo {
         out.ok().ok_or_else(|| RevisionError(why.unwrap_or_default()))
     }
 
-    /// A blob's bytes, by its id.
     fn blob(&self, id: &str) -> Result<Vec<u8>, RevisionError> {
         self.output(["cat-file", "blob", id])
     }
 
-    /// The checkout's own git directory (`rev-parse --absolute-git-dir`: a linked worktree's own), asked once a run,
-    /// as a run cannot move it: every index read, the crypt state's probes and the activity clock's cache read it
-    /// (`--no-optional-locks`: the clock takes no lock). git's run when it names none.
     pub(crate) fn git_directory(&self) -> Result<&Path, &RunOutcome> {
         self.git_dir
             .get_or_init(|| {
@@ -110,9 +94,8 @@ impl Repo {
     }
 }
 
-/// The top level of the working tree `cwd` is in (`git rev-parse --show-toplevel`, run there with the caller's
-/// environment, as git runs a hook: from the top of its working tree, its repository's variables set); none when
-/// `cwd` is in none, or git cannot say.
+/// The top level of the working tree `cwd` is in (`git rev-parse --show-toplevel`); none when `cwd` is in none, or git
+/// cannot say.
 pub fn toplevel(tool: &Tool, cwd: &Path) -> Option<PathBuf> {
     let out = pinax_exec::run::Command::new(tool.program())
         .args(["rev-parse", "--show-toplevel"])
@@ -275,13 +258,10 @@ impl RepoProbe for Repo {
     }
 }
 
-/// An entry of a listing, when its path is a store path.
 fn entry(path: &str, mode: &str, id: &str) -> Option<Entry> {
     Some(Entry { path: RelPath::new(path).ok()?, mode: FileMode::parse(mode)?, id: ObjectId::parse(id)? })
 }
 
-/// What a git command that changes the repository came to: nothing when it exits 0, else why (its stderr, else its
-/// detail).
 fn changed(out: RunOutcome) -> Result<(), String> {
     match out {
         RunOutcome::Ok(_) => Ok(()),
@@ -296,9 +276,7 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// `git <args>` in `dir`, in an environment of its own: only PATH kept (to find git), no global or system
-    /// configuration, and none of the caller's variables, so a GIT_DIR or GIT_INDEX_FILE the caller exports never
-    /// moves the test's writes onto another repository.
+    // Its own environment, so a GIT_DIR the caller exports never moves the test's writes onto another repository.
     pub(crate) fn git(dir: &Path, args: &[&str]) {
         let mut c = Command::new("git");
         c.env_clear().env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", "/dev/null").env("HOME", dir);
@@ -315,7 +293,6 @@ pub(crate) mod tests {
         assert!(ok, "git {args:?}");
     }
 
-    /// A repository in a temporary directory, with `files` committed.
     pub(crate) fn repo(files: &[(&str, &str)]) -> (tempfile::TempDir, Repo) {
         let dir = tempfile::tempdir().expect("a temporary directory");
         let git = |args: &[&str]| git(dir.path(), args);

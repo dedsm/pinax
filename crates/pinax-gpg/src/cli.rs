@@ -1,6 +1,5 @@
-//! gpg, found as its tool says (PINAX_GPG > the path the build baked in > PATH), run on a recipient file's bytes:
-//! `gpg --quiet [--batch] --decrypt`, the file on its stdin and the store's key on its stdout. gpg runs with the
-//! caller's environment (GNUPGHOME, GPG_TTY, the agent's socket), so the person's own keys and pinentry answer.
+//! gpg run on a recipient file's bytes: `gpg --quiet [--batch] --decrypt`, with the caller's environment (GNUPGHOME,
+//! GPG_TTY, the agent's socket), so the person's own keys and pinentry answer.
 
 use std::ffi::OsString;
 

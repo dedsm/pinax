@@ -1,6 +1,4 @@
-//! The Gate's own findings beside the contexts' (brain.py 2698–2707 `_config_tracking_warning`; 3121–3125 G1; 3190
-//! a page still ciphertext): the store's state, a page the check could not read, and a pinax.toml git would not
-//! carry to other machines.
+//! The Gate's own findings (brain.py 2698–2707 `_config_tracking_warning`; 3121–3125 G1; 3190 a page still ciphertext).
 
 use pinax_config::validate::STORE_FILE;
 use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};

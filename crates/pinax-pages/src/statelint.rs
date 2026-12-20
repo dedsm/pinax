@@ -1,14 +1,5 @@
 //! The state lint (brain.py 1946–2210, `_state_lint` and `_state_lint_page`): a page's body restating what a tracker
-//! holds, which rots the day the tracker moves on. It catches tokens, not claims: an issue key within 60 characters of
-//! a tracker status, a PR number within 40 of a PR state (either order), a tally of issues by state, a progress ratio,
-//! a project's tracker status.
-//!
-//! Only the body is read, line by line, from the page's texts (`texts::PageTexts`, which the Links context's blanking
-//! module builds: its verbatim spans and generated regions blanked, each line kept), so a line's number is its number
-//! in the file. The sections where naming a status is the point (Decisions, Drift, Tracker, Execution log,
-//! Wins: a `## ` heading's name before a dashed subtitle or a parenthesis), a line holding `~~` (a struck
-//! supersession) and a line marked `<!-- state-ok -->` (a genuine citation) are not read. How much a reading weighs is
-//! the caller's: the working tree's check warns, the commit gate refuses what a commit adds.
+//! holds.
 
 use std::sync::LazyLock;
 
@@ -21,13 +12,10 @@ use crate::py;
 use crate::rules;
 use crate::texts::PageTexts;
 
-/// A tracker's status word.
 const STATUS: &str = r"\b(?:Backlog|In Progress|In Review|Done|Canceled|Cancelled|Planned|Completed|Todo|Triage)\b";
 
-/// The sections where naming a status is the point, by their folded names.
 const EXEMPT_SECTIONS: [&str; 5] = ["decisions", "drift", "tracker", "execution log", "wins"];
 
-/// What strikes a superseded line through.
 const STRIKETHROUGH: &str = "~~";
 
 /// The mark of a genuine citation the rules would misread.
@@ -66,7 +54,6 @@ impl StateRule {
         }
     }
 
-    /// What it matches, compiled once.
     fn pattern(self) -> &'static Pattern {
         static PATTERNS: LazyLock<Vec<Pattern>> = LazyLock::new(|| {
             let re = |p: &str| Regex::new(p).expect("a valid pattern");
@@ -89,7 +76,6 @@ impl StateRule {
         &PATTERNS[self as usize]
     }
 
-    /// Its evidence on `line`, when the line breaks it.
     fn evidence(self, line: &str) -> Option<String> {
         let (left, right, gap) = match self.pattern() {
             Pattern::One(one) => return one.find(line).map(|m| py::strip(m.as_str()).to_owned()),
@@ -108,7 +94,6 @@ impl StateRule {
     }
 }
 
-/// What a rule matches on a line: one pattern, or two (either first) at most so many characters apart.
 enum Pattern {
     One(Regex),
     Near(Regex, Regex, usize),
@@ -139,14 +124,12 @@ impl Reading {
     }
 }
 
-/// The comparable name of a section heading: what comes before a dashed subtitle or a parenthesis, folded.
 fn section_name(heading: &str) -> String {
     static SUBTITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+[—–-]\s+|\s*\(").expect("a valid pattern"));
     let name = SUBTITLE.split(heading).next().unwrap_or_default();
     py::strip(name).to_lowercase()
 }
 
-/// The section heading `line` is, `## ` and not deeper, by its name.
 fn heading(line: &str) -> Option<&str> {
     static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^##\s+(.*?)\s*$").expect("a valid pattern"));
     if line.starts_with("###") {
@@ -155,7 +138,6 @@ fn heading(line: &str) -> Option<&str> {
     HEADING.captures(line).and_then(|c| c.get(1)).map(|m| m.as_str())
 }
 
-/// The first line of the body of `text`, a whole page: the line after the frontmatter's closing `---`, or 1.
 fn body_start(text: &str) -> usize {
     if !text.starts_with("---\n") {
         return 1;
@@ -198,7 +180,6 @@ pub fn readings(texts: &PageTexts) -> Vec<Reading> {
 mod tests {
     use super::*;
 
-    /// The texts of a page written `raw` and read as `lintable`, with no generated region.
     fn texts(raw: &str, lintable: &str) -> PageTexts {
         PageTexts::new(raw.to_owned(), raw.to_owned(), lintable.to_owned())
     }

@@ -1,7 +1,5 @@
-//! The meetings the day and health show (brain.py 8298–8332 `_meeting_items`, 8785–8787 the `meetings` token): an
-//! active series whose next meeting is overdue, or falls within `meetings.lead_days` of today, is a meeting item, and
-//! the `meetings` token counts the overdue ones. They reach the day through Attention's DatedSource and TokenSource
-//! ports, so Attention never depends on this context.
+//! The meetings the day and health show (brain.py 8298–8332 `_meeting_items`, 8785–8787 the `meetings` token), reaching
+//! Attention through its DatedSource and TokenSource ports.
 
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
@@ -17,7 +15,6 @@ use pinax_pages::resolve::RefIndex;
 use crate::meet::title;
 use crate::state::{Node, SeriesState, grace, is_active, is_series};
 
-/// The key of the days before a meeting it is shown.
 const LEAD_DAYS: &str = "meetings.lead_days";
 
 /// The store the meeting items come from: its pages with frontmatter, their references, its configuration, the
@@ -44,13 +41,10 @@ impl<'a> Meetings<'a> {
         Meetings { pages, index, config, sensitive, today, items: OnceCell::new() }
     }
 
-    /// The items, computed on first use.
     fn computed(&self) -> &Dated {
         self.items.get_or_init(|| self.items())
     }
 
-    /// The item of each active series with a next meeting that is overdue or within the lead days, the overdue ones
-    /// first; each sorted by date, then id.
     fn items(&self) -> Dated {
         let lead = self.config.value(LEAD_DAYS).as_int().unwrap_or(1);
         let mut series: Vec<&Node> = self.pages.iter().filter(|(_, p)| is_series(p) && is_active(p)).collect();
@@ -78,8 +72,6 @@ impl<'a> Meetings<'a> {
         dated
     }
 
-    /// The item for `st`'s next meeting on `next`, `days` from today: the planned page when there is one, else the
-    /// series page.
     fn item(&self, st: &SeriesState<'_>, series: &Node, next: Date, days: i64, flags: Vec<Flag>) -> Item {
         let planned = st.next_planned();
         let (path, page) = planned.map_or((&series.0, &series.1), |m| (m.path, m.page));

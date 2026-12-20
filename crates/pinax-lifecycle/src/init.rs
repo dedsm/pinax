@@ -1,10 +1,5 @@
-//! A new store (brain.py's `cmd_init`, 12808–12880): what it holds before its first commit, how it is made, and
-//! what `pinax init` says. The store is the scaffold (`manual`, the manual's tables in place), the fixed
-//! `.gitattributes` and `.gitignore` (the Encryption context's bytes) and `pinax.toml`, the scaffold `config
-//! --defaults` prints. `make` runs init in brain's order and undoes it whole when a step fails: the place and the
-//! repository through this context's RepoSetup, the files and the stamp through the store writer, and the steps other
-//! contexts own (git-crypt, the filter, normalize, the hooks, the store's state) through `Owners`, which the
-//! composition root wires to each owner, as an unlock takes its hooks step.
+//! A new store (brain.py's `cmd_init`, 12808–12880): what it holds, how it is made (undone whole when a step fails)
+//! and what `pinax init` says.
 
 use std::io::Write;
 use std::path::Path;
@@ -46,7 +41,6 @@ pub enum Step {
 }
 
 impl Step {
-    /// The step as init names it.
     fn name(self) -> &'static str {
         match self {
             Step::GitInit => "git init",
@@ -55,7 +49,6 @@ impl Step {
         }
     }
 
-    /// The refusal its failure is.
     fn code(self) -> RefusalCode {
         match self {
             Step::GitInit => RefusalCode::NotARepository,
@@ -112,7 +105,6 @@ pub fn make(
     made
 }
 
-/// The making in the new repository, step by step in brain's order; the first step that fails stops it.
 fn steps(
     key: Key<'_>,
     setup: &dyn RepoSetup,
@@ -158,7 +150,6 @@ pub fn files(contributed: &[&dyn ManualTable]) -> Result<Vec<(RelPath, Vec<u8>)>
     Ok(files)
 }
 
-/// The place is taken: something is there that is not an empty directory.
 fn taken(dest: &Path) -> Refusal {
     Refusal::new(
         RefusalCode::BadValue,
@@ -166,7 +157,6 @@ fn taken(dest: &Path) -> Refusal {
     )
 }
 
-/// Neither `--gpg-key` nor git's user.signingkey names a key, and `--no-gpg` was not given.
 fn no_key() -> Refusal {
     Refusal::new(
         RefusalCode::MissingArgument,
@@ -174,7 +164,6 @@ fn no_key() -> Refusal {
     )
 }
 
-/// A step of the making that failed, and what its program said.
 fn failed(step: Step, why: &str) -> Refusal {
     Refusal::new(step.code(), format!("{} failed: {}", step.name(), why.trim()))
 }
@@ -184,12 +173,10 @@ pub fn unwritten(path: &RelPath, why: &str) -> Refusal {
     Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be written ({why})"))
 }
 
-/// The hooks were installed but do not verify: each problem.
 fn hooks_unverified(problems: &[String]) -> Refusal {
     Refusal::new(RefusalCode::GateFailed, format!("the hooks do not verify: {}", problems.join("; ")))
 }
 
-/// The new store is not unlocked once made.
 fn not_unlocked(state: &CryptState) -> Refusal {
     Refusal::new(
         RefusalCode::StoreLocked,
@@ -197,7 +184,6 @@ fn not_unlocked(state: &CryptState) -> Refusal {
     )
 }
 
-/// What init says on stderr before git-crypt encrypts the store's key to `key`.
 fn encrypting_to(key: &str) -> String {
     format!("encrypting to {key}")
 }
@@ -215,13 +201,12 @@ pub fn initialised(dest: &Path, bare: Option<&Path>) -> String {
     )
 }
 
-/// `pinax` as a printed next step runs it on the store at `dest`: bare when `dest` is `bare`, the store a bare `pinax`
-/// reaches, else `PINAX_DIR=<dest> pinax`, the path quoted as a shell reads it (brain.py's `_brain_for`).
+// brain.py's `_brain_for`: bare when `dest` is `bare`, else `PINAX_DIR=<dest> pinax`, the path shell-quoted.
 pub(crate) fn pinax_for(dest: &Path, bare: Option<&Path>) -> String {
     if bare == Some(dest) { "pinax".to_owned() } else { format!("PINAX_DIR={} pinax", quote(dest)) }
 }
 
-/// `path` as a shell reads it (Python's `shlex.quote`).
+// Python's `shlex.quote`.
 fn quote(path: &Path) -> String {
     let text = path.to_string_lossy();
     shlex::try_quote(&text).map_or_else(|_| text.to_string(), |q| q.into_owned())
@@ -237,7 +222,6 @@ mod tests {
 
     use super::*;
 
-    /// A place in memory, and what init did to it.
     struct Ground {
         place: Place,
         create: Result<(), String>,
@@ -286,8 +270,6 @@ mod tests {
         }
     }
 
-    /// Runs `make` with each owner's step recorded on the ground, the step named by `failing` refusing (git-crypt not
-    /// found, a refused key, the hooks not verifying, the store not unlocked).
     fn run(ground: &Ground, key: Key<'_>, failing: &str, store: &MemoryStore) -> (Result<(), Refusal>, String) {
         let step = |name: &'static str| {
             ground.did(name);

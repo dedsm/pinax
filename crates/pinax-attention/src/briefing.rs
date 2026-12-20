@@ -1,18 +1,6 @@
 //! The briefing (brain.py 7927–7953 `_quiet`, 6859–6880 `_goal_rollup`, 8237–8295 `_due_state` and `_date_items`,
-//! 8419–8444 `_balance`, 8485–8563 the sources, 8617–8921 `_state`, 8932–8951 `_limit_segments` and
-//! `_summary_line`): one pass over the store's pages, their milestones, the activity clock and the task read, giving
-//! what `day` shows (and, later, `health` and `review`): the dated items, quiet work against its resolved threshold,
-//! stalled and orphaned goals, the limit groups, the sections, the workload tokens, the ranked pick and the summary.
-//!
-//! Each page is dated by its effective activity (an area by its descendants' too); with the clock degraded, by its
-//! `created`. dstask's open tasks (8663–8706) give the owed and waiting sections, each task with its people and its
-//! context (Promises' `people` and `context`), the owed alert and its token; a task with a due date joins the dated
-//! items. The meetings, the reviews and the sensitive set arrive with the Meetings context.
-//!
-//! The store tokens (ST27) come from the store's upkeep the caller read (`hygiene`), beside those of the pages, the
-//! tasks and the clock raised here: pages never verified, a dstask that cannot be read while tasks are tagged, open
-//! tasks of no person, a degraded clock. `health --stale N` lays N over every page's quiet threshold. A store that is
-//! locked or absent has a briefing of its own, read from nothing (`locked`, `empty`).
+//! 8419–8444 `_balance`, 8485–8563 the sources, 8663–8706 dstask's tasks, 8617–8921 `_state`, 8932–8951 `_limit_segments`
+//! and `_summary_line`): one pass over the store's pages and tasks, giving what `day`, `health` and `review` show.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -202,7 +190,7 @@ pub struct Remote {
     pub ahead: Option<u64>,
 }
 
-/// The clock that dates the pages: today the activity clock alone.
+/// The clock that dates the pages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum ClockKind {
@@ -343,22 +331,18 @@ pub struct Briefing {
     pub rollup: Rollup,
 }
 
-/// The integer `key` holds in `config` (the registry declares each key read here a bounded integer).
 fn int(config: &Resolved, key: &str) -> i64 {
     config.value(key).as_int().unwrap_or_else(|| panic!("the registry declares {key} an integer"))
 }
 
-/// The same, as a count.
 fn count(config: &Resolved, key: &str) -> usize {
     usize::try_from(int(config, key)).unwrap_or(0)
 }
 
-/// The date `key` holds on `page`, when it holds a real one.
 fn date_of(node: &Node, key: &str) -> Option<Date> {
     node.1.text(key).and_then(|t| t.parse().ok())
 }
 
-/// The unticked dated milestones of a work page, as written.
 fn dated_milestones(listed: &Listed) -> Vec<(Date, String)> {
     if !is_work(&listed.page) {
         return Vec::new();
@@ -374,8 +358,6 @@ fn has_status(node: &Node, statuses: &[&str]) -> bool {
     node.1.text("status").is_some_and(|s| statuses.contains(&s))
 }
 
-/// How a dated item stands today: its days until the date and its flags, or none when it is neither overdue nor
-/// inside the listing, which reaches as far as the longer of the window and the lead (a lead of 0 never pushes).
 fn due_state(date: Date, today: Date, lead: i64, window: i64) -> Option<(i64, Vec<Flag>)> {
     let days = date.days_since(today);
     if days < 0 {
@@ -397,8 +379,6 @@ fn due_state(date: Date, today: Date, lead: i64, window: i64) -> Option<(i64, Ve
     Some((days, flags))
 }
 
-/// A goal of the quarter: whether it stalled (it and every live child quiet past the stall) and whether it has no
-/// live child.
 struct Goal<'a> {
     node: &'a Node,
     days: Option<i64>,
@@ -407,7 +387,6 @@ struct Goal<'a> {
     children: Vec<&'a Node>,
 }
 
-/// The one pass: what the page items share, computed once.
 struct Pass<'a> {
     reading: &'a Reading<'a>,
     quiet_days: BTreeMap<RelPath, Option<i64>>,
@@ -416,7 +395,6 @@ struct Pass<'a> {
 }
 
 impl Pass<'_> {
-    /// The item for `node`: its identity, the flags every section shares, and the figures that rank it.
     fn item(&self, node: &Node) -> Item {
         let mut item = Item::page(&node.0, &node.1);
         if self.over_pages.contains(&node.0) {
@@ -440,7 +418,6 @@ impl Pass<'_> {
         inheritance.resolve(node, PerPage::LeadDays, self.reading.config).value().as_int().unwrap_or(0)
     }
 
-    /// The days until `date`, today counting 0.
     fn days_until(&self, date: Option<Date>) -> Option<i64> {
         date.map(|d| d.days_since(self.reading.today))
     }
@@ -452,7 +429,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let nodes: Vec<Node> = reading.pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
     let days_of = |node: &Node| effective(node, activity, &nodes).map(|d| today.days_since(d.date));
 
-    // -- quiet, thresholds and goals --------------------------------------------------------------------------------
     let inheritance = Inheritance::of(&nodes);
     let mut quiet_days = BTreeMap::new();
     let mut thresholds = BTreeMap::new();
@@ -486,7 +462,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         })
         .collect();
 
-    // -- limits ------------------------------------------------------------------------------------------------------
     let selected: Vec<(RelPath, Selected<'_>)> =
         nodes.iter().map(|(path, page)| (path.clone(), Selected::of(page))).collect();
     let all_groups = groups(&selected, config);
@@ -508,16 +483,13 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     rollup.quiet.sort_by(|a, b| (-a.1, &a.0).cmp(&(-b.1, &b.0)));
     let pass = Pass { reading, quiet_days, thresholds, over_pages };
 
-    // -- dstask: open tasks, owed and waiting -----------------------------------------------------------------------
     let tasks = reading.tasks.tasks();
     let tags = Tags::of(config);
     let people = People::of(&nodes, config);
     let contexts = Contexts::of(&nodes, reading.mentions);
     let task_item = |t: &Task| Item::task(t, people.of_task(t), contexts.of_task(t), today);
     let (mut owed, mut waiting): (Vec<Item>, Vec<Item>) = (Vec::new(), Vec::new());
-    // Each owed task past its alert: its threshold and its age.
     let mut alerts: Vec<(i64, i64)> = Vec::new();
-    // The tagged tasks that carry no person's tag, by summary.
     let mut unmatched: Vec<String> = Vec::new();
     for t in tasks {
         let (is_owed, is_waiting) = (tags.owed(t), tags.waiting(t));
@@ -545,7 +517,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     owed.sort_by(oldest_first);
     waiting.sort_by(oldest_first);
 
-    // -- dated items -------------------------------------------------------------------------------------------------
     let window = int(config, "due.window_days");
     let mut dated: Vec<Item> = Vec::new();
     let mut add = |mut item: Item, date: Date, lead: i64, planned: bool| {
@@ -600,7 +571,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let Dated { overdue: meet_overdue, meetings, mut prepare } = contributed;
     prepare.sort_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)));
 
-    // -- quiet and goals ---------------------------------------------------------------------------------------------
     let mut quiet_items: Vec<Item> = quiet
         .iter()
         .map(|(node, _)| {
@@ -627,7 +597,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         .collect();
     goal_items.sort_by(|a, b| a.id.cmp(&b.id));
 
-    // -- in flight, blocked, unscheduled, horizon --------------------------------------------------------------------
     let by_path: BTreeMap<&RelPath, &Node> = nodes.iter().map(|n| (&n.0, n)).collect();
     let flight: BTreeSet<&RelPath> =
         all_groups.iter().filter(|g| g.key != GroupKey::Tracking || g.over()).flat_map(|g| g.items.iter()).collect();
@@ -668,7 +637,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         .collect();
     horizon.sort_by(|a, b| (a.date.is_none(), a.date, &a.id).cmp(&(b.date.is_none(), b.date, &b.id)));
 
-    // -- the workload tokens -----------------------------------------------------------------------------------------
     let mut tokens = Vec::new();
     if !overdue.is_empty() {
         tokens.push(Token::new(Key::Overdue, overdue.len(), format!("{} overdue", overdue.len())));
@@ -719,7 +687,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     tokens.extend(store_tokens(reading, &unmatched));
     let tokens = sorted(tokens);
 
-    // -- the pick ----------------------------------------------------------------------------------------------------
     let mut candidates: Vec<Candidate> = overdue
         .iter()
         .chain(&meet_overdue)
@@ -761,7 +728,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     }));
     let (picked, more) = pick(candidates, count(config, "day.pick_max"), count(config, "day.focus_reserve"));
 
-    // -- the summary -------------------------------------------------------------------------------------------------
     let limits: Vec<Group> = all_groups.iter().filter(|g| g.max > 0).cloned().collect();
     let quiet_paths: BTreeSet<&RelPath> = quiet.iter().map(|(n, _)| &n.0).collect();
     let counted: BTreeSet<&RelPath> = all_groups.iter().flat_map(|g| g.items.iter()).collect();
@@ -814,7 +780,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
 }
 
 impl Item {
-    /// This item with the flags of `other` added.
     fn with_flags_of(mut self, other: &Item) -> Item {
         for f in other.flags() {
             self.flag(f);
@@ -823,9 +788,6 @@ impl Item {
     }
 }
 
-/// The depth line: deep when a counted page had activity within `quiet.focus` days and another counted page is quiet
-/// or a task is owed past its alert (`alerts`, each its threshold and its age). Empty with the clock degraded or
-/// `quiet.focus = 0`.
 fn balance(
     pass: &Pass<'_>,
     counted: &BTreeSet<&RelPath>,
@@ -872,12 +834,10 @@ pub fn limit_segment(key: GroupKey, count: usize, max: usize, over: bool) -> Str
     format!("{} {count}/{max}{}", key.name(), if over { " ⚠" } else { "" })
 }
 
-/// The segments of the limits with a maximum.
 fn limit_segments(limits: &[Group]) -> Vec<String> {
     limits.iter().map(|g| limit_segment(g.key, g.items.len(), g.max, g.over())).collect()
 }
 
-/// The summary line: the limits, the counts, and the first pick's next step unless it is sensitive.
 fn summary_line(s: &Summary, limits: &[Group], pick: &[Picked]) -> String {
     let mut segs = limit_segments(limits);
     if s.overdue > 0 {
@@ -903,7 +863,6 @@ fn summary_line(s: &Summary, limits: &[Group], pick: &[Picked]) -> String {
     if segs.is_empty() { "nothing pending".to_owned() } else { segs.join(" · ") }
 }
 
-/// The sources the briefing read: dstask, git, the activity clock, the encryption, and the remote (ST27 reads it).
 fn sources(reading: &Reading<'_>) -> Sources {
     use SourceState as S;
     let dstask = Source::new(S::of_tasks(reading.tasks.state()), reading.tasks.detail());
@@ -934,9 +893,6 @@ fn sources(reading: &Reading<'_>) -> Sources {
     Sources { dstask, git, clock, clock_kind: Some(ClockKind::Activity), encryption, remote }
 }
 
-/// The store tokens: the upkeep's (`hygiene`), then the pages never verified (live work with no `verified`, at least
-/// `verify.grace_days` old, or of no date), a dstask that cannot be read while tasks are tagged, the tagged tasks of
-/// no person (`unmatched`, their summaries), and a degraded clock.
 fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
     let mut tokens = hygiene::tokens(reading.upkeep, reading.crypt, reading.today);
     let unverified = unverified(reading).len();
@@ -980,7 +936,6 @@ pub fn unverified<'a>(reading: &Reading<'a>) -> Vec<&'a RelPath> {
         .collect()
 }
 
-/// A summary with nothing counted, saying `line`.
 fn summary_of_nothing(line: String) -> Summary {
     Summary {
         overdue: 0,
@@ -1003,7 +958,7 @@ fn summary_of_nothing(line: String) -> Summary {
     }
 }
 
-/// The briefing of a store in which nothing but its state was read (brain's `_empty_state`'s shape).
+// brain's `_empty_state`'s shape.
 fn of_nothing(sources: Sources, tokens: Vec<Token>, line: String) -> Briefing {
     Briefing {
         tokens,
@@ -1016,8 +971,7 @@ fn of_nothing(sources: Sources, tokens: Vec<Token>, line: String) -> Briefing {
     }
 }
 
-/// The briefing of no store at all (an empty or a missing directory): every source off, nothing to say (brain's
-/// `_empty_state`).
+/// The briefing of no store at all (an empty or a missing directory), as brain's `_empty_state`.
 pub fn empty() -> Briefing {
     use SourceState as S;
     let off = || Source::new(S::Off, Some("no store".to_owned()));
@@ -1033,8 +987,7 @@ pub fn empty() -> Briefing {
 }
 
 /// The briefing of a locked store, `crypt`, whose repository is `git` (brain's `_locked_state`): nothing read from the
-/// store (every file there is ciphertext, pinax.toml and the stamp included), the `locked` token, and `hooks` first when
-/// git would not run the commit gate.
+/// store, the `locked` token, and `hooks` first when git would not run the commit gate.
 pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
     use SourceState as S;
     let fix = crypt.remedy();
@@ -1065,7 +1018,6 @@ pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
     of_nothing(sources, tokens, format!("store locked — {command}"))
 }
 
-/// The git source of the store's repository.
 fn git_source(git: &Git) -> Source {
     match git {
         Git::Repository => Source::new(SourceState::Ok, None),

@@ -78,10 +78,9 @@ impl Value {
     }
 }
 
-/// How a value that is not set is shown.
 const UNSET: &str = "(unset)";
 
-/// `s` as a TOML basic string, as brain writes one: only `\` and `"` escaped.
+// As brain writes one: only `\` and `"` escaped.
 fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }

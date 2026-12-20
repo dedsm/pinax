@@ -1,7 +1,5 @@
-//! `pinax day`'s text (brain.py 9977–10098: `_when`, `_item_line`, `_sources_line`, `_FULL_SECTIONS`,
-//! `_counts_line`, `_day_text`): the same view as pinax.day/1, rendered from its document. The short view is the
-//! header, the limits, the balance, the pick and what it left out, counted; `--full` adds every section that has
-//! items and the tokens. The sources that are neither ok nor off without a reason close it.
+//! `pinax day`'s text (brain.py 9977–10098: `_when`, `_item_line`, `_sources_line`, `_FULL_SECTIONS`, `_counts_line`,
+//! `_day_text`), rendered from pinax.day/1's document.
 
 use pinax_attention::briefing::{Reason, Section, SourceState, limit_segment};
 use pinax_attention::item::{Flag, ItemType};
@@ -9,10 +7,8 @@ use pinax_kernel::date::Date;
 
 use crate::day::{DayDoc, ItemJson, Named};
 
-/// The days of the week, Monday first.
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/// The sections `--full` shows, in order, each with its title.
 const FULL_SECTIONS: [(Section, &str); 11] = [
     (Section::Overdue, "Overdue"),
     (Section::Owed, "Owed"),
@@ -27,10 +23,8 @@ const FULL_SECTIONS: [(Section, &str); 11] = [
     (Section::Horizon, "Horizon"),
 ];
 
-/// The flags an item's line names, in this order.
 const NAMED_FLAGS: [Flag; 4] = [Flag::Stalled, Flag::Orphaned, Flag::OverLimit, Flag::OwedAlert];
 
-/// When a dated item falls: `today`, `in Nd`, `Nd ago`.
 fn when(days: i64) -> String {
     match days {
         0 => "today".to_owned(),
@@ -43,9 +37,6 @@ fn has(item: &ItemJson, flag: Flag) -> bool {
     item.flags.contains(&Named(flag))
 }
 
-/// One item as a line: its title (a milestone's with its page), its people (a task's), its date, its age (an undated
-/// task's), how long it has been quiet past its threshold, the flags that matter, its next milestone, then its next
-/// step; after `label` padded to 11 when there is one.
 pub(crate) fn item_line(item: &ItemJson, label: Option<&str>) -> String {
     let is = |t: ItemType| item.kind_of.0 == t;
     let mut bits = vec![if is(ItemType::Milestone) {
@@ -87,7 +78,6 @@ pub(crate) fn item_line(item: &ItemJson, label: Option<&str>) -> String {
     }
 }
 
-/// The sources that are neither ok nor off without a reason: `<name> <state> (<detail>)`.
 fn sources_line(doc: &DayDoc) -> Option<String> {
     let parts: Vec<String> = doc
         .sources()
@@ -104,9 +94,6 @@ fn sources_line(doc: &DayDoc) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
-/// What the short view leaves out, counted: the pick's overflow, dated work in the listing that is not picked (named
-/// by the reach it counted: the longer of the window and its items' days), waiting with the oldest age, blocked, and
-/// planned work with no date.
 fn counts_line(doc: &DayDoc, window: i64) -> Option<String> {
     let picked: Vec<&str> = doc.pick.iter().map(|p| p.item.id.as_str()).collect();
     let mut segs: Vec<String> = doc

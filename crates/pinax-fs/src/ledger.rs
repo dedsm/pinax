@@ -1,13 +1,7 @@
-//! The notify ledger on disk (brain.py 9732–9796): `notify.json` under `$XDG_STATE_HOME/pinax/`, or
-//! `~/.local/state/pinax/` without it, changed under an exclusive lock on its sibling `notify.lock` (the ledger itself
-//! is replaced, so it cannot carry the lock; std's `File::lock`, D-003) and replaced whole: written beside it by
-//! `tempfile` and persisted over it, so a reader sees the old file or the new one.
-//!
-//! The file is JSON, as brain's `json.dumps(indent=2, sort_keys=True)` writes it (serde_json's map keeps its keys
-//! sorted): `{"schema": 1, "stores": {<store's real path>: {"claimed_slot", "claimed_at", "sent"}}}`, each part of an
-//! entry optional. It is read here once, through serde: what is not JSON, or not that shape (`stores` an object of
-//! objects, `claimed_slot` a date-time, `sent` a list of strings), is refused, never repaired. A part Pinax does not
-//! hold (another key, at any level) is written back as it was.
+//! The notify ledger on disk (brain.py 9732–9796): `notify.json` under `$XDG_STATE_HOME/pinax/`, else
+//! `~/.local/state/pinax/`, changed under an exclusive lock on its sibling `notify.lock` (the ledger itself is
+//! replaced, so it cannot carry the lock; std's `File::lock`, D-003) and replaced whole.
+//! Written as brain's `json.dumps(indent=2, sort_keys=True)`; what is not that shape is refused, never repaired.
 
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
@@ -16,14 +10,11 @@ use std::path::{Path, PathBuf};
 use pinax_attention::ports::{Entry, Ledger, LedgerError, LedgerErrorKind, NotifyLedger, date_time, slot_text};
 use serde_json::{Map, Value, json};
 
-/// The directory under the state home that holds Pinax's files.
 const DIR: &str = "pinax";
 
-/// The ledger's name, and its lock's.
 const FILE: &str = "notify.json";
 const LOCK: &str = "notify.lock";
 
-/// The ledger's schema, which a new file is written with.
 const SCHEMA: i64 = 1;
 
 /// The ledger on disk.
@@ -47,7 +38,6 @@ impl DiskLedger {
         LedgerError { path: self.path.clone(), kind }
     }
 
-    /// The file as JSON, and the ledger it holds; a new ledger when there is no file.
     fn read_raw(&self) -> Result<(Value, Ledger), LedgerError> {
         let text = match fs::read_to_string(&self.path) {
             Ok(text) => text,
@@ -74,7 +64,7 @@ impl DiskLedger {
     }
 }
 
-/// The ledger `raw` holds, when it is one (brain's `_notify_read`).
+// brain's `_notify_read`.
 fn ledger_of(raw: &Value) -> Option<Ledger> {
     let stores = raw.as_object()?.get("stores")?.as_object()?;
     let mut ledger = Ledger::default();
@@ -97,7 +87,7 @@ fn ledger_of(raw: &Value) -> Option<Ledger> {
     Some(ledger)
 }
 
-/// `ledger` written into `raw`: each entry's parts it holds set, everything else as it was.
+// Parts Pinax does not hold (another key, at any level) are written back as they were.
 fn merge(raw: &mut Value, ledger: &Ledger) {
     let Some(stores) = raw.get_mut("stores").and_then(Value::as_object_mut) else { return };
     for (key, entry) in &ledger.stores {

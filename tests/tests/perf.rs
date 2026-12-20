@@ -1,43 +1,28 @@
-//! Performance reviews: `pinax new resource [<slug>] --perf-review --due D [--subject P]`, `pinax perf <review>
-//! [--write] [--json]` (pinax.perf/1) and `pinax perf --new [<person>]` (E14 ST34; brain.py 4206–4367 `cmd_new`'s
-//! perf-review branch, 6307–6552 the window, what a review gathers, its generated region and `cmd_perf`, 10868–10960
-//! pinax.perf/1; test_fast_reviews' Perf and Cycles, test_fast_series' new shapes, test_fast_contracts' perf golden,
-//! renamed by the glossary).
-//!
-//! A review page (tagged `perf-review`, one per review date) gathers its subject's evidence and milestones for its
-//! window: from the previous review of the same subject (exclusive), else from its subject's evidence page's creation,
-//! else from its own, to its `due`. `pinax perf` prints the generated Evidence region, `--write` keeps it under the
-//! page's `## Evidence` heading, and a finished review is frozen. What the cycles say (`perf --list`, the token, the
-//! day's Prepare section) is `reviews.rs`'s.
+//! `pinax perf` and `pinax new resource --perf-review` (brain.py 4206–4367 `cmd_new`'s perf-review branch, 6307–6552 the
+//! window, the gathered evidence, its generated region and `cmd_perf`, 10868–10960 pinax.perf/1; test_fast_reviews' Perf and
+//! Cycles, test_fast_series' new shapes, test_fast_contracts' perf golden).
 
 use std::fs;
 
 use pinax_spec::{Run, Sandbox, evidence_page, fm, golden, is_neutral, meeting_page, review_page, task};
 use serde_json::{Value, json};
 
-/// The day the runs see.
 const DAY: &str = "2027-01-05";
 
-/// Your own review page.
 const REVIEW: &str = "resources/review-example.md";
 
-/// Your own evidence page, created on 2026-12-01.
 const OWN: &str = "resources/evidence-self.md";
 
-/// Pat's evidence page.
 const PAT: &str = "resources/n-0000e1.md";
 
-/// Pat's 1:1 series.
 const SID: &str = "n-0000a1";
 
-/// A review's body: the sections brain's skeleton has, its Evidence section empty.
+// The sections brain's skeleton has.
 const BODY: &str = "\n## What is judged\n\n## Assessment\n\n## Evidence\n\n## Outcome\n\n";
 
-/// The tags owed and waited-on tasks carry, as brain's tests declare them.
+// The tags as brain's tests declare them.
 const OWED: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
-/// A store at `DAY` with Pat and Sam, an area, your own evidence page with two lines, the task tags declared and a
-/// dstask that holds no task.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY).with_dstask();
     s.clean_store();
@@ -56,26 +41,22 @@ fn store() -> Sandbox {
     s
 }
 
-/// `pinax perf <args>`.
 fn perf(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["perf"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// `pinax new resource <args>`.
 fn new(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["new", "resource"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// The document `pinax perf <review> --json` prints.
 fn doc(s: &Sandbox, review: &str) -> Value {
     perf(s, &[review, "--json"]).ok().json()
 }
 
-/// What `argv` said on stderr when refused with exit 1, the store left as it was.
 #[track_caller]
 fn refused(s: &Sandbox, argv: &[&str]) -> String {
     let before = s.tree();
@@ -84,12 +65,9 @@ fn refused(s: &Sandbox, argv: &[&str]) -> String {
     said
 }
 
-/// The path `new` or `perf --new` printed, its last line.
 fn printed(run: &Run) -> String {
     run.stdout.lines().last().expect("a path").to_owned()
 }
-
-// ------------------------------------------------------------------ AC5a: new --perf-review
 
 #[test]
 fn ac5a_new_perf_review_for_yourself_by_its_slug() {
@@ -191,8 +169,6 @@ fn ac5a_a_review_is_refused_while_meetings_are_switched_off() {
     assert_eq!(refused(&s, &["perf", "--list"]), off);
 }
 
-// ------------------------------------------------------------------ AC5b: perf
-
 #[test]
 fn ac5b_perf_prints_the_region_its_window_gathers_and_writes_nothing() {
     let s = store();
@@ -201,7 +177,6 @@ fn ac5b_perf_prints_the_region_its_window_gathers_and_writes_nothing() {
     let run = perf(&s, &["review-example"]).ok();
     assert_eq!(run.stdout, "Evidence:\n- 2026-12-20 — shipped the memo — [[example-area]]\n");
     assert_eq!(s.read(REVIEW), before, "without --write nothing is written");
-    // a window with nothing in it
     s.write(OWN, &evidence_page(None, &["- 2026-11-01 — an earlier thing"]));
     assert_eq!(perf(&s, &["review-example"]).ok().stdout, "Evidence:\n- none in the window\n");
 }
@@ -372,13 +347,11 @@ fn ac5b_a_person_s_review_gathers_their_meetings_evidence_and_promises() {
     );
 }
 
-/// The task `t` with `summary` as its summary.
 fn with_summary(mut t: Value, summary: &str) -> Value {
     t["summary"] = json!(summary);
     t
 }
 
-/// The task `t` created at `created` (a dstask timestamp).
 fn created(mut t: Value, created: &str) -> Value {
     t["created"] = json!(created);
     t
@@ -465,14 +438,12 @@ fn ac5b_write_keeps_one_region_under_the_evidence_heading() {
     );
     assert!(text.contains("updated: 2027-01-05\n"), "updated is today:\n{text}");
     s.pinax(&["check"]).ok();
-    // the next write replaces the region, never adds a second
     s.write(OWN, &evidence_page(None, &["- 2026-12-28 — new thing", "- 2026-12-20 — shipped the memo"]));
     s.pinax_with_env(&["perf", "review-example", "--write"], "PINAX_NOW", "2027-01-06T09:00:00Z").ok();
     let again = s.read(REVIEW);
     assert_eq!(again.matches("BEGIN generated").count(), 1, "{again}");
     assert!(again.contains("collected 2027-01-06 -->"), "{again}");
     assert!(again.contains("- 2026-12-28 — new thing\n- 2026-12-20 — shipped the memo\n"), "{again}");
-    // after a previous review the window says so
     s.write("resources/review-prev.md", &review_page("2026-12-10", "done", None, "2026-12-01", BODY));
     perf(&s, &["review-example", "--write"]).ok();
     assert!(
@@ -519,7 +490,6 @@ fn ac5b_perf_refuses_what_is_no_review_or_is_finished() {
     ] {
         assert_eq!(refused(&s, argv), says, "{argv:?}");
     }
-    // a finished review is read, never written
     let run = perf(&s, &["review-done"]).ok();
     assert!(run.stdout.starts_with("Evidence:\n"), "{}", run.stdout);
 }
@@ -539,9 +509,6 @@ fn ac5b_the_document_matches_its_golden() {
     golden("perf", &run.stdout);
 }
 
-// ------------------------------------------------------------------ AC5d: perf --new
-
-/// `store`, its cycle declared for you: every 6 months from 2026-01-05, 14 days ahead.
 fn cycle_store(day: &str) -> Sandbox {
     let s = store().at(day);
     s.write("pinax.toml", &format!("{OWED}[reviews]\ncycle = \"6m\"\nanchor = 2026-01-05\nlead_days = 14\n"));

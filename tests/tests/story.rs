@@ -1,36 +1,15 @@
-//! The build loop's epic reader (xtask, ST61, EP16 AC29): `scripts/dev epic`, whose command is
-//! `cargo run -p xtask -- epic <epic> [--story <id>]`, reads the epics under `docs/design/epics/` of the tree it
-//! runs in and prints the story to build, with its epic's criteria, as JSON.
-//!
-//! A criterion or a field that wraps onto lines indented under it (the epics wrap them by two spaces) is read whole,
-//! its lines joined by single spaces; and a list item nested under a criterion or a field is never joined to it.
-//!
-//! A story declares the contexts it works in (ST65, EP16 AC41, D-010): the reader returns its `contexts` (the names its
-//! Contexts line gives, held to the declaration's names in the loop's table of it) and its `commands` (the verbs its
-//! optional Commands line names), and no `files` and no `read`: a Read line is history, which the reader reads past
-//! (D-024). An open story with no Contexts, with a name the declaration does not hold, or still listing Files, is a
-//! problem of its epic; a done story's Files are history, neither read nor required.
-//!
-//! Each test plants an epic in a sandbox (at its store path), with a table of the declaration beside it, and runs the
-//! reader's own command there, with the checkout's manifest. It builds in a target directory of its own, shared by these tests and never the one of the
-//! cargo that runs them, so no binary has to be built beforehand.
+//! The build loop's epic reader: `scripts/dev epic` reads the epics under `docs/design/epics/` of the tree it runs in.
 
 use std::path::{Path, PathBuf};
 
 use pinax_spec::{Run, Sandbox, checkout};
 
-/// Where the reader looks for epics, from the tree it runs in.
 const EPICS: &str = "docs/design/epics";
 
-/// An epic's head: its title, its done section and the start of its criteria.
 const HEAD: &str = "# EP9: A planted epic\n\n## When it is done\n\nThe reader reads it.\n\n## Acceptance criteria\n\n";
 
-/// Where the reader takes the declaration's context names from: the loop's table of the declaration, which archcheck
-/// derives.
 const TABLE: &str = ".claude/skills/pinax/loop/declaration.json";
 
-/// A table of the declaration, as archcheck derives it, with the contexts a planted story may name: one whose name holds
-/// a comma, so names are separated by semicolons.
 const PLANTED_TABLE: &str = r#"{
   "about": "A planted table of the declaration.",
   "contexts": [
@@ -42,13 +21,10 @@ const PLANTED_TABLE: &str = r#"{
 }
 "#;
 
-/// `cargo run -p xtask -- epic <args>`, from the sandbox's tree, which holds `epic` (an epic's Markdown) as its
-/// only epic, and the planted table of the declaration.
 fn epic(epic: &str, args: &[&str]) -> Run {
     epics(&[("ep9-planted.md", epic)], args)
 }
 
-/// `cargo run -p xtask -- epic <args>` over several planted epics, each a file name and its Markdown.
 fn epics(files: &[(&str, &str)], args: &[&str]) -> Run {
     let s = Sandbox::new();
     for (name, text) in files {
@@ -58,7 +34,6 @@ fn epics(files: &[(&str, &str)], args: &[&str]) -> Run {
     xtask(&s, &[&["epic"][..], args].concat())
 }
 
-/// `cargo run -p xtask -- <args>` in a prepared sandbox, built once into its own target directory.
 fn xtask(s: &Sandbox, args: &[&str]) -> Run {
     let manifest = text(&checkout().join("Cargo.toml"));
     let target = text(&checkout().join("target").join("epic-reader"));
@@ -72,25 +47,20 @@ fn text(path: &Path) -> String {
     path.to_str().expect("a UTF-8 path").to_string()
 }
 
-/// The story ST1 of `epic`, as the reader prints it.
 #[track_caller]
 fn read(epic_text: &str) -> serde_json::Value {
     epic(epic_text, &["EP9", "--story", "ST1"]).ok().json()
 }
 
-/// One story, ST1, whose fields are `fields` (each a whole Markdown line or lines), under the criteria `criteria`.
 fn planted(criteria: &str, fields: &str) -> String {
     format!("{HEAD}{criteria}\n## Stories\n\n### ST1: The planted story\n\nWhat it does.\n\n{fields}")
 }
 
-/// The fields a story needs to be ready, before its Contexts.
 const READY: &str = "- **Size**: XS\n- **Status**: open\n- **Depends on**: nothing\n- **Open decisions**: none\n\
                      - **Done when**: `scripts/dev check`\n";
 
-/// One context, on one line.
 const ONE_CONTEXT: &str = "- **Contexts**: Pages\n";
 
-/// One Files entry, on one line: what a story listed before it declared its contexts.
 const ONE_FILE: &str = "- **Files**:\n    - `xtask/src/main.rs` — what changes\n";
 
 #[track_caller]
@@ -100,7 +70,6 @@ fn criterion<'a>(read: &'a serde_json::Value, label: &str) -> &'a str {
     c["text"].as_str().expect("a criterion's text")
 }
 
-/// The strings of a list the reader returns for the story.
 #[track_caller]
 fn strings<'a>(read: &'a serde_json::Value, key: &str) -> Vec<&'a str> {
     let all =
@@ -108,7 +77,6 @@ fn strings<'a>(read: &'a serde_json::Value, key: &str) -> Vec<&'a str> {
     all.iter().map(|v| v.as_str().unwrap_or_else(|| panic!("a string in {key}: {v}"))).collect()
 }
 
-/// Why nothing is ready, as the reader prints it with exit status 1.
 #[track_caller]
 fn not_ready(epic_text: &str, args: &[&str]) -> Vec<String> {
     let run = epic(epic_text, args).code(1);
@@ -229,7 +197,6 @@ fn a_done_storys_files_are_history_neither_read_nor_required() {
     assert_eq!(strings(&ready, "contexts"), ["Pages"]);
 }
 
-/// The story `id` of `epic_text`, ready, as the reader prints it.
 #[track_caller]
 fn epic_ready(epic_text: &str, id: &str) -> serde_json::Value {
     epic(epic_text, &["EP9", "--story", id]).ok().json()
@@ -277,11 +244,6 @@ fn a_size_with_its_reason_is_the_size_before_the_colon_and_the_reason_after_it()
     assert_eq!(bare["story"]["size"], "XS");
     assert_eq!(bare["story"]["size_reason"], serde_json::Value::Null, "a size with no reason has none");
 }
-
-// D-012 (ST67, EP16 AC59): the large unit is an epic (`# EPn: <title>`, one file `epNN-<name>.md` under
-// `docs/design/epics/`) holding its stories (`## Stories`, each `### STnn: <title>`), and the reader is
-// `scripts/dev epic <epic id | path | next> [--story <id>]`, its JSON naming the epic and the story in those words. This
-// file keeps the name ST67's done check gives it.
 
 #[test]
 fn the_reader_names_the_epic_and_the_story_to_build_in_the_new_words() {
@@ -351,10 +313,6 @@ fn the_old_story_command_is_gone_and_the_usage_names_the_epic_command() {
         );
     }
 }
-
-// ST79 (EP16 AC112): the epics have one reader. For a story it gives its size and its risk each with its reason, its
-// done check's commands (each code span, split at `&&`), its status and its Refactor field; with `--at <rev>` it reads
-// the epics as that commit holds them; and a story named by `--story` that is not ready is still given, beside why.
 
 #[test]
 fn a_story_gives_its_risk_with_its_reason_its_done_commands_and_its_status() {
@@ -431,7 +389,6 @@ fn at_a_revision_the_reader_reads_the_epics_as_that_commit_holds_them() {
     s.git(&["init", "-q", "-b", "main"]).set_up();
     s.git(&["add", "."]).set_up();
     s.git(&["commit", "-q", "-m", "the epic as it was"]).set_up();
-    // The tree moves on: the risk rises, which the commit does not hold.
     let now = then.replace("low: it adds one function", "high: it changes the commit gate");
     s.write(&file, &planted("- **AC1** `check`: (ST1) One line.\n", &now));
     let reader = |extra: &[&str]| xtask(&s, &[&["epic", "EP9", "--story", "ST1"][..], extra].concat());
@@ -446,8 +403,8 @@ fn at_a_revision_the_reader_reads_the_epics_as_that_commit_holds_them() {
 
 #[test]
 fn a_wrapped_line_that_opens_with_a_number_and_a_parenthesis_is_part_of_its_field() {
-    // ST78's line wrapped onto `642) and the reviewers' lenses`: a number other than 1 never starts a list that
-    // interrupts the lines it wraps (CommonMark), so the field is read whole.
+    // A field wrapped onto `642) and the reviewers' lenses`: a number other than 1 never starts a list that interrupts the lines it
+    // wraps (CommonMark), so the field is read whole.
     let fields = format!(
         "{READY}{ONE_CONTEXT}- **Refactor**: keeps the reader (lines 600–\n  642) and the reviewers' \
          lenses; deletes the\n  1. format\n"

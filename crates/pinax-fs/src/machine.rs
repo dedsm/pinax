@@ -1,6 +1,5 @@
-//! This machine's configuration on disk: local.toml under `$XDG_CONFIG_HOME/pinax/`, or `~/.config/pinax/` without it
-//! (brain's `_local_config_path`), and a store path as local.toml matches it (`store::store_key`): the disk
-//! MachineConfig.
+//! This machine's configuration on disk: local.toml under `$XDG_CONFIG_HOME/pinax/`, else `~/.config/pinax/` (brain's
+//! `_local_config_path`).
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -10,16 +9,13 @@ use pinax_kernel::store::ReadError;
 
 use crate::store::store_key;
 
-/// The directory under the configuration home that holds Pinax's files.
 const DIR: &str = "pinax";
 
-/// The machine's configuration file's name.
 const LOCAL: &str = "local.toml";
 
 /// This machine's local.toml on disk.
 #[derive(Clone, Debug)]
 pub struct DiskMachine {
-    /// Where local.toml is, or none when there is neither a configuration home nor a home directory.
     local: Option<PathBuf>,
 }
 

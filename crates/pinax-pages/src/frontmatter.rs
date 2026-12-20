@@ -1,28 +1,10 @@
-//! The frontmatter codec: a page's text read into a `Page` and written back, byte for byte as brain v22 reads and
-//! writes it (brain.py 1438–1530: `parse_page`, `_unquote`, `_needs_quote`, `_emit_scalar`, `serialize`).
-//!
-//! The grammar is brain's own small YAML subset, quirks included, and the quirks are the format (notes §1.1):
-//!
-//! - A page has frontmatter when its text starts with `---\n` and a later `\n---` closes it (which `\n----` does
-//!   too); the body is what follows the closing line, less one newline.
-//! - A line is `key: value` with the key of `[A-Za-z0-9_-]+` and at most one whitespace character after the colon.
-//!   Blank lines and `#` comments are skipped; any other line is a reject, kept with its line number.
-//! - A key with nothing after it, followed by `- item` lines, is a block list, each item taken after its first `-`;
-//!   a value in `[` `]` is an inline list split on every comma, quotes or not. Matching outer quotes are taken off a
-//!   value or an item, with no escapes.
-//! - Written back: the registry's fields in its order, then the page's other keys in the page's order (a key held
-//!   twice is written twice); `tags` inline, any other list a block, an empty one `[]`; a value quoted with `"` when it
-//!   starts with one of `"'#[]{}>|*&!%@` or a backtick, holds a colon, or has whitespace around it; one blank line
-//!   before the body unless it starts with one.
-//!
-//! A YAML library would read and write other bytes (its quoting, its escapes, its reading of `key: [a, "b, c"]`), so
-//! the codec is our own (D-003). Whitespace is Python's, as brain's `strip` and `\s` read it (`py`).
+//! The frontmatter codec (brain.py 1438–1530: `parse_page`, `_unquote`, `_needs_quote`, `_emit_scalar`, `serialize`).
+//! Our own code: D-031, "frontmatter codec".
 
 use crate::fields;
 use crate::page::{Page, Reject, Value};
 use crate::py;
 
-/// The line that opens and closes frontmatter.
 const FENCE: &str = "---";
 
 /// The page `text` holds, or `None` when it has no frontmatter.
@@ -80,8 +62,6 @@ pub fn parse(text: &str) -> Option<Page> {
     Some(Page::new(read, rejects, body.to_owned()))
 }
 
-/// `line` as `key: value` (brain's `^([A-Za-z0-9_-]+):\s?(.*)$`): the key, and the value after at most one whitespace
-/// character.
 fn key_line(line: &str) -> Option<(&str, &str)> {
     let key_len = line.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-')).unwrap_or(line.len());
     if key_len == 0 {
@@ -97,15 +77,11 @@ fn key_line(line: &str) -> Option<(&str, &str)> {
     Some((key, val))
 }
 
-/// The text after the `-` of a block-list item line (brain's `^\s*-\s+`, then `split("-", 1)[1]`), or `None` when
-/// `line` is not one.
 fn item_of(line: &str) -> Option<&str> {
     let after = py::lstrip(line).strip_prefix('-')?;
     after.starts_with(py::is_space).then_some(after)
 }
 
-/// `s` without its outer quotes, when it starts and ends with the same one, `"` or `'` (brain's `_unquote`: no
-/// escapes).
 fn unquote(s: &str) -> &str {
     let mut chars = s.chars();
     match (chars.next(), chars.next_back()) {
@@ -114,7 +90,6 @@ fn unquote(s: &str) -> &str {
     }
 }
 
-/// Whether a value is written in quotes (brain's `_needs_quote`).
 fn needs_quote(s: &str) -> bool {
     let Some(first) = s.chars().next() else { return false };
     "\"'#[]{}>|*&!%@`".contains(first) || s.contains(':') || py::strip(s) != s

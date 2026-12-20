@@ -1,40 +1,27 @@
-//! `pinax where [--dir D] [--json] [--hook] [--session S] [--all]` (ST30; brain.py 13359–13692, 9613–9639): a
-//! folder's workspace, its identity (the normalised remote, `git:<root[:12]>`, or its path from the home, `//sub` for a
-//! claim on a subfolder) and its state: tracked by the live page that claims it (the most specific claim wins),
-//! ignored or snoozed in workspaces.md, or undecided with the pages it looks like and the live areas. `--hook` is the
-//! text a session start is told: the store lines (the store when it is not the default one, a folder inside another
-//! store, a plain store's encryption line), then the advice for a tracked or an undecided workspace and nothing for the
-//! store itself or an ignored or snoozed one; it never fails. The cases are brain's (test_slow_hooks'
-//! SessionHooksNameTheStore, test_fast_remedies' where --hook, test_slow_encryption's session hooks on a locked store);
-//! brain has no direct test of identities and claims, so those are new.
+//! `pinax where` (brain.py 13359–13692, 9613–9639; test_slow_hooks' SessionHooksNameTheStore, test_fast_remedies' where --hook,
+//! test_slow_encryption's session hooks on a locked store). brain has no direct test of identities and claims.
 
 use pinax_spec::{Sandbox, fm, resolved};
 
-/// The day the runs see: after the pages' own dates.
 const DAY: &str = "2026-12-09";
 
-/// The session reference a harness passes.
 const SESSION: &str = "claude-code:5e731cf2";
 
-/// A store that keeps workspaces, at `DAY`.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.workspaces_store();
     s
 }
 
-/// A page of `kind` and `status` at `<bucket>/<slug>.md`, titled `title`, with `extra` frontmatter lines.
 fn page(s: &Sandbox, path: &str, title: &str, kind: &str, status: &str, extra: &str) {
     s.write(path, &fm(title, kind, status, &[], extra));
 }
 
-/// The `repos:` lines claiming each of `claims`.
 fn repos(claims: &[&str]) -> String {
     let items: String = claims.iter().map(|c| format!("  - {c}\n")).collect();
     format!("repos:\n{items}")
 }
 
-/// `pinax where --dir <dir> <args>`, which must exit 0; its stdout.
 #[track_caller]
 fn where_at(s: &Sandbox, dir: &std::path::Path, args: &[&str]) -> String {
     let dir = dir.to_str().expect("UTF-8");
@@ -42,12 +29,10 @@ fn where_at(s: &Sandbox, dir: &std::path::Path, args: &[&str]) -> String {
     run.stdout
 }
 
-/// The store's line of the hook's text: the sandbox's store is never the default one.
 fn store_line(s: &Sandbox) -> String {
     format!("store: {}", resolved(&s.store()))
 }
 
-/// The sentence on filing a session, which names the store's own rules.
 fn filing(s: &Sandbox) -> String {
     format!(
         "If the user asks to put this session in the pinax, follow {}/.agents/rules/file-a-session.md: find where it \
@@ -56,8 +41,6 @@ fn filing(s: &Sandbox) -> String {
     )
 }
 
-// ------------------------------------------------------------------ identity
-
 #[test]
 fn a_repository_is_its_normalised_remote() {
     let s = store();
@@ -65,7 +48,6 @@ fn a_repository_is_its_normalised_remote() {
         ("https", &[("origin", "https://GitHub.com/acme/tool.git")][..], "github.com/acme/tool"),
         ("ssh", &[("origin", "ssh://git@git.example.org:2222/team/tool.git/")], "git.example.org/team/tool"),
         ("scp", &[("origin", "git@gitlab.com:group/sub/tool")], "gitlab.com/group/sub/tool"),
-        // origin first, whatever the other remotes are called
         (
             "origin",
             &[("upstream", "https://github.com/up/tool"), ("origin", "https://github.com/me/tool")],
@@ -98,14 +80,11 @@ fn without_a_remote_a_repository_is_its_root_commit_and_a_folder_its_path() {
     let home: serde_json::Value = serde_json::from_str(&where_at(&s, &s.home(), &["--json"])).expect("JSON");
     assert_eq!(home["workspace"], "~");
 
-    // outside the home, the path itself
     let elsewhere = s.root().join("elsewhere");
     std::fs::create_dir_all(&elsewhere).expect("a folder");
     let doc: serde_json::Value = serde_json::from_str(&where_at(&s, &elsewhere, &["--json"])).expect("JSON");
     assert_eq!(doc["workspace"], resolved(&elsewhere).as_str());
 }
-
-// ------------------------------------------------------------------ states
 
 #[test]
 fn an_undecided_folder_names_the_pages_it_looks_like_and_the_live_areas() {
@@ -122,7 +101,6 @@ fn an_undecided_folder_names_the_pages_it_looks_like_and_the_live_areas() {
     page(&s, "projects/widget-old.md", "Widget", "project", "done", "finished: 2026-12-02\n");
     s.write("resources/widget-person.md", &fm("Widget", "resource", "active", &["person"], ""));
     page(&s, "mocs/widget-map.md", "Widget", "moc", "active", "");
-    // live areas, whatever they are about
     page(&s, "areas/home.md", "Home", "area", "active", "");
     page(&s, "areas/garden.md", "Garden", "area", "planned", "");
     let dir = s.home_dir("code/widget");
@@ -258,7 +236,6 @@ fn where_runs_in_the_working_directory_and_says_nothing_of_what_is_not_there() {
     let dir = s.home_dir("code/widget");
     let run = s.pinax_in(&dir, &["where"]).ok();
     assert!(run.stdout.starts_with("workspace  ~/code/widget\n"), "{}", run.stdout);
-    // a folder that does not exist, and a machine with no store: nothing, exit 0
     assert_eq!(where_at(&s, &s.home().join("missing"), &[]), "");
     let none = Sandbox::new().at(DAY);
     let run = none.pinax(&["where", "--dir", dir.to_str().expect("UTF-8")]).ok();
@@ -288,8 +265,6 @@ fn all_lists_every_claim_then_the_ignored_and_the_snoozed() {
     );
 }
 
-// ------------------------------------------------------------------ the session hook
-
 #[test]
 fn the_hook_asks_once_about_an_undecided_workspace() {
     // test_fast_remedies: the where hook points at the store's own rules
@@ -307,7 +282,6 @@ fn the_hook_asks_once_about_an_undecided_workspace() {
         filing(&s)
     );
     assert_eq!(text, format!("{}\n{advice}\n", store_line(&s)));
-    // with nothing to suggest, and no session
     let bare = store();
     let text = where_at(&bare, &bare.home_dir("code/widget"), &["--hook"]);
     assert!(text.contains("(likely pages: none found; areas: none; or a new project)"), "{text}");
@@ -370,7 +344,6 @@ fn the_hook_warns_from_inside_another_store() {
                 .as_str()
         ]
     );
-    // from its own folder, the store is named alone
     assert_eq!(where_at(&s, &s.store(), &["--hook"]), format!("{}\n", store_line(&s)));
 }
 
@@ -390,7 +363,6 @@ fn the_hook_on_a_locked_store_says_it_is_locked() {
         )
     );
     assert!(!run.stderr.contains("unlocking it first"), "{}", run.stderr);
-    // without --hook, a page reader has nothing to read
     let run = s.pinax(&["where", "--dir", dir.to_str().expect("UTF-8")]).code(1);
     assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
 }

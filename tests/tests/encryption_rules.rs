@@ -1,63 +1,39 @@
-//! The encryption gate (ST18; brain.py 2725–2950: `_gate_encryption`, `_fixed_problems`, `_attribute_sources`,
-//! `_decrypt_problems`, `_staged_marker_errors`, `_worktree_marker_errors`, `_check_commit_msg`; the cases of
-//! test_slow_crypt_gate's Bypasses, FailsClosed (G7) and NoVerify, test_fast_encryption's FixedFiles and Constants
-//! (G6), and test_fast_gate's whole-page markers, renamed).
-//!
-//! Under `--staged`, after G1 and the fixed clock: G2 (every staged file but `.gitattributes`, `.gitignore` and
-//! `.git-crypt/` is a regular file holding ciphertext), G3 (each encrypted entry the commit changes decrypts, to
-//! something that is neither ciphertext nor empty), G4 (the fixed files hold the bytes Pinax writes today, and
-//! `.git-crypt/` only git-crypt's attributes and OpenPGP key files) and G5 (no attribute source but the root
-//! `.gitattributes` and git-crypt's), all on the raw bytes the index holds, every finding reported; when any fails the
-//! gate stops there, before the content rules would read ciphertext. Then, after the pages, G7: no line the commit adds
-//! to a markdown file starts a conflict marker. A plain `check` of the whole store reports every marker in a page, and,
-//! in an unlocked store, G5. `check --commit-msg F` is G6 alone, in every state: the message is a generated one.
+//! The encryption gate G2-G7 (brain.py 2725–2950 `_gate_encryption`, `_fixed_problems`, `_check_commit_msg`).
 
 use std::fs;
 use std::os::unix::fs::symlink;
 
 use pinax_spec::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
 
-/// A conflict git leaves in a file.
 const MARKERS: &str = "<<<<<<< ours\nmine\n=======\ntheirs\n>>>>>>> theirs\n";
 
-/// G2's reason for a file staged in plaintext.
 const PLAINTEXT: &str = "staged in plaintext — every file but .gitattributes, .gitignore and .git-crypt/ is encrypted";
 
-/// G2's reason for a link or a submodule.
 const NOT_REGULAR: &str = "not a regular file (symlinks and submodules are not stored)";
 
-/// G4's reason.
 const FIXED: &str = "must equal the bytes pinax writes — run `pinax sync`";
 
-/// G6's refusal.
 const G6: &str = "error: commit messages are generated: run `pinax commit` without -m; the narrative goes in --log";
 
-/// A key file's path as git-crypt writes it.
 const KEY: &str = ".git-crypt/keys/default/0/0123456789abcdef0123456789abcdef01234567.gpg";
 
-/// A store the gate finds clean, opted in to fixed-clock commits, everything committed.
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.opted_in_store();
     s
 }
 
-/// `pinax check --staged`.
 fn gate(s: &Sandbox) -> Run {
     s.pinax(&["check", "--staged"])
 }
 
-/// A project page with nothing to report, its body followed by `body`.
 fn page(title: &str, body: &str) -> String {
     format!("{}{body}", fm(title, "project", "active", &[], ""))
 }
 
-/// The bytes of `a` followed by those of `b`.
 fn joined(a: &[u8], b: &[u8]) -> Vec<u8> {
     [a, b].concat()
 }
-
-// ------------------------------------------------------------------ G2, G3 and G5 under --staged
 
 #[test]
 fn every_bypass_is_refused_with_its_message_and_the_gate_stops_there() {
@@ -179,9 +155,6 @@ fn a_read_the_encryption_rules_need_that_fails_is_an_error_never_a_pass() {
     }
 }
 
-// ------------------------------------------------------------------ G4
-
-/// A case of G4: why, the change staged, the errors the gate gives.
 type Case<'a> = (&'a str, &'a dyn Fn(), Vec<String>);
 
 #[test]
@@ -252,8 +225,6 @@ fn the_fixed_files_hold_today_s_bytes_and_git_crypt_s_directory_its_own() {
     }
 }
 
-// ------------------------------------------------------------------ G7
-
 #[test]
 fn a_conflict_marker_the_commit_adds_is_refused_in_the_staged_blob() {
     let s = store();
@@ -309,9 +280,6 @@ fn a_store_that_is_no_repository_has_its_markers_reported_and_no_attribute_sourc
     assert_eq!(run.errors(), ["projects/m.md: unresolved conflict markers"]);
 }
 
-// ------------------------------------------------------------------ G6
-
-/// `pinax check --commit-msg <file>` on a message file holding `text`.
 fn commit_msg(s: &Sandbox, text: &str) -> Run {
     let file = s.root().join("msg");
     fs::write(&file, text).expect("a message file");

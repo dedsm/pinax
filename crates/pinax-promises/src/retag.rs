@@ -1,8 +1,5 @@
-//! The retag lines a renamed person or series needs (brain.py 5193–5208 `_retag_hints`). A person or series page
-//! without a `dstask_tag` is known to dstask by its file's stem, so renaming it orphans the tag on its open tasks:
-//! `mv` prints the command that retags each, for the person to run (Pinax never edits dstask), and says so when
-//! dstask cannot be read. Its cases are the binary's to show (tests/tests/dstask.rs): building a page here would take
-//! the frontmatter codec, which Promises does not read.
+//! The retag lines a renamed person or series needs (brain.py 5193–5208 `_retag_hints`). Its cases are the binary's
+//! to show (tests/tests/dstask.rs).
 
 use pinax_pages::page::Page;
 use pinax_pages::schema::ShapeTag;

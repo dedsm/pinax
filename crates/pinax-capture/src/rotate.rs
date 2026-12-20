@@ -1,14 +1,5 @@
 //! `rotate-log`: moving log.md's older entries into the yearly archives (brain.py 9417–9507: `LOG_MAX_LINES`,
 //! `LOG_KEEP_ENTRIES`, `_log_entry_groups` and `cmd_rotate_log`).
-//!
-//! Pure mechanics: entries move verbatim, newest first everywhere, nothing summarised. log.md is read as its head (the
-//! lines before the first dated entry), its entries (a line `- YYYY-MM-DD…` and the blank or indented lines after it)
-//! and its tail (from the first other line on, free text someone appended, which stays). Past the threshold, or
-//! always when forced, the newest `keep` entries stay; while they still run past the threshold, fewer stay, never
-//! fewer than 20 (or all of them, when there are fewer), so the health flag and its remedy converge. The rest go to
-//! `log-archive/<their year>.md`, above the entries the archive already holds, under its head, a new archive
-//! getting its header. The rotation is computed whole before anything is written, and commits nothing: it names the
-//! `pinax commit -m` line that does.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -27,7 +18,8 @@ pub const MAX_LINES: usize = 400;
 /// How many of the newest entries stay in log.md.
 pub const KEEP_ENTRIES: usize = 150;
 
-/// The fewest entries that stay in log.md when long entries make the log run past the threshold.
+// The fewest entries that stay when long ones run the log past the threshold, so the health flag and its remedy
+// converge.
 const FLOOR: usize = 20;
 
 /// What `rotate-log` was asked for.
@@ -72,23 +64,18 @@ pub enum Rotation {
 pub struct Rotated {
     /// The archives it writes, by year, then log.md, each with its new text.
     pub writes: Vec<(RelPath, String)>,
-    /// How many entries move.
     moved: usize,
-    /// log.md's lines after it.
     lines: usize,
-    /// The entries that stay.
     kept: usize,
 }
 
-/// log.md's lines read as brain reads them: the head, the entries (each with its continuation lines), the tail.
 struct Groups<'a> {
     head: Vec<&'a str>,
     entries: Vec<Vec<&'a str>>,
     tail: Vec<&'a str>,
 }
 
-/// Whether `line` opens a dated entry: `- ` and a date's shape, `YYYY-MM-DD` (brain's `^- \d{4}-\d{2}-\d{2}`, its
-/// digits ASCII ones, so an entry's year is the four bytes after the dash).
+// brain's `^- \d{4}-\d{2}-\d{2}`, its digits ASCII ones, so an entry's year is the four bytes after the dash.
 pub(crate) fn is_entry(line: &str) -> bool {
     static ENTRY: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^- [0-9]{4}-[0-9]{2}-[0-9]{2}").expect("a valid pattern"));
@@ -122,14 +109,13 @@ impl<'a> Groups<'a> {
     }
 }
 
-/// The lines of log.md, its `text`, when rotate-log has work to do on it: past `MAX_LINES`, with more entries than
-/// the floor a rotation keeps (brain's `log_size` token, 8810–8818: a nag whose remedy would do nothing never comes).
+/// The lines of log.md, its `text`, when rotate-log has work to do on it: past `MAX_LINES`, with more entries than the
+/// floor a rotation keeps (brain's `log_size` token, 8810–8818).
 pub fn due(text: &str) -> Option<usize> {
     let lines: Vec<&str> = text.lines().collect();
     (lines.len() > MAX_LINES && Groups::of(&lines).entries.len() > FLOOR).then_some(lines.len())
 }
 
-/// `lines` as a file holds them: joined, trailing line breaks dropped, one put back.
 fn file(lines: &[&str]) -> String {
     format!("{}\n", lines.join("\n").trim_end_matches('\n'))
 }
@@ -193,7 +179,6 @@ pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread
 }
 
 impl Rotated {
-    /// The archives it writes, by year.
     fn archives(&self) -> impl Iterator<Item = &RelPath> {
         self.writes.iter().map(|(path, _)| path).filter(|p| p.as_str() != LOG)
     }

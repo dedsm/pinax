@@ -1,12 +1,5 @@
-//! The composition root: reads the environment once, picks the store and the clock, applies the real-store guard,
-//! finds git, applies the crypt state's refusal table, and runs the verb (brain.py's `main`, `brain_dir`,
-//! `_apply_store_flag`, `_clock`, `_real_store_guard`, `_tool` and `_state_refusal`).
-//!
-//! The order is brain's: the `--store` flag is checked (and its warning given) first, then the clock is chosen (and a
-//! fixed one announced), then the store is settled and the guard applied, then the verb's class is refused by the
-//! store's crypt state when the table says so, all before the verb reads anything. `pinax hook`'s store is the
-//! repository git runs it in (`git rev-parse --show-toplevel` from the working directory), whatever --store or
-//! PINAX_DIR say.
+//! The composition root: the environment, the store, the clock and the guards, then the verb (brain.py's `main`,
+//! `brain_dir`, `_apply_store_flag`, `_clock`, `_real_store_guard`, `_tool` and `_state_refusal`).
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, IsTerminal, Write};
@@ -34,121 +27,77 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
 use crate::cmd::{self, Context};
 
-/// The variable that names the store when `--store` does not.
 const STORE_VAR: &str = "PINAX_DIR";
 
-/// The variable that fixes the clock: the one test seam.
 const NOW_VAR: &str = "PINAX_NOW";
 
-/// The variable that names the configuration home, which holds this machine's local.toml.
 const CONFIG_HOME_VAR: &str = "XDG_CONFIG_HOME";
-/// The variable that names the state home, which holds the notify ledger.
 const STATE_HOME_VAR: &str = "XDG_STATE_HOME";
 
-/// The default store, under the home directory.
 const DEFAULT_STORE: &str = "pinax";
 
-/// The variable that names the git to run.
 const GIT_VAR: &str = "PINAX_GIT";
-/// The variable that names the dstask to run.
 const DSTASK_VAR: &str = "PINAX_DSTASK";
-/// The variable that names dstask's repository (`~/.dstask` without it): without PINAX_DSTASK, no repository there
-/// means no dstask.
+// Without PINAX_DSTASK, no repository there means no dstask.
 const DSTASK_REPO_VAR: &str = "DSTASK_GIT_REPO";
-/// dstask's repository under the home directory, without DSTASK_GIT_REPO.
 const DSTASK_REPO: &str = ".dstask";
 
-/// The variable that names the git-crypt to run.
 const GITCRYPT_VAR: &str = "PINAX_GITCRYPT";
-/// The variable naming the gpg to run.
 const GPG_VAR: &str = "PINAX_GPG";
 
-/// The variable git sets for everything it runs (a hook, an alias): such a run never waits on an unlock, nor asks for
-/// a PIN.
+// Git sets it for everything it runs (a hook, an alias): such a run never waits on an unlock, nor asks for a PIN.
 const GIT_EXEC_PATH_VAR: &str = "GIT_EXEC_PATH";
 
-/// The variable a commit hook is given the index the commit records in.
 const INDEX_VAR: &str = "GIT_INDEX_FILE";
 
-/// The variable that names the ssh command git runs, which a push after a commit keeps (else batch mode).
+// A push after a commit keeps it, else runs ssh in batch mode.
 const SSH_VAR: &str = "GIT_SSH_COMMAND";
 
-/// The variable that makes git read attributes from another tree, which the encryption gate refuses (G5).
 const ATTR_SOURCE_VAR: &str = "GIT_ATTR_SOURCE";
 
-/// The git the build baked in, `PINAX_BAKED_GIT` at compile time: none in a dev build, which finds git on PATH. The
-/// Nix package sets PINAX_GIT in its wrapper until E36 compiles the path in here instead.
+// None in a dev build, which finds the tools on PATH.
 const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
-/// The dstask the build baked in, `PINAX_BAKED_DSTASK` at compile time: none in a dev build, which finds dstask on
-/// PATH.
 const BAKED_DSTASK: Option<&str> = option_env!("PINAX_BAKED_DSTASK");
 
-/// The git-crypt the build baked in, `PINAX_BAKED_GITCRYPT` at compile time: none in a dev build, which finds
-/// git-crypt on PATH.
 const BAKED_GITCRYPT: Option<&str> = option_env!("PINAX_BAKED_GITCRYPT");
-/// The gpg the build baked in, `PINAX_BAKED_GPG` at compile time: none in a dev build, which finds gpg on PATH.
 const BAKED_GPG: Option<&str> = option_env!("PINAX_BAKED_GPG");
 
-/// What the process was started with, read once: everything below is computed from these values.
 #[derive(Debug)]
 struct Environment {
-    /// PINAX_DIR, unset or empty meaning none.
     store_var: Option<OsString>,
-    /// PINAX_NOW, unset or empty meaning the system clock.
     now_var: Option<OsString>,
-    /// The home directory, which holds the default store and which `~` names.
     home: Option<PathBuf>,
-    /// XDG_CONFIG_HOME, unset or empty meaning none: where local.toml is, `~/.config` without it.
     config_home: Option<PathBuf>,
-    /// XDG_STATE_HOME, unset or empty meaning none: where the notify ledger is, `~/.local/state` without it.
     state_home: Option<PathBuf>,
-    /// The working directory, against which a relative store path is read.
     cwd: PathBuf,
-    /// PINAX_GIT, unset or empty meaning none: the git to run.
     git_var: Option<OsString>,
-    /// PINAX_DSTASK, unset or empty meaning none: the dstask to run.
     dstask_var: Option<OsString>,
-    /// DSTASK_GIT_REPO, unset or empty meaning none: dstask's repository.
     dstask_repo: Option<PathBuf>,
-    /// PINAX_GITCRYPT, unset or empty meaning none: the git-crypt to run.
     gitcrypt_var: Option<OsString>,
-    /// PINAX_GPG, unset or empty meaning none: the gpg to run.
     gpg_var: Option<OsString>,
-    /// PATH's value, which git-crypt is looked up on (to name it by its absolute path) and runs with.
     path_var: Option<OsString>,
-    /// Whether git runs this command (GIT_EXEC_PATH set, not empty): a hook or an alias.
     under_git: bool,
-    /// Whether gpg's pinentry could ask the person for a PIN, as the environment says.
     pinentry: Pinentry,
-    /// GIT_INDEX_FILE, unset or empty meaning none: the index a commit hook was given, which the staged reads keep
-    /// when it is the store's own.
+    // The index a commit hook was given, which the staged reads keep when it is the store's own.
     index_var: Option<OsString>,
-    /// Whether GIT_ATTR_SOURCE is set (and not empty).
     attr_source_set: bool,
-    /// GIT_SSH_COMMAND, unset or empty meaning none.
     ssh_command: Option<OsString>,
-    /// PINAX_AUTOPUSH and PINAX_HOOK_PUSH, as set: whether the post-commit hook pushes.
     autopush: Option<String>,
     hook_push: Option<String>,
-    /// PINAX_FETCH_TIMEOUT, as set: how long a fetch from the remote may take.
     fetch_timeout: Option<String>,
-    /// This binary's path, which a hook's shim runs; why it cannot be told, when it cannot.
     exe: Result<PathBuf, String>,
 }
 
-// Why a run stops before its verb: brain's `die` cases at the root, each a kernel Refusal with its code.
+// The refusals brain's `die` gives at the root.
 
-/// `--store` with an empty or blank value.
 fn empty_store_flag() -> Refusal {
     Refusal::new(RefusalCode::MissingArgument, "--store needs a path")
 }
 
-/// A PINAX_NOW value outside its grammar.
 fn bad_now(e: NowError) -> Refusal {
     Refusal::new(RefusalCode::BadValue, e.to_string())
 }
 
-/// No store named and no home directory to find the default one in.
 fn no_home() -> Refusal {
     Refusal::new(
         RefusalCode::NoStore,
@@ -159,7 +108,6 @@ fn no_home() -> Refusal {
     )
 }
 
-/// The fixed clock is in force and the store is the default one.
 fn real_store_guard(verb: &str, store: &Path) -> Refusal {
     Refusal::new(
         RefusalCode::RealStoreGuard,
@@ -171,8 +119,7 @@ fn real_store_guard(verb: &str, store: &Path) -> Refusal {
     )
 }
 
-/// A commit verb under the fixed clock, in a store that has not opted in to fixed-clock commits (brain's
-/// `_refuse_test_clock`).
+// brain's `_refuse_test_clock`.
 pub(crate) fn fixed_clock_commit() -> Refusal {
     Refusal::new(
         RefusalCode::FixedClockCommit,
@@ -183,29 +130,23 @@ pub(crate) fn fixed_clock_commit() -> Refusal {
     )
 }
 
-/// The clock a run uses.
 enum RunClock {
     System(SystemClock),
     Fixed(FixedClock),
 }
 
-/// Which clock a run is on.
 #[derive(Clone, Copy)]
 enum ClockKind {
     System,
     Fixed,
 }
 
-/// The store a run reaches.
 #[derive(Debug, PartialEq, Eq)]
 struct Store {
-    /// Absolute, `~` expanded, `.` and `..` read lexically.
     path: PathBuf,
-    /// Whether it is the default store's path, however it was named.
     is_default: bool,
 }
 
-/// Runs the parsed command line and returns the process's exit status.
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
     // A hook works on the repository git runs it in, whatever --store or PINAX_DIR say (brain's `cmd_hook`); init
@@ -223,15 +164,11 @@ pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     }
 }
 
-/// Says `refusal` on stderr, `pinax: <why>`, and gives its exit status: a refusal before the verb runs (the verb's
-/// own are `cmd::run`'s to say).
 fn refused(refusal: &Refusal) -> ExitCode {
     eprintln!("pinax: {refusal}");
     ExitCode::from(refusal.exit_status())
 }
 
-/// Everything before the verb: the `--store` check and its warning, the clock and its announcement, the store (the
-/// hook's repository, `hook_store`, when there is one) and the guard. Notes go to `notes` (stderr).
 fn prepare(
     cli: &Cli,
     verb: &str,
@@ -268,8 +205,6 @@ fn prepare(
     Ok((clock, store))
 }
 
-/// Runs the verb on the chosen clock and store, its output on stdout and its report on stderr, with its exit status;
-/// a failure to write either is an internal error (exit 2).
 fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -> ExitCode {
     let (clock, clock_kind): (&dyn Clock, ClockKind) = match clock {
         RunClock::System(c) => (c, ClockKind::System),
@@ -353,9 +288,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     }
 }
 
-/// The crypt state's refusal of `command`, of `class`, when it has one: a writer or page reader in a store locked for
-/// want of its key unlocks it first when it may (`wanted`), and is refused as before when that does not happen or
-/// does not work (brain's `_state_refusal`).
+// brain's `_state_refusal`.
 fn admitted(command: &Command, class: CommandClass, cx: &cmd::Context<'_>, env: &Environment) -> Result<(), Refusal> {
     let state = cx.crypt_state();
     if refusal(class, &state).is_none() {
@@ -410,24 +343,21 @@ impl Environment {
     }
 }
 
-/// The variables the push after a commit runs git with: PINAX_AUTOPUSH=1, so the hooks of the commits a rebase
-/// replays push nothing, and the caller's GIT_SSH_COMMAND, or ssh in batch mode, so no prompt holds a hook up.
+// PINAX_AUTOPUSH=1, so the hooks of the commits a rebase replays push nothing, and the caller's GIT_SSH_COMMAND, or
+// ssh in batch mode, so no prompt holds a hook up.
 fn remote_env(env: &Environment) -> Vec<(OsString, OsString)> {
     let ssh = env.ssh_command.clone().unwrap_or_else(|| BATCH_SSH.into());
     vec![(AUTOPUSH_VAR.into(), "1".into()), (SSH_VAR.into(), ssh)]
 }
 
-/// The git-crypt to run: PINAX_GITCRYPT, else the one the build baked in, else the one on PATH.
 fn gitcrypt_tool(env: &Environment) -> Tool {
     Tool::find("git-crypt", GITCRYPT_VAR, env.gitcrypt_var.as_deref(), BAKED_GITCRYPT)
 }
 
-/// The git to run: PINAX_GIT, else the one the build baked in, else the one on PATH.
 fn git_tool(env: &Environment) -> Tool {
     Tool::find("git", GIT_VAR, env.git_var.as_deref(), BAKED_GIT)
 }
 
-/// The store `--store` names: absolute, `~` expanded; an empty or blank value is refused.
 fn store_flag(raw: &OsStr, env: &Environment) -> Result<PathBuf, Refusal> {
     if raw.to_str().is_some_and(|s| s.trim().is_empty()) {
         return Err(empty_store_flag());
@@ -435,7 +365,6 @@ fn store_flag(raw: &OsStr, env: &Environment) -> Result<PathBuf, Refusal> {
     Ok(absolute(&expand_user(Path::new(raw), env.home.as_deref()), &env.cwd))
 }
 
-/// `--store` > PINAX_DIR > the default store, and whether the one chosen is at the default path.
 fn choose_store(flag: Option<PathBuf>, env: &Environment) -> Result<Store, Refusal> {
     let default = env.default_store();
     let path = match (flag, env.store_var.as_deref(), &default) {
@@ -448,7 +377,6 @@ fn choose_store(flag: Option<PathBuf>, env: &Environment) -> Result<Store, Refus
     Ok(Store { path, is_default })
 }
 
-/// The fixed clock PINAX_NOW names, in the zone TZ and TZDIR name, or the system clock when it is unset or empty.
 fn choose_clock(env: &Environment) -> Result<RunClock, Refusal> {
     let zone = LocalZone::system();
     match env.now_var.as_deref() {
@@ -457,23 +385,21 @@ fn choose_clock(env: &Environment) -> Result<RunClock, Refusal> {
     }
 }
 
-/// `~` and `~/…` under `home` (Python's `expanduser`, for the current user); any other path, `~user` included, as
-/// it is. The home directory is the one the environment was read with, never looked up again.
+// Python's `expanduser`, for the current user; `~user` is left as it is. The home directory is the one the
+// environment was read with, never looked up again.
 pub(crate) fn expand_user(path: &Path, home: Option<&Path>) -> PathBuf {
     shellexpand::path::tilde_with_context(path, || home).into_owned()
 }
 
-/// `path` made absolute against `cwd`, read lexically as Python's `os.path.abspath` reads it: repeated and trailing
-/// slashes and `.` dropped, `..` taking off the component before it (never past the root). `std::path::absolute`
-/// would keep the `..` and read the process's working directory rather than the one the environment was read with.
+// Read lexically as Python's `os.path.abspath` reads it. `std::path::absolute` would keep the `..` and read the
+// process's working directory rather than the one the environment was read with.
 fn absolute(path: &Path, cwd: &Path) -> PathBuf {
     cwd.join(path).clean()
 }
 
-/// Whether two absolute paths name the same store: compared as brain's `_store_key` compares them, with symlinks
-/// resolved as far as the path exists (Python's non-strict `Path.resolve`), so a link to the default store is the
-/// default store and the real-store guard refuses it. The resolving is the fs adapter's: the cli reaches no file
-/// system itself.
+// As brain's `_store_key` compares them: symlinks resolved as far as the path exists (Python's non-strict
+// `Path.resolve`), so a link to the default store is the default store and the real-store guard refuses it. The
+// resolving is the fs adapter's: the cli reaches no file system itself.
 fn same_path(a: &Path, b: &Path) -> bool {
     store_key(a).components().eq(store_key(b).components())
 }

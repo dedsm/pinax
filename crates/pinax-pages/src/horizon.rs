@@ -1,6 +1,4 @@
-//! Horizon nesting (brain.py 6800–6843, `_horizon_errors`): the rule that a parent goal reaches further than each
-//! live goal under it, how far a goal reaches being `schema::Horizon::of` (`quarter` when its `horizon` is unset or not
-//! one). A goal is live unless done or archived; its parent resolves as a link does (`resolve::RefIndex`).
+//! Horizon nesting (brain.py 6800–6843, `_horizon_errors`).
 
 use pinax_kernel::finding::Finding;
 use pinax_kernel::relpath::RelPath;
@@ -10,7 +8,6 @@ use crate::resolve::RefIndex;
 use crate::rules;
 use crate::schema::{Horizon, Kind, Status};
 
-/// Whether `page` is of `kind`.
 fn is(page: &Page, kind: Kind) -> bool {
     page.text("kind") == Some(kind.name())
 }

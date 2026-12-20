@@ -1,8 +1,4 @@
-//! `pinax reindex --staged` (brain.py 12375–12412, `_reindex_staged`), what the pre-commit hook runs: index.md and
-//! the directories' "Where they appear" column regenerated from the staged tree (the Links context's `reindex`, over
-//! the index's decrypted texts), each one that changed staged through the clean filter, and its working copy updated
-//! only where it held no unstaged edits. Another session's unsaved page then neither appears in the commit's
-//! catalog nor trips its link gate. Nothing is printed.
+//! `pinax reindex --staged` (brain.py 12375–12412, `_reindex_staged`), what the pre-commit hook runs.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,7 +10,6 @@ use pinax_links::generated::{Catalog, GeneratedFile, INDEX, Unreadable, reindex}
 use crate::ports::Index;
 use crate::writeset::{generated_files, git_refusal, stage_text};
 
-/// The index's texts, as the store's files a reindex reads: a path the index does not hold is missing.
 struct Staged(BTreeMap<RelPath, String>);
 
 impl StoreFiles for Staged {

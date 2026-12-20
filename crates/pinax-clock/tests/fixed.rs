@@ -1,14 +1,8 @@
-//! The clock adapter's FixedClock and local time zone, through the crate's public API (E01). The binary that reads
-//! PINAX_NOW arrives in E38; until then these edges are reached only here.
+//! The clock adapter's FixedClock and local time zone through its public API (brain's TEST_TIME_OF_DAY,
+//! `fromisoformat`, `astimezone().replace(tzinfo=None)`).
 //!
-//! PINAX_NOW is `YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]]`: a date alone means 12:00 local (brain's TEST_TIME_OF_DAY), a
-//! date and time without an offset is local time as given (brain keeps `fromisoformat`'s naive value), and one with
-//! an offset or `Z` is converted to local time (brain's `astimezone().replace(tzinfo=None)`). Anything else is
-//! refused with what was expected.
-//!
-//! The binary's local time zone is jiff's reading of TZ and TZDIR (`LocalZone::system`). The zones these tests use are
-//! POSIX rules and TZif files the tests write into a TZDIR of their own (read with jiff's `TimeZoneDatabase::from_dir`),
-//! under names no real zone database has, so no answer depends on the machine's zone data.
+//! The zones are POSIX rules and TZif files the tests write into a TZDIR of their own, under names no real zone
+//! database has, so no answer depends on the machine's zone data.
 
 use std::fs;
 use std::path::Path;
@@ -19,11 +13,8 @@ use pinax_clock::system::LocalZone;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::date::{Date, LocalDateTime};
 
-/// Central European Time as a POSIX TZ string: +01:00, and +02:00 from the last Sunday of March at 02:00 to the last
-/// Sunday of October at 03:00 local.
 const CET: &str = "CET-1CEST,M3.5.0,M10.5.0/3";
 
-/// The local date-time `YYYY-MM-DD HH:MM:SS` names.
 #[track_caller]
 fn local(text: &str) -> LocalDateTime {
     let (date, time) = text.split_once(' ').expect("YYYY-MM-DD HH:MM:SS");
@@ -32,13 +23,11 @@ fn local(text: &str) -> LocalDateTime {
     LocalDateTime::new(date, part(0), part(3), part(6)).unwrap_or_else(|e| panic!("{text:?} exists: {e}"))
 }
 
-/// The clock PINAX_NOW=`value` gives in `zone`; the test fails when the value is refused.
 #[track_caller]
 fn clock(value: &str, zone: &LocalZone) -> FixedClock {
     FixedClock::parse(value, zone).unwrap_or_else(|e| panic!("PINAX_NOW={value:?} is refused: {e}"))
 }
 
-/// Days from 1970-01-01 to `y-m-d` in the proleptic Gregorian calendar.
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -47,16 +36,12 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
 }
 
-/// The Unix time of 01:00 UTC on the last Sunday of `month` (a month of 31 days) in `year`: when Europe changes its
-/// clocks.
 fn last_sunday_0100_utc(year: i64, month: i64) -> i64 {
     let last = days_from_civil(year, month, 31);
     let sunday = last - (last + 4).rem_euclid(7);
     sunday * 86_400 + 3_600
 }
 
-/// A TZif version 2 file (RFC 8536): `types` as (UTC offset in seconds, daylight saving, abbreviation),
-/// `transitions` as (Unix time, index into `types`), and the POSIX TZ string that holds after the last transition.
 fn tzif(types: &[(i32, bool, &str)], transitions: &[(i64, u8)], footer: &str) -> Vec<u8> {
     let mut chars = Vec::new();
     let mut index = Vec::new();
@@ -91,29 +76,25 @@ fn tzif(types: &[(i32, bool, &str)], transitions: &[(i64, u8)], footer: &str) ->
     out
 }
 
-/// Amsterdam's zone from 2026 to 2030, as tzdata writes it: CET, CEST through each summer, and the rule after.
 fn amsterdam_tzif() -> Vec<u8> {
     let transitions: Vec<(i64, u8)> =
         (2026..=2030).flat_map(|y| [(last_sunday_0100_utc(y, 3), 1), (last_sunday_0100_utc(y, 10), 0)]).collect();
     tzif(&[(3_600, false, "CET"), (7_200, true, "CEST")], &transitions, CET)
 }
 
-/// Writes `bytes` as the zone `name` under `tzdir`.
 fn install(tzdir: &Path, name: &str, bytes: &[u8]) {
     let path = tzdir.join(name);
     fs::create_dir_all(path.parent().expect("a parent")).expect("the zone's directory");
     fs::write(path, bytes).expect("the zone file");
 }
 
-/// The zone `name` in the zone database at `tzdir`.
 #[track_caller]
 fn zone_in(tzdir: &Path, name: &str) -> LocalZone {
     let db = TimeZoneDatabase::from_dir(tzdir).unwrap_or_else(|e| panic!("TZDIR={} is read: {e}", tzdir.display()));
     LocalZone::from(db.get(name).unwrap_or_else(|e| panic!("{name} is in TZDIR={}: {e}", tzdir.display())))
 }
 
-/// A TZDIR holding Amsterdam's zone as `Test/Amsterdam`, and that zone read from it. The directory lives as long as
-/// the first value.
+// The directory lives as long as the first value.
 fn amsterdam() -> (tempfile::TempDir, LocalZone) {
     let tzdir = tempfile::tempdir().expect("a TZDIR");
     install(tzdir.path(), "Test/Amsterdam", &amsterdam_tzif());
@@ -236,14 +217,10 @@ fn a_local_time_in_a_daylight_saving_gap_or_overlap_is_kept_as_given() {
     }
 }
 
-/// Set in the environment of this test binary when `the_system_zone_is_tz_read_in_tzdir` runs it again as its
-/// child: the local times the child must read, summer's then winter's. The process's environment is the only way to
-/// give jiff a TZ and a TZDIR, and changing this process's own is `unsafe`, which the workspace forbids.
+// Set in the child's environment: the local times it must read. The process's environment is the only way to give
+// jiff a TZ and a TZDIR, and changing this process's own is `unsafe`, which the workspace forbids.
 const CHILD: &str = "PINAX_CLOCK_TEST_ZONE";
 
-/// The binary's zone (`LocalZone::system`, jiff's reading of TZ and TZDIR) for each TZ the glossary names: a zone
-/// name looked up in TZDIR, with or without `:`, a path to a TZif file, a POSIX rule, empty for UTC, and a name with no
-/// zone, which is UTC. Each is read in a child process of its own, with that TZ and TZDIR.
 #[test]
 fn the_system_zone_is_tz_read_in_tzdir() {
     if let Ok(expected) = std::env::var(CHILD) {

@@ -1,32 +1,21 @@
-//! `pinax encrypt --unlock [--key-file F]`: the key installed (from the file given, the one already here, or a linked
-//! worktree's main checkout), never one that does not decrypt the store; the filter pointed at git-crypt by absolute
-//! path and required; every working file still ciphertext decrypted from its own bytes, and git's index refreshed so
-//! git sees them unchanged; the hooks installed. Two commands never unlock one checkout at once (the unlock lock,
-//! `pinax/unlock.lock` in its git directory), and every command waits for an unlock that is still decrypting rather
-//! than read ciphertext (brain.py's `_encrypt_unlock`, `_resmudge`, `_unlock_lock`, `_await_unlock_in_progress` and
-//! `cmd_encrypt`; brain's test_slow_encryption Unlock cases and test_fast_encryption's mode refusals). With no key to
-//! be had here, the store's key is decrypted by gpg from the first of its GPG recipients a key of the sandbox's opens,
-//! and tried like any other key before it is installed (brain.py's `_recipient_key`; brain's
-//! test_clone_then_unlock_with_gpg); a store with no recipient says to unlock with --key-file.
+//! `pinax encrypt --unlock [--key-file F]` (brain.py `_encrypt_unlock`, `_resmudge`, `_unlock_lock`, `_await_unlock_in_progress`,
+//! `cmd_encrypt`, `_recipient_key`; brain's test_slow_encryption Unlock cases, test_fast_encryption's mode refusals,
+//! test_clone_then_unlock_with_gpg).
 
 use std::path::{Path, PathBuf};
 
 use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, fm};
 
-/// A page with frontmatter, which `q` lists.
 const Q: &str = "projects/q.md";
 
 const LOCKED_REFUSAL: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
 
-/// What an unlock of a locked clone prints: each file still ciphertext, in git's order, then the verdict.
 const UNLOCKED: &str = "decrypted .pinax-version\ndecrypted projects/p.md\ndecrypted projects/q.md\nunlocked\n";
 
 fn q_page() -> String {
     fm("Q", "project", "active", &[], "")
 }
 
-/// Makes the store a locked clone (its hooks installed) of `origin`, an unlocked store that also holds `Q`; the
-/// origin's key, exported.
 fn locked(s: &Sandbox) -> PathBuf {
     let origin = s.root().join("origin");
     s.crypt_store_at(&origin);
@@ -42,17 +31,14 @@ fn origin(s: &Sandbox) -> PathBuf {
     s.root().join("origin")
 }
 
-/// `pinax <args>` on the store at `dir`.
 fn on(s: &Sandbox, dir: &Path, args: &[&str]) -> pinax_spec::Run {
     s.pinax_env(&[("PINAX_DIR", dir.to_str().expect("UTF-8"))], args)
 }
 
-/// The crypt state's name of the store at `dir`.
 fn state(s: &Sandbox, dir: &Path) -> String {
     on(s, dir, &["encrypt", "--status", "--json"]).ok().json()["state"].as_str().unwrap_or_default().to_owned()
 }
 
-/// `git status --porcelain` in `dir`.
 fn porcelain(s: &Sandbox, dir: &Path) -> String {
     s.git_in(dir, &["status", "--porcelain"]).ok().stdout
 }
@@ -355,7 +341,6 @@ fn a_command_waits_while_an_unlock_is_still_decrypting() {
 
     let mut run = s.start(&[], &["q"]);
     run.until("pinax: another command is unlocking the store: waiting for it to finish");
-    // The unlock the lock covers decrypts the files, then lets go.
     for (rel, text) in [(".pinax-version", "23\n".to_owned()), (PAGE, "# p\n".to_owned()), (Q, q_page())] {
         s.write(rel, &text);
     }
@@ -376,8 +361,6 @@ fn a_command_never_waits_on_an_unlock_still_asking_for_the_key() {
         Some("state: locked (no key on this checkout)")
     );
 }
-
-// ------------------------------------------------------------------ a GPG recipient's key
 
 #[test]
 fn a_locked_clone_of_a_store_encrypted_to_a_gpg_key_unlocks_with_gpg() {

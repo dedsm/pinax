@@ -1,9 +1,5 @@
-//! `pinax health [--stale N] [--no-fetch] [--json] [--class store|workload] [--hook|--notify]` (brain.py 9654–9711,
-//! `cmd_health`): the store's vitals and the workload's tokens, from the briefing `day` computes, after a fetch from
-//! the remote bounded by PINAX_FETCH_TIMEOUT unless `--no-fetch`. Silent and exit 0 when there is nothing to say, exit
-//! 1 when a token is raised; a machine with no store is never nagged. The activity clock is read within this
-//! machine's time budget, except under `--notify`, which reads it with none (brain.py 9670), and sends what the
-//! store's `notify.repeat` lets it, remembering it in the notify ledger (brain.py 9690–9696).
+//! `pinax health` (brain.py 9654–9711, `cmd_health`); `--notify` reads the activity clock with no time budget (9670)
+//! and records what it sends in the notify ledger (9690–9696).
 
 use std::io::Write;
 
@@ -18,7 +14,6 @@ use super::state::{Ask, briefed};
 use super::{Context, Ran, json};
 use crate::args::HealthArgs;
 
-/// Runs `health` with `args`: what it prints, and its exit status.
 pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let fetch = (!args.no_fetch).then_some(cx.fetch_timeout);
     let read = briefed(cx, Ask { no_dstask: false, fetch, stale: args.stale, unbounded: args.notify, review: None });

@@ -1,12 +1,4 @@
-//! The store's files a page may be among (pages' PageUniverse; brain.py's `_store_md_files`): what git sees, tracked
-//! files and untracked ones it does not ignore (`.gitignore`, `info/exclude`, the global excludes), so an ignored
-//! draft is no page. Without git to say (no `.git` at the store's root, or git failing), every file a walk of the
-//! store finds. Either way only regular files are listed, and only those that are in the store once links are
-//! followed: a link to a file outside the store (a page, a `.gitkeep`) is no file of the store, so no writer reaches
-//! out of the store through one (brain wrote through such a page link, and skipped every linked `.gitkeep`). The
-//! walk lists every file: which are pages, and that hidden directories and `tmp/` hold none, is `pages::discover`'s
-//! (D-006).
-//!
+//! The store's files a page may be among (pages' PageUniverse; brain.py `_store_md_files`; D-006).
 //! The walk is `walkdir`'s (D-003).
 
 use std::path::Path;
@@ -35,12 +27,11 @@ impl PageUniverse for Repo {
     }
 }
 
-/// Whether `path` is a regular file whose real path, its links followed, is under `root` (the store's real path).
+// A link to a file outside the store is no file of the store, so no writer reaches out of the store through one.
 fn in_store(root: &Path, path: &Path) -> bool {
     path.is_file() && path.canonicalize().is_ok_and(|real| real.starts_with(root))
 }
 
-/// Every file under `store`.
 fn walk(store: &Path) -> Vec<RelPath> {
     WalkDir::new(store)
         .min_depth(1)

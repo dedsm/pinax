@@ -1,11 +1,5 @@
 //! The store's branch and its `origin` (the Commits context's Remote; brain.py 12643–12714, `_post_commit_push`'s
-//! git runs, and 8495–8503, 9534–9572 the remote's state): the push, the cleanliness a rebase needs, the rebase over a
-//! moved remote, its conflicted paths and its abort; the fetch the briefing bounds, how far HEAD is ahead and behind
-//! (one `rev-list --left-right --count`) and when the store last fetched, its fetch head's modification time, the
-//! fetch head found through git (`rev-parse --git-path FETCH_HEAD`: a linked worktree's is its common directory's,
-//! D-019). The push, the rebase and the fetch run with the variables the composition root gives (the Commits
-//! context's: the guard that stops the hooks of the commits a rebase replays, and the ssh command that keeps a prompt
-//! from holding a hook up). Nothing here forces a push.
+//! git runs, and 8495–8503, 9534–9572 the remote's state; D-019).
 
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
@@ -18,7 +12,6 @@ use crate::cmd::Refused;
 use crate::listing::names;
 use crate::repo::Repo;
 
-/// The remote a store pushes to.
 const ORIGIN: &str = "origin";
 
 impl Repo {
@@ -28,8 +21,6 @@ impl Repo {
         self
     }
 
-    /// `git <args>` on the store, the remote's variables set; a commit verb the fixed clock refuses never starts, its
-    /// refusal the detail.
     fn remote_run<I, S>(&self, args: I) -> Result<(), RemoteError>
     where
         I: IntoIterator<Item = S>,
@@ -45,7 +36,6 @@ impl Repo {
     }
 }
 
-/// Why a run did not exit 0: what git said, and its one-line account.
 fn outcome(out: RunOutcome) -> Result<(), RemoteError> {
     match out {
         RunOutcome::Ok(_) => Ok(()),
@@ -106,6 +96,7 @@ impl Remote for Repo {
     }
 
     fn fetched(&self) -> Option<i64> {
+        // Found through git, not `.git/FETCH_HEAD` (brain's, which takes a linked worktree's remote for never fetched).
         let out = self.git.run(["rev-parse", "--git-path", "FETCH_HEAD"]).ok()?;
         let named = String::from_utf8_lossy(&out).trim_end_matches(['\n', '\r']).to_owned();
         // git names it from the store, where it runs (`-C`), unless the path is absolute.

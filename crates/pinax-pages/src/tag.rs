@@ -1,11 +1,4 @@
-//! `pinax tag PAGE (+tag|-tag)…` (brain.py 4536–4594: `_inbound_ref_breaks`, `cmd_tag`): the one field `set`'s
-//! single value cannot edit, planned as a write set.
-//!
-//! Each change is `+tag` (a tag: a lowercase letter, then lowercase letters, digits and hyphens) or `-tag`; the tags
-//! come out sorted, once each, and the last one removed drops the field. Tags already as asked are no write. The page
-//! is refused when the write would break it, except that a shape may be tagged before it has the fields it needs (a
-//! series before its `with`); and when removing a tag a `with` or `subject` must name (`person`) would leave another
-//! page naming this one as what it no longer is. Only new findings count, so a store already broken blocks nothing.
+//! `pinax tag PAGE (+tag|-tag)…` (brain.py 4536–4594: `_inbound_ref_breaks`, `cmd_tag`).
 
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
@@ -19,15 +12,12 @@ use crate::rules;
 use crate::set::{EditError, INVALID, bad, errors, invalid, read, with_page};
 use crate::validate::refers_to;
 
-/// Whether `tag` is one (brain's `TAG_RE`, `[a-z][a-z0-9-]*` in full): two character classes, no pattern worth a
-/// regex.
 fn is_tag(tag: &str) -> bool {
     let mut chars = tag.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// The page's tags: its list, or a single text as one tag.
 fn tags_of(page: &Page) -> Vec<String> {
     match page.get("tags") {
         Some(Value::List(tags)) => tags.clone(),
@@ -96,8 +86,6 @@ pub fn tag(path: &RelPath, changes: &[String], store: &Store<'_>, today: Date) -
     Ok(plan)
 }
 
-/// The `with` and `subject` findings that removing `removed` from the tags of `page` (at `path`) would add
-/// elsewhere: a page naming it as a person once it is no longer one (brain's `_inbound_ref_breaks`).
 fn inbound_breaks(
     path: &RelPath,
     page: &Page,

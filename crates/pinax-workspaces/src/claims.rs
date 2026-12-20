@@ -1,9 +1,5 @@
 //! Claims and where a folder stands (brain.py 13465–13489, 13565–13592, 13625–13756, and `cmd_check`'s claim
-//! findings, 2616–2619 and 3312–3318): a live page claims a workspace by listing its identity in `repos:` (a page done,
-//! archived or under `archive/` claims nothing, so finishing a project releases its repository), one live page per
-//! workspace, and a claim must be an identity a shared store can use. `where` names the page that claims the most
-//! specific of a folder's candidates, else the answer workspaces.md keeps, else the pages it looks like; its text,
-//! its `--json` and `--all` are written here (the published output), as `track` and `ignore` refuse.
+//! findings, 2616–2619 and 3312–3318).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -34,7 +30,6 @@ pub const FIELD: &str = "repos";
 /// The store's pages with frontmatter, by path, in discovery's order.
 pub type Pages = [(RelPath, Page)];
 
-/// The forms a claim may take: the home or a path under it, a root commit (and a subfolder), a host and a path.
 static IDENTITY: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     [r"^~(/[^/].*)?$", r"^git:[0-9a-f]{7,40}(//.+)?$", r"^[a-z0-9-]+(\.[a-z0-9-]+)+/[^/\s].*$"]
         .iter()
@@ -58,7 +53,6 @@ pub fn claim_problem(claim: &str) -> Option<&'static str> {
     )
 }
 
-/// The `repos:` entries of `page`, when it holds a list.
 fn repos(page: &Page) -> &[String] {
     match page.get(FIELD) {
         Some(Value::List(items)) => items,
@@ -76,7 +70,6 @@ pub fn findings(path: &RelPath, page: &Page) -> Vec<Finding> {
         .collect()
 }
 
-/// The page's status as Python prints it (`None` when it has none).
 fn status_of(page: &Page) -> String {
     page.get("status").map_or_else(|| "None".to_owned(), Value::to_python_str)
 }
@@ -106,7 +99,6 @@ pub fn claims(pages: &Pages) -> BTreeMap<String, Vec<&(RelPath, Page)>> {
     out
 }
 
-/// The pages `owners` as links name them, joined.
 fn named(owners: &[&(RelPath, Page)]) -> String {
     owners.iter().map(|(path, _)| reference(path.as_str())).collect::<Vec<_>>().join(", ")
 }
@@ -296,7 +288,6 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// The store's pages read from `texts` (each path and its text), in discovery's order.
     pub(crate) fn read(texts: &[(&str, String)]) -> Vec<(RelPath, Page)> {
         let mut store = MemoryStore::new();
         let mut files = Vec::new();

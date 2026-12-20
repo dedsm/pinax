@@ -1,7 +1,5 @@
-//! What git says of the repository a folder is in (workspaces' DirProbe; brain.py's `_git` calls in `workspace_of`,
-//! 13410–13450): its top level (a bare repository's git directory when it has none), its remotes and their URLs, and
-//! the root commits HEAD reaches. Read-only: every call is a `rev-parse`, `remote -v` or `rev-list`, run in the folder
-//! without the caller's repository variables, and bounded as brain bounds it, so a session's hook never waits on git.
+//! What git says of the repository a folder is in (workspaces' DirProbe; brain.py `_git` calls in `workspace_of`,
+//! 13410–13450).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -12,7 +10,7 @@ use pinax_workspaces::ports::DirProbe;
 use crate::cmd::Git;
 use crate::repo::Repo;
 
-/// How long one of the probe's git runs may take (brain's `_git`: 5 s).
+// brain's `_git`: 5 s.
 const LIMIT: Duration = Duration::from_secs(5);
 
 /// git, run in one folder, which need be no store.
@@ -26,7 +24,6 @@ impl Probe {
         Probe { git: Git::new(tool, dir.to_path_buf()) }
     }
 
-    /// git's output for `args`, its trailing newline dropped, when it exits 0.
     fn said(&self, args: &[&str]) -> Option<String> {
         let out = self.git.run_for(args, Some(LIMIT)).ok()?;
         Some(String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned())
@@ -64,7 +61,6 @@ impl DirProbe for Probe {
     }
 }
 
-/// Each remote `git remote -v` lists (`<name>\t<url> (fetch)`, then its push URLs), with its fetch URL, once.
 fn remotes(listing: &str) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = Vec::new();
     for line in listing.lines() {

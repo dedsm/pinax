@@ -1,8 +1,5 @@
-//! The RelocationHook: what another context adds to `mv` (brain.py 5034–5048 `_refuse_sensitive_move`, 4848–4892 N2's
-//! `_mv_n2_conflict` and `_print_mv_commit_plan`, 5193–5208 `_retag_hints`). The move itself is Links' (`relocate`);
-//! a context whose pages need more is a hook the composition root hands it: Meetings' `relocate::Guard` refuses a
-//! sensitive page a readable name and works out N2's commit order, Tasks prints the dstask retag hints a renamed
-//! person or series needs.
+//! The RelocationHook: what another context adds to `mv` (brain.py 5034–5048 `_refuse_sensitive_move`, 4848–4892
+//! `_mv_n2_conflict` and `_print_mv_commit_plan`, 5193–5208 `_retag_hints`).
 
 use pinax_kernel::refusal::Refusal;
 use pinax_kernel::relpath::RelPath;

@@ -1,7 +1,5 @@
 //! `mocs/meetings.md`, the file reindex regenerates for the Meetings context through Links' GeneratedFile provider
-//! point (brain.py 3732–3770 `_meetings_render`): one line per series, its title through an alias, who it is with, the
-//! cadence, the last and the next meeting, and its status when it is not active. It depends on the pages alone, never
-//! on the date, so a committed copy never goes stale overnight; a meeting planned or held makes it stale.
+//! point (brain.py 3732–3770 `_meetings_render`).
 
 use pinax_kernel::relpath::RelPath;
 use pinax_links::generated::{Catalog, GeneratedFile, MEETINGS};
@@ -15,12 +13,10 @@ use crate::state::{Node, SeriesState, is_series};
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MeetingsMoc;
 
-/// A series' title as an alias holds it: the characters that would end the link made spaces.
 fn alias(title: &str) -> String {
     title.replace(['|', '[', ']'], " ").trim().to_owned()
 }
 
-/// The region's body: one line per series, by title then path; `_(no series)_` without one.
 fn lines(catalog: &Catalog) -> String {
     let nodes: Vec<Node> =
         catalog.pages().iter().filter_map(|e| e.page.clone().map(|page| (e.path.clone(), page))).collect();

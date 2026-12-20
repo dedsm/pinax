@@ -1,12 +1,5 @@
 //! The store version's verdicts on a commit (brain.py 3393–3418: `_visible_store_version`, `_stamp_drop_error`,
-//! `_skew_error`), which the commit gate gives and `pinax commit` will refuse with.
-//!
-//! A CLI older than the store it commits to fails closed: it does not know the newer store's rules, so a machine
-//! that has not been rebuilt would bypass every one of them. The store's version is the highest stamp in sight, in
-//! HEAD, the index and the working tree, so deleting or garbling one copy in the same commit hides nothing. A commit
-//! that would leave a stamped store (HEAD has a stamp) with no stamp it can read (the index has none, or one that is
-//! no number) is refused too: the store would read as never stamped afterwards. A store behind the CLI only gets the
-//! note (`stamp::note`).
+//! `_skew_error`).
 
 use std::fmt;
 
@@ -25,7 +18,8 @@ pub struct Stamps {
 }
 
 impl Stamps {
-    /// The store's version as the guard judges it: the highest of the three.
+    /// The store's version as the guard judges it: the highest of the three, so deleting or garbling one copy in the same
+    /// commit hides nothing.
     pub fn visible(&self) -> Option<&Stamp> {
         [&self.head, &self.staged, &self.working].into_iter().flatten().max()
     }
@@ -34,7 +28,7 @@ impl Stamps {
 /// Why a commit is refused for the store's version.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Skew {
-    /// The store is stamped newer than this CLI.
+    /// The store is stamped newer than this CLI, which fails closed: it does not know the store's rules.
     Newer(Stamp),
     /// The commit would drop the stamp HEAD has; `store` is the store's path as the remedy names it.
     DropsStamp { head: Stamp, store: String },

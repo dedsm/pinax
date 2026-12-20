@@ -1,15 +1,5 @@
-//! N1 and N2, the rules that keep a person's name out of the store's paths and history, and the carry rule (brain.py
-//! 6043–6127, `_v20_findings`' N1, N2 and carry, with 5898–5922 `_n2_pairs` and `_n2_message`, 6019–6033
-//! `_n1_message` and 6035–6040 `_carry_missing`).
-//!
-//! N1: a sensitive page sits at its neutral path; `check` judges every one, the gate those the commit writes. N2: a
-//! commit never stages a sensitive page together with a person it names (in `with` or `subject`; a meeting page names
-//! nobody itself, but its path carries its series' id, so it stands for the people its series is with), which would
-//! tie the id to the person in one commit; a root commit is exempt. The carry rule: a meeting page carries every topic
-//! still open after its series' meetings held before it (ticked or struck, the carried line still counts); `check`
-//! warns of every one that does not, and the gate refuses one dated after the latest other held meeting (a planned
-//! page, or one being marked held), warning of the older. The rest of brain's v20 findings come with what they judge:
-//! one evidence page per subject with the evidence (ST33).
+//! N1, N2 and the carry rule (brain.py 6043–6127, `_v20_findings`' N1, N2 and carry, with 5898–5922 `_n2_pairs` and
+//! `_n2_message`, 6019–6033 `_n1_message` and 6035–6040 `_carry_missing`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -42,10 +32,9 @@ pub const EVIDENCE_FORM: Rule = Rule::new("meetings.evidence-form");
 /// A committed evidence line edited, removed or moved, or its page deleted or untagged.
 pub const PREPEND_ONLY: Rule = Rule::new("meetings.prepend-only");
 
-/// The evidence rules over `pages` (the store's pages with frontmatter, their texts in `files`), among those `judged`
-/// names (all when none does): two evidence pages for one subject, then `lost` (the gate's errors of committed lines
-/// with no successor, `successors`), then on each evidence page judged, in the pages' order, the committed lines it
-/// carries (`carried`, the gate's; empty in `check`) kept last, and each other line of the evidence form.
+/// The evidence rules over `pages` (their texts in `files`), among those `judged` names (all when none does): two
+/// evidence pages for one subject, `lost` (the gate's errors of committed lines with no successor), the committed lines
+/// each page `carried` (the gate's; empty in `check`), and each other line of the evidence form.
 pub fn evidence(
     pages: &[(RelPath, Page)],
     files: &dyn StoreFiles,
@@ -261,7 +250,6 @@ mod tests {
         RelPath::new(text).expect("a path")
     }
 
-    /// The page `front` makes, read as the store reads one (Pages' `store_pages` over the kernel's in-memory store).
     fn page(front: &str) -> Page {
         let at = path("resources/x.md");
         let store = MemoryStore::new().with(at.clone(), format!("---\n{front}---\n"));

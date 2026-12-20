@@ -1,7 +1,5 @@
-//! What brain's text rests on from Python's `str`, where Pages writes it into store bytes and the contexts quote a
-//! value in a message as brain does: which characters are whitespace (`str.isspace`) and `repr`. Rust's
-//! `char::is_whitespace` differs by the four information separators, and no crate gives Python's `repr`, so the few
-//! lines are written here, once (D-003).
+//! What brain's text rests on from Python's `str`: `str.isspace` and `repr`.
+//! Our own code: D-031, "Python str helpers".
 
 /// Whether Python's `str.isspace` is true for `c`: Unicode's White_Space, and the separators U+001C–U+001F.
 pub fn is_space(c: char) -> bool {

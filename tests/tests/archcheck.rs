@@ -1,49 +1,13 @@
-//! tools/archcheck (E02, S1 AC2): the architecture declaration, `docs/design/architecture/architecture.toml`,
-//! enforced.
-//!
-//! archcheck runs from a tree's root (its working directory) and reads that tree's declaration, its tracked files
-//! and its Cargo workspace:
-//!
-//! - `archcheck` checks the rules and exits 0 when every one holds, or 1 when one fails, naming the rule (`A1`…`A5`)
-//!   and what crosses it. A1: every tracked path is in exactly one context's `paths`. A2: a crate's dependencies on
-//!   Pinax crates are among the crates of its `reads`, and equal them once every context that declares a `crate` has
-//!   its crate directory (D-004); while one is missing, each declared read a crate does not use is a note, printed and
-//!   failing nothing. A3: a crate imports another's modules only through that crate's declared `surface`, and only
-//!   the modules its own `reads` name. A4: no domain crate depends on an adapter crate. A5: every generated file
-//!   (the clippy.toml files and the loop's table) is what the declaration generates (a hand edit or a missing file
-//!   is drift). A1 also holds each context's `published` parts to its own `paths` and to the files of the tree: a
-//!   published path that names no file fails once its context's crate exists, and is a note while the crate, or the
-//!   module of its surface the path names, is not written yet; and the glossary the declaration names is a file of
-//!   the tree. A1 also holds each decision record's number (`docs/design/decisions/d-<n>-…`) to one record: two in
-//!   the tree that share one cross it, and so does one origin/main does not hold at its path whose number origin/main
-//!   holds in another file; with no origin/main to read, that comparison is a note. The declaration itself is refused (exit 2) when a context holds a key archcheck does not know or a
-//!   published part is not one of the parts.
-//! - `archcheck --write` writes the generated files: a clippy.toml for each crate of a non-adapter context and one
-//!   for the tests crate, none for an adapter or a tooling crate (xtask, tools/*); and the build loop's table of the
-//!   declaration (`.claude/skills/pinax/loop/declaration.json`: the glossary, and each context's name, paths and
-//!   published parts), which the loop reads instead of a copy of its own. It writes them whatever else the tree
-//!   crosses; these tests judge only what it wrote.
-//!
-//! The bans themselves are clippy's `disallowed-methods`/`disallowed-types`, following each context's `uses`: so
-//! io-outside-an-adapter and sleep-in-a-test are proven by running cargo clippy on a planted tree with the files
-//! archcheck generated, and the passing tree's clean clippy run proves what the bans leave alone (an adapter's I/O,
-//! the cli's environment and ExitCode, the tests crate's files, processes and environment, tooling).
-//!
-//! Each test plants a fixture from `tests/fixtures/archcheck/` in a sandbox (at its store path) and tracks it with
-//! git, as a checkout's files are. The fixtures copy the real declaration's ids, kinds and keys for the same roles,
-//! and each but `passing` plants one crossing. The last tests run archcheck on the checkout itself.
+//! tools/archcheck's rules A1-A5 and its generated files, on planted trees.
 
 use std::path::PathBuf;
 
 use pinax_spec::{Run, Sandbox, archcheck, checkout};
 
-/// A fixture tree planted in a sandbox and tracked by git.
 struct Tree {
     s: Sandbox,
 }
 
-/// The clippy.toml files archcheck generates in the planted trees: the kernel and pages (domain), the cli
-/// (composition root) and the tests crate.
 const GENERATED: [&str; 4] = [
     "crates/pinax-kernel/clippy.toml",
     "crates/pinax-pages/clippy.toml",
@@ -51,23 +15,16 @@ const GENERATED: [&str; 4] = [
     "tests/clippy.toml",
 ];
 
-/// The crates that get no clippy.toml in the planted trees: the fs adapter and the tooling crates.
 const NOT_GENERATED: [&str; 3] = ["crates/pinax-fs/clippy.toml", "xtask/clippy.toml", "tools/probe/clippy.toml"];
 
-/// Where the planted declaration is.
 const DECLARATION: &str = "docs/design/architecture/architecture.toml";
 
-/// The build loop's table, which archcheck derives from the declaration.
 const TABLE: &str = ".claude/skills/pinax/loop/declaration.json";
 
-/// The cli's published parts in the passing fixture's declaration, as it writes them.
 const CLI_PUBLISHED: &str = "{ part = \"exit-statuses\", paths = [\"crates/pinax-cli/src/main.rs\"] },";
 
-/// The pages context's reads and uses in the planted declaration, as the fixtures write them.
 const PAGES_READS_AND_USES: &str = "reads = [{ context = \"kernel\", surface = [\"date\"] }]\nuses = []";
 
-/// A context that declares a crate whose directory does not exist: appended to a declaration, it puts A2 in its
-/// building mode (D-004).
 const CRATELESS_CONTEXT: &str = "
 [[context]]
 id = \"config\"
@@ -83,7 +40,6 @@ uses = []
 ";
 
 impl Tree {
-    /// The fixture `tests/fixtures/archcheck/<name>`, planted and tracked.
     fn plant(name: &str) -> Tree {
         let s = Sandbox::new();
         s.plant(&format!("archcheck/{name}"));
@@ -93,7 +49,6 @@ impl Tree {
         tree
     }
 
-    /// Every file in the tree tracked, as committed files are.
     fn track(&self) {
         self.s.git(&["add", "-A"]).ok();
     }
@@ -102,19 +57,15 @@ impl Tree {
         self.s.store()
     }
 
-    /// `archcheck`, from the tree's root.
     fn check(&self) -> Run {
         self.s.tool_in(&archcheck(), &self.root(), &[])
     }
 
-    /// `archcheck --write`, from the tree's root, and the files it wrote tracked. Its exit status is not judged here:
-    /// a planted tree may cross another rule.
     fn generate(&self) {
         self.s.tool_in(&archcheck(), &self.root(), &["--write"]);
         self.track();
     }
 
-    /// `cargo clippy <args> -- -D warnings` in the tree, offline.
     fn clippy(&self, args: &[&str]) -> Run {
         let mut all = vec!["clippy", "--offline", "-q"];
         all.extend_from_slice(args);
@@ -130,14 +81,12 @@ impl Tree {
         self.s.read(rel)
     }
 
-    /// The JSON file at `rel`.
     #[track_caller]
     fn json(&self, rel: &str) -> serde_json::Value {
         let text = self.read(rel);
         serde_json::from_str(&text).unwrap_or_else(|e| panic!("{rel} is not JSON ({e}):\n{text}"))
     }
 
-    /// The file at `rel` with its one `from` replaced by `to`.
     #[track_caller]
     fn edit(&self, rel: &str, from: &str, to: &str) {
         let text = self.read(rel);
@@ -145,25 +94,21 @@ impl Tree {
         self.s.write(rel, &text.replacen(from, to, 1));
     }
 
-    /// The file at `rel` with `more` appended.
     fn append(&self, rel: &str, more: &str) {
         let text = self.read(rel);
         self.s.write(rel, &format!("{text}{more}"));
     }
 }
 
-/// Everything a run printed, stdout then stderr.
 fn said(run: &Run) -> String {
     format!("{}{}", run.stdout, run.stderr)
 }
 
-/// The run passed: exit 0.
 #[track_caller]
 fn passes(run: Run) -> Run {
     run.ok()
 }
 
-/// archcheck refused the tree: exit 1, naming `rule` and each of `names`.
 #[track_caller]
 fn crosses(run: Run, rule: &str, names: &[&str]) {
     let run = run.code(1);
@@ -174,7 +119,6 @@ fn crosses(run: Run, rule: &str, names: &[&str]) {
     }
 }
 
-/// clippy failed on a banned call, naming each of `paths`.
 #[track_caller]
 fn banned(run: Run, paths: &[&str]) {
     let said = said(&run);
@@ -184,8 +128,6 @@ fn banned(run: Run, paths: &[&str]) {
         assert!(said.contains(path), "expected {path} banned:\n{said}");
     }
 }
-
-// ---------------------------------------------------------------- the passing tree and the generated files
 
 #[test]
 fn the_passing_tree_passes() {
@@ -225,16 +167,12 @@ fn writing_again_writes_the_same_bytes() {
 
 #[test]
 fn a_missing_generated_file_is_drift() {
-    // Planted without its clippy.toml files or the loop's table: none was ever written.
     let t = Tree::plant("passing");
     crosses(t.check(), "A5", &["crates/pinax-kernel/clippy.toml", "tests/clippy.toml", TABLE]);
     t.generate();
     passes(t.check());
 }
 
-// ---------------------------------------------------------------- the loop's table of the declaration
-
-/// The context `id` in a table of the declaration.
 #[track_caller]
 fn context<'a>(table: &'a serde_json::Value, id: &str) -> &'a serde_json::Value {
     table["contexts"]
@@ -243,7 +181,6 @@ fn context<'a>(table: &'a serde_json::Value, id: &str) -> &'a serde_json::Value 
         .unwrap_or_else(|| panic!("expected the context {id} in the table:\n{table:#}"))
 }
 
-/// The paths a context's table entry publishes as `part`, with the part's words for the reader.
 #[track_caller]
 fn published(context: &serde_json::Value, part: &str) -> (String, Vec<String>) {
     let row = context["published"]
@@ -280,7 +217,6 @@ fn the_loops_table_is_derived_from_the_declaration() {
     passes(t.check());
 }
 
-/// The parts of the published language in a table of the declaration, each with its words.
 #[track_caller]
 fn parts(table: &serde_json::Value) -> Vec<(String, String)> {
     let rows = table["parts"].as_array().unwrap_or_else(|| panic!("expected the table's parts:\n{table:#}"));
@@ -310,7 +246,6 @@ fn the_loops_table_names_every_part_of_the_published_language() {
 
 #[test]
 fn a_loop_table_stale_against_the_declaration_is_drift() {
-    // The cli comes to publish its main as the test seam: the table, derived from the old declaration, has drifted.
     let t = Tree::plant("passing");
     t.generate();
     t.edit(
@@ -337,7 +272,6 @@ fn a_hand_edited_loop_table_is_drift() {
     passes(t.check());
 }
 
-/// The ports a context's table entry gives, each as its name and the context that defines it.
 #[track_caller]
 fn ports(context: &serde_json::Value) -> Vec<(String, String)> {
     let rows = context["ports"].as_array().unwrap_or_else(|| panic!("expected the context's ports:\n{context:#}"));
@@ -349,18 +283,16 @@ fn ports(context: &serde_json::Value) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A port of the planted declaration: its name and the context that defines it.
 fn port(name: &str, at: &str) -> (String, String) {
     (name.to_owned(), at.to_owned())
 }
 
-/// The pages context's owns in the passing fixture's declaration, as it writes them.
 const PAGES_OWNS: &str = "owns = [\"page schema\"]";
 
 #[test]
 fn the_loops_table_gives_each_contexts_crate_and_its_ports() {
-    // Pages lists a port of its own and one the kernel defines; the kernel's comes from its `[[port]]` entry alone (S16
-    // AC43, D-010): the brief reads a context's crate root and the files declaring its ports from the table.
+    // Pages lists a port of its own and one the kernel defines; the kernel's comes from its `[[port]]` entry alone (D-010):
+    // the brief reads a context's crate root and the files declaring its ports from the table.
     let t = Tree::plant("passing");
     t.edit(DECLARATION, PAGES_OWNS, &format!("{PAGES_OWNS}\nports = [\"PageUniverse\", \"StoreFiles\"]"));
     t.append(DECLARATION, "[[port]]\nname = \"PageUniverse\"\ndefined_in = \"pages\"\nadapters = []\n");
@@ -421,7 +353,6 @@ fn a_port_defined_outside_every_context_has_no_context_in_the_table() {
 
 #[test]
 fn a_loop_table_stale_against_the_declarations_ports_is_drift() {
-    // The kernel comes to define a second port: the table, derived before, has drifted.
     let t = Tree::plant("passing");
     t.generate();
     t.append(DECLARATION, "[[port]]\nname = \"Clock\"\ndefined_in = \"kernel\"\nadapters = []\n");
@@ -434,7 +365,6 @@ fn a_loop_table_stale_against_the_declarations_ports_is_drift() {
 
 #[test]
 fn a_published_part_outside_its_contexts_paths_fails() {
-    // The cli names the kernel's refusal codes as its own published part.
     let t = Tree::plant("passing");
     t.edit(
         DECLARATION,
@@ -487,7 +417,6 @@ fn a_published_path_that_is_not_a_glob_fails() {
     crosses(t.check(), "A1", &["cli", "crates/pinax-cli/src/[hook.rs", "not a glob"]);
 }
 
-/// archcheck refused the declaration itself: exit 2, naming each of `names`.
 #[track_caller]
 fn refuses(run: Run, names: &[&str]) {
     let run = run.code(2);
@@ -546,7 +475,6 @@ fn a_published_path_that_names_no_file_fails_once_its_crate_exists() {
 
 #[test]
 fn a_published_path_of_a_crateless_context_that_names_no_file_fails() {
-    // The docs context has no crate to wait for.
     let t = Tree::plant("passing");
     t.edit(
         DECLARATION,
@@ -600,7 +528,6 @@ fn a_published_path_is_a_note_while_the_surface_module_it_names_is_not_written()
         text.contains("note:") && text.contains("crates/pinax-kernel/src/message.rs"),
         "expected a note naming the path:\n{text}"
     );
-    // Once written, the module is held like any other: a path of it that names no file fails.
     t.s.write("crates/pinax-kernel/src/message.rs", "//! The commit message language.\n");
     t.track();
     t.edit(DECLARATION, "\"crates/pinax-kernel/src/message.rs\"", "\"crates/pinax-kernel/src/message/mod.rs\"");
@@ -621,7 +548,6 @@ fn a_hand_edited_generated_file_is_drift() {
 
 #[test]
 fn the_bans_follow_the_declaration() {
-    // pages comes to use the file system: its clippy.toml, generated from the old declaration, has drifted.
     let t = Tree::plant("passing");
     t.generate();
     t.edit(DECLARATION, PAGES_READS_AND_USES, &PAGES_READS_AND_USES.replace("uses = []", "uses = [\"file system\"]"));
@@ -641,8 +567,6 @@ fn the_bans_leave_adapters_tooling_the_cli_and_the_tests_crate_their_own_io() {
     let run = t.clippy(&["--workspace", "--all-targets"]);
     assert_eq!(run.code, 0, "expected clippy to pass on the passing tree:\n{}", said(&run));
 }
-
-// ---------------------------------------------------------------- the bans (A5): planted I/O
 
 #[test]
 fn io_outside_an_adapter_is_banned() {
@@ -685,8 +609,6 @@ fn sleep_in_a_test_is_banned() {
     banned(run, &["std::thread::sleep", "Instant::now"]);
 }
 
-// ---------------------------------------------------------------- A1: every path in exactly one context
-
 #[test]
 fn code_outside_every_context_fails() {
     let t = Tree::plant("code-outside-every-context");
@@ -704,13 +626,10 @@ fn a_path_in_two_contexts_fails() {
     crosses(t.check(), "A1", &["README.md", "docs", "tooling"]);
 }
 
-// ---------------------------------------------------------------- A1: each decision record's number its own
-
-/// Where the planted trees keep their decision records.
 const DECISIONS: &str = "docs/design/decisions";
 
 impl Tree {
-    /// The tree committed and its commit made the base a branch's records are held against (`origin/main`).
+    // The tree committed, its commit made the base (`origin/main`) a branch's records are held against.
     fn based(&self) {
         self.track();
         self.s.git(&["commit", "-q", "-m", "base"]).ok();
@@ -761,8 +680,6 @@ fn with_no_base_to_read_the_numbers_are_a_note() {
     assert!(said.contains("note: the decision records' numbers were not compared with origin/main"), "{said}");
 }
 
-// ---------------------------------------------------------------- A2: dependencies and reads (D-004)
-
 #[test]
 fn an_undeclared_read_fails() {
     // The fs adapter depends on pinax-pages, which its reads do not name; every declared crate exists.
@@ -804,14 +721,11 @@ fn an_unused_read_with_every_crate_present_but_no_parity_declared_passes_with_a_
 
 #[test]
 fn an_unused_read_at_parity_fails() {
-    // The same read with every declared crate present and parity declared: "nothing less" holds again.
     let t = Tree::plant("unused-read-at-parity");
     assert!(t.exists("crates/pinax-config/Cargo.toml"), "the fixture's config crate must be present");
     t.generate();
     crosses(t.check(), "A2", &["pages", "config"]);
 }
-
-// ---------------------------------------------------------------- A3: imports through declared surfaces
 
 #[test]
 fn an_import_past_the_public_surface_fails() {
@@ -822,8 +736,6 @@ fn an_import_past_the_public_surface_fails() {
     crosses(t.check(), "A3", &["relpath", "internal"]);
 }
 
-// ---------------------------------------------------------------- A4: no domain crate on an adapter
-
 #[test]
 fn a_domain_crate_on_an_adapter_fails() {
     // pages declares the read of fs and depends on it: A2 holds, A4 does not.
@@ -831,8 +743,6 @@ fn a_domain_crate_on_an_adapter_fails() {
     t.generate();
     crosses(t.check(), "A4", &["pages", "fs"]);
 }
-
-// ---------------------------------------------------------------- the checkout itself
 
 #[test]
 fn the_checkout_passes() {
@@ -842,8 +752,8 @@ fn the_checkout_passes() {
 
 #[test]
 fn the_checkouts_table_names_each_contexts_published_parts() {
-    // The parts the build loop's glossary gap reads, each from the context that owns it (S16 AC12), including the
-    // machine's local.toml, which the loop's old copy missed.
+    // The parts the build loop's glossary gap reads, each from the context that owns it including the
+    // machine's local.toml.
     let root = checkout();
     let text = std::fs::read_to_string(root.join(TABLE)).unwrap_or_else(|e| panic!("expected {TABLE} generated: {e}"));
     let table: serde_json::Value =
@@ -862,7 +772,7 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("views", "contracts", "crates/pinax-views/**");
     has("commits", "hook-protocol", "crates/pinax-commits/**");
     has("clock", "test-seam", "crates/pinax-clock/src/fixed.rs");
-    // Each context's crate and its ports (S16 AC43): the gate lists History, which the activity context defines.
+    // Each context's crate and its ports: the gate lists History, which the activity context defines.
     assert_eq!(context(&table, "kernel")["crate"], "crates/pinax-kernel");
     assert!(
         ports(context(&table, "kernel")).contains(&port("Clock", "kernel")),
@@ -870,7 +780,7 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     );
     assert!(ports(context(&table, "gate")).contains(&port("History", "activity")), "a port defined in another context");
     assert!(ports(context(&table, "pages")).contains(&port("PageUniverse", "pages")));
-    // The contexts whose crates are still to come own store files the glossary pins too (Store format v23): the
+    // The contexts whose crates are still to come own store files the glossary pins too: the
     // frontmatter grammar, buckets and .gitkeep text, the pinax markers and generated files, raw/inbox and log.md,
     // workspaces.md, meetings.md.
     has("pages", "files", "crates/pinax-pages/src/frontmatter.rs");
@@ -878,7 +788,7 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("capture", "files", "crates/pinax-capture/src/log.rs");
     has("workspaces", "files", "crates/pinax-workspaces/src/file.rs");
     has("meetings", "files", "crates/pinax-meetings/src/generated.rs");
-    // Every other fact the glossary pins, from the context that owns it (S16 AC14), an adapter's included: the commit
+    // Every other fact the glossary pins, from the context that owns it, an adapter's included: the commit
     // message language and the gate's mark, the check's exit status, the activity, notify and unlock state files, the
     // --json shapes that are not contracts, the version line, and the environment variables.
     has("kernel", "messages", "crates/pinax-kernel/src/message.rs");
@@ -901,7 +811,6 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("cli", "environment", "crates/pinax-cli/src/root.rs");
     has("exec", "environment", "crates/pinax-exec/src/tool.rs");
     has("commits", "environment", "crates/pinax-commits/src/post_commit.rs");
-    // And every part of the published language has a context that publishes it.
     for (part, what) in parts(&table) {
         let publishers: Vec<&str> = table["contexts"]
             .as_array()

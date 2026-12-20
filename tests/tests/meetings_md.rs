@@ -1,31 +1,18 @@
-//! `mocs/meetings.md`, the meetings directory `pinax reindex` keeps (E14 ST32; brain.py 3732–3770,
-//! `_meetings_render`, and `cmd_reindex`'s line for it; test_fast_series' MeetingsMoc and test_slow_series' meet
-//! commit, renamed by the glossary).
-//!
-//! Its generated region holds one line per series, by title: the series through an alias of its title, who it is
-//! with, the cadence, the last held meeting and the next one (the earliest planned page, else the last plus the
-//! cadence), and its status when it is not active. It depends on the pages alone, never on the date, so a committed
-//! copy never goes stale overnight; a planned meeting makes it stale. The commit gate's staged reindex keeps the
-//! committed copy current.
+//! `mocs/meetings.md`, kept by `pinax reindex` (brain.py 3732–3770, `_meetings_render`; test_fast_series' MeetingsMoc,
+//! test_slow_series' meet commit).
 
 use pinax_spec::{Sandbox, fm, meeting_page, series_page};
 
-/// The day the runs see.
 const DAY: &str = "2026-12-09";
 
-/// The 1:1 series with Pat.
 const SID: &str = "n-0000a1";
 
-/// The region's opening marker.
 const BEGIN: &str = "<!-- BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->";
 
-/// The directory as the store's template ships it, its region empty.
 fn template() -> String {
     directory("_(no series)_")
 }
 
-/// A clean store at `DAY` with now.md, the directory, Pat, the weekly 1:1 `SID` with Pat created on 2026-12-01, and one held
-/// meeting of it on 2026-12-02.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.clean_store();
@@ -37,13 +24,11 @@ fn store() -> Sandbox {
     s
 }
 
-/// A planned meeting of `SID` on `date`.
 fn planned(s: &Sandbox, date: &str) {
     let rel = format!("resources/{SID}/{date}-{SID}.md");
     s.write(&rel, &meeting_page(SID, date).replace("status: done", "status: planned"));
 }
 
-/// The directory's text with `lines` in its region: a moc page, as the store's template ships it.
 fn directory(lines: &str) -> String {
     let head = fm("Meetings", "moc", "active", &["meetings"], "");
     format!("{head}\nDirectory of the recurring meetings.\n\n{BEGIN}\n\n{lines}\n\n<!-- END generated -->\n")

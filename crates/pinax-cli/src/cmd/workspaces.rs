@@ -1,12 +1,5 @@
-//! `pinax where [--dir D] [--json] [--hook] [--session S] [--all]`, `pinax track P [--dir D] [--subdir]`, `pinax ignore
-//! [--dir D] [--subdir]` and `pinax snooze [--dir D] [--subdir] [--days N]` (brain.py's `cmd_where`, `cmd_track`,
-//! `cmd_ignore`, `cmd_snooze`, 13625–13756). The identities, claims, workspaces.md, the suggestions and the hook's
-//! advice are the Workspaces context's; here the folder is found and resolved (the fs adapter), git asked about it
-//! (the git adapter's probe), the pages and workspaces.md read, the claim written by the Pages context's plan, and the
-//! session hook's store lines put first: the store when it is not the default one (Attention's), a folder inside
-//! another store, and a plain store's encryption line (Attention's token). A locked store's hook is its store lines and
-//! the locked line. Every verb is refused with ContextOff when workspaces are switched off, but the hook, which says its
-//! store lines alone.
+//! `pinax where`, `track`, `ignore` and `snooze` (brain.py's `cmd_where`, `cmd_track`, `cmd_ignore`, `cmd_snooze`,
+//! 13625–13756). Every verb but the hook is refused with ContextOff when workspaces are switched off.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -36,7 +29,6 @@ use super::{Context, Ran, apply, json, pages_set, state, unreadable, write};
 use crate::args::{PlaceArgs, SnoozeArgs, TrackArgs, WhereArgs};
 use crate::root::expand_user;
 
-/// Runs `where`.
 pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let named = folder(args.dir.as_deref(), cx);
     let store = store_key(cx.store);
@@ -92,7 +84,6 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     said(&found.lines(&store), out)
 }
 
-/// Runs `track`.
 pub fn track(args: &TrackArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     switched(cx)?;
     let key = claim(&args.place, cx)?;
@@ -117,7 +108,6 @@ pub fn track(args: &TrackArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// Runs `ignore`.
 pub fn ignore(args: &PlaceArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     switched(cx)?;
     let key = claim(args, cx)?;
@@ -129,7 +119,6 @@ pub fn ignore(args: &PlaceArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// Runs `snooze`.
 pub fn snooze(args: &SnoozeArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     switched(cx)?;
     let key = claim(&args.place, cx)?;
@@ -141,7 +130,6 @@ pub fn snooze(args: &SnoozeArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// Prints `lines`, when there are any; exit 0.
 fn said(lines: &[String], out: &mut dyn Write) -> Ran {
     if !lines.is_empty() {
         writeln!(out, "{}", lines.join("\n"))?;
@@ -149,29 +137,23 @@ fn said(lines: &[String], out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// The ContextOff refusal, when workspaces are switched off.
 fn switched(cx: &Context<'_>) -> Result<(), Refusal> {
     switched_on(setting(&cx.config()), cx.files)
 }
 
-/// `contexts.workspaces` in force: as `config` sets it, or its default when the configuration cannot be read (which
-/// `check` reports).
 pub(super) fn setting(config: &Result<Resolved, Unavailable>) -> Switch {
     let defaults = Resolved::defaults();
     config.as_ref().unwrap_or(&defaults).switch(ContextSwitch::Workspaces)
 }
 
-/// workspaces.md as the store holds it, or the scaffold a new store starts with.
 fn file(cx: &Context<'_>) -> Result<File, Refusal> {
     File::read(cx.files, scaffold()).map_err(|e| unreadable(&WORKSPACES, e))
 }
 
-/// The workspaces.md a new store starts with (the Lifecycle context's template).
 fn scaffold() -> &'static str {
     template(&WORKSPACES).unwrap_or_else(|| unreachable!("the scaffold holds {WORKSPACES}"))
 }
 
-/// The folder `--dir` names (`~` expanded, from the working directory), or the working directory.
 fn folder(dir: Option<&Path>, cx: &Context<'_>) -> PathBuf {
     match dir.filter(|d| !d.as_os_str().is_empty()) {
         Some(dir) => cx.cwd.join(expand_user(dir, cx.home)),
@@ -179,13 +161,11 @@ fn folder(dir: Option<&Path>, cx: &Context<'_>) -> PathBuf {
     }
 }
 
-/// The workspace of `dir` (its links resolved), git asked about it.
 fn workspace(dir: &Path, cx: &Context<'_>) -> Workspace {
     let home = cx.home.map(store_key);
     workspace_of(dir, home.as_deref(), &cx.git.probe(dir))
 }
 
-/// The identity `track`, `ignore` and `snooze` record for the folder `place` names: refused when it is no folder.
 fn claim(place: &PlaceArgs, cx: &Context<'_>) -> Result<String, Refusal> {
     let named = folder(place.dir.as_deref(), cx);
     if !is_dir(&named) {
@@ -195,12 +175,10 @@ fn claim(place: &PlaceArgs, cx: &Context<'_>) -> Result<String, Refusal> {
     workspace(&store_key(&named), cx).claim(place.subdir)
 }
 
-/// The store's pages with frontmatter, read from the working tree.
 fn pages(cx: &Context<'_>) -> Vec<(RelPath, Page)> {
     store_pages(&cx.universe.files(), cx.files)
 }
 
-/// A page writer's refusal, or the file it could not read.
 fn refusal(error: EditError) -> Refusal {
     match error {
         EditError::Refused(refusal) => refusal,

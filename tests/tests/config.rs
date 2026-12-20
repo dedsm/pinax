@@ -1,34 +1,16 @@
-//! `pinax config [--json] [--defaults]` and the layers behind it (E05): brain.py's `_config_from_texts`,
-//! `_store_key`, `_local_config_path`, `_scaffold_text`, `_fmt_value`, `_config_json_value` and `cmd_config` (minus
-//! `--page`); the layers, defaults, local and verb cases of test_fast_config.
-//!
-//! A value comes from the first layer that sets it, lowest first: the registry's default, then the store's
-//! pinax.toml, then this machine's local.toml (`$XDG_CONFIG_HOME/pinax/local.toml`, `~/.config/pinax/local.toml`
-//! without it), whose `[stores."<absolute store path>"]` table for this store (named by any path that resolves to it)
-//! may set the machine keys alone. A file with a problem contributes nothing, and the problem is reported; a
-//! problem in local.toml under another store's table is reported too, but leaves this store's table in force.
-//!
-//! `config` prints every key with its value and the layer it came from, `config --json` the same as brain's
-//! document, and `config --defaults` the scaffold: every store key, its default and one line on it, commented out,
-//! which is also the text of a new store's pinax.toml. Brain's `ui.order`, `ui.show` and `ui.hide` are retired: a
-//! file may still hold them, with a warning, and they set nothing.
+//! `pinax config [--json] [--defaults]` and its layers (brain.py `_config_from_texts`, `_scaffold_text`, `cmd_config`).
 
 use std::collections::BTreeMap;
 
 use pinax_spec::{Run, Sandbox, fixture};
 use serde_json::{Value, json};
 
-/// The store's configuration file.
 const CONFIG: &str = "pinax.toml";
 
-/// git-crypt's header: the first ten bytes of every file it encrypted.
 const CRYPT_HEADER: &[u8] = b"\0GITCRYPT\0";
 
-/// What a store's table in local.toml may hold, as the refusal of any other key lists it.
 const MACHINE_KEYS: &str = "tasks.enabled, session.agent, notify.*, activity.budget_seconds and hooks.warm";
 
-/// A sandbox whose store holds `pinax` as its pinax.toml (none for `None`) and whose machine holds `local` as its
-/// local.toml (none for `None`), where `{store}` in `local` is the store's absolute path.
 fn sandbox(pinax: Option<&str>, local: Option<&str>) -> Sandbox {
     let s = Sandbox::new();
     if let Some(text) = pinax {
@@ -40,7 +22,6 @@ fn sandbox(pinax: Option<&str>, local: Option<&str>) -> Sandbox {
     s
 }
 
-/// The note a run gives when local.toml has no table for the store `s` and names none at all.
 fn no_table_note(s: &Sandbox) -> String {
     format!(
         "warning: local.toml: no [stores.\"{}\"] table matches this store, so its machine keys keep their defaults",
@@ -48,7 +29,6 @@ fn no_table_note(s: &Sandbox) -> String {
     )
 }
 
-/// The effective configuration `config --json` printed: each key's value and source.
 struct Effective {
     run: Run,
     keys: BTreeMap<String, Value>,
@@ -67,14 +47,12 @@ impl Effective {
         self.keys.get(key).unwrap_or_else(|| panic!("no key {key}:\n{}", self.run.stdout))
     }
 
-    /// `key`'s value and the layer it came from.
     #[track_caller]
     fn get(&self, key: &str) -> (Value, String) {
         let row = self.row(key);
         (row["value"].clone(), row["source"].as_str().expect("a source").to_owned())
     }
 
-    /// The problems the document lists.
     fn errors(&self) -> Vec<String> {
         let data = self.run.json();
         data["errors"]
@@ -86,12 +64,10 @@ impl Effective {
     }
 }
 
-/// `config --json` in `s`.
 fn effective(s: &Sandbox) -> Effective {
     Effective::of(s.pinax(&["config", "--json"]))
 }
 
-/// `config --json` in a sandbox of `pinax` and `local` (see `sandbox`), which must exit 0 and report nothing.
 #[track_caller]
 fn clean(pinax: Option<&str>, local: Option<&str>) -> Effective {
     let e = effective(&sandbox(pinax, local));
@@ -100,8 +76,6 @@ fn clean(pinax: Option<&str>, local: Option<&str>) -> Effective {
     e
 }
 
-/// `config --json` in a sandbox of `pinax` and `local`, which must exit 1 and list exactly `want` as its errors,
-/// `{store}` in them standing for the store's absolute path.
 #[track_caller]
 fn faulted(pinax: Option<&str>, local: Option<&str>, want: &[&str]) -> Effective {
     let s = sandbox(pinax, local);
@@ -112,8 +86,6 @@ fn faulted(pinax: Option<&str>, local: Option<&str>, want: &[&str]) -> Effective
     assert_eq!(e.errors(), want);
     e
 }
-
-// ------------------------------------------------------------------ the store's layer
 
 #[test]
 fn no_file_is_every_default() {
@@ -170,8 +142,6 @@ fn an_unreadable_store_file_is_an_error_never_the_defaults() {
         assert_eq!(run.said(), ["error: pinax.toml: still ciphertext — run `pinax encrypt --unlock`"], "{args:?}");
     }
 }
-
-// ------------------------------------------------------------------ the machine's layer
 
 #[test]
 fn a_machine_key_in_local_toml_wins_and_is_attributed() {
@@ -432,8 +402,6 @@ fn an_unreadable_local_toml_is_an_error_never_the_defaults() {
     assert_eq!(run.said(), ["error: local.toml: still ciphertext — run `pinax encrypt --unlock`"]);
 }
 
-// ------------------------------------------------------------------ the keys Pinax adds and retires
-
 #[test]
 fn the_activity_budget_and_the_hooks_warm_are_machine_keys() {
     let e = clean(None, None);
@@ -504,9 +472,6 @@ fn a_name_under_the_retired_table_that_was_never_a_key_is_unknown() {
     assert_eq!(e.run.said().iter().filter(|l| l.starts_with("warning:")).count(), 0);
 }
 
-// ------------------------------------------------------------------ config: the table
-
-/// `value` as `config` shows it: a string bare (the empty one as `""`), a list as TOML, `(unset)` for none.
 fn shown(value: &Value) -> String {
     match value {
         Value::Null => "(unset)".into(),
@@ -520,8 +485,6 @@ fn shown(value: &Value) -> String {
     }
 }
 
-/// The table `config` prints for the configuration `e` holds: a line per key, in the registry's order, its name,
-/// value and source in columns two spaces apart, each as wide as its widest entry.
 fn table(json: &Effective) -> String {
     let data = json.run.json();
     let rows: Vec<(String, String, String)> = data["keys"]
@@ -596,8 +559,6 @@ fn an_invalid_file_shows_the_defaults_and_says_so() {
     );
 }
 
-// ------------------------------------------------------------------ config --json
-
 #[test]
 fn the_document_is_brains_shape_in_its_order() {
     let run = sandbox(None, None).pinax(&["config", "--json"]).ok();
@@ -634,8 +595,6 @@ fn the_document_lists_both_files_errors_and_escapes_what_is_not_ascii() {
     assert!(run.stdout.is_ascii());
 }
 
-// ------------------------------------------------------------------ config --check with local.toml
-
 #[test]
 fn the_check_judges_local_toml_too() {
     for table in ["limits.focus]\nmax = 1", "quiet]\nfocus = 1"] {
@@ -662,8 +621,6 @@ fn the_check_counts_both_files_errors() {
         ]
     );
 }
-
-// ------------------------------------------------------------------ config --defaults: the scaffold
 
 #[test]
 fn the_defaults_are_the_scaffold() {

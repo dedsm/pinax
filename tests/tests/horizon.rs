@@ -1,19 +1,13 @@
-//! Horizon nesting in `pinax check` on the working tree (E10): a live goal whose `parent` is a goal must sit under one
-//! that reaches further (quarter < half < year, `quarter` when unset), or it is an error naming the remedy: the
-//! parent's next longer horizon than the child's, or re-parenting when there is none (brain.py 6800–6843,
-//! `_horizon_of` and `_horizon_errors`; test_fast_horizon's Nesting). It is the whole store's rule, so a check of
-//! named paths does not apply it.
+//! Horizon nesting in `pinax check` (brain.py 6800–6843, `_horizon_of` and `_horizon_errors`; test_fast_horizon's Nesting).
 
 use pinax_spec::{Sandbox, fm};
 
-/// A clean store.
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
     s
 }
 
-/// A goal titled `title` of `status`, its `horizon` and its `parent` when given, and `extra` frontmatter lines.
 fn goal(title: &str, status: &str, horizon: Option<&str>, parent: Option<&str>, extra: &str) -> String {
     let mut lines = String::new();
     if let Some(h) = horizon {
@@ -26,7 +20,6 @@ fn goal(title: &str, status: &str, horizon: Option<&str>, parent: Option<&str>, 
     fm(title, "goal", status, &[], &lines)
 }
 
-/// The nesting error of the child goal `child` (`ch`) under `parent` (`ph`), ending in `remedy`.
 fn nesting(child_path: &str, child: &str, ch: &str, parent: &str, ph: &str, remedy: &str) -> String {
     format!(
         "{child_path}: horizon nesting — goal [[{child}]] ({ch}) sits under goal [[{parent}]] ({ph}), and a parent goal \
@@ -34,12 +27,10 @@ fn nesting(child_path: &str, child: &str, ch: &str, parent: &str, ph: &str, reme
     )
 }
 
-/// The errors of a run, those about horizon nesting alone.
 fn nestings(errors: Vec<&str>) -> Vec<&str> {
     errors.into_iter().filter(|e| e.contains(": horizon nesting")).collect()
 }
 
-/// A pair of goals by its stem: the parent's horizon, the child's, and the remedy its error names, or none.
 type Pair<'a> = (&'a str, Option<&'a str>, Option<&'a str>, Option<&'a str>);
 
 #[test]
@@ -64,7 +55,6 @@ fn check_judges_every_pair() {
             &goal(&format!("{}C", stem.to_uppercase()), "active", ch, Some(&format!("{stem}p")), ""),
         );
     }
-    // Other parents are no nesting; a finished child is no live pair.
     s.write("areas/a1.md", &fm("A1", "area", "active", &[], ""));
     s.write("goals/ga.md", &goal("GA", "active", None, Some("a1"), ""));
     s.write("projects/pp.md", &fm("PP", "project", "active", &[], "parent: \"[[ga]]\"\n"));

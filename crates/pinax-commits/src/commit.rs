@@ -1,14 +1,4 @@
-//! `pinax commit` (brain.py 12301–12372, `cmd_commit`): exactly the paths given, with the session's log entry, under
-//! a message that names no page.
-//!
-//! In brain's order: log.md and `--log` together are refused; every path is classified (a typo refuses before
-//! anything is staged); another session's staged change refuses the commit and stays staged; the log entry's staged
-//! blob is written and checked for ciphertext; the paths are staged; then the entry is staged into the index's log.md
-//! and written into the working one, so other sessions' uncommitted entries stay out of the commit; a commit that
-//! changes nothing is refused; and the commit is recorded with the message given (a mechanical subject gaining the
-//! trailer) or the one generated from what is staged. Unlike brain, the log's blob is written and checked before any
-//! path is staged and before the working log.md is written, so every refusal leaves HEAD, the index and the working
-//! tree as they were.
+//! `pinax commit` (brain.py 12301–12372, `cmd_commit`): exactly the paths given, with the session's log entry.
 
 use pinax_capture::log;
 use pinax_kernel::message::{self, has_mechanical_trailer, is_mechanical, mechanical};
@@ -45,7 +35,6 @@ pub struct Store<'a> {
     pub encrypted: &'a dyn Fn(&RelPath) -> bool,
 }
 
-/// The log's path.
 fn log_path() -> RelPath {
     log::path()
 }
@@ -63,7 +52,9 @@ pub fn commit(request: &Request, store: &Store<'_>) -> Result<Recorded, Refusal>
     }
     let generated = generated_files(store.generated);
     let set = WriteSet::claim(&paths, &generated, store.files, store.index)?;
-    // The log entry, into both copies of log.md: its staged blob is written and checked before anything is staged.
+    // Unlike brain, the log's blob is written and checked before any path is staged or the working log.md is written,
+    // so every refusal leaves HEAD, the index and the working tree as they were. The entry goes into both copies of
+    // log.md.
     let (set, working) = match entry {
         Some(entry) => {
             let staged = store
@@ -113,7 +104,6 @@ pub fn commit(request: &Request, store: &Store<'_>) -> Result<Recorded, Refusal>
     store.index.commit(&text).map_err(git_refusal)
 }
 
-/// The refusal of a commit that would change nothing.
 fn nothing_to_commit() -> Refusal {
     Refusal::new(RefusalCode::NothingToCommit, "nothing to commit — none of the given paths changed")
 }

@@ -1,12 +1,7 @@
-//! Parent cycles in `pinax check` on the working tree (E10): every loop in the `parent` graph is one error, named
-//! from its member with the smallest path and in path order, with the remedy (brain.py 2301–2373, `_RefIndex`,
-//! `_parent_cycles` and `_cycle_errors`; test_fast_fields' Ancestors). A parent resolves as a link does: a path form by
-//! its path, a bare name by the one page with that stem; one that names no page, or two, ends the walk. It is the
-//! whole store's rule, after the link lint and before horizon nesting, so a check of named paths does not apply it.
+//! Parent cycles in `pinax check` (brain.py 2301–2373, `_RefIndex`, `_parent_cycles`, `_cycle_errors`; test_fast_fields' Ancestors).
 
 use pinax_spec::{Sandbox, fm};
 
-/// A clean store holding each (path, text) of `pages`.
 fn store(pages: &[(&str, &str)]) -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
@@ -16,17 +11,14 @@ fn store(pages: &[(&str, &str)]) -> Sandbox {
     s
 }
 
-/// An area whose `parent` is `[[parent]]`.
 fn area(title: &str, parent: &str) -> String {
     fm(title, "area", "active", &[], &format!("parent: \"[[{parent}]]\"\n"))
 }
 
-/// The error of a cycle through `names`, from `path`.
 fn cycle(path: &str, names: &str) -> String {
     format!("{path}: parent cycle: {names} — break it with `pinax unset <page> parent`")
 }
 
-/// The errors of a run, those about parent cycles alone.
 fn cycles(errors: Vec<&str>) -> Vec<&str> {
     errors.into_iter().filter(|e| e.contains(": parent cycle:")).collect()
 }

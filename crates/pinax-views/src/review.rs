@@ -1,7 +1,6 @@
 //! `pinax review`'s JSON and text (brain.py 8922–9312: `_fmt`, `_fmt_goal`, `_fmt_horizon`, `_horizon_json`,
-//! `_goal_json`, `_review_dated_json`, `cmd_review`, `_review_window`): the Attention context's one review view,
-//! rendered twice. Its JSON is no versioned contract (brain's has no `schema` key): each page in it is `q --json`'s
-//! page (`PageJson`), with what the review adds beside it; its text is brain's briefing, renamed by the glossary.
+//! `_goal_json`, `_review_dated_json`, `cmd_review`, `_review_window`). Its JSON is no versioned contract: brain's has
+//! no `schema` key.
 
 use std::fmt::Write as _;
 
@@ -17,10 +16,8 @@ use serde::Serialize;
 use crate::day::{ItemJson, TaskJson};
 use crate::day_text::item_line;
 
-/// How many open tasks the text lists.
 const TASKS_SHOWN: usize = 10;
 
-/// How many never-verified pages the text names.
 const UNVERIFIED_SHOWN: usize = 8;
 
 fn page_json(line: &Line) -> PageJson {
@@ -241,12 +238,10 @@ impl ReviewDoc {
     }
 }
 
-/// The text of `key` on `page`, as Python prints it; empty when the page lacks it.
 fn field(page: &Page, key: &str) -> String {
     page.get(key).map(Value::to_python_str).unwrap_or_default()
 }
 
-/// The text of `key` when the page holds a value Python reads as true.
 fn truthy(page: &Page, key: &str) -> Option<String> {
     page.get(key).filter(|v| !v.is_falsy()).map(Value::to_python_str)
 }
@@ -255,13 +250,11 @@ fn reference_of(line: &Line) -> &str {
     reference(line.path.as_str())
 }
 
-/// `<ref> <status>`, padded to the column.
 fn head(line: &Line, width: usize) -> String {
     format!("{:<width$} {:<8}", reference_of(line), field(&line.page, "status"))
 }
 
-/// One page of the briefing (brain's `_fmt`): its quiet days when shown, its due date, its progress, then its next
-/// step on a line of its own.
+// brain's `_fmt`.
 fn page_line(line: &Line, width: usize) -> String {
     let mut bits = head(line, width);
     if let Some(q) = line.quiet {
@@ -280,7 +273,7 @@ fn page_line(line: &Line, width: usize) -> String {
     out
 }
 
-/// One goal's block (brain's `_fmt_goal`): the goal's line with its flags, its next move, then each live child.
+// brain's `_fmt_goal`.
 fn goal_block(g: &GoalLine, width: usize) -> String {
     let page = &g.goal.page;
     let mut bits = head(&g.goal, width);
@@ -316,7 +309,7 @@ fn goal_block(g: &GoalLine, width: usize) -> String {
     lines.join("\n")
 }
 
-/// One goal beyond the quarter (brain's `_fmt_horizon`).
+// brain's `_fmt_horizon`.
 fn horizon_line(h: &HorizonLine, width: usize) -> String {
     let page = &h.goal.page;
     let horizon: &str = h.horizon.into();
@@ -339,7 +332,6 @@ fn horizon_line(h: &HorizonLine, width: usize) -> String {
     out
 }
 
-/// A section: a blank line, its title, then its lines indented, or `(none)` when `none` asks for it.
 fn section(out: &mut Vec<String>, title: String, lines: Vec<String>, none: bool) {
     if lines.is_empty() && !none {
         return;

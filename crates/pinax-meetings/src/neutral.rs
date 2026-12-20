@@ -1,11 +1,6 @@
-//! Neutral ids (brain.py 5224–5245, `_taken_stems` and `_neutral_id`): the stem of a page whose name would say who it
-//! is about, `n-` and six characters of Crockford's base32 in lower case (no i, l, o or u).
-//!
-//! Brain drew them at random, seeded under its test clock. Here they are derived (AGENTS.md rule 6): the first six
-//! characters of the base32 of sha256("pinax.neutral/1\0" + shape + "\0" + the local creation time + "\0" + n), n the
-//! smallest from 0 whose id no stem or bucket folder of the store already has. The same store and clock give the same
-//! id, and nothing of the page's subject goes into it. The digest is the `sha2` crate's and the base32 `data-encoding`'s,
-//! through a Specification of Crockford's alphabet (D-003).
+//! Neutral ids (brain.py 5224–5245, `_taken_stems` and `_neutral_id`): `n-` and six characters of Crockford's base32
+//! in lower case, derived from the shape, the creation time and a counter, never random; nothing of the page's subject
+//! goes into it. The digest is the `sha2` crate's and the base32 `data-encoding`'s (D-003).
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
@@ -17,13 +12,10 @@ use pinax_pages::page::stem;
 use pinax_pages::schema::Bucket;
 use sha2::{Digest, Sha256};
 
-/// Crockford's base32 alphabet, in lower case.
 const ALPHABET: &str = "0123456789abcdefghjkmnpqrstvwxyz";
 
-/// How many characters of the digest an id keeps.
 const LENGTH: usize = 6;
 
-/// The base32 encoding of Crockford's alphabet, unpadded.
 static CROCKFORD: LazyLock<Encoding> = LazyLock::new(|| {
     let mut spec = Specification::new();
     spec.symbols.push_str(ALPHABET);

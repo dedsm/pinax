@@ -1,6 +1,4 @@
-//! `pinax encrypt --repoint` (brain.py's `_encrypt_repoint`): in a checkout that holds its key, the filter pointed at
-//! git-crypt by its absolute path again and required (`filters`), after git-crypt moved (a rebuilt machine's new
-//! path). A checkout with no key has no filter to run, and is left as it is.
+//! `pinax encrypt --repoint` (brain.py `_encrypt_repoint`).
 
 use std::fmt;
 use std::path::PathBuf;
@@ -21,8 +19,8 @@ impl fmt::Display for Repointed {
     }
 }
 
-/// Re-points the filter of the store's checkout: none when it is no repository or holds no key (nothing to do);
-/// the refusal when git-crypt cannot be found or git will not set a key.
+/// Re-points the filter of the store's checkout at git-crypt's current path: `None` when it is no repository or holds
+/// no key; the refusal when git-crypt cannot be found or git will not set a key.
 pub fn repoint(repo: &dyn RepoProbe, gitcrypt: &dyn GitCrypt) -> Result<Option<Repointed>, Refusal> {
     if repo.checkout() == Checkout::NotARepository {
         return Ok(None);

@@ -1,7 +1,5 @@
 //! pinax.day/1 (brain.py 9583–9584 `_public_token`, 9965–9975 `_day_doc`; brain's `schemas/brain.day.v1.json`): the
-//! document `pinax day --json` prints, the Attention context's briefing in brain's shape. Every key of every object is
-//! always present. A name a contract publishes from one of Attention's enums (a flag, a reason, a source's state) is
-//! written as that enum names it, and its schema lists every name the enum has (`Named`), never a copy of the list.
+//! document `pinax day --json` prints.
 
 use std::borrow::Cow;
 
@@ -369,7 +367,6 @@ pub struct ContextJson {
     pub created: Option<String>,
 }
 
-/// A page as the contracts name it, from its path and title; no page is sensitive until Meetings marks them (E31).
 fn page_ref(path: &RelPath, title: &str) -> PageRef {
     PageRef { path: path.to_string(), stem: stem(path.as_str()).to_owned(), title: title.to_owned(), sensitive: false }
 }

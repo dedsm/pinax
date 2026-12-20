@@ -1,21 +1,15 @@
-//! The message `pinax commit` writes without `-m` (ST17; brain.py's `_commit_message`, `MESSAGE_BUCKETS`, `MSG_PART`,
-//! `MSG_LOG_SUFFIX`, `MSG_LOG_ONLY`; test_fast_commit_msg's CommitMessage, end to end): one `<bucket>: N file(s)`
-//! part per bucket the commit's paths are in, in a fixed order, `; `-joined, then `, log` when the commit adds a log
-//! entry. log.md is the log part, never a file; every path outside the buckets counts under `store`; the generated
-//! files count only when the commit holds nothing else. No message names a page.
+//! The message `pinax commit` writes without `-m` (brain.py `_commit_message`; test_fast_commit_msg).
 
 use pinax_spec::{STAMP, Sandbox};
 
-/// A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
-/// the message alone, whatever the files hold.
+// A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
+// the message alone, whatever the files hold.
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.passing_hooks_store();
     s
 }
 
-/// Writes each of `files` with a text of its own (`n` makes it new each time), commits them (and `--log` when `log`)
-/// without `-m`, and gives the commit's message.
 #[track_caller]
 fn committed(s: &Sandbox, files: &[&str], log: bool, n: usize) -> String {
     for rel in files {

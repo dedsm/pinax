@@ -1,14 +1,6 @@
-//! Review cycles and what they say: `reviews.cycle` and `reviews.anchor` (yours) or a person's `review_cycle` and
-//! `review_anchor` declare when the next review is due, `pinax perf --list [--json]` (pinax.reviews/1) reads every
-//! subject's reviews, evidence and cycle, and a cycle whose next review has no page is the `review_missing` token and
-//! an item of the day's Prepare section (E14 ST34; brain.py 6134–6212 the cycles, 8333–8359 the day's Prepare, 7987 and
-//! 8791 the token, 10868–10960 pinax.reviews/1; test_fast_reviews' Cycles, test_fast_day's Invariant, test_fast_contracts'
-//! reviews golden, renamed by the glossary).
-//!
-//! A cycle's next date is the first of the anchor, the anchor plus one cycle, plus two… not before today, each counted
-//! from the anchor, so a month clamped to a short month never drags the later dates down. The cycle is covered when a
-//! review of its subject is due within half a cycle of that date, and missing when it is not and the date is within
-//! `reviews.lead_days` (14 by default).
+//! Review cycles: `pinax perf --list` and the `review_missing` token (brain.py 6134–6212 the cycles, 8333–8359 the day's Prepare,
+//! 7987 and 8791 the token, 10868–10960 pinax.reviews/1; test_fast_reviews' Cycles, test_fast_day's Invariant,
+//! test_fast_contracts' reviews golden).
 
 use std::fs;
 
@@ -16,16 +8,12 @@ use pinax_spec::workload::clean_store;
 use pinax_spec::{Run, Sandbox, evidence_page, fm, golden, review_page};
 use serde_json::{Value, json};
 
-/// A review's body.
 const BODY: &str = "\n## What is judged\n\n## Assessment\n\n## Evidence\n\n## Outcome\n\n";
 
-/// Your own review page.
 const REVIEW: &str = "resources/review-example.md";
 
-/// Your own evidence page.
 const OWN: &str = "resources/evidence-self.md";
 
-/// A store with nothing to say at `day`, then Pat and Sam, the example area, and `config` as its pinax.toml.
 fn store(day: &str, config: &str) -> Sandbox {
     let s = clean_store(&format!("{day}T09:00:00Z"));
     s.person("pat-doe");
@@ -37,12 +25,10 @@ fn store(day: &str, config: &str) -> Sandbox {
     s
 }
 
-/// pinax.toml's text declaring your own cycle.
 fn cycle(cycle: &str, anchor: &str, lead: u8) -> String {
     format!("[reviews]\ncycle = \"{cycle}\"\nanchor = {anchor}\nlead_days = {lead}\n")
 }
 
-/// A person page for `slug` with the cycle `cycle` from `anchor`.
 fn person_with_cycle(s: &Sandbox, slug: &str, cycle: &str, anchor: &str) {
     s.write(
         &format!("resources/{slug}.md"),
@@ -50,19 +36,16 @@ fn person_with_cycle(s: &Sandbox, slug: &str, cycle: &str, anchor: &str) {
     );
 }
 
-/// `pinax perf --list <args>`.
 fn list(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["perf", "--list"];
     argv.extend_from_slice(args);
     s.pinax(&argv)
 }
 
-/// The document `pinax perf --list --json` prints.
 fn reviews(s: &Sandbox) -> Value {
     list(s, &["--json"]).ok().json()
 }
 
-/// `pinax health --no-fetch <args>`, which exits 0 or 1.
 fn health(s: &Sandbox, args: &[&str]) -> Run {
     let mut argv = vec!["health", "--no-fetch"];
     argv.extend_from_slice(args);
@@ -71,17 +54,14 @@ fn health(s: &Sandbox, args: &[&str]) -> Run {
     run
 }
 
-/// The token `key` of a health document, when it is raised.
 fn token(doc: &Value, key: &str) -> Option<Value> {
     doc["tokens"].as_array().expect("tokens").iter().find(|t| t["key"] == key).cloned()
 }
 
-/// The items of a day document's Prepare section.
 fn prepare(s: &Sandbox) -> Vec<Value> {
     s.day(&[])["sections"]["prepare"].as_array().expect("a section").clone()
 }
 
-/// What `argv` said on stderr when refused with exit 1, the store left as it was.
 #[track_caller]
 fn refused(s: &Sandbox, argv: &[&str]) -> String {
     let before = s.tree();
@@ -89,8 +69,6 @@ fn refused(s: &Sandbox, argv: &[&str]) -> String {
     assert_eq!(s.tree(), before, "{argv:?} wrote nothing");
     said
 }
-
-// ------------------------------------------------------------------ AC5c: cycles
 
 #[test]
 fn ac5c_the_next_review_date_counts_each_candidate_from_the_anchor() {
@@ -142,13 +120,11 @@ fn ac5c_a_cycle_that_is_none_is_a_finding_and_no_reader_loops_on_it() {
             "{bad}: {}",
             run.stderr
         );
-        // the readers finish and name no cycle for the person
         let doc = reviews(&s);
         assert_eq!(doc["subjects"], json!([]), "{bad}: {doc}");
         s.day(&[]);
         health(&s, &["--json"]);
     }
-    // the same in pinax.toml: a configuration error, and the readers still finish
     person_with_cycle(&s, "pat-doe", "6m", "2026-06-15");
     s.write("pinax.toml", "[reviews]\ncycle = \"0m\"\nanchor = 2026-06-15\n");
     let run = s.pinax(&["config", "--check"]).code(1);
@@ -165,9 +141,6 @@ fn ac5c_a_cycle_that_is_none_is_a_finding_and_no_reader_loops_on_it() {
     health(&s, &["--json"]);
 }
 
-// ------------------------------------------------------------------ AC5e: perf --list
-
-/// A store at the golden's day with your own evidence (two lines) and a review due 2027-01-08 under the example area.
 fn listed_store() -> Sandbox {
     let s = store("2026-12-09", "");
     s.write(
@@ -280,8 +253,6 @@ fn ac5e_the_document_matches_its_golden() {
     golden("reviews", &doc);
 }
 
-// ------------------------------------------------------------------ AC5f: review_missing and the Prepare section
-
 #[test]
 fn ac5f_nothing_is_missing_until_a_cycle_is_declared_and_its_date_is_within_the_lead() {
     let declared = cycle("6m", "2026-01-05", 14);
@@ -339,7 +310,6 @@ fn ac5f_the_page_the_cycle_asks_for_ends_the_token() {
     s.pinax(&["perf", "--new"]).ok();
     let doc = health(&s, &["--json"]).json();
     assert!(token(&doc, "review_missing").is_none(), "{doc}");
-    // the page is open and due in 11 days: the Prepare section shows the page itself
     let items = prepare(&s);
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["id"], "resources/review-2027-01-05.md");
@@ -364,7 +334,6 @@ fn ac5f_a_review_within_half_a_cycle_of_the_date_covers_it() {
     s.write("resources/n-0000b2.md", &review_page("2027-01-08", "planned", Some("pat-doe"), "2026-12-01", BODY));
     let doc = health(&s, &["--json"]).json();
     assert!(token(&doc, "review_missing").is_none(), "a review with them as subject covers a person's cycle");
-    // your own cycle is no one else's: a review of Pat does not cover yours
     s.write("pinax.toml", &cycle("6m", "2026-01-05", 14));
     let doc = health(&s, &["--json"]).json();
     assert_eq!(token(&doc, "review_missing").expect("yours is missing")["count"], 1);
@@ -391,7 +360,6 @@ fn ac5f_a_person_s_missing_review_is_a_sensitive_item_that_names_no_one_elsewher
             "{mode}: {out}"
         );
     }
-    // a person with no cycle of their own is not prepared for, whatever yours says
     let s = store("2026-12-25", &cycle("6m", "2026-01-05", 14));
     let ids: Vec<Value> = prepare(&s).iter().map(|i| i["id"].clone()).collect();
     assert_eq!(ids, [json!("review:me@2027-01-05")]);
@@ -418,7 +386,6 @@ fn ac5f_open_review_pages_within_the_lead_are_prepare_items_beside_the_cycle_s()
     assert_eq!(item["title"], "Review");
     s.write("pinax.toml", "[reviews]\nlead_days = 40\n");
     assert_eq!(ids(&s), [json!("resources/review-near.md"), json!("resources/review-far.md")], "by date");
-    // a report's review is sensitive
     s.write("resources/n-0000b2.md", &review_page("2026-12-20", "planned", Some("pat-doe"), "2026-12-01", BODY));
     let items = prepare(&s);
     let report = items.iter().find(|i| i["id"] == "resources/n-0000b2.md").expect("the report's review");
@@ -437,8 +404,6 @@ fn ac5f_an_overdue_review_page_is_a_review_item_of_the_overdue_section() {
     assert_eq!(day["sections"]["prepare"], json!([]), "an overdue page is no review to prepare");
 }
 
-// ------------------------------------------------------------------ review feedback
-
 #[test]
 fn ac5e_a_cycle_inside_the_lead_is_missing_until_a_review_covers_it() {
     let s = store("2026-12-25", &cycle("6m", "2026-01-05", 14));
@@ -447,7 +412,6 @@ fn ac5e_a_cycle_inside_the_lead_is_missing_until_a_review_covers_it() {
     assert_eq!(reviews(&s)["subjects"][0]["cycle"], json!({"next_date": "2027-01-05", "missing": false}));
 }
 
-/// The sandbox's golden day.
 const NOW: &str = "2026-12-09T09:00:00Z";
 
 #[test]
@@ -518,7 +482,6 @@ fn ac5f_two_missing_cycles_are_a_plural_token_and_two_items_by_date_then_id() {
     assert_eq!((&token["count"], &token["detail"]), (&json!(2), &json!("2 reviews to schedule")));
     let ids: Vec<Value> = prepare(&s).iter().map(|i| i["id"].clone()).collect();
     assert_eq!(ids, [json!("review:me@2027-01-05"), json!("review:resources/pat-doe.md@2027-01-05")]);
-    // a person whose date is earlier comes first, whatever the id
     person_with_cycle(&s, "pat-doe", "6m", "2025-12-30");
     let ids: Vec<Value> = prepare(&s).iter().map(|i| i["id"].clone()).collect();
     assert_eq!(ids, [json!("review:resources/pat-doe.md@2026-12-30"), json!("review:me@2027-01-05")]);

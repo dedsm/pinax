@@ -1,30 +1,19 @@
-//! The tasks in `pinax day [--json] [--full]` (E12 ST52; brain.py 6650–6656 `_task_date`, 8256–8295 `_date_items`,
-//! 8384–8416 `_person_tags`, `_owed_threshold`, `_task_age`, 8663–8706 the day's owed and waiting tasks, 14774–14826
-//! `_task_mentions`, `_mention_line`, `_task_context`): the tasks I owe (`tasks.owed_tag`) and those owed to me
-//! (`tasks.waiting_tag`), only open ones, keyed by uuid and showing dstask's id, each with its people, its dates in
-//! their own offset and its context; the owed alert and its token, the pick's owed reasons, the summary's counts and
-//! its balance, and tasks with due dates among the dated items. The cases are test_fast_dstask's (Owed, People, a
-//! task item) and test_fast_day's (the pick, the summary, the balance, a task's context), renamed by the glossary.
-//! The `dstask_unmatched` store token is ST27's, and a meeting page's sensitivity the Meetings context's.
+//! The tasks in `pinax day` (brain.py 6650–6656, 8256–8295, 8384–8416, 8663–8706, 14774–14826).
 
 use pinax_spec::workload::{DAY, page, project};
 use pinax_spec::{Sandbox, fm, task};
 use serde_json::{Value, json};
 
-/// The instant every run here is made at: brain's workload day.
 const NOW: &str = "2026-12-09T09:00:00Z";
 
-/// pinax.toml's task tags, as brain's `OWED`.
 const OWED: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
-/// A clean store (stamped, with PERSONAL.md) at `NOW`, with the stub dstask holding no task.
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_dstask();
     s.clean_store();
     s
 }
 
-/// A clean store at `NOW` with the task tags configured and the person pat-doe.
 fn tagged() -> Sandbox {
     let s = store();
     config(&s, OWED);
@@ -32,29 +21,24 @@ fn tagged() -> Sandbox {
     s
 }
 
-/// Writes pinax.toml.
 fn config(s: &Sandbox, text: &str) {
     s.write("pinax.toml", text);
 }
 
-/// Writes a person page `slug`, with `extra` frontmatter lines.
 fn person(s: &Sandbox, slug: &str, extra: &str) {
     s.write(&format!("resources/{slug}.md"), &fm(slug, "resource", "active", &["person"], extra));
 }
 
-/// An open task `uuid` (id 1) tagged `tags`, created at `created` as dstask writes it.
 fn made(uuid: &str, tags: &[&str], created: &str) -> Value {
     let mut t = task(uuid, 1, tags, "");
     t["created"] = json!(created);
     t
 }
 
-/// The items of `section`, by id.
 fn section(doc: &Value, section: &str) -> Vec<Value> {
     doc["sections"][section].as_array().expect("a list").clone()
 }
 
-/// The item `id` of `section`.
 #[track_caller]
 fn item(doc: &Value, name: &str, id: &str) -> Value {
     section(doc, name).into_iter().find(|i| i["id"] == id).unwrap_or_else(|| {
@@ -62,7 +46,6 @@ fn item(doc: &Value, name: &str, id: &str) -> Value {
     })
 }
 
-/// The ids and ages of `section`'s items, in order.
 fn ages(doc: &Value, name: &str) -> Vec<(String, i64)> {
     section(doc, name)
         .iter()
@@ -70,17 +53,14 @@ fn ages(doc: &Value, name: &str) -> Vec<(String, i64)> {
         .collect()
 }
 
-/// Whether `item` carries `flag`.
 fn flagged(item: &Value, flag: &str) -> bool {
     item["flags"].as_array().expect("a list").iter().any(|f| f == flag)
 }
 
-/// The token `key` of the document, when it has one.
 fn token(doc: &Value, key: &str) -> Option<Value> {
     doc["tokens"].as_array().expect("a list").iter().find(|t| t["key"] == key).cloned()
 }
 
-/// The ids of the pick's items.
 fn picked(doc: &Value) -> Vec<String> {
     doc["pick"]
         .as_array()
@@ -106,11 +86,9 @@ fn a_task_item_is_keyed_by_uuid_and_shows_dstask_s_id() {
     resolved["status"] = json!("resolved");
     s.tasks(&json!([first, paused, done, resolved]));
     let doc = s.day(&[]);
-    // only open tasks count
     let mut ids: Vec<String> = ages(&doc, "owed").into_iter().map(|(id, _)| id).collect();
     ids.sort();
     assert_eq!(ids, ["dstask:u-77", "dstask:u2"]);
-    // keyed by uuid, showing dstask's id
     let it = item(&doc, "owed", "dstask:u-77");
     assert_eq!(
         (&it["type"], &it["title"], &it["path"], &it["people"], &it["status"], &it["stem"]),
@@ -120,7 +98,6 @@ fn a_task_item_is_keyed_by_uuid_and_shows_dstask_s_id() {
         it["task"],
         json!({"uuid": "u-77", "id": 7, "tags": ["owed", "pat-doe"], "project": "project-x", "priority": "P1"})
     );
-    // a page's item has neither a task nor a context
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
     let doc = s.day(&[]);
     let page = item(&doc, "overdue", "projects/o1.md");
@@ -232,7 +209,6 @@ fn owed_and_waiting_sections() {
         alerts,
         [("dstask:u2".to_owned(), true), ("dstask:u4".to_owned(), true), ("dstask:u1".to_owned(), false)]
     );
-    // a task neither owed nor waiting is in no section
     assert!(
         doc["sections"]
             .as_object()
@@ -246,7 +222,6 @@ fn owed_and_waiting_sections() {
 
 #[test]
 fn no_tags_and_no_dstask_show_no_tasks() {
-    // Without owed_tag and waiting_tag nothing is owed or waiting; with --no-dstask dstask never runs.
     let s = store();
     person(&s, "pat-doe", "");
     s.tasks(&json!([made("u1", &["owed", "pat-doe"], "2026-12-01T10:00:00+01:00")]));
@@ -392,7 +367,6 @@ fn tasks_with_due_dates_join_the_dated_items() {
         (&json!("2026-12-05"), &json!(-4), &json!("task"))
     );
     assert!(flagged(&overdue, "overdue"));
-    // the overdue owed task is in Owed too
     assert_eq!(item(&doc, "owed", "dstask:d1")["date"], Value::Null);
     let soon = item(&doc, "due_soon", "dstask:d2");
     assert_eq!((&soon["date"], &soon["days_until"]), (&json!("2026-12-11"), &json!(2)));
@@ -493,7 +467,6 @@ fn the_text_shows_the_tasks() {
 
 #[test]
 fn a_project_two_pages_carry_names_no_page() {
-    // The story's "when one page carries that name": two pages with the stem a task's project names give it none.
     let s = tagged();
     s.write("projects/shared.md", &project("Shared", &[]));
     s.write("areas/shared.md", &page("Shared area", "area", "active", "2026-12-01", &[]));

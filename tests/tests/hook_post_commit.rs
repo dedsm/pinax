@@ -1,19 +1,9 @@
-//! The post-commit hook: the push after a commit (ST21; brain.py 12593–12714: `_hook_post_commit` and
-//! `_post_commit_push`; the cases of test_slow_hooks' PostCommit, renamed).
-//!
-//! After every commit on a branch, the hook pushes it to `origin`, so a commit is also a backup. When the remote has
-//! moved (another machine pushed first) it rebases the store's commits on top and pushes again, but only with a clean
-//! tree: uncommitted changes are another session's, never stashed or touched, and the commit waits for a later push.
-//! A rebase that conflicts (git cannot merge ciphertext) is aborted, the store left as committed. A push the pre-push
-//! gate refuses is never taken for a moved remote. It never fails the commit and never forces. A detached HEAD or no
-//! `origin` pushes nothing; PINAX_HOOK_PUSH=defer leaves the push to the writer, and PINAX_AUTOPUSH (which the hook
-//! sets for the rebase it runs) stops it. Then it warms the activity cache as `hooks.warm` says.
+//! The post-commit hook's push (brain.py 12593–12714 `_hook_post_commit`, `_post_commit_push`).
 
 use std::path::Path;
 
 use pinax_spec::{PAGE, Run, Sandbox, fm};
 
-/// A store opted in to fixed-clock commits, its hooks installed, pushed to a bare `origin`.
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.hooked_store();
@@ -21,19 +11,16 @@ fn store() -> Sandbox {
     s
 }
 
-/// HEAD's id.
 fn head(s: &Sandbox) -> String {
     s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned()
 }
 
-/// A new project page `slug`, committed with `pinax commit` (which runs the hooks); what the commit printed.
 #[track_caller]
 fn commit_page(s: &Sandbox, slug: &str) -> Run {
     s.pinax(&["new", "project", slug, "--status", "active"]).ok();
     s.pinax(&["commit", &format!("projects/{slug}.md")]).ok()
 }
 
-/// A new project page `slug`, committed with git past the hooks.
 #[track_caller]
 fn commit_quietly(s: &Sandbox, slug: &str, message: &str) {
     s.pinax(&["new", "project", slug, "--status", "active"]).ok();
@@ -148,7 +135,6 @@ fn a_moved_remote_is_rebased_over_with_a_clean_tree() {
     assert_eq!(s.read(PAGE), edit);
     s.git(&["checkout", "--", PAGE]).ok();
 
-    // With a clean tree, the next commit rebases over it and pushes.
     let run = commit_page(&s, "p2");
     assert!(
         run.stderr.contains("pinax: remote had moved — rebased local commit(s) on top and pushed."),
@@ -206,8 +192,6 @@ fn a_remote_that_cannot_be_reached_keeps_the_commit() {
     assert_eq!(head(&s), before);
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
 }
-
-// ------------------------------------------------------------------ the activity warm
 
 #[test]
 fn the_warm_runs_inline_when_hooks_warm_says_so() {

@@ -1,8 +1,6 @@
-//! The Activity context's ports: the store's history, as the git adapter reads it (brain.py 7613–7645 `_parse_raw`,
-//! `_clock_log`; 7326–7343 `_blobs`; 7796–7844 the repository's state and the working tree's changes), and the cache of
-//! what the clock folded from it (7757–7794 `_cache_read`, `_cache_write`). The adapter parses git's output into these
-//! types, once; the clock folds them. Each read of the history is given the time left of the clock's budget (none:
-//! no limit), and a read that runs past it is stopped: `Overrun`.
+//! The Activity context's ports: the store's history as the git adapter reads it (brain.py 7613–7645 `_parse_raw`,
+//! `_clock_log`; 7326–7343 `_blobs`; 7796–7844), and the cache of what the clock folded from it (7757–7794
+//! `_cache_read`, `_cache_write`).
 
 use std::collections::BTreeMap;
 use std::time::Duration;

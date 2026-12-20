@@ -1,9 +1,4 @@
-//! What a session that starts in a folder is told (brain.py 13595–13622 `_where_hook`, 9613–9639 `_store_hook_lines`):
-//! plain text, which each harness's session-start wrapper puts in its own channel. For a tracked workspace, to offer
-//! a one-line update at natural checkpoints; for an undecided one, to ask once whether to track it; nothing for the
-//! store itself or an ignored or snoozed workspace. Either way, how to file the session, and its reference when the
-//! harness gave one. Before it, the store lines: the composition root's (the store when it is not the default one, a
-//! plain store's encryption line), and this context's warning when the folder is inside another store.
+//! What a session that starts in a folder is told (brain.py 13595–13622 `_where_hook`, 9613–9639 `_store_hook_lines`).
 
 use std::path::Path;
 

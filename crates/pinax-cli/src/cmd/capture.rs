@@ -1,8 +1,5 @@
 //! `pinax capture TEXT [--text --title --about --item --from]` (brain.py's `cmd_capture` without `--commit`, `--drop`
-//! and `--module`). The files and their bytes are the Capture context's (`pinax_capture::capture`); here the arguments
-//! are checked in brain's order, the text is read (from stdin for `-`), the page `--about` names is resolved (or,
-//! with none, the page of the project of the dstask task `--item` names, Promises' to find), and the file is written when nothing is at its path yet: `<path> ← entry <id> (<n> pending)` for an inbox capture,
-//! `wrote <path> (<n> bytes)` for a named raw file.
+//! and `--module`).
 
 use std::io::{self, Read, Write};
 
@@ -16,7 +13,6 @@ use pinax_promises::read::project_page;
 use super::{Context, Ran, write};
 use crate::args::CaptureArgs;
 
-/// Runs `capture` with `args`.
 pub fn run(args: &CaptureArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let capture = plan(args, cx).and_then(|c| c.taken(cx.files).map_or(Ok(c), Err))?;
     write(cx, capture.path(), capture.content())?;
@@ -29,7 +25,6 @@ pub fn run(args: &CaptureArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     Ok(0)
 }
 
-/// The file to write, or why there is none, each argument checked in brain's order.
 fn plan(args: &CaptureArgs, cx: &Context<'_>) -> Result<Capture, Refusal> {
     // An empty argument beside --text is none, as brain tests it for truth.
     let given = match (args.text.as_deref(), args.text_option.as_deref()) {
@@ -75,7 +70,6 @@ fn plan(args: &CaptureArgs, cx: &Context<'_>) -> Result<Capture, Refusal> {
     Ok(capture::inbox(cx.clock.now(), &text, link.as_ref(), item.as_ref(), from.as_ref()))
 }
 
-/// The text on stdin.
 fn stdin() -> Result<String, Refusal> {
     let mut text = String::new();
     io::stdin()

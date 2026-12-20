@@ -1,12 +1,4 @@
-//! `pinax encrypt --deep`: the gate's deep findings over history (ST55; brain.py 3084–3106 `_deep_findings`,
-//! 13249–13285 `_deep_unavailable` and `_encrypt_status`'s deep form; the cases of test_slow_crypt_gate's Deep and
-//! test_slow_encryption's deep checks, renamed).
-//!
-//! P1's blob check over every local ref (refs/stash and refs/notes/* included), its message check over branches and
-//! remote-tracking refs, then G5. One walk per ref, in git's order, leaving out what the refs before it reach, so each
-//! finding names the ref it came from: `pinax-gate: <ref>: <finding>`, on stderr, exit 1. The state comes first on
-//! stdout, as `--status` prints it; a clean check says so on stdout, exit 0. A locked store or a directory that is no
-//! repository is a finding of its own, never a clean check. `--json` adds the findings to `--status`'s document.
+//! `pinax encrypt --deep` (brain.py 3084–3106 `_deep_findings`, 13249–13285 `_deep_unavailable`).
 
 use pinax_spec::{BRAIN_GITATTRIBUTES, Run, Sandbox, fm};
 
@@ -14,7 +6,6 @@ const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed fil
 
 const LOCKED: &str = "pinax-gate: store is locked (git-crypt): the history cannot be decrypted here";
 
-/// A store opted in to fixed-clock commits, everything committed and pushed to `origin`, a bare repository beside it.
 fn pushed() -> Sandbox {
     let s = Sandbox::new();
     s.opted_in_store();
@@ -26,18 +17,14 @@ fn deep(s: &Sandbox) -> Run {
     s.pinax(&["encrypt", "--deep"])
 }
 
-/// A project page with nothing to report.
 fn page(title: &str) -> String {
     fm(title, "project", "active", &[], "")
 }
 
-/// The id `spec` names in the store.
 fn id(s: &Sandbox, spec: &str) -> String {
     s.git(&["rev-parse", spec]).set_up().stdout.trim().to_owned()
 }
 
-/// A commit holding `files` (each a path and the bytes it holds, written as they are, past every filter) on top of
-/// HEAD, with `message`, at `reference`; its id.
 fn plumb(s: &Sandbox, files: &[(&str, &[u8])], message: &str, reference: &str) -> String {
     let blobs: Vec<(&str, String)> = files.iter().map(|(path, data)| (*path, s.raw_blob(data))).collect();
     let files: Vec<(&str, &str)> = blobs.iter().map(|(path, id)| (*path, id.as_str())).collect();

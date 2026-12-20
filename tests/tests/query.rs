@@ -1,17 +1,9 @@
-//! `pinax q` (E43; brain.py's `cmd_query` and `page_json`, 3771–3904; the q cases of test_fast_dates,
-//! test_fast_readmodels and test_slow_encryption).
-//!
-//! `q` (a page reader) lists the store's pages with frontmatter that pass every filter given: `--status`, `--kind`,
-//! `--tag`, `--attention`, `--overdue` (due before today, not done or archived), `--due-before DATE` (the same, before
-//! DATE), `--due-within N` (a due date or an unticked dated milestone from today through N days on, not done or
-//! archived), `--unverified [N]` (live work not verified within N days, ever by default) and `--under PAGE` (the
-//! pages whose `parent` chain reaches PAGE). Rows come soonest first (the date `--due-within` found, else `due`), then
-//! by slug; each is `<status:8> <due DATE:14> <ref> — <summary, else title>`, or `(no matches)`; `--json` prints
-//! brain's page JSON, one object per row.
+//! `pinax q` (brain.py `cmd_query` and `page_json`, 3771–3904; the q cases of test_fast_dates, test_fast_readmodels and
+//! test_slow_encryption).
 
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm};
 
-/// The day brain's workload tests run on.
+// brain's workload day.
 const DAY: &str = "2026-12-09T09:00:00Z";
 
 const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
@@ -22,7 +14,6 @@ fn store() -> Sandbox {
     s
 }
 
-/// A project of `status` titled `title`, with `extra` frontmatter lines (each ending in a newline).
 fn project(title: &str, status: &str, extra: &str) -> String {
     fm(title, "project", status, &[], extra)
 }
@@ -32,7 +23,6 @@ fn q(s: &Sandbox, args: &[&str]) -> Run {
     s.pinax(&argv)
 }
 
-/// The refs `q <args> --json` lists, in its order.
 #[track_caller]
 fn refs(s: &Sandbox, args: &[&str]) -> Vec<String> {
     let argv: Vec<&str> = args.iter().copied().chain(["--json"]).collect();
@@ -41,14 +31,12 @@ fn refs(s: &Sandbox, args: &[&str]) -> Vec<String> {
     rows.iter().map(|r| r["ref"].as_str().unwrap_or_else(|| panic!("a row without a ref: {r}")).to_owned()).collect()
 }
 
-/// One text row as brain prints it: `f"{status:8} {due:14} {ref} — {summary}"`.
+// One text row as brain prints it: `f"{status:8} {due:14} {ref} — {summary}"`.
 fn row(status: &str, due: &str, reference: &str, summary: &str) -> String {
     format!("{status:8} {due:14} {reference} — {summary}\n")
 }
 
-// ------------------------------------------------------------------ dates
-
-/// brain's DueWithinAndBefore store.
+// brain's DueWithinAndBefore store.
 fn dated() -> Sandbox {
     let s = store();
     s.write("projects/soon.md", &project("Soon", "active", "due: 2026-12-12\n"));
@@ -135,9 +123,6 @@ fn overdue_is_due_before_today_and_not_finished() {
     assert_eq!(refs(&s, &["--overdue"]), ["past", "stuck"]);
 }
 
-// ------------------------------------------------------------------ the other filters
-
-/// A store with a page of each sort the filters tell apart.
 fn sorted() -> Sandbox {
     let s = store();
     s.write("goals/g.md", &fm("G", "goal", "active", &[], ""));
@@ -202,7 +187,6 @@ fn unverified_is_live_work_not_verified_within_n_days() {
     assert_eq!(refs(&s, &["--unverified", "7"]), ["g", "never"]);
 }
 
-/// An area, a goal under it, a project under the goal and one under that project by its path, and one apart.
 fn tree() -> Sandbox {
     let s = store();
     s.write("areas/home.md", &fm("Home", "area", "active", &[], ""));
@@ -230,9 +214,6 @@ fn under_a_page_that_is_not_there_is_refused() {
     assert_eq!(run.said(), ["pinax: no page matching 'nope'"]);
 }
 
-// ------------------------------------------------------------------ output
-
-/// A page with every field page JSON names, one with almost none, and one with a due date that is no date.
 fn shown() -> Sandbox {
     let s = store();
     s.write(
@@ -327,8 +308,6 @@ fn no_match_says_so() {
     assert_eq!(q(&s, &["--kind", "goal"]).ok().stdout, "(no matches)\n");
     assert_eq!(q(&s, &["--kind", "goal", "--json"]).ok().stdout, "[]\n");
 }
-
-// ------------------------------------------------------------------ refusals
 
 #[test]
 fn a_locked_store_refuses_q() {

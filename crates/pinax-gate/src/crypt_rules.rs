@@ -1,15 +1,5 @@
 //! The encryption rules (brain.py 2729–2924: `_gate_encryption`, `_decrypt_problems`, `_fixed_problems`,
 //! `_attribute_sources`, `_marker_findings`, `_staged_marker_errors`, `_worktree_marker_errors`).
-//!
-//! On the index a commit records, from the raw bytes git stores (G1, the store's state, is the caller's): G2, every
-//! entry is a regular file, and every one but the fixed plaintext files holds ciphertext; G3, each encrypted entry the
-//! commit changes decrypts, to something neither ciphertext nor empty; G4, the fixed files hold the bytes Pinax writes
-//! today (a released older form is history's, never a commit's), and `.git-crypt/` holds only git-crypt's
-//! `.gitattributes` and OpenPGP key files; G5, no attribute source but the root `.gitattributes` and git-crypt's
-//! (another `.gitattributes` in the index or the working tree, its name compared case-folded, an attribute line in
-//! `info/attributes`, `attr.tree`, `GIT_ATTR_SOURCE`). Every finding is reported, each naming its path or its source.
-//! G7: no line starts a conflict marker, among the lines a commit adds to a markdown file, or anywhere in a page of
-//! the working tree.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -47,13 +37,10 @@ const G3_EMPTY: &str = "empty — an encrypted empty file looks changed to git f
 const G4_FIXED: &str = "must equal the bytes pinax writes — run `pinax sync`";
 const G7_MARKERS: &str = "unresolved conflict markers";
 
-/// The starts of the lines git writes around a conflict.
 const MARKERS: [&str; 2] = ["<<<<<<< ", ">>>>>>> "];
 
-/// The name of an attribute file, compared case-folded.
 const ATTRIBUTES_FILE: &str = ".gitattributes";
 
-/// G3's reason, in full.
 fn g3(why: Undecryptable) -> &'static str {
     match why {
         Undecryptable::Fails => G3_FAILS,
@@ -62,7 +49,6 @@ fn g3(why: Undecryptable) -> &'static str {
     }
 }
 
-/// G3's reason, short, as the pre-push check names it.
 pub(crate) fn g3_short(why: Undecryptable) -> &'static str {
     match why {
         Undecryptable::Fails => "does not decrypt",
@@ -71,7 +57,6 @@ pub(crate) fn g3_short(why: Undecryptable) -> &'static str {
     }
 }
 
-/// Whether `data` starts with an OpenPGP packet, as a key file git-crypt writes does.
 pub(crate) fn is_openpgp(data: &[u8]) -> bool {
     data.first().is_some_and(|b| *b >= 0x80)
 }
@@ -126,7 +111,6 @@ pub fn encryption(tree: &dyn StagedTree, sources: &AttributeSources, attr_source
     found
 }
 
-/// G4 over the index's `entries`, whose blobs' bytes are in `raw`.
 fn fixed(entries: &BTreeMap<RelPath, Entry>, raw: &BTreeMap<ObjectId, Vec<u8>>) -> Vec<Finding> {
     let bytes = |entry: &Entry| raw.get(&entry.id).map(Vec::as_slice).unwrap_or_default();
     let mut found = Vec::new();
@@ -157,8 +141,6 @@ fn fixed(entries: &BTreeMap<RelPath, Entry>, raw: &BTreeMap<ObjectId, Vec<u8>>) 
     found
 }
 
-/// Whether `path` names an attribute file besides the two the store keeps: its name is `.gitattributes`
-/// case-folded, and it is neither the root one nor git-crypt's.
 fn other_attributes(path: &str) -> bool {
     let (head, base) = path.rsplit_once('/').unwrap_or(("", path));
     let normal = if head.is_empty() { ATTRIBUTES_FILE.to_owned() } else { format!("{head}/{ATTRIBUTES_FILE}") };
@@ -238,7 +220,6 @@ pub fn has_markers(text: &str, lines: Option<&BTreeSet<usize>>) -> bool {
     }
 }
 
-/// G7's error at `path`.
 pub(crate) fn marker_finding(path: &RelPath) -> Finding {
     Finding::error(CONFLICT_MARKERS, path, G7_MARKERS)
 }

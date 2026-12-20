@@ -1,16 +1,4 @@
-//! Running git on the store: the one place git runs (brain.py's `_git_store`). Every invocation is
-//! `git --literal-pathspecs --no-replace-objects -C <store> …` (the objects as the repository holds them, which is what
-//! a push sends: a replace ref would otherwise hide a plaintext commit or blob from every read, the gate's included;
-//! brain followed them), through the process toolkit, without the variables that would point git at
-//! another repository: a hook, or a caller inside another repository's git, passes GIT_DIR, GIT_WORK_TREE,
-//! GIT_INDEX_FILE and the like down, and they would win over `-C`. Which variables those are is git's own answer
-//! (`git rev-parse --local-env-vars`, the list git itself clears when it runs a command in another repository), asked
-//! once per run; the person's configuration (GIT_CONFIG_GLOBAL and the like) is kept.
-//!
-//! It is also where every git verb that records a commit passes (brain.py's `GIT_COMMIT_VERBS`, refused in `_run`,
-//! 404–405 and 580–581): while the fixed clock is in force and the store has not opted in to fixed-clock commits
-//! (`pinax.fixedClockCommits`, in its own config), such a verb is refused before git is started, so no later verb
-//! can slip past.
+//! Running git on the store (brain.py `_git_store`, `GIT_COMMIT_VERBS`, `_run` 404–405 and 580–581).
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -22,20 +10,17 @@ use pinax_exec::tool::Tool;
 
 use crate::repo::{COMMIT_VERBS, FIXED_CLOCK_COMMITS};
 
-/// The options of git itself that take a value as the next argument, which is no verb (brain's `_git_verb`).
+// brain's `_git_verb`.
 const VALUED_OPTIONS: [&str; 6] = ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"];
 
-/// A commit verb refused under the fixed clock: the refusal's text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Refused(pub(crate) String);
 
-/// git, found as its tool says, aimed at one store.
 #[derive(Clone, Debug)]
 pub(crate) struct Git {
     tool: Tool,
     store: PathBuf,
     local_vars: OnceLock<Vec<OsString>>,
-    /// While the fixed clock is in force, the text a commit verb is refused with unless the store opts in.
     fixed_clock: Option<String>,
 }
 
@@ -44,20 +29,18 @@ impl Git {
         Git { tool, store, local_vars: OnceLock::new(), fixed_clock: None }
     }
 
-    /// The same git, refusing every commit verb with `refusal` (the fixed clock is in force) unless the store opts in.
     pub(crate) fn with_fixed_clock(mut self, refusal: Option<String>) -> Git {
         self.fixed_clock = refusal;
         self
     }
 
-    /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`, in its
-    /// own config, never a global one).
     pub(crate) fn fixed_clock_commits(&self) -> bool {
+        // `--local`: the store's own config, never a global one.
         let out = self.run(["config", "--local", "--type=bool", "--get", FIXED_CLOCK_COMMITS]);
         out.ok().is_some_and(|value| value.trim_ascii() == b"true")
     }
 
-    /// The refusal `args` get: a commit verb, while the fixed clock is in force and the store has not opted in.
+    // brain's `GIT_COMMIT_VERBS`: every git verb that records a commit passes here, so none slips past the fixed clock.
     fn refusal(&self, args: &[OsString]) -> Option<Refused> {
         let text = self.fixed_clock.as_ref()?;
         let verb = verb(args)?;
@@ -72,8 +55,6 @@ impl Git {
         &self.store
     }
 
-    /// `git --literal-pathspecs -C <store> <args>`, run to its end; a refused commit verb is unavailable, its
-    /// refusal the detail, and git never started.
     pub(crate) fn run<I, S>(&self, args: I) -> RunOutcome
     where
         I: IntoIterator<Item = S>,
@@ -82,7 +63,6 @@ impl Git {
         self.run_for(args, None)
     }
 
-    /// As `run`, git killed once `limit` (none: no limit) has passed: `RunOutcome::TimedOut`.
     pub(crate) fn run_for<I, S>(&self, args: I, limit: Option<Duration>) -> RunOutcome
     where
         I: IntoIterator<Item = S>,
@@ -99,7 +79,6 @@ impl Git {
         }
     }
 
-    /// As `run`, with `input` on git's stdin.
     pub(crate) fn run_with_input(&self, args: &[&str], input: Vec<u8>) -> RunOutcome {
         match self.command(args) {
             Ok(command) => command.stdin(input).run(),
@@ -109,8 +88,9 @@ impl Git {
         }
     }
 
-    /// `git --literal-pathspecs --no-replace-objects -C <store> <args>`, ready to run: without the caller's repository
-    /// variables; a commit verb the fixed clock refuses is no command.
+    // `--no-replace-objects`: the objects as the repository holds them, which is what a push sends; a replace ref would
+    // hide a plaintext commit or blob from every read. The caller's GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and the like
+    // would win over `-C`, so they are removed (the list is git's own: `rev-parse --local-env-vars`).
     pub(crate) fn command<I, S>(&self, args: I) -> Result<Command, Refused>
     where
         I: IntoIterator<Item = S>,
@@ -131,8 +111,6 @@ impl Git {
             .env_remove(self.local_vars()))
     }
 
-    /// The variables git reads to find a repository, which an invocation aimed at the store must not inherit.
-    /// None when git does not run: then nothing it would have read matters.
     pub(crate) fn local_vars(&self) -> &[OsString] {
         self.local_vars.get_or_init(|| {
             let out = Command::new(self.tool.program()).args(["rev-parse", "--local-env-vars"]).run().ok();
@@ -141,8 +119,6 @@ impl Git {
     }
 }
 
-/// The verb of git's arguments `args` (`-C d -c k=v commit …` → `commit`): the first that is no option or an
-/// option's value; none when there is none, or it is not text.
 fn verb(args: &[OsString]) -> Option<&str> {
     let mut args = args.iter();
     while let Some(arg) = args.next() {
@@ -156,7 +132,6 @@ fn verb(args: &[OsString]) -> Option<&str> {
     None
 }
 
-/// The non-empty lines of git's output, each a variable's name.
 fn parse_lines(bytes: &[u8]) -> Vec<OsString> {
     String::from_utf8_lossy(bytes).lines().map(str::trim).filter(|l| !l.is_empty()).map(OsString::from).collect()
 }

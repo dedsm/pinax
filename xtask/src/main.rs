@@ -2,18 +2,8 @@
 //! `cargo run -q -p xtask -- epic <epic id | path | next> [--story <id>] [--at <rev>]`.
 //!
 //! Prints the epic and the story to build as JSON, or, with exit status 1, why nothing is ready; a story named by
-//! `--story` that is not ready is printed all the same, beside why. Epics live in docs/design/epics/*.md (all but
-//! index.md and _template.md), in the format docs/design/epics/index.md describes, as the tree has them, or, with
-//! `--at`, as that commit holds them (read through git). Story ids are unique across every epic, so a story may depend
-//! on one in another epic. For a story it gives what the loop takes from it alone: its size and its risk each with its
-//! reason, its done check's commands, its status and its Refactor field.
-//!
-//! An open story declares the contexts it works in (D-010), by the names the loop's table of the architecture
-//! declaration gives them (`.claude/skills/pinax/loop/declaration.json`, which archcheck derives), and may name the
-//! commands it adds or extends and, a refactor, what it keeps and deletes; a done story's Files and Read lines are
-//! history, never read (D-024: the builder chooses its own reading). A story may hold its own criteria under it, given
-//! as the epic's are, and an open story whose section says how to build it (a crate's or a source path, the brain tests
-//! to port, the fixtures to make) is a problem of its epic (D-028).
+//! `--story` that is not ready is printed all the same, beside why. Epics live in docs/design/epics/*.md, as the tree
+//! has them or, with `--at`, as that commit holds them.
 
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
@@ -24,7 +14,6 @@ use std::process::{Command, ExitCode};
 
 const EPICS: &str = "docs/design/epics";
 
-/// The loop's table of the architecture declaration, from the tree's root: where the context names come from.
 const TABLE: &str = ".claude/skills/pinax/loop/declaration.json";
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -32,41 +21,29 @@ struct Story {
     id: String,
     title: String,
     size: String,
-    /// Why the story has its size, written after it on its line (`M: <reason>`, D-007); none when only the size is.
     size_reason: Option<String>,
-    /// Its declared risk: what its Risk line says before the first colon (`low`, `medium` or `high` when declared
-    /// well, which the loop judges); none with no Risk line.
     risk: Option<String>,
-    /// Why it has that risk: what its Risk line says after the first colon; none when nothing does.
     risk_reason: Option<String>,
     status: String,
     depends_on: Vec<String>,
     open_decisions: String,
     done_when: String,
-    /// The commands of its done check: each code span of its Done when line, split at `&&`.
     done_commands: Vec<String>,
-    /// The risk its done check names in a sentence of its own outside a code span (`Risk: high.`), which raises the
-    /// story's risk and never lowers it; none when it names none.
+    // The risk its done check names in a sentence of its own outside a code span, which raises the story's risk and
+    // never lowers it.
     spec_risk: Option<String>,
-    /// The runtime contexts of the declaration it works in, by their names (its Contexts line).
     contexts: Vec<String>,
-    /// The verbs of the commands it adds or extends (its optional Commands line: `pinax <verb>`, …).
     commands: Vec<String>,
-    /// What a story that changes no behaviour keeps and deletes (its optional Refactor line); none for any other.
     refactor: Option<String>,
-    /// Where its section is in its epic's file: from its heading's line to its last line before the next heading, each
-    /// counted from 1, so the loop prints it without reading the Markdown.
     section: Option<Section>,
-    /// Whether it carries a Files list: history on a done story, a problem on an open one.
     #[serde(skip)]
     has_files: bool,
-    /// The words of how to build it its section holds (HOW_TO), each once: a problem on an open story (D-028).
     #[serde(skip)]
     how_to: Vec<&'static str>,
 }
 
-/// What an open story never holds (D-028): a crate's or a source file's path, the brain tests to port, the fixtures to
-/// make. A story says what to build; the architecture's checks, red and the reviewers judge how.
+// What an open story never holds (D-028): a crate's or a source file's path, the brain tests to port, the fixtures to
+// make.
 const HOW_TO: [&str; 4] = ["crates/", "src/", "Brain tests to cover", "Also: fixtures"];
 
 #[derive(Serialize, Clone, Copy, Debug, Default)]
@@ -100,19 +77,16 @@ struct Ready<'a> {
     title: &'a str,
     story: &'a Story,
     criteria: &'a [Criterion],
-    /// Why the story named by `--story` is not ready; absent when it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     not_ready: Option<Vec<String>>,
 }
 
-/// Where the epics are read from: the tree, or a commit, through git.
 enum Source {
     Tree,
     At(String),
 }
 
 impl Source {
-    /// A file's text, by its path from the tree's root.
     fn read(&self, rel: &str) -> Result<String> {
         match self {
             Source::Tree => {
@@ -122,7 +96,6 @@ impl Source {
         }
     }
 
-    /// The epics' files, sorted: every `.md` of the epics folder but the index and the template.
     fn epics(&self) -> Result<Vec<String>> {
         let mut paths: Vec<String> = match self {
             Source::Tree => fs::read_dir(EPICS)
@@ -143,7 +116,6 @@ impl Source {
     }
 }
 
-/// Git's output for `args`, run in the current directory; an error naming the command and what git said, when it fails.
 fn git(args: &[&str]) -> Result<String> {
     let out = Command::new("git").args(args).output().context("running git")?;
     if !out.status.success() {
@@ -250,7 +222,6 @@ fn not_ready(reasons: &[String]) -> Result<ExitCode> {
     Ok(ExitCode::from(1))
 }
 
-/// Why a story cannot be built now; empty when it can.
 fn blockers(story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
     let mut why = Vec::new();
     if story.status != "open" {
@@ -277,8 +248,6 @@ fn blockers(story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
     why
 }
 
-/// The context names the declaration holds, in its order, from the loop's table of it as the source has it; why not,
-/// when it cannot be read.
 fn context_names(source: &Source) -> Result<Vec<String>, String> {
     let text = source.read(TABLE).map_err(|e| format!("{TABLE} cannot be read ({e:#})"))?;
     let table: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{TABLE} is not JSON ({e})"))?;
@@ -439,8 +408,6 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
     epic
 }
 
-/// What a story that is not done declares wrongly (D-010): no Contexts, a name the declaration does not hold (named
-/// beside those it holds), or a Files list, which only a done story keeps, as history.
 fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<String> {
     let mut out = Vec::new();
     if !e.how_to.is_empty() {
@@ -482,12 +449,10 @@ fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<String> {
     out
 }
 
-/// The names of a Contexts line, separated by semicolons (a name may hold a comma).
 fn contexts(value: &str) -> Vec<String> {
     value.trim().trim_end_matches('.').split(';').map(str::trim).filter(|n| !n.is_empty()).map(String::from).collect()
 }
 
-/// The verbs of a Commands line: the word after `pinax` in each of its code spans, once each, in its order.
 fn commands(value: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for span in value.split('`').skip(1).step_by(2) {
@@ -501,9 +466,6 @@ fn commands(value: &str) -> Vec<String> {
     out
 }
 
-/// A story's section, its heading at `at` of the epic's body: from the heading to its last line that is not blank before
-/// the next heading of the levels the epic uses (`#`, `##`, `###`), counted from the file's first line (`skipped`, the
-/// lines of its front matter, before the body).
 fn section_from(lines: &[&str], at: usize, skipped: usize) -> Section {
     let heading = |l: &str| l.starts_with("# ") || l.starts_with("## ") || l.starts_with("### ");
     let next = lines[at + 1..].iter().position(|l| heading(l)).map_or(lines.len(), |n| at + 1 + n);
@@ -511,7 +473,6 @@ fn section_from(lines: &[&str], at: usize, skipped: usize) -> Section {
     Section { start: skipped + at + 1, end: skipped + end + 1 }
 }
 
-/// The commands of a Done when line: each of its code spans, split at `&&`, each trimmed.
 fn done_commands(value: &str) -> Vec<String> {
     value
         .split('`')
@@ -524,8 +485,8 @@ fn done_commands(value: &str) -> Vec<String> {
         .collect()
 }
 
-/// The risk a done check names in a sentence of its own, `Risk: <level>.`, outside a code span: a span that quotes
-/// the rule (`` `Risk: high.` ``) rates nothing, and a span stands as a word, so a sentence that ends on one still ends.
+// A span that quotes the rule (`Risk: high.`) rates nothing, and a span stands as a word, so a sentence that ends on
+// one still ends.
 fn spec_risk(value: &str) -> Option<String> {
     let prose: String = value
         .split('`')
@@ -544,9 +505,8 @@ fn spec_risk(value: &str) -> Option<String> {
     })
 }
 
-/// Whether a line, its indent trimmed, starts a list item that interrupts the lines it follows: a bullet (`-`, `*`,
-/// `+`) or the number 1 and `.` or `)`, then a space. CommonMark lets an ordered list interrupt a paragraph only when it
-/// starts at 1, so a wrapped line that opens with another number (`642) and the reviewers' lenses`) goes on its field.
+// CommonMark lets an ordered list interrupt a paragraph only when it starts at 1, so a wrapped line that opens with
+// another number (`642) and the reviewers' lenses`) goes on its field.
 fn list_item(t: &str) -> bool {
     let numbered = t.trim_start_matches(|c: char| c.is_ascii_digit());
     let number = &t[..t.len() - numbered.len()];
@@ -554,7 +514,6 @@ fn list_item(t: &str) -> bool {
         || (number.parse::<u64>() == Ok(1) && (numbered.starts_with(". ") || numbered.starts_with(") ")))
 }
 
-/// How far a line is indented: its leading spaces and tabs.
 fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
 }
@@ -568,7 +527,6 @@ fn strip_frontmatter(text: &str) -> &str {
     text
 }
 
-/// `- **Name**: value` as (Name, value).
 fn field(item: &str) -> (String, String) {
     let rest = item.trim_start_matches("- **");
     match rest.split_once("**:") {
@@ -577,7 +535,6 @@ fn field(item: &str) -> (String, String) {
     }
 }
 
-/// `- **AC1** `test`: text` as a criterion.
 fn criterion(item: &str) -> Option<Criterion> {
     let rest = item.trim_start_matches("- **");
     let (label, rest) = rest.split_once("**")?;
@@ -588,8 +545,6 @@ fn criterion(item: &str) -> Option<Criterion> {
     Some(Criterion { label: label.trim().into(), tag: tag.trim().into(), text: text.into() })
 }
 
-/// A story's prose and criteria, its fields left out (a field and the lines wrapped under it): what the HOW_TO words
-/// are looked for in, since a done story's history (a Files or Read field) and an open one's Read field are never read.
 fn prose<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     let mut out = Vec::new();
     let mut in_field = false;
@@ -607,14 +562,12 @@ fn prose<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     out
 }
 
-/// Whether a bold item's label is a criterion's: `AC`, a number, then lowercase letters if any (`AC2`, `AC2a`).
 fn is_label(label: &str) -> bool {
     let Some(rest) = label.strip_prefix("AC") else { return false };
     let letters = rest.trim_start_matches(|c: char| c.is_ascii_digit());
     letters.len() < rest.len() && letters.chars().all(|c| c.is_ascii_lowercase())
 }
 
-/// Story ids from a "Depends on" value: none for "nothing" or "none".
 fn ids(value: &str) -> Vec<String> {
     let v = value.trim().trim_end_matches('.');
     if matches!(v.to_lowercase().as_str(), "nothing" | "none" | "") {

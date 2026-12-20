@@ -1,20 +1,5 @@
 //! What Meetings adds to `mv` (brain.py 4785–4892 and 4946–5048: `_refuse_neutral_again`, N2's `_mv_n2_conflict`
 //! and `_print_mv_commit_plan`, `_mv_neutral`, `_meeting_path`, `_refuse_sensitive_move`).
-//!
-//! `Guard` is the RelocationHook of an ordinary move: a sensitive page is never moved or renamed by hand (a neutral id
-//! needs no renaming; a readable stem is replaced by `--neutral`), and a rename whose rewrite would stage a sensitive
-//! page together with a person it names gets N2's commit order printed after it. `neutral` is `mv --neutral`: a
-//! readable series gets a fresh id (its folder and every meeting page follow it, wherever they sat), a readable report
-//! too, and a meeting page of a neutral series moves to its one path there; the rename itself is Links'
-//! (`pinax_links::relocate::rename`), each link keeping its form.
-//!
-//! N2 and renames: when the pages a rename rewrites (or renames) include a sensitive page and a person it names, N2
-//! refuses them as one commit, and splitting them by hand breaks a link either way. The order that works: (1) the
-//! renamed pages at their new paths, (2) the other pages rewritten, (3) the sensitive pages rewritten, (4) the old
-//! paths' deletions; the old and the new page both exist for commits 1–3, so every link resolves, and no commit holds
-//! a sensitive page and a person page. A page that cannot stand beside its own copy for a commit (one evidence page
-//! per subject, one meeting page per series and date, one page per workspace claim) has no such order: the move is
-//! refused before anything is written, saying how to do it in three commits.
 
 use std::collections::BTreeSet;
 
@@ -34,12 +19,10 @@ use crate::neutral::{derive, is_neutral, taken};
 use crate::rules::pairs;
 use crate::sensitive::{self, Sensitive, at_neutral_path, kind, meeting_date, meeting_path};
 
-/// A BadValue refusal saying `why`.
 fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-/// The page at `path` among `pages`.
 fn page_at<'a>(pages: &'a [(RelPath, Page)], path: &RelPath) -> Option<&'a Page> {
     pages.iter().find(|(p, _)| p == path).map(|(_, page)| page)
 }
@@ -81,15 +64,10 @@ impl RelocationHook for Guard<'_> {
     }
 }
 
-/// `path` without `.md`.
 fn without_md(path: &RelPath) -> &str {
     path.as_str().strip_suffix(".md").unwrap_or(path.as_str())
 }
 
-/// N2's commit order for renaming `page` (and the others of `renames`, each an old path and its new one), the files
-/// `rewritten` (by their new paths) rewritten, over `pages` as they are before it: its lines, none when no commit
-/// would stage a sensitive page with a person it names; refused when `page` cannot stand beside its renamed copy (an
-/// evidence page, a meeting page, a page that `claims` a workspace), `again` being the command that renames it.
 fn commit_plan(
     pages: &[(RelPath, Page)],
     (from, page): (&RelPath, &Page),
@@ -256,8 +234,6 @@ pub fn neutral(
     Ok(Neutral { renaming, said, folder, plan, stems })
 }
 
-/// Where the meeting page `page` at `path` of the series `id` belongs: its date from its file name, else its
-/// `created`; a page with neither cannot be placed.
 fn placed(path: &RelPath, page: &Page, id: &str) -> Result<RelPath, Refusal> {
     let created = || page.text("created").and_then(|c| c.parse().ok());
     let date = meeting_date(path).or_else(created).ok_or_else(|| {

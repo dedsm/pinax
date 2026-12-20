@@ -1,24 +1,11 @@
-//! Page validation as `pinax check` reports it (E09): the field registry's rules (a shape field on the wrong shape or
-//! with a bad value, a series without `with`, a perf-review without `due`, near-miss and unknown keys, frontmatter
-//! lines nothing could read), the v8 schema's own rules (frontmatter where a bucket requires it, the required fields,
-//! the kind, status and attention values, dates and lists, `progress` on a tracker-linked page, the warnings for a
-//! timeline without its dates, a live goal without `due` or `parent`, a long summary, an `updated` before `created`),
-//! the digest's pin to its raw file, and `with`/`subject` naming person pages (brain.py's `_bad_value`,
-//! `_near_miss`, `_field_findings`, `_ref_findings` and `validate_page`; the cases of test_fast_fields).
-//!
-//! Each finding names the page, `<path>: <why>` (`<path>:<line>: <why>` for a line nothing could read), on stderr
-//! after `error: ` or `warning: `. A page named on the command line is judged alone, read from the working directory;
-//! the whole store's pass (links, references) runs only when no path is named.
+//! Page validation as `pinax check` reports it (brain.py `_bad_value`, `_near_miss`, `_field_findings`, `validate_page`).
 
 use pinax_spec::{Run, Sandbox, bucket, fm};
 
-/// A series' `with`, naming pat-doe.
 const WITH_PAT: &str = "with:\n  - \"[[pat-doe]]\"\n";
 
-/// The pattern of a cadence, as the registry writes it.
 const CADENCE: &str = r"[1-9]\d*[dwm]";
 
-/// A clean store holding each (path, text) of `pages`.
 fn store(pages: &[(String, String)]) -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
@@ -28,25 +15,21 @@ fn store(pages: &[(String, String)]) -> Sandbox {
     s
 }
 
-/// `pinax check <paths>`, from the store.
 fn check_paths(s: &Sandbox, paths: &[&str]) -> Run {
     let mut argv = vec!["check"];
     argv.extend_from_slice(paths);
     s.pinax_in(&s.store(), &argv)
 }
 
-/// `pinax check` of the whole store.
 fn check(s: &Sandbox) -> Run {
     s.pinax(&["check"])
 }
 
-/// The findings of `run` on the page at `rel`, errors or warnings, each without its `<rel>: `.
 fn on<'a>(lines: &[&'a str], rel: &str) -> Vec<&'a str> {
     let prefix = format!("{rel}: ");
     lines.iter().filter_map(|l| l.strip_prefix(prefix.as_str())).collect()
 }
 
-/// The pages of `rows` (frontmatter lines, kind, tags), one each, at `<bucket>/<stem><i>.md`.
 fn pages(stem: &str, rows: &[(String, &str, &[&str])]) -> Vec<(String, String)> {
     rows.iter()
         .enumerate()
@@ -55,8 +38,6 @@ fn pages(stem: &str, rows: &[(String, &str, &[&str])]) -> Vec<(String, String)> 
         })
         .collect()
 }
-
-// ------------------------------------------------------------------ the registry's fields
 
 #[test]
 fn each_field_on_its_shape_is_accepted() {
@@ -139,8 +120,6 @@ fn a_series_names_the_people_it_is_with_and_a_review_its_date() {
     assert_eq!(run.said().last(), Some(&"pinax check: 3 error(s)"));
 }
 
-/// A value under test: its field, the value as written, the page's kind and tags, and `None` when it is accepted, else
-/// the page's error after `<path>: `.
 type ValueCase = (&'static str, String, &'static str, &'static [&'static str], Option<String>);
 
 #[test]
@@ -236,9 +215,6 @@ fn each_value_is_judged_by_its_field() {
     }
 }
 
-// ------------------------------------------------------------------ unknown keys, near misses, unreadable lines
-
-/// The warning for an unknown key.
 fn unknown(rel: &str, key: &str) -> String {
     format!("{rel}: unknown key '{key}' — declare it under [schema] extra_fields in pinax.toml, or remove it")
 }
@@ -308,7 +284,6 @@ fn a_declared_field_is_never_a_near_miss_and_a_distant_key_is_unknown() {
     assert_eq!(run.warnings(), keys.map(|k| unknown("projects/d.md", k)));
 }
 
-/// The warning for a frontmatter line nothing could read.
 fn unreadable(rel: &str, line: usize, repr: &str) -> String {
     format!(
         "{rel}:{line}: frontmatter line not understood: {repr} (a `key: value` pair, a `- item` under a list key, or \
@@ -339,8 +314,6 @@ fn a_frontmatter_line_nothing_could_read_is_a_warning() {
     );
     s.pinax(&["check", "--strict"]).code(1);
 }
-
-// ------------------------------------------------------------------ the schema's own rules
 
 #[test]
 fn a_bucket_page_needs_its_frontmatter_and_its_required_fields() {
@@ -453,8 +426,6 @@ fn a_page_missing_what_its_state_implies_is_warned() {
     );
 }
 
-// ------------------------------------------------------------------ digests and events
-
 #[test]
 fn a_digest_is_pinned_to_its_raw_file() {
     // A valid sha256 that is not the raw file's.
@@ -498,10 +469,7 @@ fn a_digest_is_pinned_to_its_raw_file() {
     );
 }
 
-/// The sha256 of `raw text\n`, the raw file the digests above compile.
 const RAW_SHA256: &str = "72cb45cc2e6f9cdb33f51b8871e80e4eed2e29655e2bac0002f7f58470871382";
-
-// ------------------------------------------------------------------ with and subject name person pages
 
 #[test]
 fn with_and_subject_must_name_person_pages() {

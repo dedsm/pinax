@@ -1,18 +1,13 @@
-//! The kernel's dates and its Clock port, through the crate's public API (E01). No command reaches these yet: every
-//! date a later command reads, writes or prints goes through these types, and `pinax today` (E38) prints a Clock's
-//! today. A date is brain's `YYYY-MM-DD` (`DATE_RE` and `date.fromisoformat`); a local date-time is brain's naive
-//! local `datetime`, to the second.
+//! The kernel's dates and its Clock port, through the crate's public API.
 
 use pinax_kernel::clock::Clock;
 use pinax_kernel::date::{Cadence, Date, LocalDateTime};
 
-/// The date `text` names; the test fails when it names none.
 #[track_caller]
 fn ymd(text: &str) -> Date {
     text.parse().unwrap_or_else(|e| panic!("{text:?} is a date: {e}"))
 }
 
-/// The local date-time `YYYY-MM-DD HH:MM:SS` names; the test fails when it names none.
 #[track_caller]
 fn local(text: &str) -> LocalDateTime {
     let (date, time) = text.split_once(' ').expect("YYYY-MM-DD HH:MM:SS");
@@ -101,7 +96,6 @@ fn local_date_times_order_by_date_then_time_of_day() {
     assert_eq!(local("2030-01-02 08:05:07"), local("2030-01-02 08:05:07"));
 }
 
-/// A Clock that always reads one local date-time: what a context's own tests hold.
 struct Stopped(LocalDateTime);
 
 impl Clock for Stopped {

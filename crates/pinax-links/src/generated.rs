@@ -1,11 +1,5 @@
 //! The generated files and `reindex` (brain.py 1635–1660 and 3486–3612: `page_ref`, `_dup_stems`, `has_tag`,
-//! `_reindex_render`, `cmd_reindex`): index.md's region, rewritten from the pages, and each file a `GeneratedFile`
-//! provides (people.md's and orgs.md's "Where they appear" column here; the Meetings context adds meetings.md), each
-//! regenerated from the same parsed store, the `Catalog`.
-//!
-//! The pass computes; it writes nothing. What changed comes back as a value (`Reindex`), which the caller writes or,
-//! for `--check`, names as stale. Its output depends on the pages alone, never on the date or the configuration: the
-//! files it writes are committed.
+//! `_reindex_render`, `cmd_reindex`).
 
 use std::collections::BTreeSet;
 
@@ -22,15 +16,12 @@ use crate::region;
 /// The index's path.
 pub static INDEX: RelPath = RelPath::from_static(INDEX_NAME);
 
-/// The index's path as text.
 const INDEX_NAME: &str = "index.md";
 
-/// The meetings directory's path: one of the files reindex writes, whose text the Meetings context generates through
-/// the provider point (`GeneratedFile`), its path declared here once for both.
+/// The meetings directory's path: a file reindex writes, whose text the Meetings context generates.
 pub const MEETINGS: RelPath = RelPath::from_static("mocs/meetings.md");
 
-/// The files reindex writes: index.md and each directory (people.md, orgs.md, and meetings.md, which the Meetings
-/// context generates; brain's `_generated_files`). A commit plan leaves them to the commit that regenerates them.
+/// The files reindex writes: index.md and each directory (brain's `_generated_files`).
 pub fn written() -> Vec<RelPath> {
     std::iter::once(INDEX.clone()).chain(crate::directory::NOT_APPEARANCES).collect()
 }
@@ -91,7 +82,7 @@ pub struct Unreadable {
 
 impl Catalog {
     /// The store whose files git sees are `listed`. A page gone since it was listed is passed over; one that cannot
-    /// be read stops the pass (brain let the error reach its `main`).
+    /// be read stops the pass.
     pub fn read(listed: &[RelPath], files: &dyn StoreFiles) -> Result<Catalog, Unreadable> {
         let mut pages = Vec::new();
         for path in discover::pages(listed) {
