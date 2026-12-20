@@ -43,8 +43,13 @@ request merged with a merge commit.
 CI runs on each pull request into `main` and each push to `main`, one run per ref at a time (a pull request's older run
 cancelled). Cachix is written only by a push to `main` (the package jobs naming the `cachix` environment, whose branch
 policy admits `main` alone). A ruleset on `main` (no bypass actors) asks for a pull request, every CI check passing on
-a branch up to date with `main` (strict), no force-push and no deletion. This change itself lands the old way, by a
-direct push, before the ruleset exists.
+a branch up to date with `main` (strict), no force-push and no deletion. This change itself landed the old way, by a
+direct push (its CI run 50591997302 passed), before the ruleset existed. The ruleset is
+`main: stories land through pull requests (D-026)` (id 30027602, created 2026-12-20), its required checks the eight
+jobs as they report on a pull request: `check (linux, nix)`, `check (macos, 1/2)`, `check (macos, 2/2)`,
+`package (linux, nix)`, `package (macos, nix)`, `loop tests (linux, 1/1)`, `loop tests (macos, 1/2)` and
+`loop tests (macos, 2/2)`; a job renamed or added updates it. The branch protection from before (no force-push, no
+deletion, enforced for admins) stays beside it, covered by the ruleset and harmless.
 
 ## Rejected
 
