@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-20
 ---
 
-# D-024: Parity is declared in the declaration, not read from which crates exist
+# D-025: Parity is declared in the declaration, not read from which crates exist
 
 ## Context
 

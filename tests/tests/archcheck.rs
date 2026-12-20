@@ -735,7 +735,7 @@ fn an_unused_read_while_building_passes_with_a_note() {
 
 #[test]
 fn an_unused_read_with_every_crate_present_but_no_parity_declared_passes_with_a_note() {
-    // Every declared crate exists, but the project does not declare parity: the read is still a note (D-024).
+    // Every declared crate exists, but the project does not declare parity: the read is still a note (D-025).
     let t = Tree::plant("unused-read-at-parity");
     t.edit(DECLARATION, "parity = true\n", "");
     t.generate();

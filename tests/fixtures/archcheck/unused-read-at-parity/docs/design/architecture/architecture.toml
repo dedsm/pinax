@@ -1,6 +1,6 @@
 # A planted tree for tools/archcheck (tests/tests/archcheck.rs): unused-read-at-parity, the passing tree with one
 # crossing planted. pages reads config and does not depend on it, every declared crate exists, and the project
-# declares parity: an unused read fails A2 (D-004, D-024).
+# declares parity: an unused read fails A2 (D-004, D-025).
 
 [project]
 name = "pinax"

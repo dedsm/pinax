@@ -9,7 +9,7 @@
 //!
 //! A1 every path is in exactly one context's `paths`, each context's published parts name files of its own (a note
 //! while what they name is not written yet), and the glossary is a file of the tree (paths.rs). A2 a crate's dependencies on Pinax crates are among
-//! its reads, and equal them once the declaration says parity (deps.rs, D-004, D-024). A3 imports go through declared
+//! its reads, and equal them once the declaration says parity (deps.rs, D-004, D-025). A3 imports go through declared
 //! surfaces (surface.rs). A4 no domain crate depends on an adapter (deps.rs). A5 the clippy.toml bans (clippy.rs) and
 //! the build loop's table of the declaration (table.rs) are what the declaration generates.
 

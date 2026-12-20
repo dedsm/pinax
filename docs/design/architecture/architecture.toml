@@ -9,7 +9,7 @@
 #   A2 the crate dependencies in a Cargo.toml (normal, dev, build) equal the crates of the contexts in its `reads`
 #      (plus the toolkit for adapters that list `processes` in `uses`); nothing more, nothing less.
 #      Until `[project] parity` is true (the story that reaches parity sets it), only "nothing more": an unused declared
-#      read is a note (D-004, D-024)
+#      read is a note (D-004, D-025)
 #      Crates of contexts without a `crate` key (tests, xtask, tools/*) get only "nothing more"
 #   A3 a crate imports from another crate only the modules that crate lists in `surface`
 #      and that the importer names in reads.surface ("past the public surface" is refused); read with syn
@@ -32,7 +32,7 @@ contract_prefix = "pinax."
 default_store = "~/pinax"
 glossary = "docs/design/architecture/glossary.md"
 architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program; one composition root"
-# Whether the code has reached parity with brain: A2's "nothing less" holds from then (D-024).
+# Whether the code has reached parity with brain: A2's "nothing less" holds from then (D-025).
 parity = false
 
 # ---------------------------------------------------------------- shared kernel

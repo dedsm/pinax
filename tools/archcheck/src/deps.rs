@@ -86,7 +86,7 @@ impl Workspace {
     }
 
     /// Whether the declaration says the code is at parity and every context that declares a crate has it: then A2 is
-    /// equality, before it only "nothing more" (D-004; the crates alone stopped standing for parity, D-024).
+    /// equality, before it only "nothing more" (D-004; the crates alone stopped standing for parity, D-025).
     pub fn at_parity(&self, declaration: &Declaration) -> bool {
         declaration.project.parity && declaration.with_crates().all(|(_, krate)| self.at(krate).is_some())
     }
@@ -156,14 +156,14 @@ pub fn check_reads(declaration: &Declaration, ws: &Workspace, report: &mut Repor
                     Rule::A2,
                     format!(
                         "{} ({}) reads {id} but does not depend on its crate: at parity, a crate's dependencies equal \
-                         its reads (D-004, D-024)",
+                         its reads (D-004, D-025)",
                         c.id, package.dir
                     ),
                 );
             }
         } else {
             report.note(format!(
-                "A2 {} ({}) reads {} but does not depend on {} yet: allowed before parity (D-004, D-024)",
+                "A2 {} ({}) reads {} but does not depend on {} yet: allowed before parity (D-004, D-025)",
                 c.id,
                 package.dir,
                 unused.join(", "),

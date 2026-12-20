@@ -47,7 +47,7 @@ pub struct Project {
     /// The published language's document, from the tree's root: where a change to a published part is described.
     pub glossary: String,
     /// Whether the code has reached parity, which the story that reaches it declares: then A2 is equality, before it
-    /// only "nothing more" (D-004, D-024).
+    /// only "nothing more" (D-004, D-025).
     #[serde(default)]
     pub parity: bool,
 }
