@@ -8,13 +8,33 @@
 
 use std::collections::BTreeMap;
 
+use pinax_config::switches::{ContextSwitch, Switch};
 use pinax_kernel::date::Date;
+use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::{Page, Value, stem, strip};
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
 use crate::neutral::is_neutral;
+
+/// Whether the meetings and reviews commands run, `setting` being `contexts.meetings` in force: refused with
+/// ContextOff when it is `off`. `auto` turns the context on when the store has series, perf or evidence pages, and
+/// every command here works on one (a series `new` creates, a sensitive page `mv --neutral` renames, the sensitive
+/// pages N1 and N2 judge), so under `auto` they run, and with no such page they find nothing.
+pub fn switched_on(setting: Switch) -> Result<(), Refusal> {
+    match setting {
+        Switch::Off => Err(Refusal::new(
+            RefusalCode::ContextOff,
+            format!(
+                "meetings and reviews are switched off ({} = off): set it to auto or on to use series, meetings and \
+                 neutral IDs",
+                ContextSwitch::Meetings.key()
+            ),
+        )),
+        Switch::Auto | Switch::On => Ok(()),
+    }
+}
 
 /// What makes a page sensitive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,7 +93,8 @@ pub fn at_neutral_path(path: &RelPath, page: &Page, kind: Sensitive, index: &Ref
 
 #[cfg(test)]
 mod tests {
-    use pinax_pages::frontmatter::parse;
+    use pinax_kernel::store::MemoryStore;
+    use pinax_pages::resolve::store_pages;
 
     use super::*;
 
@@ -81,8 +102,17 @@ mod tests {
         RelPath::new(text).expect("a path")
     }
 
+    /// The page `front` makes, read as the store reads one (Pages' `store_pages` over the kernel's in-memory store).
     fn page(front: &str) -> Page {
-        parse(&format!("---\n{front}---\n")).expect("a page")
+        let at = path("resources/x.md");
+        let store = MemoryStore::new().with(at.clone(), format!("---\n{front}---\n"));
+        store_pages(&[at], &store).pop().expect("a page").1
+    }
+
+    #[test]
+    fn off_is_refused_and_auto_and_on_run() {
+        assert_eq!(switched_on(Switch::Off).map_err(|r| r.code()), Err(RefusalCode::ContextOff));
+        assert!(switched_on(Switch::Auto).is_ok() && switched_on(Switch::On).is_ok());
     }
 
     #[test]

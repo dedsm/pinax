@@ -267,7 +267,6 @@ mod tests {
     use std::collections::BTreeSet;
 
     use pinax_kernel::store::MemoryStore;
-    use pinax_pages::frontmatter::parse;
     use pinax_pages::resolve::store_pages;
 
     use super::*;
@@ -305,9 +304,7 @@ mod tests {
             format!("renamed resources/sync/2026-12-09-sync.md → resources/{id}/2026-12-09-{id}.md")
         );
         let meeting = &done.renaming.writes.iter().find(|(p, _)| p.as_str().contains("2026-12-09")).expect("moved").1;
-        assert!(
-            parse(meeting).and_then(|p| p.text("parent").map(str::to_owned)).is_some_and(|p| p == format!("[[{id}]]"))
-        );
+        assert!(meeting.contains(&format!("parent: \"[[{id}]]\"\n")), "its parent link follows: {meeting}");
         assert_eq!(done.folder, Some(path("resources/sync")));
         assert!(done.plan.is_empty(), "the person page is not rewritten");
     }

@@ -68,7 +68,7 @@ use crate::args::Command;
 /// Whether the meetings and reviews context runs under `config` (its default when it cannot be read).
 pub fn meetings_in(config: &Result<Resolved, Unavailable>) -> Result<(), Refusal> {
     let defaults = Resolved::defaults();
-    pinax_meetings::switched_on(config.as_ref().unwrap_or(&defaults).switch(ContextSwitch::Meetings))
+    pinax_meetings::sensitive::switched_on(config.as_ref().unwrap_or(&defaults).switch(ContextSwitch::Meetings))
 }
 
 /// What the root chose for a verb.

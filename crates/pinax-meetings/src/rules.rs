@@ -112,7 +112,8 @@ pub fn n2(
 
 #[cfg(test)]
 mod tests {
-    use pinax_pages::frontmatter::parse;
+    use pinax_kernel::store::MemoryStore;
+    use pinax_pages::resolve::store_pages;
 
     use super::*;
 
@@ -120,8 +121,11 @@ mod tests {
         RelPath::new(text).expect("a path")
     }
 
+    /// The page `front` makes, read as the store reads one (Pages' `store_pages` over the kernel's in-memory store).
     fn page(front: &str) -> Page {
-        parse(&format!("---\n{front}---\n")).expect("a page")
+        let at = path("resources/x.md");
+        let store = MemoryStore::new().with(at.clone(), format!("---\n{front}---\n"));
+        store_pages(&[at], &store).pop().expect("a page").1
     }
 
     fn store() -> Vec<(RelPath, Page)> {
