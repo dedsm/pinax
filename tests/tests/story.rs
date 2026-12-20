@@ -6,9 +6,9 @@
 //! its lines joined by single spaces; and a list item nested under a criterion or a field is never joined to it.
 //!
 //! A story declares the contexts it works in (ST65, EP16 AC41, D-010): the reader returns its `contexts` (the names its
-//! Contexts line gives, held to the declaration's names in the loop's table of it), its `commands` (the verbs its
-//! optional Commands line names) and its `read` (each path its optional Read line names, with its reason), and no
-//! `files`. An open story with no Contexts, with a name the declaration does not hold, or still listing Files, is a
+//! Contexts line gives, held to the declaration's names in the loop's table of it) and its `commands` (the verbs its
+//! optional Commands line names), and no `files` and no `read`: a Read line is history, which the reader reads past
+//! (D-024). An open story with no Contexts, with a name the declaration does not hold, or still listing Files, is a
 //! problem of its epic; a done story's Files are history, neither read nor required.
 //!
 //! Each test plants an epic in a sandbox (at its store path), with a table of the declaration beside it, and runs the
@@ -108,19 +108,6 @@ fn strings<'a>(read: &'a serde_json::Value, key: &str) -> Vec<&'a str> {
     all.iter().map(|v| v.as_str().unwrap_or_else(|| panic!("a string in {key}: {v}"))).collect()
 }
 
-/// Each path of the story's Read line with its reason, as the reader returns them.
-#[track_caller]
-fn reads(read: &serde_json::Value) -> Vec<(&str, &str)> {
-    let all =
-        read["story"]["read"].as_array().unwrap_or_else(|| panic!("expected the story's read: {:#}", read["story"]));
-    all.iter()
-        .map(|r| match (r["path"].as_str(), r["why"].as_str()) {
-            (Some(p), Some(w)) => (p, w),
-            _ => panic!("expected a path and its reason: {r}"),
-        })
-        .collect()
-}
-
 /// Why nothing is ready, as the reader prints it with exit status 1.
 #[track_caller]
 fn not_ready(epic_text: &str, args: &[&str]) -> Vec<String> {
@@ -159,7 +146,7 @@ fn a_field_that_wraps_by_two_spaces_is_read_whole() {
 }
 
 #[test]
-fn a_story_gives_its_contexts_its_commands_and_its_read_line_in_place_of_files() {
+fn a_story_gives_its_contexts_and_its_commands_in_place_of_files_and_reads_past_a_read_line() {
     let fields = format!(
         "{READY}- **Contexts**: Pages; Attention (day, health, review); Command line (composition root)\n\
          - **Commands**: `pinax q`, `pinax links --to`\n\
@@ -173,23 +160,16 @@ fn a_story_gives_its_contexts_its_commands_and_its_read_line_in_place_of_files()
         "the names its Contexts line gives, a comma inside one"
     );
     assert_eq!(strings(&read, "commands"), ["q", "links"], "the verbs its Commands line names");
-    assert_eq!(
-        reads(&read),
-        [
-            ("xtask/src/main.rs", "the reader's fields and its problems"),
-            ("docs/design/epics/index.md", "the format, wrapped onto a line under it"),
-        ],
-        "each path its Read line names, with its reason"
-    );
+    assert_eq!(read["story"]["read"], serde_json::Value::Null, "a Read line is history, never given (D-024)");
+    assert_eq!(read["not_ready"], serde_json::Value::Null, "and never a problem: {read:#}");
     assert_eq!(read["story"]["files"], serde_json::Value::Null, "no Files any more");
 }
 
 #[test]
-fn a_story_with_no_commands_or_read_line_has_none() {
+fn a_story_with_no_commands_line_has_none() {
     let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}{ONE_CONTEXT}")));
     assert_eq!(strings(&read, "contexts"), ["Pages"]);
     assert!(strings(&read, "commands").is_empty(), "no Commands line, no commands");
-    assert!(reads(&read).is_empty(), "no Read line, nothing to read");
     assert_eq!(read["story"]["refactor"], serde_json::Value::Null, "no Refactor line: not a refactor");
 }
 
@@ -466,19 +446,15 @@ fn at_a_revision_the_reader_reads_the_epics_as_that_commit_holds_them() {
 
 #[test]
 fn a_wrapped_line_that_opens_with_a_number_and_a_parenthesis_is_part_of_its_field() {
-    // ST78's Read line wrapped onto `642) and the reviewers' lenses`: a number other than 1 never starts a list that
-    // interrupts the lines it wraps (CommonMark), so the field is read whole and every entry of it kept.
+    // ST78's line wrapped onto `642) and the reviewers' lenses`: a number other than 1 never starts a list that
+    // interrupts the lines it wraps (CommonMark), so the field is read whole.
     let fields = format!(
-        "{READY}{ONE_CONTEXT}- **Read**: `xtask/src/main.rs` — the reader (lines 600–\n  642) and the reviewers' \
-         lenses; `docs/design/epics/index.md` — the\n  1. format\n"
+        "{READY}{ONE_CONTEXT}- **Refactor**: keeps the reader (lines 600–\n  642) and the reviewers' \
+         lenses; deletes the\n  1. format\n"
     );
     let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", &fields));
     assert_eq!(
-        reads(&read),
-        [
-            ("xtask/src/main.rs", "the reader (lines 600– 642) and the reviewers' lenses"),
-            ("docs/design/epics/index.md", "the")
-        ],
+        read["story"]["refactor"], "keeps the reader (lines 600– 642) and the reviewers' lenses; deletes the",
         "the line opening with 642) joined; one opening with 1. a nested list"
     );
 }
