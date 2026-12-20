@@ -444,19 +444,20 @@ fn count(n: usize) -> String {
 // ------------------------------------------------------------------ failing closed
 
 #[test]
-fn a_staged_diff_git_cannot_give_is_an_error_never_no_lines() {
+fn a_textconv_that_fails_leaves_the_verdict_as_it_was() {
     let s = store();
-    s.write(PAGE, &project("P", "\nfirst\n"));
-    s.commit_all("projects: 1 file");
-    s.stage(PAGE, &project("P", "\nmore\n"));
+    s.stage(PAGE, &project("P", "\nfirst\n>>>>>>> kept\n"));
+    s.commit_past_hooks("projects: 1 file");
+    s.stage(PAGE, &project("P", "\nfirst\n>>>>>>> kept\n<<<<<<< added\n"));
+    let before = gate(&s).code(1);
+    assert_eq!(before.errors(), [format!("{PAGE}: unresolved conflict markers")]);
+    // The added lines come from HEAD's text and the index's: a textconv git would run is never asked.
     let fail = s.root().join("fail-textconv");
     fs::write(&fail, "#!/bin/sh\nexit 1\n").expect("a script");
     fs::set_permissions(&fail, fs::Permissions::from_mode(0o755)).expect("its mode");
     s.git(&["config", "diff.git-crypt.textconv", &format!("{} diff", fail.display())]).ok();
-    let run = gate(&s).code(1);
-    let errors = run.errors();
-    assert_eq!(holding(&errors, &format!("cannot read the staged tree: cannot read the staged diff of {PAGE}")), 1);
-    assert_eq!(errors.len(), 1, "{errors:?}");
+    let after = gate(&s).code(1);
+    assert_eq!(after.said(), before.said());
 }
 
 #[test]
@@ -467,8 +468,7 @@ fn a_page_git_shows_as_binary_is_an_error() {
     s.stage(PAGE, &project("P", "\nmore\n"));
     let info = s.store().join(".git/info/attributes");
     fs::write(&info, "*.md -diff\n").expect("info/attributes");
-    // G5 refuses the attribute line that switches the textconv off (ST18), before the staged diff is read; the
-    // diff's own refusal of a page git shows as binary is the git adapter's unit test.
+    // G5 refuses the attribute line that switches the textconv off (ST18), before the staged tree is read.
     let run = gate(&s).code(1);
     assert_eq!(
         run.errors(),
