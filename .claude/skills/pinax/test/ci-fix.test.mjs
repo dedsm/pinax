@@ -295,3 +295,19 @@ test("a stopped run's red push, or one a later CI run of the base passed past, c
   assert.equal(next.story, 'ST01', `a red push with no report and nothing passed past it still claims its fix: ${JSON.stringify(next)}`)
   assert.ok(red)
 })
+
+test("a pull request's red head stays off the base: a change committed after it is the story's, stopped or not, until the branch starts again from the base", () => {
+  const w = world('red-pr-then-spec', fast)
+  pushStory(w)
+  w.answers({ 'runs.json': runOf(8, 'failure') })
+  assert.equal(w.loop('ci').status, 1)
+  assert.equal(w.loop('report', '--status', 'stopped').status, 0)
+  specAfter(w)
+  let next = nextOf(w)
+  assert.equal(next.story, 'ST01', `none of ST01 left the branch, so what follows it is its change: ${JSON.stringify(next)}`)
+  // Started again from the base: the change after it is its own.
+  w.sh(['git', 'reset', '-q', '--hard', 'origin/main'])
+  specAfter(w)
+  next = nextOf(w)
+  assert.match(String(next.story), /^spec-/, JSON.stringify(next))
+})
