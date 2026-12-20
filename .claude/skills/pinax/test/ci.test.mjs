@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, world, RED, pushStory, reviewBy, nextOf, specDir } from './harness.mjs'
+import { EPIC, world, RED, pushStory, landStory, reviewBy, nextOf, specDir } from './harness.mjs'
 
 test('a red CI run asks for its fix before the next story', () => {
   const w = world('ci-red')
@@ -47,13 +47,13 @@ test('the ci step returns while a run goes on, says it is still running, and nex
   const again = w.loop('ci')
   assert.equal(again.status, 0, again.out + again.err)
   assert.match(again.out, /passed/)
-  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'report')
+  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'land')
 })
 
 test("once a story's pushed head is in the base, next says it landed and points at the next ready story", () => {
   const w = world('landed')
   pushStory(w)
-  assert.equal(w.loop('ci').status, 0)
+  landStory(w)
   assert.equal(w.loop('report', '--status', 'landed').status, 0)
   // The base moves past the story's push: another change lands on main.
   w.write('docs/design/epics/index.md', '# Epics\n')
@@ -159,7 +159,7 @@ test('ci tells a job that never ran for want of a runner from a failure, reruns 
   const passed = w.loop('ci')
   assert.equal(passed.status, 0, passed.out + passed.err)
   assert.match(passed.out, /passed/)
-  assert.equal(nextOf(w).step, 'report')
+  assert.equal(nextOf(w).step, 'land')
 })
 
 test('a change to the specs alone pushed by hand still gets its CI verdict and its report', () => {
@@ -213,7 +213,7 @@ test('report --status landed refuses a run whose CI on its pushed head has not p
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   landedNow(w, 'tests', 'no commit')
   pushStory(w)
-  landedNow(w, 'ci', 'not yet seen|follow its CI')
+  landedNow(w, 'ci', 'follow its checks')
   w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'in_progress', conclusion: '', url: 'https://ci/9' }] })
   assert.equal(w.loop('ci').status, 0)
   landedNow(w, 'ci', 'still running')
@@ -222,6 +222,8 @@ test('report --status landed refuses a run whose CI on its pushed head has not p
   landedNow(w, 'fix', 'CI failed')
   w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/9' }] })
   assert.equal(w.loop('ci').status, 0)
+  landedNow(w, 'land', 'passed .*: merge it')
+  assert.equal(w.loop('land').status, 0)
   const done = w.loop('report', '--status', 'landed')
   assert.equal(done.status, 0, done.err)
   assert.match(done.out, /feat ST01 landed/)

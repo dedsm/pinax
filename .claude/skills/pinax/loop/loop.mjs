@@ -17,10 +17,14 @@
 //   review record <kind> <agent> the reviewer's findings, read from its own transcript
 //   review answer <id> --fixed <commit> | --reject <why>
 //   ready                        the gate's record for HEAD and a settled review, or why not: push asks it
-//   push                         HEAD to the base's branch, only with HEAD's ready record (never forced)
-//   ci                           the CI runs of the pushed head and their jobs, followed for 240 s at most: passed,
-//                                failed, or open (still running, or rerun once for want of a runner: next names ci
-//                                again)
+//   push                         only with HEAD's ready record and the base's tip under HEAD: the story squashed into one
+//                                commit on that tip, pushed to story/<id> (a later push replaces it, with a lease) and
+//                                its pull request opened (D-026)
+//   ci                           the pull request's checks, the CI runs of its head and their jobs, followed for 240 s at
+//                                most: passed, failed, or open (still running, or rerun once for want of a runner: next
+//                                names ci again)
+//   land                         the pull request merged with a merge commit once its checks passed (a branch behind the
+//                                base rebased by GitHub first, its checks followed again), the checkout reset to the base
 //   report [--status <s>]        the run's report from Claude Code's records, and its one line
 //   tally | health               the loop's health over every worktree's reports; health says when the retro is due
 //   retro brief                  the proposer's brief, the tally beside it, with each loop file's guarantees first
@@ -34,7 +38,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { HERE, Stop, config, currentStory, event, fault, git, now, refuse, top } from './lib.mjs'
 
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
-const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'report'])
+const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'land', 'report'])
 
 // The modules of a loop's folder that do not parse, by path: an import's error names none (node 24's SyntaxError
 // stack holds only node's own frames), node --check names each. Run only once a module has failed to load.
@@ -114,6 +118,7 @@ const STEPS = {
   ready: () => import('./gate.mjs').then((m) => m.ready),
   push: () => import('./gate.mjs').then((m) => m.push),
   ci: () => import('./gate.mjs').then((m) => m.ci),
+  land: () => import('./gate.mjs').then((m) => m.land),
   review: () => import('./review.mjs').then((m) => m.review),
   report: () => import('./report.mjs').then((m) => m.report),
   tally: () => import('./tally.mjs').then((m) => m.tally),

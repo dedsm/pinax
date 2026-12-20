@@ -59,8 +59,16 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   next = nextOf(w)
   assert.equal(next.step, 'push', next.why)
   assert.equal(w.loop('ready').status, 0)
+  const first = w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.out + pushed.err)
+  // The story squashed again replaces its branch: one commit on the base, the fix's trailer on it, the pull request's
+  // text brought up to date.
+  const squash = w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
+  assert.notEqual(squash, first)
+  assert.equal(w.sh(['git', 'rev-parse', `${squash}^`], w.remote), w.sh(['git', 'rev-parse', 'origin/main']))
+  assert.match(w.sh(['git', 'log', '-1', '--format=%B', squash], w.remote), /\n\nStory: ST01\nFixes-story: ST01$/)
+  assert.match(fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8'), /^pr edit 5 --title feat\(new\): the thing --body-file -$/m)
   assert.equal(nextOf(w).step, 'ci')
   w.answers({ 'runs.json': runOf(9, 'success') })
   const ci = w.loop('ci')
@@ -69,12 +77,17 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   assert.deepEqual(ciOf(w).red, [red], 'the red head is kept')
 
   next = nextOf(w)
-  assert.equal(next.step, 'report', next.why)
+  assert.equal(next.step, 'land', next.why)
+  assert.equal(w.loop('land').status, 0)
+  assert.equal(nextOf(w).step, 'report')
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   assert.match(report.out, /feat ST01 landed/)
   const written = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
-  assert.equal(written.head, fix)
+  assert.equal(written.pull_request.head, fix, 'it landed from its newest head')
+  assert.equal(written.pull_request.squash, squash)
+  assert.equal(written.head, w.sh(['git', 'rev-parse', 'main'], w.remote))
+  assert.equal(written.pull_request.commits.length, 3, 'its tests, its code and its fix')
   assert.equal(written.ci.red, 1)
   assert.deepEqual(written.ci.red_heads, [red])
   // Counted as any landed build: the tally's CI builds hold it.
@@ -144,7 +157,16 @@ test("a red run whose failing jobs failed at the head it was stacked on, another
   assert.match(again.out, /passed/)
   assert.equal(ciOf(w).head, mine, 'the record follows its own head')
   next = nextOf(w)
-  assert.equal(next.step, 'report', next.why)
+  assert.equal(next.step, 'land', next.why)
+  // Its branch is behind the base that passed: GitHub rebases it, and its checks are followed again before it merges.
+  const behind = w.loop('land')
+  assert.equal(behind.status, 0, behind.out + behind.err)
+  assert.match(behind.out, /behind origin\/main: GitHub rebased it/)
+  assert.equal(nextOf(w).step, 'ci')
+  w.answers({ 'runs.json': runOf(8, 'success') })
+  assert.equal(w.loop('ci').status, 0)
+  assert.equal(w.loop('land').status, 0)
+  assert.equal(nextOf(w).step, 'report')
 })
 
 test('a red run stacked on another story whose failing job did not fail there is its own to fix', () => {
@@ -227,10 +249,12 @@ test('a fix pushed by hand after a red run with no gate is named, with the way t
 })
 
 // A story pushed and run red in CI, and a change to the specs committed after it with no story: what `next` takes the
-// change for.
+// change for. Its red head is on the base, as a push left it before D-026 (or one by hand): a pull request's red head
+// stays off the base, its commits the change's still.
 const redThenSpec = (name) => {
   const w = world(name, fast)
   pushStory(w)
+  w.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
   const red = headOf(w)
   w.answers({ 'runs.json': runOf(8, 'failure') })
   assert.equal(w.loop('ci').status, 1)

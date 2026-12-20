@@ -50,10 +50,15 @@ case $1 in
 esac
 `
 export const FAKE_GH = `#!/usr/bin/env bash
-# A stand-in for gh, each call logged in $FAKE_DIR/gh-calls: run list answers $FAKE_DIR/runs-<commit>.json for the commit
-# it names when there is one, else $FAKE_DIR/runs.json; run view <id> answers $FAKE_DIR/jobs-<id>.json (no jobs when
-# there is none); run rerun and run watch end at once.
+# A stand-in for gh, each call logged in $FAKE_DIR/gh-calls: run list answers runs-<commit>.json for the commit it names
+# when there is one, else runs.json; run view <id> answers jobs-<id>.json (else no jobs); run rerun and watch end at once.
 echo "$*" >> "$FAKE_DIR/gh-calls"
+F=$FAKE_DIR; code() { cat "$F/$1.exit" 2>/dev/null || echo 0; }
+n=$(cat "$F/pr-number" 2>/dev/null || echo 5); url=https://github.test/o/r/pull/$n
+pr() {
+  r=$(cat "$F/remote") b=$(cat "$F/pr-branch"); head=$(git -C "$r" rev-parse "refs/heads/$b") main=$(git -C "$r" rev-parse main)
+  status=CLEAN; git -C "$r" merge-base --is-ancestor "$main" "$head" || status=BEHIND
+}
 case "$1 $2" in
   "run list")
     runs=$FAKE_DIR/runs.json
@@ -62,6 +67,27 @@ case "$1 $2" in
   "run view") if [[ -f $FAKE_DIR/jobs-$3.json ]]; then cat "$FAKE_DIR/jobs-$3.json"; else echo '{"jobs":[]}'; fi ;;
   "run rerun") exit 0 ;;
   "run watch") exit 0 ;;
+  # One pull request on the world's bare remote (number pr-number, else 5): merge refused while behind main (as main's
+  # ruleset makes GitHub refuse it) or by pr-merge.exit; update-branch rebases it as GitHub does, unless pr-update.exit.
+  "pr list") if [[ -f $F/pr-branch && ! -f $F/pr-merged ]]; then echo "[{\\"number\\":$n,\\"url\\":\\"$url\\"}]"; else echo '[]'; fi ;;
+  "pr create")
+    [[ $(code pr-create) == 0 ]] || { echo 'create failed' >&2; exit 1; }
+    while [[ $# -gt 0 ]]; do [[ $1 == --head ]] && echo "$2" > "$F/pr-branch"; shift; done
+    cat > "$F/pr-body"; echo "$url" ;;
+  "pr edit") cat > "$F/pr-body" ;;
+  "pr view")
+    pr; m=null s=OPEN
+    [[ -f $F/pr-merged ]] && m="{\\"oid\\":\\"$(cat "$F/pr-merged")\\"}" s=MERGED
+    echo "{\\"number\\":$n,\\"url\\":\\"$url\\",\\"state\\":\\"$s\\",\\"headRefOid\\":\\"$head\\",\\"mergeCommit\\":$m,\\"mergeStateStatus\\":\\"$status\\"}" ;;
+  "pr merge")
+    pr; [[ $(code pr-merge) == 0 && $status == CLEAN ]] || { echo 'X Pull request is not mergeable: the head branch is not up to date' >&2; exit 1; }
+    while [[ $# -gt 0 ]]; do case $1 in --subject) sub=$2 ;; --body) body=$2 ;; esac; shift; done
+    m=$(git -C "$r" commit-tree "$head^{tree}" -p "$main" -p "$head" -m "$sub" -m "$body")
+    git -C "$r" update-ref refs/heads/main "$m"; echo "$m" > "$F/pr-merged" ;;
+  "pr update-branch")
+    pr; [[ $(code pr-update) == 0 ]] || { echo 'X Cannot update PR branch due to conflicts' >&2; exit 1; }
+    rm -rf "$F/up"; git clone -q "$r" "$F/up"; git -C "$F/up" checkout -q "$b"
+    git -C "$F/up" rebase -q origin/main && git -C "$F/up" push -q -f origin "$b" ;;
   *) exit 2 ;;
 esac
 `
@@ -153,6 +179,7 @@ const start = (dir, { config, declaration, epic, story }) => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(path.join(fake, 'bin'), { recursive: true })
   fs.writeFileSync(path.join(fake, 'bin', 'gh'), FAKE_GH, { mode: 0o755 })
+  fs.writeFileSync(path.join(fake, 'remote'), remote)
   shIn(env, ['git', 'init', '-q', '--bare', '-b', 'main', remote], dir)
   shIn(env, ['git', 'clone', '-q', remote, work], dir)
   fs.cpSync(LOOP, path.join(work, '.claude/skills/pinax/loop'), { recursive: true })
@@ -175,9 +202,8 @@ const start = (dir, { config, declaration, epic, story }) => {
   writeIn(fake, 'runs.json', JSON.stringify([{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }]))
 }
 // Each distinct start is built once per test file's process, as a template under BASE/.templates/, and each world is a
-// copy of it: a start's git processes run once, a copy runs none. The copy is the test's own; the template's files
-// that name its folder (the clone's origin) are found once and rewritten in each copy to name the world's. Git finds
-// the copied index's stat data stale and checks the files' contents, as for any copied checkout.
+// copy of it: a start's git processes run once, a copy none. The template's files that name its folder (the clone's
+// origin, the fake gh's remote) are found once and rewritten in each copy to name the world's.
 const templates = new Map()
 // A world: the clone, its remote, the fakes' folder and Claude Code's records, each test's own.
 // A config tweak, given, edits the loop's config.json before it is committed as origin/main has it; a declaration,
@@ -339,8 +365,7 @@ export const TABLE = {
     { id: 'acceptance', name: 'Acceptance', crate: null, paths: ['tests/**'], ports: [], published: [] },
   ],
 }
-// A story taken through its build to the base: brief, tests, red, code, gate, an empty review, ready, push (unless
-// told to stop at ready).
+// A story taken through its build: brief, tests, red, code, gate, an empty review, ready, push (unless told not to).
 export const pushStory = (w, { push = true, extra = {} } = {}) => {
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
@@ -357,6 +382,10 @@ export const pushStory = (w, { push = true, extra = {} } = {}) => {
   if (!push) return
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.err)
+}
+// A pushed story's pull request, its checks passed (runs.json's answer), merged: the checkout at the base.
+export const landStory = (w) => {
+  for (const step of ['ci', 'land']) assert.equal(w.loop(step).status, 0, `${step}: ${w.loop('next').out}`)
 }
 // A reviewer's brief of a kind, as `review brief` wrote it in a records folder: its file.
 export const briefOf = (dir, kind) => {

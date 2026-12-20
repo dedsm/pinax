@@ -257,6 +257,7 @@ test('a report predicts no triggers, and the tally names no trigger miss', () =>
   const w = world('no-predicted-triggers', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
   assert.equal(w.loop('ci').status, 0)
+  assert.equal(w.loop('land').status, 0)
   assert.equal(w.loop('report', '--status', 'landed').status, 0)
   const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
   assert.equal(r.forecast.risk.predicted.triggers, undefined, `no triggers predicted: ${JSON.stringify(r.forecast.risk.predicted)}`)

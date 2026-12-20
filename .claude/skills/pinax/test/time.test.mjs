@@ -40,6 +40,7 @@ test("ci records each run's wall and each job's name, start, end and wall, and t
   assert.match(ci.out, /ci: success https:\/\/ci\/21, 158 s$/m)
   assert.match(ci.out, /package \(macos, nix\): done success, 156 s/)
 
+  assert.equal(w.loop('land').status, 0)
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   const kept = readJson(path.join(w.records, 'report.json')).ci || {}
@@ -100,6 +101,7 @@ test("ci reads each check job's compile cache from the step that ran after its r
   assert.match(ci.out, /package \(linux, nix\): done success, 102 s$/m)
   assert.match(ci.out, /ci: success https:\/\/ci\/22, \d+ s, cache cold in check \(macos, 2\/2\)/)
   // The report keeps each job's cache.
+  assert.equal(w.loop('land').status, 0)
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   const kept = readJson(path.join(w.records, 'report.json')).ci || {}

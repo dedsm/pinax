@@ -1,5 +1,5 @@
 {
-  "about": "The build loop's Pinax specifics, which every script beside this file reads. The scripts are Proofhouse's packs/sdlc/loop/ (at 6945572), adapted for a project that pushes to main with no pull requests; the scripts run as origin/main has them, this file with them, so a branch never changes what judges it. .claude/skills/pinax/README.md says what each key means.",
+  "about": "The build loop's Pinax specifics, which every script beside this file reads. The scripts are Proofhouse's packs/sdlc/loop/ (at 6945572), adapted for a project whose stories reach main as one squashed commit each through a pull request merged with a merge commit (D-026); the scripts run as origin/main has them, this file with them, so a branch never changes what judges it. .claude/skills/pinax/README.md says what each key means.",
   "base": "origin/main",
   "launcher": "scripts/dev",
   "records": "tmp/loop",
@@ -161,6 +161,7 @@
       "review": [".claude/skills/pinax/loop/review.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/agents/pinax-reader.md", ".claude/skills/pinax/skills/review/SKILL.md", ".claude/skills/pinax/skills/feat/SKILL.md"],
       "ready and push": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
       "ci": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
+      "land": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
       "the done check": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
       "the risk floor": [".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
       "the judge": [".claude/skills/pinax/loop/tally.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/loop/span.mjs", ".claude/skills/pinax/loop/config.json"]

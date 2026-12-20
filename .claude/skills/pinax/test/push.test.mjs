@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, RED, reviewBy, nextOf, specDir, declaring } from './harness.mjs'
 
-test('a story goes from its brief to main: tests, red, code, gate, review, ready, push, CI', () => {
+test('a story goes from its brief to main: tests, red, code, gate, review, ready, push as one commit in a pull request, CI, land', () => {
   const w = world('whole')
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
@@ -47,22 +47,61 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.equal(w.loop('review', 'answer', 'R1', '--reject', 'it reads well as it is').status, 0)
 
   assert.equal(w.loop('push').status, 1, 'no push before the ready record')
-  assert.notEqual(w.sh(['git', 'rev-parse', 'origin/main']), w.sh(['git', 'rev-parse', 'HEAD']))
+  const base = w.sh(['git', 'rev-parse', 'origin/main'])
   const ready = w.loop('ready')
   assert.equal(ready.status, 0, ready.out + ready.err)
+  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
+  const [tests, code] = w.sh(['git', 'log', '--reverse', '--format=%H', `${base}..HEAD`]).split('\n')
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.err)
-  const tip = w.sh(['git', 'rev-parse', 'HEAD'])
-  assert.equal(w.sh(['git', 'rev-parse', 'main'], w.remote), tip, 'the remote main is HEAD')
-  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'ci')
+  assert.match(pushed.out, /to story\/ST01: pull request #5 /)
+  assert.equal(w.sh(['git', 'rev-parse', 'main'], w.remote), base, 'main takes no push')
+  const squash = w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
+  assert.equal(w.sh(['git', 'rev-parse', `${squash}^{tree}`], w.remote), w.sh(['git', 'rev-parse', 'HEAD^{tree}']), "the squashed commit holds HEAD's tree")
+  assert.equal(w.sh(['git', 'rev-parse', `${squash}^@`], w.remote), base, "one commit, on the base's tip")
+  assert.equal(
+    w.sh(['git', 'log', '-1', '--format=%B', squash], w.remote),
+    `feat(new): the thing\n\n${tests.slice(0, 7)} test(kernel): the thing works\n${code.slice(0, 7)} feat(new): the thing\n\nStory: ST01`,
+    "its subject the code commit's, its body the story's commits, its trailer its Story:",
+  )
+  const gh = () => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
+  assert.match(gh(), /^pr create --base main --head story\/ST01 --title feat\(new\): the thing --body-file -$/m, 'the pull request opened into main')
+  const body = fs.readFileSync(path.join(w.fake, 'pr-body'), 'utf8')
+  for (const fact of [/ST01: A thing \(EP1\)/, /Size: S/, /Risk: low/, /R1 \(general, low\) a nit: rejected: it reads well as it is/, new RegExp(`${tests.slice(0, 12)} test\\(kernel\\)`), new RegExp(`${code.slice(0, 12)} feat\\(new\\)`)]) {
+    assert.match(body, fact, 'the pull request says the facts so far')
+  }
+
+  const toCi = w.loop('next', '--json')
+  assert.equal(JSON.parse(toCi.out).step, 'ci', toCi.out)
   w.answers({ 'runs.json': [{ databaseId: 7, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/7' }] })
   const ci = w.loop('ci')
   assert.equal(ci.status, 0, ci.out + ci.err)
+  assert.match(gh(), new RegExp(`^run list --commit ${squash} `, 'm'), "ci reads the runs of the pull request's head")
+  assert.match(ci.out, /pull request #5 at /)
+  const toLand = JSON.parse(w.loop('next', '--json').out)
+  assert.equal(toLand.step, 'land', toLand.why)
+  assert.equal(w.loop('report', '--status', 'landed').status, 2, 'not landed before the merge')
+  const landed = w.loop('land')
+  assert.equal(landed.status, 0, landed.out + landed.err)
+  const merge = w.sh(['git', 'rev-parse', 'main'], w.remote)
+  assert.deepEqual(w.sh(['git', 'rev-parse', `${merge}^@`], w.remote).split('\n'), [base, squash], 'a merge commit of the squashed commit')
+  assert.equal(w.sh(['git', 'log', '-1', '--format=%B', merge], w.remote), 'feat(new): the thing (#5)\n\nStory: ST01', 'the merge carries the subject and the trailers')
+  assert.equal(w.sh(['git', 'rev-parse', 'HEAD']), merge, "the checkout's branch is reset to the base")
+  assert.equal(w.sh(['git', 'status', '--porcelain']), '')
   const after = JSON.parse(w.loop('next', '--json').out)
   assert.equal(after.step, 'report', after.why)
+  assert.match(after.why, /pull request #5, merged as/)
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   assert.match(report.out, /feat ST01 landed/)
+  const written = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
+  assert.equal(written.head, merge)
+  assert.deepEqual(
+    { ...written.pull_request, url: null },
+    { number: 5, url: null, branch: 'story/ST01', head: tip, squash, merge, commits: [{ sha: tests, subject: 'test(kernel): the thing works' }, { sha: code, subject: 'feat(new): the thing' }] },
+    'the report names the pull request, its commits, the squashed commit and the merge',
+  )
+  assert.equal(written.forecast.risk.actual.level, 'low', "the risk counted from the story's own commits")
   assert.equal(JSON.parse(w.loop('next', '--story', 'ST01', '--json').out).step, 'done')
 })
 

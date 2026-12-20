@@ -62,6 +62,7 @@ test("a run's report is also kept in the clone's shared git directory, where the
   const w = world('shared-report')
   pushStory(w)
   assert.equal(w.loop('ci').status, 0)
+  assert.equal(w.loop('land').status, 0)
   const t0 = Date.now() + 60000
   w.transcript(buildLines((s) => new Date(t0 + s * 1000).toISOString()))
   const report = w.loop('report', '--status', 'landed')
@@ -111,6 +112,7 @@ test("each build's report sets the predicted risk, size and cost beside what hap
   assert.equal(w.loop('ci').status, 1)
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/8' }] })
   assert.equal(w.loop('ci').status, 0)
+  assert.equal(w.loop('land').status, 0)
   const done = w.loop('report', '--status', 'landed')
   assert.equal(done.status, 0, done.err)
   const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))

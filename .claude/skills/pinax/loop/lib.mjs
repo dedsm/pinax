@@ -161,7 +161,8 @@ export const byTime = (a, b) => {
 // The branch against its base: the base's commit, where the branch left it, and each commit since, oldest first,
 // with its Story: trailer, its tree and the paths it changed (D for a deletion). Once the change has landed and the
 // base was fetched, HEAD is in the base: where the branch left it is then the base its push's record names,
-// so the change's commits, and its report, are the same after the landing as before it. Pinax has no pull requests:
+// so the change's commits, and its report, are the same after the landing as before it (a push to the base before
+// D-026, or by hand; a pull request's merge leaves HEAD at the base, and its report reads its commits from land.json):
 // the record is push.json, which `push` writes. A brief written since that record starts the next story: the landed
 // change is history, and the base is where HEAD is. Given the story asking, one with no brief of its own yet (its brief
 // being written) is the next story already: another story's push record is not its base. A story whose pushed head
@@ -206,10 +207,15 @@ export const redHeadsOf = (dir) => {
   return [...new Set([...(ci.red || []), ...(ci.ok === false ? [ci.head] : [])])]
 }
 // The newest red head of the story among its commits `list` that HEAD (`tip`) has moved past: the commits after it are
-// the fix of that red run. Null when none.
-export const redHeadIn = (dir, list, tip) => {
-  const reds = new Set(redHeadsOf(dir))
-  return [...list].reverse().find((c) => reds.has(c.sha) && c.sha !== tip)?.sha || null
+// the fix of that red run. A red head no longer in `list` (a pull request's head stays off the base, so a rebase onto a
+// base another lane moved rewrites it, D-026) is found, given `root`, by its own patch-id, as a review is (AC95). Null
+// when none.
+export const redHeadIn = (dir, list, tip, root = null) => {
+  const reds = redHeadsOf(dir)
+  const own = [...list].reverse().find((c) => reds.includes(c.sha) && c.sha !== tip)?.sha
+  if (own || !root || !reds.length) return own || null
+  const patches = new Set(reds.map((r) => commitPatch(root, r)).filter(Boolean))
+  return [...list].reverse().find((c) => c.sha !== tip && patches.has(commitPatch(root, c.sha)))?.sha || null
 }
 export const head = (root) => git(['rev-parse', 'HEAD'], { cwd: root })
 
@@ -287,9 +293,16 @@ export const landedAs = (root, cfg, sha) => {
 // push record, when its head is there. A fix after a red CI run is gated after the head that went red, so the landing
 // follows the fix (AC93). Null while it is not pushed or not landed. A landed story is history: `next` points at the
 // next ready story, never at building it again.
+// A story whose pull request the loop merged (`land`, its land.json) landed by that merge: its head is the one CI's
+// checks were followed for, the local head the pull request's squashed commit was made from.
 export const landing = (root, cfg, story) => {
   const dir = recordsOf(root, cfg, story)
   const pushed = readJson(path.join(dir, 'push.json'))
+  const merged = readJson(path.join(dir, 'land.json'))
+  if (merged?.merge && merged.head) {
+    fetchBase(root, cfg)
+    if (inBase(root, cfg, merged.merge)) return { ...merged, by: 'pull request' }
+  }
   let names = []
   try {
     names = fs.readdirSync(dir).filter((n) => /^gate-[0-9a-f]{40}\.json$/.test(n))
@@ -340,8 +353,10 @@ export const oldShape = (r) => {
   if (!r.span?.start || !r.span?.end) return 'no span: written before the span (P32)'
   return null
 }
-export const commits = (root, from) => {
-  const out = git(['log', '--reverse', `--format=%x1e%H%x1f%T%x1f%B%x1f${TRAILERS}%x1f`, '--name-status', '--no-renames', `${from}..HEAD`], {
+// The commits of from..`to` (HEAD unless given: a landed story's report reads its own commits, which its pull request
+// squashed, from its land record), oldest first.
+export const commits = (root, from, to = 'HEAD') => {
+  const out = git(['log', '--reverse', `--format=%x1e%H%x1f%T%x1f%B%x1f${TRAILERS}%x1f`, '--name-status', '--no-renames', `${from}..${to}`], {
     cwd: root,
   })
   return out
@@ -386,8 +401,9 @@ export const isSpec = (story) => String(story).startsWith(SPEC)
 // run or a specs-only one.
 export const runKind = (r) => r.kind
 export const landedStory = (r) => r.status === 'landed' && runKind(r) === 'feat'
-export const specChange = (root, cfg) => {
-  const mine = commits(root, base(root, cfg))
+export const specChange = (root, cfg) => specChangeOf(root, cfg, commits(root, base(root, cfg)))
+// The change to the specs alone that `mine`, a list of commits, makes; null with none.
+export const specChangeOf = (root, cfg, mine) => {
   if (!mine.length) return null
   const paths = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].sort()
   const others = paths.filter((p) => !matches(cfg.specPaths || [], p))
@@ -420,6 +436,21 @@ export const currentStory = (root, cfg, given) => {
       .filter((f) => fs.existsSync(f) && mtime(f) >= lastBrief)
       .sort((a, b) => mtime(a) - mtime(b))
     if (gated.length) return path.basename(path.dirname(gated[gated.length - 1]))
+  }
+  // A story whose pull request merged since the latest brief, HEAD at or past its merge: the checkout was reset to the
+  // base, so no commit of it is left to name it, a change to the specs alone among them.
+  if (!spec) {
+    const lastBrief = briefs.length ? mtime(briefs[briefs.length - 1]) : -Infinity
+    const merged = listDirs(allRecords(root, cfg))
+      .map((d) => path.join(allRecords(root, cfg), d, 'land.json'))
+      .filter((f) => fs.existsSync(f) && mtime(f) >= lastBrief)
+      .sort((a, b) => mtime(a) - mtime(b))
+      .reverse()
+      .find((f) => {
+        const merge = readJson(f)?.merge
+        return /^[0-9a-f]{40}$/.test(String(merge)) && isAncestor(root, merge, 'HEAD')
+      })
+    if (merged) return path.basename(path.dirname(merged))
   }
   if (briefs.length && !spec) return path.basename(path.dirname(briefs[briefs.length - 1]))
   if (spec) {

@@ -48,6 +48,7 @@ import {
   sessionId,
   sharedDir,
   specChange,
+  specChangeOf,
   top,
   writeJson,
 } from './lib.mjs'
@@ -181,7 +182,11 @@ export const report = async (args) => {
   const events = readLines(path.join(dir, 'events.jsonl'))
   // A change to the specs alone is what it is, never a feat build; its work began with its own first event (span.mjs).
   const kind = isSpec(story) ? 'specs' : 'feat'
-  const change = kind === 'specs' ? specChange(root, cfg) : null
+  // A run whose pull request merged (land.json): its own commits, which the merge squashed, from its land record, never
+  // from the base, which holds one commit of it.
+  const merged = readJson(path.join(dir, 'land.json'))
+  const ownCommits = merged?.merge && merged.base && merged.head ? commits(root, merged.base, merged.head) : null
+  const change = kind === 'specs' ? (ownCommits ? specChangeOf(root, cfg, ownCommits) : specChange(root, cfg)) : null
   const own = change && change.id === story
   const project = projectDir(root)
   const transcript = path.join(project, `${session}.jsonl`)
@@ -247,14 +252,14 @@ export const report = async (args) => {
   loop.summary = faults.length ? `loop: ${Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(', ')}` : 'loop: clean'
 
   const tip = head(root)
-  const mine = commits(root, base(root, cfg)).filter((c) => c.story === story)
+  const mine = (ownCommits || commits(root, base(root, cfg))).filter((c) => c.story === story)
   const gates = events.filter((e) => e.step === 'gate' && e.exit !== 3)
   const lastGate = gates.length ? readJson(path.join(dir, `gate-${gates[gates.length - 1].commit}.json`)) : null
   const reviews = reviewRecords(root, cfg, story)
   const findings = reviews.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
   const rerating = reratingOf(reviews)
   // Pushed and its CI passed (the state asks the base, fetched, and the CI record), a run is landed whatever was given.
-  const status = opts.status || (s.step === 'report' || s.step === 'done' ? 'landed' : ['push', 'ci'].includes(s.step) ? 'built' : 'stopped')
+  const status = opts.status || (s.step === 'report' || s.step === 'done' ? 'landed' : ['push', 'ci', 'land'].includes(s.step) ? 'built' : 'stopped')
   const usage = {
     agents: entries.map(({ list, ...e }) => e),
     roles: Object.fromEntries(Object.keys(roles).sort().map((k) => [k, roles[k]])),
@@ -285,6 +290,11 @@ export const report = async (args) => {
     epic: said.epic || null,
     status,
     head: tip,
+    // How it landed (D-026): its pull request, the squashed commit merged, the merge, and the commits it squashed, each
+    // with its subject; null for a run that has not merged one, and absent from a report written before.
+    pull_request: merged?.merge
+      ? { number: merged.pr?.number ?? null, url: merged.pr?.url ?? null, branch: merged.branch || null, head: merged.head, squash: merged.squash || null, merge: merged.merge, commits: (ownCommits || merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject })) }
+      : null,
     at: now(),
     session,
     // The span the run counted over: its start, its end and the session's runs nested in it, left out (P32).
