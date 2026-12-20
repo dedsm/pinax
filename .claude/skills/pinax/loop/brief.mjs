@@ -1109,7 +1109,8 @@ export const state = (root, cfg, story) => {
   const gated = readJson(path.join(dir, `gate-${tip}.json`))
   if (!gated) return go('gate', `no gate record for HEAD ${tip.slice(0, 12)}`)
   if (!gated.ok) return go('build', `the gate failed at HEAD: ${(gated.why || []).join('; ')}`, 'git commit')
-  const after = records.filter((r) => !same(r, testsCommit.sha))
+  // The reviews after the tests commit; a refactor with no tests commit opens with its code, whose reviews are all after.
+  const after = untested ? records : records.filter((r) => !same(r, testsCommit.sha))
   const level = riskNow(root, cfg, said, mine, reratingOf(after)).level
   // Every finding waits for its answer, the tests reviewer's too.
   const all = findingsOf(records)
@@ -1379,7 +1380,8 @@ export const reviewBrief = (root, cfg, story, kind) => {
   const proven = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
   const testsCommit = proven.sha
   const records = reviewRecords(root, cfg, story)
-  const after = records.filter((r) => !sameChange(root, from, r, testsCommit))
+  // A refactor with no tests commit opens with its code: every review of it is after (ST82's fault).
+  const after = proven.tests ? records.filter((r) => !sameChange(root, from, r, testsCommit)) : records
   const rerating = reratingOf(after)
   const risk = riskNow(root, cfg, said, mine, rerating)
   // The fixes since a review, read from its head while HEAD still holds it; after a rebase, the whole change. The
