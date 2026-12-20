@@ -1,12 +1,22 @@
 name: ci
 
+# A story reaches main as one squashed commit through a pull request, merged with a merge commit (D-026): CI runs on each
+# pull request into main, whose checks the ruleset on main requires to pass on a branch up to date with it, and on each
+# push to main (a merge), whose package jobs alone write the binary cache.
 on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
+
+# One run at a time per ref: a pull request's newer head cancels its older run, whose verdict no longer counts; a push to
+# main is never cancelled, so each merge's package jobs write the cache.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # CI's Nix binary cache, the Cachix cache dedsm-pinax, used by CI alone: nothing configures it on a developer's machine,
 # and the flake names no cache (every Nix job sets accept-flake-config = false). It holds what the package jobs built on
