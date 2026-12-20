@@ -184,7 +184,9 @@
       "title": "The effort trial gets a verdict it can reach: medium-or-higher findings per build against every earlier build at the default effort, with the line-normalised figure shown beside it",
       "why": "trialOf compares the trial's builds only with earlier builds of the trial's own sizes, XS and S. Pinax has none, so the verdict will still read 'no earlier builds' at build 5 of 5, and the config would sit with no decision. The two obvious measures disagree, so the rule must be set before the verdict. A medium or high finding is a defect at any size, which makes it the fairest measure across sizes; the bias favours small builds, so the per-line figure is shown too.",
       "arithmetic": "Trial (E60, E61, medium): 2.5 findings a build, 0 medium or higher, 5 findings over 278 lines = 1.80 per 100 lines. The 8 M builds at high effort: 48 findings = 6.0 a build, 10 medium = 1.25 a build, 42 findings of the 6 of them whose lines were measured, over their 8,849 lines, = 0.47 per 100. What rides on it: builder output 397-411 tokens a request at medium against 995 at high (mean of 8). At 52 requests that is about 30.7k tokens x $25/M = $0.77, plus their 1-hour cache write ($0.31): about $1.08 for every XS or S build.",
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:05.385Z"
     },
     {
       "id": "P18",
@@ -445,7 +447,9 @@
         "route": "design",
         "why": "The measure is a change to the judge (report.mjs, tally.mjs), but the hook is in David's own settings, outside the loop; muting it for the project by disabling all hooks would also disable the read guard."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:07.561Z"
     },
     {
       "id": "P22",
@@ -502,7 +506,9 @@
         "route": "design",
         "why": "It changes what the judge measures, so the baseline must be measured again on the same terms, and the CI wait must stay visible so a CI regression is still seen."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:05.562Z"
     },
     {
       "id": "P23",
@@ -731,7 +737,9 @@
         "route": "design",
         "why": "It changes a story rule David wrote (a reason 'may' become 'must' for M), and 30 reasons are judgements the spec reviewer must weigh against the signs, never counts."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:05.745Z"
     },
     {
       "id": "P26",
@@ -804,7 +812,9 @@
         "route": "design",
         "why": "It touches red's guarantee: a lock change that moved a shared dependency's version would change the product code red runs against, so 'adds only' must be parsed and proven."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:05.924Z"
     },
     {
       "id": "P27",
@@ -1081,7 +1091,9 @@
         "route": "design",
         "why": "It makes an exception to the red guarantee and the done check, and it needs a rule for what proves 'no behaviour change' (test paths untouched since base, the full check, perhaps no published path touched)."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:06.097Z"
     },
     {
       "id": "P31",
@@ -1615,7 +1627,9 @@
         "route": "design",
         "why": "It changes a story rule David wrote. The spec reviewer must judge each re-declared risk, and the alternative (a generated file raises no more than its source, which as docs raises nothing) would narrow the risk floor's guarantee instead. A second alternative is on record in D-007's Reversal, which D-010 repeats: a prediction from paths is computed from what the tree holds, never written ahead by hand. The brief could compute the floor from the story's Contexts line (a declared context with no crate under crates/ creates one and its clippy.toml; a context whose owns grows changes the declaration) and declare it, in place of a rule for the story writer; the design should weigh the two."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:06.274Z"
     },
     {
       "id": "P40",
@@ -1684,7 +1698,9 @@
         "route": "design",
         "why": "Baselines are David's recorded decisions (the ST66 reset), the change touches the judge (tally.mjs, report.mjs, config.json, which also enforces the done check and the risk floor), and windows as thin as M low n=2 need a rule for when they settle."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:06.447Z"
     },
     {
       "id": "P41",
@@ -1751,7 +1767,9 @@
         "route": "obvious",
         "why": "The transcripts already carry compact_boundary with its trigger and preTokens/postTokens. It adds a field and a listing and changes no verdict, though report.mjs, span.mjs and tally.mjs enforce ci and the judge, so the tests must show verdicts unchanged."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:06.621Z"
     },
     {
       "id": "P42",
@@ -2134,7 +2152,9 @@
         "route": "obvious",
         "why": "It touches the judge's files (tally.mjs, span.mjs) only to add a line beside health. It reuses P32's span as feats already have it and leaves health, the baselines and the verdicts as they are."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:06.789Z"
     },
     {
       "id": "P47",
@@ -2231,7 +2251,9 @@
         "route": "design",
         "why": "It changes how the judge and health name a regression (tally.mjs and config.json enforce the judge), and the fit has to handle the fixed per-build overhead (about $7) so that small builds do not read as costly."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:06.966Z"
     },
     {
       "id": "P49",
@@ -2688,7 +2710,9 @@
         "route": "design",
         "why": "It narrows the gate's refusal of a skipped loop phase (the done check) and lowers the loop row's floor (the risk floor) to hand-written loop files. archcheck's freshness check still guards the table, and ST78's own answer accepted that a break would show on the next loop change, but David should take that trade knowingly."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:07.138Z"
     },
     {
       "id": "P55",
@@ -2757,7 +2781,9 @@
         "route": "obvious",
         "why": "ST80's table already names both retirement points; this deletes measures and records a decision David has made, and moves no check, floor or gate."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:07.288Z"
     },
     {
       "id": "P56",
@@ -2801,7 +2827,9 @@
         "route": "obvious",
         "why": "One rule in the judge's defect count, provable with a judge test that plants a self-fix beside a red head; ci_red still counts the run, so no quality signal is lost."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "loop-2026-12-20",
+      "decided": "2026-12-20T12:15:07.432Z"
     },
     {
       "id": "P57",
@@ -2888,7 +2916,9 @@
         "route": "design",
         "why": "The builder's model is one value today. A model per risk, a trial's count and the apart rule (builds off the configured model are left out) touch the files that enforce the done check, the risk floor and the judge (config.json, brief.mjs, report.mjs, tally.mjs), and the trial needs a verdict it can reach, which P17 shows the effort trial lacks."
       },
-      "state": "open"
+      "state": "accepted",
+      "decided": "2026-12-20T12:20:18.416Z",
+      "story": "loop-2026-12-20"
     },
     {
       "id": "P58",
@@ -2953,7 +2983,9 @@
         "route": "design",
         "why": "brief.mjs enforces review, land, the done check and the risk floor. Claude Code's settings scopes (--setting-sources, plugins and skills directories) must be checked so the build keeps the command-output hook it relies on and its permissions while losing the user's skills and brain's hook."
       },
-      "state": "open"
+      "state": "dropped",
+      "reason": "the skills and plugins stay; the brain hook goes through SKIP_BRAIN_HOOK (P21)",
+      "decided": "2026-12-20T12:15:07.834Z"
     },
     {
       "id": "P59",

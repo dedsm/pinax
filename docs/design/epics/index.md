@@ -141,7 +141,7 @@ only by what it risks: a change to the declaration goes apart, with its decision
 | [EP5](ep05-check.md) | Checking a store | ST09, ST10, ST53, ST11, ST43 |
 | [EP6](ep06-writers.md) | Writing pages | ST12, ST13 |
 | [EP7](ep07-mv.md) | Moving pages | ST14 |
-| [EP8](ep08-capture.md) | Capture and the log | ST15, ST56 |
+| [EP8](ep08-capture.md) | Capture and the log | ST15, ST56, ST87 |
 | [EP9](ep09-commit-gate.md) | The commit gate, commits and hooks | ST16, ST17, ST18, ST21 |
 | [EP10](ep10-activity.md) | The activity clock | ST19, ST20, ST51 |
 | [EP11](ep11-encryption-and-lifecycle.md) | Encryption verbs and starting a store | ST22, ST23, ST55, ST24, ST44 |
