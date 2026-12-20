@@ -1736,6 +1736,50 @@ brain's cited ranges out, so its builder read brain.py again in 11 requests.
   role is named (206–240); `.claude/skills/pinax/skills/feat/SKILL.md` — step 1; `.claude/skills/pinax/loop/report.mjs` —
   `readingOf` (123–175)
 
+### ST97: Loop XXIX: a change's checks scale with what it touches
+
+David's decision of 2026-12-20, with P59 accepted into it. Every change today pays for the whole product suite: a change
+to the specs alone, markdown under `docs/design/`, ran four full Rust checks and CI's whole Rust suite (PR #23: $9.57,
+36.5 min for two stories' text), and ST94, one skill description, the same. CI's Linux check is the run's longest job
+(370 s on ST93's run, against 223 and 281 s for macOS's two shares), and every merge to `main` runs the whole check
+again on the tree its pull request already passed. One concern, what a change's checks cost, in the files that hold it:
+`scripts/dev check`, its conformance checks and CI's workflow.
+
+- **AC97a** `test`: `scripts/dev check` on a change whose files are all documents (the class below) runs the
+  conformance checks that read documents, prose and archcheck, and not formatting, clippy, the workspace's build, its
+  tests or its doctests, and says which it left out and why; the gate takes it as that change's full check.
+- **AC97b** `test`: a change that touches any file outside the class runs every check, as today.
+- **AC97c** `test`: the class of documents is declared once, in the loop config beside `loopPaths`, and holds no
+  path of `loopPaths`, no file the loop or its tests read (the epics' index and template, the decision records the
+  loop's tests cite, the proposals), and no path of a context the declaration names; a test holds each.
+- **AC97d** `person`: on a pull request of documents alone, CI's check jobs run the same checks and end their other
+  steps saying so, each job still reporting success for the ruleset (David reads that run).
+- **AC97e** `person`: CI's Linux check runs the workspace's tests in two shares (`--tests-share 1/2`, `2/2`), as
+  macOS's does, formatting, clippy and the conformance checks in the first; the step walls of the Linux job before the
+  split are recorded beside its walls after, and the loop config's CI baseline is the first warm run after it (P59).
+- **AC97f** `person`: a push to `main` whose tree is its merged pull request head's tree runs no tests in its check
+  jobs, saying so, and runs clippy only when its compile cache's key is new (a changed lock file, manifest or
+  toolchain), so the cache it saves holds what pull requests then restore; any other push to `main` runs every
+  check.
+- **AC97g** `doc`: AGENTS.md (its Commands and CI paragraphs), the loop's README and the workflow's header say which
+  changes run which checks, that Linux runs in two shares, and what a merge's run on `main` runs.
+
+Brain's behaviour (brain.py lines): — (the loop's own checks)
+
+P59's arithmetic: Linux's check median 224 s over ten warm runs against macOS's shares' 193.5 and 176 s; the tests'
+474 CPU s on a 4-vCPU runner, about 120 s, halved by a second share. Its expectations: an M or S build's minutes −0.5,
+its dollars −0.15 (the builder's wait on CI).
+
+- **Size**: M: one concern, a change's checks by what it touches, across the check, its conformance checks and CI's
+  workflow.
+- **Risk**: medium: `scripts/**` and `.github/**` are medium triggers; a class drawn too wide lets a product change
+  skip its tests, which AC97b and the reviewers guard.
+- **Status**: open
+- **Depends on**: ST86
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`
+- **Contexts**: Build and verification
+
 ### ST96: Loop XXVIII: every run priced at today's rates
 
 The config's `prices` are the previous generation's, read on 2026-12-13 from Proofhouse's config: Opus 5.5 at $5 in,
@@ -1765,7 +1809,7 @@ Brain's behaviour (brain.py lines): — (the loop's own measures)
 - **Risk**: medium: `.claude/**` is a medium trigger; every measure in dollars moves, though no gate, verdict on code
   or product file does.
 - **Status**: open
-- **Depends on**: ST86
+- **Depends on**: ST86, ST97
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
