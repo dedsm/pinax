@@ -1,0 +1,68 @@
+---
+status: accepted
+date: 2026-12-20
+---
+
+# D-026: A story lands through its pull request, as one commit
+
+Supersedes the push to `main` that AGENTS.md's "Commits" and `.claude/skills/pinax/README.md` described: `loop.mjs push`
+sent a ready HEAD straight to `main`, and CI ran there after it.
+
+## Context
+
+Since the loop's port (EP16), a story's commits went to `main` by a push as soon as the gate passed and the review
+settled, and CI on Linux and macOS ran on `main` afterwards. In this round three builds landed on `main` and then went
+red there on macOS (ST24, ST27, ST29): each time `main` held a tree CI had not passed, every lane after it built on
+that tree, and the fix landed as further commits on `main` (`Fixes-story:`). The gate runs the full check on Linux
+only; macOS is seen first by CI, so the gate alone cannot keep `main` green.
+
+## Decision
+
+David's decision of 2026-12-20: `main` only receives a tree CI has passed, as one commit per story, through a pull
+request merged with a merge commit.
+
+1. **push** (after ready), only when `origin/main`'s tip is under HEAD (else the build rebases and gates first, its red
+   proof and reviews carried by patch-id): the story squashed into one commit, `git commit-tree HEAD^{tree} -p
+   origin/main`, its subject the story's code commit's (with none, its first commit's), its body each of its commits
+   on a line (`<sha7> <subject>`), its trailers `Story: <id>` and each `Fixes-story:` its commits carry, once. It goes
+   to `story/<id>` (a change to the specs alone: `story/<its record id>`, with no `Story:`), and the pull request into
+   `main` is opened, its text the story, its size and risk, each finding and its answer, and the commits it squashes.
+   A later push of the same story (a CI fix, squashed again) replaces `story/<id>` with `--force-with-lease` on the
+   head the loop last knew: the one forced push the loop makes, never to `main`.
+2. **ci** follows the pull request's checks, the runs of the head it holds now, with the job and timing records as
+   before. Red: a fix in a new commit, gate, the fix reviewer, ready, push again.
+3. **land**: once the checks passed, `gh pr merge --merge`, the merge commit's subject the squashed commit's with the
+   pull request's number, its body the story's trailers, so `git log --first-parent main` lists the stories by their
+   trailers. A branch GitHub refuses as behind `main` is rebased by GitHub (`gh pr update-branch --rebase`: no local
+   rebase and no new gate, CI's full check on both platforms is the proof), its checks followed again, then merged; a
+   rebase GitHub cannot make (a conflict) sends the build to rebase locally, gate and push again. After the merge the
+   checkout's branch is reset to `origin/main`.
+4. **report** records the pull request (number, URL, branch), the squashed commit, the merge and the story's own
+   commits, read from the land record, never from `main`; the tally reads reports from before as it did.
+
+CI runs on each pull request into `main` and each push to `main`, one run per ref at a time (a pull request's older run
+cancelled). Cachix is written only by a push to `main` (the package jobs naming the `cachix` environment, whose branch
+policy admits `main` alone). A ruleset on `main` (no bypass actors) asks for a pull request, every CI check passing on
+a branch up to date with `main` (strict), no force-push and no deletion. This change itself lands the old way, by a
+direct push, before the ruleset exists.
+
+## Rejected
+
+- **A branch per attempt (`ci/<story>-<sha7>`), fast-forwarded onto `main` by the loop once green** (the first form of
+  this decision, the same day): `main` would still take direct pushes, so no ruleset could refuse a push that skipped
+  CI, and a branch left behind per attempt clutters the remote; the pull request gives GitHub's own refusal and one
+  place for a story's history.
+- **Squash merge by GitHub**: the merge commit's message would be GitHub's, and the squash would happen after CI on a
+  tree CI never saw as a commit; squashing first means the commit CI checked is the one `main` takes.
+- **Keeping the push to `main` and gating macOS locally**: the gate has no macOS machine.
+
+## Costs
+
+Each story waits for CI before it lands (a run, about 3 minutes warm), and a second wait when another story merged
+first and its branch is rebased. A story's individual commits are no longer on `main`: they live in the checkout's
+reflog and in the pull request's text, and the reports name them. Every Cachix write now waits for a merge.
+
+## Reversal
+
+CI that is red on `main` itself after a merge (a tree the pull request's checks passed failing there), or the wait for
+checks costing more per story than the red runs on `main` cost before, in the tally's CI and health measures.
