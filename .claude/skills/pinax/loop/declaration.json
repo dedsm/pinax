@@ -614,6 +614,16 @@
             "crates/pinax-meetings/src/evidence.rs",
             "crates/pinax-meetings/src/perf.rs"
           ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-meetings/src/rules.rs",
+            "crates/pinax-meetings/src/relocate.rs",
+            "crates/pinax-meetings/src/sensitive.rs",
+            "crates/pinax-meetings/src/series.rs"
+          ]
         }
       ]
     },

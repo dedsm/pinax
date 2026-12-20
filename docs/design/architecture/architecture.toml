@@ -219,7 +219,6 @@ reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "clock"] },
   { context = "links", surface = ["index", "directory", "generated"] },
   { context = "capture", surface = ["log"] },
-  { context = "encryption", surface = ["state"] },
   { context = "gate", surface = ["verdict", "staged", "message_rules", "push"] },
 ]
 uses = []
@@ -451,6 +450,8 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-meetings/src/generated.rs", "crates/pinax-meetings/src/topics.rs",
                              "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/perf.rs"] },
+  { part = "output", paths = ["crates/pinax-meetings/src/rules.rs", "crates/pinax-meetings/src/relocate.rs",
+                              "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "store", "finding", "refusal"] },
