@@ -143,8 +143,10 @@ test("each build's report sets the predicted risk, size and cost beside what hap
     rerated: { size: RERATING.size, reason: RERATING.size_reason },
     lines: r.size.lines,
   })
-  // The declared size's baseline as the loop's config records it, whatever the reset set it to.
-  const baseline = JSON.parse(fs.readFileSync(path.join(w.work, '.claude/skills/pinax/loop/config.json'), 'utf8')).health.baseline.S.dollars
+  // The declared size's baseline as health reads it, at today's prices, whatever the reset set it to.
+  const baseline = JSON.parse(w.loop('health', '--json').out).baselines.find((b) => b.size === 'S').dollars
+  const recorded = JSON.parse(fs.readFileSync(path.join(w.work, '.claude/skills/pinax/loop/config.json'), 'utf8'))
+  if (recorded.health.baseline.S.prices !== recorded.prices.read) assert.ok(baseline < recorded.health.baseline.S.dollars, 'read at the lower rates of today')
   assert.deepEqual(f.cost, { declared: { size: 'S', dollars: baseline }, actual: r.usage.dollars })
 })
 

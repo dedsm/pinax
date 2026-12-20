@@ -313,6 +313,8 @@ export const buildLines = (at) => [
   toolResult('t2', at(61), 'ok'),
   request('m3', at(460), usage(310000, 50, 100)),
 ]
+// The day the config's prices were read, which a report written today names.
+const PRICED = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8')).prices.read
 // A run's report as `report` writes it: its builder's usage and its one agent, the session.
 export const reportOf = (story, { status = 'landed', size = 'S', dollars = 10, start, end, at }) => ({
   story,
@@ -326,6 +328,7 @@ export const reportOf = (story, { status = 'landed', size = 'S', dollars = 10, s
   review: { findings: 0 },
   usage: {
     dollars,
+    prices: PRICED,
     minutes: 8,
     agents: [{ id: 'session-1', label: 'session', role: 'builder', model: 'claude-opus-5-5', start, end }],
     roles: {

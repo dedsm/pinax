@@ -295,10 +295,16 @@ Everything that is Pinax's own is in `loop/config.json`:
   each reviewer's model (the audit's among them); `trials`: the declared model trials (D-030), each a name, a role (the
   builder, or `reviewer:<kind>`), a model, the builder's effort when it sets one, and the stories it names or how many
   builds (of which sizes) it counts: a story the brief puts in one starts on its model and is counted in it, never kept
-  apart as off-model; `prices`: dollars per million tokens, dated, each with the page it was read from;
+  apart as off-model; `prices`: today's dollars per million tokens, dated, with the page they were read from, and the
+  earlier tables (`earlier`), each by the day it was read. Every measure in dollars reads today's: a report names the
+  table that priced it (`usage.prices`; one that names none, `unmarked`'s), and the tally reads an earlier table's
+  dollars of each kind of token again at today's rate over that table's; a proposal names the table its expected
+  dollars were set at (`prices`), and the judge reads one set at an earlier table, or naming none, by the factor of the
+  builds before the change it was set against;
   `health`: the baseline of a window, a size and a declared risk (`M medium`), or a size alone for a build that
-  declared none, a decision recorded with its date (`at`), the loop commit whose tally computed it (`commit`) and
-  the builds it was taken from (`builds`). A window the config holds no settled baseline for takes the median dollars
+  declared none, a decision recorded with its date (`at`), the loop commit whose tally computed it (`commit`), the
+  builds it was taken from (`builds`) and the prices it was measured at (`prices`; one at an earlier table holds its
+  dollars by model and kind, `by_kind`, which health reads at today's rates). A window the config holds no settled baseline for takes the median dollars
   and build minutes of its first `settle` builds once it has them, and is provisional until then, never crossed.
   Health names each, and reads a window's dollars against what its builds' measured lines predict (the least-squares
   line of dollars on lines over every counted build). The threshold and the retro's rhythm (`retro`). `health.ci`: CI's

@@ -312,6 +312,8 @@ export const report = async (args) => {
     roles: Object.fromEntries(Object.keys(roles).sort().map((k) => [k, roles[k]])),
     tokens,
     dollars: round(dollars, 2),
+    // The table that priced it, by the day it was read (ST96): a later table reads it again at its own rates.
+    prices: cfg.prices.read,
     unpriced: [...unpriced].sort(),
     minutes: round(minutes, 1),
     // The minutes waiting on CI, and the build's own (P22): the tally counts the build's own.

@@ -17,15 +17,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
+  KINDS,
   LEVELS,
   SIZES,
   agentOf,
   allAt,
+  baselineToday,
   byTime,
   ciWaitOf,
   config,
   finalJson,
   git,
+  kindsAt,
   landedStory,
   matches,
   measure,
@@ -37,14 +40,17 @@ import {
   readJson,
   readLines,
   refuse,
+  reportToday,
   requestOfLine,
   runKind,
   sameModel,
   sessionId,
   sharedDir,
   splitText,
+  tableOf,
   top,
   writeJson,
+  writtenToday,
 } from './lib.mjs'
 
 
@@ -70,7 +76,6 @@ const SHELL_READS = new Set([
 // The words that only wrap a command, and the commands whose kind is their first argument too.
 const WRAPPERS = new Set(['rtk', 'bypass', 'env', 'command', 'exec', 'time', 'nice'])
 const WITH_SUB = new Set(['git', 'dev', 'cargo', 'nix', 'npm', 'npx', 'gh'])
-const KINDS = ['input', 'output', 'cache_read', 'cache_write']
 // A tool's output in tokens, at about four characters a token: a transcript keeps the text, not its count.
 const CHARS_PER_TOKEN = 4
 
@@ -115,10 +120,16 @@ export const reports = (root, cfg, passedOver = []) => {
       passedOver.push({ file, why })
       continue
     }
+    // Read at today's prices (ST96), whatever table priced it.
+    const today = reportToday(cfg.prices, r)
+    if (!today) {
+      passedOver.push({ file, why: `priced at the table read ${r.usage.prices}, which the config does not keep` })
+      continue
+    }
     const key = `${r.story}\0${r.session || ''}\0${r.at || ''}`
     if (copy && runs.has(key)) continue
     runs.add(key)
-    out.push({ ...r, where: tree })
+    out.push({ ...today, where: tree })
   }
   return out.sort(byTime)
 }
@@ -326,22 +337,13 @@ const transcriptsOf = (r) => {
 
 // A role's dollars by kind of token at the config's prices; the cache writes are what the role's dollars leave, as
 // the report priced each at its own cache's price. Null when the role has no price or no dollars.
-const byKindOf = (cfg, role) => {
-  // A report that priced each request by kind (ST86) keeps it; an earlier one is priced here from its tokens.
-  if (role.by_kind && KINDS.every((k) => Number.isFinite(role.by_kind[k]))) return role.by_kind
-  const p = priceOf(cfg.prices, role.model)
-  if (!p || !Number.isFinite(role.dollars)) return null
-  const t = role.tokens || {}
-  const out = { input: ((t.input || 0) * p.input) / 1e6, output: ((t.output || 0) * p.output) / 1e6, cache_read: ((t.cache_read || 0) * p.cache_read) / 1e6 }
-  out.cache_write = Math.max(0, role.dollars - out.input - out.output - out.cache_read)
-  return out
-}
+const byKindOf = (cfg, role) => kindsAt(cfg.prices, role)
 
 // A window's baseline (P40): a size and a declared risk, or a size alone for a build that declared none. The config's
 // for the key when it holds one that is not provisional; else the median of the window's first `settle` counted builds
 // once it has them; else, provisional, the config's or the median of what it has, named and never crossed.
 export const baselineOf = (cfg, key, all, root = null) => {
-  const given = cfg.health.baseline[key] || null
+  const given = baselineToday(cfg.prices, cfg.health.baseline[key]) || null
   if (given && !given.provisional) return given
   const settle = cfg.health.settle || 5
   const runs = all.filter((r) => windowOf(r) === key && Number.isFinite(r.usage?.dollars))
@@ -669,11 +671,15 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
       const ratio = (m) => (m === 'dollars' && a.per_predicted !== null && b.per_predicted ? a.per_predicted / b.per_predicted : b[m] > 0 ? a[m] / b[m] : null)
       const regressions = judged ? [...Object.keys(MEASURES).filter((m) => ratio(m) !== null && ratio(m) > cfg.health.threshold), ...Object.keys(QUALITY).filter(worse)] : []
       const expected = new Map()
+      // A proposal names the table its dollars were expected at; one that names none, or an earlier one, is read at
+      // today's prices by the factor of the builds it was set against.
+      const written = writtenToday(before)
       for (const p of theirs) {
+        const factor = tableOf(cfg.prices, p.prices) === cfg.prices ? 1 : written
         for (const e of p.expectations || []) {
           if (e.size !== size || !Object.hasOwn(MEASURES, e.measure)) continue
           const y = expected.get(e.measure) || { measure: e.measure, expected: 0, proposals: [] }
-          y.expected = round(y.expected + e.change, 2)
+          y.expected = round(y.expected + (e.measure === 'dollars' ? e.change * factor : e.change), 2)
           y.proposals.push(p.id)
           expected.set(e.measure, y)
         }
@@ -859,7 +865,8 @@ export const tallyOf = (root, cfg) => {
     .filter((b) => Number.isFinite(b.dollars))
     .map((b) => {
       const where = b.at ? `, recorded ${b.at} by the tally at ${String(b.commit || 'an unnamed commit').slice(0, 12)}, from ${(b.builds || []).join(', ') || 'no builds'}` : b.from ? `, from ${b.from}` : ''
-      return { ...b, text: `baseline ${b.size}: ${money(b.dollars)} and ${b.minutes} min${b.provisional ? ', provisional' : ''}${where}` }
+      const measured = b.measured ? `, ${money(b.measured.dollars)} at the prices of ${b.measured.prices}` : ''
+      return { ...b, text: `baseline ${b.size}: ${money(b.dollars)}${measured} and ${b.minutes} min${b.provisional ? ', provisional' : ''}${where}` }
     })
   // CI and the full check beside each landed build, and CI's health (AC73).
   const ciBuilds = every.map(ciBuildOf)
@@ -1299,6 +1306,8 @@ const record = (root, cfg, rest) => {
     facts: factsOf(cfg, p.files),
     expectations: p.expectations.map((e) => ({ size: e.size, measure: e.measure, change: e.change })),
     advice: { route: p.advice.route, why: String(p.advice.why).trim() },
+    // The table its dollars are expected at.
+    prices: cfg.prices.read,
     state: 'open',
   }))
   list.proposals.push(...added)

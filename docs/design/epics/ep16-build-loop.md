@@ -1808,7 +1808,7 @@ Brain's behaviour (brain.py lines): — (the loop's own measures)
 - **Size**: S: one table, one rule for reading a report's dollars, and the baselines it sets.
 - **Risk**: medium: `.claude/**` is a medium trigger; every measure in dollars moves, though no gate, verdict on code
   or product file does.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST86, ST97
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
