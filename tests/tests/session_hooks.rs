@@ -153,3 +153,20 @@ fn ac3c_a_store_with_no_token_sends_nothing() {
     s.write("projects/o1.md", &project("O1", &[]));
     assert_eq!(notify(&s), "");
 }
+
+#[test]
+fn ac93a_a_store_pinax_init_made_gives_the_session_no_owner_s_instructions() {
+    let s = Sandbox::new().at(NOW);
+    s.committed_store();
+    assert!(
+        !s.read("PERSONAL.md").trim().is_empty(),
+        "the new store's PERSONAL.md is its template, which is not blank"
+    );
+    let dir = s.home_dir("code/widget");
+    let health = health_hook(&s);
+    let run = hook(&s, "claude-code", &json!({ "cwd": utf8(&dir), "session_id": SESSION }), &[]).ok();
+    let doc = parsed(&run);
+    let context = doc["hookSpecificOutput"]["additionalContext"].as_str().expect("additionalContext");
+    assert!(context.contains(&health), "{context}");
+    assert!(!context.contains("owner's instructions"), "{context}");
+}

@@ -1006,8 +1006,9 @@ worktree too, where brain, reading `.git/FETCH_HEAD`, reports never fetched), st
 Text: each store token's line (its detail, then ` — <remedy>` unless the detail has ` — `), then one `Workload: <each
 workload token's line, joined by ` · `> — run pinax day`; nothing when there is no token. `--hook` (the session hook):
 `store: <the store, links resolved>` first unless it is the default store, then that text, then `Pinax owner's
-instructions: <store as named>/PERSONAL.md — read before writing to the store` when PERSONAL.md says something (not with
-`--class`, nor in a locked store). `--notify`: each token's detail, the workload's first, one per line, as
+instructions: <store as named>/PERSONAL.md — read before writing to the store` when PERSONAL.md says something its
+template does not: neither blank, nor Pinax's template untouched, nor brain's v22 one, which an adopted store keeps
+(not with `--class`, nor in a locked store). `--notify`: each token's detail, the workload's first, one per line, as
 `notify.repeat` sends them (a locked store's as `change`): `always` every token each run; `change` only when the set of
 tokens (their ids) differs from the one the ledger remembers, each token not in it marked `new:`, exit 0 and nothing
 printed otherwise; either way the set is remembered, under `always` at best (a ledger it cannot use is passed over),

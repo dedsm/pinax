@@ -171,7 +171,7 @@ trial adoption of the owner's store found it.
 
 - **Size**: XS: one judgment of the manual's text, against the templates it may still be.
 - **Risk**: medium: what every session is told to read before writing to the store.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST27, ST37
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/health.rs tests/tests/adopt.rs tests/tests/session_hooks.rs && scripts/dev check`

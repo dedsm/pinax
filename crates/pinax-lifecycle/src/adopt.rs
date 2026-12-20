@@ -18,6 +18,10 @@ use crate::version::{BRAIN_STAMP, STAMP};
 /// A brain store's configuration, which a Pinax store names `pinax.toml`.
 pub const BRAIN_CONFIG: RelPath = RelPath::from_static("brain.toml");
 
+// Brain's v22 PERSONAL.md template, its file as brain shipped it. An adopted store keeps it, as sync replaces no
+// PERSONAL.md.
+pub(crate) const BRAIN_PERSONAL: &str = include_str!("../brain/PERSONAL.md");
+
 // The opening brain gave every generated region but index.md's (`brain meet`, `brain perf`), and Pinax's for it.
 const BRAIN_OPENING: &str = "<!-- BEGIN generated: brain ";
 const PINAX_OPENING: &str = "<!-- BEGIN generated: pinax ";

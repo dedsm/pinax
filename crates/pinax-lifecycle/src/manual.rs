@@ -5,7 +5,9 @@ use include_dir::{Dir, include_dir};
 use pinax_kernel::manual_table::{ManualTable, Table};
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::fields::{FIELDS, Field, FieldType};
+use pinax_pages::schema::PERSONAL_FILE;
 
+use crate::adopt::BRAIN_PERSONAL;
 use crate::version::CLI_VERSION;
 
 static TEMPLATES: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/templates");
@@ -34,6 +36,12 @@ impl std::fmt::Display for MissingTable {
 /// has no such file, or it is no text.
 pub fn template(path: &RelPath) -> Option<&'static str> {
     TEMPLATES.get_file(path.as_str()).and_then(|file| file.contents_utf8())
+}
+
+/// Whether PERSONAL.md's `text` is a template's, untouched: Pinax's, or brain's v22 one an adopted store keeps
+/// (brain.py 9598–9610 compares with its one template).
+pub fn untouched_personal(text: &str) -> bool {
+    template(&PERSONAL_FILE) == Some(text) || text == BRAIN_PERSONAL
 }
 
 /// Every file of the scaffold, by its path in a store, the manual's tables in place: those `contributed` and this
@@ -165,6 +173,14 @@ mod tests {
         assert!(text(&files, ".agents/rules/config.md").contains("| config |\n|---|\n"));
         assert!(text(&files, ".agents/rules/tooling.md").contains("| verbs |\n|---|\n"));
         assert!(text(&files, "AGENTS.md").contains(&format!("<!-- pinax-template v{CLI_VERSION} ")));
+    }
+
+    #[test]
+    fn personal_md_is_untouched_as_either_template_left_it_and_no_other_way() {
+        let ours = template(&PERSONAL_FILE).expect("the scaffold's PERSONAL.md");
+        assert!(untouched_personal(ours) && untouched_personal(BRAIN_PERSONAL));
+        assert!(!untouched_personal(&format!("{ours}\nRead the index first.\n")));
+        assert!(!untouched_personal("# Mine\n") && !untouched_personal(""));
     }
 
     #[test]

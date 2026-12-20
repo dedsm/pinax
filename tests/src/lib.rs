@@ -21,7 +21,7 @@ pub use crypt::{
 pub use dstask::task;
 pub use gpg::RECIPIENTS;
 pub use hooks::HOOKS;
-pub use pages::{PERSONAL, STAMP, bucket, fm};
+pub use pages::{BRAIN_PERSONAL, PERSONAL, STAMP, bucket, fm};
 pub use series::{dated, evidence_page, is_neutral, meeting_page, meeting_with, review_page, series_page};
 pub use workspace::{WORKSPACES, resolved};
 
