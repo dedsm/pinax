@@ -2471,7 +2471,9 @@
         "route": "design",
         "why": "It moves the builder's knowledge of the code into an agent's summary and touches the feat skill (red, gate, review, ready and push, ci) and span.mjs (the judge's role counting); try it on five M builds judged on the judge's quality measures, as P42 proposes for compaction"
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "EP16",
+      "decided": "2026-12-20T04:27:07.807Z"
     },
     {
       "id": "P52",
