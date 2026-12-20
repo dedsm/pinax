@@ -280,6 +280,32 @@ fn check_refuses_a_claim_that_is_no_identity_and_a_workspace_two_pages_claim() {
     s.pinax(&["check"]).ok();
 }
 
+#[test]
+fn the_commit_gate_judges_the_claims_the_commit_records() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.stage("workspaces.md", WORKSPACES);
+    let claim = |title: &str, entry: &str| fm(title, "project", "active", &[], &format!("repos:\n  - {entry}\n"));
+    let bad = "projects/a.md: repos entry 'not-an-identity' is not a workspace identity — use host/owner/repo, \
+               git:<root-commit>, or ~/path (`pinax track` writes the right form)";
+    let twice = "repos: 'github.com/acme/widget' is claimed by b, c — one live page per workspace (an area can claim a \
+                 repo several projects share; a project can claim a subfolder with //path)";
+    // a claim the working tree alone holds is no commit's
+    s.write("projects/a.md", &claim("A", "not-an-identity"));
+    s.pinax(&["check", "--staged"]).ok();
+    s.stage("projects/a.md", &claim("A", "not-an-identity"));
+    s.stage("projects/b.md", &claim("B", "github.com/acme/widget"));
+    s.stage("projects/c.md", &claim("C", "github.com/acme/widget"));
+    assert_eq!(s.pinax(&["check", "--staged"]).code(1).errors(), [bad, twice]);
+    // paths named leave out the store's pass: the gate still judges every page the commit writes, as it judges their
+    // other fields, and the working tree's check only the pages named
+    for page in ["projects/a.md", "projects/b.md"] {
+        assert_eq!(s.pinax_in(&s.store(), &["check", "--staged", page]).code(1).errors(), [bad], "{page}");
+    }
+    assert_eq!(s.pinax_in(&s.store(), &["check", "projects/a.md"]).code(1).errors(), [bad]);
+    s.pinax_in(&s.store(), &["check", "projects/b.md"]).ok();
+}
+
 // ------------------------------------------------------------------ the store's state
 
 #[test]
