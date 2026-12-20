@@ -114,7 +114,7 @@ notifyTests, in nixos-config beside brain.py)
   but ship to no one before the whole, as above.
 - **Risk**: high: it builds the patched git-crypt every store encrypts with, and runs hooks --install and encrypt
   --repoint on every switch.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST35, ST29, ST30
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`

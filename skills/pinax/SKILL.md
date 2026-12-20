@@ -1,0 +1,259 @@
+---
+name: pinax
+description: >
+  Personal tracking store ("second brain"), by default at ~/pinax — a local, git-backed markdown knowledge
+  base tracking the status and narrative of goals, projects, initiatives, and other
+  ongoing work, usable from any session in any repo or none. Use whenever the user wants to
+  CAPTURE info ("track this", "remember", "note that", "log this"), QUERY state ("what's the state
+  of X", "what am I tracking", "status of <project>", "what did I work on this quarter"), say what
+  to do NOW ("what should I pick up", "what's overdue or owed", `pinax day`), UPDATE a status,
+  REORGANIZE / lint the store, or run `--sync` to migrate the store to the latest conventions.
+  Also handles a personal task lifecycle via dstask, a people directory, 1:1 meetings, evidence and
+  performance reviews, and a recurring REVIEW pass ("what's the state of things", "what have I
+  not touched", "what's blocked") driven by the read-only `pinax review` briefing. For work that belongs in an external issue tracker, link to it rather than duplicating
+  (per the active workspace's rules).
+---
+
+# pinax — personal tracking store
+
+The store lives at `~/pinax` by default (plain markdown + git); `PINAX_DIR` or `pinax --store PATH`
+names another one. `<store>` below is the resolved store: the folder the CLI works in (the
+`store:` line of `pinax health --hook` names it when it is not the default). The skill is global: it works from
+**any** session — inside a repo, another repo, or none. Always operate on the absolute store path,
+not the current working directory, and never run `git` in `~/pinax` when `<store>` is another.
+
+Store conventions — bucket structure, page schema, workflows — live in `<store>/AGENTS.md`, the
+working manual to follow for day-to-day operations: a short always-loaded core
+plus topic files in `<store>/.agents/rules/` (Antigravity's rules convention); the core's
+**Topic rules** table says which file to read before which kind of work — read it, whatever the
+harness. Frontmatter is written and validated by the
+Nix-managed **`pinax` CLI** (on `PATH`), which owns the schema; prefer it over hand-editing YAML.
+The **canonical** copy of the manual and the store scaffold ship inside the CLI (and, to read,
+in `templates/` beside this file); `--sync` reconciles a store toward it. How to
+route work to an external/team tracker is defined by the **active workspace's own rules** (e.g. a
+repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mechanism.
+
+## Procedure
+
+0. **Is the store usable?** The store is encrypted (git-crypt), and the CLI says when it is not.
+   - **Locked** (every file is ciphertext, the manual too, or a command says "store is
+     locked"): **`pinax encrypt --unlock`**, which needs the user's GPG key, comes before anything
+     else. A writer or page read you run (`q`, `review`, `new`, `commit`...) runs it first by
+     itself when the PIN prompt can reach the user (a terminal or their display): gpg asks them,
+     and the command carries on. If it still refuses (no prompt could appear, or they cancelled),
+     ask the user to run `pinax encrypt --unlock`; do not retry. `day`, `health` and `--json` reads
+     never unlock. Do not edit a file or `git add` in a locked store: it would be
+     committed in plaintext.
+   - **Plain** (never encrypted: reading works, every writer refuses): create an encrypted store
+     with `pinax init` and copy the content in, with the user's go-ahead; write nothing into the
+     plain one.
+   - **A new machine**: rebuild it to the current version **first** (an older CLI with an unlocked
+     clone stages and pushes plaintext); then
+     **`pinax clone <url> <store>`** and `pinax encrypt --unlock`, never plain `git clone` (no
+     hooks, no filter).
+1. **Read** `<store>/AGENTS.md` (the core of the operating manual: structure, page schema, the
+   `pinax` CLI, committing, guardrails, and the index of topic rules — the source of truth), then
+   `<store>/PERSONAL.md` (the owner's own standing instructions; they may tighten the manual,
+   never relax its guardrails), plus the `<store>/.agents/rules/` file the manual's index names
+   for the work at hand. Then **`pinax day`** for "what now" (the pick list: overdue, owed, due,
+   focus, quiet), or **`pinax review`** for the long briefing (focus, what's live, blocked,
+   overdue, gone quiet, open tasks, pending inbox). Read `index.md`
+   when you need the full catalog. (A SessionStart hook already injects **`pinax health`**'s
+   one-line vitals into every session — if it flagged something, `review` is the detail behind it;
+   if it said the store is behind the remote, `git -C <store> pull --rebase` **before** writing.
+   The same hook runs **`pinax where`** for the session's directory and says whether its project
+   is tracked by a page, undecided, or to be left alone; a harness without the hook runs
+   `pinax where` itself once — see `.agents/rules/workspaces.md`.)
+2. **Act** per the matching workflow in `AGENTS.md`, using the `pinax` CLI for all frontmatter:
+   - **Capture/ingest** new info → process `raw/inbox/` first if it has files, then
+     `pinax new <kind> <slug> --summary "…" [--status …]` (or `pinax set` on an existing page)
+     files it in the right bucket with schema-perfect frontmatter **and a body skeleton for its
+     kind** (a slug may carry subdirectories: `new resource scripts/deploy`); hand-edit the page
+     **body**; add it to relevant MOCs; record it with `pinax log "<what changed> — [[page]]"`.
+     `[[Link]]` only pages that exist — the gate rejects broken internal links, so create the
+     target first. Relative markdown paths always warn: use a `[[wikilink]]` or a full URL.
+     Durable **reference knowledge** (a how-to, a learned fact) with no other system of record
+     gets a `resources/` page — it is a first-class routing destination, not a drop. A **goal
+     idea** routes to `goals/` as `status: idea` (`pinax new goal <slug> --status idea`) — it
+     queues for the quarterly pass via `pinax q --kind goal --status idea`. (`index.md`
+     is regenerated by the commit hook — no manual reindex needed.) `pinax tag <page> +a -b`
+     edits tags.
+     **What goes where:** `raw/` holds what was *exchanged* — documents, transcripts,
+     exports and research output you received, and what you sent, frozen as sent — and is
+     immutable: the gate refuses in-place edits. A note you wrote *for yourself* about one
+     occasion (a call script, meeting notes, prep) is an **event page**:
+     `pinax new resource <slug> --event --parent <page>` (dated filename, `status: done` unless
+     you pass `--status planned` for prep). A received file of 16 KiB or more gets a **digest**
+     once it's being relied on: `pinax new resource <slug> --digest-of raw/<file> --parent <page>`
+     pins it by hash, and the agent then reads the digest, not the 190 KB source. Every live goal
+     names its **area** in `parent`; every live project names a goal, or an area when no goal
+     covers it.
+   - **What now** → `pinax day` (`.agents/rules/daily.md`): the pick list and why each item is
+     on it. The limits and thresholds are the store's **configured limits** (`pinax config`,
+     `.agents/rules/config.md`): never quote a number from memory. A `Workload:` line in the
+     session text is information: mention it only if asked.
+   - **1:1s, meetings, reviews** (`.agents/rules/meetings-and-reviews.md`) → `pinax meet
+     <person>` makes the meeting page (open topics carried), `pinax evidence "<what, impact>"`
+     adds a dated line the moment something happens, `pinax perf <review>` assembles a review's
+     evidence. **Promises are dstask tasks** with the owed or waiting tag and the person's tag
+     (`dstask add "<what>" +<owed tag> +<person tag>`): write what, **never a judgment** (dstask
+     is not encrypted), and never a page name. A series, its meetings and a review or evidence
+     page about another person have neutral `n-` file names: commit the person page before them,
+     and never rename one (`pinax mv <stem> --neutral` only for a readable stem).
+   - **Query** → `pinax review` answers "what's going on" as a whole;
+     `pinax q [--status|--kind|--tag|--attention|--overdue|--due-before|--due-within|--stale|--unverified]` for
+     structured cuts, `pinax q --under <page>` for everything below a page through `parent`
+     (an area's goals, their projects, those projects' events and digests), `rg` for free-text; pull open `dstask` tasks and any linked external issues
+     when relevant; flag stale data; never invent. **Time-range** questions → `pinax review --since
+     DAYS`, plus the dated `log.md` (+ `log-archive/`) and `created/started/finished/due` filtered
+     to the window (git log + dstask dates as backstops). **If the answer took synthesizing 3+
+     pages/systems and lives on no single page, offer to file it back** as a `resources/` page
+     with an "Informed by" link list + `verified today` (ask first — never a write as a side
+     effect of a read; see `.agents/rules/capture-and-query.md`).
+   - **Update status** → `pinax set <page> status <value>` / `pinax done <page>` (it bumps
+     `updated` and stamps `started`/`finished`); **`pinax unset <page> <field>`** drops an
+     optional field (a closed page sheds its `next`/`attention` this way — `set` refuses an empty
+     value, and never hand-delete a line); when you've checked the page's claims against
+     reality, `pinax set <page> verified today` (a stamp records a re-check; it does **not**
+     reset quiet, which only activity does); reflect narrative in the body;
+     `pinax log "…"` (the commit hook reindexes).
+   - **Review** → the recurring pass: `pinax review`, then re-verify what's gone quiet, resolve
+     contradictions, trim `mocs/now.md` down to judgment only, roll the focus pointer. The goals
+     layer rides this same pass at two longer cadences (`.agents/rules/goals.md` is the full
+     procedure): **weekly**, work `review`'s generated Goals rollup — flip `attention` (within
+     the configured limits), triage stalled work as Reschedule / Delegate / Delete, update `next:`
+     lines; **quarterly**, judge every goal by the forced trichotomy (rewrite / archive-as-legacy
+     with a dated closing decision / surgical edit — skipping is not an option), promote or
+     archive each `pinax q --kind goal --status idea` candidate with a reason, then set the new
+     goals (within the configured limits) worked backwards from impact and wire `parent` on the projects that serve them; the
+     NOT-doing list goes to `mocs/goals.md`, judgment only — the rollup is `review`'s.
+   - **Lint/reorg** → run the health pass (`pinax check --strict` and `pinax links` for
+     schema/link issues; split/merge/re-file; `pinax rotate-log` if the log is large — mechanical,
+     no approval needed; `pinax reindex`; flag contradictions). Move `done`/`archived` pages with
+     **`pinax mv <page> archive/<slug>`** — it rewrites every `[[reference]]` (a hand `mv` breaks
+     the path-qualified ones). For an oversized page work the
+     ladder in `.agents/rules/review-and-lint.md` — delete what a tool now generates, what duplicates a system of
+     record, and superseded body sections; then collapse accumulated status; **only then** split
+     into a hub + children (pin the pre-split commit, move **verbatim by line range**, verify by
+     diffing heading sets). A child with **its own lifecycle** (a workstream that can close while
+     the hub stays open) is a `kind: project` with `parent: [[hub]]`, so `review` tracks it on its
+     own; reference material stays `kind: resource`. Splitting is the last resort.
+     A raw/ file that is really a note for yourself → `pinax mv raw/<file> resources/<slug> --event
+     --parent <page>` (the only way out of raw/; it rewrites links and stamps the frontmatter).
+   - **People** → `mocs/people.md` is the directory (table; columns are open, not required).
+     Promote someone to a page with `pinax new resource <slug> --person` once they outgrow a row.
+     The "Where they appear" cell of any row linking a `[[person-page]]` is **generated by
+     `reindex` from the link graph** — never hand-edit it; instead `[[link]]` the person from the
+     pages where they appear (a bare name-mention is invisible to the projection). Backlinks on
+     demand: `pinax links --to <page>`. Person pages are excluded from `index.md` by design —
+     they are not orphans.
+   - **File a session** ("put this session in the pinax") → a conversation, not a template
+     (`.agents/rules/file-a-session.md`): find where it belongs (`pinax where`, then the pages the
+     session actually touched), sort what it produced into the store's homes (decisions, state,
+     reference knowledge, new work, dstask tasks, an event page for the occasion, or nothing),
+     **propose a filing plan with your open questions**, discuss it, then write only what was
+     agreed. The session reference the hook gave (`harness:id`) goes on the anchoring page.
+   - **Workspaces** → tracked: offer a one-line update at checkpoints (commit, PR, decision, end
+     of task), write only on a yes; undecided: ask once at a natural pause — track (which page),
+     ignore, or later — and record it with `pinax track <page>` / `pinax ignore` /
+     `pinax snooze`. Identity follows the repo, not the directory, so every worktree and machine
+     agrees.
+   - **Organisations** → the same shape: `mocs/orgs.md` is the directory, a company that
+     recurs across pages gets `pinax new resource <slug> --org`, its "Where they appear" cell is
+     generated, and you `[[link]]` it where it appears. Event and digest pages are also out of
+     `index.md`; they are reached from their `parent`.
+3. **Personal tasks** (via dstask, driven by Bash):
+   - `dstask add <desc> +<tag>` · `dstask` (list) · `dstask start|stop|done <id>`.
+   - **Never `dstask note` headlessly.** The bare command gates on a controlling TTY and, run
+     without one, **exits 0 while writing nothing** — no note, no commit, no error. Every other
+     verb above is fine headlessly.
+   - Cross-link: put `dstask:<id>` in the page's `links`; reference the page in the task note.
+   - **Routing rule:** discrete personal next-action → dstask. Overall initiative state/narrative →
+     a `<store>` page (frontmatter + body). Work that belongs in an external/team tracker → that
+     tracker, per the active workspace's own rules (e.g. its `AGENTS.md` / `.claude/` rules); link
+     to it, don't duplicate.
+4. **Commit** after any change — **only the files this session wrote**, because other sessions
+   (any harness, either machine) may be editing the store at the same time:
+   `pinax check`, then `pinax commit --log "<what changed> — [[page]]" <paths…>` — **no `-m`**:
+   the message is generated (`projects: 2 files, log`) because a commit message is plaintext on
+   the remote forever, and only generated ones are accepted; the narrative is the `--log` entry,
+   which is encrypted. Track the paths as you go — every writer prints what it wrote, and
+   `pinax mv` lists the destination and each file it rewrote (pass both sides of a move). Never
+   `git add -A` / `git commit -a`. The log entry goes through `--log` because `log.md` is shared:
+   it is written into the staged copy too, so other sessions' uncommitted entries stay theirs. If
+   `pinax commit` reports other changes already staged, they belong to another session — leave
+   them, tell the user. The pre-commit hook regenerates `index.md` and the directories **from the
+   staged tree** and re-runs `pinax check --staged`; a post-commit hook then pushes, rebasing over
+   a moved remote — unless other uncommitted changes are present, in which case it leaves the
+   commit unpushed rather than touch them. It never forces. When it says **two machines changed
+   the same file**, follow "Two machines changed the same file" in
+   `<store>/.agents/rules/encryption.md` (it has the commands); never `--no-verify`.
+
+## Governance — the CLI, schema, and hooks are Nix-managed
+
+The `pinax` CLI, the schema it enforces and the store's commit hooks are **canonical artifacts
+built from the pinax repository** and installed by its Nix Home Manager module; the on-machine
+copies are read-only Nix deployments. **If a check, the schema, or a hook needs to change** — a
+new `status`/`kind` value, a new field, a relaxed rule, a different hook — **STOP and ask the
+owner to change pinax**, then rebuild + `/pinax --sync`. Never hand-edit the deployed CLI/hook,
+loosen a failing check locally, or `git commit --no-verify` to bypass the gate. A failing gate
+means the page is wrong (fix it) or the schema should change (the owner's change to pinax) —
+never a local workaround.
+
+The CLI has a test suite, but real usage is still the test, and you are the harness: if the CLI
+itself misbehaves (mangled frontmatter after a write, a wrong date, a corrupted index/log, an exit
+code contradicting what happened), **treat it as a bug** — stop, report exactly what you observed
+(command, input, expected vs actual), and propose the fix as a change to pinax. Never silently
+hand-repair a writer's mistake without flagging it.
+
+## Sync / migration (`/pinax --sync`)
+
+Run when invoked with `--sync` (or `sync`) — brings this machine's existing store up to the
+latest conventions after a rebuild shipped a new CLI.
+
+1. **Run the verb.** `pinax sync --dry-run` to show the plan, then **`pinax sync`**. It runs in
+   place on the store: never copy, move or back up the store before or after it (git history and
+   the auto-push to the remote are the backup, a revert is the rollback). The CLI owns the whole
+   change — replace `<store>/AGENTS.md` (and its `CLAUDE.md` import stub) and the topic rules in
+   `.agents/rules/` with the canonical manual (deleting rule files the template dropped), create
+   missing bucket dirs / scaffold files (**never overwriting an existing one**: `pinax.toml`,
+   `PERSONAL.md`, `mocs/meetings.md` among them; `.gitattributes` and `.gitignore` are fixed bytes
+   the CLI rewrites, a store's own ignore lines moving to `.git/info/exclude`), `normalize`,
+   `reindex`, untrack newly-ignored files — as one mechanical commit, then stamps
+   `.pinax-version`. It refuses a dirty tree (commit first), a plain store, and a store below v22.
+2. **A brain store** (`.brain-version` 22 and `brain.toml`) is adopted by the same `pinax sync`:
+   it renames the configuration and the stamp, replaces the manual, reinstalls the hooks and
+   re-points the git-crypt filter in one commit, and names the machine configuration to move
+   (each with its exact remedy): do what it names. A brain store below v22 needs `brain sync`
+   first.
+3. **Check and report.** `pinax hooks --check` (the rebuild, `pinax init`, `pinax clone` and
+   `pinax encrypt --unlock` install them), then report a summary and append it to `log.md`. The
+   store auto-pushes, so rollback of a bad step undoes one commit, never a force-push:
+   `git -C <store> revert --no-commit <sha>`, then `pinax commit <the paths it changed>`. A plain
+   `git revert` skips the gate and the push refuses it; the way out is in
+   `.agents/rules/encryption.md` ("Undoing a commit"). Never cherry-pick (it skips the gate and
+   nothing catches it): `git cherry-pick --no-commit`, then `pinax commit`.
+
+This touches only structure, schema, tooling, and the manual — **never the substance of pages**.
+Trimming `mocs/now.md`, splitting an oversized page, or collapsing accumulated status sections is
+content work for the REVIEW/LINT passes, not for sync.
+
+## Guardrails
+
+- Files are the source of truth; `pinax reindex` keeps `index.md` consistent with the pages.
+- **`pinax review` writes nothing**, and no command rewrites a page body. Trimming `now.md`,
+  splitting a page, or resolving a contradiction is a supervised edit you propose and the user
+  approves — never a side effect of a read.
+- Write frontmatter through the `pinax` CLI; run `pinax check` before committing; never bypass the
+  gate. To change a rule, follow **Governance** above (ask the owner → change pinax → `--sync`).
+- The post-commit hook auto-pushes to the remote when one exists, auto-reconciling a moved remote
+  (`pull --rebase` + retry). Never force-push, disable the hooks or `--no-verify`.
+- **The store is encrypted**: commit with `pinax commit` and no `-m`; never name a page in a
+  dstask summary or anywhere outside the store; paths are not hidden, so a file name says nothing
+  confidential; a locked store is read-only until `pinax encrypt --unlock` (which a writer or
+  page read runs first by itself when the user's PIN prompt can appear).
+- **Dates come from the system clock, never inferred from the corpus.** The writers and
+  `pinax log` stamp dates automatically; use `pinax today` (or `date +%F`) for any date you must
+  supply by hand. A date seen in `log.md`/a page is a recorded fact, not today.
+- Never fabricate status; mark gaps with `<!-- TODO: fill -->`.
+- Never store secrets, credentials, or unnecessary PII.

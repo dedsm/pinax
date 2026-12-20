@@ -897,7 +897,33 @@
         "skills/**"
       ],
       "ports": [],
-      "published": []
+      "published": [
+        {
+          "part": "hook-protocol",
+          "what": "the hook protocol",
+          "paths": [
+            "nix/hooks/session-start.sh",
+            "nix/hooks/health-notify.sh",
+            "nix/module.nix",
+            "flake.nix"
+          ]
+        },
+        {
+          "part": "environment",
+          "what": "environment variables",
+          "paths": [
+            "nix/hooks/session-start.sh",
+            "nix/package.nix"
+          ]
+        },
+        {
+          "part": "contracts",
+          "what": "contracts",
+          "paths": [
+            "nix/package.nix"
+          ]
+        }
+      ]
     },
     {
       "id": "acceptance",
