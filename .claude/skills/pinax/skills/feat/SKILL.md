@@ -79,6 +79,14 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    reference for what the story does (AGENTS.md, "The reference behaviour"): read it read-only, for what a command
    prints, refuses, writes and exits with, never for how. A refactor (its `refactor:` line, the story's Refactor field)
    changes no behaviour: its outcome is our own code gone, a tool in its place, with every behaviour kept.
+   For a build P51's trial covers (an M story while three have not landed with one; its `scout:` line), `next` names
+   the scout before the tests: start it with the Agent tool as `subagent_type: pinax-scout` (on Haiku, read-only),
+   its description `scout`, its prompt only `Read <its brief's path> and do what it says.` (the brief writes
+   `scout-brief.md` beside the facts file), and when it ends run `node .claude/skills/pinax/loop/loop.mjs scout record
+   <agent id>`, which keeps its digest (`digest.md`): where each thing the story's code will call, extend or follow
+   is, by path, line range and signature. Read the facts file and the digest, then write the tests from them, opening
+   only the ranges you will edit; the report counts what you read of the files the digest named before your first
+   write.
 2. **Tests**: write the tests at the seams the criteria name, black-box first (`tests/tests/<name>.rs` through the
    harness, `pinax_spec::Sandbox`); a helper several tests need goes into the harness (`tests/src/lib.rs`). The tests
    commit holds test paths alone (`tests/`, `crates/<crate>/tests/`), and they must build against the code as it is:

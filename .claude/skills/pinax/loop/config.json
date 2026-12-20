@@ -92,6 +92,14 @@
         "from": "Proofhouse's retro proposal P7, accepted by David on 2026-12-13, ported on his word the same day"
       }
     },
+    "scout": {
+      "model": "haiku",
+      "agent": "pinax-scout",
+      "sizes": ["M"],
+      "builds": 3,
+      "digest": 20000,
+      "from": "P51, accepted by David on 2026-12-20 as a trial of three M builds with the scout on Haiku (ST86): the retro after them keeps it, moves it to Sonnet if the builder re-reads most of what the digest named, or drops it"
+    },
     "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "fix": "sonnet", "spec": "opus", "architecture": "opus" }
   },
   "prices": {
@@ -139,6 +147,7 @@
       {"key": "models", "measure": "each role's model and effort judged on the builds before and after their last change", "decision": "keeping a role's model and effort", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
       {"key": "passed_over", "measure": "the reports kept in a shape from before, passed over", "decision": "whether a kept report is rewritten into the current shape", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
       {"key": "specs", "measure": "each story's spec weight: its done check's length and its tests against its code (the tally's JSON)", "decision": "how much a story's spec prescribes (index.md's Slicing)", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "scout", "measure": "the scout's trial (P51): its builds against the M builds before it on dollars, the reading before the first write (its requests and its context) and the general reviewer's findings, with the scout's dollars and the bytes the builder read again of the files its digest named", "decision": "keeping the scout on Haiku, moving it to Sonnet, or dropping it", "retires": {"when": "the retro after the scout's trial has counted its builds (models.scout.builds)", "rule": "scout"}, "from": "ST86's spec, David's decision of 2026-12-20"},
       {"key": "proposals", "measure": "the proposals' states: open, accepted, dropped", "decision": "what the next retro proposes, never again what David dropped or took", "from": "found by ST80's build beyond its table: kept until David confirms its decision"}
     ]
   },

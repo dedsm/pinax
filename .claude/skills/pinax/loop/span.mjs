@@ -32,10 +32,20 @@ export const tokensOf = (u) => ({
   cache_read: u.cache_read_input_tokens || 0,
   cache_write: u.cache_creation_input_tokens || 0,
 })
-export const dollarsOf = (u, p) => {
+// A request's dollars by kind of token at its model's prices, its cache writes each at its own cache's rate.
+export const dollarsByKind = (u, p) => {
   const t = tokensOf(u)
   const hour = Math.min(t.cache_write, (u.cache_creation && u.cache_creation.ephemeral_1h_input_tokens) || 0)
-  return (t.input * p.input + t.output * p.output + t.cache_read * p.cache_read + (t.cache_write - hour) * p.cache_write_5m + hour * p.cache_write_1h) / 1e6
+  return {
+    input: (t.input * p.input) / 1e6,
+    output: (t.output * p.output) / 1e6,
+    cache_read: (t.cache_read * p.cache_read) / 1e6,
+    cache_write: ((t.cache_write - hour) * p.cache_write_5m + hour * p.cache_write_1h) / 1e6,
+  }
+}
+export const dollarsOf = (u, p) => {
+  const d = dollarsByKind(u, p)
+  return d.input + d.output + d.cache_read + d.cache_write
 }
 
 // One transcript's lines the span holds (`inside`, a time's test; all of them when none is given): each request once,
@@ -59,13 +69,17 @@ export const measure = (transcript, inside, prices, unpriced) => {
     if (!requests.has(r.key)) requests.set(r.key, { ...m, at: t, effort: r.effort })
   }
   const tokens = zero()
+  const kinds = zero()
   let dollars = 0
   let priced = true
   for (const m of requests.values()) {
     add(tokens, tokensOf(m.usage))
     const p = priceOf(prices, m.model)
-    if (p) dollars += dollarsOf(m.usage, p)
-    else {
+    if (p) {
+      const d = dollarsByKind(m.usage, p)
+      add(kinds, d)
+      dollars += d.input + d.output + d.cache_read + d.cache_write
+    } else {
       priced = false
       unpriced.add(String(m.model))
     }
@@ -79,6 +93,7 @@ export const measure = (transcript, inside, prices, unpriced) => {
     tokens,
     first_request: first ? first.input + first.cache_write + first.cache_read : null,
     dollars: priced ? round(dollars, 4) : null,
+    by_kind: priced ? Object.fromEntries(KINDS.map((k) => [k, round(kinds[k], 6)])) : null,
     tools,
     start: times.length ? iso(Math.min(...times)) : null,
     end: times.length ? iso(Math.max(...times)) : null,
@@ -224,7 +239,8 @@ export const entriesOf = ({ project, session, span, prices, unpriced, reviewers 
     const meta = readJson(path.join(folder, `agent-${id}.meta.json`), {})
     const label = meta.description || id
     const kind = String(label).match(/^review:\s*(\S+)/)
-    const role = reviewers.get(id) || (kind ? `reviewer:${kind[1]}` : /^retro\b/.test(label) ? 'retro' : 'agent')
+    // The scout of P51's trial is a role of its own (ST86), by its record's agent or its description.
+    const role = reviewers.get(id) || (kind ? `reviewer:${kind[1]}` : /^retro\b/.test(label) ? 'retro' : /^scout\b/.test(label) ? 'scout' : 'agent')
     // From its first request on: the prompt before it carries the parent session's start.
     entries.push({ id, label, role, ...measure(path.join(folder, n), (t) => t >= first, prices, unpriced) })
   }
@@ -249,8 +265,8 @@ const minutesOf = (entries, span) => {
   return (to - from - left) / 60000
 }
 
-// The entries' spending, whole and by role: each role's model, effort, tokens, dollars, requests, tools and its
-// requests by model and effort (EP16's AC32).
+// The entries' spending, whole and by role: each role's model, effort, tokens, dollars (whole and by kind of token,
+// ST86), requests, tools and its requests by model and effort (EP16's AC32).
 export const usageOf = (entries, span) => {
   const tokens = zero()
   let dollars = 0
@@ -258,13 +274,17 @@ export const usageOf = (entries, span) => {
   for (const e of entries) {
     add(tokens, e.tokens)
     dollars += e.dollars || 0
-    const r = (roles[e.role] = roles[e.role] || { model: e.model, effort: e.effort, tokens: zero(), dollars: null, requests: 0, tools: {}, failures: 0 })
+    const r = (roles[e.role] = roles[e.role] || { model: e.model, effort: e.effort, tokens: zero(), dollars: null, by_kind: null, requests: 0, tools: {}, failures: 0 })
     r.effort = r.effort || e.effort
     add(r.tokens, e.tokens)
+    if (e.by_kind) add((r.by_kind = r.by_kind || zero()), e.by_kind)
     r.requests += e.requests
     for (const [k, n] of Object.entries(e.tools)) r.tools[k] = (r.tools[k] || 0) + n
     if (e.dollars !== null) r.dollars = round((r.dollars || 0) + e.dollars, 4)
   }
-  for (const [k, r] of Object.entries(roles)) r.ran = splitOf(entries.filter((e) => e.role === k).flatMap((e) => e.list))
+  for (const [k, r] of Object.entries(roles)) {
+    r.ran = splitOf(entries.filter((e) => e.role === k).flatMap((e) => e.list))
+    if (r.by_kind) r.by_kind = Object.fromEntries(KINDS.map((x) => [x, round(r.by_kind[x], 4)]))
+  }
   return { tokens, dollars, roles, minutes: minutesOf(entries, span) }
 }

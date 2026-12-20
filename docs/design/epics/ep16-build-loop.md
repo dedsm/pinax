@@ -1726,7 +1726,7 @@ brain's cited ranges out, so its builder read brain.py again in 11 requests.
 - **Risk**: medium: `.claude/**` is a medium trigger; it changes what every M builder reads before its tests, and a
   digest that misleads gives tests aimed wrong, which red and review still catch; it touches no product code and no
   published language.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST80
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

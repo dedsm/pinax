@@ -16,6 +16,7 @@ import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
 import { dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf } from './span.mjs'
 import { baselineOf, builds, shellKind, shellReads } from './tally.mjs'
+import { RECORD as SCOUTED } from './scout.mjs'
 import {
   allRecords,
   base,
@@ -124,8 +125,10 @@ const resultText = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map(
 // writes through any tool (Edit, Write, or a shell command that writes, as sed -i or python3 do); its context there
 // (input, cache read and cache write) less the opening request's; the requests before it; the bytes of the facts file
 // its tools read (Read, or a shell command that reads and names it); and the bytes it read again of the files the facts
-// file printed whole. With no write yet, the whole span is its reading. Null with no transcript or no brief's facts.
-const readingOf = (root, transcript, span, said) => {
+// file printed whole; and, for a build the scout's trial covered (ST86), the bytes it read of the files the scout's
+// digest named (`digest_bytes`, null when no digest was recorded). With no write yet, the whole span is its reading.
+// Null with no transcript or no brief's facts.
+const readingOf = (root, transcript, span, said, digest = null) => {
   if (!fs.existsSync(transcript) || !said.facts) return null
   const inside = insideOf(span)
   const order = new Map()
@@ -170,6 +173,7 @@ const readingOf = (root, transcript, span, said) => {
     context: there - contexts[0].context,
     facts_bytes: bytes([path.normalize(said.facts)]),
     reread_bytes: bytes((said.facts_whole || []).map((f) => path.normalize(f))),
+    ...(said.models?.scout ? { digest_bytes: digest ? bytes(digest.paths.map((f) => path.normalize(f))) : null } : {}),
   }
 }
 
@@ -225,6 +229,9 @@ export const report = async (args) => {
   const unpriced = new Set()
   const reviewers = new Map()
   for (const r of reviewRecords(root, cfg, story)) for (const v of r.reviews || []) reviewers.set(v.agent, `reviewer:${v.kind}`)
+  // The scout of P51's trial, by the agent its record names (ST86).
+  const scouted = readJson(path.join(dir, SCOUTED))
+  if (scouted?.agent) reviewers.set(scouted.agent, 'scout')
   const { entries, missing } = entriesOf({ project, session, span, prices: cfg.prices, unpriced, reviewers })
   const builder = entries.find((e) => e.role === 'builder')
   const failures = events.filter((e) => (e.step === 'gate' || e.step === 'red') && e.exit === 1).length
@@ -313,7 +320,8 @@ export const report = async (args) => {
     contexts: said.contexts || [],
     // The builder's model and effort as the brief set them, whether the build was in the effort trial, and the
     // requests its transcript shows off that model and off that effort, of all of them.
-    models: briefed ? { builder: briefed, off: roles.builder ? offOf(roles.builder.ran, briefed) : null } : null,
+    // The scout the brief set, for a build P51's trial covered (ST86).
+    models: briefed ? { builder: briefed, off: roles.builder ? offOf(roles.builder.ran, briefed) : null, ...(said.models?.scout ? { scout: said.models.scout } : {}) } : null,
     // The risk review ran at: the brief's and the diff's, the higher.
     // The risk the reviews ran at: the declared one, or the highest re-rating, held at its floors.
     risk: said.risk ? riskNow(root, cfg, said, mine, rerating).level : null,
@@ -338,7 +346,7 @@ export const report = async (args) => {
     },
     usage,
     // What the builder read before its first write (P38): the tally sets it by loop change beside dollars.
-    reading: kind === 'feat' ? readingOf(root, transcript, span, said) : null,
+    reading: kind === 'feat' ? readingOf(root, transcript, span, said, scouted) : null,
     loop,
     line,
   }
