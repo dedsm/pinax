@@ -3054,7 +3054,9 @@
         "route": "design",
         "why": "ci.json holds no step walls, so the share of the Linux job that is tests (rather than the Nix shell or the build) is estimated from the local check's CPU. One run's steps (gh run view --json jobs) should confirm it before the split, and the CI baseline in config.json is reset after it."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST97",
+      "decided": "2026-12-20T21:56:15.035Z"
     },
     {
       "id": "P60",
