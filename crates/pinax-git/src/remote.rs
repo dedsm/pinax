@@ -15,6 +15,7 @@ use pinax_commits::ports::{Remote, RemoteError};
 use pinax_exec::run::RunOutcome;
 
 use crate::cmd::Refused;
+use crate::listing::names;
 use crate::repo::Repo;
 
 /// The remote a store pushes to.
@@ -81,7 +82,7 @@ impl Remote for Repo {
         let Some(out) = self.git.run(["diff", "--name-only", "-z", "--diff-filter=U"]).ok() else {
             return Vec::new();
         };
-        out.split(|b| *b == 0).filter(|p| !p.is_empty()).map(|p| String::from_utf8_lossy(p).into_owned()).collect()
+        names(&out).collect()
     }
 
     fn abort(&self) {

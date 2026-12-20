@@ -19,12 +19,7 @@ impl Repo {
     /// The folder the cache files live in, when git names the store's git directory (asked once a run, by the
     /// history's probe when it ran first).
     fn cache_dir(&self) -> Option<PathBuf> {
-        let git_dir = self.git_dir.get_or_init(|| {
-            let out = self.git.run(["--no-optional-locks", "rev-parse", "--absolute-git-dir"]).ok()?;
-            let dir = String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned();
-            (!dir.is_empty()).then(|| PathBuf::from(dir))
-        });
-        git_dir.as_ref().map(|dir| dir.join(DIR))
+        self.git_directory().ok().map(|dir| dir.join(DIR))
     }
 }
 
@@ -80,11 +75,14 @@ mod tests {
         let dir = tempfile::tempdir().expect("a directory");
         let repo = repo(dir.path());
         assert_eq!(repo.repository(None), Ok(Repository::Empty));
-        assert_eq!(repo.git_dir.get().cloned().flatten(), Some(fs::canonicalize(dir.path().join(".git")).expect("it")));
+        assert_eq!(
+            repo.git_dir.get().cloned().and_then(Result::ok),
+            Some(fs::canonicalize(dir.path().join(".git")).expect("it"))
+        );
         // Once known, the folder is taken from the run's memory, not from git again.
         let elsewhere = tempfile::tempdir().expect("a directory");
         let moved = Repo::new(Tool::find("git", "PINAX_GIT", None, None), dir.path().join("none"));
-        moved.git_dir.get_or_init(|| Some(elsewhere.path().to_path_buf()));
+        moved.git_dir.get_or_init(|| Ok(elsewhere.path().to_path_buf()));
         moved.write("activity-v2.json", b"{}");
         assert_eq!(fs::read(elsewhere.path().join("pinax/activity-v2.json")).ok(), Some(b"{}".to_vec()));
     }

@@ -14,6 +14,7 @@ use pinax_kernel::store::{Revision, RevisionError, Revisions};
 use pinax_gate::ports::StagedTreeError;
 
 use crate::cmd::Git;
+use crate::listing::{entries, store_paths};
 use crate::staged::Snapshot;
 
 /// The repository at a store's path, reached through the git `tool` names.
@@ -25,8 +26,11 @@ pub struct Repo {
     pub(crate) hook_index: Option<(PathBuf, PathBuf)>,
     /// The staged tree's snapshot, listed once a run.
     pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
-    /// The repository's git directory (`rev-parse --absolute-git-dir`), asked once a run: none when git cannot say.
-    pub(crate) git_dir: OnceLock<Option<PathBuf>>,
+    /// The checkout's own git directory (`rev-parse --absolute-git-dir`), asked once a run: git's run when it names
+    /// none.
+    pub(crate) git_dir: OnceLock<Result<PathBuf, RunOutcome>>,
+    /// The hook's index, when it is the store's own (`own_index`), judged once a run.
+    pub(crate) own_index: OnceLock<Option<PathBuf>>,
     /// The variables a push and a rebase run with, as the composition root gives them.
     pub(crate) remote_env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 }
@@ -46,6 +50,7 @@ impl Repo {
             hook_index: None,
             snapshot: OnceLock::new(),
             git_dir: OnceLock::new(),
+            own_index: OnceLock::new(),
             remote_env: Vec::new(),
         }
     }
@@ -84,6 +89,25 @@ impl Repo {
     fn blob(&self, id: &str) -> Result<Vec<u8>, RevisionError> {
         self.output(["cat-file", "blob", id])
     }
+
+    /// The checkout's own git directory (`rev-parse --absolute-git-dir`: a linked worktree's own), asked once a run,
+    /// as a run cannot move it: every index read, the crypt state's probes and the activity clock's cache read it
+    /// (`--no-optional-locks`: the clock takes no lock). git's run when it names none.
+    pub(crate) fn git_directory(&self) -> Result<&Path, &RunOutcome> {
+        self.git_dir
+            .get_or_init(|| {
+                let out = self.git.run(["--no-optional-locks", "rev-parse", "--absolute-git-dir"]);
+                if let RunOutcome::Ok(said) = &out {
+                    let dir = String::from_utf8_lossy(&said.stdout).trim_end_matches('\n').to_owned();
+                    if !dir.is_empty() {
+                        return Ok(PathBuf::from(dir));
+                    }
+                }
+                Err(out)
+            })
+            .as_ref()
+            .map(PathBuf::as_path)
+    }
 }
 
 /// The top level of the working tree `cwd` is in (`git rev-parse --show-toplevel`, run there with the caller's
@@ -97,17 +121,6 @@ pub fn toplevel(tool: &Tool, cwd: &Path) -> Option<PathBuf> {
         .ok()?;
     let top = String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned();
     (!top.is_empty()).then(|| PathBuf::from(top))
-}
-
-/// One entry of `git ls-tree -z` (`<mode> SP <type> SP <id> TAB <path>`) or `git ls-files -s -z`
-/// (`<mode> SP <id> SP <stage> TAB <path>`): its three words and its path.
-pub(crate) fn entries(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
-    bytes.split(|b| *b == 0).filter_map(|record| {
-        let record = std::str::from_utf8(record).ok()?;
-        let (meta, path) = record.split_once('\t')?;
-        let mut words = meta.split(' ');
-        Some(([words.next()?, words.next()?, words.next()?], path))
-    })
 }
 
 impl Revisions for Repo {
@@ -136,15 +149,13 @@ impl RepoProbe for Repo {
         if !self.git.store().join(".git").exists() {
             return Checkout::NotARepository;
         }
-        let out = self.git.run(["rev-parse", "--absolute-git-dir"]);
-        if out.did_not_run() {
-            let detail = out.detail().unwrap_or_default().to_owned();
-            return Checkout::GitDoesNotRun { detail, remedy: self.git.tool().remedy() };
-        }
-        let gitdir = out.ok().map(|b| String::from_utf8_lossy(&b).trim().to_owned()).filter(|d| !d.is_empty());
-        match gitdir {
-            Some(dir) => Checkout::Repository { has_key: Path::new(&dir).join("git-crypt/keys/default").is_file() },
-            None => Checkout::NoGitDir,
+        match self.git_directory() {
+            Ok(dir) => Checkout::Repository { has_key: dir.join("git-crypt/keys/default").is_file() },
+            Err(out) if out.did_not_run() => {
+                let detail = out.detail().unwrap_or_default().to_owned();
+                Checkout::GitDoesNotRun { detail, remedy: self.git.tool().remedy() }
+            }
+            Err(_) => Checkout::NoGitDir,
         }
     }
 
@@ -172,22 +183,11 @@ impl RepoProbe for Repo {
         let Some(listing) = self.git.run(["ls-files", "-z"]).ok() else {
             return Vec::new();
         };
-        // A path that is not UTF-8 or not a store path names no page and holds no sign Pinax reads.
-        listing
-            .split(|b| *b == 0)
-            .filter_map(|p| std::str::from_utf8(p).ok())
-            .filter_map(|p| RelPath::new(p).ok())
-            .collect()
+        store_paths(&listing).collect()
     }
 
     fn git_dir(&self) -> Option<PathBuf> {
-        self.git_dir
-            .get_or_init(|| {
-                let out = self.git.run(["rev-parse", "--absolute-git-dir"]).ok()?;
-                let dir = String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned();
-                (!dir.is_empty()).then(|| PathBuf::from(dir))
-            })
-            .clone()
+        self.git_directory().ok().map(Path::to_path_buf)
     }
 
     fn common_dir(&self) -> Option<PathBuf> {
@@ -200,7 +200,7 @@ impl RepoProbe for Repo {
         let dotgit = self.git.store().join(".git");
         match std::fs::symlink_metadata(&dotgit) {
             Ok(meta) if meta.is_dir() => Some(dotgit),
-            Ok(_) => self.git_dir(),
+            Ok(_) => RepoProbe::git_dir(self),
             Err(_) => None,
         }
     }
@@ -233,11 +233,7 @@ impl RepoProbe for Repo {
         let Some(listing) = self.git.run(["--no-optional-locks", "diff-files", "--name-only", "-z"]).ok() else {
             return Vec::new();
         };
-        listing
-            .split(|b| *b == 0)
-            .filter_map(|p| std::str::from_utf8(p).ok())
-            .filter_map(|p| RelPath::new(p).ok())
-            .collect()
+        store_paths(&listing).collect()
     }
 
     fn hash_files(&self, paths: &[RelPath], cleaned: bool) -> Option<Vec<ObjectId>> {

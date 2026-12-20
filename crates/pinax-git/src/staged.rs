@@ -16,6 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use pinax_exec::run::{Command, RunOutcome};
@@ -23,19 +24,27 @@ use pinax_gate::ports::{AttributeSources, Change, Entry, ObjectId, StagedTree, S
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::is_ciphertext;
 
+use crate::listing::{entries, fields, names};
+use crate::pool::{WORKERS, parallel_map};
 use crate::repo::Repo;
 
 /// The lines a commit adds to a page, by their numbers in its text, from 1.
 type Added = BTreeSet<usize>;
-
-/// What one decrypting worker read: each path's plaintext, or the first failure.
-type Decrypted<'p> = Result<Vec<(&'p str, Vec<u8>)>, BlobsStopped>;
 
 /// Why a read of blobs given a deadline stopped: it failed, or it ran past the deadline and git was killed (the
 /// activity clock's budget; the gate's reads have none).
 #[derive(Debug)]
 pub(crate) enum BlobsStopped {
     Failed(StagedTreeError),
+    Overrun,
+}
+
+/// Why git's smudge route gave no plaintext: what it gave is still ciphertext, it failed (git's detail), or it ran
+/// past its deadline.
+#[derive(Debug)]
+pub(crate) enum Unsmudged {
+    Twice,
+    Fails(String),
     Overrun,
 }
 
@@ -72,10 +81,6 @@ const CHUNK: usize = 200;
 /// the commit.
 const DIFF_LIMIT: Duration = Duration::from_secs(120);
 
-/// How many blobs are decrypted, or staged diffs read, at once (brain's `_DECRYPT_WORKERS`): each is a git process
-/// and its git-crypt runs.
-pub(crate) const DECRYPT_WORKERS: usize = 8;
-
 /// The index's entries and HEAD's tree, listed once.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Snapshot {
@@ -101,17 +106,6 @@ pub(crate) fn failure(verb: &str, out: &RunOutcome) -> String {
         _ => None,
     };
     format!("git {verb}: {}", last.or(out.detail()).unwrap_or_default())
-}
-
-/// The records of git's `-z` output: one entry of `ls-files -s` (`<mode> <id> <stage>\t<path>`) or `ls-tree`
-/// (`<mode> <type> <id>\t<path>`), its three words and its path.
-fn records(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
-    bytes.split(|b| *b == 0).filter_map(|record| {
-        let record = std::str::from_utf8(record).ok()?;
-        let (meta, path) = record.split_once('\t')?;
-        let mut words = meta.split(' ');
-        Some(([words.next()?, words.next()?, words.next()?], path))
-    })
 }
 
 /// The new-side lines each hunk header of a diff section adds (`@@ -a[,b] +c[,d] @@`).
@@ -148,6 +142,7 @@ impl Repo {
     /// directory pinax runs in) when that directory is in the store's own repository, wherever the index file is.
     pub fn with_hook_index(mut self, index: Option<(PathBuf, PathBuf)>) -> Repo {
         self.hook_index = index;
+        self.own_index = OnceLock::new();
         self
     }
 
@@ -182,21 +177,27 @@ impl Repo {
         }
     }
 
-    /// The hook's index, when the directory pinax runs in is in the repository whose git directory is `gitdir` (the
-    /// store's): the hook is the store's, and git commits that index.
-    pub(crate) fn own_index(&self, gitdir: &Path) -> Option<PathBuf> {
-        let (index, cwd) = self.hook_index.as_ref()?;
-        let theirs = match self.git.run([
-            OsStr::new("-C"),
-            cwd.as_os_str(),
-            OsStr::new("rev-parse"),
-            OsStr::new("--absolute-git-dir"),
-        ]) {
-            RunOutcome::Ok(out) => PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()),
-            _ => return None,
-        };
-        let same = std::fs::canonicalize(theirs).ok()? == std::fs::canonicalize(gitdir).ok()?;
-        same.then(|| index.clone())
+    /// The hook's index, when the directory pinax runs in is in the store's own repository (its git directory is
+    /// the store's): the hook is the store's, and git commits that index. Judged once a run, as a run moves neither;
+    /// none for the store's default index.
+    pub(crate) fn own_index(&self) -> Option<&Path> {
+        self.own_index
+            .get_or_init(|| {
+                let (index, cwd) = self.hook_index.as_ref()?;
+                let ours = self.git_directory().ok()?;
+                let theirs = match self.git.run([
+                    OsStr::new("-C"),
+                    cwd.as_os_str(),
+                    OsStr::new("rev-parse"),
+                    OsStr::new("--absolute-git-dir"),
+                ]) {
+                    RunOutcome::Ok(out) => PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()),
+                    _ => return None,
+                };
+                let same = std::fs::canonicalize(theirs).ok()? == std::fs::canonicalize(ours).ok()?;
+                same.then(|| index.clone())
+            })
+            .as_deref()
     }
 
     /// The snapshot, listed once a run.
@@ -205,20 +206,15 @@ impl Repo {
     }
 
     fn list(&self) -> Result<Snapshot, StagedTreeError> {
-        let out = self.git.run(["rev-parse", "--absolute-git-dir"]);
-        let gitdir = match out {
-            RunOutcome::Ok(out) => String::from_utf8_lossy(&out.stdout).trim().to_owned(),
-            out => return Err(StagedTreeError(failure("rev-parse", &out))),
-        };
-        let index_file = self.own_index(Path::new(&gitdir));
-        let at = index_file.as_deref();
-        let mut snap = Snapshot { index_file: index_file.clone(), ..Snapshot::default() };
+        if let Err(out) = self.git_directory() {
+            return Err(StagedTreeError(failure("rev-parse", out)));
+        }
+        let at = self.own_index();
+        let mut snap = Snapshot { index_file: at.map(Path::to_path_buf), ..Snapshot::default() };
         let listing = self.staged_output(at, "ls-files", ["ls-files", "-s", "-z"])?;
-        snap.unreadable = listing
-            .split(|b| *b == 0)
-            .find(|r| std::str::from_utf8(r).is_err())
-            .map(|r| String::from_utf8_lossy(r).into_owned());
-        for ([mode, id, stage], path) in records(&listing) {
+        snap.unreadable =
+            fields(&listing).find(|r| std::str::from_utf8(r).is_err()).map(|r| String::from_utf8_lossy(r).into_owned());
+        for ([mode, id, stage], path) in entries(&listing) {
             if stage == "0" {
                 snap.index.insert(path.to_owned(), id.to_owned());
                 snap.modes.insert(path.to_owned(), mode.to_owned());
@@ -233,7 +229,7 @@ impl Repo {
             out => return Err(StagedTreeError(failure("rev-parse", &out))),
         };
         if has_head {
-            for ([_, kind, id], path) in records(&self.staged_output(at, "ls-tree", ["ls-tree", "-r", "-z", "HEAD"])?) {
+            for ([_, kind, id], path) in entries(&self.staged_output(at, "ls-tree", ["ls-tree", "-r", "-z", "HEAD"])?) {
                 if kind == "blob" {
                     snap.head.insert(path.to_owned(), id.to_owned());
                 }
@@ -251,7 +247,7 @@ impl Repo {
         let mut args = vec!["--no-optional-locks", "diff-files", "--name-only", "-z", "--"];
         args.extend(paths);
         let out = self.staged_output(snap.index_file.as_deref(), "diff-files", args)?;
-        Ok(out.split(|b| *b == 0).filter(|p| !p.is_empty()).map(|p| String::from_utf8_lossy(p).into_owned()).collect())
+        Ok(names(&out).collect())
     }
 
     /// The raw bytes of each blob of `ids`, from one `cat-file --batch`.
@@ -321,24 +317,32 @@ impl Repo {
         if !is_ciphertext(&raw) {
             return Ok(raw);
         }
-        let out = self.git.run_for(["cat-file", "--filters", &format!("--path={path}"), id], left(deadline)?);
-        match out {
-            RunOutcome::Ok(out) if is_ciphertext(&out.stdout) => Err(StagedTreeError(format!(
+        match self.smudge(id, path, deadline) {
+            Ok(plain) => Ok(plain),
+            Err(Unsmudged::Twice) => Err(StagedTreeError(format!(
                 "{path}: still ciphertext after decryption (no key here, or encrypted twice)"
             ))
             .into()),
-            RunOutcome::Ok(out) => Ok(out.stdout),
-            RunOutcome::TimedOut { .. } => Err(BlobsStopped::Overrun),
-            out => Err(StagedTreeError(format!(
-                "{path}: does not decrypt ({})",
-                out.detail().unwrap_or("git cat-file --filters failed")
-            ))
-            .into()),
+            Err(Unsmudged::Fails(why)) => Err(StagedTreeError(format!("{path}: does not decrypt ({why})")).into()),
+            Err(Unsmudged::Overrun) => Err(BlobsStopped::Overrun),
         }
     }
 
-    /// The plaintext of each (path, blob id) of `blobs`, whose raw bytes are in `raw`, up to `DECRYPT_WORKERS` at a
-    /// time; the first failure, in the order of `blobs`, is the answer.
+    /// The encrypted blob `id` at `path` through git's own smudge route (`cat-file --filters`), git killed at
+    /// `deadline` (none: no limit): its plaintext, or why it gave none. What the staged reads decrypt and what the
+    /// encryption rules judge (`judge`) is this one read.
+    pub(crate) fn smudge(&self, id: &str, path: &str, deadline: Option<Instant>) -> Result<Vec<u8>, Unsmudged> {
+        let within = left(deadline).map_err(|_| Unsmudged::Overrun)?;
+        match self.git.run_for(["cat-file", "--filters", &format!("--path={path}"), id], within) {
+            RunOutcome::Ok(out) if is_ciphertext(&out.stdout) => Err(Unsmudged::Twice),
+            RunOutcome::Ok(out) => Ok(out.stdout),
+            RunOutcome::TimedOut { .. } => Err(Unsmudged::Overrun),
+            out => Err(Unsmudged::Fails(out.detail().unwrap_or("git cat-file --filters failed").to_owned())),
+        }
+    }
+
+    /// The plaintext of each (path, blob id) of `blobs`, whose raw bytes are in `raw`, through the pool; the first
+    /// failure, in the order of `blobs`, is the answer.
     pub(crate) fn decrypt_all<'p>(
         &self,
         blobs: &[(&'p str, &str)],
@@ -354,33 +358,13 @@ impl Repo {
         raw: &BTreeMap<String, Vec<u8>>,
         deadline: Option<Instant>,
     ) -> Result<Vec<(&'p str, Vec<u8>)>, BlobsStopped> {
-        let size = blobs.len().div_ceil(DECRYPT_WORKERS).max(1);
-        let done: Vec<Decrypted<'p>> = std::thread::scope(|scope| {
-            let workers: Vec<_> = blobs
-                .chunks(size)
-                .map(|part| {
-                    scope.spawn(move || {
-                        part.iter()
-                            .map(|(path, id)| {
-                                let blob = raw.get(*id).cloned().unwrap_or_default();
-                                self.plaintext_by(id, path, blob, deadline).map(|plain| (*path, plain))
-                            })
-                            .collect()
-                    })
-                })
-                .collect();
-            workers
-                .into_iter()
-                .map(|w| {
-                    w.join().unwrap_or_else(|_| Err(StagedTreeError("a decrypting read failed".to_owned()).into()))
-                })
-                .collect()
-        });
-        let mut out = Vec::new();
-        for part in done {
-            out.extend(part?);
-        }
-        Ok(out)
+        parallel_map(blobs, |(path, id)| {
+            let blob = raw.get(*id).cloned().unwrap_or_default();
+            self.plaintext_by(id, path, blob, deadline).map(|plain| (*path, plain))
+        })
+        .into_iter()
+        .map(|done| done.unwrap_or_else(|| Err(StagedTreeError("a decrypting read failed".to_owned()).into())))
+        .collect()
     }
 
     /// The staged diff of `chunk` (`diff --cached -U0 --textconv`, blob ids in full), or why git could not give it:
@@ -538,9 +522,9 @@ impl StagedTree for Repo {
         }
         let old: Vec<&RelPath> = paths.iter().filter(|p| snap.head.contains_key(p.as_str())).collect();
         // At most CHUNK pages a diff (one command line), spread over the workers: each page costs two textconv runs.
-        let size = old.len().div_ceil(DECRYPT_WORKERS).clamp(1, CHUNK);
+        let size = old.len().div_ceil(WORKERS).clamp(1, CHUNK);
         let chunks: Vec<&[&RelPath]> = old.chunks(size).collect();
-        for wave in chunks.chunks(DECRYPT_WORKERS) {
+        for wave in chunks.chunks(WORKERS) {
             let diffs: Vec<Result<String, StagedTreeError>> = std::thread::scope(|scope| {
                 let workers: Vec<_> = wave.iter().map(|chunk| scope.spawn(|| self.staged_diff(snap, chunk))).collect();
                 workers

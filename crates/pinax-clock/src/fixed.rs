@@ -13,6 +13,7 @@ use jiff::civil::DateTime;
 use jiff::tz::Offset;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::date::{Date, LocalDateTime, UtcOffset};
+use pinax_kernel::py::repr;
 
 use crate::system::LocalZone;
 
@@ -139,32 +140,8 @@ impl fmt::Display for NowError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // brain.py:439, renamed: `BRAIN_NOW={raw_now!r} is not an ISO date-time (YYYY-MM-DDTHH:MM)`, with the grammar
         // Pinax reads.
-        write!(f, "PINAX_NOW={} is not an ISO date-time ({GRAMMAR})", py_repr(&self.value))
+        write!(f, "PINAX_NOW={} is not an ISO date-time ({GRAMMAR})", repr(&self.value))
     }
-}
-
-/// A string as Python's `repr` writes it: single quotes, or double quotes when it holds a single quote and no double
-/// one; backslashes, the chosen quote and control characters escaped.
-fn py_repr(s: &str) -> String {
-    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push(quote);
-    for c in s.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\x{:02x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push(quote);
-    out
 }
 
 impl std::error::Error for NowError {}

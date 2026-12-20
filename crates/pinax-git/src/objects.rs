@@ -3,10 +3,11 @@
 //! `_has_object`; 7296–7311 `_decrypt`): the decrypting read of an encrypted blob judged (G3), the repository's
 //! attribute sources (G5), and the history a push would send or each local ref reaches (the Gate's PushRange).
 //!
-//! A blob is decrypted through git's own smudge route (`cat-file --filters --path`), up to `DECRYPT_WORKERS` at a
-//! time. The pushed range is `<tip> --not [<remote id>] --remotes=<remote>`: its blobs from `rev-list --objects`,
-//! typed by one `cat-file --batch-check`; the commit that brought each blob from one `log --reverse --raw` over the
-//! range, as brain reads it; the messages from `log --format`. The deep check's range is `<ref> [--not <refs walked
+//! A blob is decrypted through git's own smudge route (`cat-file --filters --path`, the staged reads' `smudge`), through
+//! the adapter's pool. The pushed range is `<tip> --not [<remote id>] --remotes=<remote>`: its blobs, with their paths,
+//! from one `rev-list --objects --filter=object:type=blob --filter-provided-objects` (git 2.32 on), which lists the
+//! blobs alone; the commit that brought each blob from one `log --reverse --raw` over the range, as brain reads it,
+//! through the history's `--raw` reader; the messages from `log --format`. The deep check's range is `<ref> [--not <refs walked
 //! before>…]`, over the refs `for-each-ref` lists; a blob a ref names directly, which no tree holds, is an error
 //! (brain passed it over). git's pre-push lines are parsed here too (`push_lines`). The working tree's attribute files
 //! are the ones `ls-files --others` lists (every file git does not track, ignored ones included): git's listing stands
@@ -21,10 +22,12 @@ use pinax_gate::ports::{
     StagedTreeError, Undecryptable,
 };
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::is_ciphertext;
 
+use crate::history::raw_records;
+use crate::listing::names;
+use crate::pool::parallel_map;
 use crate::repo::Repo;
-use crate::staged::{DECRYPT_WORKERS, failure};
+use crate::staged::{Unsmudged, failure};
 
 /// What each of git's pre-push lines (`<local ref> <local id> <remote ref> <remote id>`, brain.py 2989–3000) asks; a
 /// line of other than four words asks nothing and is left out.
@@ -66,8 +69,8 @@ fn range_args(range: &Range) -> Vec<String> {
     }
 }
 
-/// The objects `rev-list --objects` lists past the commits (trees, blobs and tags), each with its path: none for a
-/// root tree, or for an object a ref names directly.
+/// The objects `rev-list --objects` lists past the commits, each with its path: none for a root tree, or for an object
+/// a ref names directly.
 fn listed_objects(out: &[u8]) -> Vec<(ObjectId, Option<String>)> {
     String::from_utf8_lossy(out)
         .lines()
@@ -88,15 +91,15 @@ fn listed_refs(out: &[u8]) -> Result<Vec<RefName>, PushRangeError> {
 }
 
 /// Each blob the commits of `log --reverse --raw -z --no-abbrev --format=%x01%H%x00` add or change to, with the first
-/// commit to do it (brain.py 2991–3001): a record per commit, its raw lines `:<mode> <mode> <old> <new> <status>`, each
-/// followed by its path, NUL-separated.
+/// commit to do it (brain.py 2991–3001): a record per commit, its id, then its `--raw` records.
 fn added_blobs(out: &[u8]) -> BTreeMap<ObjectId, ObjectId> {
     let mut first = BTreeMap::new();
-    for record in String::from_utf8_lossy(out).split('\u{1}').skip(1) {
-        let Some((commit, raw)) = record.split_once('\0') else { continue };
-        let Some(commit) = ObjectId::parse(commit.trim()) else { continue };
-        for field in raw.split('\0').map(str::trim_start).filter(|f| f.starts_with(':')) {
-            if let Some(new) = field.split(' ').nth(3).and_then(ObjectId::parse) {
+    for record in out.split(|b| *b == 1).skip(1) {
+        let mut parts = record.splitn(2, |b| *b == 0);
+        let commit = parts.next().and_then(|c| std::str::from_utf8(c).ok()).and_then(|c| ObjectId::parse(c.trim()));
+        let Some(commit) = commit else { continue };
+        for raw in raw_records(parts.next().unwrap_or_default()) {
+            if let Some(new) = ObjectId::parse(raw.ids[1]) {
                 first.entry(new).or_insert_with(|| commit.clone());
             }
         }
@@ -126,35 +129,23 @@ fn commit_messages(out: &[u8]) -> Result<Vec<(ObjectId, String)>, PushRangeError
 }
 
 impl Repo {
-    /// Why the encrypted blob `id`, read at `path`, is no plaintext a commit may hold, or none.
+    /// Why the encrypted blob `id`, read at `path`, is no plaintext a commit may hold, or none: what the smudge route
+    /// read, classified.
     fn judge(&self, id: &ObjectId, path: &RelPath) -> Option<Undecryptable> {
-        match self.git.run(["cat-file", "--filters", &format!("--path={path}"), id.as_str()]) {
-            RunOutcome::Ok(out) if is_ciphertext(&out.stdout) => Some(Undecryptable::Twice),
-            RunOutcome::Ok(out) if out.stdout.is_empty() => Some(Undecryptable::Empty),
-            RunOutcome::Ok(_) => None,
-            _ => Some(Undecryptable::Fails),
+        match self.smudge(id.as_str(), path.as_str(), None) {
+            Ok(plain) if plain.is_empty() => Some(Undecryptable::Empty),
+            Ok(_) => None,
+            Err(Unsmudged::Twice) => Some(Undecryptable::Twice),
+            Err(Unsmudged::Fails(_) | Unsmudged::Overrun) => Some(Undecryptable::Fails),
         }
     }
 
-    /// `judge` over each of `blobs`, up to `DECRYPT_WORKERS` at a time, in their order.
+    /// `judge` over each of `blobs`, through the pool, in their order; a blob whose worker panicked fails.
     pub(crate) fn judge_all(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
-        let size = blobs.len().div_ceil(DECRYPT_WORKERS).max(1);
-        std::thread::scope(|scope| {
-            let workers: Vec<_> = blobs
-                .chunks(size)
-                .map(|part| scope.spawn(move || part.iter().map(|(id, path)| self.judge(id, path)).collect::<Vec<_>>()))
-                .collect();
-            workers
-                .into_iter()
-                .zip(blobs.chunks(size))
-                // A worker that panicked read nothing it can vouch for: each of its blobs fails, in its place.
-                .flat_map(|(w, part)| w.join().unwrap_or_else(|_| vec![Some(Undecryptable::Fails); part.len()]))
-                .collect::<Vec<_>>()
-        })
-        .into_iter()
-        .chain(std::iter::repeat(Some(Undecryptable::Fails)))
-        .take(blobs.len())
-        .collect()
+        parallel_map(blobs, |(id, path)| self.judge(id, path))
+            .into_iter()
+            .map(|judged| judged.unwrap_or(Some(Undecryptable::Fails)))
+            .collect()
     }
 
     /// The bytes of each blob of `ids`, keyed by its id.
@@ -171,13 +162,9 @@ impl Repo {
         let index =
             snap.as_ref().map(|s| s.index.keys().chain(s.unmerged.iter()).cloned().collect()).map_err(|e| (*e).clone());
         let index_file = snap.as_ref().ok().and_then(|s| s.index_file.as_deref());
-        let untracked =
-            self.staged_output(index_file, "ls-files --others", ["ls-files", "-z", "--others"]).map(|out| {
-                out.split(|b| *b == 0)
-                    .filter(|p| !p.is_empty())
-                    .map(|p| String::from_utf8_lossy(p).into_owned())
-                    .collect()
-            });
+        let untracked = self
+            .staged_output(index_file, "ls-files --others", ["ls-files", "-z", "--others"])
+            .map(|out| names(&out).collect());
         // git's path, relative to the store as pinax names it (brain.py 2835–2836): an absolute one from git would
         // resolve the store's links (macOS's /var is /private/var) and name another path than the store's.
         let info = match self.git.run(["rev-parse", "--git-path", "info/attributes"]) {
@@ -214,34 +201,18 @@ impl PushRange for Repo {
     }
 
     fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError> {
-        let mut args = vec!["rev-list".to_owned(), "--objects".to_owned()];
+        // git lists the blobs alone (`object:type=blob`), a blob a ref names among them (`--filter-provided-objects`
+        // leaves out the commits and tags named, never a blob).
+        let mut args: Vec<String> = ["rev-list", "--objects", "--filter=object:type=blob", "--filter-provided-objects"]
+            .map(str::to_owned)
+            .to_vec();
         args.extend(range_args(range));
         let objects = match self.git.run(&args) {
             RunOutcome::Ok(out) => listed_objects(&out.stdout),
             out => return Err(PushRangeError(failure("rev-list --objects", &out))),
         };
-        let ids: BTreeSet<&str> = objects.iter().map(|(id, _)| id.as_str()).collect();
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let input: String = ids.iter().map(|id| format!("{id}\n")).collect();
-        let command = self.git.command(["cat-file", "--batch-check"]).map_err(|r| PushRangeError(r.0))?;
-        let types: BTreeMap<String, String> = match command.stdin(input).run() {
-            RunOutcome::Ok(out) => String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .filter_map(|l| {
-                    let mut words = l.split(' ');
-                    Some((words.next()?.to_owned(), words.next()?.to_owned()))
-                })
-                .collect(),
-            out => return Err(PushRangeError(failure("cat-file --batch-check", &out))),
-        };
-        if let Some(missing) = ids.iter().find(|id| !types.contains_key(**id)) {
-            return Err(PushRangeError(format!("git cat-file --batch-check: no answer for {missing}")));
-        }
         objects
             .into_iter()
-            .filter(|(id, _)| types.get(id.as_str()).is_some_and(|t| t == "blob"))
             // A path that is no store path, or a blob no tree holds, is read as an error, never passed over: the blob
             // is still in the history.
             .map(|(id, path)| match path.as_deref().map(RelPath::new) {
@@ -291,6 +262,18 @@ mod tests {
         let out = format!("{a}\n{a} \n{a} projects/p q.md\nnot-an-id x\n");
         let id = ObjectId::parse(&a).expect("an id");
         assert_eq!(listed_objects(out.as_bytes()), [(id.clone(), None), (id, Some("projects/p q.md".to_owned()))]);
+    }
+
+    #[test]
+    fn each_blob_is_named_by_the_first_commit_that_brought_it() {
+        let (c1, c2, null, a, b) = ("c".repeat(40), "d".repeat(40), "0".repeat(40), "a".repeat(40), "b".repeat(40));
+        let out = format!(
+            "\u{1}{c1}\0\n:000000 100644 {null} {a} A\0:000000 100644 {null} {b} A\0\
+             \u{1}{c2}\0\n:100644 100644 {a} {b} M\0x.md\0"
+        );
+        let id = |t: &str| ObjectId::parse(t).expect("an id");
+        // c1's second record's path starts with `:`: a path, never a record of its own.
+        assert_eq!(added_blobs(out.as_bytes()), BTreeMap::from([(id(&a), id(&c1)), (id(&b), id(&c2))]));
     }
 
     #[test]

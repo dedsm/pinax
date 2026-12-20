@@ -10,6 +10,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use pinax_kernel::py::repr;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{CRYPT_HEADER, Revision, Revisions, StoreFiles, is_ciphertext};
 
@@ -54,7 +55,7 @@ pub enum Cause {
 }
 
 /// Why the git-crypt filter cannot run (brain's `_filter_problem`): each of the three keys must name an existing
-/// executable by absolute path with git-crypt's verb, and `filter.git-crypt.required` must be true.
+/// executable by absolute path with git-crypt's verb, and git must read `filter.git-crypt.required` as true.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FilterProblem {
     /// The key is not set (or set to nothing).
@@ -65,7 +66,7 @@ pub enum FilterProblem {
     NotGitCrypt { key: &'static str, verb: &'static str, value: String },
     /// The program it names is not an executable file.
     MissingProgram { key: &'static str, program: String },
-    /// `filter.git-crypt.required` is not true.
+    /// git does not read `filter.git-crypt.required` as true: unset, false, or no boolean.
     NotRequired,
 }
 
@@ -141,8 +142,8 @@ fn filter_problem(probe: &dyn RepoProbe) -> Option<FilterProblem> {
             return Some(FilterProblem::MissingProgram { key, program: program.clone() });
         }
     }
-    let required = config.get(REQUIRED_KEY).map(|v| v.trim().to_lowercase()).unwrap_or_default();
-    if matches!(required.as_str(), "true" | "yes" | "on" | "1") { None } else { Some(FilterProblem::NotRequired) }
+    // git reads the boolean (true, yes, on, 1, a key set with no value…), never a match of its text here.
+    if probe.is_true(REQUIRED_KEY) { None } else { Some(FilterProblem::NotRequired) }
 }
 
 /// Whether anything but the key says the store is encrypted: the working `.gitattributes`, HEAD's, a `.git-crypt/`
@@ -304,39 +305,14 @@ impl fmt::Display for FilterProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             FilterProblem::NotSet { key } => write!(f, "{key} is not set"),
-            FilterProblem::Unreadable { key, value } => write!(f, "{key} cannot be read: {}", py_repr(value)),
+            FilterProblem::Unreadable { key, value } => write!(f, "{key} cannot be read: {}", repr(value)),
             FilterProblem::NotGitCrypt { key, verb, value } => {
-                write!(f, "{key} is not `<absolute git-crypt> {verb}`: {}", py_repr(value))
+                write!(f, "{key} is not `<absolute git-crypt> {verb}`: {}", repr(value))
             }
             FilterProblem::MissingProgram { key, program } => write!(f, "{key} names a missing program: {program}"),
             FilterProblem::NotRequired => write!(f, "{REQUIRED_KEY} is not true"),
         }
     }
-}
-
-/// `text` as Python's `repr` writes a string, as brain's messages quote a value: in single quotes, or double ones
-/// when it holds a single quote and no double one; the backslash, the quote, and the control characters escaped.
-/// No crate writes Python's repr, and it is a dozen lines (D-003).
-fn py_repr(text: &str) -> String {
-    let quote = if text.contains('\'') && !text.contains('"') { '"' } else { '\'' };
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push(quote);
-    for c in text.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\x{:02x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push(quote);
-    out
 }
 
 #[cfg(test)]
@@ -478,10 +454,6 @@ mod tests {
             assert_eq!(st.remedy().map(|r| r.to_string()).as_deref(), Some("pinax encrypt --repoint"));
             assert!(!st.needs_key());
         }
-        for yes in ["true", " Yes ", "on", "1", "TRUE"] {
-            let repo = unlocked().with_config("filter.git-crypt.required", yes);
-            assert_eq!(state(&repo, &MemoryRevisions::new(), &MemoryStore::new()), CryptState::Unlocked, "{yes:?}");
-        }
     }
 
     #[test]
@@ -512,13 +484,5 @@ mod tests {
             Some("pinax hooks --install first, then pinax encrypt --unlock (needs your GPG key)")
         );
         assert!(CryptState::Unlocked.with_hooks(false).hooks(), "only a locked store judges its hooks");
-    }
-
-    #[test]
-    fn python_repr() {
-        assert_eq!(py_repr("cat"), "'cat'");
-        assert_eq!(py_repr("it's"), "\"it's\"");
-        assert_eq!(py_repr("'\""), "'\\'\"'");
-        assert_eq!(py_repr("a\\b\n\t\x01é"), "'a\\\\b\\n\\t\\x01é'");
     }
 }

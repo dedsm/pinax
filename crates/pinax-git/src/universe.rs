@@ -15,6 +15,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_pages::ports::PageUniverse;
 use walkdir::WalkDir;
 
+use crate::listing::store_paths;
 use crate::repo::Repo;
 
 impl PageUniverse for Repo {
@@ -26,7 +27,7 @@ impl PageUniverse for Repo {
             None
         };
         let names = match listed {
-            Some(listing) => names(&listing),
+            Some(listing) => store_paths(&listing).collect(),
             None => walk(store),
         };
         let Ok(root) = store.canonicalize() else { return Vec::new() };
@@ -37,15 +38,6 @@ impl PageUniverse for Repo {
 /// Whether `path` is a regular file whose real path, its links followed, is under `root` (the store's real path).
 fn in_store(root: &Path, path: &Path) -> bool {
     path.is_file() && path.canonicalize().is_ok_and(|real| real.starts_with(root))
-}
-
-/// The paths of `git ls-files -z`'s output; a path that is not UTF-8 or not a store path names no page.
-fn names(listing: &[u8]) -> Vec<RelPath> {
-    listing
-        .split(|b| *b == 0)
-        .filter_map(|p| std::str::from_utf8(p).ok())
-        .filter_map(|p| RelPath::new(p).ok())
-        .collect()
 }
 
 /// Every file under `store`.

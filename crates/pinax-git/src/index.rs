@@ -5,7 +5,6 @@
 //! the one whose staged paths were checked is the one committed.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use pinax_commits::ports::{Blob, Index, IndexError, Recorded};
@@ -14,7 +13,8 @@ use pinax_gate::ports::StagedTree;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::CRYPT_HEADER;
 
-use crate::repo::{Repo, entries};
+use crate::listing::{entries, names};
+use crate::repo::Repo;
 
 /// Why a git run failed, as brain words a git refusal: its stderr, else its stdout, else the run's own detail.
 fn why(out: &RunOutcome) -> String {
@@ -28,25 +28,14 @@ fn why(out: &RunOutcome) -> String {
     said.or_else(|| out.detail().map(str::to_owned)).unwrap_or_default()
 }
 
-/// The paths of a `-z` listing: raw names, never quoted.
-fn names(bytes: &[u8]) -> Vec<String> {
-    bytes.split(|b| *b == 0).filter(|n| !n.is_empty()).map(|n| String::from_utf8_lossy(n).into_owned()).collect()
-}
-
 impl Repo {
-    /// The index file a commit hook was given, when it is the store's own; none for the store's default index.
-    fn index_file(&self) -> Option<PathBuf> {
-        let gitdir = self.git.run(["rev-parse", "--absolute-git-dir"]).ok()?;
-        self.own_index(Path::new(String::from_utf8_lossy(&gitdir).trim()))
-    }
-
     /// A git command on the index the commit records.
     fn on_index<I, S>(&self, args: I) -> Result<Command, IndexError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
     {
-        self.staged_command(self.index_file().as_deref(), args).map_err(IndexError::FixedClock)
+        self.staged_command(self.own_index(), args).map_err(IndexError::FixedClock)
     }
 
     /// The output of a git command on the index that must exit 0, or why it did not.
@@ -81,6 +70,7 @@ impl Repo {
             hook_index: self.hook_index.clone(),
             snapshot: OnceLock::new(),
             git_dir: self.git_dir.clone(),
+            own_index: self.own_index.clone(),
             remote_env: self.remote_env.clone(),
         }
     }
@@ -106,7 +96,7 @@ impl Index for Repo {
         if !renames {
             args.push("--no-renames");
         }
-        self.index_output(args).map(|out| names(&out))
+        self.index_output(args).map(|out| names(&out).collect())
     }
 
     fn add(&self, paths: &[RelPath]) -> Result<(), IndexError> {
@@ -134,7 +124,7 @@ impl Index for Repo {
     fn listed(&self) -> Result<Vec<RelPath>, IndexError> {
         let out = self.index_output(["ls-files", "--cached", "-z"])?;
         // A path that is not a store path names no page and no generated file.
-        Ok(names(&out).iter().filter_map(|n| RelPath::new(n).ok()).collect())
+        Ok(names(&out).filter_map(|n| RelPath::new(&n).ok()).collect())
     }
 
     fn hash(&self, path: &RelPath, text: &str) -> Result<Blob, IndexError> {

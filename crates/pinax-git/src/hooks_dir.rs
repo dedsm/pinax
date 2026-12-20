@@ -10,22 +10,13 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use pinax_commits::ports::{HookFile, HooksDir};
+use pinax_encryption::ports::RepoProbe;
 use pinax_exec::run::RunOutcome;
 
 use crate::repo::Repo;
 
 /// The git config key that names the directory git runs hooks from.
 const HOOKS_PATH: &str = "core.hooksPath";
-
-impl Repo {
-    /// The directory the common git directory is, as git names it (`rev-parse --git-common-dir`, from the store),
-    /// none when git cannot say.
-    fn common_dir(&self) -> Option<PathBuf> {
-        let out = self.git.run(["rev-parse", "--git-common-dir"]).ok()?;
-        let dir = String::from_utf8_lossy(&out).trim().to_owned();
-        (!dir.is_empty()).then(|| self.git.store().join(dir))
-    }
-}
 
 impl HooksDir for Repo {
     fn location(&self) -> PathBuf {

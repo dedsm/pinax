@@ -36,29 +36,50 @@ fn blob_id(text: &str) -> Option<BlobId> {
     (!text.bytes().all(|b| b == b'0')).then(|| BlobId(text.to_owned()))
 }
 
-/// The changes of `--raw -z` output (`:<mode> <mode> <id> <id> <status>\0<path>\0`, each record perhaps after a
-/// newline): regular files only, a type change read as a modification; a path that is not a store path names no page.
-fn raw_changes(bytes: &[u8]) -> Vec<Change> {
+/// One record of `--raw -z` output: its two modes, its two blob ids, its status, and its path as git wrote it.
+pub(crate) struct Raw<'a> {
+    pub(crate) modes: [&'a str; 2],
+    pub(crate) ids: [&'a str; 2],
+    pub(crate) status: &'a str,
+    pub(crate) path: &'a [u8],
+}
+
+/// The records of `--raw -z` output (`:<mode> <mode> <id> <id> <status>\0<path>\0`, each perhaps after a newline):
+/// a field is a record only where one is due, never a path that starts with `:`. The one reader of git's `--raw`
+/// output: the activity clock's changes and the commit that brought each blob a push sends both read through it.
+pub(crate) fn raw_records(bytes: &[u8]) -> Vec<Raw<'_>> {
     let mut fields = bytes.split(|b| *b == 0);
     let mut found = Vec::new();
     while let Some(field) = fields.next() {
-        let field = String::from_utf8_lossy(field);
-        let Some(meta) = field.trim_start_matches('\n').strip_prefix(':') else { continue };
+        let Some(meta) = std::str::from_utf8(field).ok().and_then(|f| f.trim_start_matches('\n').strip_prefix(':'))
+        else {
+            continue;
+        };
         let Some(path) = fields.next() else { break };
         let words: Vec<&str> = meta.split(' ').collect();
-        let [old_mode, new_mode, old, new, status] = words.as_slice() else { continue };
-        if !FILE_MODES.contains(old_mode) || !FILE_MODES.contains(new_mode) {
-            continue;
+        if let [old_mode, new_mode, old, new, status] = words[..] {
+            found.push(Raw { modes: [old_mode, new_mode], ids: [old, new], status, path });
         }
-        let kind = match status.chars().next() {
-            Some('A') => ChangeKind::Added,
-            Some('D') => ChangeKind::Deleted,
-            _ => ChangeKind::Modified,
-        };
-        let Some(path) = std::str::from_utf8(path).ok().and_then(|p| RelPath::new(p).ok()) else { continue };
-        found.push(Change { kind, old: blob_id(old), new: blob_id(new), path });
     }
     found
+}
+
+/// The changes of `--raw -z` output: regular files only, a type change read as a modification; a path that is not a
+/// store path names no page.
+fn raw_changes(bytes: &[u8]) -> Vec<Change> {
+    raw_records(bytes)
+        .into_iter()
+        .filter(|raw| raw.modes.iter().all(|mode| FILE_MODES.contains(mode)))
+        .filter_map(|raw| {
+            let kind = match raw.status.chars().next() {
+                Some('A') => ChangeKind::Added,
+                Some('D') => ChangeKind::Deleted,
+                _ => ChangeKind::Modified,
+            };
+            let path = std::str::from_utf8(raw.path).ok().and_then(|p| RelPath::new(p).ok())?;
+            Some(Change { kind, old: blob_id(raw.ids[0]), new: blob_id(raw.ids[1]), path })
+        })
+        .collect()
 }
 
 /// The commits of `log --raw -z` output in `FORMAT`.
@@ -134,7 +155,7 @@ impl History for Repo {
             return Ok(Repository::Failed(out.detail().unwrap_or("rev-parse").to_owned()));
         };
         // The cache's place, which the clock reads next: asked here once.
-        self.git_dir.get_or_init(|| Some(PathBuf::from(git_dir)));
+        self.git_dir.get_or_init(|| Ok(PathBuf::from(git_dir)));
         if shallow == "true" {
             return Ok(Repository::Shallow);
         }

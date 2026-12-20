@@ -220,7 +220,7 @@ A refactor bundle of the git adapter, with the one fix its config swap makes:
 - **Risk**: high: `crates/pinax-git/**` and `crates/pinax-encryption/**` are high triggers; the git directory found
   once decides which index every read of the commit gate uses, a hook's own index among them, and the filter's
   boolean is the crypt state every writer obeys.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST82
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt_status.rs tests/tests/commit.rs tests/tests/check_staged.rs tests/tests/hooks.rs tests/tests/push_rules.rs tests/tests/activity_cache.rs && scripts/dev check`
