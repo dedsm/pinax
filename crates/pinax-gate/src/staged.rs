@@ -23,7 +23,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_config::validate::STORE_FILE;
 use pinax_encryption::state::CryptState;
-use pinax_kernel::difflib;
 use pinax_kernel::finding::{Finding, FindingSource, Rule, Severity};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
@@ -33,7 +32,7 @@ use pinax_links::lint::{EXTRA_SOURCES, StillCiphertext, lint};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 use pinax_pages::statelint::readings;
-use pinax_pages::validate::{self, Added, RAW_DIR, Store, judged, personal, refers_to, validate_page};
+use pinax_pages::validate::{self, Added, RAW_DIR, Store, added_lines, judged, personal, refers_to, validate_page};
 use pinax_pages::{horizon, milestones};
 
 use crate::crypt_rules::{self, has_markers, marker_finding};
@@ -115,7 +114,8 @@ impl Snapshot {
         // Every markdown file the commit writes: its pages' rules and G7 read the lines it adds.
         let held: Vec<RelPath> = written.iter().filter(|p| texts.contains_key(*p)).cloned().collect();
         let heads = tree.head_texts(&held)?;
-        let added = held.iter().map(|p| (p.clone(), added(heads.get(p).map(String::as_str), &texts[p]))).collect();
+        let added =
+            held.iter().map(|p| (p.clone(), added_lines(heads.get(p).map(String::as_str), &texts[p]))).collect();
         let raw_modified = tree.changed(Change::Modified, Some(RAW_DIR))?;
         let new_files = tree.changed(Change::Added, None)?;
         Ok(Snapshot { listed, texts, written, added, raw_modified, new_files })
@@ -130,21 +130,6 @@ impl Snapshot {
     pub fn new_files(&self) -> &[RelPath] {
         &self.new_files
     }
-}
-
-/// The lines `text` adds to `head`, HEAD's text of the page (brain's `_staged_added_lines`), by their numbers from
-/// 1: `similar`'s insertions and replacements between the two (`difflib::changes`), every line of a page HEAD lacks.
-/// Where git's indent heuristic would place a run of identical inserted lines elsewhere, a line's number may move by
-/// one; which lines are added does not.
-fn added(head: Option<&str>, text: &str) -> Added {
-    let Some(head) = head else {
-        let lines = if text.is_empty() { 0 } else { text.split('\n').count() };
-        return (1..=lines).collect();
-    };
-    // Each line with its newline, as git compares them: a last line that gains its newline is changed.
-    let old: Vec<&str> = head.split_inclusive('\n').collect();
-    let new: Vec<&str> = text.split_inclusive('\n').collect();
-    difflib::changes(&old, &new).into_iter().flat_map(|(_, inserted)| inserted).map(|i| i + 1).collect()
 }
 
 /// The store's files as the commit records them: a path the index does not hold is missing.
@@ -442,15 +427,5 @@ mod tests {
         assert_eq!(verdict(&tree).errors().count(), 0, "a marker the commit does not add");
         tree.head.insert(at, "a\n".to_owned());
         assert_eq!(said(verdict(&tree).errors()), ["notes/n.md: unresolved conflict markers"]);
-    }
-
-    #[test]
-    fn the_added_lines_are_those_the_index_inserts_or_replaces() {
-        assert_eq!(added(None, "a\nb\n"), BTreeSet::from([1, 2, 3]), "a page HEAD lacks: every line");
-        assert_eq!(added(None, ""), BTreeSet::new());
-        assert_eq!(added(Some("a\nb\nc\n"), "a\nb\nc\n"), BTreeSet::new());
-        assert_eq!(added(Some("a\nb\nc\n"), "a\nx\nc\nd\n"), BTreeSet::from([2, 4]));
-        assert_eq!(added(Some("a\nb\nc\n"), "c\n"), BTreeSet::new(), "a deletion adds nothing");
-        assert_eq!(added(Some("a"), "a\n"), BTreeSet::from([1]), "a last line given its newline is changed");
     }
 }

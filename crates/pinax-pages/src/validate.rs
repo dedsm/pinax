@@ -15,6 +15,7 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use pinax_kernel::date::Date;
+use pinax_kernel::difflib::changes;
 use pinax_kernel::finding::Finding;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
@@ -183,6 +184,21 @@ pub struct Store<'a> {
 
 /// The lines a staged commit adds to a page, by their numbers in its text, from 1 (brain's `_staged_added_lines`).
 pub type Added = BTreeSet<usize>;
+
+/// The lines `text` adds to `head`, HEAD's text of the page (brain's `_staged_added_lines`), by their numbers from
+/// 1: `similar`'s insertions and replacements between the two (`changes`), every line of a page HEAD lacks.
+/// Where git's indent heuristic would place a run of identical inserted lines elsewhere, a line's number may move by
+/// one; which lines are added does not.
+pub fn added_lines(head: Option<&str>, text: &str) -> Added {
+    let Some(head) = head else {
+        let lines = if text.is_empty() { 0 } else { text.split('\n').count() };
+        return (1..=lines).collect();
+    };
+    // Each line with its newline, as git compares them: a last line that gains its newline is changed.
+    let old: Vec<&str> = head.split_inclusive('\n').collect();
+    let new: Vec<&str> = text.split_inclusive('\n').collect();
+    changes(&old, &new).into_iter().flat_map(|(_, inserted)| inserted).map(|i| i + 1).collect()
+}
 
 /// What the page at `path` breaks, `page` being its frontmatter (none when it has none), `required` whether it must
 /// have some, `extra` the fields the store declares, and `added` the lines a staged commit adds to it (none outside
@@ -487,5 +503,15 @@ mod tests {
             said(&refers_to(&pages)),
             ["resources/s.md: 'with' names [[x]], which is not a person page (tag person)"]
         );
+    }
+
+    #[test]
+    fn the_added_lines_are_those_the_index_inserts_or_replaces() {
+        assert_eq!(added_lines(None, "a\nb\n"), BTreeSet::from([1, 2, 3]), "a page HEAD lacks: every line");
+        assert_eq!(added_lines(None, ""), BTreeSet::new());
+        assert_eq!(added_lines(Some("a\nb\nc\n"), "a\nb\nc\n"), BTreeSet::new());
+        assert_eq!(added_lines(Some("a\nb\nc\n"), "a\nx\nc\nd\n"), BTreeSet::from([2, 4]));
+        assert_eq!(added_lines(Some("a\nb\nc\n"), "c\n"), BTreeSet::new(), "a deletion adds nothing");
+        assert_eq!(added_lines(Some("a"), "a\n"), BTreeSet::from([1]), "a last line given its newline is changed");
     }
 }
