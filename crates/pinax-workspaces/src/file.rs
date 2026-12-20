@@ -30,6 +30,9 @@ const SECTIONS: [&str; 2] = ["Ignored", "Snoozed"];
 static HEADING: LazyLock<Regex> = LazyLock::new(|| pattern(r"^##\s+(.+?)\s*$"));
 static ITEM: LazyLock<Regex> = LazyLock::new(|| pattern(r"^- `([^`]+)`(?:.*?(\d{4}-\d{2}-\d{2}))?"));
 
+/// A run of blank lines, which the file keeps as one.
+static BLANK_RUN: LazyLock<Regex> = LazyLock::new(|| pattern(r"\n{3,}"));
+
 fn pattern(p: &str) -> Regex {
     Regex::new(p).unwrap_or_else(|e| unreachable!("a valid pattern: {e}"))
 }
@@ -140,15 +143,7 @@ impl File {
             out.extend([String::new(), format!("## {name}")]);
             out.extend(body(name));
         }
-        let joined = out.join("\n");
-        let mut text = String::with_capacity(joined.len());
-        let mut newlines = 0;
-        for c in joined.chars() {
-            newlines = if c == '\n' { newlines + 1 } else { 0 };
-            if newlines <= 2 {
-                text.push(c);
-            }
-        }
+        let text = BLANK_RUN.replace_all(&out.join("\n"), "\n\n").into_owned();
         format!("{}\n", text.trim_end_matches('\n'))
     }
 }

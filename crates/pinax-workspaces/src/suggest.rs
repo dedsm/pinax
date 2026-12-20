@@ -15,7 +15,9 @@ use crate::identity::{Kind as WsKind, Workspace};
 ///
 /// Our own scan over the regex crate's matches (D-003): brain's pattern bounds the word with lookarounds
 /// (`(?<![a-z0-9])…(?![a-z0-9])`), which the regex crate does not have; a match that fails a bound is dropped and the
-/// scan resumes one character on, as Python's search and findall do.
+/// scan resumes one character on, as Python's search and findall do. fancy-regex has lookarounds, but a second regex
+/// engine (a backtracking one) for two one-character bounds costs more than these few lines; and bounding the word by
+/// consuming its neighbours (`(?:^|[^a-z0-9])…`) would miss a word whose left neighbour ended the match before.
 struct Word(Regex);
 
 impl Word {
