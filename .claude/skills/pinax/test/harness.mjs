@@ -437,11 +437,23 @@ export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/S
 // A landed build as its report has it: the loop its brief ran on, its cost and time, its findings by severity and the
 // CI runs red on its pushed head (none known when null); given, the risk it declared, its findings by reviewer kind and
 // its builder's reading before its first write. Its findings are the general reviewer's unless `byKind` says otherwise.
-export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, reading = null } = {}) => {
+export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, reading = null, scout = null } = {}) => {
   const r = reportOf(story, { size, dollars, at, start: at, end: at })
   r.usage.minutes = minutes
   // The builder's reading before its first write, as its report recorded it (ST72); none for a report from before.
   if (reading) r.reading = reading
+  // A build the scout's trial covered (ST86): briefed with a scout, and the scout's role, its dollars as given.
+  if (scout) {
+    r.models = { ...(r.models || {}), scout: { model: 'haiku', trial: true } }
+    r.usage.roles.scout = {
+      model: 'claude-haiku-5-5',
+      tokens: { input: 200, output: 20000, cache_read: 2000000, cache_write: 100000 },
+      dollars: scout.dollars,
+      requests: 25,
+      tools: { Read: 10, Bash: 10 },
+      failures: 0,
+    }
+  }
   r.ran_on = ranOn
   const n = Object.values(severities).reduce((a, b) => a + b, 0)
   r.review = { findings: n, fixed: n, rejected: 0, severities, by_kind: byKind || { general: { findings: n, severities } } }
@@ -457,6 +469,29 @@ export const series = (w, day, n, ranOn, opts = {}, first = 0) => {
     stories.push(story)
   }
   return stories
+}
+// A retro held at `at`, as the retro step records one in the clone's shared git directory.
+export const retroHeld = (w, at, landed = 1) => {
+  const shared = path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'pinax-loop')
+  fs.mkdirSync(shared, { recursive: true })
+  fs.appendFileSync(path.join(shared, 'retros.jsonl'), `${JSON.stringify({ at, landed, crossed: [], proposals: [] })}\n`)
+}
+// The scout of a build (ST86), as Claude Code records one: an agent of session-1 of the scout's type, told only to read
+// the brief given, its requests on Haiku from `at` on, a second apart, its last message the digest given.
+export const scoutAgent = (w, id, briefFile, digest, { at = new Date().toISOString(), requests = 2, use = usage(100000, 1000, 10000), type = 'pinax-scout', description = 'scout' } = {}) => {
+  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
+  fs.mkdirSync(folder, { recursive: true })
+  const t0 = Date.parse(at)
+  const lines = [
+    { type: 'user', timestamp: at, message: { role: 'user', content: `Read ${briefFile} and do what it says.` } },
+    ...Array.from({ length: requests }, (_, i) => ({
+      type: 'assistant',
+      timestamp: new Date(t0 + (i + 1) * 1000).toISOString(),
+      message: { id: `${id}-${i + 1}`, model: 'claude-haiku-5-5', content: [{ type: 'text', text: i === requests - 1 ? digest : 'Reading.' }], usage: use },
+    })),
+  ]
+  fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
+  fs.writeFileSync(path.join(folder, `agent-${id}.meta.json`), JSON.stringify({ agentType: type, description }))
 }
 export const tallied = (w) => {
   const json = w.loop('tally', '--json')

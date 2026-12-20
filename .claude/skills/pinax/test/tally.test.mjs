@@ -16,7 +16,7 @@ test('every measure the tally prints is declared once in the config with the dec
   assert.equal(new Set(keys).size, keys.length, `each declared once: ${keys}`)
   for (const m of declared) {
     assert.ok(m.key && m.measure && m.decision, `each names its measure and its decision: ${JSON.stringify(m)}`)
-    if (m.retires) assert.ok(m.retires.when && ['trial', 'cache', 'retro'].includes(m.retires.rule), `a retirement says when, by a rule the tally reads: ${JSON.stringify(m)}`)
+    if (m.retires) assert.ok(m.retires.when && ['trial', 'cache', 'retro', 'scout'].includes(m.retires.rule), `a retirement says when, by a rule the tally reads: ${JSON.stringify(m)}`)
   }
   // Every measure the tally can print has its entry: one with none is refused here.
   const { PRINTED } = await import(path.join(LOOP, 'tally.mjs'))
