@@ -46,6 +46,22 @@ pub fn meeting_with(sid: &str, date: &str, status: &str, topics: &[&str], decisi
     )
 }
 
+/// An evidence page titled Evidence (brain's `evidence_page`), created on 2026-12-01: about `subject` when one is
+/// given, its `## Evidence` section holding `lines`.
+pub fn evidence_page(subject: Option<&str>, lines: &[&str]) -> String {
+    let extra = subject.map(|s| format!("subject: \"[[{s}]]\"\n")).unwrap_or_default();
+    let body: String = lines.iter().map(|l| format!("{l}\n")).collect();
+    format!("{}\n## Evidence\n\n{body}", fm("Evidence", "resource", "active", &["evidence"], &extra))
+}
+
+/// A review page titled Review (brain's `review`), of `status`, created on `created`, due on `due`, under the example
+/// area, about `subject` (you when none), with `body`.
+pub fn review_page(due: &str, status: &str, subject: Option<&str>, created: &str, body: &str) -> String {
+    let who = subject.map(|s| format!("subject: \"[[{s}]]\"\n")).unwrap_or_default();
+    let extra = format!("due: {due}\nparent: \"[[example-area]]\"\n{who}");
+    format!("{}{body}", dated("Review", status, created, &["perf-review"], &extra))
+}
+
 impl Sandbox {
     /// Writes a person page at `resources/<slug>.md`; its path.
     #[track_caller]

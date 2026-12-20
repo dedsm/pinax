@@ -25,6 +25,7 @@ mod mv;
 mod new;
 mod normalize;
 mod notify;
+mod perf;
 mod q;
 mod reindex;
 mod review;
@@ -334,6 +335,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Snooze(args) => workspaces::snooze(args, cx, out),
         Command::Meet(args) => meet::run(args, cx, out, err),
         Command::Evidence(args) => evidence::run(args, cx, out),
+        Command::Perf(args) => perf::run(args, cx, out),
     };
     match ran {
         Ok(status) => Ok(status),

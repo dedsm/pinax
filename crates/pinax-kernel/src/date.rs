@@ -144,6 +144,15 @@ impl fmt::Display for CadenceError {
     }
 }
 
+impl Cadence {
+    /// `k` of it (`3m` times 2 is `6m`): none when the count overflows. A date `k` cadences after another is that
+    /// many counted from it, never one cadence after another `k` times, so a month clamped to a short month does not
+    /// drag the dates after it down (a review cycle's `anchor + k·cycle`).
+    pub fn times(self, k: u32) -> Option<Cadence> {
+        Some(Cadence { count: self.count.checked_mul(k)?, unit: self.unit })
+    }
+}
+
 impl FromStr for Cadence {
     type Err = CadenceError;
 

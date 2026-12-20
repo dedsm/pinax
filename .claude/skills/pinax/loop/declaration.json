@@ -627,6 +627,8 @@
             "crates/pinax-meetings/src/series.rs",
             "crates/pinax-meetings/src/meet.rs",
             "crates/pinax-meetings/src/items.rs",
+            "crates/pinax-meetings/src/prepare.rs",
+            "crates/pinax-meetings/src/perf.rs",
             "crates/pinax-meetings/src/evidence.rs",
             "crates/pinax-meetings/src/successors.rs"
           ]

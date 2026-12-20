@@ -15,14 +15,21 @@
 //! reads them, and `check` and the gate keep them: their form, one page per subject, and in the gate prepend-only,
 //! judged from HEAD (`successors`, `rules`).
 //!
+//! A performance review (`perf`) gathers its subject's evidence and milestones for its window and keeps them in a
+//! generated region of its page; a declared review cycle (`cycles`) says when the next one is due, and the day and
+//! health say when its page is missing (`prepare`).
+//!
 //! The domain is pure: it reads the store's files through the kernel's StoreFiles and is given the files git sees and
 //! the clock's reading; what to write comes back as a value.
 
+pub mod cycles;
 pub mod evidence;
 pub mod generated;
 pub mod items;
 pub mod meet;
 pub mod neutral;
+pub mod perf;
+pub mod prepare;
 pub mod relocate;
 pub mod rules;
 pub mod sensitive;

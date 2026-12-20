@@ -146,7 +146,7 @@ gathers and its region), 6134–6212 (review cycles), 8333–8359 (the day's Pre
 - **Size**: M: one command and its two contracts, with the cycle its token and its day section read.
 - **Risk**: low: a new command and its contracts, with a token and a day section that appear only for people with
   review cycles.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST33
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/perf.rs && scripts/dev test tests/tests/reviews.rs && scripts/dev check`

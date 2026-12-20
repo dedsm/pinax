@@ -145,6 +145,8 @@ pub struct Flags<'a> {
     pub evidence: bool,
     /// `--subject`: a person, or `me`.
     pub subject: Option<&'a str>,
+    /// `--perf-review`, which takes `--subject` too (`perf::asked` judges it).
+    pub perf_review: bool,
 }
 
 /// The evidence page `flags` ask `new <kind>` for, created at `at` (today `today`), or none when `--evidence` is not
@@ -155,7 +157,7 @@ pub fn asked(kind: Kind, flags: &Flags<'_>, at: LocalDateTime, today: Date) -> R
         return Err(bad("--evidence applies to `new resource`"));
     }
     if !flags.evidence {
-        if flags.subject.is_some() {
+        if flags.subject.is_some() && !flags.perf_review {
             return Err(bad("--subject applies to --perf-review and --evidence"));
         }
         return Ok(None);
@@ -330,7 +332,7 @@ fn is_title(line: &str) -> bool {
 
 /// The line after the blank lines and the opening comment (when there is one) that follow a heading at `start`, `end`
 /// the section's end: where the section's own content begins.
-fn after_leading_comment(lines: &[String], start: usize, end: usize) -> usize {
+pub(crate) fn after_leading_comment(lines: &[String], start: usize, end: usize) -> usize {
     let blank = |l: &String| strip(l).is_empty();
     let mut j = start;
     while j < end && blank(&lines[j]) {

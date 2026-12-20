@@ -1,4 +1,5 @@
-//! Running `<dstask> show-open --` and parsing what it prints into Promises' tasks, once (brain.py 6616–6647).
+//! Running `<dstask> show-open --` or `show-resolved --` and parsing what it prints into Promises' tasks, once
+//! (brain.py 6616–6647).
 //!
 //! Without PINAX_DSTASK, a missing repository (DSTASK_GIT_REPO, else `~/.dstask`) is absent and dstask is not run; a
 //! program that is not found is absent too. A failure, a timeout, or output that is not a JSON list is unavailable
@@ -31,6 +32,17 @@ impl Dstask {
 
 impl Tasks for Dstask {
     fn show_open(&self, timeout_seconds: u64) -> Answer {
+        self.show("show-open", timeout_seconds)
+    }
+
+    fn show_resolved(&self, timeout_seconds: u64) -> Answer {
+        self.show("show-resolved", timeout_seconds)
+    }
+}
+
+impl Dstask {
+    /// What `<dstask> <verb> --` lists (the `--` bypasses an active dstask context).
+    fn show(&self, verb: &str, timeout_seconds: u64) -> Answer {
         if self.tool.source() != Source::Variable {
             match &self.repo {
                 None => return Answer::Absent("no dstask repository: no home directory".into()),
@@ -40,10 +52,8 @@ impl Tasks for Dstask {
                 Some(_) => {}
             }
         }
-        let outcome = Command::new(self.tool.program())
-            .args(["show-open", "--"])
-            .timeout(Duration::from_secs(timeout_seconds))
-            .run();
+        let outcome =
+            Command::new(self.tool.program()).args([verb, "--"]).timeout(Duration::from_secs(timeout_seconds)).run();
         match outcome {
             RunOutcome::Ok(out) => tasks(&out.stdout),
             RunOutcome::Unavailable(failure) if failure.did_not_run() && failure.detail.contains("not found") => {
@@ -106,6 +116,8 @@ struct Raw {
     created: String,
     #[serde(default, deserialize_with = "text")]
     due: String,
+    #[serde(default, deserialize_with = "text")]
+    resolved: String,
 }
 
 /// A task's id: the number dstask prints, or anything else, read as its text (null is none, `Option`'s).
@@ -153,6 +165,7 @@ impl From<Raw> for Task {
             priority: raw.priority,
             created: date_of(&raw.created),
             due: date_of(&raw.due),
+            resolved: date_of(&raw.resolved),
         }
     }
 }
@@ -166,7 +179,8 @@ mod tests {
     #[test]
     fn a_list_of_objects_is_the_tasks() {
         let out = br#"[{"uuid":"u1","id":4,"status":"pending","tags":["a","b"],"project":"p","summary":"s",
-            "priority":"P1","created":"2026-12-04T23:59:00-05:00","due":"0001-01-01T00:00:00Z"}, 3, {"uuid":"u2"}]"#;
+            "priority":"P1","created":"2026-12-04T23:59:00-05:00","due":"0001-01-01T00:00:00Z",
+            "resolved":"2026-12-22T10:00:00+01:00"}, 3, {"uuid":"u2"}]"#;
         let Answer::Tasks(tasks) = tasks(out) else { panic!("tasks") };
         assert_eq!(
             tasks[0],
@@ -180,6 +194,7 @@ mod tests {
                 priority: "P1".into(),
                 created: "2026-12-04".parse().ok(),
                 due: None,
+                resolved: "2026-12-22".parse().ok(),
             }
         );
         assert_eq!((tasks.len(), &tasks[1].id, tasks[1].project.as_str()), (2, &TaskId::Missing, ""));

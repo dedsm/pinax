@@ -35,6 +35,7 @@ use pinax_links::blanking::texts;
 use pinax_links::generated::{Entry, INDEX};
 use pinax_links::lint::lint;
 use pinax_meetings::items::Meetings;
+use pinax_meetings::prepare::Reviews;
 use pinax_pages::discover;
 use pinax_pages::milestones::scan;
 use pinax_pages::page::Page;
@@ -173,8 +174,9 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         if meetings_on { pinax_meetings::sensitive::set(&nodes).into_keys().collect() } else { BTreeSet::new() };
     let index = RefIndex::of(&nodes);
     let meetings = Meetings::new(&nodes, &index, &config, &sensitive, cx.clock.today());
-    let dated: Vec<&dyn DatedSource> = if meetings_on { vec![&meetings] } else { Vec::new() };
-    let token_sources: Vec<&dyn TokenSource> = if meetings_on { vec![&meetings] } else { Vec::new() };
+    let reviews = Reviews::new(&nodes, &index, &config, &sensitive, cx.clock.today());
+    let dated: Vec<&dyn DatedSource> = if meetings_on { vec![&meetings, &reviews] } else { Vec::new() };
+    let token_sources: Vec<&dyn TokenSource> = if meetings_on { vec![&meetings, &reviews] } else { Vec::new() };
     let reading = Reading {
         today: cx.clock.today(),
         sensitive: &sensitive,

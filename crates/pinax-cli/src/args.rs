@@ -14,6 +14,7 @@ use pinax_capture::rotate::{KEEP_ENTRIES, MAX_LINES};
 use pinax_encryption::refusal::CommandClass;
 use pinax_kernel::manual_table::{ManualTable, Table};
 use pinax_meetings::evidence::Flags as EvidenceFlags;
+use pinax_meetings::perf::Flags as PerfFlags;
 use pinax_meetings::series::Flags;
 use pinax_pages::new::Request;
 use pinax_pages::schema::{Attention, Horizon, Kind, Status};
@@ -123,6 +124,8 @@ pub enum Command {
     /// Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's
     /// evidence (pinax.evidence/1).
     Evidence(EvidenceArgs),
+    /// Performance reviews: gather a review's evidence, list the reviews, create the next one.
+    Perf(PerfArgs),
 }
 
 impl Command {
@@ -140,6 +143,7 @@ impl Command {
             Command::Links(args) => args.json,
             Command::Meet(args) => args.json,
             Command::Evidence(args) => args.json,
+            Command::Perf(args) => args.json,
             Command::Q(args) => args.json,
             Command::Review(args) => args.json,
             Command::Activity(args) => args.json || args.warm,
@@ -188,6 +192,12 @@ impl Command {
             Command::Evidence(args) if args.list && args.json => CommandClass::ContractRead,
             Command::Evidence(args) if args.list => CommandClass::PageReader,
             Command::Evidence(_) => CommandClass::Writer,
+            // perf's list: a document answers a locked store with its head; the other reads need the pages, and
+            // --new and --write write.
+            Command::Perf(args) if args.list && args.json => CommandClass::ContractRead,
+            Command::Perf(args) if args.list => CommandClass::PageReader,
+            Command::Perf(args) if args.new || args.write => CommandClass::Writer,
+            Command::Perf(_) => CommandClass::PageReader,
             Command::Reindex(args) if args.check && !args.staged => CommandClass::PageReader,
             Command::Reindex(_) => CommandClass::Writer,
             Command::Q(_) | Command::Activity(_) | Command::Review(_) => CommandClass::PageReader,
@@ -334,6 +344,25 @@ pub struct EvidenceArgs {
     /// With --list: the document (pinax.evidence/1).
     #[arg(long)]
     pub json: bool,
+}
+
+/// `perf`'s arguments.
+#[derive(Debug, clap::Args)]
+pub struct PerfArgs {
+    /// The review page to gather for; with --new, the person it is for (none: you).
+    pub page: Option<String>,
+    /// Keep the generated Evidence region in the review page.
+    #[arg(long)]
+    pub write: bool,
+    /// The document (pinax.perf/1, or with --list pinax.reviews/1).
+    #[arg(long)]
+    pub json: bool,
+    /// Read every subject's reviews.
+    #[arg(long)]
+    pub list: bool,
+    /// Create the page the declared cycle calls for.
+    #[arg(long)]
+    pub new: bool,
 }
 
 /// `check`'s arguments.
@@ -791,9 +820,13 @@ pub struct NewArgs {
     /// a person's).
     #[arg(long, group = "shape")]
     pub evidence: bool,
-    /// With --evidence: who it is about, a person page or me (the default).
+    /// With --evidence or --perf-review: who it is about, a person page or me (the default).
     #[arg(long, value_name = "P")]
     pub subject: Option<String>,
+    /// A performance review (resource + tags:[perf-review], one per review date: needs --due; a neutral ID for a
+    /// person's, with --subject).
+    #[arg(long, group = "shape")]
+    pub perf_review: bool,
 }
 
 impl NewArgs {
@@ -825,9 +858,14 @@ impl NewArgs {
         }
     }
 
+    /// The perf-review flags, as given.
+    pub fn perf_review(&self) -> PerfFlags<'_> {
+        PerfFlags { perf_review: self.perf_review, due: self.due.as_deref(), subject: self.subject.as_deref() }
+    }
+
     /// The evidence flags, as given.
     pub fn evidence(&self) -> EvidenceFlags<'_> {
-        EvidenceFlags { evidence: self.evidence, subject: self.subject.as_deref() }
+        EvidenceFlags { evidence: self.evidence, subject: self.subject.as_deref(), perf_review: self.perf_review }
     }
 
     /// The shape a flag asks for, when one does.

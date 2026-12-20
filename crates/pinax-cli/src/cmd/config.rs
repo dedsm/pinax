@@ -166,6 +166,10 @@ mod tests {
         fn show_open(&self, _: u64) -> pinax_promises::ports::Answer {
             pinax_promises::ports::Answer::Absent("none".into())
         }
+
+        fn show_resolved(&self, _: u64) -> pinax_promises::ports::Answer {
+            pinax_promises::ports::Answer::Absent("none".into())
+        }
     }
 
     impl MachineConfig for NoMachine {

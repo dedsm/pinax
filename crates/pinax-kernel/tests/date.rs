@@ -180,3 +180,18 @@ fn cadence_arithmetic_clamps_to_the_month_end_and_refuses_a_bad_spec() {
     assert_eq!(date("2026-01-31").add_months(-1), Some(date("2025-12-31")));
     assert_eq!(date("9999-12-01").add_cadence("1m".parse().expect("a cadence")), None);
 }
+
+// a review cycle's candidates, each counted from the anchor (brain's `_next_cycle_date`), never from the one before
+#[test]
+fn a_cadence_times_k_counts_from_its_start() {
+    let date = |s: &str| s.parse::<Date>().expect("a date");
+    let cadence: Cadence = "1m".parse().expect("a cadence");
+    let start = date("2026-01-31");
+    let each: Vec<Date> =
+        (1..=3).map(|k| start.add_cadence(cadence.times(k).expect("fits")).expect("a date")).collect();
+    assert_eq!(each, [date("2026-02-28"), date("2026-03-31"), date("2026-04-30")], "March is the 31st again");
+    let stepped = start.add_cadence(cadence).and_then(|d| d.add_cadence(cadence)).expect("a date");
+    assert_eq!(stepped, date("2026-03-28"), "one month at a time drags the day down");
+    assert_eq!(cadence.times(0).and_then(|c| start.add_cadence(c)), Some(start));
+    assert_eq!("4000000000d".parse::<Cadence>().ok().and_then(|c| c.times(2)), None, "a count that overflows");
+}
