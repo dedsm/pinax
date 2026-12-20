@@ -147,3 +147,53 @@ Brain's behaviour (brain.py lines): — (no behaviour: the channel the package a
 - **Open decisions**: none
 - **Done when**: `scripts/dev check --nix`
 - **Contexts**: Build and verification
+
+### ST93: A manual's untouched template is no owner's instructions
+
+A session is pointed at `PERSONAL.md` as the owner's instructions only when it says something its template does not,
+as brain's health judges it against its template: a store Pinax made, whose `PERSONAL.md` is Pinax's template, and an adopted brain store,
+whose `PERSONAL.md` is brain's v22 template, give no owner's-instructions line; a `PERSONAL.md` holding the owner's
+own text still gives it.
+
+- **AC93a** `test`: a store `pinax init` made, its `PERSONAL.md` untouched, gives no owner's-instructions line in
+  `pinax health --hook` nor in the session hook's context.
+- **AC93b** `test`: a brain v22 store whose `PERSONAL.md` is brain's template, adopted by `pinax sync`, gives none
+  either.
+- **AC93c** `test`: a store whose `PERSONAL.md` holds the owner's own text gives the line, and adoption keeps that
+  text unchanged.
+
+Brain's behaviour (brain.py lines): 9598–9610.
+
+A fix of ST27's health, which gives the line for any `PERSONAL.md` that is not blank, its own template included.
+Departure from brain, which compares with its one template: Pinax recognises brain's v22 template too, which an
+adopted store keeps (sync replaces no `PERSONAL.md`) and which differs from Pinax's only in naming its own sync; the
+trial adoption of the owner's store found it.
+
+- **Size**: XS: one judgment of the manual's text, against the templates it may still be.
+- **Risk**: medium: what every session is told to read before writing to the store.
+- **Status**: open
+- **Depends on**: ST27, ST37
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/health.rs tests/tests/adopt.rs tests/tests/session_hooks.rs && scripts/dev check`
+- **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); Command line (composition root)
+- **Commands**: `pinax health`
+
+### ST94: The skill answers to "my brain"
+
+The skill's description names the words its owner says for the store, "my brain" among them ("store this in my
+brain", "what's in my brain about X"), beside "second brain", so a session picks it for them as it picked brain's
+skill by its name.
+
+- **AC94a** `doc`: `skills/pinax/SKILL.md`'s description holds "my brain" and "second brain" with those examples.
+
+Brain's behaviour (brain.py lines): — (brain's skill, named `brain`: the word itself chose it)
+
+A fix of ST36's skill, which lost the word "brain" with the rename.
+
+- **Size**: XS: one description.
+- **Risk**: low: the words that choose the skill, nothing it does.
+- **Status**: open
+- **Depends on**: ST36
+- **Open decisions**: none
+- **Done when**: `scripts/dev check`
+- **Contexts**: Build and verification
