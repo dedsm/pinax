@@ -251,7 +251,7 @@ const landedBefore = (w, suite = {}, { story = 'ST00', minute = '31' } = {}) => 
   const r = reportOf(story, { dollars: 10, start: '2026-12-18T10:00:00Z', end: `2026-12-18T10:${minute}:00Z`, at: `2026-12-18T10:${minute}:00Z` })
   r.head = w.sh(['git', 'rev-parse', 'origin/main'])
   const phases = [['formatting', 1, 0.8], ['clippy', 30, 58], ['build', 8, 19], ['tests', 40, 100], ['scripts/check.d/loop', 50, 88]].map(([name, seconds, cpu]) => ({ name, seconds, cpu }))
-  r.suite = [{ commit: 'b'.repeat(40), wall_seconds: 120, checkout: w.work, warm: true, rust: true, phases, ...suite }]
+  r.suite = [{ commit: 'b'.repeat(40), wall_seconds: 120, checkout: w.work, warm: true, rust: true, crates: { clippy: 2, build: 2 }, phases, ...suite }]
   w.report(story, r)
   const elsewhere = reportOf('ST02', { dollars: 10, start: '2026-12-18T11:00:00Z', end: '2026-12-18T11:30:00Z', at: '2026-12-18T11:31:00Z' })
   elsewhere.head = 'c'.repeat(40)
@@ -351,6 +351,15 @@ test('the gate sets a check that compiled the workspace\'s crates only against a
   w.loop('gate')
   assert.equal(gateOf().suite?.rust, false)
   assert.equal(gateOf().suite?.against, 'ST03')
+
+  // A broad change compiles 15 of the workspace's crates where the base compiled 2: clippy's and the build's CPU scale
+  // with them, so those two phases are named and not set against the base; the others are.
+  plantPhases(w, phasesWith('clippy', (p) => [p[0], p[1], p[2], 200, 0, 15], phasesWith('build', (p) => [p[0], p[1], p[2], 90, 0, 15])))
+  said = w.loop('gate')
+  assert.equal(gateOf().suite?.against, 'ST00')
+  assert.deepEqual(gateOf().suite?.grew.map((g) => g.name), ['tests'], 'clippy and the build are not flagged')
+  assert.deepEqual(gateOf().suite?.apart, [{ name: 'clippy', crates: 15, before_crates: 2 }, { name: 'build', crates: 15, before_crates: 2 }])
+  assert.match(said.out + said.err, /compiled another number of the workspace's crates than ST00's same phase, not set against it: clippy \(15 crates, was 2\), build \(15 crates, was 2\)/)
 })
 
 test("the gate sets nothing against phases whose check counted no dependencies compiled", () => {

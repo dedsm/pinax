@@ -307,7 +307,7 @@ export const lastGated = (root, cfg, story, from, rust = true) => {
       .filter((r) => r && !oldShape(r) && r.status === 'landed' && r.story !== story && comparable(r, root, rust) && Number.isFinite(Date.parse(r.at)))
       .filter((r) => /^[0-9a-f]{40}$/.test(String(r.head)) && git(['merge-base', '--is-ancestor', r.head, from], { cwd: root, allow: true }) !== null)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, root, rust).phases }))
+      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, root, rust).phases, crates: comparable(r, root, rust).crates || {} }))
       .pop() || null
   )
 }
@@ -315,7 +315,10 @@ export const lastGated = (root, cfg, story, from, rust = true) => {
 // The phases of this run, where and how they were measured (this checkout; warm when clippy and the build compiled no
 // dependency; `rust` when they compiled a crate of the workspace), set against the same phases in the base's last gated
 // build measured alike (AC74, AC100): the build they are set against with its phases, and those whose own CPU grew past
-// the config's threshold. A run measured cold, or with no count of what it compiled, is set against nothing.
+// the config's threshold. A phase that counts the workspace's crates it compiled (clippy, the build) is set only against
+// the same phase that compiled as many: its CPU scales with them, so a broad change set against a narrow one is no
+// growth (`apart`, named, never flagged). A run measured cold, or with no count of what it compiled, is set against
+// nothing.
 const phasesAgainst = (root, cfg, story, from, reports, since) => {
   const read = phasesOf(reports, since)
   if (!read) return { phases: null }
@@ -323,18 +326,24 @@ const phasesAgainst = (root, cfg, story, from, reports, since) => {
   const warm = compiled ? Object.values(compiled).every((n) => n === 0) : null
   const rust = crates ? Object.values(crates).some((n) => n > 0) : null
   const own = { phases, checkout: root, warm, rust, compiled, crates }
-  const none = { ...own, against: null, before: null, grew: [] }
+  const none = { ...own, against: null, before: null, grew: [], apart: [] }
   if (warm !== true || rust === null) return none
   const last = lastGated(root, cfg, story, from, rust)
   if (!last) return none
   const { threshold, least } = timeCfg(cfg)
   const grew = []
+  const apart = []
   for (const p of phases) {
     const was = last.phases.find((x) => x.name === p.name)
     if (!was || !Number.isFinite(p.cpu) || !Number.isFinite(was.cpu)) continue
+    const [mine, theirs] = [crates?.[p.name], last.crates[p.name]]
+    if (mine !== undefined && mine !== theirs) {
+      apart.push({ name: p.name, crates: mine, before_crates: theirs ?? null })
+      continue
+    }
     if (p.cpu > was.cpu * threshold && p.cpu - was.cpu >= least) grew.push({ name: p.name, cpu: p.cpu, before: was.cpu })
   }
-  return { ...own, against: last.story, before: last.phases, grew }
+  return { ...own, against: last.story, before: last.phases, grew, apart }
 }
 
 // How the gate says its phases were measured: cold (and what compiled), or with nothing alike to set them against.
@@ -348,7 +357,8 @@ const measuredText = (suite) => {
     const kind = suite.rust ? "compiling the workspace's crates as this check did" : "compiling none of the workspace's crates, as this check did"
     return [`  set against: none: no landed build in the base measured its phases warm in this checkout ${kind}`]
   }
-  return []
+  if (!suite.apart?.length) return []
+  return [`  compiled another number of the workspace's crates than ${suite.against}'s same phase, not set against it: ${suite.apart.map((a) => `${a.name} (${a.crates} crates, was ${a.before_crates ?? 'uncounted'})`).join(', ')}`]
 }
 
 // The test files a `scripts/dev test` command's paths hold, as scripts/dev reads them: a loop test file, every loop

@@ -1259,6 +1259,8 @@ const timeLines = (cfg, gate) => {
     const own = `${p.name} ${p.seconds} s wall${Number.isFinite(p.cpu) ? `, ${p.cpu} CPU s` : ''}`
     if (!suite?.against) return own
     if (!Number.isFinite(before.get(p.name)) || !Number.isFinite(p.cpu)) return `${own}, new`
+    const apart = (suite.apart || []).find((a) => a.name === p.name)
+    if (apart) return `${own}, ${apart.crates} of the workspace's crates compiled against ${apart.before_crates ?? 'an uncounted number'} in ${suite.against}: not set against it`
     const d = Math.round((p.cpu - before.get(p.name)) * 10) / 10
     return `${own}, was ${before.get(p.name)} CPU s in ${suite.against} (${d >= 0 ? '+' : ''}${d} CPU s)${grew.has(p.name) ? `, grown past ${threshold}%` : ''}`
   }
