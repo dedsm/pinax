@@ -24,11 +24,13 @@ test('every measure the tally prints is declared once in the config with the dec
   for (const key of PRINTED) assert.ok(keys.includes(key), `the tally prints ${key}, which the config declares no decision for`)
   // The measures ST80's table deletes are gone.
   for (const gone of ['moves', 'remeasure', 'machine']) assert.ok(!PRINTED.includes(gone) && !keys.includes(gone), `${gone} is deleted`)
-  // The trial and the cache measure retire on their own counts, the reading measures at the retro after ST80.
+  // The trial and the cache measure retire on their own counts; the reading measures serve D-024's comparison and
+  // retire never.
   const of = (key) => declared.find((m) => m.key === key) || {}
   assert.equal(of('trial').retires?.rule, 'trial')
   assert.equal(of('cache').retires?.rule, 'cache')
-  assert.deepEqual([of('reading').retires?.rule, of('reading').retires?.after], ['retro', 'ST80'])
+  assert.equal(of('reading').retires, undefined)
+  assert.match(of('reading').decision, /^D-024: /)
 })
 
 test('the tally prints each measure under its decision, names one past its retirement as due for deletion, and one with no entry as declaring none', () => {
