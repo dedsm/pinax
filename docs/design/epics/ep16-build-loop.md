@@ -1735,3 +1735,37 @@ brain's cited ranges out, so its builder read brain.py again in 11 requests.
   `.claude/agents/pinax-reader.md` — the agent file the scout's follows; `.claude/skills/pinax/loop/span.mjs` — how a
   role is named (206–240); `.claude/skills/pinax/skills/feat/SKILL.md` — step 1; `.claude/skills/pinax/loop/report.mjs` —
   `readingOf` (123–175)
+
+### ST96: Loop XXVIII: every run priced at today's rates
+
+The config's `prices` are the previous generation's, read on 2026-12-13 from Proofhouse's config: Opus 5.5 at $5 in,
+$25 out, $0.50 a cached read, where its price is $4, $20 and $0.20; Sonnet 5.5 at $3, $15, $0.30 for $2, $10, $0.10;
+Haiku 5.5 at $1, $5, $0.10 for $0.10, $0.50, $0.01. Cached reads are most of every build's dollars, so every report
+since has said about 1.9 times what the run cost, and every judgment made in dollars (health against its baselines, the
+judge's verdicts, the retro's arithmetic) read the wrong prices. Changing the table alone would set new runs against
+runs and baselines priced the old way and read the difference as a gain. So every measure in dollars reads today's
+rates: a report written before this change was priced at the table of 2026-12-13 (Fable 5.2's at its own, unchanged),
+and each kind of its dollars (input, output, cached reads, cache writes) is that kind's dollars times the model's new
+rate over the old one. A report keeps one count of cache writes, the 5-minute and 1-hour ones together, and each
+model's two write rates fall by the same factor, so its write dollars reprice exactly.
+
+- **AC96a** `test`: the config's `prices` hold today's rates, with the day they were read and where: Opus 5.5 $4 in,
+  $20 out, $0.20 a cached read, $5 and $8 a cache write (5 minutes, 1 hour); Sonnet 5.5 $2, $10, $0.10, $2.50, $4;
+  Haiku 5.5 $0.10, $0.50, $0.01, $0.125, $0.20; Fable 5.2 as it is.
+- **AC96b** `test`: a run's report prices at those rates: a million Opus 5.5 cached reads is $0.20 in it.
+- **AC96c** `test`: the tally, health and the judge read a report written before this change at today's rates, so it
+  and a new report of the same tokens and cache writes show the same dollars.
+- **AC96d** `test`: each of health's fixed dollar baselines (the config's `health.baseline`) says the prices it was
+  measured at, and health reads it at today's rates by AC96c's rule, so a build that cost what its baseline's builds
+  cost is not read as cheaper.
+
+Brain's behaviour (brain.py lines): — (the loop's own measures)
+
+- **Size**: S: one table, one rule for reading a report's dollars, and the baselines it sets.
+- **Risk**: medium: `.claude/**` is a medium trigger; every measure in dollars moves, though no gate, verdict on code
+  or product file does.
+- **Status**: open
+- **Depends on**: ST86
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification

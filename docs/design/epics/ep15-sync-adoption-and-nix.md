@@ -197,3 +197,35 @@ A fix of ST36's skill, which lost the word "brain" with the rename.
 - **Open decisions**: none
 - **Done when**: `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST95: A raw/ .gitkeep is no captured input
+
+An empty `.gitkeep` under `raw/` is filled like every other empty `.gitkeep`, and the commit gate lets that fill
+through: a `.gitkeep` keeps a folder in git and holds nothing captured. Every other edit under `raw/` is refused as
+before. So `pinax sync` adopts a brain v22 store whose `raw/.gitkeep` is empty in one commit, where today its own
+gate refuses the fill it made, and a v23 store's sync fills one the same way.
+
+- **AC95a** `test`: a brain v22 store with an empty, tracked `raw/.gitkeep` is adopted by `pinax sync`: one
+  adoption commit, `raw/.gitkeep` holding the `.gitkeep` text, the store at v23.
+- **AC95b** `test`: `pinax sync` of a v23 store with an empty, tracked `raw/.gitkeep` fills it and commits.
+- **AC95c** `test`: the gate still refuses a commit that edits a captured file under `raw/`, a `raw/.gitkeep` that
+  already holds text, or an empty `raw/.gitkeep` given any text but the `.gitkeep` text.
+
+Brain's behaviour (brain.py lines): 14060–14074, 4712–4724, 1594–1602 (sync fills only the `.gitkeep`s among the
+tracked `.md` files, so none), 3248–3270 (the gate refuses every in-place edit under `raw/`).
+
+A fix of ST37's adoption, found adopting a second brain store: its `raw/.gitkeep`, empty since its first commit,
+stopped the adoption. Departure from brain, the build driver's decision of 2026-12-20 after the spec review (David's
+to overrule): brain leaves the file empty, and an encrypted
+empty file looks changed to git for good and breaks `git merge` (the gate's own rule on empty files), so Pinax fills
+it and the gate's `raw/` rule leaves out the `.gitkeep` fill alone.
+
+- **Size**: XS: one exception in one gate rule, which sync's existing fill then passes.
+- **Risk**: high: it changes the commit gate's logic (rule 8), narrowing the rule that keeps captured inputs as they
+  were received.
+- **Status**: open
+- **Depends on**: ST37
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/adopt.rs tests/tests/sync.rs tests/tests/commit.rs && scripts/dev check`
+- **Contexts**: Gate; Store lifecycle (manual and versions); Command line (composition root)
+- **Commands**: `pinax sync`, `pinax commit`
