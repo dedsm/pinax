@@ -75,6 +75,14 @@ disallowed-methods = [
     { path = "jiff::Timestamp::in_tz", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
     { path = "jiff::civil::DateTime::in_tz", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
     { path = "jiff::civil::Date::in_tz", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
+    { path = "jiff::Zoned::in_tz", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
+    { path = "jiff::fmt::temporal::DateTimeParser::parse_zoned", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
+    { path = "jiff::fmt::temporal::DateTimeParser::parse_time_zone", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
+    { path = "jiff::fmt::temporal::Pieces::to_time_zone", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
+    { path = "jiff::fmt::temporal::TimeZoneAnnotation::to_time_zone", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
+    { path = "jiff::fmt::strtime::BrokenDownTime::to_zoned", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
+    { path = "jiff::fmt::serde::tz::required::deserialize", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
+    { path = "jiff::fmt::serde::tz::optional::deserialize", reason = "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's", allow-invalid = true },
     { path = "std::thread::sleep", reason = "no sleeps: time is the Clock port's, and no test waits on the real clock" },
 ]
 

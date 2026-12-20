@@ -186,8 +186,9 @@ const THIRD_PARTY: &[ThirdParty] = &[
         methods: &["jiff::Timestamp::now", "jiff::Zoned::now"],
         types: &[],
     },
-    // Each of these builds or reads jiff's global zone database (TZDIR and the zone files), or the system's zone;
-    // a Zoned is parsed through `FromStr`, which no method path names, so the type itself is the clock adapter's.
+    // Every public way into jiff's global zone database (TZDIR and the zone files) or the system's zone, as jiff
+    // 0.2.46 has them (each caller of its `crate::tz::db()`): a bump of jiff is checked against this list. A Zoned is
+    // also parsed through `FromStr`, which no method path names, so the type itself is the clock adapter's.
     ThirdParty {
         krate: "jiff",
         reason: "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's",
@@ -201,6 +202,14 @@ const THIRD_PARTY: &[ThirdParty] = &[
             "jiff::Timestamp::in_tz",
             "jiff::civil::DateTime::in_tz",
             "jiff::civil::Date::in_tz",
+            "jiff::Zoned::in_tz",
+            "jiff::fmt::temporal::DateTimeParser::parse_zoned",
+            "jiff::fmt::temporal::DateTimeParser::parse_time_zone",
+            "jiff::fmt::temporal::Pieces::to_time_zone",
+            "jiff::fmt::temporal::TimeZoneAnnotation::to_time_zone",
+            "jiff::fmt::strtime::BrokenDownTime::to_zoned",
+            "jiff::fmt::serde::tz::required::deserialize",
+            "jiff::fmt::serde::tz::optional::deserialize",
         ],
         types: &["jiff::Zoned"],
     },
