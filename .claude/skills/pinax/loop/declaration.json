@@ -612,7 +612,9 @@
             "crates/pinax-meetings/src/generated.rs",
             "crates/pinax-meetings/src/topics.rs",
             "crates/pinax-meetings/src/evidence.rs",
-            "crates/pinax-meetings/src/perf.rs"
+            "crates/pinax-meetings/src/perf.rs",
+            "crates/pinax-meetings/src/neutral.rs",
+            "crates/pinax-meetings/src/sensitive.rs"
           ]
         },
         {

@@ -449,7 +449,8 @@ owns = [
 ]
 published = [
   { part = "files", paths = ["crates/pinax-meetings/src/generated.rs", "crates/pinax-meetings/src/topics.rs",
-                             "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/perf.rs"] },
+                             "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/perf.rs",
+                             "crates/pinax-meetings/src/neutral.rs", "crates/pinax-meetings/src/sensitive.rs"] },
   { part = "output", paths = ["crates/pinax-meetings/src/rules.rs", "crates/pinax-meetings/src/relocate.rs",
                               "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs"] },
 ]
