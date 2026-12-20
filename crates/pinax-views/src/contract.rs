@@ -28,6 +28,7 @@ use crate::evidence::EvidenceDoc;
 use crate::health::HealthDoc;
 use crate::links::LinksDoc;
 use crate::meet::{MeetingsDoc, PrepDoc, SeriesDoc};
+use crate::perf::{PerfDoc, ReviewsDoc};
 
 /// A contract: a document type, its published name and its major version.
 pub trait Contract: Serialize + JsonSchema {
@@ -107,7 +108,9 @@ pub fn schemas() -> BTreeMap<String, Value> {
         (HealthDoc::id(), schema_of::<HealthDoc>()),
         (LinksDoc::id(), schema_of::<LinksDoc>()),
         (MeetingsDoc::id(), schema_of::<MeetingsDoc>()),
+        (PerfDoc::id(), schema_of::<PerfDoc>()),
         (PrepDoc::id(), schema_of::<PrepDoc>()),
+        (ReviewsDoc::id(), schema_of::<ReviewsDoc>()),
         (SeriesDoc::id(), schema_of::<SeriesDoc>()),
     ])
 }
@@ -230,7 +233,9 @@ mod tests {
                 "pinax.health/1",
                 "pinax.links/1",
                 "pinax.meetings/1",
+                "pinax.perf/1",
                 "pinax.prep/1",
+                "pinax.reviews/1",
                 "pinax.series/1"
             ]
         );

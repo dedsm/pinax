@@ -9,6 +9,7 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::inherit::{Setting, Source};
 use pinax_pages::page::{Page, Value, stem};
+use pinax_pages::schema::ShapeTag;
 use pinax_promises::context::Context;
 use pinax_promises::task::Task;
 use strum::{IntoStaticStr, VariantArray};
@@ -162,7 +163,7 @@ impl Item {
             flags.insert(Flag::Blocked);
         }
         Item {
-            kind_of: ItemType::Page,
+            kind_of: if ShapeTag::PerfReview.on(page) { ItemType::Review } else { ItemType::Page },
             id: path.to_string(),
             path: Some(path.clone()),
             title: truthy(page, "title").unwrap_or_else(|| slug.clone()),
@@ -229,6 +230,35 @@ impl Item {
         }
     }
 
+    /// An item of no page: `id` and `title`, of `kind_of`, with every other part none, and no flag (a review a cycle
+    /// asks for that has no page yet).
+    pub fn pageless(kind_of: ItemType, id: String, title: String) -> Item {
+        Item {
+            kind_of,
+            id,
+            path: None,
+            title,
+            kind: None,
+            status: None,
+            attention: None,
+            next: None,
+            people: Vec::new(),
+            date: None,
+            days_until: None,
+            age_days: None,
+            quiet_days: None,
+            quiet_threshold: None,
+            threshold_source: None,
+            next_milestone: None,
+            task: None,
+            sensitive: false,
+            flags: BTreeSet::new(),
+            stem: None,
+            context: None,
+            series: None,
+        }
+    }
+
     /// Its flags, in their order.
     pub fn flags(&self) -> impl Iterator<Item = Flag> + '_ {
         self.flags.iter().copied()
@@ -281,6 +311,8 @@ impl Item {
 pub struct Dated {
     pub overdue: Vec<Item>,
     pub meetings: Vec<Item>,
+    /// What there is to prepare: the reviews due soon, and those a cycle asks for.
+    pub prepare: Vec<Item>,
 }
 
 /// A context's dated items, as the day of the reading the context was given computes them.

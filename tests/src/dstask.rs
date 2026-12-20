@@ -4,6 +4,8 @@
 //! default) prints the tasks `Sandbox::tasks` wrote, `exit1` fails with `dstask: simulated failure` on stderr,
 //! `badjson` prints something that is not JSON, `timeout` sleeps far past any timeout pinax allows, and
 //! `context-empty` behaves as a dstask with a context active: `[]` unless its arguments carry `--`, which bypasses it.
+//! Asked `show-resolved`, a mode that lists tasks prints the resolved ones (`Sandbox::resolved`) in place of the open
+//! ones.
 
 use std::fs;
 use std::path::PathBuf;
@@ -15,16 +17,18 @@ const STUB: &str = r#"#!/bin/sh
 d=$(dirname "$0")
 echo "$*" >> "$d/argv"
 mode=$(cat "$d/mode" 2>/dev/null || echo json)
+list=tasks.json
+case " $* " in *" show-resolved "*) list=resolved.json ;; esac
 case "$mode" in
   exit1) echo "dstask: simulated failure" >&2; exit 1 ;;
   badjson) echo "this is not JSON" ;;
   timeout) exec sleep 30 ;;
   context-empty)
     case " $* " in
-      *" -- "*) cat "$d/tasks.json" ;;
+      *" -- "*) cat "$d/$list" ;;
       *) echo "[]" ;;
     esac ;;
-  *) cat "$d/tasks.json" ;;
+  *) cat "$d/$list" ;;
 esac
 "#;
 
@@ -78,6 +82,7 @@ impl Sandbox {
             fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).set_up("the dstask stub's mode");
         }
         fs::write(dir.join("tasks.json"), "[]").set_up("the dstask stub's tasks");
+        fs::write(dir.join("resolved.json"), "[]").set_up("the dstask stub's resolved tasks");
         stub
     }
 
@@ -85,6 +90,12 @@ impl Sandbox {
     #[track_caller]
     pub fn tasks(&self, json: &serde_json::Value) {
         fs::write(self.dstask_dir().join("tasks.json"), json.to_string()).set_up("the dstask stub's tasks");
+    }
+
+    /// The stub's resolved tasks, as `dstask show-resolved --` prints them: any JSON, as `tasks`.
+    #[track_caller]
+    pub fn resolved(&self, json: &serde_json::Value) {
+        fs::write(self.dstask_dir().join("resolved.json"), json.to_string()).set_up("the dstask stub's resolved tasks");
     }
 
     /// How the stub answers from now on: `json`, `exit1`, `badjson`, `timeout` or `context-empty`.

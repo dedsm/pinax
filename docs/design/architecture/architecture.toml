@@ -454,6 +454,7 @@ published = [
   { part = "output", paths = ["crates/pinax-meetings/src/rules.rs", "crates/pinax-meetings/src/relocate.rs",
                               "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs",
                               "crates/pinax-meetings/src/meet.rs", "crates/pinax-meetings/src/items.rs",
+                              "crates/pinax-meetings/src/prepare.rs", "crates/pinax-meetings/src/perf.rs",
                               "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/successors.rs"] },
 ]
 reads = [

@@ -1,0 +1,52 @@
+---
+source: tests/tests/perf.rs
+expression: doc
+---
+{
+  "schema": "pinax.perf/1",
+  "review": "resources/review-example.md",
+  "subject": "me",
+  "window": {
+    "from": "2026-12-01",
+    "from_exclusive": false,
+    "to": "2027-01-08"
+  },
+  "evidence": [
+    {
+      "date": "2026-12-20",
+      "text": "shipped the memo",
+      "page": "example-area",
+      "from": null
+    }
+  ],
+  "pages": [
+    {
+      "path": "projects/p1.md",
+      "title": "P1",
+      "kind": "project",
+      "status": "active",
+      "started": "2026-12-10",
+      "finished": null,
+      "milestones": [
+        0,
+        0
+      ]
+    }
+  ],
+  "log": [
+    {
+      "date": "2026-12-11",
+      "path": "projects/p1.md",
+      "text": "began [[p1]]"
+    }
+  ],
+  "meetings": [],
+  "tasks": {
+    "state": "ok",
+    "detail": null,
+    "owed": [],
+    "waiting": [],
+    "kept": [],
+    "late": []
+  }
+}

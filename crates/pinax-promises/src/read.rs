@@ -11,7 +11,7 @@ use pinax_pages::page::Page;
 use pinax_pages::resolve::RefIndex;
 
 use crate::ports::{Answer, Tasks};
-use crate::task::TaskRead;
+use crate::task::{Task, TaskRead};
 
 /// The key that switches the task source on or off on this machine.
 const ENABLED: &str = "tasks.enabled";
@@ -46,14 +46,26 @@ impl Settings {
 
 /// The open tasks, as `settings` let them be read from `tasks`; `skip` when the command asked not to read dstask.
 pub fn read(settings: Settings, skip: bool, tasks: &dyn Tasks) -> TaskRead {
+    read_with(settings, skip, |timeout| tasks.show_open(timeout), Task::is_open)
+}
+
+/// The resolved tasks, as `settings` let them be read from `tasks` (a review's kept promises, brain's
+/// `_dstask_read(verb="show-resolved")`, which keeps the tasks whose status is `resolved`); `Skipped`, `Off`,
+/// `Unavailable` and `Absent` as `read` has them.
+pub fn read_resolved(settings: Settings, skip: bool, tasks: &dyn Tasks) -> TaskRead {
+    read_with(settings, skip, |timeout| tasks.show_resolved(timeout), |t| t.status == "resolved")
+}
+
+/// What dstask's `ask` gave, within `settings`, keeping the tasks `keep` holds.
+fn read_with(settings: Settings, skip: bool, ask: impl FnOnce(u64) -> Answer, keep: fn(&Task) -> bool) -> TaskRead {
     if skip {
         return TaskRead::Skipped;
     }
     if !settings.enabled {
         return TaskRead::Off;
     }
-    match tasks.show_open(settings.timeout_seconds) {
-        Answer::Tasks(all) => TaskRead::Ok(all.into_iter().filter(|t| t.is_open()).collect()),
+    match ask(settings.timeout_seconds) {
+        Answer::Tasks(all) => TaskRead::Ok(all.into_iter().filter(keep).collect()),
         Answer::Unavailable(why) => TaskRead::Unavailable(why),
         Answer::Absent(why) => TaskRead::Absent(why),
     }
@@ -103,6 +115,11 @@ mod tests {
             self.timeout.set(timeout_seconds);
             self.answer.clone()
         }
+
+        fn show_resolved(&self, timeout_seconds: u64) -> Answer {
+            self.timeout.set(timeout_seconds);
+            self.answer.clone()
+        }
     }
 
     fn task(uuid: &str, status: &str, project: &str) -> Task {
@@ -124,6 +141,16 @@ mod tests {
         let uuids: Vec<&str> = read.tasks().iter().map(|t| t.uuid.as_str()).collect();
         assert_eq!(uuids, ["a", "c"]);
         assert_eq!(stub.timeout.get(), 2);
+    }
+
+    #[test]
+    fn only_the_tasks_whose_status_is_resolved_are_kept() {
+        let stub = Stub::new(Answer::Tasks(vec![task("a", "resolved", ""), task("b", "pending", "")]));
+        let read = read_resolved(on(4), false, &stub);
+        assert_eq!(read.tasks().iter().map(|t| t.uuid.as_str()).collect::<Vec<_>>(), ["a"]);
+        assert_eq!(stub.timeout.get(), 4);
+        assert_eq!(read_resolved(on(4), true, &stub), TaskRead::Skipped);
+        assert_eq!(read_resolved(Settings { enabled: false, timeout_seconds: 4 }, false, &stub), TaskRead::Off);
     }
 
     #[test]

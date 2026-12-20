@@ -594,9 +594,11 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let contributed = reading.dated.iter().map(|source| source.dated()).fold(Dated::default(), |mut all, more| {
         all.overdue.extend(more.overdue);
         all.meetings.extend(more.meetings);
+        all.prepare.extend(more.prepare);
         all
     });
-    let Dated { overdue: meet_overdue, meetings } = contributed;
+    let Dated { overdue: meet_overdue, meetings, mut prepare } = contributed;
+    prepare.sort_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)));
 
     // -- quiet and goals ---------------------------------------------------------------------------------------------
     let mut quiet_items: Vec<Item> = quiet
@@ -774,13 +776,13 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         owed,
         due_soon,
         meetings,
+        prepare,
         in_flight,
         quiet: quiet_items.into_iter().chain(goal_items).collect(),
         waiting,
         blocked,
         horizon,
         unscheduled,
-        ..Sections::default()
     };
     let sensitive: BTreeSet<&str> = Section::VARIANTS
         .iter()

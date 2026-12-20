@@ -100,6 +100,34 @@ pub fn entries_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) ->
     hits.into_iter().rev().collect()
 }
 
+/// A log entry, `- <date> — <text>`, as `perf` reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Logged {
+    pub date: Date,
+    pub text: String,
+}
+
+impl Logged {
+    /// The entry `line` is: a dated one with an em dash and its text; none for any other.
+    fn of(line: &str) -> Option<Logged> {
+        if !is_entry(line) || line.as_bytes().get(12) != Some(&b' ') {
+            return None;
+        }
+        let text = line[13..].strip_prefix("— ")?;
+        Some(Logged { date: line[2..12].parse().ok()?, text: text.to_owned() })
+    }
+}
+
+/// Every entry of the log, as `perf` reads them: those of `log.md`, newest first as the file holds them, then each
+/// yearly archive's, the newest year first. A line that is no entry in that form is passed over.
+pub fn all_entries(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Logged> {
+    let mut all = entries(store, &path());
+    for archive in archives(files).into_iter().rev() {
+        all.extend(entries(store, archive));
+    }
+    all.iter().filter_map(|line| Logged::of(line)).collect()
+}
+
 /// What `log --for` prints for the page at `page` when its slice is empty.
 pub fn no_entries(page: &RelPath) -> String {
     format!("(no log entries for {})", stem(page.as_str()))
@@ -123,6 +151,15 @@ mod tests {
     use pinax_kernel::store::MemoryStore;
 
     use super::*;
+
+    #[test]
+    fn an_entry_is_a_date_an_em_dash_and_its_text() {
+        let date = "2026-12-08".parse().expect("a date");
+        assert_eq!(Logged::of("- 2026-12-08 — did a [[page]]"), Some(Logged { date, text: "did a [[page]]".into() }));
+        for line in ["- 2026-12-08 did it", "- 2026-12-08", "- 2026-13-08 — x", "- yesterday — x"] {
+            assert_eq!(Logged::of(line), None, "{line}");
+        }
+    }
 
     fn path(text: &str) -> RelPath {
         RelPath::new(text).expect("a path")

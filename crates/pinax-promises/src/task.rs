@@ -42,7 +42,7 @@ impl fmt::Display for TaskId {
     }
 }
 
-/// One task, as `dstask show-open --` lists it: the parts Pinax reads.
+/// One task, as `dstask show-open --` or `show-resolved --` lists it: the parts Pinax reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
     /// Its uuid: what a capture's `dstask:<uuid>` item names.
@@ -63,6 +63,8 @@ pub struct Task {
     pub created: Option<Date>,
     /// The date it is due, as written; none when dstask has it unset.
     pub due: Option<Date>,
+    /// The date it was resolved, as written (`show-resolved` lists it); none when dstask has it unset.
+    pub resolved: Option<Date>,
 }
 
 /// The statuses of an open task (brain's `DSTASK_OPEN`).
@@ -109,6 +111,7 @@ impl Task {
             priority: String::new(),
             created: None,
             due: None,
+            resolved: None,
         }
     }
 }
