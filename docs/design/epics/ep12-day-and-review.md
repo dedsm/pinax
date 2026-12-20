@@ -143,3 +143,27 @@ Brain tests to cover: test_fast_notify.
 - **Done when**: `scripts/dev test tests/tests/notify.rs && scripts/dev check`
 - **Contexts**: Attention (day, health, review); File system adapter; Command line (composition root)
 - **Commands**: `pinax notify`
+
+### ST92: A task's context pages carry their sensitivity
+
+In `pinax day --json`, each task's context names its pages, the one its dstask `project:` names and each page that
+mentions it, with the `sensitive` flag every other page reference in the day carries: true for a page of the store's
+sensitive set, so a consumer counts it and never names it.
+
+- **AC92a** `test`: a task mentioned in a sensitive page (a 1:1 meeting of a series) lists that page in
+  `context.sources` with `sensitive: true`, and a task whose `project:` names a sensitive page has `context.project`
+  with `sensitive: true`; pages outside the set stay `false`.
+- **AC92b** `test`: the text `pinax day` is unchanged by it.
+
+Brain's behaviour (brain.py lines): 14800–14826.
+
+A fix of ST52's context, which set every context page's flag false.
+
+- **Size**: XS: one flag carried to two page references.
+- **Risk**: medium: the sensitive flag is what keeps a person's page names out of what a consumer shows.
+- **Status**: open
+- **Depends on**: ST52
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/day_tasks.rs && scripts/dev check`
+- **Contexts**: Attention (day, health, review); Promises; Views; Command line (composition root)
+- **Commands**: `pinax day`
