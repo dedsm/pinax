@@ -39,13 +39,13 @@ use pinax_gate::worktree::{Target, Worktree, check, stopped};
 use pinax_git::objects::push_lines;
 use std::collections::BTreeSet;
 
-use pinax_kernel::finding::{Finding, FindingSource, Severity};
+use pinax_kernel::finding::{Finding, FindingSource};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
 use pinax_lifecycle::skew::{self, Stamps};
 use pinax_lifecycle::stamp;
 use pinax_lifecycle::version::{STAMP, Stamp, StoreVersion, VersionReport, store_version};
-use pinax_meetings::rules::{N2, n1, n2};
+use pinax_meetings::rules::{n1, n2};
 use pinax_pages::discover::markdown;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::store_pages;
@@ -211,7 +211,7 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
                     verdict.extend(claimed_twice(&store_pages(snapshot.listed(), &snapshot)));
                 }
                 if meetings_in(&loaded).is_ok() {
-                    verdict.extend(neutral_rules(tree, &snapshot));
+                    verdict.extend(neutral_rules(&snapshot));
                 }
             }
             verdict
@@ -221,23 +221,15 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
     report(&verdict, note, args.strict, err)
 }
 
-/// N1 on the pages the commit writes and N2 on the commit, the staged tree `tree` read as `snapshot`: the pages it
-/// touches are those it adds, copies or modifies, and each path the index holds that HEAD does not (a file moved
-/// whole among them, as brain reads the commit without renames); those with the paths it deletes (HEAD's that the
-/// index no longer holds) are what it changes. With no HEAD (a root commit) N2 finds nothing.
-fn neutral_rules(tree: &dyn StagedTree, snapshot: &Snapshot) -> Vec<Finding> {
+/// N1 on the pages the commit writes and N2 on the commit, as the Gate's `snapshot` of the staged tree gives them:
+/// the pages it touches, and those with the paths it removes as what it changes. With no HEAD (a root commit) N2
+/// finds nothing.
+fn neutral_rules(snapshot: &Snapshot) -> Vec<Finding> {
     let pages = store_pages(snapshot.listed(), snapshot);
-    let head = match tree.head_ids() {
-        Ok(head) => head,
-        Err(error) => return vec![Finding::bare(Severity::Error, N2, format!("cannot read the staged tree: {error}"))],
-    };
-    let listed: BTreeSet<&RelPath> = snapshot.listed().iter().collect();
-    let mut touched: BTreeSet<RelPath> = snapshot.written().iter().chain(snapshot.new_files()).cloned().collect();
-    touched.extend(listed.iter().filter(|p| !head.contains_key(**p)).map(|p| (*p).clone()));
-    let mut changed = touched.clone();
-    changed.extend(head.keys().filter(|p| !listed.contains(p)).cloned());
+    let touched: BTreeSet<RelPath> = snapshot.touched().iter().cloned().collect();
+    let changed: BTreeSet<RelPath> = touched.iter().chain(snapshot.removed()).cloned().collect();
     let mut found = n1(&pages, Some(&touched));
-    found.extend(n2(&pages, &touched, &changed, !head.is_empty()));
+    found.extend(n2(&pages, &touched, &changed, snapshot.has_head()));
     found
 }
 

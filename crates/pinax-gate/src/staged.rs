@@ -97,6 +97,9 @@ pub struct Snapshot {
     added: BTreeMap<RelPath, Added>,
     raw_modified: Vec<RelPath>,
     new_files: Vec<RelPath>,
+    touched: Vec<RelPath>,
+    removed: Vec<RelPath>,
+    has_head: bool,
 }
 
 impl Snapshot {
@@ -118,7 +121,16 @@ impl Snapshot {
             held.iter().map(|p| (p.clone(), added_lines(heads.get(p).map(String::as_str), &texts[p]))).collect();
         let raw_modified = tree.changed(Change::Modified, Some(RAW_DIR))?;
         let new_files = tree.changed(Change::Added, None)?;
-        Ok(Snapshot { listed, texts, written, added, raw_modified, new_files })
+        // What the commit writes and removes, read as brain reads it, without renames: a file moved whole is a path
+        // the index holds and HEAD does not, its old path one HEAD holds and the index does not.
+        let head = tree.head_ids()?;
+        let held: BTreeSet<&RelPath> = listed.iter().collect();
+        let mut touched: BTreeSet<RelPath> = written.iter().chain(&new_files).cloned().collect();
+        touched.extend(listed.iter().filter(|p| !head.contains_key(*p)).cloned());
+        let removed = head.keys().filter(|p| !held.contains(p)).cloned().collect();
+        let touched = touched.into_iter().collect();
+        let has_head = !head.is_empty();
+        Ok(Snapshot { listed, texts, written, added, raw_modified, new_files, touched, removed, has_head })
     }
 
     /// The paths the index holds.
@@ -135,6 +147,22 @@ impl Snapshot {
     /// snapshot's.
     pub fn written(&self) -> &[RelPath] {
         &self.written
+    }
+
+    /// The paths the commit adds, copies or modifies, and every path the index holds that HEAD does not (a file
+    /// moved whole among them): what it writes, sorted.
+    pub fn touched(&self) -> &[RelPath] {
+        &self.touched
+    }
+
+    /// The paths HEAD holds that the index does not: what the commit removes, sorted.
+    pub fn removed(&self) -> &[RelPath] {
+        &self.removed
+    }
+
+    /// Whether there is a HEAD with files: false for a root commit.
+    pub fn has_head(&self) -> bool {
+        self.has_head
     }
 }
 
