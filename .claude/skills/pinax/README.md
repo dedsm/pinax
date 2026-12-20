@@ -5,7 +5,7 @@ skills `/pinax:<name>`. No marketplace and no install step.
 
 | Skill           | Runs            | What it does                                                                                        |
 | --------------- | --------------- | --------------------------------------------------------------------------------------------------- |
-| `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, tests, red, code, gate, review, push, CI, report |
+| `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, tests, red, code, gate, review, push (its pull request), CI, land, report |
 | `/pinax:review` | `loop/loop.mjs` | reviews a story's change with fresh read-only reviewers the script briefs, and records their findings |
 | `/pinax:retro`  | `loop/loop.mjs` | tallies every run's report with a script; one agent proposes the loop's next move, with its arithmetic |
 
@@ -19,8 +19,27 @@ one. Reviewers are fresh read-only agents (`.claude/agents/pinax-reader.md`), ea
 script wrote, and a script reads their findings from their own transcripts.
 
 ```
-brief → tests commit → red → code commit → gate → review → fixes (→ gate) → ready → push → ci → report
+brief → tests commit → red → code commit → gate → review → fixes (→ gate) → ready → push → ci → land → report
 ```
+
+A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `main` takes no
+direct push, only a tree CI passed on a branch up to date with it (the ruleset on `main` asks for a pull request and
+every CI check, strict), and `git log --first-parent main` lists the stories, each merge carrying its story's `Story:`
+and `Fixes-story:` trailers. `push` sends only a HEAD with its ready record whose base is `origin/main`'s tip (else
+the build rebases and gates first): it squashes the story into one commit on that tip with HEAD's tree (`git
+commit-tree`; its subject the code commit's, its body the story's commits one per line, then the trailers), pushes it
+to `story/<id>` (`story/<record id>` for a change to the specs alone, with no `Story:`) and opens the pull request,
+its text the story, its size and risk, each finding and its answer, and the commits it squashes; a later push of the
+story (a CI fix) squashes it again and replaces the branch with a lease on the head the loop last knew (`push.json`'s
+`pr_head`), the one forced push the loop makes, never to `main`. `ci` follows the pull request's checks, the runs of
+the head it holds now. `land` merges it once they passed (`gh pr merge --merge`, the merge's subject the squashed
+commit's and the pull request's number, its body the trailers) and resets the checkout to `origin/main`, writing
+`land.json`; a branch GitHub refuses as behind `main` is rebased by GitHub (`gh pr update-branch --rebase`, no local
+rebase and no new gate: CI's full check on both platforms is the proof), its new head recorded and its checks followed
+again, and a rebase GitHub cannot make sends the build to rebase, gate and push again. The report reads the story's own
+commits from `land.json`, never from `main`, which holds one commit of them, and records its pull request (number,
+URL, branch), the squashed commit, the merge and those commits (`pull_request`, absent from a report written before).
+The story's own commits stay in the pull request and in the checkout's reflog.
 
 `node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
 change to the epics and docs alone takes a shorter path: the gate and one spec reviewer (and the architecture
@@ -44,7 +63,8 @@ now, and an answer the branch holds neither way is stale, asked again before `re
 A red CI run on a story's pushed head does not end the story there: `next` asks for its fix, a commit carrying the
 story's `Story:` and `Fixes-story:` trailers, and takes it through the gate, the fix reviewer on the commits since the
 red head, `ready`, `push` and `ci`; while HEAD builds on a red head the story's push record names, the change is told
-from the base that push left, so its red proof, gate and reviews stand. The story lands once its newest head's CI
+from the base that push left, so its red proof, gate and reviews stand. A pull request's red head stays off `main`, so
+the fix's range begins at the red head itself, found after a rebase by its own patch-id (D-026). The story lands once its newest head's CI
 passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed build (AC93). The fix's
 range and its size are its own commits from the base HEAD left, so a rebase onto a base another lane moved adds none
 of that lane's, and a fix review stands through it by the fix's own patch-id. A fix pushed by hand with no gate is
@@ -52,12 +72,13 @@ named by `next`, with the way through: build it again on the red head, gate and 
 the base by its patches. A red run
 whose failing jobs failed the same way at the head it was stacked on, another story's commit, is that run's: `ci`
 records it (`inherited`) with no verdict against this one, and passes once the base's CI passes at a commit that holds
-this head (`passed_at`), the record still following this head (AC94).
+this head, for a pull request one past the head it was stacked on (`passed_at`), the record still following this head
+(AC94); `land` then finds the branch behind and has GitHub rebase it, its checks followed again.
 
 The loop is Proofhouse's (`packs/sdlc/loop/` at 6945572, its method and measured costs in Proofhouse's
-`docs/platform/development/index.md`), taken whole and adapted: Pinax has no pull requests, so `push` sends a HEAD with
-its ready record to `origin/main` and `ci` follows GitHub's runs for it, returning within its bound with a run still
-going reported as still running; red reads nextest's JUnit report
+`docs/platform/development/index.md`), taken whole and adapted: a story goes out as one squashed commit in a pull
+request (D-026) and `ci` follows GitHub's runs for its head, returning within its bound with a run still going reported
+as still running; red reads nextest's JUnit report
 (`scripts/dev test --junit`), and node's for the loop's own tests, so the loop builds its own changes too; a story declares the contexts it works in (`epic.contexts`, D-010); the criteria naming a story are those whose text
 opens with its id. It replaced a Workflow-tool loop of 13 to 41 agents a story (relays, a triage, a test author, an
 implementer, review lenses and an arbiter), whose harness and relays cost more than the builds.
@@ -175,7 +196,7 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `retro`: its rhythm (`every`); the loop's files that are generated from elsewhere (the config's top-level `generated`, which also names every
   `clippy.toml` and the declaration's table, which archcheck regenerates for a product story, so such
   a story is no loop change);
-  the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, the done
+  the guarantees and the files that enforce each (`guarantees`: red, the gate, review, ready and push, ci, land, the done
   check, the risk floor, the judge), which `retro brief` and `retro facts` give the proposer; the judge (`judge`: how
   many builds before a change it compares, the `least` each side of a window must hold, and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and high
   findings, red runs and later defects, so a single one in a window of builds is a regression, and 1 for findings);
@@ -370,11 +391,12 @@ with the working tree's changes in a local check, against the pushed range in CI
 the check says it skipped them and why and writes no `loop.xml`, which the gate takes as no loop change only when no
 loop path changed (a change that touches the loop and whose check wrote none is refused), and where it cannot tell
 they run. Files given always run. `scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n
-shares of the test files (of those given, or all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs `scripts/dev check --without loop` on
+shares of the test files (of those given, or all), every file once across the n shares. CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a time
+per ref, a pull request's older run cancelled by its newer one; it runs `scripts/dev check --without loop` on
 Linux and on macOS, which leaves the loop's tests out and says so, on macOS in two jobs, each a share of the
 workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each, formatting, clippy and the
 conformance checks in the first, the doctests in the last), and the loop's tests in jobs of their own beside it:
-one on Linux, two shares on macOS, each of which first fetches the push's base and asks `loop/touches.mjs` whether the
+one on Linux, two shares on macOS, each of which first fetches the pull request's or the push's base and asks `loop/touches.mjs` whether the
 push touches the loop's paths, and when it does not ends there, in seconds, in a step that says so; with the macOS check's two shares and the macOS package job, a run holds five macOS
 jobs, as many as the runners a free account holds at once (when five ran before, the package job waited 79 s for one,
 so the `ci` step's record of each job's start shows whether one waits); the flake's

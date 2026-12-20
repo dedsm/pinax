@@ -1,5 +1,5 @@
 ---
-description: Build the next ready story of an epic, tests first, then review it, push it to main and watch its CI
+description: Build the next ready story of an epic, tests first, then review it, open its pull request, watch its CI and merge it
 argument-hint: <epic id or path> [story id]
 ---
 
@@ -12,8 +12,10 @@ scripts, never from your own reading; how you prepare is yours (D-024).
 A story is two commits or more on the checkout's `main`, ahead of `origin/main`, each with the `Story: <id>` trailer:
 first its tests alone, which the red script proves fail, then the code that makes them pass, and a commit per fix after
 review; a story that reshapes the tests alone has no red and no code, its tests then its epic marked done (step 3).
-A built story goes to `origin/main` by `loop.mjs push`, which pushes only a HEAD the loop has found ready: its gate
-passed at that commit and its review is settled. Pinax has no pull requests.
+A built story reaches `origin/main` through a pull request, as one commit (D-026): `loop.mjs push` sends only a HEAD the
+loop has found ready (its gate passed at that commit and its review is settled), squashed onto `origin/main`'s tip, to
+`story/<id>`, and opens the pull request; `loop.mjs land` merges it with a merge commit once its checks passed. `main`
+takes no direct push. The story's own commits stay in this checkout's history and in the pull request's text.
 
 The scripts run as `origin/main` has them, so a change that edits the loop never grades itself with its own copy; each
 record names the loop's commit and digest. Each step exits 0 when it did its work, 1 on a verdict against the change
@@ -139,10 +141,14 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
    the `-m "Story: <id>"`; the tally counts the defect against the build that landed it.
 8. **Ready**: `node .claude/skills/pinax/loop/loop.mjs ready`: the gate's record for HEAD passed and the review is
    settled. It writes the ready record `push` looks for.
-9. **Push**: `node .claude/skills/pinax/loop/loop.mjs push`: HEAD to `origin/main`, only with its ready record, never
-   forced.
+9. **Push**: `node .claude/skills/pinax/loop/loop.mjs push`, only with its ready record and only when `origin/main`'s
+   tip is under HEAD (else it says so: `git rebase origin/main`, then gate, ready and push). It squashes the story into
+   one commit on that tip (HEAD's tree; the code commit's subject; the story's commits one per line; `Story:` and each
+   `Fixes-story:` once), pushes it to `story/<id>` and opens the pull request into `main`, its text the story, its size
+   and risk, each finding and its answer, and its commits. A later push of the story (a CI fix) squashes it again and
+   replaces `story/<id>` with a lease on the head the loop last pushed, never forced past anyone else's.
 10. **CI**: `node .claude/skills/pinax/loop/loop.mjs ci`, in the foreground with the Bash tool's timeout at 300000:
-    it follows every run GitHub made for HEAD and returns within 240 s, so no wait outlives a 5-minute cache, and shows
+    it follows the pull request's checks, every run GitHub made for its head, and returns within 240 s, so no wait outlives a 5-minute cache, and shows
     each run's jobs, queued, running or done. A run still going is reported as still running and `next` names `ci`
     again: run it again, until it says passed or failed. A job that never ran for want of a runner is no failure: `ci`
     reruns its run once and the verdict stays open, and `next` names `ci` again. A red run on the story's pushed head is
@@ -151,15 +157,20 @@ the work up. Run every command from the checkout's root, as AGENTS.md says.
     commits since the red head (`review brief fix`), ready, push and `ci` again on the new head; the story lands once
     its newest head's CI passed, its report keeping each red head. A red run whose failing jobs failed the same way at
     the head it was stacked on, another story's, is that run's: `ci` names it, gives no verdict against this one, and
-    `next` names `ci` until the base's CI passes again at a commit that holds this head. Once the story has landed and
-    the base moved past it, `next` says so and points at `scripts/dev epic next`; a change pushed by hand gets its CI
-    and its report too, followed at the newest head the story gated that the base holds.
-11. **Report**: `node .claude/skills/pinax/loop/loop.mjs report --status landed` (or `--status stopped` when the build
+    `next` names `ci` until the base's CI passes again past the head it was stacked on, then `land`.
+11. **Land**: `node .claude/skills/pinax/loop/loop.mjs land`, once `next` names it (the checks passed): it merges the
+    pull request with a merge commit carrying the story's trailers and resets the checkout to `origin/main`. A branch
+    behind `main` (another story merged first) is rebased by GitHub (`gh pr update-branch --rebase`, no local rebase and
+    no new gate): `next` names `ci` on its new head, then `land` again. A rebase GitHub cannot make (a conflict) is
+    yours: `git rebase origin/main`, then gate, ready and push. Once the story has landed and the base moved past it,
+    `next` says so and points at `scripts/dev epic next`; a change pushed to `main` by hand gets its CI and its report
+    too, followed at the newest head the story gated that the base holds.
+12. **Report**: `node .claude/skills/pinax/loop/loop.mjs report --status landed` (or `--status stopped` when the build
     stops anywhere: a report is written however the run ends). `landed` is refused (exit 2), naming the step the change
-    is at, until CI on its pushed head has passed: run that step, or report the run as it stands. The report, like
+    is at, until its pull request has merged: run that step, or report the run as it stands. The report, like
     `next`, names a builder that ran off the model or the effort its brief set, with its requests by model and effort.
     It reads this session's own records and its reviewers', and prints one line: dollars, tokens, minutes, agents, full
     checks and the loop's own faults. Then
     `node .claude/skills/pinax/loop/loop.mjs health`, which compares the recent runs with the baseline and says when a
     retro is due. When it says due, run `/pinax:retro`, with no one asked: its proposals wait for David. Give both
-    lines, the pushed commit and CI's verdict in your last message.
+    lines, the pull request, its merge commit and CI's verdict in your last message.

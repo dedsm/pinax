@@ -147,13 +147,22 @@ Conventional Commits: `<type>(<crate without its pinax- prefix | build | nix>): 
 `Story: <id>` as a trailer when the change builds a story. A fix of code an earlier story landed names that story in a
 second trailer beside its own, `Fixes-story: <that story>` (`-m "Story: <id>" --trailer "Fixes-story: <that story>"`): the
 loop's tally counts it as a defect against the build that landed the code. No attribution lines. `git add` named
-paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `main`). Every push to `main` runs CI on
+paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `main`; the loop's one forced push is
+`push` replacing a story's own `story/<id>` branch with a lease).
+
+A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `loop.mjs push`
+squashes the story onto `origin/main`'s tip (its code commit's subject, its commits one per line in the body, its
+`Story:` and `Fixes-story:` trailers), pushes it to `story/<id>` and opens the pull request; `loop.mjs land` merges it
+once its checks passed. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
+pass on a branch up to date with `main`. `git log --first-parent main` lists the stories, each merge carrying its
+story's trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
+`main` (a merge) runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop`, on Linux in one job
-and on macOS in two, each a share of the workspace's tests (`--tests-share`), and the loop's tests in jobs of their own, one on Linux and two shares on macOS, which run them only when the push touches the loop's paths (`loopPaths`) and otherwise end in seconds, saying so, and the flake's checks in a package job per
-platform); a red run is fixed before the next story starts. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
+and on macOS in two, each a share of the workspace's tests (`--tests-share`), and the loop's tests in jobs of their own, one on Linux and two shares on macOS, which run them only when the pull request or the push touches the loop's paths (`loopPaths`) and otherwise end in seconds, saying so, and the flake's checks in a package job per
+platform); a red run is fixed before the story merges. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
 which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
-which nothing outside CI uses: Nix trusts only the public key the workflow pins, only a push to `main` writes it (the
-package jobs, naming the environment `cachix`), and a cache that is down or cold costs a build, never a failed job.
+which nothing outside CI uses: Nix trusts only the public key the workflow pins, only a push to `main` (a merge) writes
+it, never a pull request's run (the package jobs, naming the environment `cachix`, which only `main` may deploy to), and a cache that is down or cold costs a build, never a failed job.
 CI's jobs without Nix download node's release archive from nodejs.org and, on macOS, GNU bash's release and its patches
 from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against the SHA-256 `.github/tools.env` pins
 (the flake's, from `nix/ci-downloads.nix`) and refused on a mismatch, never against a sum fetched beside the file.
