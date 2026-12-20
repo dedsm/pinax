@@ -29,7 +29,7 @@ The quirks below are the format specification. Write them down as grammar tests 
 - Tests run with TZ=Europe/Amsterdam and need TZDIR. In ST01, pick the date-time library and prove TZ/TZDIR handling, including a fixed time that falls in a DST gap.
 
 ### 1.4 Staged reads fail closed (1161–1357, 2163–2267)
-- Every staged text is read through textconv (git-crypt diff), so a missing filter must fail. StagedTreeError → the verdict fails.
+- Brain reads every staged text through textconv (git-crypt diff), so a missing filter must fail. Pinax decrypts each blob through git's smudge filter (`cat-file --filters`), failing closed the same way. StagedTreeError → the verdict fails.
 - Brain takes the added lines from `diff --cached -U0 --textconv` in chunks of 200 paths ("Binary files" fails closed). Pinax diffs HEAD's decrypted text against the index's itself (`similar`, ST84), so no textconv runs and no diff is parsed.
 - The snapshot is cached by index stat in brain. In Pinax it is a value built once per command.
 
