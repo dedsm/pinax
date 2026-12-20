@@ -529,7 +529,7 @@ const glossaryAt = (root, at, bounds, entry) => {
     : [`The Command-line surface names none of them.`, '']
   if (!g.lines.length) return [`### ${title}`, '', ...head, 'No other paragraph names them.', '']
   const got = take(bounds, `${g.lines.map((n) => lines[n - 1]).join('\n')}\n`, NUMBER)
-  if (!got.shown) return [`### ${title}`, '', ...head, `Its paragraphs naming them, lines ${g.lines.join(', ')}: left out, ${got.bytes} bytes; read them yourself.`, '']
+  if (!got.shown) return [`### ${title}`, '', ...head, `Its paragraphs naming them, lines ${spans([...g.lines].sort((a, b) => a - b))}: left out, ${got.bytes} bytes; read them yourself.`, '']
   const shown = got.shown.map((l, i) => `${String(g.lines[i]).padStart(NUMBER - 1)}\t${l}`)
   const cut = got.cut ? [`Cut at a line's end: its lines after ${g.lines[got.shown.length - 1]} (${spans(g.lines.slice(got.shown.length))}) left out; read them yourself.`, ''] : []
   return [`### ${title}`, '', ...head, ...fenced(shown), '', ...cut]
@@ -655,6 +655,9 @@ const builderFacts = (root, cfg, record, at) => {
     }
     return []
   })
+  // Brain's cited lines are printed first whatever else the Read line names before them (a command's own module):
+  // the units are taken in that order.
+  units.sort((a, b) => Number(Boolean(b.reference)) - Number(Boolean(a.reference)))
   // Every other file, outlined. Brain's cited lines come first (ST86): each range is printed in all that is left once
   // the least the rest can take is kept (each later unit's smallest fallback, the outlines' one line), and so left out
   // only when nothing of it fits, and cut only when it alone passes what is left. Then, when the outlines and the
