@@ -201,6 +201,8 @@ fn snooze_subdir_names_the_subfolder() {
 
 // ------------------------------------------------------------------ the switch
 
+/// Every command is refused when workspaces are switched off but the session hook, which never fails a session: it
+/// says its store lines alone.
 #[test]
 fn every_command_is_refused_when_workspaces_are_switched_off() {
     let dir_args = |s: &Sandbox| s.home_dir("code/widget").to_str().expect("UTF-8").to_owned();
@@ -223,7 +225,6 @@ fn every_command_is_refused_when_workspaces_are_switched_off() {
             format!("pinax: workspaces are switched off {why}: set it to on to use where, track, ignore and snooze");
         for args in [
             &["where", "--dir", &dir][..],
-            &["where", "--hook", "--dir", &dir],
             &["where", "--all"],
             &["track", "widget", "--dir", &dir],
             &["ignore", "--dir", &dir],
@@ -231,6 +232,8 @@ fn every_command_is_refused_when_workspaces_are_switched_off() {
         ] {
             assert_eq!(refused(&s, args), want, "{args:?}");
         }
+        let hook = s.pinax(&["where", "--hook", "--dir", &dir]).ok();
+        assert_eq!(hook.stdout, format!("store: {}\n", resolved(&s.store())), "{why}");
     }
 }
 
