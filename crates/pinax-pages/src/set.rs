@@ -300,8 +300,8 @@ pub fn unset(unsetting: &Unsetting, path: &RelPath, store: &Store<'_>, today: Da
 
 /// The plan that adds `item` to the list field `field` of the page at `path` in `store`, after the items it holds,
 /// today being `today`: `updated` is today, and the page is refused when the write would break it, by its validation's
-/// errors and the errors `more` finds on it (a rule another context owns, such as a workspace claim's). It says
-/// nothing: the caller words what it did.
+/// errors and the errors `more` finds on it (a rule another context owns, such as a workspace claim's), or when the
+/// field holds a value that is no list, which is kept. It says nothing: the caller words what it did.
 pub fn add_item(
     path: &RelPath,
     field: &str,
@@ -313,7 +313,9 @@ pub fn add_item(
     let mut page = read(store.files, path)?;
     let mut items = match page.get(field) {
         Some(Value::List(items)) => items.clone(),
-        _ => Vec::new(),
+        None => Vec::new(),
+        // a value that is no list is never replaced: the page is refused with what its validation says of it
+        Some(_) => return Err(invalid(INVALID, &errors(path, &page, store))),
     };
     items.push(item.to_owned());
     page.set(field, Value::List(items));
@@ -373,6 +375,23 @@ mod tests {
             Err(EditError::Refused(r)) => r.code(),
             other => panic!("not refused: {other:?}"),
         }
+    }
+
+    #[test]
+    fn an_item_is_added_after_the_list_and_a_value_that_is_no_list_is_kept() {
+        let add = |page: &str| {
+            let files = MemoryStore::new().with(path("projects/p.md"), page);
+            let listed = [path("projects/p.md")];
+            let extra = BTreeSet::new();
+            let store = Store { files: &files, listed: &listed, extra: &extra };
+            add_item(&listed[0], "repos", "~/b", &store, today(), &|_: &Page| Vec::new())
+        };
+        let listed = PAGE.replace("---\n\n", "repos:\n  - ~/a\n---\n\n");
+        let plan = add(&listed).expect("written");
+        let written = &plan.set().writes()[0].text;
+        assert!(written.contains("repos:\n  - ~/a\n  - ~/b\n") && written.contains("updated: 2026-12-09"), "{written}");
+        let scalar = PAGE.replace("---\n\n", "repos: ~/a\n---\n\n");
+        assert_eq!(code(add(&scalar)), RefusalCode::InvalidPage);
     }
 
     #[test]
