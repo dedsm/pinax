@@ -41,6 +41,7 @@ use pinax_attention::ports::NotifyLedger;
 use pinax_commits::hooks::problems;
 use pinax_config::ports::MachineConfig;
 use pinax_config::resolved::{self, Resolved};
+use pinax_config::switches::ContextSwitch;
 use pinax_config::validate::{BuiltinFields, Unavailable};
 use pinax_encryption::fixed::is_plaintext_path;
 use pinax_encryption::ports::{Checkout, GitCrypt, Keyring, RepoProbe};
@@ -63,6 +64,12 @@ use pinax_promises::read::{Settings, read};
 use pinax_promises::task::TaskRead;
 
 use crate::args::Command;
+
+/// Whether the meetings and reviews context runs under `config` (its default when it cannot be read).
+pub fn meetings_in(config: &Result<Resolved, Unavailable>) -> Result<(), Refusal> {
+    let defaults = Resolved::defaults();
+    pinax_meetings::switched_on(config.as_ref().unwrap_or(&defaults).switch(ContextSwitch::Meetings))
+}
 
 /// What the root chose for a verb.
 pub struct Context<'a> {
@@ -144,6 +151,12 @@ impl Context<'_> {
     pub fn config_in(&self, files: &dyn StoreFiles) -> Result<Resolved, Unavailable> {
         let builtin: Vec<&str> = fields::names().collect();
         resolved::load(files, self.machine, self.store, BuiltinFields(&builtin))
+    }
+
+    /// Whether the meetings and reviews context runs: refused with ContextOff when `contexts.meetings` in force (its
+    /// default when the configuration cannot be read, which `check` reports) is `off`.
+    pub fn meetings(&self) -> Result<(), Refusal> {
+        meetings_in(&self.config())
     }
 
     /// The fields the store's configuration declares beside the registry's: none when it cannot be read (`check`

@@ -107,6 +107,13 @@ pub trait StoreWriter {
     /// Removes the file at `path` (a link itself, never what it leads to); the directories above it stay.
     fn remove(&self, path: &RelPath) -> Result<(), WriteError>;
 
+    /// Removes the directory at `path` when it is empty (a series' folder its pages moved out of); one that holds
+    /// anything, or is not there, stays as it is. An implementation with no directories has nothing to remove.
+    fn remove_empty_dir(&self, path: &RelPath) -> Result<(), WriteError> {
+        let _ = path;
+        Ok(())
+    }
+
     /// Replaces the existing file at `path` with `bytes` in one step, its mode kept: a new file beside it, renamed
     /// over it, so a reader sees the old bytes or the new, never part of them (an unlock's decrypted file). An
     /// implementation that cannot do better writes it (`write`).

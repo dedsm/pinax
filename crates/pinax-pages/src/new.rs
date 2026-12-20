@@ -19,11 +19,13 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 
 use crate::discover;
+use crate::fields;
 use crate::frontmatter::{parse, serialize};
 use crate::horizon;
 use crate::page::{Page, PageRef, Value};
 use crate::plan::{Plan, Unreadable};
 use crate::schema::{Attention, Horizon, Kind, ShapeTag, Status};
+use crate::set::{self, StoreLinks};
 use crate::shapes::ShapeCreator;
 use crate::slug::Slug;
 use crate::validate::{self, validate_page};
@@ -259,15 +261,32 @@ fn kind_skeleton(kind: Kind) -> &'static str {
     }
 }
 
-/// The skeleton of a page of the shape `tag`, when the shape has one of its own here: the shapes Meetings owns bring
-/// theirs with their epics.
+/// A series' skeleton (brain's `_SERIES_BODY`): who it is with and what for, then its purpose and agreements.
+const SERIES: &str = "
+<!-- One line: who this recurring meeting is with and what it is for. -->
+<!-- TODO: fill -->
+
+## Purpose
+
+<!-- REWRITE IN PLACE. Why the meeting exists and what a good one produces. -->
+
+## Agreements
+
+<!-- REWRITE IN PLACE. How you run it: cadence, who prepares, what is always on the agenda. -->
+
+<!-- Meetings: `pinax meet <person or id>`. Last and next dates are computed from the meeting pages. -->
+";
+
+/// The skeleton of a page of the shape `tag`, when the shape has one of its own here: a perf review's and evidence's
+/// come with their stories (ST33, ST34).
 fn shape_skeleton(tag: ShapeTag) -> Option<&'static str> {
     match tag {
         ShapeTag::Person => Some(PERSON),
         ShapeTag::Org => Some(ORG),
         ShapeTag::Event => Some(EVENT),
         ShapeTag::Digest => Some(DIGEST),
-        ShapeTag::Series | ShapeTag::PerfReview | ShapeTag::Evidence => None,
+        ShapeTag::Series => Some(SERIES),
+        ShapeTag::PerfReview | ShapeTag::Evidence => None,
     }
 }
 
@@ -314,7 +333,7 @@ impl From<Unreadable> for NewError {
 }
 
 /// The text given, when it is not empty (brain tests the flags for truth).
-fn given(text: Option<&String>) -> Option<&str> {
+fn given_text(text: Option<&String>) -> Option<&str> {
     text.map(String::as_str).filter(|t| !t.is_empty())
 }
 
@@ -328,17 +347,23 @@ fn exists(files: &dyn StoreFiles, path: &RelPath) -> bool {
     !matches!(files.read_prefix(path, 0), Err(ReadError::Missing))
 }
 
-/// The plan that creates the page `request` asks for, of the shape `shape` when one is given, in `store`, today being
-/// `today`.
+/// The plan that creates the page `request` asks for, of the shape `shape` when one is given, in `store`, `links`
+/// answering for the Links context, today being `today`.
 pub fn new(
     request: &Request,
     shape: Option<&dyn ShapeCreator>,
     store: &Store<'_>,
+    links: &dyn StoreLinks,
     today: Date,
 ) -> Result<Plan, NewError> {
     let kind = request.kind;
     let status = request.status.or_else(|| shape.and_then(ShapeCreator::default_status)).unwrap_or(Status::Idea);
-    let mut slug = Slug::parse(request.slug.as_deref().unwrap_or_default())?;
+    let given = request.slug.as_deref().unwrap_or_default();
+    let named = match shape {
+        Some(shape) => shape.slug(given, store)?,
+        None => None,
+    };
+    let mut slug = Slug::parse(named.as_deref().unwrap_or(given))?;
     if shape.is_some_and(ShapeCreator::dated) {
         slug = slug.dated(today);
     }
@@ -349,7 +374,10 @@ pub fn new(
     }
     stem_unique(store.listed, slug.stem())?;
 
-    let title = given(request.title.as_ref()).map_or_else(|| slug.title(), str::to_owned);
+    let title = given_text(request.title.as_ref())
+        .map(str::to_owned)
+        .or_else(|| shape.and_then(ShapeCreator::title).map(str::to_owned))
+        .unwrap_or_else(|| slug.title());
     let mut fields: Vec<(&str, Value)> = vec![
         ("title", text(&title)),
         ("kind", text(kind.name())),
@@ -359,7 +387,7 @@ pub fn new(
         ("updated", text(&today.to_string())),
     ];
     match status {
-        Status::Active => fields.push(("started", text(&today.to_string()))),
+        Status::Active if shape.is_none_or(ShapeCreator::starts) => fields.push(("started", text(&today.to_string()))),
         Status::Done => fields.push(("finished", text(&today.to_string()))),
         _ => {}
     }
@@ -369,13 +397,13 @@ pub fn new(
         }
         fields.push(("horizon", text(horizon.name())));
     }
-    if let Some(summary) = given(request.summary.as_ref()) {
+    if let Some(summary) = given_text(request.summary.as_ref()) {
         fields.push(("summary", text(summary)));
     }
-    if let Some(due) = given(request.due.as_ref()) {
+    if let Some(due) = given_text(request.due.as_ref()) {
         fields.push(("due", text(due)));
     }
-    if let Some(parent) = given(request.parent.as_ref()) {
+    if let Some(parent) = given_text(request.parent.as_ref()) {
         fields.push(("parent", Value::Text(PageRef::written(parent))));
     }
     let mut tags: Vec<String> = request
@@ -402,7 +430,7 @@ pub fn new(
     if let Some(attention) = request.attention {
         fields.push(("attention", text(attention.name())));
     }
-    if let Some(next) = given(request.next.as_ref()) {
+    if let Some(next) = given_text(request.next.as_ref()) {
         fields.push(("next", text(next)));
     }
     if !tags.is_empty() {
@@ -432,6 +460,12 @@ pub fn new(
     .collect();
     if kind == Kind::Goal {
         errors.extend(horizon_added(&path, &page, store)?);
+    }
+    // A shape that pins a reference to a person (a series' `with`) is judged against the whole store, as `set` judges
+    // one (brain's `_store_findings` when the shape pins fields).
+    let refers = fields::FIELDS.iter().any(|f| f.refers_to.is_some() && page.has(f.name));
+    if shape.is_some() && refers {
+        errors.extend(set::store_findings(&path, &page, store, links)?);
     }
     if !errors.is_empty() {
         let said: Vec<String> = errors.iter().map(ToString::to_string).collect();
@@ -533,7 +567,20 @@ mod tests {
         let files = files.iter().fold(MemoryStore::new(), |store, (p, bytes)| store.with(path(p), *bytes));
         let files = &files;
         let extra = BTreeSet::new();
-        new(request, shape, &Store { files, listed: &listed, extra: &extra }, today())
+        new(request, shape, &Store { files, listed: &listed, extra: &extra }, &NoLinks, today())
+    }
+
+    /// A Links context with nothing to say: the shapes here pin no reference to a person.
+    struct NoLinks;
+
+    impl StoreLinks for NoLinks {
+        fn unresolved(&self, _: &RelPath, _: &str) -> Option<Finding> {
+            None
+        }
+
+        fn cycles_through(&self, _: &[(RelPath, Page)], _: &RelPath) -> Vec<Finding> {
+            Vec::new()
+        }
     }
 
     fn refused(result: Result<Plan, NewError>) -> (RefusalCode, String) {

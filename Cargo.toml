@@ -38,8 +38,11 @@ shellexpand = { version = "3", default-features = false, features = ["base-0", "
 syn = { version = "3", default-features = false, features = ["full", "parsing", "visit"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# pinax-meetings (D-003): a neutral id is base32 (Crockford's alphabet, in lower case) of a sha256, through its own
+# alphabet's Specification.
+data-encoding = "2.11"
 # pinax-pages (D-003): a digest's pin to its raw file, the sha256 of its bytes (brain's `hashlib.sha256`); pinax-attention:
-# a notify token's id.
+# a notify token's id; pinax-meetings: a neutral id's digest.
 sha2 = "0.10"
 # pinax-encryption's tests: git's blob id of a fixed file's bytes (SHA-1 over `blob <len>\0<bytes>`).
 sha1_smol = "1"

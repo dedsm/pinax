@@ -30,7 +30,7 @@ pub static DIRECTORIES: [Directory; 2] =
 /// The generated files whose links are no appearances: each directory links the pages of its entries' (an org's row
 /// lists its people), and so does the meetings directory, which the Meetings context generates; counting them would
 /// put one projection into another.
-const NOT_APPEARANCES: [RelPath; 3] = [PEOPLE, ORGS, MEETINGS];
+pub(crate) const NOT_APPEARANCES: [RelPath; 3] = [PEOPLE, ORGS, MEETINGS];
 
 /// A header cell of the generated column.
 static COLUMN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)where\s+they\s+appear").expect("a valid pattern"));

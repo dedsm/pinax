@@ -1,0 +1,21 @@
+[package]
+name = "pinax-meetings"
+description = "Pinax's meetings and reviews: neutral ids, the sensitive set, series, and the N1 and N2 rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+data-encoding.workspace = true
+pinax-config = { path = "../pinax-config" }
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-links = { path = "../pinax-links" }
+pinax-pages = { path = "../pinax-pages" }
+sha2.workspace = true
+
+[dev-dependencies]
+pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
+
+[lints]
+workspace = true

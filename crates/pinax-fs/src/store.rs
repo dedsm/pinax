@@ -125,6 +125,19 @@ impl StoreWriter for DiskStore {
         }
         std::fs::remove_file(full).map_err(|e| WriteError(e.to_string()))
     }
+
+    fn remove_empty_dir(&self, path: &RelPath) -> Result<(), WriteError> {
+        let full = self.root.join(path.as_str());
+        if !store_key(&full).starts_with(store_key(&self.root)) {
+            return Err(WriteError("a link leads it out of the store".to_owned()));
+        }
+        match std::fs::remove_dir(full) {
+            Err(e) if !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::DirectoryNotEmpty) => {
+                Err(WriteError(e.to_string()))
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 /// A failed read as the port says it: brain's `exists()` is false for no file, a dangling link and a parent that

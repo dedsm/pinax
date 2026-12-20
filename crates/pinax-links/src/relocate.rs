@@ -1,5 +1,7 @@
 //! Relocation: `pinax mv PAGE DEST` (brain.py 5051–5190, `cmd_mv`, with 1808–1823 `_sub_outside_verbatim` and
-//! 4808–4818 `_rewritable_files`; `--neutral`, N2's commit plan and the modules' rewrite come with their stories).
+//! 4808–4818 `_rewritable_files`; the modules' rewrite is not carried over), and `rename`, several pages renamed at
+//! once with each link keeping its form (4926–4943 `_link_rewriter`, what `mv --neutral` rewrites with; the names
+//! are the Meetings context's to pick, and N2's commit plan its hook's).
 //!
 //! The mechanical half of archiving or renaming a page: without it, moving a page breaks every path-qualified
 //! `[[bucket/slug]]` link to it, and renaming breaks the bare ones too. In brain's order: the page may move (a bucket
@@ -101,7 +103,8 @@ pub fn relocate(
 ) -> Result<Relocation, RelocateError> {
     let from = &request.from;
     let Some(dest) = request.dest else {
-        return Err(refuse(RefusalCode::BadValue, "give a destination (<bucket>/<slug>)".to_owned()));
+        let why = "give a destination (<bucket>/<slug>), or --neutral for a sensitive page";
+        return Err(refuse(RefusalCode::BadValue, why.to_owned()));
     };
     let adopting = event::is_raw(from);
     if adopting {
@@ -208,6 +211,80 @@ pub fn relocate(
     };
     let writes = std::iter::once((to.clone(), moved_text)).chain(rewritten.into_iter().filter(|(p, _)| p != &to));
     Ok(Relocation { from: from.clone(), writes: writes.collect(), to, notes, said, after: after_lines })
+}
+
+/// Several pages renamed at once, computed: what to write and remove, and the links rewritten.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Renaming {
+    /// Each file to write and its text: each renamed page at its new path, in the order given, then each other file
+    /// whose links were rewritten, by path.
+    pub writes: Vec<(RelPath, String)>,
+    /// The old paths, to remove once the writes are done.
+    pub removes: Vec<RelPath>,
+    /// The files whose links were rewritten, by path, a renamed one by its new path.
+    pub rewritten: Vec<RelPath>,
+    /// How many links were rewritten.
+    pub total: usize,
+}
+
+/// The pages of `renames` (each an old path and its new one, nothing yet at the new) renamed in `store`, the first
+/// one's `updated` stamped `today`. Every link to one, in every rewritable file of the store as it is after the
+/// renames, is rewritten outside the verbatim spans and keeps its form (brain's `_link_rewriter`): the old path form
+/// becomes the new path form and the old bare stem the new stem, a padded `[[ x ]]` made tight. The caller has
+/// checked that the new paths are free and their stems unique.
+pub fn rename(renames: &[(RelPath, RelPath)], store: &Store<'_>, today: Date) -> Result<Renaming, RelocateError> {
+    let unreadable = |path: &RelPath, error| RelocateError::Unreadable(Unreadable { path: path.clone(), error });
+    let olds: Vec<&RelPath> = renames.iter().map(|(old, _)| old).collect();
+    let after: Vec<RelPath> = store
+        .listed
+        .iter()
+        .filter(|p| !olds.contains(p))
+        .cloned()
+        .chain(renames.iter().map(|(_, new)| new.clone()))
+        .collect();
+    let without_md = |p: &RelPath| p.as_str().strip_suffix(".md").unwrap_or(p.as_str()).to_owned();
+    let mut patterns: Vec<(Regex, String)> = Vec::new();
+    for (old, new) in renames {
+        patterns.push((link_to(&without_md(old)), without_md(new)));
+        patterns.push((link_to(stem(old.as_str())), stem(new.as_str()).to_owned()));
+    }
+    let mut moved: Vec<(RelPath, String)> = Vec::new();
+    for (old, new) in renames {
+        moved.push((new.clone(), store.files.read_text(old).map_err(|e| unreadable(old, e))?));
+    }
+    let (mut others, mut rewritten, mut total) = (Vec::new(), Vec::new(), 0);
+    for path in rewritable(&after) {
+        let slot = moved.iter().position(|(p, _)| p == path);
+        let text = match slot {
+            Some(i) => moved[i].1.clone(),
+            None => match store.files.read_text(path) {
+                Ok(text) => text,
+                Err(ReadError::Locked) => return Err(unreadable(path, ReadError::Locked)),
+                Err(_) => continue,
+            },
+        };
+        let (text, n) = patterns.iter().fold((text, 0), |(text, n), (pattern, target)| {
+            let (text, k) = sub_outside_verbatim(pattern, target, &text);
+            (text, n + k)
+        });
+        if n == 0 {
+            continue;
+        }
+        total += n;
+        rewritten.push(path.clone());
+        match slot {
+            Some(i) => moved[i].1 = text,
+            None => others.push((path.clone(), text)),
+        }
+    }
+    if let Some((_, text)) = moved.first_mut()
+        && let Some(mut page) = parse(text)
+    {
+        page.set("updated", Value::Text(today.to_string()));
+        *text = serialize(&page);
+    }
+    let removes = olds.into_iter().cloned().collect();
+    Ok(Renaming { writes: moved.into_iter().chain(others).collect(), removes, rewritten, total })
 }
 
 /// The path `dest` names and its bucket: `<bucket>/<slug>` with `.md` optional, read as a slug is (`Slug::parse`:

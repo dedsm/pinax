@@ -30,6 +30,7 @@ pinax-gpg = { path = "../pinax-gpg" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
+pinax-meetings = { path = "../pinax-meetings" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-promises = { path = "../pinax-promises" }
 pinax-views = { path = "../pinax-views" }

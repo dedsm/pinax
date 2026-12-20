@@ -27,7 +27,7 @@ use sha2::{Digest, Sha256};
 use crate::discover;
 use crate::field_findings::{field_findings, tagged, tags};
 use crate::fields::{FIELDS, FieldType};
-use crate::page::{Page, Value, stem, strip};
+use crate::page::{Page, Value, ref_values, stem, strip};
 use crate::py;
 use crate::resolve::{RefIndex, ref_target};
 use crate::rules;
@@ -345,15 +345,6 @@ fn digest_findings(path: &RelPath, page: &Page, store: Store<'_>, found: &mut Ve
         let what = if digest { "digest" } else { "event" };
         let why = format!("{what} with no 'parent' — it is out of index.md, so its parent is the only way to reach it");
         found.push(Finding::warning(rules::UNREACHED, path, why));
-    }
-}
-
-/// The values of a reference field: a list's items, or a single value when it is not empty (brain's `_ref_values`).
-pub(crate) fn ref_values(value: Option<&Value>) -> Vec<&str> {
-    match value {
-        Some(Value::List(items)) => items.iter().map(String::as_str).collect(),
-        Some(Value::Text(v)) if !v.is_empty() => vec![v.as_str()],
-        _ => Vec::new(),
     }
 }
 

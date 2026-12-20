@@ -14,18 +14,20 @@ use serde::Serialize;
 use crate::contract::{Contract, SchemaName};
 use crate::head::{Made, StoreHead};
 
-/// A page the view names: its path and the title its frontmatter gives, when it gives one.
+/// A page the view names: its path, the title its frontmatter gives, when it gives one, and whether it is sensitive.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named {
     pub path: RelPath,
     pub title: Option<String>,
+    pub sensitive: bool,
 }
 
 impl Named {
-    /// The page at `path`, its frontmatter `page` when it has some.
-    pub fn new(path: &RelPath, page: Option<&Page>) -> Named {
+    /// The page at `path`, its frontmatter `page` when it has some, `sensitive` when its name would say who it is
+    /// about (the Meetings context's sensitive set).
+    pub fn new(path: &RelPath, page: Option<&Page>, sensitive: bool) -> Named {
         let title = page.and_then(|p| p.get("title")).filter(|v| !v.is_falsy()).map(|v| v.to_python_str());
-        Named { path: path.clone(), title }
+        Named { path: path.clone(), title, sensitive }
     }
 
     fn stem(&self) -> &str {
@@ -43,8 +45,7 @@ impl Named {
             path: self.path.to_string(),
             stem: self.stem().to_owned(),
             title: self.title.clone().unwrap_or_else(|| self.stem().to_owned()),
-            // The sensitive set (series and review pages, whose names a person's) arrives with Meetings (E31).
-            sensitive: false,
+            sensitive: self.sensitive,
         }
     }
 }
@@ -57,11 +58,18 @@ pub struct Backlinks {
 }
 
 impl Backlinks {
-    /// The backlinks of the page at `to` (its frontmatter `page`), `from` as the lint found them.
-    pub fn new(to: &RelPath, page: Option<&Page>, from: &[Backlink]) -> Backlinks {
-        let mut from: Vec<Named> = from.iter().map(|b| Named::new(&b.path, b.page.as_ref())).collect();
+    /// The backlinks of the page at `to` (its frontmatter `page`), `from` as the lint found them, `sensitive` saying
+    /// which pages are.
+    pub fn new(
+        to: &RelPath,
+        page: Option<&Page>,
+        from: &[Backlink],
+        sensitive: &dyn Fn(&RelPath) -> bool,
+    ) -> Backlinks {
+        let mut from: Vec<Named> =
+            from.iter().map(|b| Named::new(&b.path, b.page.as_ref(), sensitive(&b.path))).collect();
         from.sort_by(|a, b| a.path.cmp(&b.path));
-        Backlinks { to: Named::new(to, page), from }
+        Backlinks { to: Named::new(to, page, sensitive(to)), from }
     }
 
     /// The text form: each page's reference on a line of its own, sorted, or the line that says there is none.
@@ -130,21 +138,24 @@ mod tests {
             &path("projects/p.md"),
             None,
             &[backlink("projects/sub/alpha.md"), backlink("areas/zeta.md")],
+            &|p| p.as_str() == "areas/zeta.md",
         );
         assert_eq!(view.text(), "projects/sub/alpha\nzeta\n");
         let refs: Vec<(String, String)> = view.from.iter().map(Named::page_ref).map(|r| (r.path, r.title)).collect();
         assert_eq!(refs, [("areas/zeta.md".into(), "zeta".into()), ("projects/sub/alpha.md".into(), "alpha".into())]);
+        let sensitive: Vec<bool> = view.from.iter().map(|n| n.page_ref().sensitive).collect();
+        assert_eq!(sensitive, [true, false]);
     }
 
     #[test]
     fn none_says_so() {
-        assert_eq!(Backlinks::new(&path("projects/p.md"), None, &[]).text(), "(no pages link to p)\n");
+        assert_eq!(Backlinks::new(&path("projects/p.md"), None, &[], &|_| false).text(), "(no pages link to p)\n");
     }
 
     #[test]
     fn a_page_at_the_root_is_named_by_its_slug() {
-        assert_eq!(Named::new(&path("index.md"), None).reference(), "index");
-        assert_eq!(Named::new(&path("raw/n.txt"), None).reference(), "n");
-        assert_eq!(Named::new(&path("raw/a/n.txt"), None).reference(), "raw/a/n.txt");
+        assert_eq!(Named::new(&path("index.md"), None, false).reference(), "index");
+        assert_eq!(Named::new(&path("raw/n.txt"), None, false).reference(), "n");
+        assert_eq!(Named::new(&path("raw/a/n.txt"), None, false).reference(), "raw/a/n.txt");
     }
 }

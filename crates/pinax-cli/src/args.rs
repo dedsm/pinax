@@ -13,6 +13,7 @@ use pinax_attention::token::Class;
 use pinax_capture::rotate::{KEEP_ENTRIES, MAX_LINES};
 use pinax_encryption::refusal::CommandClass;
 use pinax_kernel::manual_table::{ManualTable, Table};
+use pinax_meetings::series::Flags;
 use pinax_pages::new::Request;
 use pinax_pages::schema::{Attention, Horizon, Kind, Status};
 use pinax_pages::shapes::{DigestOf, Event, Org, Person, ShapeCreator};
@@ -329,6 +330,9 @@ pub struct MvArgs {
     /// With --event: the page it serves.
     #[arg(long, value_name = "P")]
     pub parent: Option<String>,
+    /// Give a readable sensitive page (a series, its meetings, a review or evidence about a person) its neutral ID.
+    #[arg(long)]
+    pub neutral: bool,
 }
 
 /// `capture`'s arguments: the text, once, as the argument or as --text.
@@ -692,6 +696,21 @@ pub struct NewArgs {
     /// The compiled reading of a raw/ file (resource + tags:[digest], source + sha256 pinned).
     #[arg(long, group = "shape", value_name = "RAW_FILE")]
     pub digest_of: Option<String>,
+    /// A recurring 1:1 or group meeting (resource + tags:[series], a neutral ID for its name; needs --with).
+    #[arg(long, group = "shape")]
+    pub series: bool,
+    /// With --series: the person, or a comma list of people, it is with.
+    #[arg(long = "with", value_name = "P")]
+    pub with_: Option<String>,
+    /// With --series: how often it meets, Nd, Nw or Nm.
+    #[arg(long)]
+    pub cadence: Option<String>,
+    /// With --series: days it may run past its next meeting before it is overdue.
+    #[arg(long, value_name = "N")]
+    pub grace_days: Option<String>,
+    /// With --series: the dstask tag whose tasks belong to it.
+    #[arg(long, value_name = "TAG")]
+    pub dstask_tag: Option<String>,
 }
 
 impl NewArgs {
@@ -709,6 +728,17 @@ impl NewArgs {
             horizon: self.horizon,
             parent: self.parent.clone(),
             tags: self.tags.clone(),
+        }
+    }
+
+    /// The series flags, as given.
+    pub fn series(&self) -> Flags<'_> {
+        Flags {
+            series: self.series,
+            with: self.with_.as_deref(),
+            cadence: self.cadence.as_deref(),
+            grace_days: self.grace_days.as_deref(),
+            dstask_tag: self.dstask_tag.as_deref(),
         }
     }
 

@@ -8,8 +8,11 @@
 //! Validation, the writers and the manual's table read these rows; a key in neither the registry nor the store's
 //! `schema.extra_fields` is unknown.
 
+use pinax_kernel::date::Date;
+use pinax_kernel::refusal::{Refusal, RefusalCode};
+
 use crate::field_findings;
-use crate::page::{Page, Value};
+use crate::page::{Page, PageRef, Value, strip};
 use crate::schema::{Attention, Horizon, Kind, ShapeTag, Status};
 
 /// What a field's value is.
@@ -210,6 +213,27 @@ pub const FIELDS: &[Field] = &[
     Field::core("tags", FieldType::List, false),
     Field::core("links", FieldType::List, false),
 ];
+
+/// The value a shape field takes from the command line's text (brain's `_coerce_field`): stripped; a list of
+/// references from a comma list, a reference wrapped in `[[ ]]` (`me` stays), a date `today` the clock's date; refused
+/// (BadValue) with the row's reason, `<name> <why>`.
+pub fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, Refusal> {
+    let value = strip(value);
+    let text = |v: &str| Value::Text(v.to_owned());
+    let candidate = match f.ty {
+        FieldType::Refs => {
+            Value::List(value.split(',').map(strip).filter(|x| !x.is_empty()).map(PageRef::written).collect())
+        }
+        FieldType::Ref if value == "me" => text(value),
+        FieldType::Ref => Value::Text(PageRef::written(value)),
+        FieldType::Date if value == "today" => Value::Text(today.to_string()),
+        _ => text(value),
+    };
+    match field_findings::bad_value(f, &candidate) {
+        Some(why) => Err(Refusal::new(RefusalCode::BadValue, format!("{} {why}", f.name))),
+        None => Ok(candidate),
+    }
+}
 
 /// The field named `name`.
 pub fn field(name: &str) -> Option<&'static Field> {

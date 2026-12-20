@@ -165,6 +165,15 @@ impl Page {
     }
 }
 
+/// The values of a reference field: a list's items, or a single value when it is not empty (brain's `_ref_values`).
+pub fn ref_values(value: Option<&Value>) -> Vec<&str> {
+    match value {
+        Some(Value::List(items)) => items.iter().map(String::as_str).collect(),
+        Some(Value::Text(v)) if !v.is_empty() => vec![v.as_str()],
+        _ => Vec::new(),
+    }
+}
+
 /// A reference to a page as a frontmatter field writes it: `[[target]]`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PageRef(String);

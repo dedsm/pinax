@@ -10,7 +10,9 @@ use pinax_fs::store::{has_store, store_key};
 use pinax_kernel::refusal::Refusal;
 use pinax_lifecycle::version::store_version;
 use pinax_links::lint::{LinkProblem, StillCiphertext, backlinks, lint};
+use pinax_meetings::sensitive::set;
 use pinax_pages::frontmatter::parse;
+use pinax_pages::resolve::store_pages;
 use pinax_views::head::{Made, Store, StoreHead};
 use pinax_views::links::Backlinks;
 use serde::Serialize;
@@ -64,7 +66,9 @@ fn lint_store(args: &LinksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut
 fn view(named: &str, cx: &Context<'_>) -> Result<Backlinks, Refusal> {
     let to = cx.page(named)?;
     let page = cx.files.read_text(&to).ok().and_then(|text| parse(&text));
-    Ok(Backlinks::new(&to, page.as_ref(), &backlinks(&to, &cx.universe.files(), cx.files)))
+    let listed = cx.universe.files();
+    let sensitive = set(&store_pages(&listed, cx.files));
+    Ok(Backlinks::new(&to, page.as_ref(), &backlinks(&to, &listed, cx.files), &|p| sensitive.contains_key(p)))
 }
 
 /// pinax.links/1: the head, then the backlinks of the page `named` names when the store can be read.

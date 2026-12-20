@@ -25,6 +25,12 @@ pub static INDEX: RelPath = RelPath::from_static(INDEX_NAME);
 /// The index's path as text.
 const INDEX_NAME: &str = "index.md";
 
+/// The files reindex writes: index.md and each directory (people.md, orgs.md, and meetings.md, which the Meetings
+/// context generates; brain's `_generated_files`). A commit plan leaves them to the commit that regenerates them.
+pub fn written() -> Vec<RelPath> {
+    std::iter::once(INDEX.clone()).chain(crate::directory::NOT_APPEARANCES).collect()
+}
+
 /// A page of the store: its frontmatter when it has some, and its text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {

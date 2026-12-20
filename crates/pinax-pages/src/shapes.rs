@@ -1,7 +1,8 @@
 //! The shapes `new` can give a page (brain.py 4315–4339, `cmd_new`'s shape branches): the ShapeCreator hook, and the
 //! shapes of Pages' own, person, org, event and digest. A shape is a resource with a tag of its own; its flag asks
 //! for it, and it may change the default status, date the file name and pin fields. The shapes the Meetings context
-//! owns (a series, a perf review, evidence: E31, E33, E34) are its own ShapeCreators.
+//! owns (a series, a perf review, evidence: E31, E33, E34) are its own ShapeCreators, which may also name the page
+//! (a neutral id), title it and keep it from being `started`; their skeletons are kept with the others (`new`).
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -37,6 +38,22 @@ pub trait ShapeCreator {
     /// The fields the shape pins on the page, read from the store, or why it cannot.
     fn fields(&self, _store: &Store<'_>) -> Result<Vec<(&'static str, Value)>, NewError> {
         Ok(Vec::new())
+    }
+
+    /// The slug the shape names the page by in place of one given (`given`, empty when none was), or why it refuses
+    /// the one given; none takes the given slug. A page whose name would say who it is about takes a neutral id.
+    fn slug(&self, _given: &str, _store: &Store<'_>) -> Result<Option<String>, NewError> {
+        Ok(None)
+    }
+
+    /// The title the page gets when none is given, in place of the slug's; none takes the slug's.
+    fn title(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// Whether an active page gets `started` today: a shape that is no work in flight (a series) does not.
+    fn starts(&self) -> bool {
+        true
     }
 }
 

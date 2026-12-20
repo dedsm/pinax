@@ -866,6 +866,7 @@ dependencies = [
  "pinax-kernel",
  "pinax-lifecycle",
  "pinax-links",
+ "pinax-meetings",
  "pinax-pages",
  "pinax-promises",
  "pinax-views",
@@ -1023,6 +1024,18 @@ dependencies = [
  "pinax-pages",
  "regex",
  "strum 0.27.2",
+]
+
+[[package]]
+name = "pinax-meetings"
+version = "0.1.0"
+dependencies = [
+ "data-encoding",
+ "pinax-config",
+ "pinax-kernel",
+ "pinax-links",
+ "pinax-pages",
+ "sha2",
 ]
 
 [[package]]

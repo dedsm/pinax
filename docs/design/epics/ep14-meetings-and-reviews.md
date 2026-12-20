@@ -34,7 +34,7 @@ Brain tests to cover: test_fast_series (shape, neutral, rules), test_slow_series
 
 - **Size**: M
 - **Risk**: high: neutral ids and the N1 and N2 rules keep a person's name out of file paths, which git-crypt leaves in plaintext, so a wrong id or rename leaks it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST25, ST14, ST11, ST17
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/series_shape.rs && scripts/dev test tests/tests/neutral.rs && scripts/dev check`

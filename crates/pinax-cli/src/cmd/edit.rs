@@ -20,7 +20,7 @@ use super::{Context, Ran, apply, pages_set, unreadable};
 use crate::args::{PageArgs, SetArgs, TagArgs, UnsetArgs};
 
 /// The Links context's answers, over the store's files git sees.
-struct Links<'a>(&'a [RelPath]);
+pub(super) struct Links<'a>(pub(super) &'a [RelPath]);
 
 impl StoreLinks for Links<'_> {
     fn unresolved(&self, path: &RelPath, target: &str) -> Option<Finding> {

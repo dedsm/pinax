@@ -23,17 +23,16 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::StoreFiles;
 
-use crate::field_findings::bad_value;
 use crate::fields::{FIELDS, Field, FieldType, field};
 use crate::frontmatter::{parse, serialize};
 use crate::horizon;
 use crate::new::{Store, on_disk};
-use crate::page::{Page, PageRef, Value, strip};
+use crate::page::{Page, PageRef, Value, ref_values, strip};
 use crate::plan::{Plan, Unreadable};
 use crate::py;
 use crate::resolve::ref_target;
 use crate::schema::{Attention, Kind, Status};
-use crate::validate::{self, REQUIRED, ref_values, refers_to, validate_page};
+use crate::validate::{self, REQUIRED, refers_to, validate_page};
 
 /// What only the Links context can say about a page a writer is about to save: the writer asks, the caller answers.
 pub trait StoreLinks {
@@ -135,24 +134,9 @@ impl Setting {
     }
 }
 
-/// The value a shape field takes from the command line's text (brain's `_coerce_field`): stripped; a list of
-/// references from a comma list, a reference wrapped in `[[ ]]` (`me` stays), a date `today` the clock's date; refused
-/// with the row's reason.
+/// The value a shape field takes from the command line's text (`fields::coerce`), its refusal an edit's.
 fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, EditError> {
-    let value = strip(value);
-    let candidate = match f.ty {
-        FieldType::Refs => {
-            Value::List(value.split(',').map(strip).filter(|x| !x.is_empty()).map(PageRef::written).collect())
-        }
-        FieldType::Ref if value == "me" => text(value),
-        FieldType::Ref => Value::Text(PageRef::written(value)),
-        FieldType::Date if value == "today" => Value::Text(today.to_string()),
-        _ => text(value),
-    };
-    match bad_value(f, &candidate) {
-        Some(why) => Err(bad(format!("{} {why}", f.name))),
-        None => Ok(candidate),
-    }
+    crate::fields::coerce(f, value, today).map_err(EditError::Refused)
 }
 
 /// The plan that writes `setting` on the page at `path` in `store`, today being `today`, `links` answering for the
@@ -233,7 +217,7 @@ pub fn set(
 /// What only the whole store can say about `page`, about to be saved at `path` (brain's `_store_findings`): each
 /// reference of a field that must name a person (`with`, `subject`: the registry's `refers_to`) that names no single
 /// file, each that names a page that is not a person, and each parent loop through it. The page takes the place of its copy on disk.
-fn store_findings(
+pub(crate) fn store_findings(
     path: &RelPath,
     page: &Page,
     store: &Store<'_>,
