@@ -1,11 +1,12 @@
 ---
 name: pinax
 description: >
-  Personal tracking store ("second brain"), by default at ~/pinax — a local, git-backed markdown knowledge
-  base tracking the status and narrative of goals, projects, initiatives, and other
-  ongoing work, usable from any session in any repo or none. Use whenever the user wants to
-  CAPTURE info ("track this", "remember", "note that", "log this"), QUERY state ("what's the state
-  of X", "what am I tracking", "status of <project>", "what did I work on this quarter"), say what
+  Personal tracking store, the user's "second brain" (they may call it "my brain"), by default at
+  ~/pinax — a local, git-backed markdown knowledge base tracking the status and narrative of goals,
+  projects, initiatives, and other ongoing work, usable from any session in any repo or none. Use
+  whenever the user wants to CAPTURE info ("track this", "remember", "note that", "log this",
+  "store this in my brain"), QUERY state ("what's the state of X", "what's in my brain about X",
+  "what am I tracking", "status of <project>", "what did I work on this quarter"), say what
   to do NOW ("what should I pick up", "what's overdue or owed", `pinax day`), UPDATE a status,
   REORGANIZE / lint the store, or run `--sync` to migrate the store to the latest conventions.
   Also handles a personal task lifecycle via dstask, a people directory, 1:1 meetings, evidence and

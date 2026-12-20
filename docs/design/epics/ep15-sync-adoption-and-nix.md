@@ -192,7 +192,7 @@ A fix of ST36's skill, which lost the word "brain" with the rename.
 
 - **Size**: XS: one description.
 - **Risk**: low: the words that choose the skill, nothing it does.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST36
 - **Open decisions**: none
 - **Done when**: `scripts/dev check`
