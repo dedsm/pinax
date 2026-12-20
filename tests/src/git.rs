@@ -159,15 +159,8 @@ impl Sandbox {
         let index = self.root().join("plumb.index");
         let _ = fs::remove_file(&index);
         let index = index.display().to_string();
-        let with_index = |args: &[&str]| {
-            let out = self
-                .command(Path::new("git"), &self.store())
-                .env("GIT_INDEX_FILE", &index)
-                .args(args)
-                .output()
-                .set_up("git runs");
-            Run::from(out).set_up().stdout.trim().to_owned()
-        };
+        let with_index =
+            |args: &[&str]| self.git_env(&[("GIT_INDEX_FILE", &index)], args).set_up().stdout.trim().to_owned();
         with_index(&["read-tree", parent]);
         for (path, id) in files {
             with_index(&["update-index", "--add", "--cacheinfo", &format!("100644,{id},{path}")]);
