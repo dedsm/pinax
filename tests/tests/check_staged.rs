@@ -524,7 +524,7 @@ fn a_staged_page_that_does_not_decrypt_is_an_error_never_skipped() {
 }
 
 #[test]
-fn every_chunk_of_the_staged_diff_is_read() {
+fn every_page_of_a_large_staged_tree_is_read() {
     let s = store();
     let name = |n: usize| format!("projects/c{n:03}.md");
     for n in 0..201 {
