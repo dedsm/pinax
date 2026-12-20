@@ -7,10 +7,8 @@ use std::sync::LazyLock;
 
 use pinax_kernel::message::Mechanical;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles};
+use pinax_kernel::store::{LOG_ARCHIVE_DIR, LOG_FILE, ReadError, StoreFiles, log_path};
 use regex::Regex;
-
-use crate::log::{ARCHIVE_DIR, LOG, path as log_path};
 
 /// log.md's length, in lines, past which it wants rotating.
 pub const MAX_LINES: usize = 400;
@@ -151,7 +149,7 @@ pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread
     }
     let mut writes = Vec::new();
     for (year, moved) in &by_year {
-        let path = RelPath::new(&format!("{ARCHIVE_DIR}/{year}.md")).expect("a year makes a store path");
+        let path = RelPath::new(&format!("{LOG_ARCHIVE_DIR}/{year}.md")).expect("a year makes a store path");
         let body = match store.read_text(&path) {
             Ok(old) => {
                 let old_lines: Vec<&str> = old.lines().collect();
@@ -164,7 +162,7 @@ pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread
             }
             Err(ReadError::Missing) => {
                 let header =
-                    format!("# Log archive {year}\n\nRotated out of {LOG} by `pinax rotate-log`. Newest first.\n");
+                    format!("# Log archive {year}\n\nRotated out of {LOG_FILE} by `pinax rotate-log`. Newest first.\n");
                 format!("{header}\n{}", file(moved))
             }
             Err(error) => return Err(Unread { path, error }),
@@ -180,7 +178,7 @@ pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread
 
 impl Rotated {
     fn archives(&self) -> impl Iterator<Item = &RelPath> {
-        self.writes.iter().map(|(path, _)| path).filter(|p| p.as_str() != LOG)
+        self.writes.iter().map(|(path, _)| path).filter(|p| p.as_str() != LOG_FILE)
     }
 }
 
@@ -189,16 +187,16 @@ impl Rotated {
 impl fmt::Display for Rotation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Rotation::NoLog => write!(f, "no {LOG}"),
+            Rotation::NoLog => write!(f, "no {LOG_FILE}"),
             Rotation::WithinThreshold { lines, threshold } => {
-                write!(f, "{LOG} is {lines} lines (<= {threshold}) — nothing to rotate")
+                write!(f, "{LOG_FILE} is {lines} lines (<= {threshold}) — nothing to rotate")
             }
-            Rotation::TooFew { entries } => write!(f, "{LOG} has only {entries} entries — nothing to rotate"),
+            Rotation::TooFew { entries } => write!(f, "{LOG_FILE} has only {entries} entries — nothing to rotate"),
             Rotation::Rotated(r) => {
                 let archives: Vec<&str> = r.archives().map(RelPath::as_str).collect();
                 writeln!(
                     f,
-                    "rotated {} entries → {}; {LOG} now {} lines ({} entries)",
+                    "rotated {} entries → {}; {LOG_FILE} now {} lines ({} entries)",
                     r.moved,
                     archives.join(", "),
                     r.lines,
@@ -206,7 +204,7 @@ impl fmt::Display for Rotation {
                 )?;
                 let subject = Mechanical::RotateLog { entries: r.moved }.to_string();
                 let quoted = shlex::try_quote(&subject).expect("a subject holds no NUL");
-                write!(f, "commit with: pinax commit -m {quoted} {LOG} {}", archives.join(" "))
+                write!(f, "commit with: pinax commit -m {quoted} {LOG_FILE} {}", archives.join(" "))
             }
         }
     }

@@ -3,7 +3,7 @@
 use std::io::Write;
 
 use pinax_capture::log::{self, Message};
-use pinax_kernel::store::ReadError;
+use pinax_kernel::store::{ReadError, log_path};
 
 use super::{Context, Ran, unreadable, write};
 use crate::args::LogArgs;
@@ -29,7 +29,7 @@ fn slice(named: &str, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
 
 fn add(message: &str, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let message = Message::new(message)?;
-    let path = log::path();
+    let path = log_path();
     let old = match cx.files.read_text(&path) {
         Ok(text) => Some(text),
         Err(ReadError::Missing) => None,

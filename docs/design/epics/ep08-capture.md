@@ -70,7 +70,7 @@ Brain's behaviour (brain.py lines): — (no behaviour changes)
 - **Size**: S: one fact read from its owner instead of its copies, across the contexts that name it; no behaviour.
 - **Risk**: high: the commit's log path changes where it reads its name, under the risk table's path floor for Commits;
   Kernel, which every context reads, gains a published fact, and the declaration's reads may change.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/log.rs tests/tests/links.rs tests/tests/commit_messages.rs tests/tests/activity.rs tests/tests/commit.rs tests/tests/perf.rs && scripts/dev check`

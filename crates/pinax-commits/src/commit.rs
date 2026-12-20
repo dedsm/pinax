@@ -4,7 +4,7 @@ use pinax_capture::log;
 use pinax_kernel::message::{self, has_mechanical_trailer, is_mechanical, mechanical};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter};
+use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, log_path};
 use pinax_links::generated::GeneratedFile;
 
 use crate::ports::{Index, Recorded};
@@ -33,10 +33,6 @@ pub struct Store<'a> {
     pub generated: &'a [&'a dyn GeneratedFile],
     /// Whether a path must be stored encrypted: the clean filter's blob for it must be ciphertext.
     pub encrypted: &'a dyn Fn(&RelPath) -> bool,
-}
-
-fn log_path() -> RelPath {
-    log::path()
 }
 
 /// Commits `request` in `store`: git's own account of the commit, whether it recorded it or not, or the refusal that
