@@ -2199,7 +2199,7 @@ about 210–240 s once ST105 and this story land.
 - **Risk**: medium: `scripts/**` and `.github/**` are medium triggers; the tests' harness, layout and sharing change,
   never the product; the gate's evidence of which test files ran changes and is held by AC106e; a cut is held to
   AC106f's rule; the ruleset's required job names stay (AGENTS.md, Commits).
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST104, ST108
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests && scripts/dev check --nix`

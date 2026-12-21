@@ -1076,6 +1076,7 @@ dependencies = [
  "insta",
  "jsonschema",
  "serde_json",
+ "sha1_smol",
  "tempfile",
  "walkdir",
 ]

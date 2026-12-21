@@ -10,6 +10,7 @@ mod hooks;
 mod machine;
 mod pages;
 mod series;
+mod starting;
 mod store;
 pub mod workload;
 mod workspace;

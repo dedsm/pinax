@@ -38,7 +38,7 @@ env:
 
 # Jobs side by side, so a run takes as long as the slowest. On each platform the check's Rust phases and its other
 # conformance checks run (`scripts/dev check --without loop`) in two jobs, each a share of the workspace's tests
-# (`--tests-share`, nextest's partition: the build in each, formatting, clippy and the conformance checks in the first,
+# (`--tests-share`, balanced by the tests' measured time: the build in each, formatting, clippy and the conformance checks in the first,
 # the doctests in the last, when a crate holds a doc example): macOS's runners start processes slowly and set the run's wall (EP16's ST76), and Linux's
 # one job was the run's longest before it split too; a job of the old name, `check (linux, nix)`, which the ruleset on
 # main requires, passes when both Linux shares did. What a check job runs follows what the push touches, as its first

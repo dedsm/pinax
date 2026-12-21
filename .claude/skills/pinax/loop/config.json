@@ -96,6 +96,7 @@
     "docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md",
     "docs/design/decisions/d-010-contexts-declared-read-list-computed.md"
   ],
+  "oneBinary": { "files": "^tests/tests/([^/]+)\\.rs$", "binary": "pinax-spec::spec" },
   "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/", "grows": "^tests/tests/[^/]+\\.rs$" },
   "models": {
     "builder": {

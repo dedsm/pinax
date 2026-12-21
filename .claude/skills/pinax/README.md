@@ -615,7 +615,7 @@ doctests phase.
 CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a
 time per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs
 `scripts/dev check --without loop` on Linux and on macOS, which leaves the loop's tests out and says so, on each in
-two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each,
+two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, balanced by the tests' measured time: the build in each,
 formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the
 last; on Linux a job of the name the
 ruleset on `main` requires, `check (linux, nix)`, passes when both shares did), and the loop's tests in jobs of

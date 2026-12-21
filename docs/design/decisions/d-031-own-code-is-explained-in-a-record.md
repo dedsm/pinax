@@ -90,6 +90,15 @@ and every file of the tree it matches.
 ### PATH lookup (`tests/src/crypt.rs`, `on_path`)
 A walk of PATH's directories, as the shell's `command -v` does; the one lookup the harness needs is not worth a crate.
 
+### index stat refresh (`tests/src/starting.rs`, `refresh_index`)
+A starting store copied into a test's sandbox has new inodes and change times, so git, reading the copied index, would
+take every file as possibly changed and clean each through git-crypt again (a process a file, the cost the copy
+saves), and a test that took git-crypt away would fail where a store built in place would not. No git command
+rewrites an entry's file-system data without hashing its content through the filter (`update-index --refresh` keeps an
+entry it finds unchanged as it was, and relaxing `core.checkStat` would change how pinax's own git calls judge a file in
+every test). gix-index does it, but its dependency tree is compiled by every check share for a dozen lines over the
+index's fixed entry layout (versions 2 and 3) and its SHA-1 trailer (sha1_smol, in the workspace already).
+
 ## Rejected
 
 - Keeping the reasons in comments: they repeat, drift, and are what the prose pass removed.

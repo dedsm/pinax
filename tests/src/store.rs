@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use crate::starting::Runs;
 use crate::{Run, Sandbox};
 
 impl Sandbox {
@@ -36,6 +37,11 @@ impl Sandbox {
     /// the activity warm off, so it ends current (v23) and clean, its hooks the real ones.
     #[track_caller]
     pub fn committed_store(&self) {
+        self.starting("committed", Runs::Pinax, Sandbox::build_committed_store);
+    }
+
+    #[track_caller]
+    fn build_committed_store(&self) {
         self.initialised_store().set_up();
         self.git(&["config", "pinax.fixedClockCommits", "true"]).set_up();
         self.warm("off");

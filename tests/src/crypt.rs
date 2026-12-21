@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::starting::Runs;
 use crate::{SETUP, Sandbox, SetUp};
 
 /// git-crypt's header: the first ten bytes of every file it encrypted.
@@ -66,10 +67,10 @@ impl Sandbox {
         self.commit_all_at(dir, "store: 4 files");
     }
 
-    /// Makes the store's path an unlocked git-crypt store (`crypt_store_at`).
+    /// Makes the store's path an unlocked git-crypt store (`crypt_store_at`): a copy of this run's one build of it.
     #[track_caller]
     pub fn crypt_store(&self) {
-        self.crypt_store_at(&self.store());
+        self.starting("encrypted", Runs::Git, |s| s.crypt_store_at(&s.store()));
     }
 
     /// Makes the store's path an unlocked store that opts in to fixed-clock commits (`git config
@@ -77,6 +78,11 @@ impl Sandbox {
     /// made clean (`clean_store`, and its page given frontmatter), all committed.
     #[track_caller]
     pub fn opted_in_store(&self) {
+        self.starting("opted in", Runs::Git, Sandbox::build_opted_in_store);
+    }
+
+    #[track_caller]
+    fn build_opted_in_store(&self) {
         self.crypt_store();
         self.git(&["config", "pinax.fixedClockCommits", "true"]).set_up();
         self.clean_store();
@@ -88,8 +94,10 @@ impl Sandbox {
     /// `pinax hooks --install`, as a store is once it is set up on a machine.
     #[track_caller]
     pub fn locked_store(&self) {
-        self.locked_clone();
-        self.install_hooks();
+        self.starting("locked and hooked", Runs::Pinax, |s| {
+            s.locked_clone();
+            s.install_hooks();
+        });
     }
 
     /// Makes the store's path a locked clone: a clone of an unlocked store (made beside it, at `origin` under the
@@ -97,6 +105,11 @@ impl Sandbox {
     /// ciphertext.
     #[track_caller]
     pub fn locked_clone(&self) {
+        self.starting("locked clone", Runs::Git, Sandbox::build_locked_clone);
+    }
+
+    #[track_caller]
+    fn build_locked_clone(&self) {
         let origin = self.root().join("origin");
         self.crypt_store_at(&origin);
         let store = self.store();

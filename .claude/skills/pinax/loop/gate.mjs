@@ -108,8 +108,14 @@ export const gate = async () => {
       continue
     }
     const files = checked && command.startsWith(tests) ? testFilesOf(root, command.slice(tests.length).split(' ')) : null
-    if (files && files.length && files.every((f) => namedIn(root, checked, f))) {
+    if (files && files.length && files.every((f) => namedIn(root, cfg, checked, f))) {
       done.push({ command, exit: check.status, reused: true, files })
+      continue
+    }
+    const none = files ? files.filter((f) => ranNone(cfg, checked, f)) : []
+    if (none.length) {
+      done.push({ command, exit: null, files })
+      why.push(`the done check's \`${command}\` names ${none.join(', ')}, of which the full check ran no test`)
       continue
     }
     const args = command.split(' ').slice(1)
@@ -509,10 +515,26 @@ const testFilesOf = (root, paths) => {
   return [...new Set(out)]
 }
 
-// Whether the check's reports name a test file: a node test file by its path, a Rust test file by the binary nextest
-// names it (its package, from the Cargo.toml above its tests/ folder, and its file's name).
-const namedIn = (root, ran, file) => {
+// The file's name, when the loop config's `oneBinary` says its tests are a module of one test binary, and that binary.
+const moduleOf = (cfg, file) => {
+  const one = cfg.oneBinary && new RegExp(cfg.oneBinary.files).exec(file)
+  return one ? { binary: cfg.oneBinary.binary, module: one[1] } : null
+}
+// A file named as a Rust keyword is the module `r#<file>`.
+const ranModule = (ran, { binary, module }) => [...ran.cases].some((c) => c.startsWith(`${binary}::${module}::`) || c.startsWith(`${binary}::r#${module}::`))
+// Whether the full check ran the one binary a test file is a module of, and no test of that file.
+const ranNone = (cfg, ran, file) => {
+  const of = moduleOf(cfg, file)
+  return Boolean(of) && ran.suites.has(of.binary) && !ranModule(ran, of)
+}
+
+// Whether the check's reports name a test file: a node test file by its path, a black-box test file by a test of its
+// module in the one binary (`oneBinary`), a Rust test file by the binary nextest names it (its package, from the
+// Cargo.toml above its tests/ folder, and its file's name).
+const namedIn = (root, cfg, ran, file) => {
   if (file.endsWith('.mjs')) return ran.files.has(path.resolve(root, file))
+  const of = moduleOf(cfg, file)
+  if (of && ranModule(ran, of)) return true
   const manifest = path.join(root, path.dirname(path.dirname(file)), 'Cargo.toml')
   let pkg = null
   try {

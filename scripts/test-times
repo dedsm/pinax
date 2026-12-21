@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+// scripts/test-times [--ci <dir>]… [--local <dir>]…: refreshes scripts/test-times.json, the workspace's tests' measured
+// time the check's shares are balanced by (scripts/shares.mjs), from the reports `scripts/dev check --junit <dir>`
+// writes: each <dir> holds machine.json, tests.tsv and phases.tsv.
+//
+// --ci: a CI check job's reports (its artifact, `gh run download <run> -p 'junit-check-*'`): each test's wall, by the
+// platform its runner ran (`linux`, `macos`), and the wall of what share 1 runs besides the tests (formatting, clippy and
+// the conformance checks that do not run beside the build), as test seconds at the job's own parallelism (`first`).
+// --local: a full check's reports on a machine here (tmp/check/junit): each test's CPU divided by the run's speed
+// factor, the stand-in for a test CI has not timed. A test measured in more than one report takes their mean. Tests
+// named as they were before the black-box tests were one binary (`pinax-spec::<file> <test>`) are named as now.
+import fs from 'node:fs'
+import path from 'node:path'
+
+const here = path.dirname(path.dirname(new URL(import.meta.url).pathname))
+const out = path.join(here, 'scripts/test-times.json')
+const args = process.argv.slice(2)
+const dirs = { ci: [], local: [] }
+for (let a = 0; a < args.length; a += 2) {
+  const kind = { '--ci': 'ci', '--local': 'local' }[args[a]]
+  if (!kind || !args[a + 1]) {
+    console.error('usage: scripts/test-times [--ci <dir>]… [--local <dir>]…')
+    process.exit(2)
+  }
+  dirs[kind].push(args[a + 1])
+}
+
+const read = (dir, name) => fs.readFileSync(path.join(dir, name), 'utf8')
+const rows = (dir, name) => read(dir, name).split('\n').filter(Boolean).map((l) => l.split('\t'))
+const named = (id) => {
+  const m = /^pinax-spec::([a-z0-9_]+) (.+)$/.exec(id)
+  return m && !['spec', 'pinax_spec'].includes(m[1]) ? `pinax-spec::spec ${m[1]}::${m[2]}` : id
+}
+const platformOf = (machine) => (machine.os === 'darwin' || machine.os === 'macos' ? 'macos' : 'linux')
+
+const sums = {}
+const add = (where, test, seconds) => {
+  const at = (sums[where] = sums[where] || {})
+  const s = (at[test] = at[test] || { total: 0, n: 0 })
+  s.total += seconds
+  s.n += 1
+}
+const firsts = {}
+for (const dir of dirs.ci) {
+  const platform = platformOf(JSON.parse(read(dir, 'machine.json')))
+  let walls = 0
+  for (const [suite, id, wall] of rows(dir, 'tests.tsv')) {
+    if (suite !== 'cargo') continue
+    add(platform, named(id), Number(wall))
+    walls += Number(wall)
+  }
+  const phases = rows(dir, 'phases.tsv').map(([name, start, end]) => ({ name, start: Number(start), end: Number(end) }))
+  const tests = phases.find((p) => p.name === 'tests')
+  const build = phases.find((p) => p.name === 'build')
+  if (!phases.some((p) => p.name === 'formatting') || !tests || tests.end <= tests.start) continue
+  // What share 1 runs besides the tests: formatting, clippy, and each conformance check that starts after the build.
+  const own = phases
+    .filter((p) => p.name === 'formatting' || p.name === 'clippy' || (p.name.startsWith('scripts/check.d/') && build && p.start >= build.end))
+    .reduce((a, p) => a + (p.end - p.start), 0)
+  const parallel = walls / (tests.end - tests.start)
+  ;(firsts[platform] = firsts[platform] || []).push(own * parallel)
+}
+for (const dir of dirs.local) {
+  const factor = JSON.parse(read(dir, 'machine.json')).speed?.factor || 1
+  for (const [suite, id, , cpu] of rows(dir, 'tests.tsv')) if (suite === 'cargo') add('local', named(id), Number(cpu) / factor)
+}
+
+const round = (x) => Math.round(x * 1000) / 1000
+const doc = {}
+for (const where of [...new Set([...Object.keys(sums), ...Object.keys(firsts)])].sort()) {
+  const tests = Object.fromEntries(Object.keys(sums[where] || {}).sort().map((t) => [t, round(sums[where][t].total / sums[where][t].n)]))
+  doc[where] = firsts[where] ? { first: round(firsts[where].reduce((a, b) => a + b, 0) / firsts[where].length), tests } : { tests }
+}
+fs.writeFileSync(out, `${JSON.stringify(doc, null, 1)}\n`)
+console.log(`scripts/test-times: ${Object.entries(doc).map(([w, d]) => `${w} ${Object.keys(d.tests).length} tests${d.first ? `, first ${d.first} s` : ''}`).join('; ')}`)
