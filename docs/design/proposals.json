@@ -3811,6 +3811,113 @@
       "state": "dropped",
       "reason": "David, 2026-12-21: the security reviewer stays on Opus",
       "decided": "2026-12-21T07:27:44.753Z"
+    },
+    {
+      "id": "P69",
+      "retro": "2026-12-21T14:34:29.240Z",
+      "kind": "check",
+      "title": "The gate runs the full check once for a `scripts/dev check --nix` done command: its own full check takes --nix and the done command is counted from it, as P35 counts the bare full check",
+      "why": "gate.mjs reuses the full check's pass only for a done command that is exactly `scripts/dev check` (line 106) or names test files the check ran. `scripts/dev check --nix` is neither, so every gate of a story whose done check names it runs the whole sandboxed check a second time (formatting, clippy, every workspace test, the loop's tests) before `nix flake check` (scripts/dev 470-498). The gate records confirm it: every `check --nix` entry ran again, with no reused mark. The proof does not change (the same tree, the full check and the flake's checks each run once, the done command's exit taken from that run); only the duplicate run goes. All 8 done checks naming --nix are in EP15 and EP16, the epics of the recent builds.",
+      "arithmetic": "Gate time from the session transcripts against the gate's own full-check time: ST104 170/164/190/207 s against 86/75/74/96 s (+84 to +116 s each); ST108 228/290/217/201/219 s against 120/180/100/95/108 s (+106 to +117 s); ST106 203-271 s against 60-78 s (+143 to +193 s, partly the pre-ST106 gate also rerunning `scripts/dev test … tests`). ST105 and ST110, whose done commands were reused (R), took only about 5-8 s more than their full checks. The extra per gate is the second check plus nix flake check's own time, so about 80-110 s of build time saved per gate. Each second check reruns the workspace tests (341.9 CPU s on manwe, scaled by the speed factor, ST106) and the loop's tests (800.8), about 1,143 CPU s per gate. 3 of the last 10 builds carried --nix (ST104 and ST106 M medium, ST108 S medium), with about 20 gates between them: about 20,000 CPU s and 30-35 min of build time, 8-15 min per such build. With 2 of the last 5 M medium builds and 1 of 3 S medium builds affected, the median moves about -3 min in each.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/test/gate.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/gate.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": -3
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -3
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It touches the gate and the done check only by counting one run for a claim that is exactly the full check plus nix, as P35 already does for the bare full check; a loop test with a fake check that counts its runs proves it"
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P70",
+      "retro": "2026-12-21T14:34:29.240Z",
+      "kind": "reviewer",
+      "title": "A re-audit reads only the builder's trail since the last audit, and does not raise again a matter an answered finding already holds unless the trail since that answer shows something new",
+      "why": "An audit stands for the trail up to its head, so every later commit (a CI fix, a rebase, another reviewer's fix) calls a new audit. Each new audit reads the whole trail again (the trail kept within 48 KiB, its brief about 104 KB in ST106), and re-litigates findings the builder already answered, even though its brief lists them with their answers. Across every review record the audit is the outlier: 39 findings, 3 fixed (8%), against 88-100% for general, tests, architecture and docs. ST106 ran it 5 times; its four re-runs restated three answered matters again and again, and the builder answered each again at about 250k context. The change keeps the first audit as it is. A re-run reads the trail since the previous audit's head with the findings and answers so far, and its focus says that a disagreement with an answer is for the owner's report, not a new finding. David may prefer instead that a matter raised twice stops for him: several rejected audit findings were real concerns (ST105 R32, a test's bound moved after red from 1249 to 1774; ST97 R15).",
+      "arithmetic": "Audit over all recorded builds: 39 findings, 3 fixed, 36 rejected (11 medium or higher); general 231 of 253 fixed, tests 185 of 205, architecture 92 of 102, docs 56 of 56. In the window the audit cost $7.67 over 20 builds, $3.09 of it in ST106 alone (5 runs at $0.51-0.71 each, against $0.18-0.45 for a typical audit). ST106's 20 audit findings: 19 rejected, 1 fixed (R42). At least 14 of the 16 findings of its four re-runs restate an answered matter: the AC106a ceiling (R23, R28, R30, R34, R41, after R2), the macOS cause (R24, R29, R33, R37) and the nextest fix (R27, R32, R35, R36, R40). Its re-runs cost about $2.46 for the audits plus about $1.5 of builder requests answering repeats (review answer step $0.83, plus part of review record's $2.87 at about 285k context): about $4 in that build. Re-audits in the window: ST97 1, ST106 4. Because the saving sits in the builds that re-audit, the M medium median moves only about -$0.3 and -2 min. It adds no agent; each re-run's brief and cache writes shrink, down from ST106's 83-123k tokens of cache writes per run.",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/test/audit.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/audit.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": -0.3
+        },
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": -2
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It narrows what a re-audit reads under the review guarantee, and whether an audit should drop a matter the builder rejected or send it to David is his call"
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }
