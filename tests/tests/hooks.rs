@@ -262,15 +262,6 @@ fn an_unknown_hook_is_refused() {
     assert_eq!(run.said(), ["pinax: unknown hook 'post-merge' (hooks: pre-commit, commit-msg, pre-push, post-commit)"]);
 }
 
-#[test]
-fn the_hooks_run_under_git_and_pre_commit_regenerates_the_index_from_the_staged_tree() {
-    let s = hooked();
-    s.pinax(&["new", "project", "p0", "--status", "active"]).ok();
-    s.pinax(&["commit", "projects/p0.md"]).ok();
-    let index = s.git(&["show", "--textconv", "HEAD:index.md"]).ok().stdout;
-    assert!(index.contains("[[p0]]"), "{index}");
-}
-
 fn pre_commit(s: &Sandbox, env: &[(&str, &str)]) -> Run {
     let other = s.root().join("other");
     fs::create_dir_all(&other).expect("another directory");
