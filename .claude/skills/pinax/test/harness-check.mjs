@@ -104,7 +104,7 @@ export const changeTree = (name, tweak = null) => {
     tweak(cfg)
     write('.claude/skills/pinax/loop/config.json', JSON.stringify(cfg, null, 2))
   }
-  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
+  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
     write(rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), 0o755)
   }
   write('scripts/check.d/tools', '#!/usr/bin/env bash\necho tools >> "$D/checks"\n', 0o755)
