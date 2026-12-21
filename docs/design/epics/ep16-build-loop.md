@@ -2391,3 +2391,42 @@ cold once, on one machine); a new machine reads the epics without a hand-made fe
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST114: Loop XLIV: a build session `drive/start` opens starts clean on any machine
+
+Three faults met by both builds driven from a new macOS machine on 2026-12-21 (ST112, ST113), and one in the loop's
+own steps. The session's shell held none of the dev shell's tools, `node` among them, so every loop command failed
+until the builder reached them through the dev shell by hand. The settings `drive/start` hands the session copy keys
+the owner's settings do not hold, as null, and Claude Code reported a settings error the builder took for a request
+from the owner. `drive/start` types `/remote-control` into the session once it is idle, yet ST113's session ran
+without remote control until the owner had it typed again. And when a commit's `Story:` trailer is not in its last
+paragraph (beside the attribution lines it must share it with), the loop's commands say "no story" without saying
+why.
+
+- **AC114a** `test`: a build session `drive/start` opens runs the loop's commands as the skills write them
+  (`node .claude/skills/pinax/loop/loop.mjs …`, `scripts/dev …`) on a machine whose login shell holds none of the
+  dev shell's tools.
+- **AC114b** `test`: the settings `drive/start` hands the session hold only the keys the owner's settings hold, never a
+  null, and none of their hooks or plugins; a test with owner settings missing those keys finds none of them passed.
+- **AC114c** `person`: the session `drive/start` opens has remote control on from its start, with no key typed by
+  hand (David opens the next two build sessions from his phone).
+- **AC114d** `test`: when a commit holds a `Story:` trailer that git does not read as one (not in its last paragraph),
+  every loop command that finds no story for the branch (red, `next`, the gate, review and the report) says so and
+  how to fix it, instead of a bare "no story".
+- **AC114e** `doc`: the drive skill and the loop's README say what the session starts with.
+
+Brain's behaviour (brain.py lines): — (the loop's own session)
+
+Expectations: no builder command spent on a missing `node` or a settings error (both builds of 2026-12-21 lost
+several to them); remote control on from the session's start.
+
+- **Size**: S: how a build session starts, in `drive/start` and the settings it hands on (AC114a to AC114c), and one
+  message of the loop's (AC114d), kept together because each met the same two builds and alone would pay a build's
+  fixed cost for little.
+- **Risk**: medium: `.claude/**` is a medium trigger, and AC114b changes what of the owner's settings reaches an
+  unattended session, held by its test that hooks and plugins never do.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
