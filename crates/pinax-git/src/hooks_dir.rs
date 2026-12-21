@@ -37,11 +37,8 @@ impl HooksDir for Repo {
     }
 
     fn git_runs_from(&self) -> Result<PathBuf, String> {
-        let out = self.git.run(["rev-parse", "--git-path", "hooks"]);
-        let why = out.detail().map(str::to_owned).unwrap_or_default();
-        let out = out.ok().ok_or(why)?;
-        let path = String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned();
-        Ok(resolved(&self.git.store().join(path)))
+        let layout = self.layout(None).map_err(|out| out.detail().map(str::to_owned).unwrap_or_default())?;
+        Ok(resolved(&self.git.store().join(layout.hooks)))
     }
 
     fn write(&self, name: &str, text: &str, mode: u32) -> Result<(), String> {
@@ -107,6 +104,8 @@ mod tests {
         repo.write("pre-commit", "#!/bin/sh\n", 0o755).expect("written again");
         assert!(matches!(repo.read("pre-commit"), HookFile::Present { executable: true, .. }), "made executable");
         git(dir.path(), &["config", "--local", "core.hooksPath", "/nonexistent-hooks"]);
+        // Another program's write: pinax asks again once told the repository moved.
+        repo.forget();
         assert_eq!(repo.git_runs_from(), Ok(PathBuf::from("/nonexistent-hooks")));
         repo.pin().expect("pinned");
         assert_eq!(repo.git_runs_from(), Ok(hooks.clone()));

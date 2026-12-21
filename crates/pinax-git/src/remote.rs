@@ -97,8 +97,7 @@ impl Remote for Repo {
 
     fn fetched(&self) -> Option<i64> {
         // Found through git, not `.git/FETCH_HEAD` (brain's, which takes a linked worktree's remote for never fetched).
-        let out = self.git.run(["rev-parse", "--git-path", "FETCH_HEAD"]).ok()?;
-        let named = String::from_utf8_lossy(&out).trim_end_matches(['\n', '\r']).to_owned();
+        let named = self.layout(None).ok()?.fetch_head.trim_end_matches('\r').to_owned();
         // git names it from the store, where it runs (`-C`), unless the path is absolute.
         let path = self.git.store().join(Path::new(&named));
         let modified = std::fs::metadata(path).ok()?.modified().ok()?;
