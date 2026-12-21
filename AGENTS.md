@@ -146,8 +146,9 @@ threshold against the base's last gated build measured alike (in the same checko
 crates or none of them as this check did), a check measured cold set against nothing; the `ci` step records each run's
 and each job's wall and what each check job's compile cache restored, read from its cache (a step after rust-cache's
 restore names it warm, partial or cold), never predicted (`tmp/loop/<story>/ci.json`, kept in the report); health
-flags a run past its CI baseline by the threshold, a warm job past the ceiling, and a loop share longer than every
-other job (`health.ci`), a run with a cold job named and left out of the baseline; and the general reviewer asks
+flags a run past its CI baseline by the threshold, a warm job past its own median (its last `last` warm runs) by the
+threshold, and a loop share longer than every other job (`health.ci`), printing the ceiling as a target with the longest
+job's gap to it, and a run with a cold job named and left out of the baseline; and the general reviewer asks
 whether a change adds time, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
 
 `test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no

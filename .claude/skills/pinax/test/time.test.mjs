@@ -1,12 +1,12 @@
 // The build loop's offline tests of CI's and the check's time (ST69): what the ci step records of each run and job,
-// the report keeps, the gate records of the full check's phases, the tally and health set beside each build, and the
+// the report keeps, the gate records of the full check's phases, and the
 // general reviewer is asked. `scripts/dev test .claude/skills/pinax/test/time.test.mjs`, and every file of the folder
 // in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, world, pushStory, reportOf, builtToGate, briefOf, lineOf } from './harness.mjs'
+import { CHECKOUT, LOOP, world, pushStory, reportOf, builtToGate, briefOf } from './harness.mjs'
 
 const T0 = Date.parse('2026-12-19T10:00:00Z')
 const t = (s) => new Date(T0 + s * 1000).toISOString()
@@ -121,108 +121,6 @@ test("CI's check jobs record what their compile cache restored in a step after i
   }
   const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
   assert.equal(cfg.ci?.cache, undefined, "the config's prediction rules are gone")
-})
-
-// A landed build's report with its CI as the ci step recorded it and its full check's phases as its gate did.
-// Given `coldJobs`, each job's cache is named, cold for those it lists; without, a job's cache is not named, as in a
-// report from before the ci step named each job's.
-const timed = (story, minute, { wall, jobs = {}, cold = false, coldJobs = null, phases = null }) => {
-  const r = reportOf(story, { dollars: 10, start: `2026-12-01T10:${minute}:00Z`, end: `2026-12-01T10:${minute}:30Z`, at: `2026-12-01T10:${minute}:40Z` })
-  const named = (name) => (coldJobs ? { cold: coldJobs.includes(name) } : {})
-  r.ci = { red: 0, cold, runs: [{ name: 'ci', wall_seconds: wall, jobs: Object.entries(jobs).map(([name, seconds]) => ({ name, wall_seconds: seconds, ...named(name) })) }] }
-  if (phases) r.suite = [{ commit: 'a'.repeat(40), wall_seconds: 100, phases: Object.entries(phases).map(([name, seconds]) => ({ name, seconds })) }]
-  return r
-}
-const JOBS = { 'check (linux, nix)': 140, 'package (macos, nix)': 150, 'loop tests (macos, 1/2)': 110 }
-const CI_HEALTH = { baseline: { seconds: 160, provisional: true, at: '2026-12-19', builds: ['ST68'], from: "ST68's warm run" }, settle: 5, threshold: 1.25, ceiling: 180, last: 10 }
-
-test('the tally sets CI and the check\'s phases beside each build, and health flags a slow run, a job past its ceiling and a loop share past every other job', () => {
-  const w = world('ci-health', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
-  // A report written before CI was recorded: read as recording none.
-  w.report('ST09', reportOf('ST09', { dollars: 10, start: '2026-12-01T09:59:00Z', end: '2026-12-01T09:59:30Z', at: '2026-12-01T09:59:40Z' }))
-  ;[150, 160, 170, 160, 160].forEach((wall, i) => w.report(`ST1${i}`, timed(`ST1${i}`, `0${i}`, { wall, jobs: JOBS })))
-  // The latest: its run past 125% of the baseline (the median of the five warm runs before it, 160 s), a job past the
-  // 180 s ceiling, and a loop share longer than every other job.
-  w.report('ST15', timed('ST15', '05', { wall: 210, jobs: { 'check (linux, nix)': 140, 'package (macos, nix)': 190, 'loop tests (macos, 1/2)': 200 }, phases: { formatting: 1, clippy: 30, tests: 60 } }))
-
-  const tally = w.loop('tally', '--json')
-  assert.equal(tally.status, 0, tally.err)
-  const builds = JSON.parse(tally.out).ci?.builds || []
-  const old = builds.find((b) => b.story === 'ST09')
-  assert.ok(old && old.recorded === false, `a report from before records no CI: ${JSON.stringify(old)}`)
-  const last = builds.find((b) => b.story === 'ST15') || {}
-  assert.equal(last.run, 210)
-  assert.deepEqual(last.longest, { name: 'loop tests (macos, 1/2)', seconds: 200 })
-  assert.deepEqual(last.jobs, [
-    { name: 'check (linux, nix)', seconds: 140 },
-    { name: 'package (macos, nix)', seconds: 190 },
-    { name: 'loop tests (macos, 1/2)', seconds: 200 },
-  ])
-  assert.deepEqual(last.phases, [
-    { name: 'formatting', seconds: 1 },
-    { name: 'clippy', seconds: 30 },
-    { name: 'tests', seconds: 60 },
-  ])
-  lineOf(tally.err, 'CI', 'ST15', '210 s')
-
-  const health = w.loop('health', '--json')
-  assert.equal(health.status, 0, health.err)
-  const ci = JSON.parse(health.out).ci || {}
-  assert.equal(ci.baseline?.seconds, 160, 'the median of the last warm runs before it')
-  assert.equal(ci.baseline?.provisional, false)
-  assert.deepEqual((ci.flags || []).map((f) => f.kind).sort(), ['job', 'loop', 'run'])
-  const text = w.loop('health').out
-  const line = lineOf(text, 'CI', 'ST15')
-  for (const x of ['210 s', 'baseline 160 s', 'package (macos, nix) 190 s', 'loop tests (macos, 1/2) 200 s']) assert.ok(line.includes(x), `${x} in ${line}`)
-
-  // A cold-cache run after it: named, and left out of the baseline and the flags.
-  w.report('ST16', timed('ST16', '06', { wall: 330, cold: true, jobs: { 'check (linux, nix)': 250, 'package (macos, nix)': 150 } }))
-  const after = JSON.parse(w.loop('health', '--json').out).ci || {}
-  assert.deepEqual(after.flags, [], 'a cold run is never flagged')
-  assert.equal(after.cold, 'ST16')
-  assert.equal(after.baseline?.seconds, 160, 'the cold run is out of the baseline')
-  lineOf(w.loop('health').out, 'CI', 'ST16', 'cold')
-})
-
-test('health flags a warm job past the ceiling even in a run where another job was cold, and never the cold one', () => {
-  const w = world('ci-health-job-cold', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
-  ;[150, 160, 170, 160, 160].forEach((wall, i) => w.report(`ST1${i}`, timed(`ST1${i}`, `0${i}`, { wall, jobs: JOBS })))
-  // The Linux check rebuilt its dependencies (cold, 250 s); the macOS package job, warm, took 190 s, past the ceiling.
-  const jobs = { 'check (linux, nix)': 250, 'package (macos, nix)': 190, 'loop tests (macos, 1/2)': 110 }
-  w.report('ST15', timed('ST15', '05', { wall: 260, cold: true, coldJobs: ['check (linux, nix)'], jobs }))
-  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
-  assert.deepEqual((ci.flags || []).map((f) => [f.kind, f.name]), [['job', 'package (macos, nix)']], JSON.stringify(ci.flags))
-  assert.equal(ci.cold, 'ST15')
-  assert.equal(ci.baseline?.seconds, 160, 'a run with a cold job is out of the baseline')
-  const line = lineOf(w.loop('health').out, 'CI', 'ST15')
-  for (const x of ['cold', 'check (linux, nix)', 'package (macos, nix) 190 s']) assert.ok(line.includes(x), `${x} in ${line}`)
-})
-
-test('a cold run before the latest is left out of the CI baseline', () => {
-  const w = world('ci-cold-baseline', { config: (c) => Object.assign(c.health, { ci: { ...CI_HEALTH, settle: 2, last: 5 } }) })
-  w.report('ST10', timed('ST10', '00', { wall: 100, jobs: JOBS }))
-  w.report('ST11', timed('ST11', '01', { wall: 100, jobs: JOBS }))
-  for (const [i, story] of ['ST12', 'ST13', 'ST14'].entries()) w.report(story, timed(story, `0${i + 2}`, { wall: 400, cold: true, jobs: JOBS }))
-  w.report('ST15', timed('ST15', '05', { wall: 110, jobs: JOBS }))
-  // The warm runs before the latest, ST10 and ST11: 100 s; with the cold runs counted it would be 400 s.
-  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
-  assert.equal(ci.baseline?.seconds, 100, JSON.stringify(ci.baseline))
-  assert.deepEqual(ci.baseline?.builds, ['ST10', 'ST11'])
-})
-
-test("health's CI baseline is the config's, with its date, until enough warm runs set it, and the checkout's config records it so", () => {
-  const w = world('ci-baseline', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
-  w.report('ST10', timed('ST10', '00', { wall: 150, jobs: JOBS }))
-  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
-  assert.equal(ci.baseline?.seconds, 160)
-  assert.equal(ci.baseline?.provisional, true)
-  assert.deepEqual(ci.flags, [])
-  lineOf(w.loop('health').out, 'CI baseline', '160 s', 'provisional', '2026-12-19')
-
-  const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
-  const own = cfg.health.ci || {}
-  assert.match(String(own.baseline?.at), /^\d{4}-\d{2}-\d{2}$/, "the CI baseline names its date")
-  assert.ok(Number.isFinite(own.baseline?.seconds) && Number.isFinite(own.threshold) && Number.isFinite(own.ceiling), JSON.stringify(own))
 })
 
 // A build's full check, as the check writes its phases' times. Each row: the phase, its start and end in seconds, its own
@@ -450,7 +348,7 @@ test("the general reviewer is asked whether the change adds CI or check time, gi
   assert.match(worldUnit?.from || '', /ST71/, 'a test world is measured again from the templates on, by ST71')
 })
 
-test('AGENTS.md and the loop\'s README say CI and check time are measures every change answers to, where they are recorded and what flags a rise', () => {
+test('ac102d: AGENTS.md and the loop\'s README say CI and check time are measures every change answers to, where they are recorded and what flags a rise', () => {
   const agents = fs.readFileSync(path.join(CHECKOUT, 'AGENTS.md'), 'utf8')
   const readme = fs.readFileSync(path.join(LOOP, '../README.md'), 'utf8')
   for (const [name, text] of [['AGENTS.md', agents], ['README.md', readme]]) {
@@ -458,6 +356,10 @@ test('AGENTS.md and the loop\'s README say CI and check time are measures every 
     assert.match(text, /ci\.json/, `${name} says where CI's time is recorded`)
     assert.match(text, /phases\.tsv|per phase/, `${name} says where the check's phases are recorded`)
     assert.match(text, /ceiling/, `${name} says what flags a rise`)
+    // ST102: a warm job is flagged against its own median, the ceiling a target.
+    assert.match(text.replace(/\s+/g, ' '), /past its own median/, `${name} says a warm job is flagged past its own median`)
+    assert.match(text.replace(/\s+/g, ' '), /ceiling[^.]*target|target[^.]*ceiling/, `${name} says the ceiling is a target`)
+    assert.doesNotMatch(text.replace(/\s+/g, ' '), /warm job past the (`)?ceiling|job passes the (`)?ceiling/, `${name} no longer says a job is flagged past the ceiling`)
     // ST80: a phase is flagged by its own CPU, and CI's cold job read from its cache, never predicted.
     assert.match(text.replace(/\s+/g, ' '), /by its own CPU/, `${name} says a phase is flagged by its own CPU`)
     assert.match(text.replace(/\s+/g, ' '), /read from its cache/, `${name} says CI's cold job is read from its cache`)

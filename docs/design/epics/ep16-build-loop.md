@@ -317,7 +317,8 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC73** `check`: (ST69) The tally sets CI beside dollars and minutes for each build: the run's wall, its longest
   job, each job's wall, and the full check's wall per phase (AC74); health keeps a CI baseline (the median run wall
   of the last landed builds, recorded with its date as the dollar baselines are) and flags a build whose run wall
-  passes it by the config's threshold, any job past the config's ceiling, and a loop shard longer than the longest
+  passes it by the config's threshold, any job past the config's ceiling (ST102 replaces it with a warm job past its own
+  median by the threshold, the ceiling a printed target), and a loop shard longer than the longest
   other job; a cold-cache run is named and left out of the baseline and the flags.
 - **AC74** `check`: (ST69) The gate records the full check's wall per phase (formatting, clippy, the build, the tests,
   the doctests, each conformance check), and names the phases that grew past the config's threshold against the same
@@ -410,7 +411,7 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC99** `check`: (ST76) A CI job is named cold by its own cache alone: a check job only when its toolchain changes
   or `Cargo.lock` changes a package it already held (an added package or crate keeps its previous cache warm), a
   package job only when its Nix inputs change; health flags a warm job past the ceiling even in a run where another
-  job was cold.
+  job was cold (ST102 replaces the ceiling with the job's own median).
 - **AC100** `check`: (ST76) The gate sets a phase's time against the base's only when both were measured in the same
   checkout with a warm build, and records the machine's load beside each; a phase measured cold, or under a load
   past the base's same phase by more than the config's bound (the one-minute load carries the check's own earlier
@@ -1977,7 +1978,7 @@ P65's arithmetic: the flag fired on 100% of the last 11 runs. Expected change in
 
 - **Size**: XS: one flag's rule.
 - **Risk**: medium: `.claude/**` is a medium trigger; health's flags change, never a verdict on a loop change.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST101
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

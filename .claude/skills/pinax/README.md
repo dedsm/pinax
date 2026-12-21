@@ -316,7 +316,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   line of dollars on lines over every counted build). The threshold and the retro's rhythm (`retro`). `health.ci`: CI's
   baseline, recorded with its date as the dollar baselines are (provisional until `settle` warm runs are recorded, then
   the median run wall of the last `last` landed warm runs), the `threshold` a run's wall must pass it by to be flagged,
-  and the `ceiling` no job may pass.
+  and the `ceiling`, the target health prints with the longest job's gap to it and flags nothing by.
 - `checkTime`: how far a phase of the full check must grow against the same phase in the base's last gated build for
   the gate to name it: its own CPU past `threshold` times the base's, and by `least` CPU seconds at least.
 - `measures`: every measure the report and the tally keep of the loop, each with the decision the owner makes with it
@@ -369,9 +369,10 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   cold (a nixpkgs bump, its one cold case, shows once in health as a slow run). The report keeps them (`ci.runs`,
   each job's `cache` and `cold`, and `ci.cold`, when any job was), and a report with none is read so.
 - The tally sets beside each build its run's wall, its longest job, each job's wall and the check's wall per phase;
-  `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a job passes the
-  `ceiling`, or a loop share runs longer than every other job (add a share, within GitHub's macOS runners, or make the
-  tests cheaper). A run with a cold job (not a partial one), about 110 s more once, is named, and left out of the
+  `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a warm job is past its own median
+  (its last `health.ci.last` warm runs) by the same threshold, or a loop share runs longer than every other job (add a
+  share, within GitHub's macOS runners, or make the tests cheaper); a job with fewer warm runs than that is set against
+  none, and named. It prints the `ceiling` once a run as the target, with the longest job's gap to it. A run with a cold job (not a partial one), about 110 s more once, is named, and left out of the
   baseline and the flags.
 - The general reviewer's brief asks whether the change adds CI or check time, with the phases' deltas and the unit
   costs of `costs`; added time is a finding like any other, answered before `ready`.
