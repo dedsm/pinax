@@ -22,8 +22,13 @@ One bare clone, its worktrees side by side under `<work>/` (on the build machine
 | `specs` | `specs` | every change to the specs alone; `drive/spec reset` puts it at `origin/main` |
 
 Agents never create or remove a worktree: the owner sets these up once (`git worktree add <work>/<name>`), on each
-machine. The driver's notes go in `tmp/drive/` (ignored): `TODO.md` holds the follow-ups, the owner's open items and
-what each build reported that the loop got wrong.
+machine.
+
+What is pending lives in the specs, never in the driver's own notes, so any session on any machine can take over: the
+stories still open (`scripts/dev epic next`), each story's open decisions, the proposals still open
+(`docs/design/proposals.json`), and the pull requests still open on GitHub. A follow-up a build reports (a fault of the
+loop, a choice to revisit) becomes a story or a criterion of one, through the spec path; a decision the owner must take
+is a story's open decision or a proposal, asked of the owner and recorded where it lives once answered.
 
 ## Building a story
 
@@ -36,9 +41,9 @@ what each build reported that the loop got wrong.
    is written and the session idle, closes the session, and prints its last screen: the builder's final message.
 4. When it ends, read that message and the story's `tmp/loop/<story>/report.json` in its lane: landed or stopped, the
    pull request, cost and minutes, every finding with its answer, the builder's choices beyond the story, and what the
-   loop got wrong. Then `git merge --ff-only origin/main` here, note the loop's faults and the follow-ups in
-   `tmp/drive/TODO.md`, and tell the owner in a short report what landed, what it cost against its size's baseline,
-   and every decision it left for them.
+   loop got wrong. Then `git merge --ff-only origin/main` here, write its follow-ups into the specs (above), and tell
+   the owner in a short report what landed, what it cost against its size's baseline, and every decision it left for
+   them.
 5. A build that stops: read why before starting anything in that lane. A stale lane (`git -C <lane> status`) is
    cleared only of files the build left in `tmp/`; a branch or a pull request it left is the loop's to finish
    (`/pinax:feat` again in the same lane resumes it).
@@ -91,7 +96,7 @@ counts and shares compare across machines.
 
 ## What is the owner's
 
-The driver decides the order of ready stories, the lanes, fixes to its own notes, and reruns. The owner decides, and
+The driver decides the order of ready stories, the lanes, and reruns. The owner decides, and
 the driver asks, one question at a time, ending its message with it:
 
 - every proposal; every change to an epic's intent or a criterion a build changed after red;
