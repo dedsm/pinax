@@ -434,11 +434,11 @@ fn the_carry_rule_in_the_gate() {
     s.hooked_store();
     // the person, then the series and its held meeting: N2 keeps them out of one commit
     s.person("pat-doe");
-    s.commit_all("resources: 1 file");
+    s.commit_all_past_the_gate("resources: 1 file");
     s.series(SID, "1:1 with Pat", &["pat-doe"]);
     meeting(&s, "2026-12-02", "done", &["carry me", "covered"], &[]);
     s.write(&path("2026-12-02"), &s.read(&path("2026-12-02")).replace("- [ ] covered", "- [x] covered"));
-    s.commit_all("resources: 2 files");
+    s.commit_all_past_the_gate("resources: 2 files");
     meet(&s, &["pat-doe", "--date", "2026-12-09"]).ok();
     drop_carry(&s, "2026-12-09");
     let run = staged_check(&s, &["2026-12-09"]).code(1);

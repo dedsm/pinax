@@ -239,7 +239,7 @@ fn switched_off_meetings_refuse_mv_neutral_and_check_says_nothing_of_n1() {
 fn switched_off_meetings_judge_no_n2_in_the_gate() {
     let s = git_store();
     s.write("pinax.toml", "[contexts]\nmeetings = \"off\"\n");
-    s.commit_all("store: 1 file");
+    s.commit_all_past_the_gate("store: 1 file");
     s.write("resources/n-0000a2.md", &series_page("Second", &["pat-doe"], ""));
     touch_person(&s, "pat-doe");
     staged_check(&s).ok();
@@ -250,9 +250,9 @@ fn git_store() -> Sandbox {
     s.hooked_store();
     s.person("pat-doe");
     s.person("sam-roe");
-    s.commit_all("resources: 2 files");
+    s.commit_all_past_the_gate("resources: 2 files");
     s.series(SID, "1:1 with Pat", &["pat-doe"]);
-    s.commit_all("resources: 1 file");
+    s.commit_all_past_the_gate("resources: 1 file");
     s
 }
 
@@ -313,7 +313,7 @@ fn n1_judges_the_pages_a_commit_writes() {
     reset(&s);
     s.write("resources/notes.md", &fm("Notes", "resource", "active", &[], ""));
     s.write("resources/evidence-me.md", &fm("Mine", "resource", "active", &["evidence"], ""));
-    s.commit_all("resources: 2 files");
+    s.commit_all_past_the_gate("resources: 2 files");
     s.write("resources/notes.md", &series_page("Notes", &["pat-doe"], ""));
     let err = staged_check(&s).code(1).stderr;
     assert!(err.contains("resources/notes.md: a sensitive page needs a neutral ID"), "an edit making a series: {err}");
