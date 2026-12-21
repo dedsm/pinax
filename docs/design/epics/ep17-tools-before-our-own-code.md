@@ -30,12 +30,12 @@ touch each when this was written (any later story that touches the crate conflic
 
 ## When it is done
 
-The landed code uses git, the standard library and the workspace's crates wherever they do the job: the git adapter
-asks each question once a run and parses each of git's formats once, the gate's added lines come from the two texts it
-holds, the unlock leaves its index to `git checkout-index`, and the command line, the harness, the clock and dstask's
-reading are each written once over a library; the gate decrypts each staged page once a check. Every black-box test
-passes unchanged, except those the gate's swap
-rewrites, and a store whose `filter.git-crypt.required` is set with no value reads as git reads it.
+The landed code uses git, the standard library and the workspace's crates wherever they do the job: the git adapter asks
+each question once a run and parses each of git's formats once, the gate's added lines come from the two texts it holds,
+the unlock leaves its index to `git checkout-index`, and the command line, the harness, the clock and dstask's reading
+are each written once over a library; the gate decrypts each staged page once a check, and pattern matching runs on its
+library's fast engines. Every black-box test passes unchanged, except those the gate's swap rewrites, and a store whose
+`filter.git-crypt.required` is set with no value reads as git reads it.
 
 ## Acceptance criteria
 
@@ -63,7 +63,13 @@ rewrites, and a store whose `filter.git-crypt.required` is set with no value rea
   unchanged, after the gate decrypts each staged page once a check and the git adapter asks each question once an
   invocation; what it deletes is ST107's Refactor field, which the general reviewer judges against the diff.
 - **AC10** `person`: (ST107) ST104's count of the git processes the black-box suite starts falls by 30% or more
-  against the run before ST107 (a count, the same on every machine), as the gate's report shows David.
+  against the run before ST107 (a count, the same on every machine), as the gate's report shows.
+- **AC11** `check`: (ST109) Every black-box test passes, unchanged, once the commands that read every page's links and
+  states run on the matching library's fast engines; that the build takes each engine it needs, with the reason for any
+  feature it leaves out beside it, is for the general reviewer to judge against the diff.
+- **AC12** `person`: (ST109) On a copy of a store of about 200 pages, `day`, `check`, `health` and `review` each run
+  in a tenth of the instructions they took before ST109 or fewer, counted by instructions so the machine's load does
+  not move it.
 
 ## Reference
 
@@ -351,3 +357,26 @@ every machine), and its CPU −10%.
 - **Contexts**: Gate; git adapter
 - **Refactor**: every command's output, refusals and exits stay, the black-box tests unchanged; it deletes the repeated
   reads and the per-page filtered reads a batch replaces.
+
+### ST109: Tools first VII: reading every page's links costs a tenth of what it does
+
+The commands that read every page's links and states run no faster than brain's. A trial on a copy of a real store (192
+pages, 2.3 MB, 2026-12-21) measured `day` at 3,529 million instructions and 782 ms against brain's 2,197 million,
+`check` at 5,498 million, `health` and `review` at about 3,530 million and `q` at 1,063 million. A profile put three
+quarters of `day`'s CPU in pattern matching, on the slowest of the matching library's engines, as the workspace builds
+the library today; the same build with the library's own fast engines took `day` to 234 million instructions and 180
+ms and `check` to 370 million, every output the same.
+
+Expectations: `day` about −75% wall and −93% instructions on a store of 200 pages; every command that reads every
+page's links (`check`, `health`, `review`, `day`) alike; a commit's gate faster in proportion to the pages it reads.
+
+- **Size**: XS: one behaviour, how much the commands that read every page's patterns cost, from one build setting.
+- **Risk**: low: no trigger's paths; the matching library returns the same matches whichever of its engines runs, and
+  the black-box suite holds every pattern's results.
+- **Status**: open
+- **Depends on**: none
+- **Open decisions**: none
+- **Done when**: `scripts/dev check`
+- **Contexts**: Links; Pages; Promises
+- **Refactor**: every command's output, refusals and exits stay, the black-box tests unchanged; it deletes nothing, the
+  library's own engines in place of its slowest.
