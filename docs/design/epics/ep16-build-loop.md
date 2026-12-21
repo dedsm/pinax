@@ -2386,7 +2386,7 @@ cold once, on one machine); a new machine reads the epics without a hand-made fe
   the same new machine and each alone would pay a build's fixed cost for little.
 - **Risk**: medium: `scripts/**` and `.claude/**` are medium triggers, and AC113b narrows what the full check runs,
   held by the test of the paths the class never takes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

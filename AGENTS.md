@@ -128,13 +128,15 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
   (prose and archcheck, whose header says `# check.d: reads documents`, archcheck built alone) and says what it left out
   and why; the gate takes that as the change's full check. A change of the loop's own files alone (the loop config's
-  `loopOwn`: `.claude/`, AGENTS.md, the epics' index, the loop's epic and the decision records the loop reads, none of
-  which a Rust phase reads) runs no Rust phase either: only the checks whose header says `# check.d: reads the loop's
-  own files` (prose, archcheck, the loop's tests), saying what it left out and why, and the gate takes that as its full
-  check too. Any other change, or one of both classes' files, runs every check. `--no-run` builds what
-  the tests need and runs none (CI's run of a merge whose compile cache's key is new).
+  `loopOwn`: `.claude/`, AGENTS.md, the epics' index, the loop's epic, the proposals list and the decision records the
+  loop reads, none of which a Rust phase reads) runs no Rust phase either: only the checks whose header says
+  `# check.d: reads the loop's own files` (prose, archcheck, the loop's tests, which run only when a loop path changed),
+  saying what it left out and why, and the gate takes that as its full check too. Any other change, or one of both
+  classes' files, runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
+  compile cache's key is new).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
-- `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that commit holds them).
+- `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that
+  commit holds them); it fetches the crates first, as `test` does, so it runs on a cargo home that never fetched them.
 - `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>`: the command line that starts a story's build
   session, `claude` at the model and the effort the story's brief sets the builder (outside a declared model trial,
   Opus at the builder's effort its declared risk and size set: medium at low and medium risk, and at high risk medium

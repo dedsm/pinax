@@ -315,7 +315,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   reason, its done check's commands (each code span split at `&&`), the risk its done check's own `Risk:` sentence
   states, its Refactor field and the lines of its section, as the tree has them or, with `--at <rev>`, as a commit
   does; the brief asks it at `origin/main` for the declared calls and the done check, the gate at HEAD for the
-  status, and neither reads an epic itself.
+  status, and neither reads an epic itself. `scripts/dev epic` fetches the workspace's crates first, as `test`,
+  `check` and `cargo` do, since the reader runs offline: a cargo home that never fetched them reads epics too.
 - `measure`: what the size counts: the lines of code and of tests a story adds, the loop's own scripts and tests
   among them, which the gate and the review brief report as one number. No line count refuses or flags a story: its
   size is what it risks and holds. `specs`: the done check's word cap.
@@ -345,11 +346,13 @@ Everything that is Pinax's own is in `loop/config.json`:
   records, the architecture notes, the README), save any of the loop's paths, which a document never is
   (`lib.mjs` `isDocument`): a change of documents alone runs, in the check and in CI, only the checks that read them,
   and the class holds no file the loop or its tests read and no path of a context but the documentation's (a test
-  holds each); `loopOwn`: the loop's own files (`.claude/`, AGENTS.md, the epics' index, the loop's epic and the
-  decision records the loop reads), none of which a Rust phase reads, save any file generated from elsewhere (`lib.mjs`
-  `isLoopOwn`): a change of these alone runs, in the check, the loop's tests and the checks that read documents and no
-  Rust phase, and in CI no check job's step but prose, and the class never takes a file a Rust phase or a test reads (a
-  test holds each); `refactor`: what a refactor keeps (`kept`, a pattern of the black-box tests and the goldens), which the gate
+  holds each); `loopOwn`: the loop's own files (`.claude/`, AGENTS.md, the epics' index, the loop's epic, the
+  proposals list and the decision records the loop reads), none of which a Rust phase reads, save any file generated
+  from elsewhere (`lib.mjs` `isLoopOwn`): a change of these alone runs, in the check, the loop's tests and the checks
+  that read documents and no Rust phase, and in CI no check job's step but prose, and the class never takes a file a
+  Rust phase or a test reads (a test holds each); the proposals list is no loop path, so a change of it alone, a
+  decision on a proposal, runs prose and archcheck and none of the loop's tests; `refactor`: what a refactor keeps
+  (`kept`, a pattern of the black-box tests and the goldens), which the gate
   refuses its change to delete or edit when it did not add them, judged on the net change from the base, save lines
   added to a test file (`grows`, a pattern of those that may gain lines and lose none: a test of the fix the swap
   makes), which it names for the reviewer. The loop keeps no map of the tree of its own: the declaration's contexts and
@@ -640,19 +643,20 @@ none is refused), and where it cannot tell they run. Files given always run.
 given, or all), every file once across the n shares.
 
 A change's checks scale with what it touches. `scripts/dev check` asks `loop/touches.mjs --class` the change's class
-(`lib.mjs` `classOf`, from where HEAD left `origin/main` with the working tree's changes, or the range since `<rev>` with
-`--since`, as CI asks). Two classes run no Rust phase: a change of documents alone (the config's `documents`) runs only
-the conformance checks whose header says `# check.d: reads documents` (prose, archcheck), and a change of the loop's own
-files alone (the config's `loopOwn`) only those whose header says `# check.d: reads the loop's own files` (prose,
-archcheck, the loop's tests); either builds archcheck alone for its own, leaves out formatting, clippy, the build, the
-tests, the doctests and every other conformance check, and says which and why. The gate takes that as the change's full
-check, and sets its phases only against a base's check of the same class (every check, the loop's own files alone, or
-documents alone, read from the phases it ran), never one class against another. A change of any other file, of both
-classes' files, of no file, or one it cannot tell runs every check. The doctests, which rustdoc builds for every library before it knows whether one holds an example, run only
-when a crate may hold a doc example (`scripts/dev`'s scan, D-031: a fence anywhere on a `///` or `//!` comment's line or
-an indented code block in one, a block doc comment or a doc attribute, split by rustfmt or not, in any Rust file git
-lists, committed or not; where git cannot tell, they run); with none, the check leaves them out, says why, and times no
-doctests phase.
+(`lib.mjs` `classOf`, from where HEAD left `origin/main` with the working tree's changes, or the range since `<rev>`
+with `--since`, as CI asks). Two classes run no Rust phase: a change of documents alone (the config's `documents`) runs
+only the conformance checks whose header says `# check.d: reads documents` (prose, archcheck), and a change of the
+loop's own files alone (the config's `loopOwn`, the proposals list among them, so a spec change that records a retro's
+decision runs no Rust phase) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, the
+loop's tests, which run only when the change touches a loop path); either builds archcheck alone for its own, leaves out
+formatting, clippy, the build, the tests, the doctests and every other conformance check, and says which and why. The
+gate takes that as the change's full check, and sets its phases only against a base's check of the same class (every
+check, the loop's own files alone, or documents alone, read from the phases it ran), never one class against another. A
+change of any other file, of both classes' files, of no file, or one it cannot tell runs every check. The doctests,
+which rustdoc builds for every library before it knows whether one holds an example, run only when a crate may hold a
+doc example (`scripts/dev`'s scan, D-031: a fence anywhere on a `///` or `//!` comment's line or an indented code block
+in one, a block doc comment or a doc attribute, split by rustfmt or not, in any Rust file git lists, committed or not;
+where git cannot tell, they run); with none, the check leaves them out, says why, and times no doctests phase.
 
 CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a
 time per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs

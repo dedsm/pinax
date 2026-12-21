@@ -94,6 +94,7 @@
     "AGENTS.md",
     "docs/design/epics/index.md",
     "docs/design/epics/ep16-build-loop.md",
+    "docs/design/proposals.json",
     "docs/design/decisions/d-005-published-parts-in-the-declaration.md",
     "docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md",
     "docs/design/decisions/d-010-contexts-declared-read-list-computed.md"
