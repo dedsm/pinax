@@ -481,14 +481,15 @@ fn a_staged_page_that_does_not_decrypt_is_an_error_never_skipped() {
 fn every_page_of_a_large_staged_tree_is_read() {
     let s = store();
     let name = |n: usize| format!("projects/c{n:03}.md");
-    for n in 0..201 {
+    // Three pages for each of the reader's 8 workers, the bad one last: read only if the last share is read whole.
+    for n in 0..24 {
         s.write(&name(n), &project("C", ""));
     }
-    s.commit_all("projects: 201 files");
-    for n in 0..201 {
+    s.commit_all("projects: 24 files");
+    for n in 0..24 {
         s.write(&name(n), &project("C", "\nmore\n"));
     }
-    let last = name(200);
+    let last = name(23);
     s.write(&last, &fm("C", "project", "active", &[], "mood: fine\n"));
     s.git(&["add", "projects"]).ok();
     let run = gate(&s).code(1);
