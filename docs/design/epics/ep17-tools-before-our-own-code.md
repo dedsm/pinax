@@ -373,7 +373,7 @@ page's links (`check`, `health`, `review`, `day`) alike; a commit's gate faster 
 - **Size**: XS: one behaviour, how much the commands that read every page's patterns cost, from one build setting.
 - **Risk**: low: no trigger's paths; the matching library returns the same matches whichever of its engines runs, and
   the black-box suite holds every pattern's results.
-- **Status**: open
+- **Status**: done
 - **Depends on**: none
 - **Open decisions**: none
 - **Done when**: `scripts/dev check`
