@@ -31,7 +31,7 @@ as anyone squashes by hand (`git reset --soft` onto it, then `git commit`, so `c
 title and body as "Each step" below says, at Push), so HEAD is the commit it pushes; it pushes it to `story/<id>`
 (`story/<record id>` for a change to the specs alone, with no `Story:`) and opens the pull request, with the same title
 and body. A later push of the story (a CI fix) squashes it again and replaces the branch with a lease on the head the
-loop last knew (`push.json`'s `pr_head`), the one forced push the loop makes, never to `main`. `ci` follows the pull
+loop last knew (`push.json`'s `pr_head`), or on GitHub's own rebase of that head, the one forced push the loop makes, never to `main`. `ci` follows the pull
 request's checks, the runs of the head it holds now. `land` merges it once they passed (`gh pr merge --merge`, the
 merge's subject the squashed commit's title and the pull request's number, its body the short description and the
 trailers) and resets the checkout to `origin/main`, writing `land.json`. A branch GitHub refuses as behind `main` is
@@ -159,7 +159,10 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   a golden it did not add, judged on the net change from the base; a test file it only adds lines to is named for the
   reviewer. A change that touches the loop's paths must have its loop tests run by the full check (a file generated from
   elsewhere, the config's `generated`, is no change of the loop's). A rebase that leaves the change as it was (the
-  same patch-id) keeps its red proof and its reviews, and asks only for the gate again. A tests commit may hold, beside
+  same patch-id) keeps its red proof and its reviews, and asks only for the gate again; a commit's patch is taken from
+  where it left `main`'s line, and the commits a push squashed stay on the base they were built on, so after a rebase
+  of the squash onto a `main` that moved, red's proof is still of the tests commit against the code as it stood before
+  the build, and `main`'s newer commits never come into it. A tests commit may hold, beside
   its tests, the manifests that add only what the tests use: the lock file keeping every package it held, the root
   manifest adding `[workspace.dependencies]` entries only test manifests name.
 - **Review**: general always, which re-rates the size and the risk from the code, each with a reason (a review without
@@ -207,7 +210,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   commits grouped by scope), the reviews' findings and their answers, its size and risk, and its own commits last; the
   squashed commit's trailers follow (`Story:` and each `Fixes-story:` once). A later push squashes it again and
   replaces `story/<id>` with a lease on the head the loop last pushed, keeping the commit the branch holds when it is
-  the same one.
+  the same one; a head GitHub's own rebase made of it (one commit, the pushed squash's patch, on a commit `main` holds),
+  which no record of the loop's may have seen, is replaced as that head is, and any other head on the branch refuses
+  the lease.
 - **CI**: follows the pull request's checks, every run GitHub made for its head, and returns within 240 s; `next` names
   `ci` again while a run goes on. A job that never ran for want of a runner is rerun once. A red run on the story's
   pushed head is fixed before the next story, in a commit carrying `Story: <id>` and `Fixes-story: <id>`, then the gate,
@@ -216,12 +221,22 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
 - **Land**: merges the pull request with a merge commit, its subject the story's title with `(#n)`, its body a short
   description (the outcome and what changed by area) and the story's trailers, so `git log --first-parent main` says
   what each story did; then resets the checkout to `origin/main`. A branch behind `main` is rebased by GitHub
-  (`gh pr update-branch --rebase`) and its checks followed again; GitHub cannot sign its commit, so when commits are
+  (`gh pr update-branch --rebase`) and its checks followed again; GitHub takes the update before it has made the
+  rebase, so `land` waits for the head GitHub reports to change (the config's `ci.update` seconds at most, looking every
+  `ci.poll`), records the new head as the pushed one and names `ci`; when none shows in time it says so and names
+  `land` again, which follows the head GitHub shows by then (only its rebase of the pushed head: a head pushed there by
+  other hands is refused, as `ci` refuses it), with no rebase here. GitHub cannot sign its commit, so when commits are
   signed here `land` signs it again (its tree, parent, message and dates kept) and sends it in its place with a lease;
-  a rebase GitHub cannot make, or a signature that fails, is the builder's: `land` names the local path (rebase here,
-  gate again, ready and push). `main` allows merge commits alone; GitHub's update by rebase is its own operation, not
+  a rebase GitHub refuses (a conflict), or a signature that fails, is the builder's: `land` names the local path (rebase
+  here, gate again, ready and push). `main` allows merge commits alone; GitHub's update by rebase is its own operation, not
   one of the repository's merge methods (D-030), and a refusal of it takes the same local path.
-- **Report**: `landed` is refused until the pull request has merged. It reads the session's records and its
+- **Report**: `landed` is refused until the pull request has merged. A pull request merged outside the loop (on
+  GitHub, by hand: its pushed head, or GitHub's rebase of it, brought onto `main` by a merge commit) has landed as well
+  once CI passed on the head that merged: `next` names `ci` for that head, then the report, which names how it landed
+  (`pull_request.merged_by`: `the loop` or `outside the loop`); a landed story is reported landed whatever status is
+  given, so one merged by hand never stays "stopped". A landed report runs the measures of the loop it runs as, the
+  landed one (a report fetches `main` before it takes its copy), once over its own build's report (`measures`: the
+  loop's commit and each measure's lines), so a story that adds a measure shows it on its own build. It reads the session's records and its
   reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults; `health`
   compares the recent runs with the baseline and says when a retro is due, which the session that started the build
   runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
@@ -355,7 +370,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   findings); and how often a miss (a declared call re-rated) must repeat before the tally names it (`misses.repeat`).
 - `cache`: the builder's cache lifetime (`1h`) and the decision that set it.
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
-  the step waits (`timeout`, 240 s: no builder's wait outlives a 5-minute cache). A run still going then is reported as
+  the step waits (`timeout`, 240 s: no builder's wait outlives a 5-minute cache); and how long `land` waits for the
+  head GitHub's rebase of a pull request makes to show (`update`, 120 s). A run still going then is reported as
   still running, and `next` names `ci` again. Each run's jobs are shown, queued, running or done; a job cancelled
   before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
   never "CI failed". Once a story's pushed head is in the base and the base has moved past
@@ -561,9 +577,9 @@ the owner: the loop reverts nothing and builds no proposal by itself.
 `scripts/check.d/loop` (every check and CI job that a change to the loop reaches) runs each file in a `node --test`
 process of its own, as many at once as the cores but one, each timed: a file or a few per step (red, the
 gate, review, ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and
-the check's time), a step's split so that no file's tests, which run one after another, hold the suite's wall far past
+the check's time, and a landing after `main` moved), a step's split so that no file's tests, which run one after another, hold the suite's wall far past
 the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI and pull request helpers
-in `harness-ci.mjs`, which are no test files; red runs only the files its tests commit changes. Each test builds
+with the stand-in for `gh` in `harness-ci.mjs`, which are no test files; red runs only the files its tests commit changes. Each test builds
 throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop committed as
 `origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's records under
 a folder of their own. Run it after any change to the loop.

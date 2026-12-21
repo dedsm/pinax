@@ -2277,7 +2277,7 @@ Expectations: no build stopped, forced or merged by hand for `main` moving (thre
 - **Risk**: medium: `.claude/**` is a medium trigger; it changes two of the loop's guards, how the gate finds red's
   proof after a rebase and what `push`'s lease refuses, and when the report takes a story as landed, so the reviewers
   weigh each against the guarantee it holds.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST104
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

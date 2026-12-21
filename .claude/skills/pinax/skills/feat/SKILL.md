@@ -69,7 +69,8 @@ step needs: a loop step its summary, a test or a check its result and its failur
 9. **Ready, push, CI, land**: `loop.mjs ready`, `push`, `ci` (the Bash tool's timeout at 600000; again while it says
    running), `land`. `push` squashes the story into one commit with `git commit` (signed, its hooks run): HEAD is then
    that commit, and the story's own commits stay under `refs/pinax/landed/<id>`. A CI fix is a new commit on it. When
-   `origin/main` moves under the build, `git rebase origin/main`, then `next`.
+   `origin/main` moves after `push`, `land` has GitHub rebase the pull request and follows its new head: no rebase
+   here. When it moves before `push`, or `land` names the local path, `git rebase origin/main`, then `next`.
 10. **Report**: `loop.mjs report --status landed` (or `stopped`, however the run ends), then `loop.mjs health`. Do not
     run a retro, even when health says one is due: the session that started this build runs it.
 

@@ -277,6 +277,13 @@ export const patchOf = (root, from, to) => {
   }
   return patchIds.get(key)
 }
+// What `sha` changes from where it left `from`'s line: `from` when it holds it, else their merge-base. The commits a
+// push squashed stay on the base they were built on (D-030), and a base that moved since never comes into their patch.
+export const ownPatch = (root, from, sha) => {
+  if (!from || !sha) return null
+  const left = run(['git', 'merge-base', '--is-ancestor', from, sha], { cwd: root }).status === 0 ? from : git(['merge-base', from, sha], { cwd: root, allow: true })
+  return patchOf(root, left, sha)
+}
 // Whether a record made at one head (a review's, a red proof's: its `head` or `commit`, its `base`, its `patch` when it
 // kept one) is of the change `from..sha` is now: the same head, or the same patch-id from its base. A proof or a review
 // stands through a rebase that leaves the change as it was; the gate, keyed by its commit, runs again on the new head.
@@ -286,7 +293,7 @@ export const sameChange = (root, from, record, sha) => {
   if (at === sha) return true
   if (record.tree && record.tree === treeOf(root, sha)) return true
   const theirs = record.patch || patchOf(root, record.base, at)
-  return Boolean(theirs) && theirs === patchOf(root, from, sha)
+  return Boolean(theirs) && theirs === ownPatch(root, from, sha)
 }
 
 // Where `sha`'s change is in the base, the base fetched by the caller: `sha` itself when the base holds it; else, when
@@ -325,6 +332,8 @@ export const landing = (root, cfg, story) => {
     fetchBase(root, cfg)
     if (inBase(root, cfg, merged.merge)) return { ...merged, by: 'pull request' }
   }
+  const outside = mergedOutside(root, cfg, pushed)
+  if (outside) return outside
   let names = []
   try {
     names = fs.readdirSync(dir).filter((n) => /^gate-[0-9a-f]{40}\.json$/.test(n))
@@ -339,6 +348,21 @@ export const landing = (root, cfg, story) => {
     if (at) return pushed?.head === at ? pushed : { head: at, base: null, by: 'hand', built: g.commit }
   }
   return pushed?.head && inBase(root, cfg, pushed.head) ? pushed : null
+}
+// A story's pull request merged outside the loop (on GitHub, by hand): its pushed head, or GitHub's rebase of it (the
+// same patch), brought onto the base, fetched first, by a merge commit, as a pull request merges (D-026); a commit on the
+// base's own first-parent line was pushed there by hand, which the gated landing reads. The record names the head the
+// base holds (`squash`), the merge and how it landed. Null otherwise.
+export const mergedOutside = (root, cfg, pushed) => {
+  if (!pushed?.pr || !/^[0-9a-f]{40}$/.test(String(pushed.pr_head))) return null
+  fetchBase(root, cfg)
+  const there = landedAs(root, cfg, pushed.pr_head)
+  if (!there) return null
+  const after = (git(['rev-list', '--first-parent', '--ancestry-path', `${there}..${cfg.base}`], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)
+  const merge = after[after.length - 1]
+  const side = merge && git(['rev-parse', '--verify', '-q', `${merge}^2`], { cwd: root, allow: true })
+  if (!side || run(['git', 'merge-base', '--is-ancestor', there, side], { cwd: root }).status !== 0) return null
+  return { ...pushed, squash: there, merge, by: 'outside the loop' }
 }
 // The patch-id of what one commit changes: its identity through a rebase that leaves it as it was.
 export const commitPatch = (root, sha) => patchOf(root, `${sha}^`, sha)

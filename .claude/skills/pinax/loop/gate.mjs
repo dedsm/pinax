@@ -40,7 +40,7 @@ import {
   junitNames,
   junitCases,
   now,
-  patchOf,
+  ownPatch,
   readBrief,
   readJson,
   redHeadIn,
@@ -124,7 +124,7 @@ export const gate = async () => {
   // rebase put between them are not the story's (AC93).
   const redAt = spec ? null : redHeadIn(dir, mine, tip, root)
   const size = redAt ? sizeOf(measure(root, cfg, from, said.story.size, { testsOnly: only, to: redAt }), measure(root, cfg, fixBase(root, cfg, redAt) || redAt, said.story.size, { testsOnly: only })) : measure(root, cfg, from, said.story.size, { testsOnly: only })
-  const testsCommit = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
+  const testsCommit = testsCommitOf(cfg, mine, dir, (sha) => ownPatch(root, from, sha))
   const red = testsCommit && !only ? testsCommit.red : null
   // A refactor (its Refactor field) has no red when its tests commit, if it has one, held tests that passed on the code
   // as it was (red's record says so); a failing one made it red as any story.
@@ -674,8 +674,12 @@ export const push = async () => {
   writeJson(path.join(dir, 'push.json'), record)
   const there = (run(['git', 'ls-remote', remote, `refs/heads/${branch}`], { cwd: root, env: quiet, timeout: 120000 }).stdout.split(/\s/)[0] || '').trim()
   if (there !== squash) {
-    // A branch the loop never pushed (no record names it) is not replaced: a lease on its absence refuses it.
-    const lease = `--force-with-lease=refs/heads/${branch}:${known || ''}`
+    // A branch the loop never pushed (no record names it) is not replaced: a lease on its absence refuses it. A head
+    // GitHub's own rebase made of the one the loop pushed (its update of the branch, which no record of the loop's may
+    // have seen) is replaced as the pushed one is; any other head refuses the lease.
+    if (known && there && there !== known) fetchBranch(root, { remote, branch })
+    const leased = known && there && there !== known && githubRebase(root, cfg, before, there) ? there : known
+    const lease = `--force-with-lease=refs/heads/${branch}:${leased || ''}`
     const done = run(['git', 'push', '--quiet', ...(known ? [lease] : []), remote, `${squash}:refs/heads/${branch}`], { cwd: root, env: quiet, timeout: 300000 })
     if (done.status === null) fault(`git push could not run: ${done.error || done.stderr}`)
     if (done.status !== 0) return { status: 1, text: `the push of ${squash.slice(0, 12)} to ${branch} was refused:\n${done.stderr.trim()}`, story }
@@ -859,6 +863,15 @@ export const land = async () => {
   const number = String(pushed.pr.number)
   fetchBase(root, cfg)
   fetchBranch(root, pushed)
+  // GitHub rebased the branch since the head ci passed (an update an earlier land gave up waiting for, or one asked
+  // elsewhere): its new head recorded and its checks followed, never merged on the old head's verdict.
+  const shown = pullOf(root, number)
+  if (shown?.state === 'OPEN' && /^[0-9a-f]{40}$/.test(String(shown.headRefOid)) && shown.headRefOid !== pushed.pr_head) {
+    // The head GitHub shows may be newer than the fetch above.
+    fetchBranch(root, pushed)
+    if (!githubRebase(root, cfg, pushed, shown.headRefOid)) refuse(foreignHead(pushed, shown.headRefOid))
+    return followRebase(root, cfg, story, dir, pushed, shown.headRefOid, 'was behind')
+  }
   const onto = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
   const known = Boolean(git(['cat-file', '-e', `${pushed.pr_head}^{commit}`], { cwd: root, allow: true }) !== null)
   if (redFixed || (onto && known && !isAncestor(root, onto, pushed.pr_head))) return updateBranch(root, cfg, story, dir, pushed, redFixed ? 'its red was fixed on' : 'was behind')
@@ -917,18 +930,44 @@ const updateBranch = (root, cfg, story, dir, pushed, why) => {
   const number = String(pushed.pr.number)
   const update = run(['gh', 'pr', 'update-branch', number, '--rebase'], { cwd: root, timeout: 120000 })
   if (update.status === null || update.status === 126 || update.status === 127) fault(`gh pr update-branch could not run: ${(update.error || update.stderr).trim()}`)
-  const after = pullOf(root, number)
-  if (update.status !== 0 || !after?.headRefOid || after.headRefOid === pushed.pr_head) {
+  if (update.status !== 0) {
     return {
       status: 1,
-      text: `pull request #${number} ${why} ${cfg.base}, and GitHub could not rebase it (${`${update.stderr}${update.stdout}`.trim() || 'no new head'}): rebase onto it here (git rebase ${cfg.base}), gate again, then ready and push`,
+      text: `pull request #${number} ${why} ${cfg.base}, and GitHub could not rebase it (${`${update.stderr}${update.stdout}`.trim() || 'it gave no reason'}): rebase onto it here (git rebase ${cfg.base}), gate again, then ready and push`,
       story,
     }
   }
+  // GitHub takes the update before it has made the rebase: the head it reports changes later, so it is waited for, up
+  // to the config's ci.update seconds, looking every ci.poll.
+  const bound = cfg.ci?.update || 0
+  const until = Date.now() + bound * 1000
+  const moved = (pr) => /^[0-9a-f]{40}$/.test(String(pr?.headRefOid)) && pr.headRefOid !== pushed.pr_head
+  let after = pullOf(root, number)
+  while (!moved(after) && Date.now() < until) {
+    run(['sleep', String(Math.max(1, Math.min(cfg.ci?.poll || 15, Math.ceil((until - Date.now()) / 1000))))])
+    after = pullOf(root, number)
+  }
+  if (!moved(after)) {
+    return {
+      status: 1,
+      text: `pull request #${number} ${why} ${cfg.base}: GitHub took the update of its branch, but showed no new head within ${bound} s: run land again, which follows the head once GitHub shows it`,
+      story,
+    }
+  }
+  // Only GitHub's rebase of the pushed head is followed and signed: a head another hand pushed meanwhile is refused.
   fetchBase(root, cfg)
   fetchBranch(root, pushed)
-  const under = git(['rev-parse', '--verify', '-q', `${after.headRefOid}^`], { cwd: root, allow: true }) || git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true }) || pushed.base
-  const signed = resignOf(root, pushed, after.headRefOid)
+  if (!githubRebase(root, cfg, pushed, after.headRefOid)) refuse(foreignHead(pushed, after.headRefOid))
+  return followRebase(root, cfg, story, dir, pushed, after.headRefOid, why)
+}
+
+// The head GitHub's rebase made, recorded as the pushed one with the base under it (the base the ci step sets an
+// inherited red against), signed again here when commits are signed here; `next` names ci again. The caller fetched the
+// base and the branch, and found the head GitHub's rebase.
+const followRebase = (root, cfg, story, dir, pushed, rebased, why) => {
+  const number = String(pushed.pr.number)
+  const under = git(['rev-parse', '--verify', '-q', `${rebased}^`], { cwd: root, allow: true }) || git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true }) || pushed.base
+  const signed = resignOf(root, pushed, rebased)
   if (signed.error) {
     return {
       status: 1,
@@ -936,8 +975,8 @@ const updateBranch = (root, cfg, story, dir, pushed, why) => {
       story,
     }
   }
-  const to = signed.commit || after.headRefOid
-  writeJson(path.join(dir, 'push.json'), { ...pushed, base: under, pr_head: to, updated: [...(pushed.updated || []), { from: pushed.pr_head, to, base: under, ...(signed.commit ? { rebased: after.headRefOid } : {}), at: now() }] })
+  const to = signed.commit || rebased
+  writeJson(path.join(dir, 'push.json'), { ...pushed, base: under, pr_head: to, updated: [...(pushed.updated || []), { from: pushed.pr_head, to, base: under, ...(signed.commit ? { rebased } : {}), at: now() }] })
   return {
     status: 0,
     text: `pull request #${number} ${why} ${cfg.base}: GitHub rebased it, its head now ${to.slice(0, 12)}${signed.commit ? ' (signed again here)' : ''}: run ci, then land again`,
@@ -945,6 +984,18 @@ const updateBranch = (root, cfg, story, dir, pushed, why) => {
     fields: { commit: pushed.head, pr: pushed.pr.number, updated: to },
   }
 }
+
+// Whether `sha` is GitHub's rebase of the head the loop pushed (its update of the branch): one commit, its patch the
+// pushed squash's, on a commit the base holds; the parent it sits on, or null. The caller fetched the branch and the base.
+const githubRebase = (root, cfg, pushed, sha) => {
+  if (!pushed) return null
+  const parent = git(['rev-parse', '--verify', '-q', `${sha}^`], { cwd: root, allow: true })
+  const want = pushed.squash_patch || commitPatch(root, pushed.squash || pushed.pr_head)
+  return parent && want && commitPatch(root, sha) === want && isAncestor(root, parent, cfg.base) ? parent : null
+}
+const foreignHead = (pushed, sha) =>
+  `${pushed.branch} holds ${sha.slice(0, 12)}, which is neither the commit push made (${String(pushed.pr_head).slice(0, 12)}) nor GitHub's rebase of it: ` +
+  `nothing pushed there by other hands is followed; put the branch back (git push --force-with-lease=refs/heads/${pushed.branch}:${sha} ${pushed.remote} ${pushed.pr_head}:refs/heads/${pushed.branch}), or build the change into the story and push it again`
 
 // The commit GitHub's rebase made, signed again as `git commit` would sign it and pushed in its place with a lease:
 // {commit} when it was, {} when commits are not signed here or it is signed already, {error} when either failed.
@@ -1011,14 +1062,8 @@ export const ci = async () => {
       // was neither gated nor reviewed, and is never followed to a merge.
       fetchBase(root, cfg)
       fetchBranch(root, pushed)
-      const parent = git(['rev-parse', '--verify', '-q', `${checked}^`], { cwd: root, allow: true })
-      const same = Boolean(parent) && commitPatch(root, checked) === commitPatch(root, pushed.squash || pushed.pr_head)
-      if (!same || !isAncestor(root, parent, cfg.base)) {
-        refuse(
-          `${pushed.branch} holds ${checked.slice(0, 12)}, which is neither the commit push made (${String(pushed.pr_head).slice(0, 12)}) nor GitHub's rebase of it: ` +
-            `nothing pushed there by other hands is followed; put the branch back (git push --force-with-lease=refs/heads/${pushed.branch}:${checked} ${pushed.remote} ${pushed.pr_head}:refs/heads/${pushed.branch}), or build the change into the story and push it again`,
-        )
-      }
+      const parent = githubRebase(root, cfg, pushed, checked)
+      if (!parent) refuse(foreignHead(pushed, checked))
       writeJson(path.join(dir, 'push.json'), { ...pushed, pr_head: checked, base: parent })
     }
   }
