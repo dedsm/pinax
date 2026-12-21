@@ -437,11 +437,14 @@ const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 
 // CI's health (AC73): the baseline, the config's (a decision taken at a date) until `settle` warm runs are recorded,
 // then the median run wall of the last `last` landed warm runs before the latest; and the latest build flagged when its
-// run passes the baseline by the threshold, a job passes the ceiling, or a loop share (a job the config's ci.loopJob
-// names) runs longer than the longest other job: add a share, within GitHub's macOS runners, or make the tests
-// cheaper. A cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still
-// flagged past the ceiling, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci
-// step named each job's cache is cold when its run was.
+// run passes the baseline by the threshold, a warm job passes its own median by the threshold (the median of its last
+// `last` warm runs before the latest, a job with fewer set against none and named), or a loop share (a job the config's
+// ci.loopJob names) runs longer than the longest other job: add a share, within GitHub's macOS runners, or make the
+// tests cheaper. The ceiling is the target, printed with the longest job's gap to it, and flags nothing (ST102). A
+// cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still flagged against
+// their medians, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci step named
+// each job's cache is cold when its run was.
+const isWarmJob = (b, j) => (typeof j.cold === 'boolean' ? !j.cold : b.cold !== true)
 const ciHealthOf = (cfg, builds) => {
   const h = { threshold: 1.25, ceiling: 180, settle: 5, last: 10, ...(cfg.health.ci || {}) }
   const recorded = builds.filter((b) => b.recorded && Number.isFinite(b.run))
@@ -458,17 +461,27 @@ const ciHealthOf = (cfg, builds) => {
         }
       : h.baseline || null
   const flags = []
+  const unmeasured = []
   if (latest) {
     if (latest.cold !== true && baseline && latest.run > baseline.seconds * h.threshold) {
       flags.push({ kind: 'run', story: latest.story, seconds: latest.run, baseline: baseline.seconds, threshold: h.threshold })
     }
-    const warmJobs = latest.jobs.filter((j) => (typeof j.cold === 'boolean' ? !j.cold : latest.cold !== true))
-    // A loop share longer than every other job is flagged as that, with its remedy, and not again past the ceiling.
+    const warmJobs = latest.jobs.filter((j) => isWarmJob(latest, j))
+    // A loop share longer than every other job is flagged as that, with its remedy, and not again against its own median.
     const loop = new RegExp(cfg.ci?.loopJob || '^loop tests\\b')
     const others = warmJobs.filter((x) => !loop.test(x.name))
     const top = others.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
     const shares = warmJobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds)
-    for (const j of warmJobs.filter((x) => x.seconds > h.ceiling && !shares.includes(x))) flags.push({ kind: 'job', story: latest.story, name: j.name, seconds: j.seconds, ceiling: h.ceiling })
+    const before = recorded.slice(0, recorded.indexOf(latest))
+    for (const j of warmJobs.filter((x) => !shares.includes(x))) {
+      const runs = before.flatMap((b) => b.jobs.filter((x) => x.name === j.name && isWarmJob(b, x)).map((x) => x.seconds)).slice(-h.last)
+      if (runs.length < h.last) {
+        unmeasured.push({ name: j.name, runs: runs.length })
+        continue
+      }
+      const med = round(median(runs), 1)
+      if (j.seconds > med * h.threshold) flags.push({ kind: 'job', story: latest.story, name: j.name, seconds: j.seconds, median: med, threshold: h.threshold })
+    }
     for (const j of shares) flags.push({ kind: 'loop', story: latest.story, name: j.name, seconds: j.seconds, longest: top })
   }
   const pctOf = (b) => (baseline ? `, ${pct(b.run / baseline.seconds)}` : '')
@@ -476,18 +489,21 @@ const ciHealthOf = (cfg, builds) => {
     f.kind === 'run'
       ? `its run past ${Math.round(f.threshold * 100)}% of the baseline`
       : f.kind === 'job'
-        ? `${f.name} ${f.seconds} s past the ${f.ceiling} s ceiling`
+        ? `${f.name} ${f.seconds} s past ${Math.round(f.threshold * 100)}% of its median ${f.median} s`
         : `${f.name} ${f.seconds} s longer than every other job (${f.longest.name} ${f.longest.seconds} s): add a share, within GitHub's macOS runners, or make the tests cheaper`
+  const gap = latest?.longest ? latest.longest.seconds - h.ceiling : null
+  const target = gap === null ? '' : `; target ${h.ceiling} s, the longest job ${gap >= 0 ? `${gap} s over` : `${-gap} s under`} it`
+  const noMedian = unmeasured.length ? `; no median yet (${unmeasured.map((u) => `${u.name} ${u.runs} of ${h.last} warm runs`).join(', ')})` : ''
   const line = !latest
     ? 'CI: no landed build records its CI yet'
     : latest.cold === true
-      ? `CI of ${latest.story}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}`
-      : `CI of ${latest.story}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}`
+      ? `CI of ${latest.story}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
+      : `CI of ${latest.story}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
   const where = baseline?.provisional !== false && baseline?.at ? `, recorded ${baseline.at}` : baseline?.at ? `, as of ${baseline.at}` : ''
   const baselineText = baseline
     ? `CI baseline: ${baseline.seconds} s${baseline.provisional ? ', provisional' : ''}${where}, from ${baseline.from || 'no builds'}${(baseline.builds || []).length ? ` (${baseline.builds.join(', ')})` : ''}`
     : 'CI baseline: none'
-  return { baseline, flags, cold: latest?.cold === true ? latest.story : null, latest: latest?.story || null, line, baseline_text: baselineText, threshold: h.threshold, ceiling: h.ceiling }
+  return { baseline, flags, cold: latest?.cold === true ? latest.story : null, latest: latest?.story || null, line, baseline_text: baselineText, threshold: h.threshold, ceiling: h.ceiling, gap, unmeasured }
 }
 
 // The project's list of proposals: each with its id and its state, as the retro recorded it and David decided.
