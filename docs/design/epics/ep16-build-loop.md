@@ -1990,23 +1990,40 @@ builds it spent a median of 26.5 requests ($3.30) that only ran a loop step or s
 it was waiting. Many exist only because a step does not say the next: `next` ran alone 2 to 9 times a build, `review
 brief` alone 1 to 4 times, and `review record` once for each reviewer as it arrived; the gate ran in the background in
 4 of 14 builds, each costing a waiting turn and a notification turn. The steps' order, their records and their refusals
-stay as they are; only what each prints and how many calls they take change.
+stay as they are; only what each prints and how many calls they take change. David's decision of the same day adds
+the builder's waiting: a command past the shell's default two minutes is moved to the background, and the builder then
+polls it with `sleep` and `cat` of its output file instead of waiting for the notification that comes when it ends (ST99's
+builder: five rounds of `sleep 60` to `sleep 120` on its tests, then a blind `sleep 240`; six of the last eight build
+sessions of the lanes slept). Each round is a request at the builder's whole context, the output it reads is carried
+by every later request, and a blind sleep holds the build past the command's end. Every command the loop runs ends
+within ten minutes, so the foreground holds them all.
 
 - **AC103a** `test`: every loop step a build runs ends with the step `next` would name after it, in `next`'s words.
 - **AC103b** `test`: a passing gate writes the briefs of the reviewers then due and prints the line that starts each,
   as `review brief` does; `review brief` run after it writes nothing new.
 - **AC103c** `test`: `review record` with no agent id records every finished review agent of the session whose brief
   was written and whose review is not recorded, each as recording it alone would, and refuses as that would.
-- **AC103d** `doc`: the feat skill asks for the gate in the foreground, at the shell's longest timeout, and for the
-  reviewers a step names to be started in one message; the loop's README says what each step prints.
+- **AC103d** `doc`: the feat skill asks for every command a step runs (the gate, the tests, the full check, `ci`) in
+  the foreground at the shell's longest timeout, the background only for work whose result the next step does not
+  need, never a `sleep` to wait, and, when a command is moved to the background, the turn ended until its notification;
+  that every command, in the foreground or the background, prints what the next step needs (a loop step its summary, a
+  test or a check its result and its failures), a longer log going to a file of which the builder reads the lines it
+  needs (its end, a failure), never the whole; and for the reviewers a step names to be started in one message. The
+  loop's README says what each step prints.
+- **AC103e** `test`: the shell measure, which already counts the builder's `sleep` commands among its kinds, gives
+  beside them the seconds they slept and the builder's commands the shell moved to the background, read from its
+  transcript, and the tally sums them by size; the measure's entry in the config's measures names how the builder
+  waits, and how much of a command's output it carries, among the decisions it serves.
 
 Brain's behaviour (brain.py lines): — (the loop's own steps)
 
 P52's arithmetic: per build, 6 lone `next` calls, 2.5 lone `review brief` calls and about 1 `review record` call saved,
-9 requests at $0.125; a third of the 7.5 waiting turns at $0.12. Expectations: M −$1.2, S −$1, −1 minute each.
+9 requests at $0.125; a third of the 7.5 waiting turns at $0.12. Expectations: M −$1.2, S −$1, −1 minute each. The
+waiting rule's own, apart from P52's: ST99's five polling rounds at about $0.04 a request and its blind four-minute
+sleep, about −$0.2 and −2 minutes an M or S build where the builder polled, credited to this story beside P52's.
 
-- **Size**: M: one concern, how many calls a build's steps take, across the step's output, the gate and the review
-  record.
+- **Size**: M: one concern, how many calls a build's steps and waits take, across the step's output, the gate, the
+  review record, the skill's waiting rule and its measure.
 - **Risk**: medium: `.claude/**` is a medium trigger; the gate, review and ready guarantees' files change what they
   print and write, never what they refuse, which AC103c and the reviewers guard.
 - **Status**: open
