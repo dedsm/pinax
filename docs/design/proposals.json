@@ -3864,7 +3864,9 @@
         "why": "It touches the gate and the done check only by counting one run for a claim that is exactly the full check plus nix, as P35 already does for the bare full check; a loop test with a fake check that counts its runs proves it"
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST112",
+      "decided": "2026-12-21T16:25:27.304Z"
     },
     {
       "id": "P70",

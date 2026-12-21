@@ -2329,3 +2329,34 @@ macOS loop job; the run's longest job is no longer a macOS loop share (246 s on 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST112: Loop XLII: a done check of `scripts/dev check --nix` runs the full check once
+
+Proposal P69 (the retro of 2026-12-21), accepted on 2026-12-21. The gate counts a done command from its own full check
+only when the command is exactly `scripts/dev check` or names test files that check ran. `scripts/dev check --nix` is
+neither, so every gate of a story whose done check names it runs the whole sandboxed check a second time before
+`nix flake check`: ST104, ST106 and ST108 lost 80–190 s a gate to it, about 1,100 CPU s of repeated tests each, over
+about 20 gates.
+
+- **AC112a** `test`: when a done command is `scripts/dev check --nix`, the gate's own full check is that command: the
+  full check and the flake's checks each run once at the gate's commit, and the done command is recorded as reused
+  with that run's exit; a test with a check that counts its runs finds one.
+- **AC112b** `test`: a failing `nix flake check` in that run fails the gate, naming the done command and its exit, as
+  a failing full check does; a passing full check never stands for a flake check that did not run.
+- **AC112c** `test`: a done check without `--nix` runs no flake check in the gate, as today.
+- **AC112d** `doc`: the loop's README (the config's `doneCommand`) says the gate counts `scripts/dev check --nix` from
+  its own full check when the done check names it.
+
+Brain's behaviour (brain.py lines): — (the loop's own gate)
+
+Expectations (P69): about −3 minutes on the median build at M medium and at S, from gates whose done check names
+`--nix`; no change elsewhere.
+
+- **Size**: XS: one behaviour of the gate, which done command it counts from its own full check.
+- **Risk**: medium: `.claude/**` is a medium trigger, and the change touches what the gate takes as the done check's
+  proof, held by AC112b's refusal of a flake check that did not run.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
