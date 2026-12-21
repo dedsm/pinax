@@ -234,6 +234,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         env.path_var.clone(),
         env.cwd.clone(),
         Box::new(|| repo.local_vars()),
+        Box::new(|| repo.forget()),
     );
     let gpg = GpgCli::new(Tool::find("gpg", GPG_VAR, env.gpg_var.as_deref(), BAKED_GPG));
     let dstask = Dstask::new(

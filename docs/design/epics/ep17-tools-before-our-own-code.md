@@ -350,7 +350,7 @@ every machine), and its CPU −10%.
 - **Size**: M: one concern, the git questions a run of Pinax asks, across the git adapter and the gate.
 - **Risk**: high: `crates/pinax-gate/**` and `crates/pinax-git/**` are high triggers, and it changes how every commit's
   staged tree is read and checked.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST106
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/check_staged.rs tests/tests/commit.rs tests/tests/hooks.rs tests/tests/procedures.rs && scripts/dev check`
