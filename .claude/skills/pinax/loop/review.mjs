@@ -2,6 +2,7 @@
 // reviewer's own (read from its transcript in Claude Code's records, never retold by the builder), and each answer
 // is the builder's: a commit that fixes the finding, or a reason in writing. A rejected critical or high finding
 // stops the build for David.
+import fs from 'node:fs'
 import path from 'node:path'
 import { SEVERE, findingsOf, reratingOf, reviewBrief, reviewRecords } from './brief.mjs'
 import {
@@ -17,22 +18,35 @@ import {
   git,
   head,
   now,
+  offOf,
   options,
   patchOf,
   readBrief,
   readJson,
+  requestsOf,
   changeOf,
   recordFile,
   recordsOf,
   refuse,
   riskNow,
   sessionId,
+  splitOf,
+  splitText,
   top,
   treeOf,
   writeJson,
 } from './lib.mjs'
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low']
+
+// The effort every reviewer runs at, whatever the build session's: the one its agent's definition sets, which Claude
+// Code starts it at. Null when the checkout's definition sets none.
+const READER = '.claude/agents/pinax-reader.md'
+const readerEffort = (root) => {
+  const file = path.join(root, READER)
+  const front = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n/) : null
+  return front?.[1].match(/^effort:\s*(\S+)\s*$/m)?.[1] || null
+}
 
 // The general reviewer's re-rating as it gave it (D-007): one of the sizes or past the largest, a risk level, each with
 // its reason, flat beside its findings, as its brief asks (P29); null when any of it is missing.
@@ -57,9 +71,10 @@ const brief = (root, cfg, story, rest) => {
   if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec|architecture|audit>')
   const made = reviewBrief(root, cfg, story, kind)
   const rel = path.relative(root, made.file)
+  const effort = readerEffort(root)
   return {
-    data: { story, kind, ...made, file: rel },
-    text: `Start a fresh reviewer with the Agent tool, as subagent_type pinax-reader on ${made.model}, its description "review: ${kind}", its prompt only: Read ${rel} and do what it says.`,
+    data: { story, kind, ...made, effort, file: rel },
+    text: `Start a fresh reviewer with the Agent tool, as subagent_type pinax-reader on ${made.model}${effort ? ` at effort ${effort}` : ''}, its description "review: ${kind}", its prompt only: Read ${rel} and do what it says.`,
     story,
   }
 }
@@ -122,6 +137,9 @@ const record = (root, cfg, story, rest, opts) => {
       story,
     }
   }
+  // The reviewer's requests by model and effort, as its transcript shows them, beside the effort its agent sets.
+  const ran = splitOf(requestsOf(agent.transcript))
+  const effort = readerEffort(root)
   // The findings are the commit's the reviewer was briefed on, not whatever HEAD is now.
   const tip = briefed.head
   const dir = recordsOf(root, cfg, story)
@@ -152,12 +170,13 @@ const record = (root, cfg, story, rest, opts) => {
   delete out.file
   out.reviews = [
     ...(out.reviews || []).filter((v) => v.agent !== agent.id),
-    { kind, agent: agent.id, model: model || agent.meta.model || null, at: now(), findings, ...(rerating ? { rerating } : {}) },
+    { kind, agent: agent.id, model: model || agent.meta.model || null, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}) },
   ]
   writeJson(file, settle(out))
   const lines = findings.length
     ? findings.map((f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.why}`)
     : [`the ${kind} reviewer found nothing`]
+  if (offOf(ran, { effort }).effort) lines.push(`the ${kind} reviewer ${agent.id} ran off its effort (${effort}): ${splitText(ran)}`)
   if (rerating) {
     // The risk the reviewers now follow: the highest re-rating, held at its floors.
     const said = readBrief(dir, {})

@@ -15,32 +15,16 @@ const started = (w, ...args) => {
   return { json, text, said: json.status === 0 ? JSON.parse(json.out) : null }
 }
 
-test("start prints the session's command line at the effort the declared risk sets, with /pinax:feat as its first message", () => {
-  const w = world('start-risk', { story: declaring('medium: it changes the loop', M) })
+test("start prints the session's command line at the effort the declared risk and size set, with /pinax:feat as its first message", () => {
+  const w = world('start-risk', { story: declaring(HIGH, M), config: (c) => (c.models.trials = []) })
   const { json, text, said } = started(w, 'EP1', 'ST01')
   assert.equal(json.status, 0, json.err)
   assert.equal(text.status, 0, text.err)
   assert.deepEqual(said.argv, ['claude', '--model', 'opus', '--effort', 'high', '/pinax:feat EP1 ST01'])
-  assert.equal(said.trial, false)
   // The user's brain hook is silent in a build session (D-030).
   assert.deepEqual(said.env, { SKIP_BRAIN_HOOK: '1' })
   assert.equal(text.out, "SKIP_BRAIN_HOOK=1 claude --model opus --effort high '/pinax:feat EP1 ST01'\n", 'the command line alone, quoted for the shell')
   assert.ok(!fs.existsSync(path.join(w.records, 'brief.json')), 'start writes no brief: the session briefs the story itself')
-})
-
-test("start puts an XS or S story at the effort trial's effort while the trial runs, and at its risk's once it has counted its builds", () => {
-  const w = world('start-trial', { story: declaring(HIGH) })
-  const { json, said } = started(w, 'EP1', 'ST01')
-  assert.equal(json.status, 0, json.err)
-  assert.deepEqual(said.argv, ['claude', '--model', 'opus', '--effort', 'medium', '/pinax:feat EP1 ST01'], 'an S story in the trial, whatever its risk')
-  assert.equal(said.trial, true)
-
-  const done = world('start-trial-done', { story: declaring(HIGH), config: (c) => (c.models.builder.trial.builds = 0) })
-  const after = started(done, 'EP1', 'ST01')
-  assert.equal(after.json.status, 0, after.json.err)
-  assert.deepEqual(after.said.argv, ['claude', '--model', 'opus', '--effort', 'high', '/pinax:feat EP1 ST01'], 'the trial has its builds: the risk sets it')
-  assert.equal(after.said.trial, false)
-  assert.equal(after.text.out, "SKIP_BRAIN_HOOK=1 claude --model opus --effort high '/pinax:feat EP1 ST01'\n")
 })
 
 test('start refuses a story that is not ready, as the brief does, and prints no command line', () => {
@@ -104,5 +88,5 @@ test('a story a declared model trial names starts on its model, its reviewers on
   assert.equal(record.models.reviewers.find((r) => r.kind === 'docs').model, JSON.parse(fs.readFileSync(path.join(CHECKOUT, '.claude/skills/pinax/loop/config.json'), 'utf8')).models.reviewers.docs)
   // A story no trial names starts as the config sets it.
   const other = world('start-no-trial', { story: declaring('medium: it changes the loop', M), config: (c) => (c.models.trials = trials.map((t) => ({ ...t, stories: ['ST99'] }))) })
-  assert.deepEqual(started(other, 'EP1', 'ST01').said.argv, ['claude', '--model', 'opus', '--effort', 'high', '/pinax:feat EP1 ST01'])
+  assert.deepEqual(started(other, 'EP1', 'ST01').said.argv, ['claude', '--model', 'opus', '--effort', 'medium', '/pinax:feat EP1 ST01'])
 })

@@ -70,7 +70,7 @@ test("a change to the specs alone counts its own editing from before its first c
 })
 
 test("a run's report is also kept in the clone's shared git directory, where the tally reads it once its worktree is gone", () => {
-  const w = world('shared-report')
+  const w = world('shared-report', { config: (c) => (c.models.trials = []) })
   pushStory(w)
   assert.equal(w.loop('ci').status, 0)
   assert.equal(w.loop('land').status, 0)
@@ -151,9 +151,9 @@ test("each build's report sets the predicted risk, size and cost beside what hap
 })
 
 test("a report records each role's requests by model and effort beside the brief's, and the report and next name a builder off its brief", () => {
-  const w = world('ran-report')
+  const w = world('ran-report', { config: (c) => (c.models.trials = []) })
   const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
-  assert.deepEqual(brief.models.builder, { model: 'opus', effort: 'medium', trial: true }, 'an S story is briefed into the effort trial')
+  assert.deepEqual(brief.models.builder, { model: 'opus', effort: 'medium' }, 'a low story at medium')
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   // Two requests at high, then one on Sonnet at the briefed effort, written as two lines (one per content block).
@@ -184,7 +184,7 @@ test("a report records each role's requests by model and effort beside the brief
 })
 
 test('the report and next name a builder off its briefed effort alone, on the configured model', () => {
-  const w = world('ran-effort')
+  const w = world('ran-effort', { config: (c) => (c.models.trials = []) })
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()

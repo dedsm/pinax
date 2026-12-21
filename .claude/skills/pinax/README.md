@@ -90,10 +90,15 @@ naming a story are those whose text opens with its id.
 A build session is started by `node loop/loop.mjs start <epic> <story>`, which prints its command line:
 `SKIP_BRAIN_HOOK=1 claude --model <model> --effort <effort> '/pinax:feat <epic> <story>'` (the variable silences
 the owner's own brain hook, whose session-start lines are never the build's), at the model and the effort the story's
-brief sets the builder (its declared risk's, the effort trial's for an XS or S story while the trial runs, or a
-declared model trial's, D-030). Nothing inside a session changes its effort, so the trial and the risk's effort hold
-only when the session starts at them: a session started at another effort builds at that one, and the tally counts it
-so. `start` refuses a story the brief would, and writes nothing; the session briefs the story itself.
+brief sets the builder: outside a declared model trial, the configured model (Opus) at the builder's effort its
+declared risk and size set (`models.builder.effort`: medium at low and medium risk, and at high risk medium for an XS
+or S story and high for an M one); in a declared model trial (D-030), the trial's model at its effort for the story's
+risk, a model trial that names its risks taking no story of another. Nothing inside a session changes its effort, so
+the brief's effort holds only when the session starts at it: a session started at another effort builds at that one,
+and the tally counts it so. Every reviewer the loop starts (general, tests, security, architecture, docs, fix, audit,
+spec) runs at high effort whatever the session's, on its configured model: the agent it runs as
+(`.claude/agents/pinax-reader.md`, the retro's proposer's too, which runs at high as well) sets it, `review brief` names it, and `review record` keeps the reviewer's requests
+by model and effort (`ran`) and says when it ran off it. `start` refuses a story the brief would, and writes nothing; the session briefs the story itself.
 
 How the builder prepares and builds is its own (D-024, D-028). The brief prints the story's section and brain's cited
 lines as a reference, never their text and never an instruction (`brain: lines … define the behaviour at the published
@@ -114,8 +119,8 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   its record, the story, the criteria naming it, its done check's commands, the size and the risk the story declares
   with their reasons as the epic reader gives them at `origin/main` (D-007), the risk never below what its diff already
   triggers or a spec's own `Risk: high.` (no list of paths predicts a trigger or calls a reviewer before the code: the
-  diff's paths do, D-010), the contexts its Contexts line declares, the models (the builder's, at the risk's effort,
-  the effort trial's or a declared model trial's, and each reviewer's), and the story's own section of its epic with
+  diff's paths do, D-010), the contexts its Contexts line declares, the models (the builder's, at its risk's and
+  size's effort or a declared model trial's, and each reviewer's), and the story's own section of its epic with
   brain's cited lines as a reference: the ranges its "Brain's behaviour (brain.py lines):" paragraph gives, wrapped
   over as many lines as it takes, and nothing else of the section. It refuses a story declared low whose Contexts name a
   context whose crate the base does not hold: creating the crate generates files the risk table raises. An M story's
@@ -289,13 +294,12 @@ Everything that is Pinax's own is in `loop/config.json`:
   added to a test file (`grows`, a pattern of those that may gain lines and lose none: a test of the fix the swap
   makes), which it names for the reviewer. The loop keeps no map of the tree of its own: the declaration's contexts and
   their paths are the one map (D-010), and `loopPaths` the loop's files.
-- `models`: the builder's model and effort by risk (and `trial`: an effort tried on some sizes for a number of
-  builds, which the tally judges by findings of medium severity or higher a build against every earlier build at the
-  default effort, a build counted only when every builder request ran at the trial's effort on the configured model),
+- `models`: the builder's model and its effort by risk, an entry by size where the size matters (at high risk), and
   each reviewer's model (the audit's among them); `trials`: the declared model trials (D-030), each a name, a role (the
-  builder, or `reviewer:<kind>`), a model, the builder's effort when it sets one, and the stories it names or how many
-  builds (of which sizes) it counts: a story the brief puts in one starts on its model and is counted in it, never kept
-  apart as off-model; `prices`: today's dollars per million tokens, dated, with the page they were read from, and the
+  builder, or `reviewer:<kind>`), a model, the builder's effort when it sets one (one for every risk, or one per risk),
+  the risks it takes when it names them (a model trial that names its risks takes no story of another, even one it
+  names), and the stories it names or how many builds (of which sizes) it counts: a story the brief puts in one starts
+  on its model and is counted in it, never kept apart as off-model; `prices`: today's dollars per million tokens, dated, with the page they were read from, and the
   earlier tables (`earlier`), each by the day it was read. Every measure in dollars reads today's: a report names the
   table that priced it (`usage.prices`; one that names none, `unmarked`'s), and the tally reads an earlier table's
   dollars of each kind of token again at today's rate over that table's; a proposal names the table its expected
@@ -416,21 +420,22 @@ effort, request by request (`usage.roles.<role>.ran`), beside the model and effo
 the brief only says it, so the report's line and `next` name a builder that ran off its brief, with its split (`next`
 in a `note:` line, and in its JSON as `off_brief`, counting this session's requests since the story was first briefed).
 A build any of whose builder requests ran a model other than the configured one is kept out of health, the size
-baselines, the effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and the tally
-lists it apart with its split (`apart`); a report that kept no split is read from its transcripts while they remain.
-The effort trial counts a build only when every builder request ran at the trial's effort, the brief keeps briefing XS
-and S stories into it until that many have, and `health` says how many of the builds briefed into it ran off its
-effort. Its verdict, once it has counted them: findings of medium severity or higher a build against every earlier
-build at the default effort, whatever its size (rose past the judge's finding threshold, else held), with the findings
-per 100 measured lines beside it; it is then due for deletion, its verdict the owner's to act on. A build the brief put
+baselines, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart with
+its split (`apart`); a report that kept no split is read from its transcripts while they remain. A build the brief put
 in a declared model trial and whose builder ran on that trial's model is counted in the trial (`model_trials`, with
 each build's window and dollars), never kept apart as off-model; one off-model and in no declared trial stays apart.
+A trial's verdict: regressed once any of its builds has a critical or high finding, a red run on its pushed head or a
+defect later found in its landed code (and the brief then takes no more stories into it), else running until it has
+counted its builds, then held. A builder's trial is set beside the counted builds of its windows (a size and a declared
+risk) whose every builder request ran on the configured model at the trial's effort for their risk, the builds of the
+effort trial that ran before it left out: its median dollars and build minutes beside theirs, each signal a build on
+both sides. A report written while the effort trial ran is read as any other.
 `report --status landed` refuses (exit 2), naming the step the change is at, a run whose CI on its pushed head has not
 passed: still running, rerun for want of a runner, failed, or not yet seen.
 
 A story's size and risk are judged, each with a reason, by the agent that writes it, and re-rated from its code
 (D-007): the brief reads both as `origin/main`'s epic has them and refuses a story with no risk or a risk with no
-reason; what runs before the code (the builder's effort) follows the declared risk, never below its floors (what the
+reason; what runs before the code (the builder's model and effort) follows the declared risk and size, never below its floors (what the
 diff's paths trigger, a spec's own `Risk: high.`); the general reviewer re-rates both from the facts its brief gives
 (the calls with their reasons, the diff's triggers, the lines measured, the contexts reached, and the changed files of
 a context with published parts that no part names), giving the re-rating flat beside its findings, and `review record`
@@ -460,14 +465,13 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 |---|---|---|
 | A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never |
 | The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | keeping or reverting a landed loop change | never |
-| The effort trial (`trial`) | the effort XS and S builders run at | once it has counted its builds and given its verdict |
 | Dollars against measured lines, the least-squares line health and the judge read dollars against (`fit`) | when a retro is due, and keeping or reverting a landed loop change | never |
-| Each declared model trial with its builds against their windows (`model_trials`) | the model a role runs on | never |
+| Each declared model trial with its builds against their windows, a builder's trial's verdict with its dollars and minutes beside Opus's builds of its windows at its efforts (`model_trials`) | the model a role runs on | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
 | Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
 | The runs of a change to the specs alone, apart from the builds (`spec_runs`) | what writing and reviewing stories costs | never |
 | The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never |
-| A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines and the trial count | never |
+| A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines count | never |
 | The check's phases, each its wall and its own CPU (`phases`) | the general reviewer's added-time finding | never |
 | CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never |
 | The unit costs, `costs.units` (`costs`) | the general reviewer's added-time finding | never |

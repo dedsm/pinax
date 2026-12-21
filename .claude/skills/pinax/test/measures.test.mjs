@@ -114,25 +114,6 @@ test('a build briefed into a declared model trial and run on its model is counte
   lineOf(text, 'model trial fable-builder (builder on fable): 1 of 2 builds', 'ST11 (M medium) $20.00')
 })
 
-test('the effort trial reaches its verdict against every earlier build at the default effort, by findings of medium or higher (P17)', () => {
-  const w = world('trial-verdict', { config: (c) => (c.models.builder.trial.builds = 2) })
-  built(w, 'ST10', 1, { review: { findings: 3, severities: { high: 1, medium: 1, low: 1 } } })
-  built(w, 'ST11', 2, { review: { findings: 2, severities: { medium: 2 } } })
-  for (const [story, hour] of [['ST12', 3], ['ST13', 4]]) {
-    built(w, story, hour, { size: 'S', lines: 100, review: { findings: 1, severities: { low: 1 } }, models: { builder: { model: 'opus', effort: 'medium', trial: true } } })
-    const file = path.join(w.work, 'tmp/loop', story, 'report.json')
-    const r = JSON.parse(fs.readFileSync(file, 'utf8'))
-    r.usage.roles.builder.ran = [{ model: 'claude-opus-5-5', effort: 'medium', requests: 3 }]
-    fs.writeFileSync(file, JSON.stringify(r))
-  }
-  const { out, text } = tallied(w)
-  assert.equal(out.trial.verdict, 'held', JSON.stringify(out.trial))
-  assert.deepEqual([out.trial.severe_per_build, out.trial.earlier, out.trial.earlier_builds], [0, 2, 2])
-  assert.equal(out.trial.per_100_lines.trial, 1)
-  assert.equal(out.measures.find((m) => m.key === 'trial').due, true, 'counted and judged: due for deletion')
-  lineOf(text, 'keep medium builder effort')
-})
-
 test("a story's fix of its own red CI head is no defect; its fix of another story's landed code is (P56)", () => {
   const w = world('defects-own')
   landChange(w, 'ST20', 'crates/pinax-kernel/src/a.rs', { fixes: 'ST20' })
