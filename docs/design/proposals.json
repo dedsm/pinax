@@ -3580,6 +3580,237 @@
       "state": "accepted",
       "story": "ST102",
       "decided": "2026-12-21T02:58:12.922Z"
+    },
+    {
+      "id": "P66",
+      "retro": "2026-12-21T05:49:23.020Z",
+      "kind": "check",
+      "title": "A change confined to the loop's own files (.claude/**, the loop's docs, decision records and epics, generated files aside) runs no Rust phase: scripts/dev check runs the loop tests and the checks that read documents, and CI's check jobs end in seconds, as a change of documents alone already does",
+      "why": "The last 7 builds were loop stories. Five of them touched no file any Rust phase reads, yet each gate's full check and each CI run compiled and ran the whole workspace's tests. In CI the four check jobs set the run's wall over the loop-test jobs, and locally they add about 590 CPU-s to every full check beside the loop phase. ST97's documents class shows the pattern: one class declared in the config, a test holding each excluded path, and the gate taking the reduced check as the full one.",
+      "arithmetic": "Loop-only builds ST96, ST98, ST100, ST101, ST102 (ST97 and ST99 touched scripts/dev and ci.yml and would still run every check). CI run walls were 325/316/366/285/308 s; their longest loop-test job was 194/230/245/190/239 s; with check jobs ending in seconds the saving is 131/86/121/95/69 s, median -95 s a run. The four check jobs used 1162/1071/1113/910/1064 runner-s, median about 1,070 s a run, about half on macOS. Locally the workspace tests take 586/581/606/603/568 CPU-s per check, times 2/3/8/3/2 checks, so about 1,100-4,800 CPU-s a build. The local check's wall is set by the loop phase (95-234 s), so build minutes gain only the contention removed. CI's wait (median about 5.5 min for these builds) is outside build minutes, so the judge should see about 0 minutes and about -$0.03 a build (one 240 s CI poll fewer at a context of about 150k). After this, the loop's macOS shares become those runs' critical path (one is already flagged at 239 s against its median of 176 s), and CI's baseline should set runs only against runs of the same class.",
+      "files": [
+        "scripts/dev",
+        "scripts/conformance",
+        ".claude/skills/pinax/loop/touches.mjs",
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".github/workflows/ci.yml",
+        ".claude/skills/pinax/test/check.test.mjs",
+        ".claude/skills/pinax/test/dev-check.test.mjs",
+        ".claude/skills/pinax/test/paths.test.mjs",
+        "AGENTS.md",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "scripts/conformance",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/touches.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/check.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/dev-check.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/paths.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.03
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.03
+        },
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": -0.03
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It narrows what the full check runs and touches the gate, the done check, the risk floor and the judge (lib.mjs, gate.mjs, config.json, tally.mjs). The class must provably hold no file a Rust phase reads, such as the generated declaration.json, scripts/dev and the CI workflow."
+      },
+      "prices": "2026-12-21",
+      "state": "accepted",
+      "story": "ST108",
+      "decided": "2026-12-21T07:27:44.526Z"
+    },
+    {
+      "id": "P67",
+      "retro": "2026-12-21T05:49:23.020Z",
+      "kind": "config",
+      "title": "Health's M medium window gets a settled baseline recorded as a decision, from its last ten counted builds at today's rates, as David's ST66 reset did for the sizes",
+      "why": "The window still takes its first five builds (ST03, ST04, ST05, ST48, ST49, from the loop's first day), so every health line reads M medium as crossed. Because a crossing already recorded at a retro never makes a retro due again, health cannot see a real M medium regression. The tally already reads a settled per-window entry from config.health.baseline. M high's and S medium's crossings are real and stay.",
+      "arithmetic": "Health's M medium baseline is $4.67 and 27.6 min (by lines ratio 2.91). The judge's last ten counted M medium builds (ST74, ST27, ST78, ST81, ST79, ST82, ST80, ST30, ST86, ST97) have a median of $13.46 and 37.8 min. Against those the latest 4 runs ($11.48, 40.1 min) read -15% dollars and +6% minutes, not +146% and +45%. ST98 ($9.30) is 31% under its ten predecessors yet health reads it as +99%. By contrast M high's baseline ($17.08, from ST41, ST09, ST10, ST16, ST17) equals the judge's ten before ST86 ($17.09), so its +42% stands. David picks the builds: leaving out ST27 and ST30, the declared-medium misses P61 now refuses, would lower the baseline. It changes no cost.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "Values only: tally.mjs's baselineOf already prefers a non-provisional config.health.baseline entry by window key. It touches the judge's config, but no rule changes."
+      },
+      "prices": "2026-12-21",
+      "state": "accepted",
+      "story": "ST104",
+      "decided": "2026-12-21T07:27:44.637Z"
+    },
+    {
+      "id": "P68",
+      "retro": "2026-12-21T05:49:23.020Z",
+      "kind": "model",
+      "title": "A trial (D-030): the security reviewer runs on Sonnet for the next five high-risk stories, the tests and general reviewers staying on Opus",
+      "why": "The security reviewer is due at every high-risk build. In the last 20 builds every one of its findings was low, and every critical or high finding came from the tests reviewer or the general one, including on ST35's Sonnet-built twin, whose code had a critical and a high finding. Sonnet costs exactly half of Opus for every kind of token, so the trial tests whether the cheaper model misses anything the Opus reviewer was finding.",
+      "arithmetic": "Tally roles over 20 builds: reviewer:security ran 7 times for $5.00 at today's prices (output $1.41, cache reads $1.03, cache writes $2.56), with 6 findings, all low (ST31 4, ST37 2), and 0 medium or above. In those 7 high-risk builds the 3 severe findings (ST31 critical, ST36 two highs) were the tests reviewer's. Config prices: Sonnet is 0.5x Opus on input, output, cache reads and both cache writes, so -$0.36 a run at the same tokens. By size (the old-price split re-priced by 5.00/7.53): M high runs average about $0.90, so -$0.45 each (1.9% of the M high median $24.31); S and XS high runs about $0.24, so -$0.12. Over 20 builds that is about -$2.5.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.45
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.12
+        },
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": -0.12
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "The config already takes a reviewer:<kind> trial naming its stories, but D-030 defines a regression only for a builder's trial. A reviewer trial needs its signal decided first (a later defect or red CI in the paths of the security focus), and it changes the model of the review guarantee's high-risk reader."
+      },
+      "prices": "2026-12-21",
+      "state": "dropped",
+      "reason": "David, 2026-12-21: the security reviewer stays on Opus",
+      "decided": "2026-12-21T07:27:44.753Z"
     }
   ]
 }

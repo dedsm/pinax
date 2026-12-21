@@ -2032,3 +2032,211 @@ sleep, about −$0.2 and −2 minutes an M or S build where the builder polled, 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST104: Loop XXXVI: the test suites' speed measured, and asked of every retro
+
+David's decision of 2026-12-21: the test suites' speed is a focus of every retro. Today the gate records each check
+phase's wall and own CPU and the `ci` step each job's wall, but nothing records which tests and files cost the time,
+what bounds a phase's wall (the longest test for the black-box suite, the longest file for the loop's, whose tests run
+one after another), or whether a suite grows. A profile of 2026-12-21 found the loop's tests 2,514 s summed and 299 s
+of wall under a machine loaded past its cores, and 848 s and 62 s with the load gone: wall time moved threefold with
+load while nothing in the suite changed. The checks also run on more than one machine (the lanes, the specs checkout,
+a Mac, CI's runners, whose processors vary), so a second is comparable only on the machine that measured it; a count
+or a share is comparable anywhere.
+
+- **AC104a** `test`: each full check records, for each test of the workspace and each test file of the loop, its wall
+  and its CPU time (user and system, the processes it started included), the machine it ran on (an identity of its
+  system, processor model, core count and power state: the governor or power profile and the clock at the time) and
+  the load average at the phase's start and end; the gate keeps them and the report carries them.
+- **AC104b** `test`: each check first times a small fixed workload, its speed factor for this run on this machine in
+  this state, and records each test's and file's CPU both as measured and divided by that factor; health and the
+  tally read the divided figure, so a change of power profile, boost or throttling moves no flag.
+- **AC104c** `test`: each check also records what no load or machine changes: each suite's test count, each test's
+  share of its suite's CPU, and for the loop's tests the steps each ran.
+- **AC104d** `test`: the `ci` step records the per-test wall times of each CI check job, from that job's JUnit report
+  (CI gives no per-test CPU), with its runner's machine identity; they are set only against CI runs of the same runner
+  kind.
+- **AC104e** `test`: health sets a suite's CPU, its critical path and a test's CPU only against measurements of the
+  same machine, by their median over the last builds it counts; a local measurement taken under a load past the
+  machine's cores is kept, marked noisy, and enters no baseline and raises no flag; a flag needs growth past the
+  threshold that holds over consecutive builds of that machine, never one reading. Counts and shares are compared
+  across machines.
+- **AC104f** `test`: the tally ranks the suites' costliest tests and files by local CPU and, apart, by CI's wall on
+  each runner kind, and names the tests each build added with their cost.
+- **AC104g** `test`: the retro's brief asks its proposer, every retro, for the test suites' speed: a proposal with its
+  arithmetic from this measure, or the measure's reason that none is needed; `retro record` refuses a block that
+  answers neither.
+- **AC104h** `doc`: AGENTS.md ("CI and check time") and the loop's README name the test suites' speed as a measure
+  every change answers to, and say how it is measured: by CPU, counts and shares, by machine, load recorded.
+- **AC104i** `test`: proposal P67 (the retro of 2026-12-21), accepted by David: the loop config's `health.baseline`
+  holds a settled M medium entry, the medians at today's rates of the last ten counted M medium builds before this
+  story that ran at the risk they declared (ST27 and ST30, the declared-medium misses P61 now refuses, left out),
+  naming its builds; health and the tally read it, a test shows a run set against it, and the README's health
+  paragraph names the settled windows and the decision that set each. Today the window's baseline is its first five
+  builds (ST03, ST04, ST05, ST48, ST49: $4.67 and 27.6 min), so health reads every M medium run as crossed (+146% for
+  the last four) and, a crossing once recorded at a retro never making a retro due again, misses a real regression;
+  the last ten M medium builds, ST27 and ST30 among them, have a median of $13.46 and 37.8 min, and the baseline
+  without those two is lower; the config names the figures it settles on.
+
+Brain's behaviour (brain.py lines): — (the loop's own measures)
+
+The profile's own caution, which this measure answers: the same test took 6.8–8.2 s alone and 22.8 s inside its suite;
+a step 0.2 s quiet and 1–3.5 s loaded. Expected change in cost: 0 (a measure; it sets the figures ST105 and ST106 are
+judged by); AC104i (P67): 0, health's M medium line within ±30% of its new baseline for the last four runs.
+
+- **Size**: M: one concern, the suites' speed as a measure, across the check's records, the `ci` step, health, the
+  tally and the retro's brief.
+- **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers; health's flags and the retro's
+  brief change, never a verdict on code.
+- **Status**: open
+- **Depends on**: ST102
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`
+- **Contexts**: Build and verification
+
+### ST105: Loop XXXVII: the loop's tests and steps do each thing once
+
+David's decision of 2026-12-21, from the profile of the loop's tests (244 tests then, 848 s summed, 62 s of wall on a
+quiet machine). A step is a fresh process of about 200 ms of CPU, three quarters of it starting node, loading the loop and
+taking `origin/main`'s copy; it makes about 23 git calls, half of them a question it already asked (`rev-parse HEAD`,
+`--show-toplevel` and `origin/main` three times each, `patch-id`, `merge-base`, `log` and two `diff`s twice), in the
+builds as in the tests. 630 of the suite's 1,599 steps only replay the same opening (a story taken to pushed, or to
+gated) before a test checks its own thing: 67% of `land`'s steps, 60% of `ci`'s. And every loop story's builder
+opens by finding its way through the loop's files, whole files read into its context (`cat loop.mjs`, `ls -R`,
+`wc -l` over every file) and carried by every later request: the reading before red is the largest carry the tally
+prices, $17.59 over 11 builds.
+
+- **AC105a** `test`: a loop step asks git each question once between two of its own writes: a test counts a step's git
+  calls and finds no two with the same arguments between writes.
+- **AC105b** `test`: the loop's tests that start from the same state do not each replay the steps that reach it; a
+  test holds the suite's step count under a ceiling set by this change at least 350 below the count before it (1,599
+  when ST105 was written), every test still passing and asserting what it did.
+- **AC105c** `person`: a step's start costs less CPU than ST104's measure of it before this change, on the same
+  machine, as the gate's report shows David; a step still runs `origin/main`'s copy of the loop; anything generated to that end is checked for freshness
+  (AGENTS.md rule 4), and a tool it adds has a decision record (rule 10).
+- **AC105d** `test`: a named set of tests proves a step runs `origin/main`'s copy of the loop, and the rest may run
+  the branch's, so the copy is proven once and paid for there.
+- **AC105e** `test`: the brief of a story that changes the loop gives a map of the loop's code, generated from it and
+  checked for freshness (rule 4): each file with what it does and its exported functions with their line ranges, so
+  the builder reads the lines it needs; a stale map fails the check. It reverses D-024 for the loop's own stories,
+  in a decision record that says so and takes D-024's Reversal section as its own measure: the builds after it against
+  those before, by their reading before the first write, dollars and the general reviewer's findings.
+- **AC105f** `test`: the loop starts each reviewer and the retro's proposer itself (as the pinax-reader agent, at the
+  role's model and high effort, through Claude Code's non-interactive mode with its output held to a schema), so the
+  answer is a findings or proposals document Claude Code validated against a schema generated from the type `review record` and `retro record`
+  check (rule 4), recorded from that output: a reviewer can no longer end without its block, and the "ask it once
+  more" step and its fresh second reviewer go. The reviewer keeps read-only tools only, given explicitly; its cost,
+  tokens and transcript are read from its own run and counted under its role as today; a run that fails or ends
+  without valid output is reported as such and started again once, never recorded empty. A decision record says why
+  the loop, not the builder's Agent tool, starts them.
+- **AC105g** `test`: a review runs as one command the builder starts and waits for without polling or
+  sleeping (in the background when it may outlast the foreground limit, the builder's turn ending until it finishes), the reviewers a
+  step needs running side by side; the builder spends no turn relaying a reviewer's messages.
+
+Brain's behaviour (brain.py lines): — (the loop's own tests and steps)
+
+Expectations, by ST104's measure on one machine: the loop suite's CPU −20% from AC105b, a step's CPU −30 to −40% from
+AC105a and AC105c, in the builds' own steps as in the tests; the brief step's carry (ST101's measure) −$0.5 a loop
+build from AC105e; no reviewer asked again or started twice for a missing block (today: ST100's fix reviewer twice,
+ST103's once), and the builder's review turns −50% from AC105f and AC105g.
+
+- **Size**: M: one concern, the loop doing each thing once: each git question, each test's opening, each step's start,
+  each finding of its way through the loop's files and each reviewer's answer. Kept whole because every part changes
+  the same steps and their tests and is judged by ST104's one measure; the decision records of AC105e and AC105f are
+  its two design calls.
+- **Risk**: medium: `.claude/**` is a medium trigger; a step's git answers and start change, and how a reviewer is
+  started, never what review, the gate or a step refuses.
+- **Status**: open
+- **Depends on**: ST104
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST106: Loop XXXVIII: the black-box tests build each starting store once, and CI compiles them once
+
+David's decision of 2026-12-21, from the profile of the black-box suite (1,160 tests). A sandbox costs 6 ms; what
+costs is git-crypt, one process per file it encrypts (about 11 ms each; 14,242 runs in 357 tests, about 40% of the
+suite's quiet time, 8,083 of them the harness's own setup) and the commits that build a test's starting state (an
+encrypted, committed store 0.8–0.9 s). The 72 test binaries relink at about 80 MB each on a harness edit (20.7–29 s)
+where one binary takes 5.4–7.1 s. Helper agents reported four overlaps the profile did not verify: commit::ac95c's
+"doc, edited" step against check_staged::a_raw_file_is_added_or_removed_never_modified, session_hooks::ac93a, sync::
+ac1d's unstaged-edit case against its every-kind case, and adopt's ac2a, ac2c and ac95a over an identical store.
+CI's check jobs split the tests by count (nextest's `count:` partition) and each share compiles the workspace's tests
+itself (about 127 s of a share's ~280 s floor): pull request #36's test-only changes, real locally, moved no CI job
+past the runners' own spread (check shares 202–275 s against 206–348 s), since CI's 3–4 cores make CPU and the
+build, not the slowest file, what a job waits on.
+
+- **AC106a** `test`: each kind of starting store the harness offers (encrypted, committed, hooked) is built once per
+  test run and copied into each test that asks for it, each test still in a sandbox of its own: a test holds the
+  git-crypt runs the harness's setup starts under a ceiling set by this change at half the count before it (8,083 when
+  ST106 was written) or lower, every test still passing and asserting what it did.
+- **AC106b** `test`: the black-box tests build as one test binary; a test still runs alone by its file and name
+  (`scripts/dev test tests/tests/<name>.rs[::<test>]` keeps its meaning).
+- **AC106c** `person`: compiling the workspace's tests once per platform, each check share running from that build, is
+  tried on a pull request's run and kept only if the run's wall does not grow against the runs before it (a build job
+  ahead of the shares adds its own setup to the run's path, so it saves runner minutes before it saves wall); David
+  reads the two runs' jobs. Kept or not, a merge's run and a documents-only run keep what ST97 gave them.
+- **AC106d** `test`: the check shares are balanced by the tests' measured time (CI's per-test wall on the platform's
+  runners, ST104's local CPU for a test CI has not timed), not by count, a test with no measure placed by count; formatting, clippy and the conformance checks count in
+  the first share's load; every test still runs in exactly one share.
+- **AC106e** `test`: with the black-box tests in one binary, the gate still finds each test file a done command names
+  among the tests the full check ran, and still refuses a done check whose file ran no test; the loop's tests show it.
+- **AC106f** `person`: each reported overlap is checked: a test whose assertions another makes on the same path is cut,
+  the assertions it alone made moved into the other; tests that rebuild one store per table row share it. Each cut
+  and merge is a commit of its own, which the gate lists for the tests reviewer, who judges that no assertion is lost;
+  David reads the list.
+
+Brain's behaviour (brain.py lines): — (the tests' harness)
+
+Expectations, by ST104's measure on one machine: the black-box suite's CPU −15 to −20% from AC106a; a harness edit's
+rebuild 26 s → about 6 s and 5.6 GB less disk a build from AC106b; 70–110 s summed (loaded) from AC106f; each check
+share −40 to −80 s from AC106b on CI (each share links one binary, not 72; CI's link time not yet measured); runner
+minutes, not wall, from AC106c; the two shares within 10% of each other from AC106d. The run: about 325–365 s today,
+about 210–240 s once ST105 and this story land.
+
+- **Size**: M: one concern, how the black-box tests are set up, built and shared out, across the harness, the
+  layout, `scripts/dev` and CI's check jobs.
+- **Risk**: medium: `scripts/**` and `.github/**` are medium triggers; the tests' harness, layout and sharing change,
+  never the product; the gate's evidence of which test files ran changes and is held by AC106e; a cut is held to
+  AC106f's rule; the ruleset's required job names stay (AGENTS.md, Commits).
+- **Status**: open
+- **Depends on**: ST104, ST108
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test tests && scripts/dev check --nix`
+- **Contexts**: Build and verification
+
+### ST108: Loop XXXIX: a change confined to the loop's own files runs no Rust phase
+
+Proposal P66 (the retro of 2026-12-21), accepted by David. Five of the last seven builds (ST96, ST98, ST100, ST101,
+ST102) touched only the loop's own files, yet every gate's full check and every CI run compiled and ran the whole
+workspace's tests: 568–606 CPU s a check locally, 1,100–4,800 CPU s a build, and in CI four check jobs (about 1,070
+runner seconds a run) that outlast the loop's test jobs by a median of 95 s. ST97's class of documents alone shows
+the pattern this follows.
+
+- **AC108a** `test`: the loop config declares a class of the loop's own files (`.claude/**`, AGENTS.md, the epics
+  index, the loop's epic and the decision records it reads, none of which a Rust phase reads), and a test holds each path the class must never take: anything a Rust phase reads:
+  the scripts, CI's workflows, Cargo's manifests and lock, the product's crates, the black-box tests, the epic reader,
+  the tools, the Nix files and the flake, and any file generated from the declaration that a Rust phase or a test
+  reads.
+- **AC108b** `test`: `scripts/dev check` on a change in that class alone (against `origin/main` with the working tree's
+  changes, or since `<rev>`) runs the loop's tests and the checks that read documents, no Rust phase, and says what
+  it left out and why; the gate takes it as that change's full check, as it does a change of documents alone.
+- **AC108c** `person`: CI's check jobs on such a pull request end in seconds, saying why, while the loop's test jobs
+  run (David reads the run's jobs); a merge's run keeps what ST97 gave it, and the ruleset's required job names stay.
+- **AC108d** `test`: the gate's time flags and health's CI baseline set a run of this class only against runs of the
+  same class, as they do a change of documents alone.
+- **AC108e** `doc`: AGENTS.md (Commands, CI) and the loop's README say which changes run no Rust phase.
+
+Brain's behaviour (brain.py lines): — (the loop's own check)
+
+Expectations (P66): CI's run −95 s (median) and about −1,070 runner seconds for a loop-only change; minutes 0 and
+dollars −$0.03 a build at every size (CI's wait is outside build minutes).
+
+- **Size**: S: one class of change, declared once and read by the check, the gate, CI and health.
+- **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers; it narrows what the full check
+  runs, held by AC108a's test of the paths the class never takes.
+- **Status**: open
+- **Depends on**: ST102
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`
+- **Contexts**: Build and verification

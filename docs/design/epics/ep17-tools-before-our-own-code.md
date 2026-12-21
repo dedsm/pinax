@@ -33,7 +33,8 @@ touch each when this was written (any later story that touches the crate conflic
 The landed code uses git, the standard library and the workspace's crates wherever they do the job: the git adapter
 asks each question once a run and parses each of git's formats once, the gate's added lines come from the two texts it
 holds, the unlock leaves its index to `git checkout-index`, and the command line, the harness, the clock and dstask's
-reading are each written once over a library. Every black-box test passes unchanged, except those the gate's swap
+reading are each written once over a library; the gate decrypts each staged page once a check. Every black-box test
+passes unchanged, except those the gate's swap
 rewrites, and a store whose `filter.git-crypt.required` is set with no value reads as git reads it.
 
 ## Acceptance criteria
@@ -58,6 +59,11 @@ rewrites, and a store whose `filter.git-crypt.required` is set with no value rea
   `git checkout-index`; what it deletes is ST85's Refactor field, which the general reviewer judges against the diff.
 - **AC8** `doc`: (ST85) The glossary's unlock paragraph says the decrypted files are refreshed by
   `git checkout-index` and no longer lists the two refusals of a moved entry.
+- **AC9** `check`: (ST107) Every black-box test of the gate, the commit, the hooks and the procedures passes,
+  unchanged, after the gate decrypts each staged page once a check and the git adapter asks each question once an
+  invocation; what it deletes is ST107's Refactor field, which the general reviewer judges against the diff.
+- **AC10** `person`: (ST107) ST104's count of the git processes the black-box suite starts falls by 30% or more
+  against the run before ST107 (a count, the same on every machine), as the gate's report shows David.
 
 ## Reference
 
@@ -314,3 +320,34 @@ finds its files by `hash_files(…, true)` and refreshes them the same way.
   adapter; `docs/design/architecture/glossary.md` — the unlock paragraph (82); `tests/tests/unlock.rs` — the guard
 - **Refactor**: every unlock's files, index, output and exit stay, the unlock's black-box tests unchanged; it deletes
   the re-add, the index read after it, `restore_entries` and the two refusals of a moved entry, with their unit test.
+
+### ST107: Tools first VI: the gate reads each staged page once, and Pinax asks git each question once
+
+The profile of the black-box suite (2026-12-21) counted what a run of Pinax asks git: git's batch object reader
+started 846 times, its comparison of the working tree with the index 643 times and git-crypt's filter configuration
+read 591 times over the suite, many within one invocation; and the gate's check of a staged tree read each page about
+ten times through git's filtered read, one process each and through it one git-crypt process each, so a commit of 201
+pages started about 2,400 processes. These are the questions the git adapter still asks again, in its reading of a
+staged tree and of the repository's state.
+
+- Within one invocation, Pinax asks git each question once while nothing it did could change the answer (AC9, AC10).
+- The gate decrypts each staged page once per check, however many of its rules read it, each page keeping its own
+  verdict: a page that does not decrypt is named as it is today. The decrypts stay one git-crypt run per page, as EP17's
+  Reference keeps them (a batched filtered read would run git-crypt serially and lose each page's verdict); what goes
+  is reading the same page again.
+- Every verdict, refusal, message, exit code and `--json` output stays as it is: the gate's and the commit's black-box
+  tests (`tests/tests/check_staged.rs`, `commit.rs`, `hooks.rs`, `procedures.rs`) unchanged.
+
+Expectations, by ST104's measure on one machine: the black-box suite's git processes −30% or more (counted, the same on
+every machine), and its CPU −10%.
+
+- **Size**: M: one concern, the git questions a run of Pinax asks, across the git adapter and the gate.
+- **Risk**: high: `crates/pinax-gate/**` and `crates/pinax-git/**` are high triggers, and it changes how every commit's
+  staged tree is read and checked.
+- **Status**: open
+- **Depends on**: ST106
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/check_staged.rs tests/tests/commit.rs tests/tests/hooks.rs tests/tests/procedures.rs && scripts/dev check`
+- **Contexts**: Gate; git adapter
+- **Refactor**: every command's output, refusals and exits stay, the black-box tests unchanged; it deletes the repeated
+  reads and the per-page filtered reads a batch replaces.
