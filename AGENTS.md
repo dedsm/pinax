@@ -207,7 +207,7 @@ to `story/<id>` and opens the pull request with the same title and body; `loop.m
 passed. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
 pass on a branch up to date with `main`. The ruleset names the jobs it requires (`check (linux, nix)`, the job that
 passes when both Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and the three loop
-jobs): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. `git log --first-parent main` lists the stories, each merge carrying its
+jobs): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its
 story's title, a short description and its trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
 `main` (a merge) runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop` in two jobs, each a
