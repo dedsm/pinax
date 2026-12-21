@@ -41,22 +41,6 @@ test("a story's change to the declaration or its check needs the architecture re
   assert.equal(next.step, 'push', next.why)
 })
 
-test('a change to the specs alone that touches the declaration needs the architecture reviewer too', () => {
-  const w = world('architecture-spec')
-  const toml = 'docs/design/architecture/architecture.toml'
-  w.write(toml, '[contexts]\n')
-  w.sh(['git', 'add', toml])
-  w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): a context', '-m', 'Why.'])
-  assert.equal(w.loop('gate').status, 0)
-  reviewBy(w, specDir(w), 'spec', 'sp1')
-  let next = nextOf(w)
-  assert.equal(next.step, 'review', next.why)
-  assert.match(next.why, /architecture/)
-  reviewBy(w, specDir(w), 'architecture', 'ar1')
-  next = nextOf(w)
-  assert.equal(next.step, 'push', next.why)
-})
-
 const TOML = 'docs/design/architecture/architecture.toml'
 
 const doneEpic = (epic = EPIC) => epic.replace('**Status**: open', '**Status**: done')
@@ -117,6 +101,9 @@ test('a change to the specs alone calls the architecture reviewer again when a f
   w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): a context', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, specDir(w), 'spec', 'sp1')
+  let next = nextOf(w)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /architecture/)
   reviewBy(w, specDir(w), 'architecture', 'ar1', [{ severity: 'low', title: 'the context unnamed', where: `${TOML}:1`, why: 'y' }])
   w.write(TOML, '[contexts]\n[contexts.new]\n')
   w.sh(['git', 'add', TOML])
@@ -124,7 +111,7 @@ test('a change to the specs alone calls the architecture reviewer again when a f
   const fix = w.sh(['git', 'rev-parse', 'HEAD'])
   assert.equal(w.loop('gate').status, 0)
   // The round of fixes answered first, then one re-read of it.
-  let next = nextOf(w)
+  next = nextOf(w)
   assert.equal(next.step, 'fix', next.why)
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   next = nextOf(w)
