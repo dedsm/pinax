@@ -218,8 +218,9 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
   and `usage.build_minutes`), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
   requests that carried it, priced, by tool and by the loop step it ran in), each compaction of its context
-  (`compactions`: when, in which step, the context before and after, the requests and findings after it), and the
-  model trials it was briefed into (`trials`).
+  (`compactions`: when, in which step, the context before and after, the requests and findings after it), the
+  builder's own requests by loop step (`steps`: each step's requests, its dollars by kind of token, its mean context
+  and the findings answered in it), and the model trials it was briefed into (`trials`).
 
 ## The steps run as origin/main has them
 
@@ -399,8 +400,11 @@ once, so a build whose worktree is gone is still tallied. For the builder it rec
 (`carry`, D-030): each tool result's tokens (the context's growth to the next request, less that request's output,
 shared among the calls by their characters), times the requests that carried it until a compaction dropped it or the
 run ended, priced as written once to the cache and read by each request after, by tool and by the loop step the call
-ran in; and each compaction (`compactions`). The tally sums the carry by tool and by step over the counted builds, and
-lists each compacted build with its compactions and the findings recorded after them. The tally, `health` and the
+ran in; each compaction (`compactions`); and every request of its own by the step it ran in (`steps`: the requests,
+their dollars by kind of token, their mean context and the findings answered in the step, which the carry's split
+leaves out: each request's re-read of its context, its output and its cache writes). The tally sums the carry by tool
+and by step over the counted builds, sums the steps by size, naming a build whose report predates them as not
+measured, and lists each compacted build with its compactions and the findings recorded after them. The tally, `health` and the
 retro's rhythm count landed stories alone, never a stopped run; the runs of a change to the specs alone are listed
 apart (`spec_runs`: their dollars and minutes by role, per run and in all), never in health. The tally counts each
 role's reads (a file read through `rtk read` among them).
@@ -470,6 +474,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | Each declared model trial with its builds against their windows, a builder's trial's verdict with its dollars and minutes beside Opus's builds of its windows at its efforts (`model_trials`) | the model a role runs on | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
 | Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
+| The builder's own requests by loop step, with their dollars by kind of token, their mean context and the findings answered in each, by size (`steps`) | who fixes findings and at what context, when to compact | never |
 | The runs of a change to the specs alone, apart from the builds (`spec_runs`) | what writing and reviewing stories costs | never |
 | The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never |
 | A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines count | never |

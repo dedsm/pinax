@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine, porting, declaring, builtToGate, briefOf } from './harness.mjs'
+import { LOOP, EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine, porting, declaring, builtToGate, briefOf } from './harness.mjs'
 
 test("a build's report records what the builder's reads cost to carry, each compaction, and the minutes it waited on CI (D-030, P41, P22)", () => {
   const w = world('report-carry')
@@ -28,6 +28,55 @@ test("a build's report records what the builder's reads cost to carry, each comp
   assert.deepEqual([r.compactions[0].trigger, r.compactions[0].pre_tokens, r.compactions[0].requests_after, r.compactions[0].context_after], ['auto', 300000, 1, 310110])
   assert.equal(r.usage.ci_wait_minutes, 5)
   assert.equal(r.usage.build_minutes, Math.max(0, Math.round((r.usage.minutes - 5) * 10) / 10))
+})
+
+test("ac101a: a build's report records the builder's own requests by loop step: each step's requests, its dollars by kind of token, its mean context and the findings answered in it", () => {
+  const w = world('report-steps')
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  const t0 = Date.now() + 60000
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  // The requests at 0, 60 and 460 s, and one more at 70 s whose cache writes are partly at the five-minute rate; the
+  // steps start at 30 s (red) and 300 s (gate): the brief's holds one request, red's two and the gate's one. The request
+  // at 60 s is written on two lines under one message id, as Claude Code writes one per content block.
+  const [m1, r1, m2, r2, m3] = buildLines(at)
+  const split = { type: 'assistant', timestamp: at(60), message: { ...m2.message, content: [{ type: 'text', text: 'and then' }] } }
+  const mixed = { input_tokens: 10, output_tokens: 30, cache_read_input_tokens: 400000, cache_creation_input_tokens: 2000, cache_creation: { ephemeral_1h_input_tokens: 500, ephemeral_5m_input_tokens: 1500 } }
+  w.transcript([m1, r1, m2, split, r2, request('m2b', at(70), mixed), m3])
+  const events = [{ step: 'red', at: at(30), end: at(31), exit: 0 }, { step: 'gate', at: at(300), end: at(301), exit: 0 }]
+  fs.appendFileSync(path.join(w.records, 'events.jsonl'), events.map((e) => `${JSON.stringify(e)}\n`).join(''))
+  // Four answered findings, three in red's span (one of them rejected) and one in the gate's, and one never answered.
+  const found = (id, answer) => ({ id, severity: 'medium', summary: id, answer })
+  const review = {
+    head: 'x',
+    reviews: [{ kind: 'general', agent: 'a1', at: at(90), findings: [found('F1', { fixed: 'abc123', at: at(100) }), found('F2', { rejected: 'no', at: at(150) }), found('F3', { fixed: 'abc123', at: at(200) }), found('F4', { fixed: 'abc123', at: at(400) }), found('F5', null)] }],
+  }
+  fs.writeFileSync(path.join(w.records, `review-${'a'.repeat(40)}.json`), JSON.stringify(review))
+  const report = w.loop('report', '--status', 'stopped')
+  assert.equal(report.status, 0, report.err)
+  const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
+  assert.ok(r.steps && typeof r.steps === 'object', `the report records its steps: ${Object.keys(r)}`)
+  assert.deepEqual(Object.keys(r.steps).sort(), ['brief', 'gate', 'red'], JSON.stringify(r.steps))
+  assert.deepEqual([r.steps.brief.requests, r.steps.red.requests, r.steps.gate.requests], [1, 2, 1], 'each request once, though it is written on several lines')
+  // Its mean context over its requests: what each read and wrote to the cache, with its fresh input.
+  assert.deepEqual([r.steps.brief.context_mean, r.steps.red.context_mean, r.steps.gate.context_mean], [201010, (300510 + 402010) / 2, 310110])
+  // The findings answered in it, a rejection among them, and none unanswered.
+  assert.deepEqual([r.steps.brief.findings, r.steps.red.findings, r.steps.gate.findings], [0, 3, 1])
+  // Its dollars by kind of token, at the config's prices for the builder's model: the brief's request is 400 output
+  // tokens, 200,000 cache reads and 1,000 cache writes at the hour's rate.
+  const p = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8')).prices.models['claude-opus-5-5']
+  const close = (a, b, why) => assert.ok(Math.abs(a - b) < 1e-6, `${why}: ${a} against ${b}`)
+  close(r.steps.brief.by_kind.output, (400 * p.output) / 1e6, 'output')
+  close(r.steps.brief.by_kind.cache_read, (200000 * p.cache_read) / 1e6, 'cache reads')
+  close(r.steps.brief.by_kind.cache_write, (1000 * p.cache_write_1h) / 1e6, 'cache writes')
+  close(r.steps.brief.by_kind.input, (10 * p.input) / 1e6, 'input')
+  // A step's dollars are rounded to the ten-thousandth, as the report's other dollars are.
+  assert.ok(Math.abs(r.steps.brief.dollars - Object.values(r.steps.brief.by_kind).reduce((a, b) => a + b, 0)) < 1e-4, `the step total: ${JSON.stringify(r.steps.brief)}`)
+  // Red's two requests: 500 hour-rate cache writes and the second request's 500 at the hour's and 1,500 at five minutes'.
+  close(r.steps.red.by_kind.cache_write, (1000 * p.cache_write_1h + 1500 * p.cache_write_5m) / 1e6, "red's cache writes at their own rates")
+  close(r.steps.red.by_kind.cache_read, (700000 * p.cache_read) / 1e6, "red's cache reads")
+  // Every request of the builder is in one step: the steps hold the builder's dollars and requests.
+  assert.ok(Math.abs(Object.values(r.steps).reduce((n, x) => n + x.dollars, 0) - r.usage.roles.builder.dollars) < 1e-3, "the builder's dollars")
+  assert.equal(Object.values(r.steps).reduce((n, x) => n + x.requests, 0), r.usage.roles.builder.requests)
 })
 
 test('a change to the specs alone is reported as specs, counting its own work since it began', () => {

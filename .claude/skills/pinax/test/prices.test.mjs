@@ -72,6 +72,9 @@ const reportAt = (story, when, { at, ranOn = null, size = 'M', kinds = true, lin
   }
   const c = Math.round(carryAt(when) * 1e4) / 1e4
   r.carry = { ...CARRY, dollars: c, by_tool: { Read: { calls: 1, ...CARRY, dollars: c } }, by_step: { build: { calls: 1, ...CARRY, dollars: c } } }
+  // The builder's steps (ST101): one step holding the builder's dollars by kind at the table it was priced at.
+  const builder = byKind(when, WORK.builder)
+  r.steps = { build: { requests: 3, dollars: Math.round(total(builder) * 1e4) / 1e4, by_kind: builder, context_mean: 1000, findings: 0 } }
   r.ran_on = ranOn
   r.review = { findings: 0, fixed: 0, rejected: 0, severities: {}, by_kind: { general: { findings: 0, severities: {} } } }
   r.ci = { red: 0 }
@@ -146,6 +149,9 @@ test('ac96c: the tally, health and the judge read a report written before this c
   const reviewer = out.roles.find((x) => x.role === 'reviewer:general')
   near(reviewer.dollars, 10 * total(byKind('today', WORK['reviewer:general'])), "the reviewer's dollars")
   near(out.carry.dollars, 10 * carryAt('today'), 'the carry')
+  assert.ok(out.steps?.by_size?.M, `the tally sums the steps: ${Object.keys(out)}`)
+  near(out.steps.by_size.M.steps.build.dollars, 10 * total(byKind('today', WORK.builder)), "the builder's steps")
+  for (const [k, v] of Object.entries(byKind('today', WORK.builder))) near(out.steps.by_size.M.steps.build.by_kind[k], 10 * v, `the steps' ${k}`)
   near(out.compacted.find((b) => b.story === 'ST130')?.dollars, today, 'a compacted build')
   const spec = out.spec_runs.find((x) => x.story === 'spec-0123456789ab')
   near(spec?.dollars, today, 'a change to the specs alone')
