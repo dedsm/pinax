@@ -138,7 +138,7 @@ fn ac106b_the_black_box_tests_build_as_one_binary() {
         .lines()
         .filter_map(|l| l.strip_suffix(": test"))
         .filter_map(|t| t.split_once("::"))
-        .map(|(f, _)| f)
+        .map(|(f, _)| f.trim_start_matches("r#"))
         .collect();
     for file in ["harness", "adopt", "commit", "init"] {
         assert!(files.contains(file), "the binary holds {file}.rs's tests, named {file}::<test>: it lists {files:?}");

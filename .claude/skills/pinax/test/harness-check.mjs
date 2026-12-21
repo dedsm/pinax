@@ -19,7 +19,8 @@ export const passing = (name) =>
 // A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest list` prints the planted tests ($D/tests, a name
 // a line) as nextest's oneline format does, each under the binary `fake::bin`; `nextest run` runs them as nextest's
 // `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1), and of those
-// only the ones its `-E` filter names when it has one (`test(=<name>)`, or `test(/^<file>::/)` for each test of a file),
+// only the ones its `-E` filter names when it has one (`test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
+// `test(/^(r#)?<file>::[^:]+$/)` for each test of a file),
 // each test it runs appended to $D/ran; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
 // dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
 // compiled as $D/compiled says (none without them); `test --doc` fails while $D/doctests-fail is there, as a failing doc
@@ -63,7 +64,7 @@ while read -r t; do
   named=1
   if [[ -n $expr ]]; then
     named=0
-    [[ $expr == *"test(=$t)"* || $expr == *"test(/^\${t%%::*}::/)"* ]] && named=1
+    [[ $expr == *"test(=$t)"* || $expr == *"test(/^(r#)?\${t%%::*}::[^:]+\\$/)"* || $expr == *"test(/^(r#)?$t\\$/)"* ]] && named=1
   fi
   if ((named && k % n == i - 1)); then echo "$t" >> "$D/ran"; fi
   k=$((k + 1))
