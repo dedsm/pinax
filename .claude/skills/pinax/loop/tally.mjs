@@ -208,6 +208,23 @@ export const shellKind = (command) => {
   }
   return name
 }
+// The seconds a `sleep` command sleeps: the sum of its arguments, each a number with s, m, h or d (none: seconds), as
+// sleep(1) takes them; 0 for a command whose kind is not sleep.
+const SLEEP_UNITS = { '': 1, s: 1, m: 60, h: 3600, d: 86400 }
+export const sleepSeconds = (command) => {
+  if (shellKind(command) !== 'sleep') return 0
+  const segment = String(command || '')
+    .split(/&&|\|\||;|\||\n/)
+    .map((x) => x.trim())
+    .find((x) => /^sleep(\s|$)/.test(x))
+  return (segment || '')
+    .split(/\s+/)
+    .slice(1)
+    .reduce((sum, w) => {
+      const m = /^(\d+(?:\.\d+)?)([smhd]?)$/.exec(w)
+      return m ? sum + Number(m[1]) * SLEEP_UNITS[m[2]] : sum
+    }, 0)
+}
 export const shellReads = (kind, command) => SHELL_READS.has(kind) && !(kind === 'sed' && /\s-i/.test(String(command)))
 
 // Claude Code's projects folder, and a session's transcript in any project of it.
@@ -243,6 +260,7 @@ const callsOf = (file, start, end) => {
   const requests = []
   const uses = new Map()
   const sizes = new Map()
+  const moved = new Set()
   for (const line of readLines(file)) {
     const t = Date.parse(line.timestamp)
     if (Number.isFinite(from) && !(t >= from)) continue
@@ -257,15 +275,20 @@ const callsOf = (file, start, end) => {
         requests.push({ at: t, model: r.model, effort: r.effort, usage: m.usage })
       }
       for (const b of m.content) {
-        if (b && b.type === 'tool_use') uses.set(b.id, { name: b.name || '?', command: b.name === 'Bash' ? String(b.input?.command || '') : null, at: order.get(key) })
+        if (b && b.type === 'tool_use') uses.set(b.id, { name: b.name || '?', command: b.name === 'Bash' ? String(b.input?.command || '') : null, background: b.name === 'Bash' && b.input?.run_in_background === true, at: order.get(key) })
       }
     } else if (line.type === 'user') {
-      for (const b of m.content) if (b && b.type === 'tool_result') sizes.set(b.tool_use_id, textOf(b.content).length)
+      for (const b of m.content) {
+        if (!b || b.type !== 'tool_result') continue
+        sizes.set(b.tool_use_id, textOf(b.content).length)
+        // A command that ran in the background has a task id in its result: the shell moved it there (past its timeout), or the builder asked.
+        if (line.toolUseResult?.backgroundTaskId) moved.add(b.tool_use_id)
+      }
     }
   }
   const calls = [...uses.entries()].map(([id, u]) => {
     const tokens = Math.ceil((sizes.get(id) || 0) / CHARS_PER_TOKEN)
-    return { ...u, tokens, carried: tokens * Math.max(0, order.size - u.at - 1) }
+    return { ...u, background: !u.background && moved.has(id), asked: u.background, tokens, carried: tokens * Math.max(0, order.size - u.at - 1) }
   })
   return { calls, requests }
 }
@@ -437,11 +460,14 @@ const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 
 // CI's health (AC73): the baseline, the config's (a decision taken at a date) until `settle` warm runs are recorded,
 // then the median run wall of the last `last` landed warm runs before the latest; and the latest build flagged when its
-// run passes the baseline by the threshold, a job passes the ceiling, or a loop share (a job the config's ci.loopJob
-// names) runs longer than the longest other job: add a share, within GitHub's macOS runners, or make the tests
-// cheaper. A cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still
-// flagged past the ceiling, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci
-// step named each job's cache is cold when its run was.
+// run passes the baseline by the threshold, a warm job passes its own median by the threshold (the median of its last
+// `last` warm runs before the latest, a job with fewer set against none and named), or a loop share (a job the config's
+// ci.loopJob names) runs longer than the longest other job: add a share, within GitHub's macOS runners, or make the
+// tests cheaper. The ceiling is the target, printed with the longest job's gap to it, and flags nothing (ST102). A
+// cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still flagged against
+// their medians, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci step named
+// each job's cache is cold when its run was.
+const isWarmJob = (b, j) => (typeof j.cold === 'boolean' ? !j.cold : b.cold !== true)
 const ciHealthOf = (cfg, builds) => {
   const h = { threshold: 1.25, ceiling: 180, settle: 5, last: 10, ...(cfg.health.ci || {}) }
   const recorded = builds.filter((b) => b.recorded && Number.isFinite(b.run))
@@ -458,17 +484,27 @@ const ciHealthOf = (cfg, builds) => {
         }
       : h.baseline || null
   const flags = []
+  const unmeasured = []
   if (latest) {
     if (latest.cold !== true && baseline && latest.run > baseline.seconds * h.threshold) {
       flags.push({ kind: 'run', story: latest.story, seconds: latest.run, baseline: baseline.seconds, threshold: h.threshold })
     }
-    const warmJobs = latest.jobs.filter((j) => (typeof j.cold === 'boolean' ? !j.cold : latest.cold !== true))
-    // A loop share longer than every other job is flagged as that, with its remedy, and not again past the ceiling.
+    const warmJobs = latest.jobs.filter((j) => isWarmJob(latest, j))
+    // A loop share longer than every other job is flagged as that, with its remedy, and not again against its own median.
     const loop = new RegExp(cfg.ci?.loopJob || '^loop tests\\b')
     const others = warmJobs.filter((x) => !loop.test(x.name))
     const top = others.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
     const shares = warmJobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds)
-    for (const j of warmJobs.filter((x) => x.seconds > h.ceiling && !shares.includes(x))) flags.push({ kind: 'job', story: latest.story, name: j.name, seconds: j.seconds, ceiling: h.ceiling })
+    const before = recorded.slice(0, recorded.indexOf(latest))
+    for (const j of warmJobs.filter((x) => !shares.includes(x))) {
+      const runs = before.flatMap((b) => b.jobs.filter((x) => x.name === j.name && isWarmJob(b, x)).map((x) => x.seconds)).slice(-h.last)
+      if (runs.length < h.last) {
+        unmeasured.push({ name: j.name, runs: runs.length })
+        continue
+      }
+      const med = round(median(runs), 1)
+      if (j.seconds > med * h.threshold) flags.push({ kind: 'job', story: latest.story, name: j.name, seconds: j.seconds, median: med, threshold: h.threshold })
+    }
     for (const j of shares) flags.push({ kind: 'loop', story: latest.story, name: j.name, seconds: j.seconds, longest: top })
   }
   const pctOf = (b) => (baseline ? `, ${pct(b.run / baseline.seconds)}` : '')
@@ -476,18 +512,21 @@ const ciHealthOf = (cfg, builds) => {
     f.kind === 'run'
       ? `its run past ${Math.round(f.threshold * 100)}% of the baseline`
       : f.kind === 'job'
-        ? `${f.name} ${f.seconds} s past the ${f.ceiling} s ceiling`
+        ? `${f.name} ${f.seconds} s past ${Math.round(f.threshold * 100)}% of its median ${f.median} s`
         : `${f.name} ${f.seconds} s longer than every other job (${f.longest.name} ${f.longest.seconds} s): add a share, within GitHub's macOS runners, or make the tests cheaper`
+  const gap = latest?.longest ? latest.longest.seconds - h.ceiling : null
+  const target = gap === null ? '' : `; target ${h.ceiling} s, the longest job ${gap >= 0 ? `${gap} s over` : `${-gap} s under`} it`
+  const noMedian = unmeasured.length ? `; no median yet (${unmeasured.map((u) => `${u.name} ${u.runs} of ${h.last} warm runs`).join(', ')})` : ''
   const line = !latest
     ? 'CI: no landed build records its CI yet'
     : latest.cold === true
-      ? `CI of ${latest.story}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}`
-      : `CI of ${latest.story}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}`
+      ? `CI of ${latest.story}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
+      : `CI of ${latest.story}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
   const where = baseline?.provisional !== false && baseline?.at ? `, recorded ${baseline.at}` : baseline?.at ? `, as of ${baseline.at}` : ''
   const baselineText = baseline
     ? `CI baseline: ${baseline.seconds} s${baseline.provisional ? ', provisional' : ''}${where}, from ${baseline.from || 'no builds'}${(baseline.builds || []).length ? ` (${baseline.builds.join(', ')})` : ''}`
     : 'CI baseline: none'
-  return { baseline, flags, cold: latest?.cold === true ? latest.story : null, latest: latest?.story || null, line, baseline_text: baselineText, threshold: h.threshold, ceiling: h.ceiling }
+  return { baseline, flags, cold: latest?.cold === true ? latest.story : null, latest: latest?.story || null, line, baseline_text: baselineText, threshold: h.threshold, ceiling: h.ceiling, gap, unmeasured }
 }
 
 // The project's list of proposals: each with its id and its state, as the retro recorded it and David decided.
@@ -884,6 +923,9 @@ export const tallyOf = (root, cfg) => {
   // every read, the shell's included where the run's transcripts are still there.
   const roles = new Map()
   const shell = new Map()
+  // How the builder waited, by the size its build declared: the seconds its sleeps slept and the commands its shell moved to
+  // the background, read from its transcript.
+  const waits = { builds: 0, sleeps: 0, sleep_seconds: 0, asked: 0, background: 0, by_size: {} }
   for (const r of lastLanded) {
     const seen = transcriptsOf(r)
     for (const [role, v] of Object.entries(r.usage?.roles || {})) {
@@ -914,6 +956,17 @@ export const tallyOf = (root, cfg) => {
         x.reads.calls += Object.entries(v.tools || {}).filter(([k]) => FACT_TOOLS.has(k)).reduce((a, [, n]) => a + n, 0)
       }
       if (role === 'builder' && calls) {
+        const mine = (waits.by_size[sizeOf(r) || 'none'] = waits.by_size[sizeOf(r) || 'none'] || { builds: 0, sleeps: 0, sleep_seconds: 0, asked: 0, background: 0 })
+        mine.builds += 1
+        waits.builds += 1
+        for (const c of calls.filter((c) => c.command !== null)) {
+          const slept = sleepSeconds(c.command)
+          const wait = { sleeps: shellKind(c.command) === 'sleep' ? 1 : 0, sleep_seconds: slept, asked: c.asked ? 1 : 0, background: c.background ? 1 : 0 }
+          for (const [k, n] of Object.entries(wait)) {
+            mine[k] += n
+            waits[k] += n
+          }
+        }
         const p = priceOf(cfg.prices, v.model)
         for (const c of calls.filter((c) => c.command !== null)) {
           const kind = shellKind(c.command)
@@ -1093,6 +1146,7 @@ export const tallyOf = (root, cfg) => {
     steps,
     roles: ranked,
     shell: shellKinds,
+    waits: { ...waits, sleep_seconds: round(waits.sleep_seconds, 1), by_size: Object.fromEntries(SIZES.filter((k) => waits.by_size[k]).concat(Object.keys(waits.by_size).filter((k) => !SIZES.includes(k))).map((k) => [k, { ...waits.by_size[k], sleep_seconds: round(waits.by_size[k].sleep_seconds, 1) }])) },
     models,
     specs,
     misses,
@@ -1117,7 +1171,15 @@ const LINES = {
       `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
       `${r.turns} turns, ${r.calls} tool calls, ${r.reads.calls} reads (${r.reads.shell} through the shell)`,
   ),
-  shell: (t, cfg) => t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
+  shell: (t, cfg) => [
+    ...t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
+    ...(t.waits.builds
+      ? [
+          `builder's shell waits: ${t.waits.sleeps} sleeps for ${grouped(t.waits.sleep_seconds)} s, ${t.waits.background} moved to the background, ${t.waits.asked} asked to run there, over ${t.waits.builds} build${t.waits.builds === 1 ? '' : 's'}`,
+          ...Object.entries(t.waits.by_size).map(([size, x]) => `builder's shell waits ${size}: ${x.builds} build${x.builds === 1 ? '' : 's'}, ${x.sleeps} sleeps for ${grouped(x.sleep_seconds)} s, ${x.background} moved to the background, ${x.asked} asked to run there`),
+        ]
+      : []),
+  ],
   models: (t, cfg) => t.models.map((m) => {
     const at = (model, effort) => `${model}${effort ? ` at ${effort}` : ''}`
     return `model of ${m.role}: ${at(m.from, m.effort.from)} -> ${at(m.to, m.effort.to)}: ${m.verdict} (${m.before.builds} before, ${m.after.builds} after)`

@@ -1,0 +1,178 @@
+// The build loop's offline tests of CI's health (ST69, ST102): the tally sets each landed build's CI beside it, and health
+// flags a slow run, a job past its own median and a loop share past every other job, naming a cold run and the ceiling's
+// target. `scripts/dev test .claude/skills/pinax/test/ci-health.test.mjs`, and every file of the folder in
+// scripts/check.d/loop. The world each test builds is harness.mjs's.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { LOOP, world, reportOf, lineOf } from './harness.mjs'
+
+// A landed build's report with its CI as the ci step recorded it and its full check's phases as its gate did.
+// Given `coldJobs`, each job's cache is named, cold for those it lists; without, a job's cache is not named, as in a
+// report from before the ci step named each job's.
+const timed = (story, minute, { wall, jobs = {}, cold = false, coldJobs = null, phases = null }) => {
+  const r = reportOf(story, { dollars: 10, start: `2026-12-01T10:${minute}:00Z`, end: `2026-12-01T10:${minute}:30Z`, at: `2026-12-01T10:${minute}:40Z` })
+  const named = (name) => (coldJobs ? { cold: coldJobs.includes(name) } : {})
+  r.ci = { red: 0, cold, runs: [{ name: 'ci', wall_seconds: wall, jobs: Object.entries(jobs).map(([name, seconds]) => ({ name, wall_seconds: seconds, ...named(name) })) }] }
+  if (phases) r.suite = [{ commit: 'a'.repeat(40), wall_seconds: 100, phases: Object.entries(phases).map(([name, seconds]) => ({ name, seconds })) }]
+  return r
+}
+const JOBS = { 'check (linux, nix)': 140, 'package (macos, nix)': 150, 'loop tests (macos, 1/2)': 110 }
+const CI_HEALTH = { baseline: { seconds: 160, provisional: true, at: '2026-12-19', builds: ['ST68'], from: "ST68's warm run" }, settle: 5, threshold: 1.25, ceiling: 180, last: 5 }
+
+test('the tally sets CI and the check\'s phases beside each build, and health flags a slow run, a job past its own median and a loop share past every other job', () => {
+  const w = world('ci-health', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
+  // A report written before CI was recorded: read as recording none.
+  w.report('ST09', reportOf('ST09', { dollars: 10, start: '2026-12-01T09:59:00Z', end: '2026-12-01T09:59:30Z', at: '2026-12-01T09:59:40Z' }))
+  ;[150, 160, 170, 160, 160].forEach((wall, i) => w.report(`ST1${i}`, timed(`ST1${i}`, `0${i}`, { wall, jobs: JOBS })))
+  // The latest: its run past 125% of the baseline (the median of the five warm runs before it, 160 s), a job past 125%
+  // of its own median (150 s), and a loop share longer than every other job.
+  w.report('ST15', timed('ST15', '05', { wall: 210, jobs: { 'check (linux, nix)': 140, 'package (macos, nix)': 190, 'loop tests (macos, 1/2)': 200 }, phases: { formatting: 1, clippy: 30, tests: 60 } }))
+
+  const tally = w.loop('tally', '--json')
+  assert.equal(tally.status, 0, tally.err)
+  const builds = JSON.parse(tally.out).ci?.builds || []
+  const old = builds.find((b) => b.story === 'ST09')
+  assert.ok(old && old.recorded === false, `a report from before records no CI: ${JSON.stringify(old)}`)
+  const last = builds.find((b) => b.story === 'ST15') || {}
+  assert.equal(last.run, 210)
+  assert.deepEqual(last.longest, { name: 'loop tests (macos, 1/2)', seconds: 200 })
+  assert.deepEqual(last.jobs, [
+    { name: 'check (linux, nix)', seconds: 140 },
+    { name: 'package (macos, nix)', seconds: 190 },
+    { name: 'loop tests (macos, 1/2)', seconds: 200 },
+  ])
+  assert.deepEqual(last.phases, [
+    { name: 'formatting', seconds: 1 },
+    { name: 'clippy', seconds: 30 },
+    { name: 'tests', seconds: 60 },
+  ])
+  lineOf(tally.err, 'CI', 'ST15', '210 s')
+
+  const health = w.loop('health', '--json')
+  assert.equal(health.status, 0, health.err)
+  const ci = JSON.parse(health.out).ci || {}
+  assert.equal(ci.baseline?.seconds, 160, 'the median of the last warm runs before it')
+  assert.equal(ci.baseline?.provisional, false)
+  assert.deepEqual((ci.flags || []).map((f) => f.kind).sort(), ['job', 'loop', 'run'])
+  const text = w.loop('health').out
+  const line = lineOf(text, 'CI', 'ST15')
+  for (const x of ['210 s', 'baseline 160 s', 'package (macos, nix) 190 s', 'loop tests (macos, 1/2) 200 s']) assert.ok(line.includes(x), `${x} in ${line}`)
+
+  // A cold-cache run after it: named, and left out of the baseline and the flags.
+  w.report('ST16', timed('ST16', '06', { wall: 330, cold: true, jobs: { 'check (linux, nix)': 250, 'package (macos, nix)': 150 } }))
+  const after = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.deepEqual(after.flags, [], 'a cold run is never flagged')
+  assert.equal(after.cold, 'ST16')
+  assert.equal(after.baseline?.seconds, 160, 'the cold run is out of the baseline')
+  lineOf(w.loop('health').out, 'CI', 'ST16', 'cold')
+})
+
+test('health flags a warm job past its own median even in a run where another job was cold, and never the cold one', () => {
+  const w = world('ci-health-job-cold', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
+  ;[150, 160, 170, 160, 160].forEach((wall, i) => w.report(`ST1${i}`, timed(`ST1${i}`, `0${i}`, { wall, jobs: JOBS })))
+  // The Linux check rebuilt its dependencies (cold, 250 s); the macOS package job, warm, took 190 s, past 125% of its median, 150 s.
+  const jobs = { 'check (linux, nix)': 250, 'package (macos, nix)': 190, 'loop tests (macos, 1/2)': 110 }
+  w.report('ST15', timed('ST15', '05', { wall: 260, cold: true, coldJobs: ['check (linux, nix)'], jobs }))
+  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.deepEqual((ci.flags || []).map((f) => [f.kind, f.name]), [['job', 'package (macos, nix)']], JSON.stringify(ci.flags))
+  assert.equal(ci.cold, 'ST15')
+  assert.equal(ci.baseline?.seconds, 160, 'a run with a cold job is out of the baseline')
+  const line = lineOf(w.loop('health').out, 'CI', 'ST15')
+  for (const x of ['cold', 'check (linux, nix)', 'package (macos, nix) 190 s']) assert.ok(line.includes(x), `${x} in ${line}`)
+})
+
+const PACKAGE = 'package (macos, nix)'
+const LINUX = 'check (linux, nix)'
+
+test("ac102a: health flags a warm job past its own median by the CI threshold, naming it, its time and its median, and not a job that did not slow", () => {
+  // A threshold other than the default, to show the config's is read.
+  const w = world('ci-job-median', { config: (c) => Object.assign(c.health, { ci: { ...CI_HEALTH, threshold: 1.5 } }) })
+  // Six old runs of the package job at 400 s (a median over every run is 400 s, over the last ten 275 s), then the five
+  // the median counts at 150 s, then three cold runs at 400 s, which no median counts. The Linux check runs 280 s every
+  // time, past the old 180 s ceiling, and never slows.
+  const history = [...Array(6).fill([400, false]), ...Array(5).fill([150, false]), ...Array(3).fill([400, true])]
+  history.forEach(([pkg, cold], i) => {
+    const story = `ST${10 + i}`
+    w.report(story, timed(story, String(i).padStart(2, '0'), { wall: 300, coldJobs: cold ? [PACKAGE] : [], jobs: { [LINUX]: 280, [PACKAGE]: pkg } }))
+  })
+  w.report('ST30', timed('ST30', '30', { wall: 300, jobs: { [LINUX]: 285, [PACKAGE]: 230 } }))
+  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  const jobs = (ci.flags || []).filter((f) => f.kind === 'job')
+  assert.equal(jobs.length, 1, JSON.stringify(ci.flags))
+  assert.equal(jobs[0].name, PACKAGE)
+  assert.equal(jobs[0].seconds, 230)
+  assert.equal(jobs[0].median, 150, 'the median of its last five warm runs')
+  const line = lineOf(w.loop('health').out, 'CI', 'ST30')
+  for (const x of [`${PACKAGE} 230 s`, 'median 150 s']) assert.ok(line.includes(x), `${x} in ${line}`)
+  assert.ok(!/check \(linux, nix\) 28\d s past/.test(line), `a job that did not slow is not flagged: ${line}`)
+  // Just under the threshold (225 s) it is not past it. The runs now counted are the last five warm ones before it.
+  w.report('ST31', timed('ST31', '31', { wall: 300, jobs: { [LINUX]: 280, [PACKAGE]: 150 } }))
+  w.report('ST32', timed('ST32', '32', { wall: 300, jobs: { [LINUX]: 280, [PACKAGE]: 224 } }))
+  assert.deepEqual((JSON.parse(w.loop('health', '--json').out).ci || {}).flags, [], 'under the threshold, however long it runs')
+})
+
+test('ac102b: a job with fewer warm runs than the config counts is set against none, and health says so', () => {
+  // The count a median needs is `last`, not `settle`.
+  const w = world('ci-job-few', { config: (c) => Object.assign(c.health, { ci: { ...CI_HEALTH, settle: 2, last: 5 } }) })
+  // The package job joined five builds ago: 3 warm runs of the 5 a median counts, and 2 cold ones, which are not counted.
+  ;[0, 1].forEach((i) => w.report(`ST1${i}`, timed(`ST1${i}`, `0${i}`, { wall: 150, jobs: { [LINUX]: 140 } })))
+  ;[2, 3, 4].forEach((i) => w.report(`ST1${i}`, timed(`ST1${i}`, `0${i}`, { wall: 150, jobs: { [LINUX]: 140, [PACKAGE]: 120 } })))
+  ;[5, 6].forEach((i) => w.report(`ST1${i}`, timed(`ST1${i}`, `0${i}`, { wall: 150, coldJobs: [PACKAGE], jobs: { [LINUX]: 140, [PACKAGE]: 400 } })))
+  w.report('ST17', timed('ST17', '07', { wall: 150, jobs: { [LINUX]: 140, [PACKAGE]: 400 } }))
+  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.deepEqual(ci.flags, [], 'set against none, it is flagged by nothing')
+  assert.deepEqual(ci.unmeasured, [{ name: PACKAGE, runs: 3 }], JSON.stringify(ci.unmeasured))
+  const line = lineOf(w.loop('health').out, 'CI', 'ST17')
+  for (const x of ['no median yet', PACKAGE, '3 of 5 warm runs']) assert.ok(line.includes(x), `${x} in ${line}`)
+})
+
+test("ac102c: health prints the ceiling once a run as the target, with the longest job's gap to it, and flags nothing by it", () => {
+  // A ceiling other than the default, to show the config's is read.
+  const w = world('ci-ceiling-target', { config: (c) => Object.assign(c.health, { ci: { ...CI_HEALTH, ceiling: 200 } }) })
+  // No job has a history: the longest runs 255 s, 55 s over the 200 s target, and nothing is flagged.
+  w.report('ST10', timed('ST10', '00', { wall: 160, jobs: { [LINUX]: 255, [PACKAGE]: 120 } }))
+  let ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.deepEqual(ci.flags, [])
+  assert.equal(ci.ceiling, 200)
+  assert.equal(ci.gap, 55)
+  let text = w.loop('health').out
+  const line = lineOf(text, 'CI', 'ST10', 'target 200 s')
+  assert.ok(line.includes('55 s over'), line)
+  assert.equal(text.split('target 200 s').length - 1, 1, `the target is printed once: ${text}`)
+  // A run whose longest job is under it: the gap the other way.
+  w.report('ST11', timed('ST11', '01', { wall: 150, jobs: { [LINUX]: 150, [PACKAGE]: 120 } }))
+  ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.equal(ci.gap, -50)
+  text = w.loop('health').out
+  assert.ok(lineOf(text, 'CI', 'ST11', 'target 200 s').includes('50 s under'), text)
+  assert.equal(text.split('target 200 s').length - 1, 1, `the target is printed once: ${text}`)
+})
+
+test('a cold run before the latest is left out of the CI baseline', () => {
+  const w = world('ci-cold-baseline', { config: (c) => Object.assign(c.health, { ci: { ...CI_HEALTH, settle: 2, last: 5 } }) })
+  w.report('ST10', timed('ST10', '00', { wall: 100, jobs: JOBS }))
+  w.report('ST11', timed('ST11', '01', { wall: 100, jobs: JOBS }))
+  for (const [i, story] of ['ST12', 'ST13', 'ST14'].entries()) w.report(story, timed(story, `0${i + 2}`, { wall: 400, cold: true, jobs: JOBS }))
+  w.report('ST15', timed('ST15', '05', { wall: 110, jobs: JOBS }))
+  // The warm runs before the latest, ST10 and ST11: 100 s; with the cold runs counted it would be 400 s.
+  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.equal(ci.baseline?.seconds, 100, JSON.stringify(ci.baseline))
+  assert.deepEqual(ci.baseline?.builds, ['ST10', 'ST11'])
+})
+
+test("health's CI baseline is the config's, with its date, until enough warm runs set it, and the checkout's config records it so", () => {
+  const w = world('ci-baseline', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
+  w.report('ST10', timed('ST10', '00', { wall: 150, jobs: JOBS }))
+  const ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.equal(ci.baseline?.seconds, 160)
+  assert.equal(ci.baseline?.provisional, true)
+  assert.deepEqual(ci.flags, [])
+  lineOf(w.loop('health').out, 'CI baseline', '160 s', 'provisional', '2026-12-19')
+
+  const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
+  const own = cfg.health.ci || {}
+  assert.match(String(own.baseline?.at), /^\d{4}-\d{2}-\d{2}$/, "the CI baseline names its date")
+  assert.ok(Number.isFinite(own.baseline?.seconds) && Number.isFinite(own.threshold) && Number.isFinite(own.ceiling), JSON.stringify(own))
+})

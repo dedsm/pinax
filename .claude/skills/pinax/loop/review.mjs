@@ -2,9 +2,10 @@
 // reviewer's own (read from its transcript in Claude Code's records, never retold by the builder), and each answer
 // is the builder's: a commit that fixes the finding, or a reason in writing. A rejected critical or high finding
 // stops the build for David.
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { SEVERE, findingsOf, reratingOf, reviewBrief, reviewRecords } from './brief.mjs'
+import { SEVERE, briefLine, findingsOf, readerEffort, reratingOf, reviewBrief, reviewRecords } from './brief.mjs'
 import {
   LEVELS,
   SIZES,
@@ -21,13 +22,16 @@ import {
   offOf,
   options,
   patchOf,
+  projectDir,
   readBrief,
   readJson,
+  readLines,
   requestsOf,
   changeOf,
   recordFile,
   recordsOf,
   refuse,
+  Stop,
   riskNow,
   sessionId,
   splitOf,
@@ -38,15 +42,6 @@ import {
 } from './lib.mjs'
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low']
-
-// The effort every reviewer runs at, whatever the build session's: the one its agent's definition sets, which Claude
-// Code starts it at. Null when the checkout's definition sets none.
-const READER = '.claude/agents/pinax-reader.md'
-const readerEffort = (root) => {
-  const file = path.join(root, READER)
-  const front = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n/) : null
-  return front?.[1].match(/^effort:\s*(\S+)\s*$/m)?.[1] || null
-}
 
 // The general reviewer's re-rating as it gave it (D-007): one of the sizes or past the largest, a risk level, each with
 // its reason, flat beside its findings, as its brief asks (P29); null when any of it is missing.
@@ -70,18 +65,11 @@ const brief = (root, cfg, story, rest) => {
   const [kind] = rest
   if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec|architecture|audit>')
   const made = reviewBrief(root, cfg, story, kind)
-  const rel = path.relative(root, made.file)
-  const effort = readerEffort(root)
-  return {
-    data: { story, kind, ...made, effort, file: rel },
-    text: `Start a fresh reviewer with the Agent tool, as subagent_type pinax-reader on ${made.model}${effort ? ` at effort ${effort}` : ''}, its description "review: ${kind}", its prompt only: Read ${rel} and do what it says.`,
-    story,
-  }
+  const line = briefLine(root, made, kind)
+  return { data: { story, kind, ...made, effort: line.effort, file: line.file }, text: line.text, story }
 }
 
-const record = (root, cfg, story, rest, opts) => {
-  const [kind, agentId] = rest
-  if (!kind || !agentId) refuse('usage: review record <kind> <agent id> [--session <id>]')
+const recordOne = (root, cfg, story, kind, agentId, opts) => {
   // A review is the script's: a read-only reviewer, told only to read the brief the script wrote for this kind
   // (`Read <the brief> and do what it says.`, as review brief prints it).
   const { agent, told: named } = briefedAgent(root, sessionId(opts.session), agentId, 'pinax-reader', `review-brief-${kind}-[0-9a-f]{12}\\.md`, 'the reviewer')
@@ -197,6 +185,81 @@ const record = (root, cfg, story, rest, opts) => {
     story,
     fields: { findings: findings.length },
   }
+}
+
+// The reviewers of the session that finished and wait to be recorded: of the type the loop starts them as, told only a
+// brief the script wrote for this story, whose review is not recorded, and whose last record is a message of its own
+// (not a tool call whose result is still to come), in the order they were started. And those still at work.
+const digestOf = (file) => createHash('sha1').update(fs.readFileSync(file)).digest('hex')
+const BRIEF_TOLD = /^Read (?:\S*\/)?(review-brief-(\w+)-[0-9a-f]{12}\.md) and do what it says\.$/
+const waitingReviewers = (root, cfg, story, session) => {
+  const folder = path.join(projectDir(root), session, 'subagents')
+  const dir = recordsOf(root, cfg, story)
+  const recorded = new Set(reviewRecords(root, cfg, story).flatMap((r) => (r.reviews || []).map((v) => v.agent)))
+  const ids = fs.existsSync(folder) ? fs.readdirSync(folder).flatMap((n) => /^agent-(.+)\.jsonl$/.exec(n)?.[1] || []) : []
+  const found = ids.flatMap((id) => {
+    const transcript = path.join(folder, `agent-${id}.jsonl`)
+    if (recorded.has(id) || readJson(path.join(folder, `agent-${id}.meta.json`), {}).agentType !== 'pinax-reader') return []
+    const lines = readLines(transcript)
+    const first = lines.find((l) => l.type === 'user' && l.message)
+    const said = first ? (typeof first.message.content === 'string' ? first.message.content : JSON.stringify(first.message.content)) : ''
+    const told = BRIEF_TOLD.exec(said.trim())
+    if (!told || !fs.existsSync(path.join(dir, `${told[1].replace(/\.md$/, '')}.json`))) return []
+    // Finished, past the last message anyone sent it: its last message has no tool call, or it handed its report back (a tool
+    // call named for it, which Claude Code answers with the delivery). At work: the result of a tool call, a call not
+    // answered yet, or a message sent after it handed back (the ask for its block) not answered.
+    const sent = (l) => l.type === 'user' && l.message && (typeof l.message.content === 'string' || (Array.isArray(l.message.content) && !l.message.content.some((b) => b && b.type === 'tool_result')))
+    const since = lines.slice(lines.map(sent).lastIndexOf(true) + 1).filter((l) => l.message && Array.isArray(l.message.content))
+    const last = since[since.length - 1]
+    const handed = since.some((l) => l.type === 'assistant' && l.message.content.some((b) => b && b.type === 'tool_use' && /handback/i.test(b.name || '')))
+    const done = handed || (last?.type === 'assistant' && !last.message.content.some((b) => b && b.type === 'tool_use'))
+    // One already tried with nothing new since (its transcript as it was) is not tried again: it said what it said.
+    if (readJson(path.join(dir, `tried-${id}.json`))?.digest === digestOf(transcript)) return []
+    return [{ id, transcript, kind: told[2], done, at: Date.parse(first.timestamp) || 0 }]
+  })
+  return found.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))
+}
+
+// `review record` with no agent id: each finished reviewer waiting, recorded as recording it alone would be (its own
+// result, its own refusal), so one build call replaces one per reviewer.
+const recordAll = (root, cfg, story, opts) => {
+  const waiting = waitingReviewers(root, cfg, story, sessionId(opts.session))
+  const finished = waiting.filter((w) => w.done)
+  const working = waiting.filter((w) => !w.done)
+  const still = working.map((w) => `the ${w.kind} reviewer ${w.id} is still working: record it once it has finished`)
+  if (!finished.length) {
+    refuse(`no finished reviewer of this session is waiting to be recorded${still.length ? `:\n${still.join('\n')}` : ''}`)
+  }
+  const lines = []
+  const results = []
+  let status = 0
+  for (const w of finished) {
+    let ran
+    try {
+      ran = recordOne(root, cfg, story, w.kind, w.id, opts)
+    } catch (e) {
+      if (!(e instanceof Stop)) throw e
+      ran = { status: e.status, text: e.message }
+    }
+    status = Math.max(status, ran.status || 0)
+    if (ran.status) writeJson(path.join(recordsOf(root, cfg, story), `tried-${w.id}.json`), { agent: w.id, digest: digestOf(w.transcript), at: now() })
+    lines.push(`${w.kind} reviewer ${w.id}:`, ...String(ran.text).split('\n').map((l) => `  ${l}`))
+    results.push({ kind: w.kind, agent: w.id, status: ran.status || 0, ...(ran.data ? { findings: ran.data.findings } : {}) })
+  }
+  return {
+    status,
+    data: { story, recorded: results },
+    text: [...lines, ...still].join('\n'),
+    story,
+    fields: { findings: results.reduce((n, r) => n + (r.findings?.length || 0), 0), recorded: results.length },
+  }
+}
+
+const record = (root, cfg, story, rest, opts) => {
+  const [kind, agentId] = rest
+  if (!kind && !agentId) return recordAll(root, cfg, story, opts)
+  if (!kind || !agentId) refuse('usage: review record [<kind> <agent id>] [--session <id>]: with neither, every finished reviewer waiting')
+  return recordOne(root, cfg, story, kind, agentId, opts)
 }
 
 const answer = (root, cfg, story, rest, opts) => {
