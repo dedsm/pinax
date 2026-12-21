@@ -108,13 +108,14 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   `check`); `--junit` writes its JUnit report (nextest's, node's for the loop's own tests, or both in one), which the loop's
   red step reads.
 - `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--nix]`: formatting, clippy with
-  warnings denied, every test (the workspace through cargo-nextest, then its doctests), and `scripts/check.d/*` (the loop's tests beside the
+  warnings denied, every test (the workspace through cargo-nextest, then its doctests when a crate holds a doc example: with none it
+  leaves them out and says why, since rustdoc would build every library to run no test), and `scripts/check.d/*` (the loop's tests beside the
   Rust phases, only when the change touches the loop's paths, the loop config's `loopPaths`, against `origin/main`
   with the working tree's changes: otherwise it says it skipped them and why); `--junit` writes the JUnit reports of the tests it runs into `<dir>` (nextest's as `cargo.xml`, the
   loop's tests' as `loop.xml`, whole or not at all), which the loop's gate reads; `--without <check>` leaves that
   conformance check out and says so (CI's check jobs leave out `loop`, which its loop jobs run; the gate never does);
   `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests (nextest's partition), the build in each,
-  formatting, clippy and the conformance checks in the first, the doctests in the last (CI's check, in two on each
+  formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the last (CI's check, in two on each
   platform). A change of documents alone (the loop config's `documents`: the specs' epics but the loop's, the decision
   records the loop does not read, the architecture notes, the README; against `origin/main` with the working tree's
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
