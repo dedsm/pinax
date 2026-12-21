@@ -42,6 +42,22 @@ test("a story's change to the declaration or its check needs the architecture re
   assert.equal(next.step, 'push', next.why)
 })
 
+test('a change to the specs alone that touches the declaration needs the architecture reviewer too', () => {
+  const w = world('architecture-spec')
+  const toml = 'docs/design/architecture/architecture.toml'
+  w.write(toml, '[contexts]\n')
+  w.sh(['git', 'add', toml])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): a context', '-m', 'Why.'])
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'sp1')
+  let next = nextOf(w)
+  assert.equal(next.step, 'review', next.why)
+  assert.match(next.why, /architecture/)
+  reviewBy(w, specDir(w), 'architecture', 'ar1')
+  next = nextOf(w)
+  assert.equal(next.step, 'push', next.why)
+})
+
 const TOML = 'docs/design/architecture/architecture.toml'
 
 test('once the architecture reviewer has read a change, a fix that changes the declaration, its check or a decision record calls it again on the fixes since', () => {
