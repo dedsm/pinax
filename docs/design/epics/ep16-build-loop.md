@@ -1813,3 +1813,204 @@ Brain's behaviour (brain.py lines): — (the loop's own measures)
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST98: Loop XXX: the builder's model and effort by risk, and Sonnet tried at low and medium risk
+
+David's decision of 2026-12-21, with P49, P57 and P60 accepted into it. The builder's effort follows the declared risk
+alone (medium at low risk, high at medium and high), and the effort trial that ran XS and S builders at medium has
+counted its five builds and held (0.6 findings of medium or higher a build against 1.25 at the default), so XS and S
+builders went back to high with nobody choosing it (P60). Medium-risk builders at medium effort cost 38 to 40% less on
+the two builds that ran so (P49). And P57, accepted on 2026-12-20, was never declared, so every build since ran on Opus:
+the builder is 78% of a build's role dollars, Sonnet's price is half of Opus's on every kind of token at today's rates,
+and the one M build that ran wholly on Sonnet (ST34, at high effort) had no critical or high finding, no red run and no
+later defect. The reviewers run at the build session's effort, so a cheaper builder makes a weaker review; David's
+decision of the same day sets every reviewer at high, whatever the builder runs at. One concern, which model and
+effort each role runs at, in the files that set and count it: the loop config's `models`, the brief, `start`, the
+reviewers' agent and the tally.
+
+- **AC98a** `test`: outside a model trial, the builder runs on Opus at the effort its risk and size set: medium at low
+  and medium risk; at high risk, medium for an XS or S story and high for an M one. The brief and `start` say the
+  model and effort.
+- **AC98b** `test`: a declared model trial can name the risks it takes and an effort for each; a story of another risk
+  is never briefed into it. The config declares P57's: the builder on Sonnet for five builds of low or medium risk, at
+  the efforts Opus ran them at before this change (medium for low risk, high for medium: David's call of 2026-12-21,
+  one variable at a time), high risk and every reviewer staying on their models. Until the trial has counted its five
+  builds, a low or medium story goes to it, so AC98a's medium effort at medium risk reaches the builds after it; the
+  effort Sonnet keeps if the trial holds is the next retro's to propose.
+- **AC98c** `test`: the tally counts that trial's builds as D-030's trials are counted and gives its verdict by the
+  judge's quality signals against the counted builds of the same sizes and risks on Opus at the trial's effort for
+  that risk (the builds of the effort trial, at another effort, left out): a critical or high finding,
+  a red run on the pushed head or a later defect in its builds ends it as a regression; its dollars and minutes are
+  set beside theirs.
+- **AC98d** `test`: the effort trial is gone: no story is briefed into it, the tally prints no measure of it and its
+  entry leaves the config's measures; a report written while it ran is still read.
+- **AC98e** `test`: every reviewer the loop starts (general, tests, security, architecture, docs, fix, audit, spec)
+  runs at high effort whatever the build session's effort, on its configured model; a review's record shows its
+  requests at high.
+- **AC98f** `doc`: AGENTS.md (`loop.mjs start`), the loop's README and the epics' index (what a story's size and risk
+  set) say how the builder's model and effort are set, that a declared trial can name its risks, and that the
+  reviewers run at high.
+
+Brain's behaviour (brain.py lines): — (the loop's own models)
+
+P57's arithmetic: Opus builder at low and medium risk, $0.145 a request over the last 11 M builds; ST34 on Sonnet $0.090
+a request with 4 to 25% more requests: −$5 an M build, −$2.5 an S build. P49's: −$2.4 and −2 min an M build, −$1 an S
+build. P60's: 0.
+
+- **Size**: M: one concern, the model and effort each role runs at, but four parts across the config, the brief,
+  `start`, the reviewers' agent and the tally: the builder's table by risk and size, a trial filtered by risk with its
+  verdict, the effort trial removed, and the reviewers at high (which could ship apart, kept here since it guards the
+  cheaper builder from its first build). Not past M: each part is a value or a filter on code that exists.
+- **Risk**: medium: `.claude/**` is a medium trigger; the builder's model changes for most builds, which the trial's
+  verdict guards, while no gate, refusal or risk floor changes.
+- **Status**: open
+- **Depends on**: ST96
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST99: Loop XXXI: no doctests phase while no crate holds a doc example
+
+David's decision of 2026-12-21, with P64 accepted into it. No `///` or `//!` comment in the workspace holds a code
+example (rule 11 keeps them to clap's help, generated schemas and public APIs; behaviour is the black-box tests'), so
+the doctests run no test, yet `scripts/dev check` builds every library's doctests at each gate and in CI's last share
+on both platforms: a median 21.1 s of a build's gates (36.7 s for M) and 41 s of CI's second Linux share.
+
+- **AC99a** `test`: `scripts/dev check` on a workspace whose crates hold no doc example runs no doctests and builds
+  none, and says it left them out and why.
+- **AC99b** `test`: a crate that holds a doc example has it run by `scripts/dev check`, and a failing example fails the
+  check: an example added later is never silently left unrun.
+- **AC99c** `person`: CI's second shares on Linux and macOS no longer spend the doctests' build (David reads the step's
+  time in the first run after it).
+- **AC99d** `doc`: AGENTS.md (the check's paragraph) and the loop's README say when the doctests run.
+
+Brain's behaviour (brain.py lines): — (the loop's own checks)
+
+P64's arithmetic: the doctests' wall summed over a build's gates, median 36.7 s for M, 13.4 s for S, 14.7 s for XS;
+CI 0 to −41 s a run, as often as a second share is its longest job. Expectations: M −0.6, S −0.2, XS −0.25 build
+minutes; no dollars.
+
+- **Size**: S: one phase of the check, when it runs.
+- **Risk**: medium: `scripts/**` and `.github/**` are medium triggers; a phase left out wrongly would hide a failing
+  example, which AC99b guards.
+- **Status**: open
+- **Depends on**: ST97
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`
+- **Contexts**: Build and verification
+
+### ST100: Loop XXXII: a story in a high context declares high
+
+David's decision of 2026-12-21, with P61 accepted into it. Three stories declared medium were re-rated high from their
+code (ST27, ST44, ST30), each because its diff reached a crate the risk table's high rows hold whole (the git adapter,
+Gate, Commits); ST30's own Contexts line named the git adapter, so its brief could have known before any code. The
+brief already refuses a story that adds a crate below the risk the new crate sets (P39); a story's Contexts are its own
+declaration, not a prediction of its paths, so they set a floor the same way.
+
+- **AC100a** `test`: the brief refuses a story whose Contexts name a context whose crate a high row of the risk table
+  holds whole, when the story declares a risk below high, naming the context and the row, as it refuses P39's case.
+- **AC100b** `test`: the same story declared high is briefed; a story whose Contexts name only contexts no high row
+  holds whole is briefed at the risk it declares.
+- **AC100c** `doc`: the epics' index (its Risk text) says which contexts set a story's floor at high and names the
+  store's selection among the medium floors; D-010 says that a story's own Contexts are its declaration, which a floor
+  may read, while no list of paths predicts a trigger before the code.
+
+Brain's behaviour (brain.py lines): — (the loop's own risk floor)
+
+P61's arithmetic: 3 of 3 declared-medium misses had a high trigger in their diffs. Health's M medium window without
+ST27 and ST30 has a median of $22.89, not $27.91. Expected change in cost: 0; the effect is in the forecast and the
+windows.
+
+- **Size**: S: one refusal of the brief and the rule it reads.
+- **Risk**: medium: `.claude/**` is a medium trigger; the risk floor's guarantee widens, and never narrows.
+- **Status**: open
+- **Depends on**: ST98
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST101: Loop XXXIII: the builder's own cost by loop step
+
+David's decision of 2026-12-21, with P63 accepted into it. Fixing review findings is the builder's largest cost no
+measure prices: over the 59 Opus builds since ST63, each fixed finding goes with $0.53 and 7.2 builder requests, and
+adding fixed findings to lines raises the fit's R² from 0.59 to 0.77. `carry` splits by step only what the builder's
+tool results cost to carry, about 30% of its dollars; every request's re-read of its context, its output and its cache
+writes have no split by step. P42, P50, P52 and P62 each estimate the cost from the review to ready by hand.
+
+- **AC101a** `test`: a run's report records the builder's own requests by loop step, by the step attribution `carry`
+  uses: each step's requests, its dollars by kind of token, its mean context, and the findings answered in it.
+- **AC101b** `test`: the tally sums them over the counted builds, by size, under a measure whose entry in the config's
+  measures names the decision it serves (who fixes findings and at what context, when to compact).
+- **AC101c** `test`: a report written before this change is read, its steps shown as not measured.
+
+Brain's behaviour (brain.py lines): — (the loop's own measures)
+
+P63's arithmetic: at the M median of 7 fixed findings, about $3.6 of the M median builder's $9.66 goes with fixing;
+carry is $2.72 a build of it. Expected change in cost: 0.
+
+- **Size**: S: one measure, recorded and summed.
+- **Risk**: medium: `.claude/**` is a medium trigger; no verdict reads the new measure.
+- **Status**: open
+- **Depends on**: ST98
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST102: Loop XXXIV: a CI job flagged against its own time
+
+David's decision of 2026-12-21, with P65 accepted into it. Health flags a warm CI job past a fixed 180 s ceiling, to say
+a share should be added or the tests made cheaper. Since the Linux split every check job passes it on every run (35 of
+35 in the last 11 runs, 219 to 435 s: a share's setup, its build and its tests take about 280 s), so the flag names
+every job and cannot tell a job that slowed from one that did not.
+
+- **AC102a** `test`: health flags a warm CI job past its own median over the last runs it counts (the config's
+  `health.ci.last`) by the CI threshold, naming the job, its time and its median; a job that did not slow is not
+  flagged, however long it runs.
+- **AC102b** `test`: a job with fewer warm runs than that is set against none, and says so.
+- **AC102c** `test`: the ceiling is printed once a run as the target, with the longest job's gap to it, and flags
+  nothing.
+- **AC102d** `doc`: AGENTS.md and the loop's README say what health flags in CI.
+
+Brain's behaviour (brain.py lines): — (the loop's own measures)
+
+P65's arithmetic: the flag fired on 100% of the last 11 runs. Expected change in cost: 0.
+
+- **Size**: XS: one flag's rule.
+- **Risk**: medium: `.claude/**` is a medium trigger; health's flags change, never a verdict on a loop change.
+- **Status**: open
+- **Depends on**: ST101
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST103: Loop XXXV: each step names the next, and the reviewers' briefs come with the gate
+
+David's decision of 2026-12-21, with P52 accepted into it. The builder drives the loop at its largest context: over 14
+builds it spent a median of 26.5 requests ($3.30) that only ran a loop step or started an agent, and 7.5 that only said
+it was waiting. Many exist only because a step does not say the next: `next` ran alone 2 to 9 times a build, `review
+brief` alone 1 to 4 times, and `review record` once for each reviewer as it arrived; the gate ran in the background in
+4 of 14 builds, each costing a waiting turn and a notification turn. The steps' order, their records and their refusals
+stay as they are; only what each prints and how many calls they take change.
+
+- **AC103a** `test`: every loop step a build runs ends with the step `next` would name after it, in `next`'s words.
+- **AC103b** `test`: a passing gate writes the briefs of the reviewers then due and prints the line that starts each,
+  as `review brief` does; `review brief` run after it writes nothing new.
+- **AC103c** `test`: `review record` with no agent id records every finished review agent of the session whose brief
+  was written and whose review is not recorded, each as recording it alone would, and refuses as that would.
+- **AC103d** `doc`: the feat skill asks for the gate in the foreground, at the shell's longest timeout, and for the
+  reviewers a step names to be started in one message; the loop's README says what each step prints.
+
+Brain's behaviour (brain.py lines): — (the loop's own steps)
+
+P52's arithmetic: per build, 6 lone `next` calls, 2.5 lone `review brief` calls and about 1 `review record` call saved,
+9 requests at $0.125; a third of the 7.5 waiting turns at $0.12. Expectations: M −$1.2, S −$1, −1 minute each.
+
+- **Size**: M: one concern, how many calls a build's steps take, across the step's output, the gate and the review
+  record.
+- **Risk**: medium: `.claude/**` is a medium trigger; the gate, review and ready guarantees' files change what they
+  print and write, never what they refuse, which AC103c and the reviewers guard.
+- **Status**: open
+- **Depends on**: ST100
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification

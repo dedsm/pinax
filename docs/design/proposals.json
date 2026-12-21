@@ -2303,7 +2303,9 @@
         "route": "obvious",
         "why": "One value in the effort map. start already carries it to the session, the judge's M-medium window (10 builds at high) already measures it, and reverting is the same one-line change. It touches config.json but none of the keys its guarantees read."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST98",
+      "decided": "2026-12-21T02:58:11.983Z"
     },
     {
       "id": "P50",
@@ -2591,7 +2593,9 @@
         "route": "design",
         "why": "No step's order or refusal changes, but the gate writing the review briefs and the many-agent record change what loop.mjs, gate.mjs, review.mjs and the feat skill do, and those files enforce the gate, review, ready and push, and ci"
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST103",
+      "decided": "2026-12-21T02:58:13.079Z"
     },
     {
       "id": "P53",
@@ -2920,7 +2924,7 @@
       },
       "state": "accepted",
       "decided": "2026-12-20T12:20:18.416Z",
-      "story": "loop-2026-12-20"
+      "story": "ST98"
     },
     {
       "id": "P58",
@@ -3154,7 +3158,9 @@
         "route": "obvious",
         "why": "The measure's own retirement rule asks for this: one effort entry by size in the config replaces the trial, and the trial's code and measure are deleted. It touches the risk floor's files (brief.mjs, config.json) only by setting effort, never the risk level or its floors."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST98",
+      "decided": "2026-12-21T02:58:12.292Z"
     },
     {
       "id": "P61",
@@ -3218,7 +3224,9 @@
         "route": "design",
         "why": "It extends the risk floor's guarantee (brief.mjs) past P39's new-crate case. David needs to choose between refusing and flagging, and D-010's line that 'no list of paths predicts a trigger before the code' needs a sentence saying that a story's own Contexts are its declaration, not a path prediction. It also needs one specs pass that re-weighs the open stories whose Contexts name those crates."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST100",
+      "decided": "2026-12-21T02:58:12.608Z"
     },
     {
       "id": "P62",
@@ -3434,7 +3442,9 @@
         "why": "It reuses the step attribution report.mjs already makes for carry and adds a measure that no verdict reads. It touches report.mjs and tally.mjs (ci, land, the judge) only to record and print figures, and needs a config.measures entry naming its decision."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST101",
+      "decided": "2026-12-21T02:58:12.763Z"
     },
     {
       "id": "P64",
@@ -3499,7 +3509,9 @@
         "why": "No guarantee's file changes, but you must choose how: Cargo's own [lib] doctest = false in each crate (rule 10, though it touches every crate's manifest), or scripts/dev skipping the phase when no doc example exists. Either way, something must stop a doc example being added later and silently never run."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST99",
+      "decided": "2026-12-21T02:58:12.451Z"
     },
     {
       "id": "P65",
@@ -3565,7 +3577,9 @@
         "why": "You decide what 180 s means: a target to reach with more shares (within the five macOS runners a free account holds at once), or a drift alarm per job. tally.mjs enforces the judge, though this changes only health's CI flags, never a verdict on a loop change."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST102",
+      "decided": "2026-12-21T02:58:12.922Z"
     }
   ]
 }
