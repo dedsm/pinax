@@ -2282,3 +2282,50 @@ Expectations: no build stopped, forced or merged by hand for `main` moving (thre
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST111: Loop XLI: the loop is tested on Linux alone, and a merge runs none of its tests
+
+The decision of 2026-12-21: what CI proves on macOS is the program, Pinax, on both platforms as before; the build
+loop is tested on Linux, and on macOS, where developing Pinax stays supported, it runs as best effort: a failure
+there is a bug of the loop, fixed when an agent meets it. It reverses, for the loop's tests only,
+the direction of 2026-12-19 that kept them on macOS (ST68). GitHub runs at most five macOS jobs of this account at
+once, and a run that touches the loop asks for five (two check shares, two loop shares, the package job): a spec's
+pull request, another lane's or a merge's run waits for a runner meanwhile, pull request #47's macOS check shares 7 and
+9 minutes, and three merges' runs on `main` on 2026-12-21 (#42, #43, #47) failed on a macOS job that never got one.
+The macOS loop shares are also a run's longest jobs (246 and 235 s on #48, against health's 180 s target), and a third
+share would ask for a sixth runner. And a merge whose tree is its pull request head's runs the loop's tests again on
+`main`, though the check jobs already run no tests there.
+
+- **AC111a** `test`: CI runs the loop's tests on Linux alone: no job of the workflow runs them on macOS, and the Linux
+  loop jobs run every loop test file when the change touches the loop's paths.
+- **AC111b** `test`: a push to `main` whose tree is its pull request head's runs none of the loop's tests, its loop job
+  ending in seconds and saying why, as the check jobs do; a test plants such a merge and one whose tree differs, and
+  finds the first skipped, the second run.
+- **AC111c** `doc`: AGENTS.md, the loop's README and the skills that run the loop (`/pinax:feat`, `/pinax:review`,
+  `/pinax:retro`) say that developing Pinax on macOS is supported, its loop included, but that the loop is tested on
+  Linux alone, so on macOS it may fail where Linux does not; an agent that meets such a failure fixes the loop, not
+  works around it, in a way that works on both platforms rather than a branch for macOS alone, the loop's tests
+  still passing on Linux.
+  A decision record states the decision and what it gives up. What the loop's records, health's advice, AGENTS.md and
+  the decision records that rest on CI proving both platforms (D-026's landing after GitHub's rebase) say of CI's jobs
+  names the jobs that remain.
+- **AC111d** `person`: before the pull request merges, `main`'s ruleset requires the jobs that remain, the two macOS
+  loop jobs no longer among them; the merge's run on `main` shows no macOS loop job, and the pull request's run shows
+  the Linux loop jobs within health's CI target (one job, or as many Linux shares as keep each within it).
+
+Brain's behaviour (brain.py lines): — (the loop's own CI)
+
+Expectations: a run that touches the loop asks for three macOS runners, not five; no merge's run on `main` fails for a
+macOS loop job; the run's longest job is no longer a macOS loop share (246 s on #48), the Linux loop job 149–157 s.
+
+- **Size**: S: two outcomes, the loop's tests on Linux alone (AC111a, AC111c, AC111d) and a merge running none of them
+  (AC111b), kept together because both decide where and when CI runs the loop's tests and which macOS runners a run asks
+  for, in one workflow job and the documents that name it.
+- **Risk**: medium: `.github/**`, `.claude/**` and the decision records (`docs/design/decisions/**`, which call the
+  architecture reviewer) are medium triggers, and it changes which jobs guard `main` and the platform the loop's own
+  guards are proved on, so the reviewers weigh each against the guarantee it holds.
+- **Status**: open
+- **Depends on**: ST110
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
