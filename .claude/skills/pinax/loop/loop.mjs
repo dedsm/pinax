@@ -134,6 +134,22 @@ const exitAfter = (status) => {
   process.stdout.once('drain', () => process.exit(status))
 }
 
+// The steps a build runs end with the step `next` names after them, in its words: the builder reads one answer where
+// it ran `next` beside each. A step's own verdict stands as it was; this only follows it. Nothing when the next step
+// cannot be told (a failure here never changes the step's own exit).
+const FOLLOWED = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'land', 'report'])
+const nextAfter = async (step, story) => {
+  if (!FOLLOWED.has(step)) return ''
+  try {
+    const root = top()
+    const cfg = config()
+    const { nextOf } = await import('./brief.mjs')
+    return `${nextOf(root, cfg, story || currentStory(root, cfg, null)).text}\n`
+  } catch {
+    return ''
+  }
+}
+
 const main = async () => {
   const argv = process.argv.slice(2)
   const asJson = argv.includes('--json')
@@ -189,7 +205,8 @@ const main = async () => {
     })
     const { status = 0, data, text, story, fields } = await fn(rest)
     record(status, story, fields)
-    if (text) (asJson ? process.stderr : process.stdout).write(`${text.replace(/\n?$/, '\n')}`)
+    const out = text ? `${text.replace(/\n?$/, '\n')}${await nextAfter(step, story)}` : ''
+    if (out) (asJson ? process.stderr : process.stdout).write(out)
     if (asJson && data !== undefined) process.stdout.write(`${JSON.stringify(data, null, 2)}\n`)
     exitAfter(status)
   } catch (e) {

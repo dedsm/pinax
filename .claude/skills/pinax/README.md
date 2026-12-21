@@ -44,7 +44,7 @@ pushed, set by `push` before it squashes), and by sha and subject in the pull re
 `land.json` (with their paths, which the report reads from another clone) and the report; the steps after a push read
 the squash as the commits it stands for.
 
-`node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there. A
+`node loop/loop.mjs next` names the one step the change is at, so a session that stopped picks the work up there; every step a build runs ends with what `next` would print after it, in its words, so the builder runs `next` alone only to resume. A
 change to the epics and docs alone takes a shorter path: the gate and one spec reviewer (and the architecture
 reviewer when it touches the declaration), with no red. So does a refactor (a story whose Refactor field says what it
 keeps and what it deletes, changing no behaviour): its tests commit, when it has one, holds tests that pass on the code
@@ -114,6 +114,8 @@ setting of its own (D-024).
 
 What each step of the feat skill does, as its script runs it. `next` names the step, the reason and the command.
 
+What each step prints: its own summary (a refusal goes to stderr, and prints no more), then, as its last lines, what `next` prints once the step has run (`<story>: <step>: <why>`, then `run: <command>`, and any fixes or note lines) for `brief`, `red`, `gate`, `review brief`, `review record`, `review answer`, `ready`, `push`, `ci`, `land` and `report`; a step whose verdict is against the change ends with it too. Every command the build runs prints what the next step needs and no more: a loop step its summary, a test or the check its result and its failures, with a longer log in a file the builder reads the lines it needs of (its end, a failure), never the whole.
+
 - **Brief**: refuses a story that is not ready (an open decision, a dependency not done, a story already done, a story
   `origin/main`'s epic does not hold or whose risk it does not declare with a reason). Otherwise it prints, and keeps in
   its record, the story, the criteria naming it, its done check's commands, the size and the risk the story declares
@@ -167,7 +169,14 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   (inlined, each file's diff up to 32 KB and 96 KB in all), never the builder's notes. `review record` reads the
   reviewer's findings from its own transcript and numbers them (R1, R2, …); a transcript that ends without the block,
   or with one that does not parse, is asked once more (SendMessage, with the words `review record` prints), and a second
-  miss starts another reviewer on a fresh brief.
+  miss starts another reviewer on a fresh brief. A passing gate writes the briefs of the reviewers then due (the ones `next`
+  names) and prints the line that starts each, as `review brief` does; `review brief` run after it prints the same line
+  and writes nothing again, a brief the script already wrote with the same words standing as it was. `review record` with
+  no agent id records every finished reviewer of the session whose brief the script wrote for the story and whose review
+  is not recorded, in the order they were started, each as recording it alone would (its findings numbered, its refusal
+  or its ask for the block as its own); a reviewer still at work (or sent a message since it handed back) is named and left for a later call, one tried with
+  nothing new from it since (a missed block, a refusal) is not tried again, and none waiting is refused. When the briefs
+  are written `next` says to start the reviewers and run `review record`, not `review brief`.
 - **Audit**: last before ready, once the other reviews are settled, a read-only reviewer on Sonnet reads the builder's
   own trail against the records (D-030): what it said, the commands it ran and how each ended, and the files it wrote,
   from the transcripts of every session that briefed the story, since its first brief (the script writes it into the
@@ -483,7 +492,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never |
 | The unit costs, `costs.units` (`costs`) | the general reviewer's added-time finding | never |
 | Each role's dollars by kind of token, turns, tool calls and reads (`roles`) | which role a retro's proposal works on | never |
-| The builder's shell commands by kind and what they carried into later turns (`shell`) | which shell reads a script takes over | never |
+| The builder's shell commands by kind and what they carried into later turns, the seconds its `sleep` commands slept, the commands its shell moved to the background and those it asked to run there, by size (`shell`) | which shell reads a script takes over, how the builder waits, and how much of a command's output it carries | never |
 | Each role's model and effort judged before and after their last change (`models`) | keeping a role's model and effort | never |
 | The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never |
 | The proposals' states (`proposals`) | what the next retro proposes | never |

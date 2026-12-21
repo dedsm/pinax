@@ -493,7 +493,6 @@ export const brief = async (args) => {
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.model_trial ? ` (the model trial ${record.models.builder.model_trial})` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
     referenceLine(record.reference),
     `loop: ${record.loop.source} ${record.loop.commit || ''} ${record.loop.digest.slice(0, 12)}`,
-    `next: ${record.next.step}: ${record.next.why}`,
     '',
     ...(section.text
       ? [`section: ${record.epic_path}, lines ${section.from}–${section.from + section.text.split('\n').length - 1}`, '', section.text]
@@ -623,7 +622,20 @@ const staleOf = (root, list, all) => {
 const touchesDocs = (cfg, paths) =>
   paths.some((p) => matches(cfg.docsPaths || [], p) && !matches(cfg.docsSkip || [], p))
 
-const go = (step, why, run = null) => ({ step, why, run: run || (step === 'stop' ? null : `${ENTRY} ${step === 'review-fix' || step === 'review-tests' ? `review brief ${step.slice(7)}` : step}`) })
+// A step that starts reviewers names their kinds too (`kinds`, in the order they are started), each a brief the next step
+// writes beforehand: the gate writes them all, as `review brief` does.
+const go = (step, why, run = null, kinds = null) => {
+  const out = { step, why, run: run || (step === 'stop' ? null : `${ENTRY} ${step === 'review-fix' || step === 'review-tests' ? `review brief ${step.slice(7)}` : step}`) }
+  const named = kinds || (step === 'review-tests' ? ['tests'] : step === 'review-fix' ? ['fix'] : null)
+  return named?.length ? { ...out, kinds: named } : out
+}
+// The reviewers a step starts, each kind passed by the site that calls it. Their briefs written for HEAD (the gate writes
+// those then due), the command is `review record` once they are started; else the brief of the first kind.
+const reviewGo = (dir, tip, why, kinds, step = 'review') => {
+  const written = kinds.every((k) => fs.existsSync(path.join(dir, `review-brief-${k}-${tip.slice(0, 12)}.md`)))
+  const run = written ? `${ENTRY} review record` : step === 'review' ? `${ENTRY} review brief ${kinds[0]}` : null
+  return go(step, why, run, kinds)
+}
 
 // Why a reviewer is called again: the paths a fix after its review touched.
 const againWhy = (a) =>
@@ -763,7 +775,7 @@ const specState = (root, cfg, story) => {
   if (stopped.length) return go('stop', `a rejected critical or high finding (${stopped.join(', ')}) waits for David`)
   const done = new Set(records.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
   const missing = ['spec', ...calledBy(cfg, spec.paths)].filter((k) => !done.has(k))
-  if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
+  if (missing.length) return reviewGo(dir, tip, `no review yet by ${missing.join(', ')}`, missing)
   const from = base(root, cfg)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
@@ -771,13 +783,13 @@ const specState = (root, cfg, story) => {
   if (stale) return stale
   // Once the round of fixes is answered, a reviewer the paths call reads it again: one re-read per round.
   const again = calledAgain(root, cfg, from, spec.commits, records)
-  if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
+  if (again.length) return reviewGo(dir, tip, againWhy(again[0]), [again[0].kind])
   // A critical or high finding fixed, in any record: a spec reviewer reads the change again, an architecture review
   // made since standing in for nothing.
   // The re-read is owed once: a spec review made after the last commit that fixed a critical or high finding settles
   // it, and later rounds of lower fixes call no other.
   if (fixedSince(root, from, spec.commits, records, lastWith(records, 'spec'), (f) => SEVERE.has(f.severity))) {
-    return go('review', 'a critical or high finding was fixed: a spec reviewer reads the change again', `${ENTRY} review brief spec`)
+    return reviewGo(dir, tip, 'a critical or high finding was fixed: a spec reviewer reads the change again', ['spec'])
   }
   return outgoing(root, cfg, dir, story, tip)
 }
@@ -890,7 +902,7 @@ export const state = (root, cfg, story) => {
     ...calledBy(cfg, changed),
   ]
   const missing = due.filter((k) => !kinds(after).has(k))
-  if (missing.length) return go('review', `no review yet by ${missing.join(', ')}`, `${ENTRY} review brief ${missing[0]}`)
+  if (missing.length) return reviewGo(dir, tip, `no review yet by ${missing.join(', ')}`, missing)
   const open = all.filter((f) => !f.answer)
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
   // An answer names its fix by commit; one whose commit the branch holds neither by hash nor by patch (a rebase that
@@ -900,17 +912,17 @@ export const state = (root, cfg, story) => {
   // Once the round of fixes is answered, a reviewer the paths call reads it again when a fix after its review touches
   // them: one re-read per round.
   const again = calledAgain(root, cfg, from, mine, after)
-  if (again.length) return go('review', againWhy(again[0]), `${ENTRY} review brief ${again[0].kind}`)
+  if (again.length) return reviewGo(dir, tip, againWhy(again[0]), [again[0].kind])
   // The fix of a red CI run: the fix reviewer reads the commits since the red head (AC93).
   if (redAt && !fixRead(root, from, mine, records, redAt)) {
-    return go('review-fix', `CI failed at ${redAt.slice(0, 12)}: a reviewer reads the fix, the commits since it`)
+    return reviewGo(dir, tip, `CI failed at ${redAt.slice(0, 12)}: a reviewer reads the fix, the commits since it`, ['fix'], 'review-fix')
   }
   const fixes = fixesFrom(records, after, level)
   // At high risk every commit after the reviews is a fix the reviewer reads; on a fixed finding's ground the read is
   // owed once, settled by a review of the fixes made after the last commit that fixed one.
   const owed = fixes && (level === 'high' ? sinceReview(root, from, mine, fixes.record).length > 0 : fixedSince(root, from, mine, records, lastWith(records, 'fix'), () => true))
   if (owed) {
-    return go('review-fix', level === 'high' ? 'at high risk a reviewer reads the fixes' : fixes.severe ? 'a critical or high finding was fixed: a reviewer reads the fix' : 'a finding was fixed: a reviewer reads the fixes before ready')
+    return reviewGo(dir, tip, level === 'high' ? 'at high risk a reviewer reads the fixes' : fixes.severe ? 'a critical or high finding was fixed: a reviewer reads the fix' : 'a finding was fixed: a reviewer reads the fixes before ready', ['fix'], 'review-fix')
   }
   // The audit (D-030): before ready, once a build's reviews are settled, a reviewer reads the builder's own trail (its
   // words and the commands it ran, from its transcript) against the records, its findings answered as any review's. An
@@ -918,7 +930,7 @@ export const state = (root, cfg, story) => {
   // the reviewer of the fixes reads), calls another.
   if (cfg.models.reviewers.audit) {
     const audit = lastWith(after, 'audit')
-    if (!audit) return go('review', "no audit yet: a reviewer reads the builder's trail against the records before ready", `${ENTRY} review brief audit`)
+    if (!audit) return reviewGo(dir, tip, "no audit yet: a reviewer reads the builder's trail against the records before ready", ['audit'])
     const own = new Set(
       (audit.reviews || [])
         .filter((v) => v.kind === 'audit')
@@ -929,7 +941,7 @@ export const state = (root, cfg, story) => {
     )
     const later = sinceReview(root, from, mine, audit).filter((c) => !own.has(c.sha))
     if (later.length) {
-      return go('review', `the audit read the trail up to ${(audit.head || audit.commit || '').slice(0, 12)}, and ${later.length} commit${later.length > 1 ? 's' : ''} came after it: a reviewer reads the trail again before ready`, `${ENTRY} review brief audit`)
+      return reviewGo(dir, tip, `the audit read the trail up to ${(audit.head || audit.commit || '').slice(0, 12)}, and ${later.length} commit${later.length > 1 ? 's' : ''} came after it: a reviewer reads the trail again before ready`, ['audit'])
     }
   }
   return outgoing(root, cfg, dir, story, tip)
@@ -948,19 +960,25 @@ const offBrief = (root, cfg, story, session) => {
   return split.length ? offText(briefed, split) : null
 }
 
-export const next = async (args) => {
-  const root = top()
-  const cfg = config()
-  const { positional, opts } = options(args)
-  const story = currentStory(root, cfg, opts.story || positional[0])
+// What `next` prints, and what each step ends with: the story, the step, why and the command, with the fixes the branch
+// holds and the note on a build off its brief.
+export const nextOf = (root, cfg, story, session = process.env.CLAUDE_CODE_SESSION_ID) => {
   const s = state(root, cfg, story)
-  const off = isSpec(story) ? null : offBrief(root, cfg, story, opts.session || process.env.CLAUDE_CODE_SESSION_ID)
+  const off = isSpec(story) ? null : offBrief(root, cfg, story, session)
   const fixes = fixesNow(root, cfg, story)
   const said = fixes.map((f) => `${f.id} in ${f.commit ? f.commit.slice(0, 12) : 'none the branch holds'}${f.commit !== f.was ? ` (was ${f.was.slice(0, 12)})` : ''}`)
   return {
     data: { story, ...s, ...(off ? { off_brief: off } : {}), ...(fixes.length ? { fixes } : {}) },
     text: `${story}: ${s.step}: ${s.why}${s.run ? `\nrun: ${s.run}` : ''}${said.length ? `\nfixes: ${said.join(', ')}` : ''}${off ? `\nnote: ${off}; the brief only says the effort, the session sets it` : ''}`,
   }
+}
+
+export const next = async (args) => {
+  const root = top()
+  const cfg = config()
+  const { positional, opts } = options(args)
+  const story = currentStory(root, cfg, opts.story || positional[0])
+  return nextOf(root, cfg, story, opts.session || process.env.CLAUDE_CODE_SESSION_ID)
 }
 
 // Each finding answered by a fix, by the commit that holds it now on the branch (by patch identity, through a
@@ -1110,9 +1128,14 @@ const rerateLines = (cfg, said, mine, gate, risk) => {
 const writeBrief = (cfg, dir, kind, of, range, lines, story = {}) => {
   const name = `review-brief-${kind}-${of.slice(0, 12)}`
   const file = path.join(dir, `${name}.md`)
+  const text = `${lines.join('\n')}\n`
   fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(file, `${lines.join('\n')}\n`)
-  writeJson(path.join(dir, `${name}.json`), { kind, head: of, range, at: now() })
+  // A brief already written with these very words stands: the gate wrote it, and the reviewer reads it as it was.
+  const kept = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text && fs.existsSync(path.join(dir, `${name}.json`))
+  if (!kept) {
+    fs.writeFileSync(file, text)
+    writeJson(path.join(dir, `${name}.json`), { kind, head: of, range, at: now() })
+  }
   return { file, model: reviewerModel(cfg, kind, story), range }
 }
 
@@ -1153,6 +1176,35 @@ const specBrief = (root, cfg, story, kind) => {
   ]
   lines.push(...diffOf(root, cfg, range, lines), '', ...answerFor(kind))
   return writeBrief(cfg, dir, kind, tip, range, lines)
+}
+
+// The effort every reviewer runs at, whatever the build session's: the one its agent's definition sets, which Claude
+// Code starts it at. Null when the checkout's definition sets none.
+const READER = '.claude/agents/pinax-reader.md'
+export const readerEffort = (root) => {
+  const file = path.join(root, READER)
+  const front = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n/) : null
+  return front?.[1].match(/^effort:\s*(\S+)\s*$/m)?.[1] || null
+}
+
+// The line that starts a reviewer on a brief the script wrote, as `review brief` prints it and the gate prints it for each
+// reviewer then due.
+export const briefLine = (root, made, kind) => {
+  const file = path.relative(root, made.file)
+  const effort = readerEffort(root)
+  return {
+    file,
+    effort,
+    text: `Start a fresh reviewer with the Agent tool, as subagent_type pinax-reader on ${made.model}${effort ? ` at effort ${effort}` : ''}, its description "review: ${kind}", its prompt only: Read ${file} and do what it says.`,
+  }
+}
+
+// The briefs of the reviewers the next step starts, written when they are due (the gate's passing): each kind's lines to
+// start it, in the order `next` names them. None for a step that starts no reviewer.
+export const dueBriefs = (root, cfg, story) => {
+  const s = state(root, cfg, story)
+  if (!s.kinds || !['review-tests', 'review', 'review-fix'].includes(s.step)) return []
+  return s.kinds.map((kind) => briefLine(root, reviewBrief(root, cfg, story, kind), kind).text)
 }
 
 export const reviewBrief = (root, cfg, story, kind) => {

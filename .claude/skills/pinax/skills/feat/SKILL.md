@@ -29,25 +29,36 @@ $ARGUMENTS
 ## Sequence
 
 `node .claude/skills/pinax/loop/loop.mjs next` names the step the change is at, why, and the command to run, from the
-branch's commits and the records in `tmp/loop/<story>/`. Run it after every step and do what it says; a session that
-stopped resumes there. A step exits 0 done, 1 a verdict against the change, 2 refused, 3 the loop failed: on 3, stop
-and say so with its output, and never work around it. Run every command from the checkout's root.
+branch's commits and the records in `tmp/loop/<story>/`. Every step ends with what `next` would print after it, in
+its words: do what that says, and run `next` alone only to resume a session that stopped. A step exits 0 done, 1 a
+verdict against the change, 2 refused, 3 the loop failed: on 3, stop and say so with its output, and never work around
+it. Run every command from the checkout's root.
+
+How you wait and what you read cost a request at your whole context each. Run every command a step runs (the gate, the
+tests, the full check, `ci`) in the foreground with the Bash tool's timeout at its longest, 600000: every command the
+loop runs ends within ten minutes. The background is for work whose result the next step does not need, and you never
+`sleep` to wait or to poll a command, nor read its output file in rounds; when a command is moved to the background,
+end the turn and wait for its notification. Every command, in the foreground or the background, prints what the next
+step needs: a loop step its summary, a test or a check its result and its failures; send a longer log to a file under
+`tmp/` and read the lines you need of it (its end, a failure), never the whole.
 
 1. **Brief**: `loop.mjs brief <epic> <story>`. Not ready: stop and say why. It prints the story: its criteria, its
    departures from brain, the brain lines that define its behaviour, its done check, its risk and the models.
 2. **Tests**: black-box tests in `tests/tests/` that prove each criterion, each named for it (`ac<n>_...`). Commit
    test paths alone: `git commit -m "test(<crate>): <what>" -m "<why>" -m "Story: <id>"`.
 3. **Red**: `loop.mjs red`. Not red: fix in a new tests-only commit and run it again.
-4. **Tests review**: `loop.mjs review brief tests`; start the reviewer it names; `loop.mjs review record tests <agent
-   id>`. Answer each finding: a tests-only commit and `review answer <id> --fixed <commit>`, then red again; or
+4. **Tests review**: `loop.mjs review brief tests`; start the reviewer it names; `loop.mjs review record` (or `review
+   record tests <agent id>`). Answer each finding: a tests-only commit and `review answer <id> --fixed <commit>`, then red again; or
    `--reject "<why>"`.
 5. **Build**: the code that makes the tests pass. Never weaken a test; a wrong test is changed in a commit of its own.
    Mark the story done in its epic (`- **Status**: done`). Commit with the `Story:` trailer.
-6. **Gate**: `loop.mjs gate`. Failed: fix, commit, gate again.
-7. **Review**: for each reviewer `next` names, `loop.mjs review brief <kind>`, start it (the Agent tool,
-   `subagent_type: pinax-reader`, on the model the brief names, its description `review: <kind>`, its prompt only
-   `Read <brief> and do what it says.`), then `review record <kind> <agent id>`. Start the reviewers `next` names in
-   parallel. A reviewer whose transcript ends without its findings block is asked once more with SendMessage, in the
+6. **Gate**: `loop.mjs gate`, in the foreground. Failed: fix, commit, gate again.
+7. **Review**: a passing gate has written the brief of each reviewer then due and printed the line that starts it; start
+   them all in one message (the Agent tool, `subagent_type: pinax-reader`, on the model its line names, its description
+   `review: <kind>`, its prompt only `Read <brief> and do what it says.`), then `loop.mjs review record` with no agent id
+   records every finished one (`review record <kind> <agent id>` records one). A reviewer `next` names later, the audit
+   or a reviewer of fixes, is briefed by `review brief <kind>`, the reviewers a step names started in one message. A
+   reviewer whose transcript ends without its findings block is asked once more with SendMessage, in the
    words `review record` prints, then recorded again; a second miss starts another reviewer. Last before ready, `next`
    names the audit: a reviewer on Sonnet that reads your own trail (what you said, ran and wrote) against the records;
    its findings are answered as any review's.
@@ -55,7 +66,7 @@ and say so with its output, and never work around it. Run every command from the
    the build for the owner: say so with the finding and your reason, and go no further. After the fixes, gate again;
    `next` calls the reviewer of the fixes on any fixed finding, and the architecture reviewer again on a fix that
    touches the declaration, its check or a decision record.
-9. **Ready, push, CI, land**: `loop.mjs ready`, `push`, `ci` (the Bash tool's timeout at 300000; again while it says
+9. **Ready, push, CI, land**: `loop.mjs ready`, `push`, `ci` (the Bash tool's timeout at 600000; again while it says
    running), `land`. `push` squashes the story into one commit with `git commit` (signed, its hooks run): HEAD is then
    that commit, and the story's own commits stay under `refs/pinax/landed/<id>`. A CI fix is a new commit on it. When
    `origin/main` moves under the build, `git rebase origin/main`, then `next`.

@@ -73,7 +73,7 @@ test("the brief prints the story's section and brain's cited lines as a referenc
   const records = fs.readdirSync(w.records)
   for (const f of ['facts.md', 'scout-brief.md', 'scout.json', 'digest.md']) assert.ok(!records.includes(f), `no ${f}: ${records}`)
   assert.equal(record.next.step, 'tests', 'from the brief straight to the tests')
-  assert.match(text, /^next: tests: /m)
+  assert.match(text, /^ST01: tests: /m)
   // No scout step is left in the loop.
   assert.equal(w.loop('scout', 'record', 'a1').status, 2, 'scout is no step of the loop')
 })
