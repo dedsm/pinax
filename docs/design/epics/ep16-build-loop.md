@@ -1950,7 +1950,7 @@ carry is $2.72 a build of it. Expected change in cost: 0.
 
 - **Size**: S: one measure, recorded and summed.
 - **Risk**: medium: `.claude/**` is a medium trigger; no verdict reads the new measure.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST98
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

@@ -14,7 +14,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
-import { dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf } from './span.mjs'
+import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
 import { baselineOf, builds } from './tally.mjs'
 import {
   allRecords,
@@ -29,6 +29,7 @@ import {
   git,
   head,
   isSpec,
+  KINDS,
   LEVELS,
   loopInfo,
   now,
@@ -111,6 +112,29 @@ const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
   }
 }
 
+// The builder's own requests by the loop's step (ST101), the step each ran in as `carry` reads it: each step's requests,
+// its dollars by kind of token at the model's prices, the mean context its requests carried, and the findings answered
+// in it (`answered`: the times of the answers). A request on a model with no price counts its tokens' context and no
+// dollars, as the carry does.
+const stepsOf = (requests, answered, stepAt, prices) => {
+  const by = {}
+  const of = (name) => (by[name] = by[name] || { requests: 0, by_kind: zero(), context: 0, findings: 0 })
+  for (const r of requests) {
+    const x = of(stepAt(r.at))
+    const p = priceOf(prices, r.model)
+    x.requests += 1
+    x.context += r.context
+    if (p) add(x.by_kind, dollarsByKind(r.usage, p))
+  }
+  for (const t of answered) of(stepAt(t)).findings += 1
+  return Object.fromEntries(
+    Object.entries(by).map(([name, x]) => [
+      name,
+      { requests: x.requests, dollars: round(sum(x.by_kind), 4), by_kind: Object.fromEntries(KINDS.map((k) => [k, round(x.by_kind[k], 6)])), context_mean: x.requests ? Math.round(x.context / x.requests) : null, findings: x.findings },
+    ]),
+  )
+}
+
 // What the builder's reads cost to carry (D-030), from its transcript: each tool call's result in tokens (the context's
 // growth to the next request less that request's output, shared among its calls by their characters; at most one token
 // for two characters, so a notice that lands between two requests is not taken for a result), times the requests that
@@ -118,7 +142,7 @@ const forecastOf = (root, cfg, said, mine, measured, dollars, rerating) => {
 // read once by each request after. By tool and by the loop's step the call ran in (the last step the story's events
 // started before it). And each compaction (P41): when, in which step, the context before and after, and the requests
 // and cache reads that followed until the next. Null with no transcript.
-const trailOf = (transcript, span, events, prices) => {
+const trailOf = (transcript, span, events, prices, answered = []) => {
   if (!fs.existsSync(transcript)) return null
   const inside = insideOf(span)
   const requests = []
@@ -146,7 +170,7 @@ const trailOf = (transcript, span, events, prices) => {
     if (!byKey.has(r.key)) {
       const u = r.message.usage || {}
       byKey.set(r.key, requests.length)
-      requests.push({ at: t, model: r.model, context: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), output: u.output_tokens || 0, cache_read: u.cache_read_input_tokens || 0 })
+      requests.push({ at: t, model: r.model, usage: u, context: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), output: u.output_tokens || 0, cache_read: u.cache_read_input_tokens || 0 })
     }
     for (const b of r.message.content || []) if (b?.type === 'tool_use') calls.push({ id: b.id, at: byKey.get(r.key), time: t, name: b.name, input: JSON.stringify(b.input || {}).length })
   }
@@ -154,6 +178,7 @@ const trailOf = (transcript, span, events, prices) => {
   const steps = events.filter((e) => e.step && e.at).map((e) => ({ step: e.step, at: Date.parse(e.at) })).sort((x, y) => x.at - y.at)
   const stepAt = (t) => [...steps].reverse().find((e) => e.at <= t)?.step || 'before the brief'
   const ends = compactions.map((c) => c.from)
+  const spent = stepsOf(requests, answered, stepAt, prices)
   const carry = { tokens: 0, carried: 0, dollars: 0, by_tool: {}, by_step: {} }
   const byRequest = new Map()
   for (const c of calls) byRequest.set(c.at, [...(byRequest.get(c.at) || []), c])
@@ -184,6 +209,7 @@ const trailOf = (transcript, span, events, prices) => {
   const rounded = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1].dollars - a[1].dollars).map(([k, v]) => [k, { ...v, dollars: round(v.dollars, 4) }]))
   return {
     carry: { ...carry, dollars: round(carry.dollars, 4), by_tool: rounded(carry.by_tool), by_step: rounded(carry.by_step) },
+    steps: spent,
     compactions: compactions.map((c, k) => {
       const until = compactions[k + 1]?.from ?? requests.length
       const after = requests.slice(c.from, until)
@@ -383,7 +409,9 @@ export const report = async (args) => {
     usage,
     // What the builder's tool results cost to carry, by tool and by step, and each compaction of its session (D-030,
     // P41).
-    ...((t) => ({ carry: t?.carry || null, compactions: t ? t.compactions.map((c) => ({ ...c, findings_after: reviews.flatMap((r) => r.reviews || []).filter((v) => Date.parse(v.at || '') > Date.parse(c.at)).reduce((n, v) => n + (v.findings || []).length, 0) })) : null }))(trailOf(transcript, span, events, cfg.prices)),
+    // The builder's own requests by loop step, with the findings answered in each (ST101); absent from a report written
+    // before, which the tally reads as not measured.
+    ...((t) => ({ carry: t?.carry || null, steps: t?.steps || null, compactions: t ? t.compactions.map((c) => ({ ...c, findings_after: reviews.flatMap((r) => r.reviews || []).filter((v) => Date.parse(v.at || '') > Date.parse(c.at)).reduce((n, v) => n + (v.findings || []).length, 0) })) : null }))(trailOf(transcript, span, events, cfg.prices, findings.filter((f) => f.answer?.at).map((f) => Date.parse(f.answer.at)).filter(Number.isFinite))),
     // A declared model trial the brief put the story in (D-030): the tally counts the build there, not apart.
     trials: said.models?.trials || [],
     loop,

@@ -144,3 +144,61 @@ test("a step's output piped whole, however long: the loop exits once stdout has 
   assert.ok(got.out.length > 200000, `a long output: ${got.out.length}`)
   assert.equal(JSON.parse(got.out).facts.length, 4000, 'all of it, parsed')
 })
+
+// A build's steps as its report records them (AC101a): the requests, the dollars by kind of token, the mean context and
+// the findings answered, each step's.
+const stepOf = (requests, dollars, context_mean, findings, by_kind = { input: 0, output: dollars * 0.1, cache_read: dollars * 0.6, cache_write: dollars * 0.3 }) => ({ requests, dollars, by_kind, context_mean, findings })
+
+test("ac101b: the tally sums the builder's steps over the counted builds by size, under a measure whose entry names the decision it serves", () => {
+  const w = world('steps-sum')
+  built(w, 'ST10', 1, { size: 'S', steps: { brief: stepOf(10, 0.5, 50000, 0), gate: stepOf(10, 1.5, 100000, 2) } })
+  built(w, 'ST11', 2, { size: 'S', steps: { gate: stepOf(20, 2.5, 200000, 1) } })
+  built(w, 'ST12', 3, { size: 'M', steps: { gate: stepOf(5, 1, 80000, 4) } })
+  // A run that stopped and a change to the specs alone, each with steps: neither is a counted build.
+  built(w, 'ST13', 4, { size: 'S', status: 'stopped', steps: { gate: stepOf(100, 50, 100000, 9) } })
+  w.report('spec-abc', { ...reportOf('spec-abc', { dollars: 4, at: '2026-12-10T05:00:00Z', start: '2026-12-10T04:50:00Z', end: '2026-12-10T05:00:00Z' }), steps: { gate: stepOf(100, 50, 100000, 9) } })
+  const { out, text } = tallied(w)
+  assert.ok(out.steps?.by_size, `the tally sums the steps: ${Object.keys(out)}`)
+  const s = out.steps.by_size.S
+  assert.equal(s.builds, 2)
+  assert.deepEqual(out.steps.not_measured, [], 'a stopped run or a change to the specs is neither summed nor named')
+  assert.deepEqual([s.steps.gate.requests, s.steps.gate.dollars, s.steps.gate.findings], [30, 4, 3])
+  assert.equal(Math.round(s.steps.gate.context_mean), 166667, 'the mean over every request, not over builds')
+  assert.deepEqual([s.steps.brief.requests, s.steps.brief.findings], [10, 0])
+  const kinds = s.steps.gate.by_kind
+  assert.deepEqual(['input', 'output', 'cache_read', 'cache_write'].map((k) => Math.round(kinds[k] * 100) / 100), [0, 0.4, 2.4, 1.2])
+  assert.deepEqual([out.steps.by_size.M.builds, out.steps.by_size.M.steps.gate.requests], [1, 5], 'each size apart')
+  lineOf(text, 'steps S', '2 builds', 'gate 30 requests', '$4.00', 'mean context 166,667', '3 findings')
+  lineOf(text, 'steps M', '1 build', 'gate 5 requests')
+  // The measure's entry in the config names the decision it serves, and the tally prints the measure under it.
+  const entry = out.measures.find((m) => m.key === 'steps')
+  assert.ok(entry, `the config declares the steps measure: ${JSON.stringify(out.measures.map((m) => m.key))}`)
+  assert.match(entry.decision, /who fixes findings.*at what context/)
+  assert.match(entry.decision, /when to compact/)
+  assert.ok(!out.undeclared.includes('steps'), 'declared')
+  const lines = text.split('\n')
+  const heading = lines.findIndex((l) => l === `== ${entry.decision}`)
+  const under = heading < 0 ? [] : lines.slice(heading + 1)
+  const own = under.slice(0, Math.max(0, under.findIndex((l) => l.startsWith('== '))) || under.length)
+  assert.ok(own.some((l) => l.startsWith('steps S')), `printed under its decision: ${text}`)
+})
+
+test("ac101c: a report written before the steps were recorded is read, its steps shown as not measured", () => {
+  const w = world('steps-before')
+  built(w, 'ST10', 1, { size: 'S', steps: { gate: stepOf(10, 1, 100000, 1) } })
+  built(w, 'ST11', 2, { size: 'S' })
+  const { out, text } = tallied(w)
+  assert.ok(out.steps?.by_size, `the tally sums the steps: ${Object.keys(out)}`)
+  assert.deepEqual(out.steps.not_measured, ['ST11'])
+  assert.equal(out.steps.by_size.S.builds, 1, 'the measured build alone is summed')
+  assert.equal(out.steps.by_size.S.steps.gate.requests, 10)
+  lineOf(text, 'steps', 'not measured', 'ST11')
+  // With no build measured, the tally says so rather than printing zeros.
+  const none = world('steps-none')
+  built(none, 'ST10', 1, { size: 'S' })
+  const bare = tallied(none)
+  assert.ok(bare.out.steps?.by_size, 'the tally sums the steps')
+  assert.deepEqual(bare.out.steps.by_size, {})
+  assert.deepEqual(bare.out.steps.not_measured, ['ST10'])
+  lineOf(bare.text, 'steps', 'not measured', 'ST10')
+})

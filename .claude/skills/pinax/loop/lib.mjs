@@ -913,14 +913,16 @@ export const kindsAt = (table, x) => {
   const read = { input: ((t.input || 0) * p.input) / 1e6, output: ((t.output || 0) * p.output) / 1e6, cache_read: ((t.cache_read || 0) * p.cache_read) / 1e6 }
   return { ...read, cache_write: Math.max(0, x.dollars - read.input - read.output - read.cache_read) }
 }
+// A spending's dollars from its kinds of token, and the kinds each rounded.
+const totalOf = (kinds) => ({ dollars: cents(KINDS.reduce((n, k) => n + kinds[k], 0), 4), by_kind: Object.fromEntries(KINDS.map((k) => [k, cents(kinds[k], 6)])) })
 // An agent's or a role's spending at today's prices.
 const spentToday = (prices, then, x) => {
   const kinds = Number.isFinite(x?.dollars) ? kindsAt(then, x) : null
   const today = kinds && kindsToday(prices, then, x.model, kinds)
   if (!today) return x
-  return { ...x, dollars: cents(KINDS.reduce((n, k) => n + today[k], 0), 4), by_kind: Object.fromEntries(KINDS.map((k) => [k, cents(today[k], 6)])) }
+  return { ...x, ...totalOf(today) }
 }
-// A report at today's prices: each agent's and each role's dollars, the run's, and the carry's (its tool results
+// A report at today's prices: each agent's and each role's dollars, the run's, the builder's steps', and the carry's (its tool results
 // written once to the hour's cache and read again by the requests after them); as written when today's priced it,
 // null when it names a table the config does not keep.
 export const reportToday = (prices, r) => {
@@ -948,7 +950,13 @@ export const reportToday = (prices, r) => {
   }
   const each = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, carried(v)]))
   const carry = r.carry ? { ...carried(r.carry), by_tool: each(r.carry.by_tool), by_step: each(r.carry.by_step) } : r.carry
-  return { ...r, usage, carry }
+  // The builder's steps: each step's dollars by kind of token at today's rates, as its model's are.
+  const stepToday = (v) => {
+    const today = v?.by_kind && kindsToday(prices, then, model, v.by_kind)
+    return today ? { ...v, ...totalOf(today) } : v
+  }
+  const steps = r.steps ? Object.fromEntries(Object.entries(r.steps).map(([k, v]) => [k, stepToday(v)])) : r.steps
+  return { ...r, usage, carry, ...(r.steps ? { steps } : {}) }
 }
 // What a dollar of `rs`' builds as their reports were written is at today's prices: the factor an amount set against
 // them at an earlier table (a proposal's expected change) is read again by, its kinds of token unknown; 1 when none

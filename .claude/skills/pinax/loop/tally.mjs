@@ -16,6 +16,7 @@
 // M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
+import { add, zero } from './span.mjs'
 import {
   KINDS,
   LEVELS,
@@ -1049,6 +1050,29 @@ export const tallyOf = (root, cfg) => {
       }
     }
   }
+  // The builder's own requests by loop step, summed by size over the builds that recorded them; the others named.
+  const steps = { by_size: {}, not_measured: [] }
+  for (const r of lastLanded) {
+    if (!r.steps || typeof r.steps !== 'object') {
+      steps.not_measured.push(r.story)
+      continue
+    }
+    const size = (steps.by_size[sizeOf(r) || 'unsized'] = steps.by_size[sizeOf(r) || 'unsized'] || { builds: 0, steps: {} })
+    size.builds += 1
+    for (const [name, v] of Object.entries(r.steps)) {
+      const x = (size.steps[name] = size.steps[name] || { requests: 0, dollars: 0, by_kind: zero(), context: 0, findings: 0 })
+      x.requests += v.requests || 0
+      x.dollars += v.dollars || 0
+      if (v.by_kind) add(x.by_kind, { ...zero(), ...v.by_kind })
+      x.context += (v.context_mean || 0) * (v.requests || 0)
+      x.findings += v.findings || 0
+    }
+  }
+  for (const size of Object.values(steps.by_size)) {
+    size.steps = Object.fromEntries(
+      Object.entries(size.steps).map(([name, { context, ...x }]) => [name, { ...x, dollars: round(x.dollars, 4), by_kind: Object.fromEntries(KINDS.map((k) => [k, round(x.by_kind[k], 6)])), context_mean: x.requests ? Math.round(context / x.requests) : null }]),
+    )
+  }
   return {
     measures,
     undeclared: PRINTED.filter((key) => !measures.some((m) => m.key === key)),
@@ -1066,6 +1090,7 @@ export const tallyOf = (root, cfg) => {
     spec_runs: specRunsOf,
     compacted,
     carry: { ...carry, dollars: round(carry.dollars, 2) },
+    steps,
     roles: ranked,
     shell: shellKinds,
     models,
@@ -1132,6 +1157,20 @@ const LINES = {
     if (!t.carry.builds) return ['carry: no build recorded it yet']
     const top = (o) => Object.entries(o).sort((a, b) => b[1].dollars - a[1].dollars).slice(0, 6).map(([k, v]) => `${k} ${money(v.dollars)} (${v.calls} calls, ${grouped(v.tokens)} tokens carried ${grouped(v.carried)})`).join(', ')
     return [`carry over ${t.carry.builds} build${t.carry.builds === 1 ? '' : 's'}: ${money(t.carry.dollars)} to write the builder's tool results and read them again in every later request`, `carry by tool: ${top(t.carry.by_tool)}`, `carry by step: ${top(t.carry.by_step)}`]
+  },
+  steps: (t) => {
+    const sizes = Object.entries(t.steps.by_size)
+    const missing = t.steps.not_measured.length ? [`steps: ${t.steps.not_measured.length} build${t.steps.not_measured.length === 1 ? '' : 's'} not measured (a report with no steps: from before they were recorded, or a run with no transcript): ${t.steps.not_measured.join(', ')}`] : []
+    if (!sizes.length) return t.steps.not_measured.length ? missing : ['steps: no build recorded them yet']
+    return [
+      ...sizes.map(
+        ([size, v]) =>
+          `steps ${size} (${v.builds} build${v.builds === 1 ? '' : 's'}): ${Object.entries(v.steps)
+            .map(([name, x]) => `${name} ${grouped(x.requests)} requests ${money(x.dollars)} (${KINDS.map((k) => `${k.replace('_', ' ')} ${money(x.by_kind[k])}`).join(', ')}), mean context ${grouped(x.context_mean ?? 0)}, ${x.findings} findings answered`)
+            .join('; ')}`,
+      ),
+      ...missing,
+    ]
   },
   proposals: (t, cfg) => [`proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`],
 }
