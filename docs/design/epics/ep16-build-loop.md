@@ -2360,3 +2360,34 @@ Expectations (P69): about −3 minutes on the median build at M medium and at S,
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST113: Loop XLIII: the epic reader runs on a fresh machine, and a decision on a proposal runs no Rust phase
+
+Two faults met on 2026-12-21 while driving from a new machine. `scripts/dev epic` runs cargo offline without the
+fetch `test`, `check` and `cargo` make first, so on a cargo home that never fetched the workspace's crates it fails
+("no matching package named `regex`") before it reads an epic. And the proposals list is in neither the class of
+documents nor the class of the loop's own files, so a spec change that records a retro's decision (every
+`retro decide`) runs every Rust phase: ST112's spec gate ran clippy, the build and 1,727 tests, 120 s of wall, for a
+change no Rust phase reads.
+
+- **AC113a** `test`: `scripts/dev epic next` on a cargo home that holds none of the workspace's crates fetches them
+  and prints the next ready story, as `scripts/dev test` does on the same home.
+- **AC113b** `test`: the proposals list is in the class of the loop's own files, and the test of the paths that class
+  never takes still holds: `scripts/dev check` on a change of the proposals list and the loop's epic alone runs no
+  Rust phase and says what it left out and why.
+- **AC113c** `doc`: AGENTS.md (Commands) and the loop's README name the proposals list among the loop's own files.
+
+Brain's behaviour (brain.py lines): — (the loop's own commands)
+
+Expectations: a spec change that records a proposal's decision runs about 120 s less of the full check (measured
+cold once, on one machine); a new machine reads the epics without a hand-made fetch.
+
+- **Size**: S: two small corrections of what `scripts/dev` decides before it runs, kept together because both met
+  the same new machine and each alone would pay a build's fixed cost for little.
+- **Risk**: medium: `scripts/**` and `.claude/**` are medium triggers, and AC113b narrows what the full check runs,
+  held by the test of the paths the class never takes.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
