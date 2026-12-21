@@ -5,8 +5,8 @@
 #       The epic and the story to build, as JSON; exit 1 with the reasons when nothing is ready.
 #   scripts/dev test [--junit <file>] <path>…
 #       The tests at each path, in the sandbox, in one cargo-nextest run: a black-box test file
-#       (tests/tests/<name>.rs), one test in it (tests/tests/<name>.rs::<test name>), a crate's integration test file
-#       (crates/<name>/tests/<file>.rs), a crate (crates/<name>, or any path inside it), or the build loop's own tests
+#       (tests/tests/<name>.rs, a module of the one black-box binary), one test in it (tests/tests/<name>.rs::<test
+#       name>), a crate's integration test file (crates/<name>/tests/<file>.rs), a crate (crates/<name>, or any path inside it), or the build loop's own tests
 #       (.claude/skills/pinax/test, run with node --test). Exits with nextest's status: 100 a test failed, 101 the
 #       tests did not build. --junit writes the run's JUnit report to <file> (the loop's red step reads it): nextest's,
 #       node's for the loop's own tests, or both merged into one.
@@ -38,9 +38,10 @@
 #       run's speed factor, by which the loop divides each CPU figure.
 #       --without <check> leaves out scripts/check.d/<check> and says so, for a CI job whose others run it (the
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
-#       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests (nextest's --partition count:<i>/<n>,
-#       every test in exactly one share), each share in a CI job of its own: the build in each, formatting, clippy and
-#       the conformance checks in the first share, the doctests (when a crate holds a doc example) in the last, so no
+#       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests, balanced by their measured time
+#       (scripts/shares.mjs over scripts/test-times.json; a test with no measure placed by count; every test in exactly
+#       one share), each share in a CI job of its own: the build in each, formatting, clippy and the conformance checks
+#       in the first share (counted in its load), the doctests (when a crate holds a doc example) in the last, so no
 #       share pays for them twice.
 #       --no-run builds what the tests need and runs none of them, nor the doctests: CI's run of a merge to main whose
 #       tree its pull request already passed, when its compile cache's key is new, so the cache it saves holds what
@@ -69,7 +70,7 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
 fi
 
 usage() {
-    sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,/^[^#]/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -87,6 +88,11 @@ package_of() {
     while [[ $d != . && $d != / && ! -f $d/Cargo.toml ]]; do d=$(dirname "$d"); done
     [[ -f $d/Cargo.toml && $d != . ]] || { echo "scripts/dev: $1 is in no crate" >&2; return 2; }
     sed -n 's/^name = "\(.*\)"$/\1/p' "$d/Cargo.toml" | head -n 1
+}
+
+# The one test target of the black-box tests' crate (its manifest's [[test]] name), whose modules are its test files.
+test_target() {
+    sed -n '/^\[\[test\]\]/,/^\[/s/^name = "\(.*\)"$/\1/p' "$(dirname "$(dirname "$1")")/Cargo.toml" | head -n 1
 }
 
 # The binaries the black-box tests drive (PINAX_BIN, PINAX_ARCHCHECK, and the epic reader at PINAX_XTASK), each built
@@ -109,9 +115,9 @@ inside_test() {
         junit=$2
         shift 2
     fi
-    # One nextest filterset for every Rust path (each test file a binary, each crate a package), so one run, and one
-    # JUnit report, covers them all; the loop's own tests run with node.
-    local p path name pkg expr loop_tests=() exprs=() pkgs=()
+    # One nextest filterset for every Rust path (a black-box file a module of one binary, a crate's test file a binary,
+    # each crate a package), so one run, and one JUnit report, covers them all; the loop's own tests run with node.
+    local p path name pkg file expr loop_tests=() exprs=() pkgs=()
     for p in "$@"; do
         path=${p%%::*}
         name=
@@ -120,10 +126,18 @@ inside_test() {
             # A folder is every test file in it (node --test takes files, not folders).
             if [[ -d $path ]]; then loop_tests+=("${path%/}"/*.test.mjs); else loop_tests+=("$path"); fi
             continue
-        elif [[ $path == tests/tests/*.rs || $path == crates/*/tests/*.rs ]]; then
+        elif [[ $path == tests/tests/*.rs ]]; then
+            # The black-box tests are one binary (tests/spec.rs), each file a module of it: a file is its tests, named
+            # `<file>::<test>` (`r#<file>::<test>` for a file named as a Rust keyword, where.rs).
             [[ -f $path ]] || { echo "scripts/dev: no test file $path" >&2; return 2; }
             pkg=$(package_of "$path") || return 2
-            expr="binary_id($pkg::$(basename "$path" .rs))"
+            file=$(basename "$path" .rs)
+            expr="(binary_id(=$pkg::$(test_target "$path")) & test(/^(r#)?$file::${name:-[^:]+}\$/))"
+            name=
+        elif [[ $path == crates/*/tests/*.rs ]]; then
+            [[ -f $path ]] || { echo "scripts/dev: no test file $path" >&2; return 2; }
+            pkg=$(package_of "$path") || return 2
+            expr="binary_id(=$pkg::$(basename "$path" .rs))"
         else
             pkg=$(package_of "$path") || return 2
             expr="package($pkg)"
@@ -302,13 +316,35 @@ build_phase() {
     export_binaries
 }
 tests_phase() {
-    local junit=$1 share=$2 partition=()
-    [[ $share == 1/1 ]] || partition=(--partition "count:$share")
+    local junit=$1 share=$2 filter=()
+    if [[ $share != 1/1 ]]; then
+        # The share's tests, balanced by their measured time (scripts/shares.mjs), named one by one, a filterset of
+        # at most 200 a `-E` (nextest unions them): one argument may hold no more than 128 KiB on Linux.
+        local listed mine expr= count=0
+        listed=$(cargo nextest list --config-file scripts/nextest.toml --offline --workspace --message-format oneline --color never) || return
+        if ! grep -qE '^[^[:space:]]+ [^[:space:]]+$' <<<"$listed"; then
+            echo "scripts/dev check: nextest listed no test of the workspace as '<binary> <test>', so share $share would run none" >&2
+            return 1
+        fi
+        mine=$(node scripts/shares.mjs "$share" scripts/test-times.json <<<"$listed") || return
+        local binary name
+        while read -r binary name; do
+            [[ -n $binary ]] || continue
+            expr+="${expr:+ | }(binary_id(=$binary) & test(=$name))"
+            if ((++count % 200 == 0)); then
+                filter+=(-E "$expr")
+                expr=
+            fi
+        done <<<"$mine"
+        [[ -z $expr ]] || filter+=(-E "$expr")
+        ((${#filter[@]})) || filter=(-E 'none()')
+        filter+=(--no-tests=pass)
+    fi
     # Every test (of the share) through nextest, whose junit profile writes the report; the report is kept even when a
     # test failed, so the gate names the failure from it.
     rm -f target/nextest/junit/junit.xml
     local ran=0
-    cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${partition[@]}" || ran=$?
+    cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${filter[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit/cargo.xml"
     fi

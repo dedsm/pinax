@@ -16,8 +16,11 @@ export const envOf = (dir, extra = {}) => {
 export const passing = (name) =>
   `import fs from 'node:fs'\nimport { test } from 'node:test'\ntest('${name} passes', () => { fs.appendFileSync(process.env.D + '/ran', '${name}\\n') })\n`
 
-// A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest run` runs the planted tests ($D/tests, a name a
-// line) as nextest's `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1),
+// A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest list` prints the planted tests ($D/tests, a name
+// a line) as nextest's oneline format does, each under the binary `fake::bin`; `nextest run` runs them as nextest's
+// `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1), and of those
+// only the ones its `-E` filter names when it has one (`test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
+// `test(/^(r#)?<file>::[^:]+$/)` for each test of a file),
 // each test it runs appended to $D/ran; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
 // dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
 // compiled as $D/compiled says (none without them); `test --doc` fails while $D/doctests-fail is there, as a failing doc
@@ -41,9 +44,14 @@ if [[ $1 == clippy || $1 == build ]] && [[ " $* " == *" --message-format=json-re
   echo '{"reason":"build-finished","success":true}'
 fi
 [[ $1 == nextest ]] || exit 0
-i=1 n=1 args=("$@")
+if [[ $2 == list ]]; then
+  while read -r t; do echo "fake::bin $t"; done < "$D/tests"
+  exit 0
+fi
+i=1 n=1 args=("$@") expr=
 for ((a = 0; a < \${#args[@]}; a++)); do
   part=
+  [[ \${args[a]} == -E ]] && expr+=" \${args[a + 1]}"
   [[ \${args[a]} == --partition ]] && part=\${args[a + 1]}
   [[ \${args[a]} == --partition=* ]] && part=\${args[a]#--partition=}
   if [[ -n $part ]]; then
@@ -53,7 +61,12 @@ for ((a = 0; a < \${#args[@]}; a++)); do
 done
 k=0
 while read -r t; do
-  if ((k % n == i - 1)); then echo "$t" >> "$D/ran"; fi
+  named=1
+  if [[ -n $expr ]]; then
+    named=0
+    [[ $expr == *"test(=$t)"* || $expr == *"test(/^(r#)?\${t%%::*}::[^:]+\\$/)"* || $expr == *"test(/^(r#)?$t\\$/)"* ]] && named=1
+  fi
+  if ((named && k % n == i - 1)); then echo "$t" >> "$D/ran"; fi
   k=$((k + 1))
 done < "$D/tests"
 `
@@ -92,7 +105,7 @@ export const changeTree = (name, tweak = null) => {
     tweak(cfg)
     write('.claude/skills/pinax/loop/config.json', JSON.stringify(cfg, null, 2))
   }
-  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
+  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
     write(rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), 0o755)
   }
   write('scripts/check.d/tools', '#!/usr/bin/env bash\necho tools >> "$D/checks"\n', 0o755)

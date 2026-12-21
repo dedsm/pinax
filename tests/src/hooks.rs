@@ -4,6 +4,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use crate::starting::Runs;
 use crate::{Run, Sandbox, SetUp};
 
 /// The hooks Pinax installs, in the order it names them.
@@ -31,6 +32,11 @@ impl Sandbox {
     /// to a `now` page this store lacks), whose hooks are installed, the activity warm off.
     #[track_caller]
     pub fn hooked_store(&self) {
+        self.starting("hooked", Runs::Pinax, Sandbox::build_hooked_store);
+    }
+
+    #[track_caller]
+    fn build_hooked_store(&self) {
         self.opted_in_store();
         self.write("index.md", "# Index\n");
         self.commit_all("store: 1 file");

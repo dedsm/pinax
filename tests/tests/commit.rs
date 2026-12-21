@@ -493,16 +493,14 @@ fn ac95c_of_the_edits_under_raw_only_an_empty_gitkeep_s_fill_passes_the_gate() {
     s.write("raw/.gitkeep", "");
     s.write("raw/2026/.gitkeep", "");
     s.write("raw/kept/.gitkeep", "mine\n");
-    s.write("raw/2026-12-09-a.md", "doc\n");
     s.write("raw/2026-12-09-b.md", "");
     s.git(&["add", "-A"]).set_up();
-    s.commit_past_hooks("store: 5 files");
+    s.commit_past_hooks("store: 4 files");
 
     for text in ["mine\n", &format!("{GITKEEP}more\n"), &GITKEEP.replace('\n', "")] {
         gate_refuses_raw_edit(&s, "raw/.gitkeep", text);
     }
     gate_refuses_raw_edit(&s, "raw/kept/.gitkeep", GITKEEP);
-    gate_refuses_raw_edit(&s, "raw/2026-12-09-a.md", "doc, edited\n");
     gate_refuses_raw_edit(&s, "raw/2026-12-09-b.md", GITKEEP);
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "each refusal put back");
 

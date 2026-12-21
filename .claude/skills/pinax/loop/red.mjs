@@ -44,7 +44,7 @@ const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
 // The run's JUnit report (nextest's, node's), read with a real XML parser (sax, vendored beside this file: node has
 // none of its own), never the runner's printed text, so a test is counted whatever its name holds. Each testcase gives
 // its failures and errors, each with its first line; one with neither, and not skipped, passed. Each test is named by
-// its class and its name (`pinax-spec::story::<test>`, `test::<test>`).
+// its class and its name (`pinax-spec::spec::story::<test>`, `test::<test>`).
 //
 // What counts as a failure on an assertion is the config's (red.assertion, a regular expression over the failure's
 // type, message and text): a Rust test that compiled, ran and panicked; a loop test's AssertionError.

@@ -155,7 +155,7 @@ fn ac3c_a_store_with_no_token_sends_nothing() {
 }
 
 #[test]
-fn ac93a_a_store_pinax_init_made_gives_the_session_no_owner_s_instructions() {
+fn ac93a_a_store_pinax_init_made_gives_no_owner_s_instructions_line_in_health_nor_the_session() {
     let s = Sandbox::new().at(NOW);
     s.committed_store();
     assert!(
@@ -169,4 +169,6 @@ fn ac93a_a_store_pinax_init_made_gives_the_session_no_owner_s_instructions() {
     let context = doc["hookSpecificOutput"]["additionalContext"].as_str().expect("additionalContext");
     assert!(context.contains(&health), "{context}");
     assert!(!context.contains("owner's instructions"), "{context}");
+    let run = s.pinax(&["health", "--no-fetch", "--json"]);
+    assert!(!run.json()["hook"].as_str().expect("the hook's text").contains("owner's instructions"), "{}", run.stdout);
 }

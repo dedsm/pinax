@@ -35,15 +35,15 @@ the brief of a story, the one next step from the branch's state, and each review
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.
 
-- `gate` 63–219
-- `dependenciesAdded` 235–240
-- `lastGated` 351–370
-- `ready` 544–580
-- `push` 594–720
-- `titleOf` 742–761
-- `describe` 800–827
-- `land` 851–923
-- `ci` 1036–1248
+- `gate` 63–225
+- `dependenciesAdded` 241–246
+- `lastGated` 357–376
+- `ready` 575–611
+- `push` 625–751
+- `titleOf` 773–792
+- `describe` 831–858
+- `land` 882–954
+- `ci` 1067–1279
 
 ## lib.mjs
 what the build loop's scripts share.
@@ -129,40 +129,40 @@ what the build loop's scripts share.
 - `splitText` 861–861
 - `offText` 863–866
 - `findingsByKind` 869–885
-- `junitNames` 889–914
-- `junitCases` 918–930
-- `requestOfLine` 936–940
-- `requestsOf` 942–950
-- `priceOf` 953–958
-- `KINDS` 966–966
-- `tableOf` 970–974
-- `kindsAt` 984–991
-- `reportToday` 1004–1036
-- `writtenToday` 1040–1043
-- `baselineToday` 1046–1053
-- `ciWaitOf` 1058–1068
-- `projectDir` 1072–1075
-- `sessionId` 1076–1080
-- `agentOf` 1083–1089
-- `briefedAgent` 1093–1100
-- `finalJson` 1112–1127
-- `options` 1130–1143
-- `treeOf` 1148–1153
-- `recordAt` 1156–1159
-- `recordFile` 1161–1161
-- `atCommit` 1164–1164
-- `unsquash` 1171–1186
-- `changeOf` 1188–1191
-- `keepCommits` 1194–1203
-- `SEVERITIES` 1207–1207
-- `TEXT` 1212–1212
-- `findingsSchema` 1213–1229
-- `readerAgent` 1234–1244
-- `readerTools` 1247–1247
-- `readerAllowed` 1261–1264
-- `READER_RUNS` 1266–1266
-- `readerRuns` 1354–1370
-- `readerEffort` 1375–1375
+- `junitNames` 890–916
+- `junitCases` 920–932
+- `requestOfLine` 938–942
+- `requestsOf` 944–952
+- `priceOf` 955–960
+- `KINDS` 968–968
+- `tableOf` 972–976
+- `kindsAt` 986–993
+- `reportToday` 1006–1038
+- `writtenToday` 1042–1045
+- `baselineToday` 1048–1055
+- `ciWaitOf` 1060–1070
+- `projectDir` 1074–1077
+- `sessionId` 1078–1082
+- `agentOf` 1085–1091
+- `briefedAgent` 1095–1102
+- `finalJson` 1114–1129
+- `options` 1132–1145
+- `treeOf` 1150–1155
+- `recordAt` 1158–1161
+- `recordFile` 1163–1163
+- `atCommit` 1166–1166
+- `unsquash` 1173–1188
+- `changeOf` 1190–1193
+- `keepCommits` 1196–1205
+- `SEVERITIES` 1209–1209
+- `TEXT` 1214–1214
+- `findingsSchema` 1215–1231
+- `readerAgent` 1236–1246
+- `readerTools` 1249–1249
+- `readerAllowed` 1263–1266
+- `READER_RUNS` 1268–1268
+- `readerRuns` 1356–1372
+- `readerEffort` 1377–1377
 
 ## loop.mjs
 the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run on the host with node.

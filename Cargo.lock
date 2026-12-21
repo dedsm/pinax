@@ -1073,9 +1073,11 @@ dependencies = [
 name = "pinax-spec"
 version = "0.1.0"
 dependencies = [
+ "bstr",
  "insta",
  "jsonschema",
  "serde_json",
+ "sha1_smol",
  "tempfile",
  "walkdir",
 ]

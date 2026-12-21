@@ -10,6 +10,8 @@ repository = "https://github.com/dedsm/pinax"
 
 [workspace.dependencies]
 anyhow = "1"
+# The tests crate: a copied starting store's paths swapped for its sandbox's, in bytes that may not be UTF-8.
+bstr = "1"
 # tools/archcheck (D-003): the workspace's packages and dependencies (A2), path globs (A1), Rust sources (A3).
 cargo_metadata = "0.23"
 clap = { version = "4", features = ["derive"] }
