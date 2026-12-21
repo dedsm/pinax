@@ -35,7 +35,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { HERE, Stop, config, currentStory, event, fault, git, now, refuse, top } from './lib.mjs'
+import { HERE, Stop, config, currentStory, event, fault, fetchBase, git, now, refuse, top } from './lib.mjs'
 
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
 const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'land', 'report'])
@@ -57,6 +57,9 @@ const reexec = async () => {
   const cfg = config()
   const rel = path.relative(root, HERE)
   if (rel.startsWith('..')) refuse(`the loop at ${HERE} is not inside ${root}`)
+  // A report runs as the base holds the loop now: a story merged since the last fetch (outside the loop, too) reports
+  // with the landed loop's measures.
+  if (process.argv[2] === 'report') fetchBase(root, cfg)
   const commit = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
   if (!commit) refuse(`no ${cfg.base} here: fetch it (git fetch origin) before the loop runs`)
   const listed = git(['ls-tree', '-r', '--name-only', commit, '--', rel], { cwd: root, allow: true })

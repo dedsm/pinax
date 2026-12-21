@@ -217,6 +217,7 @@
     "appear": 180,
     "timeout": 240,
     "poll": 15,
+    "update": 120,
     "cacheStep": "^compile cache: (warm|partial|cold)$",
     "loopJob": "^loop tests\\b"
   }

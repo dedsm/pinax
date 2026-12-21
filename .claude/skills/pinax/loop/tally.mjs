@@ -980,12 +980,13 @@ const missesText = (m) => {
   return lines.length ? lines : ['misses: none that repeat']
 }
 
-export const tallyOf = (root, cfg) => {
+// Given `found`, the reports it reads in place of every worktree's: the report runs the measures over its own build.
+export const tallyOf = (root, cfg, found = null) => {
   // The builds: landed stories alone, never a stopped run or a change to the specs alone; health, the baselines, the
   // judge and the models' verdict count those that ran on the configured model (all, last), and where the
   // work went counts every landed build (lastLanded).
   const passedOver = []
-  const { landed: every, all, apart, trials: inTrials, specs: specRuns } = builds(root, cfg, reports(root, cfg, passedOver))
+  const { landed: every, all, apart, trials: inTrials, specs: specRuns } = builds(root, cfg, found || reports(root, cfg, passedOver))
   const last = all.slice(-(cfg.health.last || 20))
   const lastLanded = every.slice(-(cfg.health.last || 20))
   // Dollars against lines over the counted builds (P48): health and the judge read dollars against what lines predict.
@@ -1400,6 +1401,10 @@ const measuresOf = (cfg, { retros, every }) =>
         : false
     return { key: m.key, measure: m.measure, decision: m.decision, retires: r?.when || null, due, from: m.from || null }
   })
+
+// The measures of the loop that runs this, each its lines over the reports given (a landed build's own, as its report
+// runs them): a story that adds a measure shows it on its own build once it has landed.
+export const measuresOver = (root, cfg, found) => linesOf(tallyOf(root, cfg, found), cfg)
 
 export const tally = async () => {
   const root = top()

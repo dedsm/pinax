@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
 import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
-import { baselineOf, builds } from './tally.mjs'
+import { baselineOf, builds, measuresOver } from './tally.mjs'
 import {
   allRecords,
   base,
@@ -33,6 +33,7 @@ import {
   KINDS,
   LEVELS,
   loopInfo,
+  mergedOutside,
   now,
   offOf,
   offText,
@@ -264,7 +265,10 @@ export const report = async (args) => {
   const kind = isSpec(story) ? 'specs' : 'feat'
   // A run whose pull request merged (land.json): its own commits, which the merge squashed, from its land record, never
   // from the base, which holds one commit of it.
-  const merged = readJson(path.join(dir, 'land.json'))
+  // A pull request merged outside the loop (on GitHub, by hand) has no land record: its push record and the base say
+  // how it landed (lib.mjs mergedOutside).
+  const landedNow = s.step === 'report' || s.step === 'done'
+  const merged = readJson(path.join(dir, 'land.json')) || (landedNow ? mergedOutside(root, cfg, readJson(path.join(dir, 'push.json'))) : null)
   // Read from git while the clone holds them (land keeps them under refs/pinax/landed/<id>); else as the land record
   // keeps them, each with its paths, from another clone.
   // A land record whose commits carry their paths (push records the commits its squash stands for, D-030) is read as
@@ -341,8 +345,9 @@ export const report = async (args) => {
   const reviews = reviewRecords(root, cfg, story)
   const findings = reviews.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
   const rerating = reratingOf(reviews)
-  // Pushed and its CI passed (the state asks the base, fetched, and the CI record), a run is landed whatever was given.
-  const status = opts.status || (s.step === 'report' || s.step === 'done' ? 'landed' : ['push', 'ci', 'land'].includes(s.step) ? 'built' : 'stopped')
+  // Pushed and its CI passed (the state asks the base, fetched, and the CI record), a run is landed whatever was given:
+  // a story merged by hand is never left stopped.
+  const status = landedNow ? 'landed' : opts.status || (['push', 'ci', 'land'].includes(s.step) ? 'built' : 'stopped')
   const usage = {
     agents: entries.map(({ list, ...e }) => e),
     roles: Object.fromEntries(Object.keys(roles).sort().map((k) => [k, roles[k]])),
@@ -370,7 +375,7 @@ export const report = async (args) => {
   const off = briefed && roles.builder ? offText(briefed, roles.builder.ran) : null
   const line =
     `${kind} ${story} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min, ` +
-    `${agents} agents, ${usage.full_checks} full checks, ${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
+    `${agents} agents, ${usage.full_checks} full checks, ${merged?.by === 'outside the loop' ? 'merged outside the loop, ' : ''}${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
     `${usage.unpriced.length ? `; no price for ${usage.unpriced.join(', ')}` : ''}${missing ? `; ${missing}` : ''}${off ? `; ${off}` : ''}`
   const out = {
     story,
@@ -381,7 +386,7 @@ export const report = async (args) => {
     // How it landed (D-026): its pull request, the squashed commit merged, the merge, and the commits it squashed, each
     // with its subject; null for a run that has not merged one, and absent from a report written before.
     pull_request: merged?.merge
-      ? { number: merged.pr?.number ?? null, url: merged.pr?.url ?? null, branch: merged.branch || null, head: merged.built || merged.head, squash: merged.squash || null, merge: merged.merge, commits: (ownCommits || merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject })) }
+      ? { number: merged.pr?.number ?? null, url: merged.pr?.url ?? null, branch: merged.branch || null, head: merged.built || merged.head, squash: merged.squash || null, merge: merged.merge, merged_by: merged.by === 'outside the loop' ? 'outside the loop' : 'the loop', commits: (ownCommits || merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject })) }
       : null,
     at: now(),
     session,
@@ -435,6 +440,9 @@ export const report = async (args) => {
     loop,
     line,
   }
+  // Landed, the loop that runs this is the landed one (loop.mjs fetches the base before it takes its copy for a report):
+  // its measures run once over this build's report, so a measure the story adds shows on its own build.
+  if (status === 'landed') out.measures = { loop: loop.commit || null, lines: measuresOver(root, cfg, [out]) }
   writeJson(path.join(dir, 'report.json'), out)
   writeJson(path.join(sharedDir(root), 'reports', `${story}--${session}.json`), out)
   return { data: out, text: line, story, fields: { status, kind } }

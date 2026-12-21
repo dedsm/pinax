@@ -33,7 +33,8 @@ import {
   now,
   offText,
   options,
-  patchOf,
+  ownPatch,
+  mergedOutside,
   projectDir,
   readJson,
   readLines,
@@ -727,14 +728,17 @@ const outgoing = (root, cfg, dir, story, tip) => {
 // A change none of whose commits are left since the base: landed, by the loop's push or by hand (lib.mjs landing), or
 // null. Its CI and its report are still asked for, at the head that landed, and a red run still stops the next story;
 // then the next one is the epic reader's.
-const landedState = (root, cfg, dir, story) => {
-  const pushed = landing(root, cfg, story)
+// `known`, given, is where it landed already found (a merge outside the loop), not looked up again.
+const landedState = (root, cfg, dir, story, known = null) => {
+  const pushed = known || landing(root, cfg, story)
   if (!pushed) return null
   const at = pushed.head.slice(0, 12)
   // Merged through its pull request: said so, the merge named.
-  const how = pushed.merge ? ` (pull request #${pushed.pr?.number}, merged as ${pushed.merge.slice(0, 12)})` : ''
+  const how = pushed.merge ? ` (pull request #${pushed.pr?.number}, merged ${pushed.by === 'outside the loop' ? 'outside the loop ' : ''}as ${pushed.merge.slice(0, 12)})` : ''
   const ci = readJson(path.join(dir, 'ci.json'))
-  if (cfg.ci && (!ci || ci.head !== pushed.head)) {
+  // Merged outside the loop: its CI asked of the head the base holds, GitHub's rebase of the pushed one when it was.
+  const merged = pushed.by === 'outside the loop' && ci?.checked && ci.checked !== pushed.squash
+  if (cfg.ci && (!ci || ci.head !== pushed.head || merged)) {
     return go('ci', `${story} landed at ${at}${how}, its CI not yet seen to its end: run ci (it follows the pushed head)`, `${ENTRY} ci`)
   }
   if (cfg.ci && ciOpen(ci)) return go('ci', `${story} landed at ${at}${how}; CI: ${ciOpen(ci)}`, `${ENTRY} ci`)
@@ -800,6 +804,11 @@ export const state = (root, cfg, story) => {
   const dir = recordsOf(root, cfg, story)
   const said = readJson(path.join(dir, 'brief.json'))
   if (!said) return go('brief', `no brief of ${story} yet`, `${ENTRY} brief <epic> ${story}`)
+  // Its pull request merged outside the loop (on GitHub, by hand) has landed, whatever the branch holds now: its CI and
+  // its report are what is left.
+  const pushed = readJson(path.join(dir, 'push.json'))
+  const outside = pushed?.pr && !fs.existsSync(path.join(dir, 'land.json')) ? mergedOutside(root, cfg, pushed) : null
+  if (outside) return landedState(root, cfg, dir, story, outside)
   const from = base(root, cfg)
   const mine = changeOf(root, cfg, from, story)
   const tip = head(root)
@@ -820,7 +829,7 @@ export const state = (root, cfg, story) => {
     )
   }
   // A red proof and a review stand for the change they were made of, through a rebase that leaves it as it was (P11).
-  const patch = (sha) => patchOf(root, from, sha)
+  const patch = (sha) => ownPatch(root, from, sha)
   const same = (r, sha) => sameChange(root, from, r, sha)
   const testsCommit = testsCommitOf(cfg, mine, dir, patch)
   const testPaths = new RegExp(cfg.testPaths)
@@ -1218,7 +1227,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
   const mine = changeOf(root, cfg, from, story)
   if (!mine.length) refuse(`no commit of ${story} to review`)
   const tip = head(root)
-  const proven = testsCommitOf(cfg, mine, dir, (sha) => patchOf(root, from, sha))
+  const proven = testsCommitOf(cfg, mine, dir, (sha) => ownPatch(root, from, sha))
   const testsCommit = proven.sha
   const records = reviewRecords(root, cfg, story)
   // A refactor with no tests commit opens with its code: every review of it is after (ST82's fault).

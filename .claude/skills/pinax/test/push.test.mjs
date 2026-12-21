@@ -120,7 +120,7 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.equal(written.head, merge)
   assert.deepEqual(
     { ...written.pull_request, url: null },
-    { number: 5, url: null, branch: 'story/ST01', head: tip, squash, merge, commits: [{ sha: tests, subject: 'test(kernel): the thing works' }, { sha: code, subject: 'feat(new): the thing' }] },
+    { number: 5, url: null, branch: 'story/ST01', head: tip, squash, merge, merged_by: 'the loop', commits: [{ sha: tests, subject: 'test(kernel): the thing works' }, { sha: code, subject: 'feat(new): the thing' }] },
     'the report names the pull request, its commits, the squashed commit and the merge',
   )
   assert.equal(written.forecast.risk.actual.level, 'low', "the risk counted from the story's own commits")

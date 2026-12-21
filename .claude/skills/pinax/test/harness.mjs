@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { FAKE_GH } from './harness-ci.mjs'
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const CHECKOUT = path.resolve(HERE, '../../../..')
@@ -46,54 +47,6 @@ case $1 in
     if [[ \${2-} == --junit ]]; then mkdir -p "$3"; cp "$FAKE_DIR"/check-junit/* "$3"/ 2>/dev/null; fi
     exit "$(code check)" ;;
   cargo) exit 0 ;;
-  *) exit 2 ;;
-esac
-`
-export const FAKE_GH = `#!/usr/bin/env bash
-# A stand-in for gh, each call logged in $FAKE_DIR/gh-calls: run list answers runs-<commit>.json for the commit it names
-# when there is one, else runs.json; run view <id> answers jobs-<id>.json (else no jobs); run download <id> --dir <dir>
-# copies the artifacts of artifacts-<id>/ (a folder each) into <dir> (none: it fails, as gh does); run rerun and watch
-# end at once.
-echo "$*" >> "$FAKE_DIR/gh-calls"
-F=$FAKE_DIR; code() { cat "$F/$1.exit" 2>/dev/null || echo 0; }
-n=$(cat "$F/pr-number" 2>/dev/null || echo 5); url=https://github.test/o/r/pull/$n
-pr() {
-  r=$(cat "$F/remote") b=$(cat "$F/pr-branch"); head=$(git -C "$r" rev-parse "refs/heads/$b") main=$(git -C "$r" rev-parse main)
-  status=CLEAN; git -C "$r" merge-base --is-ancestor "$main" "$head" || status=BEHIND
-}
-case "$1 $2" in
-  "run list")
-    runs=$FAKE_DIR/runs.json
-    for a in "$@"; do if [[ -f $FAKE_DIR/runs-$a.json ]]; then runs=$FAKE_DIR/runs-$a.json; fi; done
-    cat "$runs" ;;
-  "run view") if [[ -f $FAKE_DIR/jobs-$3.json ]]; then cat "$FAKE_DIR/jobs-$3.json"; else echo '{"jobs":[]}'; fi ;;
-  "run download")
-    id=$3 d=; while [[ $# -gt 0 ]]; do [[ $1 == --dir || $1 == -D ]] && d=$2; shift; done
-    [[ -d $FAKE_DIR/artifacts-$id && -n $d ]] || { echo 'no valid artifacts found to download' >&2; exit 1; }
-    mkdir -p "$d"; cp -R "$FAKE_DIR/artifacts-$id"/. "$d"/ ;;
-  "run rerun") exit 0 ;;
-  "run watch") exit 0 ;;
-  # One pull request on the world's bare remote (number pr-number, else 5): merge refused while behind main (as main's
-  # ruleset makes GitHub refuse it) or by pr-merge.exit; update-branch rebases it as GitHub does, unless pr-update.exit.
-  "pr list") if [[ -f $F/pr-branch && ! -f $F/pr-merged ]]; then echo "[{\\"number\\":$n,\\"url\\":\\"$url\\"}]"; else echo '[]'; fi ;;
-  "pr create")
-    [[ $(code pr-create) == 0 ]] || { echo 'create failed' >&2; exit 1; }
-    while [[ $# -gt 0 ]]; do [[ $1 == --head ]] && echo "$2" > "$F/pr-branch"; shift; done
-    cat > "$F/pr-body"; echo "$url" ;;
-  "pr edit") cat > "$F/pr-body" ;;
-  "pr view")
-    pr; m=null s=OPEN
-    [[ -f $F/pr-merged ]] && m="{\\"oid\\":\\"$(cat "$F/pr-merged")\\"}" s=MERGED
-    echo "{\\"number\\":$n,\\"url\\":\\"$url\\",\\"state\\":\\"$s\\",\\"headRefOid\\":\\"$head\\",\\"mergeCommit\\":$m,\\"mergeStateStatus\\":\\"$status\\"}" ;;
-  "pr merge")
-    pr; [[ $(code pr-merge) == 0 && $status == CLEAN ]] || { echo 'X Pull request is not mergeable: the head branch is not up to date' >&2; exit 1; }
-    while [[ $# -gt 0 ]]; do case $1 in --subject) sub=$2 ;; --body) body=$2 ;; esac; shift; done
-    m=$(git -C "$r" commit-tree "$head^{tree}" -p "$main" -p "$head" -m "$sub" -m "$body")
-    git -C "$r" update-ref refs/heads/main "$m"; echo "$m" > "$F/pr-merged" ;;
-  "pr update-branch")
-    pr; [[ $(code pr-update) == 0 ]] || { echo 'X Cannot update PR branch due to conflicts' >&2; exit 1; }
-    rm -rf "$F/up"; git clone -q "$r" "$F/up"; git -C "$F/up" checkout -q "$b"
-    git -C "$F/up" rebase -q origin/main && git -C "$F/up" push -q -f origin "$b" ;;
   *) exit 2 ;;
 esac
 `
