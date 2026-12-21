@@ -322,7 +322,14 @@ Everything that is Pinax's own is in `loop/config.json`:
   dollars by model and kind, `by_kind`, which health reads at today's rates). A window the config holds no settled baseline for takes the median dollars
   and build minutes of its first `settle` builds once it has them, and is provisional until then, never crossed.
   Health names each, and reads a window's dollars against what its builds' measured lines predict (the least-squares
-  line of dollars on lines over every counted build). The threshold and the retro's rhythm (`retro`). `health.ci`: CI's
+  line of dollars on lines over every counted build). The threshold and the retro's rhythm (`retro`). A settled entry
+  names the decision that set it (`decision`), which health prints beside it. The settled windows:
+  `M`, settled by the owner's reset of 2026-12-19 of the sizes' baselines;
+  `M medium`, settled by the retro's proposal accepted on 2026-12-21: the medians at today's rates of its last ten counted builds that ran at the risk they declared (the declared-medium
+  misses the risk floor now refuses left out), in place of its first five builds of the loop's first day.
+  `health.speed`: how health judges the test suites' speed (below, "CI and check time"): the `threshold` a measure
+  must grow past, against the median of the same machine's `last` quiet builds, in each of its last `consecutive`
+  builds, by `least` CPU seconds at least (a share by `share_least`). `health.ci`: CI's
   baseline, recorded with its date as the dollar baselines are (provisional until `settle` warm runs are recorded, then
   the median run wall of the last `last` landed warm runs), the `threshold` a run's wall must pass it by to be flagged,
   and the `ceiling`, the target health prints with the longest job's gap to it and flags nothing by.
@@ -383,6 +390,28 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   share, within GitHub's macOS runners, or make the tests cheaper); a job with fewer warm runs than that is set against
   none, and named. It prints the `ceiling` once a run as the target, with the longest job's gap to it. A run with a cold job (not a partial one), about 110 s more once, is named, and left out of the
   baseline and the flags.
+- The test suites' speed is a measure of its own, asked of every retro. The full check first writes
+  `machine.json` (`scripts/machine.mjs`, outside the sandbox, which hides the power state): an identity of the
+  system, its processor model and core count, its kind (what CI's runners of one label share), its power state (the
+  CPU governor and the platform profile) and clock, and this run's speed factor, the CPU a small fixed workload took
+  over a reference. Each phase's line in `phases.tsv` adds the load average at its start and end. `tests.tsv` holds
+  each workspace test (nextest runs each through `scripts/nextest-timed`, a wrapper script) and each loop test file
+  (`scripts/check.d/loop` runs each file in a process of its own under bash's `time`) with its wall and own CPU, the
+  processes it started included, and for a loop file the steps its tests ran (the harness notes each in
+  `LOOP_TEST_STEPS`). The gate keeps them in its record and the report carries the last check's: each suite's test
+  count, CPU and critical path (its costliest test, or the loop's costliest file, whose tests run one after another),
+  each test's CPU as measured and divided by the speed factor, and its share of its suite's CPU; a check with a load
+  past the machine's cores when it began (`machine.json`'s `load`, before the check's own side-by-side work, which loads
+  it past its cores every run) is kept and marked `noisy`. Seconds compare only on the machine
+  that measured them, as the same suite's wall moved threefold with load alone: health sets a suite's CPU, its
+  critical path and each test's CPU, divided, only against the same machine's median, a noisy build entering no
+  median and raising no flag, and flags only growth past `health.speed`'s threshold in consecutive builds of that
+  machine; counts and shares, which no machine or load changes, it sets across machines. CI's check and loop jobs
+  upload their reports and machine as an artifact named for the job; the `ci` step reads each test's wall from it,
+  with the runner's kind, and the tally ranks the costliest tests by local CPU and, apart, by CI's wall on each runner
+  kind, and names the tests each build added with their cost. The retro's brief asks for a proposal with its
+  arithmetic from this measure, or the measure's reason none is needed, and `retro record` refuses a block that
+  answers neither.
 - The general reviewer's brief asks whether the change adds CI or check time, with the phases' deltas and the unit
   costs of `costs`; added time is a finding like any other, answered before `ready`.
 
@@ -489,6 +518,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never |
 | A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines count | never |
 | The check's phases, each its wall and its own CPU (`phases`) | the general reviewer's added-time finding | never |
+| The test suites' speed: each test's and loop file's CPU divided by its run's speed factor, by machine, noisy runs apart; counts, critical paths and shares; the costliest tests locally and on each CI runner kind; the tests each build added (`speed`) | what each retro proposes for the test suites' speed | never |
 | CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never |
 | The unit costs, `costs.units` (`costs`) | the general reviewer's added-time finding | never |
 | Each role's dollars by kind of token, turns, tool calls and reads (`roles`) | which role a retro's proposal works on | never |
@@ -518,8 +548,9 @@ the owner: the loop reverts nothing and builds no proposal by itself.
 
 ## Tests
 
-`scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI that a change to the
-loop reaches) runs the loop offline with `node --test`, every test file at once: a file or a few per step (red, the
+`scripts/dev test .claude/skills/pinax/test` runs the loop offline with `node --test`, every test file at once, and
+`scripts/check.d/loop` (every check and CI job that a change to the loop reaches) runs each file in a `node --test`
+process of its own, as many at once as the cores but one, each timed: a file or a few per step (red, the
 gate, review, ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and
 the check's time), a step's split so that no file's tests, which run one after another, hold the suite's wall far past
 the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI and pull request helpers

@@ -29,8 +29,11 @@
 #       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
 #       each phase (formatting, clippy, build, tests, doctests) and each conformance check started and ended, with
 #       its own CPU (its processes' user and system time, from bash's `time`), and for clippy and the build the
-#       dependencies (none: a warm build) and the workspace's crates they compiled, the gate's record of what each
-#       phase spent and how it was measured.
+#       dependencies (none: a warm build) and the workspace's crates they compiled, and the load average at its
+#       start and end, the gate's record of what each phase spent and how it was measured; tests.tsv: each test of
+#       the workspace (scripts/nextest-timed) and each loop test file (scripts/check.d/loop), its wall and own CPU, the
+#       processes it started included; and machine.json, written first (scripts/machine.mjs): the machine and this
+#       run's speed factor, by which the loop divides each CPU figure.
 #       --without <check> leaves out scripts/check.d/<check> and says so, for a CI job whose others run it (the
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
 #       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests (nextest's --partition count:<i>/<n>,
@@ -219,33 +222,43 @@ inside_check() {
     fi
     if [[ -n $junit ]]; then
         mkdir -p "$junit"
-        rm -f "$junit"/*.xml "$junit"/*.xml.part "$junit"/phases.tsv
+        rm -f "$junit"/*.xml "$junit"/*.xml.part "$junit"/phases.tsv "$junit"/tests.tsv
         phases+=(--junit "$junit")
         # Each conformance check writes its own JUnit report into CHECK_JUNIT when it runs tests (scripts/check.d/loop),
-        # and each phase and check its start and end into CHECK_TIMES.
-        export CHECK_JUNIT=$here/$junit CHECK_TIMES=$here/$junit/phases.tsv
+        # each phase and check its start and end into CHECK_TIMES, and each test (nextest's wrapper, scripts/nextest-timed)
+        # and each loop test file its wall and own CPU into CHECK_TESTS.
+        export CHECK_JUNIT=$here/$junit CHECK_TIMES=$here/$junit/phases.tsv CHECK_TESTS=$here/$junit/tests.tsv
     else
-        unset CHECK_JUNIT CHECK_TIMES
+        unset CHECK_JUNIT CHECK_TIMES CHECK_TESTS
     fi
     binaries
     "$here/scripts/conformance" "${without[@]}" -- "${phases[@]}"
 }
 
+# The load average now (its last minute's), as the system gives it: each phase's at its start and end, a record the
+# gate keeps (a run is noisy by the load its check began under, machine.json's, never by these).
+load_now() {
+    local l=
+    if [[ -r /proc/loadavg ]]; then read -r l _ </proc/loadavg; else l=$(sysctl -n vm.loadavg 2>/dev/null | awk '{ print $2 }'); fi
+    echo "${l:-0}"
+}
 # timed <phase> <command>…: the command, and one line appended to CHECK_TIMES when it is set (as scripts/conformance
 # writes each check's): the phase, its start and end, its own CPU (the user and system seconds of the processes it
-# waited for, from bash's `time` keyword: another lane's work never counts), and the dependencies and the workspace's
-# crates it compiled when it set `compiled` and `crates`; its status kept.
+# waited for, from bash's `time` keyword: another lane's work never counts), the dependencies and the workspace's
+# crates it compiled when it set `compiled` and `crates` (empty fields when not), and the load at its start and end;
+# its status kept.
 timed() {
-    local name=$1 began cpu status=0 times TIMEFORMAT='%3U %3S'
+    local name=$1 began load cpu status=0 times TIMEFORMAT='%3U %3S'
     shift
     began=${EPOCHREALTIME/,/.}
+    load=$(load_now)
     compiled= crates=
     times=$(mktemp)
     { time "$@" 2>&3 || status=$?; } 3>&2 2>"$times"
     cpu=$(awk '{ gsub(/,/, "."); printf "%.3f", $1 + $2 }' "$times")
     rm -f "$times"
     [[ -z ${CHECK_TIMES:-} ]] ||
-        printf '%s\t%s\t%s\t%s%s\n' "$name" "$began" "${EPOCHREALTIME/,/.}" "$cpu" "${compiled:+$'\t'$compiled$'\t'$crates}" >>"$CHECK_TIMES"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$began" "${EPOCHREALTIME/,/.}" "$cpu" "$compiled" "$crates" "$load" "$(load_now)" >>"$CHECK_TIMES"
     return "$status"
 }
 # The dependencies (packages from a registry or git, never the workspace's) a cargo run compiled rather than found
@@ -420,6 +433,15 @@ case $1 in
             esac
         done
         cargo fetch -q
+        # The machine the check runs on and this run's speed factor, measured before any phase starts and outside the
+        # sandbox, which hides the power state (scripts/machine.mjs): beside the reports, which the gate keeps.
+        for ((o = 0; o < ${#opts[@]}; o++)); do
+            if [[ ${opts[o]} == --junit ]]; then
+                mkdir -p "${opts[o + 1]}"
+                node scripts/machine.mjs >"${opts[o + 1]}/machine.json" ||
+                    { echo "scripts/dev check: the machine could not be measured: no machine.json" >&2; rm -f "${opts[o + 1]}/machine.json"; }
+            fi
+        done
         sandboxed check "${opts[@]}"
         if ((nix)); then
             # The flake reads only what git tracks: new files are added with --intent-to-add (no content staged).

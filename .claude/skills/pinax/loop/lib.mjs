@@ -853,6 +853,22 @@ export const junitNames = (dir, since = 0) => {
   return out
 }
 
+// Each test case of a JUnit report, its name, class, file (node's reporter gives it) and time in seconds: what the gate
+// counts of the loop's tests and the ci step reads of each CI job's tests. None for a report that cannot be read.
+export const junitCases = (file) => {
+  const cases = []
+  const parser = sax.parser(true)
+  parser.onopentag = ({ name: tag, attributes: a }) => {
+    if (tag === 'testcase') cases.push({ name: a.name || '', classname: a.classname || '', file: a.file || null, seconds: Number.isFinite(Number(a.time)) ? Number(a.time) : null })
+  }
+  try {
+    parser.write(fs.readFileSync(file, 'utf8')).close()
+  } catch {
+    return []
+  }
+  return cases
+}
+
 // A transcript line's request, the one reading of it the report, the tally and `next` share: null unless the line is
 // a request of a real model (a request Claude Code made up itself, model <synthetic>, is none); its key, one request
 // per key though a transcript writes one line per content block; its time, its model, the effort Claude Code records

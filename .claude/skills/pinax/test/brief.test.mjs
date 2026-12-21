@@ -313,9 +313,12 @@ test("each file of the loop's test folder stays within the brief's per-file boun
   assert.ok(new RegExp(cfg.testsChanged.harness).test('.claude/skills/pinax/test/harness.mjs'), 'the gate names a change to it as the harness')
 })
 
-test("the full check runs every loop test file at once, in parallel, each file's clones apart", () => {
+test("the full check runs every loop test file in parallel, each file's clones apart", () => {
+  // Each file in a node --test process of its own, timed (ST104), as many at once as the cores but one.
   const check = fs.readFileSync(path.join(CHECKOUT, 'scripts/check.d/loop'), 'utf8')
-  assert.match(check, /node --test\b[^\n]*\.claude\/skills\/pinax\/test\/\*\.test\.mjs/)
+  assert.match(check, /files=\(\.claude\/skills\/pinax\/test\/\*\.test\.mjs\)/)
+  assert.match(check, /node --test\b/)
+  assert.match(check, /most=\$\(\(cores > 1 \? cores - 1 : 1\)\)/)
   assert.doesNotMatch(check, /--test-concurrency[= ]1\b|--test-isolation[= ]none/)
   const a = world('apart')
   assert.ok(a.work.startsWith(path.join(CHECKOUT, 'tmp', 'loop-test', 'brief') + path.sep), `this file's clones are under its own folder: ${a.work}`)

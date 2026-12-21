@@ -166,7 +166,10 @@ test("the runner records each check's own CPU beside its wall, never another pro
       .map(([name, ...rest]) => [name, rest]),
   )
   for (const [name, row] of Object.entries(rows)) {
-    assert.equal(row.length, 3, `${name}: its start, its end and its own CPU, no load: ${row}`)
+    // Its start, its end and its own CPU, two empty fields (what a cargo phase compiled), and the load at its start and end.
+    assert.equal(row.length, 7, `${name}: ${row}`)
+    assert.deepEqual(row.slice(3, 5), ['', ''], `${name} compiled nothing: ${row}`)
+    for (const load of row.slice(5)) assert.match(load, /^\d+(\.\d+)?$/, `${name}: a load average: ${row}`)
     assert.match(row[2], /^\d+\.\d{3}$/, `${name}'s own CPU in seconds: ${row}`)
   }
   assert.ok(Number(rows['scripts/check.d/busy'][2]) >= 0.1, `busy's own CPU: ${rows['scripts/check.d/busy']}`)

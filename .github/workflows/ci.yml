@@ -160,6 +160,15 @@ jobs:
       - name: "a merge, its compile cache warm: nothing to compile or save, no step runs"
         if: steps.what.outputs.what == 'merge' && steps.what.outputs.run == 'true' && steps.cache.outputs.cache-hit == 'true'
         run: "true"
+      # The JUnit reports, each test's and file's times and the machine this job ran on (tmp/check/junit), uploaded as
+      # an artifact named for the job, every run of characters but letters and digits a `-`, which the loop's ci step
+      # reads for each test's wall on this runner kind (CI gives no per-test CPU worth comparing: its runners vary).
+      - id: junit
+        name: the artifact of this job's reports
+        if: steps.what.outputs.run == 'true'
+        env:
+          JOB: check (linux, ${{ matrix.share }})
+        run: echo "name=junit-$(printf '%s' "$JOB" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
       # The check of this share: of a pull request (its range since its base, which scripts/dev check reads to tell a
       # change of documents alone) or another push, every check of the share; of a merge whose compile cache's key is
       # new, formatting, clippy, the build, the tests' build and the conformance checks, no test run (--no-run).
@@ -171,7 +180,14 @@ jobs:
           SHARE: ${{ matrix.share }}
         run: |
           if [[ $WHAT == merge ]]; then args=(--no-run); else args=(--tests-share "$SHARE" ${BASE:+--since "$BASE"}); fi
-          nix develop -c scripts/dev check --without loop "${args[@]}"
+          nix develop -c scripts/dev check --without loop --junit tmp/check/junit "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.junit.outputs.name != ''
+        with:
+          name: ${{ steps.junit.outputs.name }}
+          path: tmp/check/junit
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The name the ruleset on main requires, the Linux check's before it ran in two shares: this job passes only when
   # both shares did, so the ruleset holds the shares without a change of its own.
@@ -307,6 +323,12 @@ jobs:
         run: "true"
       # The tools the job installed stand for the dev shell's (PINAX_DEV_SHELL): scripts/dev never looks for Nix here,
       # and a change of documents alone runs without the ones it skipped.
+      - id: junit
+        name: the artifact of this job's reports
+        if: steps.what.outputs.run == 'true'
+        env:
+          JOB: check (macos, ${{ matrix.share }})
+        run: echo "name=junit-$(printf '%s' "$JOB" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
       - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop jobs
         if: steps.what.outputs.run == 'true' && (steps.what.outputs.what != 'merge' || steps.cache.outputs.cache-hit != 'true')
         env:
@@ -316,7 +338,14 @@ jobs:
           PINAX_DEV_SHELL: "1"
         run: |
           if [[ $WHAT == merge ]]; then args=(--no-run); else args=(--tests-share "$SHARE" ${BASE:+--since "$BASE"}); fi
-          scripts/dev check --without loop "${args[@]}"
+          scripts/dev check --without loop --junit tmp/check/junit "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.junit.outputs.name != ''
+        with:
+          name: ${{ steps.junit.outputs.name }}
+          path: tmp/check/junit
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The build loop's own tests (scripts/check.d/loop), every share of them on each platform: node at the version the
   # flake pins (.github/actions/node), the runner's git, and on macOS the flake's bash (.github/actions/bash), as the
@@ -365,6 +394,22 @@ jobs:
       - name: bash at the version the flake pins (macOS ships 3.2)
         if: steps.touches.outputs.run == 'true' && runner.os == 'macOS'
         uses: ./.github/actions/bash
+      - id: junit
+        name: the artifact of this job's reports
+        if: steps.touches.outputs.run == 'true'
+        env:
+          JOB: loop tests (${{ matrix.platform }}, ${{ matrix.shard }})
+        run: echo "name=junit-$(printf '%s' "$JOB" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
       - name: scripts/check.d/loop --shard ${{ matrix.shard }}
         if: steps.touches.outputs.run == 'true'
-        run: scripts/check.d/loop --shard ${{ matrix.shard }} ${SINCE:+--since "$SINCE"}
+        run: |
+          mkdir -p tmp/check/junit
+          node scripts/machine.mjs > tmp/check/junit/machine.json
+          CHECK_JUNIT=$PWD/tmp/check/junit CHECK_TESTS=$PWD/tmp/check/junit/tests.tsv scripts/check.d/loop --shard ${{ matrix.shard }} ${SINCE:+--since "$SINCE"}
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.junit.outputs.name != ''
+        with:
+          name: ${{ steps.junit.outputs.name }}
+          path: tmp/check/junit
+          if-no-files-found: ignore
+          retention-days: 14
