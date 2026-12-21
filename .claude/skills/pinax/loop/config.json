@@ -67,6 +67,7 @@
     ".mcp.json",
     "scripts/dev",
     "scripts/conformance",
+    "scripts/shares.mjs",
     "scripts/check.d/loop",
     ".github/workflows/ci.yml",
     ".github/actions/**",
