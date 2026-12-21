@@ -2240,3 +2240,45 @@ dollars −$0.03 a build at every size (CI's wait is outside build minutes).
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`
 - **Contexts**: Build and verification
+
+### ST110: Loop XL: a story lands after main moves
+
+Two lanes, spec merges and merges outside the loop move `main` while a story sits between `push` and `land`, and
+three builds in a row met what follows. `land` asks GitHub to bring the pull request up to date, reads its head before
+GitHub has rebased it, takes the rebase that worked for one that failed and sends the builder to rebase by hand, which
+`push`'s lease then refuses, its recorded head no longer the branch's: ST101's builder forced its branch by hand, and
+ST104 stopped with its pull request green, merged by hand later, its report left "stopped". After `push` squashes, a
+rebase onto the moved `main` loses red's proof: the gate takes the tests commit's patch against the new base, and
+`main`'s newer commits come into it, so ST104 rebuilt its branch from the story's kept commits. And a story that adds a
+measure never shows it on its own records, the steps running `origin/main`'s copy of the loop.
+
+- **AC110a** `test`: when GitHub brings the pull request up to date, `land` waits for the head GitHub reports to change
+  (or says why it gave up), records the new head as the pushed one, and follows its CI; a test makes GitHub answer
+  late, and the build lands without the builder rebasing or forcing anything.
+- **AC110b** `test`: `push` replaces a head GitHub's own rebase made (the story's one squashed commit on the moved
+  base) and still refuses a head anyone else pushed; a test pushes each and finds the first replaced, the second
+  refused.
+- **AC110c** `test`: red's proof survives a rebase after `push`: the gate proves the tests commit against the code as
+  it stood before the build, wherever `main` has moved, and never counts `main`'s newer commits in it.
+- **AC110d** `test`: a story whose pull request merged outside the loop (its head on `main`, its CI passed) can be
+  reported landed, the report naming how it landed; a story merged by hand never stays "stopped".
+- **AC110e** `test`: after landing, the report runs the landed loop's own measures once over the story's records, so a
+  story that adds a measure shows it on its own build.
+
+Brain's behaviour (brain.py lines): — (the loop's own landing)
+
+Expectations: no build stopped, forced or merged by hand for `main` moving (three in the last five); a landing after
+`main` moved costs one CI wait, not a rebase, a gate and a push (about −$0.5 and −10 min a build that meets it).
+
+- **Size**: M: landing a story through to its report when the world moves under it: after `main` moves (AC110a,
+  AC110b, AC110c), after a merge outside the loop (AC110d), and after the loop itself changed in it (AC110e). Kept whole
+  because each is a way the same last steps, `push`, `land` and the report, end a build wrongly today, and the three
+  builds that met them are its measure; across `land`, `push`, the gate's proof of red and the report.
+- **Risk**: medium: `.claude/**` is a medium trigger; it changes two of the loop's guards, how the gate finds red's
+  proof after a rebase and what `push`'s lease refuses, and when the report takes a story as landed, so the reviewers
+  weigh each against the guarantee it holds.
+- **Status**: open
+- **Depends on**: ST104
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
