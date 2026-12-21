@@ -299,7 +299,7 @@ test("the epics index says how a story declares its risk and its size's reason, 
   assert.match(why, /## Rejected/)
 })
 
-test("each file of the loop's test folder stays within the brief's per-file bound, over one harness module that is no test file", () => {
+test("each file of the loop's test folder stays within the brief's per-file bound, over harness modules that are no test files", () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
   const folder = path.join(CHECKOUT, '.claude/skills/pinax/test')
   const names = fs.readdirSync(folder)

@@ -420,10 +420,10 @@ fn git_store() -> Sandbox {
     s.hooked_store();
     s.person("pat-doe");
     s.person("sam-roe");
-    s.commit_all("resources: 2 files");
+    s.commit_all_past_the_gate("resources: 2 files");
     s.write(OWN, &evidence_page(None, &COMMITTED));
     s.write(PAT, &evidence_page(Some("pat-doe"), &["- 2026-12-05 — owned the migration"]));
-    s.commit_all("resources: 2 files");
+    s.commit_all_past_the_gate("resources: 2 files");
     s
 }
 

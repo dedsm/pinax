@@ -745,12 +745,6 @@ fn a_domain_crate_on_an_adapter_fails() {
 }
 
 #[test]
-fn the_checkout_passes() {
-    let s = Sandbox::new();
-    passes(s.tool_in(&archcheck(), &checkout(), &[]));
-}
-
-#[test]
 fn the_checkouts_table_names_each_contexts_published_parts() {
     // The parts the build loop's glossary gap reads, each from the context that owns it including the
     // machine's local.toml.

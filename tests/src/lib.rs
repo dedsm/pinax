@@ -196,6 +196,18 @@ pub fn archcheck() -> PathBuf {
     path
 }
 
+/// The epic reader under test (xtask: `PINAX_XTASK`, set by `scripts/dev`, which builds it first).
+#[track_caller]
+pub fn xtask() -> PathBuf {
+    // No fallback to target/debug, as the other binaries have: one found there may predate the checkout's source.
+    let path = PathBuf::from(
+        std::env::var_os("PINAX_XTASK")
+            .expect("expected PINAX_XTASK, the epic reader scripts/dev builds: run through it"),
+    );
+    assert!(path.is_file(), "expected xtask's binary at {}", path.display());
+    path
+}
+
 /// The checkout's root: the directory above the tests crate.
 pub fn checkout() -> PathBuf {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR"));

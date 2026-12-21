@@ -5,6 +5,10 @@ use std::path::Path;
 
 use crate::{Run, Sandbox, SetUp};
 
+// Every commit the harness makes for a test's setup skips git's automatic maintenance, which a commit otherwise starts
+// after it: a test's repository never grows enough to need it, and it costs each setup commit processes.
+const NO_MAINTENANCE: [&str; 2] = ["-c", "maintenance.auto=false"];
+
 impl Sandbox {
     /// `git <args>` from `cwd`, with the sandbox's environment.
     pub fn git_in(&self, cwd: &Path, args: &[&str]) -> Run {
@@ -28,7 +32,7 @@ impl Sandbox {
     #[track_caller]
     pub fn commit_all_at(&self, dir: &Path, message: &str) {
         self.git_in(dir, &["add", "-A"]).set_up();
-        self.git_in(dir, &["commit", "-q", "-m", message]).set_up();
+        self.git_in(dir, &[&NO_MAINTENANCE[..], &["commit", "-q", "-m", message]].concat()).set_up();
     }
 
     /// Stages every change in the store and commits it with `message`.
@@ -46,7 +50,8 @@ impl Sandbox {
     /// GIT_COMMITTER_DATE), no hook run: a merge or a commit of a history whose dates the test chooses.
     pub fn git_on(&self, date: &str, args: &[&str]) -> Run {
         let at = format!("{date}T12:00:00+00:00");
-        let argv: Vec<&str> = ["-c", "core.hooksPath=/dev/null"].into_iter().chain(args.iter().copied()).collect();
+        let argv: Vec<&str> =
+            NO_MAINTENANCE.into_iter().chain(["-c", "core.hooksPath=/dev/null"]).chain(args.iter().copied()).collect();
         self.git_env(&[("GIT_AUTHOR_DATE", &at), ("GIT_COMMITTER_DATE", &at)], &argv)
     }
 
@@ -147,8 +152,18 @@ impl Sandbox {
     /// A commit of what is staged, with `message`, past every hook.
     #[track_caller]
     pub fn commit_past_hooks(&self, message: &str) {
-        self.git(&["-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "--allow-empty", "-m", message])
-            .set_up();
+        let past = ["-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "--allow-empty", "-m", message];
+        self.git(&[&NO_MAINTENANCE[..], &past].concat()).set_up();
+    }
+
+    /// Stages every change in the store, its generated files first regenerated (`pinax reindex`) as the pre-commit hook
+    /// regenerates them, and commits it past the hooks: a test's starting state in a hooked store, the same commit the
+    /// hooks would make without the gate's run, which no test of what follows needs.
+    #[track_caller]
+    pub fn commit_all_past_the_gate(&self, message: &str) {
+        self.pinax(&["reindex"]).set_up();
+        self.git(&["add", "-A"]).set_up();
+        self.commit_past_hooks(message);
     }
 
     /// A commit of `files` (each a path and the id of the blob it holds) on top of `parent`, with `message`, made

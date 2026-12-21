@@ -254,9 +254,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   touch.
 - `testPaths`: what a tests commit may hold, and every path the gate lists when it changed after red;
   `testsChanged`: how the gate names a fixture and the harness among them (the black-box tests' `tests/src/` and the
-  loop tests' `harness.mjs`); `checkReports`: the arguments that ask `scripts/dev check` for the JUnit reports of the
-  tests it runs, and the folder they go to, where the gate names a failure from and reads which test files the check
-  ran; `red`: the test files red runs, how it asks for the JUnit report
+  loop tests' `harness.mjs` and `harness-ci.mjs`); `checkReports`: the arguments that ask `scripts/dev check` for the
+  JUnit reports of the tests it runs, and the folder they go to, where the gate names a failure from and reads which
+  test files the check ran; `red`: the test files red runs, how it asks for the JUnit report
   (`junit`, `report`), the exit statuses that say the tests did not build (`buildFailed`: a verdict, not red), and
   what counts as a failure on an assertion (`assertion`), and what a failure raised while a test was being set up
   looks like (`setup`: what was being set up, its sandbox, git identity, GnuPG home, the binary or the test's world,
@@ -519,13 +519,14 @@ the owner: the loop reverts nothing and builds no proposal by itself.
 ## Tests
 
 `scripts/dev test .claude/skills/pinax/test` (and `scripts/check.d/loop`, so every check and CI that a change to the
-loop reaches) runs the loop offline with `node --test`, every test file at once: one file per step (red, the gate,
-review, ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and the
-check's time), each within the brief's per-file bound, over one harness module, `harness.mjs`, which is no test file;
-red runs only the files its tests commit changes. Each test builds throwaway clones under
-`tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop committed as `origin/main` has it, a
-stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's records under a folder of their own.
-Run it after any change to the loop.
+loop reaches) runs the loop offline with `node --test`, every test file at once: a file or a few per step (red, the
+gate, review, ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and
+the check's time), a step's split so that no file's tests, which run one after another, hold the suite's wall far past
+the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI and pull request helpers
+in `harness-ci.mjs`, which are no test files; red runs only the files its tests commit changes. Each test builds
+throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop committed as
+`origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's records under
+a folder of their own. Run it after any change to the loop.
 
 In the full check, `scripts/check.d/loop` says in its header `# check.d: beside the build`: it needs nothing the
 check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust

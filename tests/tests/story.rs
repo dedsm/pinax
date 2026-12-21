@@ -1,8 +1,6 @@
 //! The build loop's epic reader: `scripts/dev epic` reads the epics under `docs/design/epics/` of the tree it runs in.
 
-use std::path::{Path, PathBuf};
-
-use pinax_spec::{Run, Sandbox, checkout};
+use pinax_spec::{Run, Sandbox};
 
 const EPICS: &str = "docs/design/epics";
 
@@ -35,16 +33,7 @@ fn epics(files: &[(&str, &str)], args: &[&str]) -> Run {
 }
 
 fn xtask(s: &Sandbox, args: &[&str]) -> Run {
-    let manifest = text(&checkout().join("Cargo.toml"));
-    let target = text(&checkout().join("target").join("epic-reader"));
-    let mut all =
-        vec!["run", "-q", "--offline", "--manifest-path", &manifest, "--target-dir", &target, "-p", "xtask", "--"];
-    all.extend_from_slice(args);
-    s.tool_in(&PathBuf::from("cargo"), &s.store(), &all)
-}
-
-fn text(path: &Path) -> String {
-    path.to_str().expect("a UTF-8 path").to_string()
+    s.tool_in(&pinax_spec::xtask(), &s.store(), args)
 }
 
 #[track_caller]

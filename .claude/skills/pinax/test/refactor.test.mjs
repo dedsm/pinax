@@ -57,15 +57,6 @@ test('a refactor whose tests commit holds a failing test, a fix the swap makes, 
   assert.equal(nextOf(w).step, 'review-tests', 'a story with a red has its tests read before the build (D-028)')
 })
 
-test('a refactor with no tests commit goes from its code to its gate', () => {
-  const w = refactoring('refactor-no-tests')
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n', 'docs/design/epics/ep01-a.md': DONE }, 'refactor(kernel): the swap')
-  assert.equal(nextOf(w).step, 'gate')
-  const gate = w.loop('gate')
-  assert.equal(gate.status, 0, gate.out + gate.err)
-})
-
 test('the gate refuses a refactor that edits or deletes a black-box test or a golden it did not add, naming each', () => {
   const w = refactoring('refactor-guard')
   atBase(w, {
@@ -139,7 +130,9 @@ test("a refactor with no tests commit keeps its general review, before a rebase 
   const w = refactoring('refactor-reviewed')
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n', 'docs/design/epics/ep01-a.md': DONE }, 'refactor(kernel): the swap')
-  assert.equal(w.loop('gate').status, 0)
+  assert.equal(nextOf(w).step, 'gate')
+  const gate = w.loop('gate')
+  assert.equal(gate.status, 0, gate.out + gate.err)
   reviewBy(w, w.records, 'general', 'g1')
   reviewBy(w, w.records, 'audit', 'au1')
   let next = nextOf(w)
