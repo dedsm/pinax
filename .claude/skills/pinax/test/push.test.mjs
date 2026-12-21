@@ -128,7 +128,7 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
 })
 
 test('the steps run as origin/main has the loop, never as the branch edits it', () => {
-  const w = world('main-copy')
+  const w = world('main-copy', { copy: true })
   w.write('.claude/skills/pinax/loop/brief.mjs', 'throw new Error("the branch copy ran")\n')
   const brief = w.loop('brief', 'EP1', 'ST01')
   assert.equal(brief.status, 0, brief.err)

@@ -2146,7 +2146,7 @@ ST103's once), and the builder's review turns −50% from AC105f and AC105g.
   its two design calls.
 - **Risk**: medium: `.claude/**` is a medium trigger; a step's git answers and start change, and how a reviewer is
   started, never what review, the gate or a step refuses.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST104
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

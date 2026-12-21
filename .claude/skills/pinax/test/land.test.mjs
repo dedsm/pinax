@@ -13,8 +13,7 @@ const builtOf = (w) => JSON.parse(fs.readFileSync(path.join(w.records, 'push.jso
 const ghCalls = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
 
 test('land refuses before the checks passed, and a branch behind the base is rebased by GitHub, its checks followed again, then merged', () => {
-  const w = world('land-behind', fast)
-  pushStory(w)
+  const w = world('land-behind', { ...fast, at: 'pushed' })
   const tip = builtOf(w)
   const refused = w.loop('land')
   assert.equal(refused.status, 2, refused.out + refused.err)
@@ -50,8 +49,7 @@ test('land refuses before the checks passed, and a branch behind the base is reb
 })
 
 test('a pull request GitHub cannot rebase (a conflict) is sent back to rebase here, gate and push again', () => {
-  const w = world('land-conflict', fast)
-  pushStory(w)
+  const w = world('land-conflict', { ...fast, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   w.land({ 'crates/pinax-kernel/src/lane.rs': 'pub fn lane() {}\n' }, 'feat(kernel): another lane')
   w.answers({ 'pr-update.exit': '1' })
@@ -100,8 +98,7 @@ test('the tally reads a report from before pull requests beside one that names i
 })
 
 test("ci never follows a head pushed to the story's branch by other hands, a fix pushed there with no gate among them", () => {
-  const w = world('ci-foreign-head', fast)
-  pushStory(w)
+  const w = world('ci-foreign-head', { ...fast, at: 'pushed' })
   const pushedAt = remoteRev(w, 'refs/heads/story/ST01')
   const other = path.join(path.dirname(w.work), 'other-head')
   w.sh(['git', 'clone', '-q', '-b', 'story/ST01', w.remote, other], path.dirname(w.work))

@@ -69,8 +69,7 @@ test("the spec reviewer judges each story's size and risk and their reasons agai
 })
 
 test('review record tells a block that does not parse, with the parser\'s message, from a missing one', () => {
-  const w = world('review-unparsed')
-  builtToGate(w)
+  const w = world('review-unparsed', { at: 'gated' })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const file = briefOf(w.records, 'general')
   const before = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n))
@@ -136,8 +135,7 @@ test('AGENTS.md rule 1 and D-005 say naming a file in a published part is rule 7
 
 test("the general and the spec reviewers each ask what a tool, the standard library or a maintained crate already does, a port of brain's internals where one does a finding", () => {
   const question = /what here does a tool, the standard library or a maintained crate already do\?/
-  const w = world('tools-general')
-  builtToGate(w)
+  const w = world('tools-general', { at: 'gated' })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const general = briefText(w.records, 'general').replace(/\s+/g, ' ')
   assert.match(general, question)
@@ -155,8 +153,7 @@ test("the general and the spec reviewers each ask what a tool, the standard libr
 })
 
 test('a review recorded again numbers its new findings from the highest id recorded: no id repeats, and an answer reaches its own finding', () => {
-  const w = world('review-ids')
-  builtToGate(w)
+  const w = world('review-ids', { at: 'gated' })
   const f = (title) => ({ severity: 'low', title, where: 'crates/pinax-new/src/lib.rs:1', why: 'why' })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const general = briefOf(w.records, 'general')

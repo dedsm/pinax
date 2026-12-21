@@ -61,22 +61,20 @@ $ARGUMENTS
    (`tmp/loop/retro/`), with the facts first: each file of the loop and the guarantees it enforces (red, the gate,
    review, ready and push, ci, the done check, the risk floor, the judge). `retro facts <path>...` gives the same for
    any path.
-3. **Propose**: start the one agent it names with the Agent tool, as `subagent_type: pinax-reader` on Opus, its
-   description `retro: proposals`, its prompt the line `retro brief` printed, `Read <the brief's absolute path> and do
-   what it says.`, and nothing else (it runs at high effort whatever this session's, as that agent sets it): the brief the loop wrote and records is the proposer's one source, never a prompt
-   of your own (a summary of the tally, a list of questions), which `retro record` cannot set against it. Each
-   proposal it ends with names its files, its expectations in the tally's units (a size, dollars or minutes, a change
-   per build) and its advice, obvious or design with a one-line reason. Its block also answers for the test suites'
-   speed, every retro (`test_speed`): the title of one of its proposals, made from that measure with its arithmetic,
-   or the measure's reason none is needed.
-4. **Record**: `node .claude/skills/pinax/loop/loop.mjs retro record <agent id>` puts its proposals in
-   `docs/design/proposals.json`, each with its id, the state open, the script's facts for its files (never the
-   proposer's word), its expectations and its advice, and marks the retro done; it refuses a block in which a proposal
-   lacks them, or that answers neither way for the test suites' speed, and records none of it: start the proposer
-   again. Every proposal waits for the owner whatever its advice.
-5. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
+3. **Propose and record**: `node .claude/skills/pinax/loop/loop.mjs retro run` starts the proposer on that brief
+   itself (the pinax-reader agent on Opus at high effort, through Claude Code's non-interactive mode, its answer held to
+   the proposals schema, D-035): the brief the loop wrote is the proposer's one source, never a prompt of your own.
+   Run it in the background (the Bash tool's `run_in_background`) and end the turn until it finishes. Each proposal
+   names its files, its expectations in the tally's units (a size, dollars or minutes, a change per build) and its
+   advice, obvious or design with a one-line reason; its answer also answers for the test suites' speed, every retro
+   (`test_speed`): the title of one of its proposals, made from that measure with its arithmetic, or the measure's
+   reason none is needed. The loop records them in `docs/design/proposals.json`, each with its id, the state open, the
+   script's facts for its files (never the proposer's word), its expectations and its advice, and marks the retro done;
+   it records none of an answer in which a proposal lacks them, or that answers neither way for the speed, and a run
+   that fails is started again once. Every proposal waits for the owner whatever its advice.
+4. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
    through the spec path `next` names: the gate, a spec reviewer, ready, push.
-6. **Decide**: when the owner decides on a proposal, record it with
+5. **Decide**: when the owner decides on a proposal, record it with
    `node .claude/skills/pinax/loop/loop.mjs retro decide <id> --accept <story>` or `--drop "<the reason>"`, and send
    the list out the same way.
 

@@ -1,4 +1,4 @@
-// The build loop's offline tests of how a step runs origin/main's copy of the loop (ST68): in the step's own process,
+// The build loop's offline tests of how a step runs origin/main's copy of the loop (ST68), the named set that proves it (each world `copy`; every other test runs the branch's loop): in the step's own process,
 // its argv, output and exit status as the copy gives them, and a copy that fails to load a loop fault naming the file.
 // `scripts/dev test .claude/skills/pinax/test/dispatch.test.mjs`, and every file of the folder in scripts/check.d/loop.
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ import { world } from './harness.mjs'
 
 const COPY = '.claude/skills/pinax/loop'
 test("a step runs origin/main's copy in its own process, with its argv, its output and its exit status", () => {
-  const w = world('in-process')
+  const w = world('in-process', { copy: true })
   // origin/main's loop.mjs, as another change landed it: it says where it runs, from what, with which arguments.
   w.land(
     {
@@ -36,7 +36,7 @@ test("a step runs origin/main's copy in its own process, with its argv, its outp
 })
 
 test("a copy that fails to load ends the step with the loop's fault, naming the file that failed", () => {
-  const w = world('load-fails')
+  const w = world('load-fails', { copy: true })
   const lib = fs.readFileSync(path.join(w.work, COPY, 'lib.mjs'), 'utf8')
   w.land({ [`${COPY}/lib.mjs`]: `${lib}\nexport const broken = (\n` }, 'chore: a loop whose lib.mjs does not parse')
   w.sh(['git', 'fetch', '-q', 'origin'])
@@ -46,7 +46,7 @@ test("a copy that fails to load ends the step with the loop's fault, naming the 
 })
 
 test("a step's own module that fails to load, loaded after the copy, ends the step with the loop's fault, naming it", () => {
-  const w = world('step-fails')
+  const w = world('step-fails', { copy: true })
   const brief = fs.readFileSync(path.join(w.work, COPY, 'brief.mjs'), 'utf8')
   w.land({ [`${COPY}/brief.mjs`]: `${brief}\nexport const broken = (\n` }, 'chore: a loop whose brief.mjs does not parse')
   w.sh(['git', 'fetch', '-q', 'origin'])

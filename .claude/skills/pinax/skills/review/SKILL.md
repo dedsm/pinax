@@ -50,15 +50,11 @@ $ARGUMENTS
    done, from the brief it was built from).
 2. **Who reviews**: `--kind` when given; else `node .claude/skills/pinax/loop/loop.mjs next --story <story id>` names
    the reviewers still due.
-3. **Briefs**: for each kind, `node .claude/skills/pinax/loop/loop.mjs review brief <kind> --story <story id>` writes the
-   brief and names its model.
-4. **Reviewers**: start each with the Agent tool, in parallel, as `subagent_type: pinax-reader` (it reads and changes
-   nothing), on the model its brief names, its description `review: <kind>`, its prompt only
-   `Read <the brief's absolute path> and do what it says.`
-5. **Record**: as each ends,
-   `node .claude/skills/pinax/loop/loop.mjs review record <kind> <agent id> --story <story id>`: the findings, in the
-   reviewer's own words, numbered R1, R2, …. A reviewer whose transcript ends without its block is asked once more with
-   SendMessage, in the words `review record` prints, then recorded again; a second miss starts another.
+3. **Reviewers**: `node .claude/skills/pinax/loop/loop.mjs review run [<kind>…] --story <story id>` writes each brief,
+   starts each reviewer side by side (the loop starts them itself, as the pinax-reader agent through Claude Code's
+   non-interactive mode, its answer held to a schema, D-035) and records its findings, in the reviewer's own words,
+   numbered R1, R2, …. Run it in the background (the Bash tool's `run_in_background`) and end the turn until it
+   finishes, never polling. A reviewer that fails or ends without its answer is started again once by the loop.
 
 ## Report
 

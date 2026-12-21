@@ -179,8 +179,7 @@ const LINUX = { ...MACHINE, id: 'runner-a1', cpu: 'AMD EPYC 7763', cores: 4, kin
 const MAC = { ...MACHINE, id: 'runner-m1', os: 'darwin', arch: 'arm64', cpu: 'Apple M1 (Virtual)', cores: 3, kind: 'darwin arm64, 3 cores', power: { governor: null, profile: null } }
 
 test("ac104d: the ci step records the per-test walls of each CI check job from its JUnit report, with its runner's machine", () => {
-  const w = world('speed-ci')
-  pushStory(w)
+  const w = world('speed-ci', { at: 'pushed' })
   w.answers({
     'runs.json': [{ databaseId: 31, name: 'ci', status: 'completed', conclusion: 'success', url: 'https://ci/31', startedAt: t(0), updatedAt: t(120) }],
     'jobs-31.json': { jobs: [job('check (linux, 1/2)'), job('loop tests (macos, 1/2)'), job('package (linux, nix)')] },

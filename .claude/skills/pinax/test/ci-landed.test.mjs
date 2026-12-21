@@ -8,8 +8,7 @@ import { test } from 'node:test'
 import { EPIC, world, pushStory, landStory, nextOf } from './harness.mjs'
 
 test("once a story's pushed head is in the base, next says it landed and points at the next ready story", () => {
-  const w = world('landed')
-  pushStory(w)
+  const w = world('landed', { at: 'pushed' })
   landStory(w)
   assert.equal(w.loop('report', '--status', 'landed').status, 0)
   // The base moves past the story's push: another change lands on main.
@@ -27,8 +26,7 @@ test("once a story's pushed head is in the base, next says it landed and points 
 })
 
 test("a landed story whose CI was red, or not yet seen to its end, is not left for the next story", () => {
-  const w = world('landed-ci', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
-  pushStory(w)
+  const w = world('landed-ci', { at: 'pushed', config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   const pushedAt = w.sh(['git', 'rev-parse', 'HEAD'])
   // The base moves past the story's push before its CI was followed.
   w.write('docs/design/epics/index.md', '# Epics\n')
@@ -96,8 +94,7 @@ test('report --status landed refuses a run whose CI on its pushed head has not p
   assert.equal(done.status, 0, done.err)
   assert.match(done.out, /feat ST01 landed/)
 
-  w = world('landed-refused-runner', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
-  pushStory(w)
+  w = world('landed-refused-runner', { at: 'pushed', config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   w.answers({
     'runs.json': [{ databaseId: 11, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/11' }],
     'jobs-11.json': { jobs: [{ name: 'check (macos)', status: 'completed', conclusion: 'cancelled', steps: [] }] },

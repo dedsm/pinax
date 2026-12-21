@@ -5,9 +5,11 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { SEVERE, briefLine, findingsOf, readerEffort, reratingOf, reviewBrief, reviewRecords } from './brief.mjs'
+import { SEVERE, briefLine, findingsOf, readerEffort, reratingOf, reviewBrief, reviewRecords, state } from './brief.mjs'
 import {
   LEVELS,
+  READER_RUNS,
+  SEVERITIES,
   SIZES,
   briefedAgent,
   base,
@@ -26,6 +28,8 @@ import {
   readBrief,
   readJson,
   readLines,
+  readerRuns,
+  findingsSchema,
   requestsOf,
   changeOf,
   recordFile,
@@ -41,7 +45,6 @@ import {
   writeJson,
 } from './lib.mjs'
 
-const SEVERITIES = ['critical', 'high', 'medium', 'low']
 
 // The general reviewer's re-rating as it gave it (D-007): one of the sizes or past the largest, a risk level, each with
 // its reason, flat beside its findings, as its brief asks (P29); null when any of it is missing.
@@ -80,24 +83,20 @@ const recordOne = (root, cfg, story, kind, agentId, opts) => {
   const briefed = readJson(path.join(recordsOf(root, cfg, story), `${told[1]}.json`))
   if (!briefed) refuse(`no record of the brief ${told[1]}: run review brief ${kind}, and start the reviewer on it`)
   const { data, model, error } = finalJson(agent.transcript)
-  // A transcript that ends without its block (D-030): the reviewer is asked once more, with the words given here, and a
-  // second miss starts another on a fresh brief. Which reviewer was asked is kept in the story's records.
-  const missed = (why) => {
-    const dir = recordsOf(root, cfg, story)
-    const mark = path.join(dir, `asked-${agent.id}.json`)
-    if (readJson(mark)) {
-      return { status: 1, text: `the reviewer ${agent.id} ${why}, again after it was asked once more: start another on a fresh brief (review brief ${kind}), and record that one`, story }
-    }
-    writeJson(mark, { agent: agent.id, kind, why, at: now() })
-    return {
-      status: 1,
-      text: `the reviewer ${agent.id} ${why}: ask it once more, with SendMessage to ${agent.id} and the message "End with the one fenced JSON block your brief asks for, and nothing after it.", then run review record ${kind} ${agent.id} again`,
-      story,
-      fields: { asked: agent.id },
-    }
-  }
+  // A reviewer started by hand whose transcript ends without its block is not asked again: the loop starts one itself,
+  // its answer held to the schema (D-035).
+  const missed = (why) => ({ status: 1, text: `the reviewer ${agent.id} ${why}: run review run ${kind}, and the loop starts the ${kind} reviewer itself`, story })
   if (error) return missed(`ended with a findings block that does not parse (${error})`)
   if (!data || !Array.isArray(data.findings)) return missed('ended with no findings block (a fenced JSON {"findings": [...]})')
+  return recordData(root, cfg, story, kind, { id: agent.id, data, model: model || agent.meta.model || null, briefed, ran: splitOf(requestsOf(agent.transcript)) })
+}
+
+// A reviewer's answer recorded against the commit its brief named: its findings numbered, the general reviewer's
+// re-rating beside them, and its run (its session, transcript and cost) when the loop started it.
+// Why the record refuses a reviewer's answer, or null: what review record checks, which a run the loop started is held
+// to before it is recorded (D-035).
+const findingsRefused = (kind, data) => {
+  if (!data || !Array.isArray(data.findings)) return 'it ended with no findings block (a fenced JSON {"findings": [...]})'
   // A finding with no title, or with a severity outside the four, is the reviewer's to say again: none of its block is
   // recorded, so no finding stands at a severity nobody gave it.
   const malformed = data.findings.flatMap((f, i) => {
@@ -109,24 +108,20 @@ const recordOne = (root, cfg, story, kind, agentId, opts) => {
     }
     return said
   })
-  if (malformed.length) {
-    return {
-      status: 1,
-      text: `the reviewer ${agent.id}'s findings are not recorded: ${malformed.join('; ')}: ask it for the review again, or start another`,
-      story,
-    }
-  }
+  if (malformed.length) return `its findings are not recorded: ${malformed.join('; ')}`
   // The general reviewer re-rates the size and the risk from the code; a review without it is not recorded.
-  const rerating = kind === 'general' ? reratingIn(data) : null
-  if (kind === 'general' && !rerating) {
-    return {
-      status: 1,
-      text: `the general reviewer ${agent.id}'s review is not recorded: it ended with no re-rating of the size and the risk, each with its reason ("size": "${SIZES.join('|')}|past ${SIZES[SIZES.length - 1]}", "size_reason", "risk": "${LEVELS.join('|')}", "risk_reason", flat beside its findings): ask it for the review again, or start another`,
-      story,
-    }
+  if (kind === 'general' && !reratingIn(data)) {
+    return `its review is not recorded: it ended with no re-rating of the size and the risk, each with its reason ("size": "${SIZES.join('|')}|past ${SIZES[SIZES.length - 1]}", "size_reason", "risk": "${LEVELS.join('|')}", "risk_reason", flat beside its findings)`
   }
+  return null
+}
+
+const recordData = (root, cfg, story, kind, { id, data, model, briefed, ran, run = null }) => {
+  const agent = { id }
+  const refused = findingsRefused(kind, data)
+  if (refused) return { status: 1, text: `the ${kind} reviewer ${agent.id}: ${refused}: start it again with review run ${kind}, which the loop runs itself`, story }
+  const rerating = kind === 'general' ? reratingIn(data) : null
   // The reviewer's requests by model and effort, as its transcript shows them, beside the effort its agent sets.
-  const ran = splitOf(requestsOf(agent.transcript))
   const effort = readerEffort(root)
   // The findings are the commit's the reviewer was briefed on, not whatever HEAD is now.
   const tip = briefed.head
@@ -158,7 +153,7 @@ const recordOne = (root, cfg, story, kind, agentId, opts) => {
   delete out.file
   out.reviews = [
     ...(out.reviews || []).filter((v) => v.agent !== agent.id),
-    { kind, agent: agent.id, model: model || agent.meta.model || null, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}) },
+    { kind, agent: agent.id, model, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}), ...(run || {}) },
   ]
   writeJson(file, settle(out))
   const lines = findings.length
@@ -255,6 +250,65 @@ const recordAll = (root, cfg, story, opts) => {
   }
 }
 
+// `review run [<kind>…]`: the reviewers `next` names (or the kinds given), each briefed, started by the loop side by
+// side as the pinax-reader agent through Claude Code's non-interactive mode, and recorded from its answer (D-035). A run
+// that fails or ends without its answer is started again once; twice, it is reported and nothing of it is recorded.
+const runReviewers = async (root, cfg, story, rest) => {
+  const s = rest.length ? null : state(root, cfg, story)
+  const kinds = rest.length ? rest : ['review-tests', 'review', 'review-fix'].includes(s.step) ? s.kinds || [] : []
+  if (!kinds.length) refuse(`no reviewer is due: the next step is ${s.step}: ${s.why}`)
+  const briefs = kinds.map((kind) => ({ kind, made: reviewBrief(root, cfg, story, kind) }))
+  const effort = readerEffort(root) || 'high'
+  const ran = await readerRuns(
+    root,
+    briefs.map(({ kind, made }) => ({ brief: made.file, model: made.model, effort, schema: findingsSchema(kind), check: (data) => findingsRefused(kind, data) })),
+  )
+  const dir = recordsOf(root, cfg, story)
+  // Every run the loop started, a failed one's too, so the report counts each under its role (D-035).
+  fs.mkdirSync(dir, { recursive: true })
+  for (const [i, { kind }] of briefs.entries()) {
+    for (const a of ran[i].attempts || []) fs.appendFileSync(path.join(dir, READER_RUNS), `${JSON.stringify({ kind, role: `reviewer:${kind}`, ...a })}\n`)
+  }
+  const lines = []
+  const results = []
+  let status = 0
+  briefs.forEach(({ kind, made }, i) => {
+    const r = ran[i]
+    const name = path.basename(made.file).replace(/\.md$/, '')
+    const tried = r.failed ? [`  started again: its first run ${r.failed[0]}`] : []
+    if (!r.ok) {
+      status = Math.max(status, 1)
+      lines.push(`${kind} reviewer: no answer, nothing recorded: its first run ${r.why[0]}; started again, ${r.why[1]}`)
+      results.push({ kind, ok: false, why: r.why })
+      return
+    }
+    let out
+    try {
+      out = recordData(root, cfg, story, kind, {
+        id: r.session,
+        data: r.data,
+        model: r.model,
+        briefed: readJson(path.join(dir, `${name}.json`)),
+        ran: splitOf(requestsOf(r.transcript)),
+        run: { transcript: r.transcript, cost: r.cost, runs: r.runs, started: r.started, ended: r.ended },
+      })
+    } catch (e) {
+      if (!(e instanceof Stop)) throw e
+      out = { status: e.status, text: e.message }
+    }
+    status = Math.max(status, out.status || 0)
+    lines.push(`${kind} reviewer ${r.session}:`, ...tried, ...String(out.text).split('\n').map((l) => `  ${l}`))
+    results.push({ kind, ok: !out.status, agent: r.session, ...(out.data ? { findings: out.data.findings } : {}) })
+  })
+  return {
+    status,
+    data: { story, ran: results },
+    text: lines.join('\n'),
+    story,
+    fields: { findings: results.reduce((n, r) => n + (r.findings?.length || 0), 0), recorded: results.filter((r) => r.ok).length, kinds },
+  }
+}
+
 const record = (root, cfg, story, rest, opts) => {
   const [kind, agentId] = rest
   if (!kind && !agentId) return recordAll(root, cfg, story, opts)
@@ -305,5 +359,6 @@ export const review = async (args) => {
   if (sub === 'brief') return brief(root, cfg, story, rest)
   if (sub === 'record') return record(root, cfg, story, rest, opts)
   if (sub === 'answer') return answer(root, cfg, story, rest, opts)
-  refuse('usage: review <brief|record|answer> …')
+  if (sub === 'run') return runReviewers(root, cfg, story, rest)
+  refuse('usage: review <run|brief|record|answer> …')
 }

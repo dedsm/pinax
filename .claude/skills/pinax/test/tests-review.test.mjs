@@ -25,7 +25,7 @@ test("a story with a red has its tests read before the build at low risk too, on
   assert.equal(w.loop('red').status, 0)
   const next = nextOf(w)
   assert.equal(next.step, 'review-tests', next.why)
-  assert.equal(next.run, `node .claude/skills/pinax/loop/loop.mjs review brief tests`)
+  assert.equal(next.run, `node .claude/skills/pinax/loop/loop.mjs review run`)
   const made = JSON.parse(w.loop('review', 'brief', 'tests', '--json').out)
   assert.equal(made.model, 'opus')
   const text = flat(briefText(w.records, 'tests'))

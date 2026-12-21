@@ -16,7 +16,8 @@ every command itself, and fixes its own review findings while it still has the c
 by the session's good behaviour: each step reads git and the records of the steps before it (`tmp/loop/<story>/`),
 refuses out of turn, and writes its own record. Judgment stays with models; every fact a script can give is given by
 one. Reviewers are fresh read-only agents (`.claude/agents/pinax-reader.md`), each told only to read the brief the
-script wrote, and a script reads their findings from their own transcripts.
+script wrote; the loop starts each itself through Claude Code's non-interactive mode and records the answer Claude Code
+held to a schema (D-035).
 
 ```
 brief → tests commit → red → code commit → gate → review → fixes (→ gate) → ready → push → ci → land → report
@@ -105,7 +106,10 @@ lines as a reference, never their text and never an instruction (`brain: lines �
 language`); nothing in the brief, the skill or the story says how to build: which files to read, which seams, crates,
 libraries or tools to use, which tests to port. Quality comes from what judges the change instead: the architecture's
 deterministic checks (archcheck, the generated clippy files), the criteria and red's proof that a test named for each
-failed, the tests reviewer before the code, and the reviewers after it. No computed reading list and no scout agent
+failed, the tests reviewer before the code, and the reviewers after it. A story that changes the loop (its epic one of
+the loop's own files) is given the loop's map, `loop/map.md`, which `loop/map.mjs` generates from the code: each file,
+what it does and its exported functions with their lines, named stale when the code has moved on (D-034, reversing
+D-024 for those stories). No computed reading list and no scout agent
 exists; the report counts a `scout` role in an older build by its description. Claude Code's own limits bound what a
 read returns (Read caps it, and a long shell output is saved to a file with a preview); the loop adds no hook or
 setting of its own (D-024).
@@ -114,7 +118,7 @@ setting of its own (D-024).
 
 What each step of the feat skill does, as its script runs it. `next` names the step, the reason and the command.
 
-What each step prints: its own summary (a refusal goes to stderr, and prints no more), then, as its last lines, what `next` prints once the step has run (`<story>: <step>: <why>`, then `run: <command>`, and any fixes or note lines) for `brief`, `red`, `gate`, `review brief`, `review record`, `review answer`, `ready`, `push`, `ci`, `land` and `report`; a step whose verdict is against the change ends with it too. Every command the build runs prints what the next step needs and no more: a loop step its summary, a test or the check its result and its failures, with a longer log in a file the builder reads the lines it needs of (its end, a failure), never the whole.
+What each step prints: its own summary (a refusal goes to stderr, and prints no more), then, as its last lines, what `next` prints once the step has run (`<story>: <step>: <why>`, then `run: <command>`, and any fixes or note lines) for `brief`, `red`, `gate`, `review run`, `review brief`, `review record`, `review answer`, `ready`, `push`, `ci`, `land` and `report`; a step whose verdict is against the change ends with it too. Every command the build runs prints what the next step needs and no more: a loop step its summary, a test or the check its result and its failures, with a longer log in a file the builder reads the lines it needs of (its end, a failure), never the whole.
 
 - **Brief**: refuses a story that is not ready (an open decision, a dependency not done, a story already done, a story
   `origin/main`'s epic does not hold or whose risk it does not declare with a reason). Otherwise it prints, and keeps in
@@ -169,17 +173,29 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   it is not recorded); docs when the change touches the docs; security once the general review is in and the risk is
   high (the highest re-rating, never below its floors); architecture, on Opus, when the change touches the declaration,
   its check or a decision record. Each brief is the script's, from the story, the criteria, the facts and the diff
-  (inlined, each file's diff up to 32 KB and 96 KB in all), never the builder's notes. `review record` reads the
-  reviewer's findings from its own transcript and numbers them (R1, R2, …); a transcript that ends without the block,
-  or with one that does not parse, is asked once more (SendMessage, with the words `review record` prints), and a second
-  miss starts another reviewer on a fresh brief. A passing gate writes the briefs of the reviewers then due (the ones `next`
-  names) and prints the line that starts each, as `review brief` does; `review brief` run after it prints the same line
-  and writes nothing again, a brief the script already wrote with the same words standing as it was. `review record` with
-  no agent id records every finished reviewer of the session whose brief the script wrote for the story and whose review
-  is not recorded, in the order they were started, each as recording it alone would (its findings numbered, its refusal
-  or its ask for the block as its own); a reviewer still at work (or sent a message since it handed back) is named and left for a later call, one tried with
-  nothing new from it since (a missed block, a refusal) is not tried again, and none waiting is refused. When the briefs
-  are written `next` says to start the reviewers and run `review record`, not `review brief`.
+  (inlined, each file's diff up to 32 KB and 96 KB in all), never the builder's notes. `review run` is the one command
+  a review takes (D-035): it briefs the reviewers `next` names (or the kinds given), starts each side by side as
+  `claude -p 'Read <brief> and do what it says.' --agent pinax-reader --model <its role's> --effort <its agent's>`, its
+  tools those the agent's `tools:` line names, StructuredOutput aside (Bash, Read, Grep, Glob, given as `--tools`; the
+  agent's line also names StructuredOutput, the tool a run with a schema answers by, which an `--agent` run is held to),
+  what it may run without asking allowed by rule and the rest refused (`--allowedTools` and `--permission-mode
+  dontAsk`: Read, Grep, Glob, and the shell only in commands that read, `lib.mjs`'s `READER_SHELL`; `--disallowedTools`
+  refusing what writes whatever its first words, `READER_DENIED`), the agent's definition the base's, given whole
+  (`--agents`), and none of the checkout's settings loaded (`--setting-sources ''`), its answer held to
+  the JSON Schema `lib.mjs` generates from what `review record` checks (`--json-schema`: the severities, and the general
+  reviewer's re-rating), its session named (`--session-id`) so its transcript is found, the builder's session variables
+  removed and the brain hook silenced; and records each from its structured output, numbering the findings (R1, R2, …),
+  with its session, transcript and cost (dollars, turns, tokens), which the report counts under its role, every run's,
+  a failed one's too, kept in the story's `reader-runs.jsonl`. A run that fails, ends without valid output or gives an
+  answer the record refuses is started again once; twice, both reasons are printed and nothing of it is
+  recorded, and `next` names it again. The builder runs it in the background when it may outlast the foreground's limit,
+  its turn ending until it finishes. A passing gate writes the briefs of the reviewers then due and names each (`the
+  <kind> reviewer's brief: …`), as `review brief` does; `review brief` run after it writes nothing again, a brief the
+  script already wrote with the same words standing as it was. `review record <kind> <agent id>` still records a
+  reviewer started by hand from its transcript, and with no agent id every finished one of the session waiting (a
+  reviewer still at work is left for a later call, one tried with nothing new since is not tried again); a transcript
+  that ends without its block, or with one that does not parse, sends the builder to `review run <kind>`, never to ask
+  it again.
 - **Audit**: last before ready, once the other reviews are settled, a read-only reviewer on Sonnet reads the builder's
   own trail against the records (D-030): what it said, the commands it ran and how each ended, and the files it wrote,
   from the transcripts of every session that briefed the story, since its first brief (the script writes it into the
@@ -249,14 +265,19 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
 ## The steps run as origin/main has them
 
 Every step takes the loop's folder from `origin/main` into `tmp/loop/loop/<commit>/` and runs that copy,
-so a change that edits the loop is never graded by its own edit. `PINAX_LOOP=branch` runs the checkout's own copy
-instead, for the change that first brings a loop to `main`; the records then name the source `branch`, and `ready`
-refuses that once `main` has a loop.
+so a change that edits the loop is never graded by its own edit. A copy taken before is run again when each of its files
+hashes to the blob `origin/main` holds and it holds no other, and node's compile cache (`tmp/loop/loop/.compiled/`)
+keeps the copy's modules compiled (D-036). Each git question a step asks is answered once between two of its writes
+(any program but a git command that only reads, gh and the launcher's epic reader, tests and full check is a write: its cargo, the formatter, rewrites the tree). `PINAX_LOOP=branch` runs the
+checkout's own copy instead, for the change that first brings a loop to `main`, and in the loop's own tests; the records
+then name the source `branch`, and `ready` refuses that once `main` has a loop that the branch's differs from.
 
 ## config.json
 
 Everything that is Pinax's own is in `loop/config.json`:
 
+- `testSteps`: the ceiling of the steps the loop's tests run, summed over the suite when `scripts/check.d/loop` runs it
+  whole (`ceiling`), and how it was set (`about`).
 - `base`, `launcher`, `records`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check and test argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
   checks of its own).
@@ -568,7 +589,11 @@ per window of builds, the changes sharing it named once, and a regression points
 share builds with it. A story's fix of its own red CI head is no defect; a fix of another story's landed code is.
 Before the retro's proposer proposes, `retro brief` gives it each file of the loop with the guarantees it enforces;
 each proposal it records carries its files with those facts, its expectations in the tally's units and its advice, and
-`retro record` refuses a block in which one lacks them. Every proposal, and any revert of a loop change, waits for
+`retro record` refuses a block in which one lacks them. `retro run` is the retro's one command (D-035): it writes the
+brief, starts the proposer itself through `claude -p` as the pinax-reader agent on Opus at its agent's effort, its
+answer held to the JSON Schema the tally generates from what `retro record` checks (`proposalsSchema`: the sizes, the
+measures and the routes, and the answer on the test suites' speed), and records it as `retro record` would; a run that
+fails or ends without valid output is started again once, then reported, nothing of it recorded. Every proposal, and any revert of a loop change, waits for
 the owner: the loop reverts nothing and builds no proposal by itself.
 
 ## Tests
@@ -581,8 +606,16 @@ the check's time, and a landing after `main` moved), a step's split so that no f
 the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI and pull request helpers
 with the stand-in for `gh` in `harness-ci.mjs`, which are no test files; red runs only the files its tests commit changes. Each test builds
 throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop committed as
-`origin/main` has it, a stand-in for `scripts/dev` and for `gh` whose answers are files, and Claude Code's records under
-a folder of their own. Run it after any change to the loop.
+`origin/main` has it, a stand-in for `scripts/dev`, for `gh` and for `claude -p` (`harness-claude.mjs`) whose answers
+are files, and Claude Code's records under a folder of their own. A world runs the branch's loop (`PINAX_LOOP=branch`),
+which its clone holds as `origin/main` does; a named set, each world `copy` (`dispatch.test.mjs` and the tests of a
+step's copy and its git questions), runs `origin/main`'s copy and proves it there. A test that starts where many do
+(a story gated, pushed or landed) takes a copy of a snapshot of that stage (`world(…, { at })`) rather than replaying its steps: built once, by the
+first test file's process to want it, under a lock, and shared by every other and by later runs while what it is built
+by is the same (`tmp/loop-test/.snapshots/<digest>`, the digest of the loop's folder, the harness's modules and the agent
+a world copies), so a warm run replays fewer steps than a cold one, and the ceiling is set by the cold; `scripts/check.d/loop`, run whole, holds the suite's steps under the
+config's `testSteps.ceiling`, and first checks the loop's map fresh (`loop/map.mjs`, D-034). Run it after any change to
+the loop.
 
 In the full check, `scripts/check.d/loop` says in its header `# check.d: beside the build`: it needs nothing the
 check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust

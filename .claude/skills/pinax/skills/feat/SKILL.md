@@ -47,21 +47,20 @@ step needs: a loop step its summary, a test or a check its result and its failur
 2. **Tests**: black-box tests in `tests/tests/` that prove each criterion, each named for it (`ac<n>_...`). Commit
    test paths alone: `git commit -m "test(<crate>): <what>" -m "<why>" -m "Story: <id>"`.
 3. **Red**: `loop.mjs red`. Not red: fix in a new tests-only commit and run it again.
-4. **Tests review**: `loop.mjs review brief tests`; start the reviewer it names; `loop.mjs review record` (or `review
-   record tests <agent id>`). Answer each finding: a tests-only commit and `review answer <id> --fixed <commit>`, then red again; or
+4. **Tests review**: `loop.mjs review run`, which briefs the tests reviewer, starts it and records its findings. Answer
+   each finding: a tests-only commit and `review answer <id> --fixed <commit>`, then red again; or
    `--reject "<why>"`.
 5. **Build**: the code that makes the tests pass. Never weaken a test; a wrong test is changed in a commit of its own.
    Mark the story done in its epic (`- **Status**: done`). Commit with the `Story:` trailer.
 6. **Gate**: `loop.mjs gate`, in the foreground. Failed: fix, commit, gate again.
-7. **Review**: a passing gate has written the brief of each reviewer then due and printed the line that starts it; start
-   them all in one message (the Agent tool, `subagent_type: pinax-reader`, on the model its line names, its description
-   `review: <kind>`, its prompt only `Read <brief> and do what it says.`), then `loop.mjs review record` with no agent id
-   records every finished one (`review record <kind> <agent id>` records one). A reviewer `next` names later, the audit
-   or a reviewer of fixes, is briefed by `review brief <kind>`, the reviewers a step names started in one message. A
-   reviewer whose transcript ends without its findings block is asked once more with SendMessage, in the
-   words `review record` prints, then recorded again; a second miss starts another reviewer. Last before ready, `next`
-   names the audit: a reviewer on Sonnet that reads your own trail (what you said, ran and wrote) against the records;
-   its findings are answered as any review's.
+7. **Review**: `loop.mjs review run` is one command: it briefs the reviewers `next` names, starts them side by side
+   (the loop starts each itself, as the pinax-reader agent through Claude Code's non-interactive mode, D-035), and
+   records each one's findings. Run `review run` in the background and end the turn until it finishes (a reviewer may
+   run past ten minutes; the Bash tool's `run_in_background` notifies you): never `sleep`, poll or read its output file
+   in rounds, and never relay a reviewer's messages. A reviewer that fails or ends without its answer is started
+   again once by the loop; twice, `review run` says so and records nothing of it, and `next` names it again. Last
+   before ready, `next` names the audit: a reviewer on Sonnet that reads your own trail (what you said, ran and wrote)
+   against the records; its findings are answered as any review's.
 8. **Fix**: answer every finding, `--fixed <commit>` or `--reject "<why>"`. A rejected critical or high finding stops
    the build for the owner: say so with the finding and your reason, and go no further. After the fixes, gate again;
    `next` calls the reviewer of the fixes on any fixed finding, and the architecture reviewer again on a fix that

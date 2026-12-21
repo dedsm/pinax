@@ -556,10 +556,16 @@ export const ready = async () => {
   const latest = records[records.length - 1]
   if (!['push', 'ci', 'land', 'report', 'done'].includes(s.step)) why.push(`not ready for review's sake: the next step is ${s.step}: ${s.why}`)
   if (!latest) why.push('no review record')
-  // The branch's own loop (PINAX_LOOP=branch) is for the change that first brings a loop to main alone.
+  // The branch's own loop (PINAX_LOOP=branch) is for the change that first brings a loop to main alone, or one whose loop
+  // is the base's to the byte, which judges as the base's copy would (the loop's own tests run so, ST105).
   const mainHasLoop = Boolean(git(['ls-tree', '--name-only', cfg.base, '--', `${cfg.home}/loop.mjs`], { cwd: root, allow: true }))
   const byBranch = [gated?.loop?.source, loopInfo().source].includes('branch')
-  if (mainHasLoop && byBranch) why.push(`the branch's own loop ran this: ${cfg.base} has a loop, so run without PINAX_LOOP=branch`)
+  // The loop HEAD holds, which the gate at HEAD ran, against the base's; and the working tree's the same, or the loop
+  // that runs ready is not the one gated.
+  const sameLoop = () =>
+    run(['git', 'diff', '--quiet', cfg.base, tip, '--', cfg.home], { cwd: root }).status === 0 &&
+    !(git(['status', '--porcelain', '--untracked-files=all', '--', cfg.home], { cwd: root, allow: true }) || '').trim()
+  if (mainHasLoop && byBranch && !sameLoop()) why.push(`the branch's own loop ran this: ${cfg.base} has a loop, so run without PINAX_LOOP=branch`)
   for (const r of records.filter((x) => !x.settled)) why.push(`the review of ${r.head.slice(0, 12)} is not settled`)
   // An answer whose fix the branch holds neither by its commit nor by its patch (a rebase dropped or changed it) is
   // stale: answered again before ready, whatever the state says (AC95).

@@ -77,8 +77,7 @@ test("a commit's trailer from before D-012 counts for nothing: Fixes-epic: names
 })
 
 test("a general reviewer's re-rating nested under `rerating`, as briefs asked before P29, is no re-rating", () => {
-  const w = world('rerating-nested')
-  builtToGate(w)
+  const w = world('rerating-nested', { at: 'gated' })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   w.reviewerSaying('g1', briefOf(w.records, 'general'), `Checked.\n\`\`\`json\n${JSON.stringify({ findings: [], rerating: RERATING })}\n\`\`\``)
   const record = w.loop('review', 'record', 'general', 'g1')

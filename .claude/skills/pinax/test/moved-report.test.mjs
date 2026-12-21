@@ -32,8 +32,7 @@ test("ac110c: red's proof survives a rebase after push, and main's newer commits
 })
 
 test("ac110c: a test changed after push and rebased with the squash is listed against red's proof, never hidden by it", () => {
-  const w = world('ac110c-changed', fast)
-  pushStory(w)
+  const w = world('ac110c-changed', { ...fast, at: 'pushed' })
   // The story's test changed after the push, in a commit of its own, then main moves and the story is rebased onto it.
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 1) }\n' }, 'test(kernel): the thing works, weakened')
   w.land({ 'crates/pinax-kernel/src/third.rs': 'pub fn third() {}\n' }, 'feat(kernel): a third lane')
@@ -46,8 +45,7 @@ test("ac110c: a test changed after push and rebased with the squash is listed ag
 })
 
 test('ac110d: a pull request merged outside the loop, its CI passed, is reported landed, naming how, and never stays stopped', () => {
-  const w = world('ac110d-by-hand', fast)
-  pushStory(w)
+  const w = world('ac110d-by-hand', { ...fast, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   // The run stops first, its pull request green; then someone merges it on GitHub after main moved.
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
@@ -75,8 +73,7 @@ test('ac110d: a pull request merged outside the loop, its CI passed, is reported
 })
 
 test('ac110d: a pull request merged outside the loop is not landed while CI is red on the head that merged', () => {
-  const w = world('ac110d-red', fast)
-  pushStory(w)
+  const w = world('ac110d-red', { ...fast, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   w.land(LANE, 'feat(kernel): another lane')
   w.sh(['gh', 'pr', 'update-branch', '5', '--rebase'])
@@ -91,8 +88,7 @@ test('ac110d: a pull request merged outside the loop is not landed while CI is r
 })
 
 test("ac110d: a pull request whose merged head is neither the story's commit nor GitHub's rebase of it has not landed", () => {
-  const w = world('ac110d-foreign', fast)
-  pushStory(w)
+  const w = world('ac110d-foreign', { ...fast, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   w.land(LANE, 'feat(kernel): another lane')
   w.sh(['gh', 'pr', 'update-branch', '5', '--rebase'])
@@ -115,7 +111,8 @@ test("ac110e: after landing, the report runs the landed loop's own measures over
     '.claude/skills/pinax/loop/tally.mjs': tally.replace(at, `LINES.planted = (t) => [\`planted over \${t.landed} landed builds\`]\n${at}`),
     '.claude/skills/pinax/loop/config.json': `${JSON.stringify(cfg, null, 2)}\n`,
   }
-  const w = world('ac110e-measure', fast)
+  // Run as origin/main's copy: the story changes the loop, which the branch's own may not judge.
+  const w = world('ac110e-measure', { ...fast, copy: true })
   // Another story's landed report in the records: the report's measures are its own build's, never every build's.
   w.report('ST90', plantedReport('ST90', { at: '2026-12-20T01:00:00Z', start: '2026-12-20T01:00:00Z', end: '2026-12-20T01:00:00Z' }))
   pushStory(w, { extra })

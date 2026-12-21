@@ -100,8 +100,7 @@ test('the title says what the story is: a refactor, tests alone, docs alone; a s
 })
 
 test('land merges a push recorded before D-028, with no description, with its subject and trailers alone', () => {
-  const w = world('land-no-description', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
-  pushStory(w)
+  const w = world('land-no-description', { at: 'pushed', config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   const file = path.join(w.records, 'push.json')
   const { description, ...pushed } = JSON.parse(fs.readFileSync(file, 'utf8'))
   assert.ok(description)

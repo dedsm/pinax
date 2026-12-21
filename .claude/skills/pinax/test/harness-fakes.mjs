@@ -1,0 +1,61 @@
+// The harness's stand-ins for scripts/dev and for git (not a test file itself); beside harness.mjs, which plants them in
+// each world: scripts/dev in the clone, the logging git first on PATH of a world that logs its git calls.
+import fs from 'node:fs'
+import path from 'node:path'
+
+export const FAKE_DEV = `#!/usr/bin/env bash
+# A stand-in for scripts/dev: each command answers what the files in $FAKE_DIR say, and is logged in $FAKE_DIR/calls.
+set -u
+code() { cat "$FAKE_DIR/$1.exit" 2>/dev/null || echo 0; }
+echo "$*" >> "$FAKE_DIR/calls"
+case $1 in
+  epic)
+    # The reader: epic-at.json at a revision (--at) when planted, else epic.json; the story done, not ready, once the
+    # tree's epic marks it so, the one line of Markdown it reads.
+    answer=$FAKE_DIR/epic.json at=
+    for a in "$@"; do if [[ $a == --at ]]; then at=1; fi; done
+    if [[ -n $at && -f $FAKE_DIR/epic-at.json ]]; then answer=$FAKE_DIR/epic-at.json; fi
+    if [[ -z $at ]] && grep -q '^- \\*\\*Status\\*\\*: done' docs/design/epics/ep01-a.md 2>/dev/null; then
+      node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (j.story) { j.story.status = "done"; j.not_ready = [j.story.id + ": status is done, not open"] } console.log(JSON.stringify(j))' "$answer"
+      exit 1
+    fi
+    cat "$answer"; exit "$(code epic)" ;;
+  test)
+    shift
+    if [[ \${1-} == --junit ]]; then
+      if [[ -f $FAKE_DIR/junit.xml ]]; then mkdir -p "$(dirname "$2")"; cp "$FAKE_DIR/junit.xml" "$2"; fi
+      shift 2
+    fi
+    exit "$(code test)" ;;
+  check)
+    # Given --junit <dir>, the check's JUnit reports and its phases' times: the files in $FAKE_DIR/check-junit/, as its
+    # run wrote them.
+    if [[ \${2-} == --junit ]]; then mkdir -p "$3"; cp "$FAKE_DIR"/check-junit/* "$3"/ 2>/dev/null; fi
+    exit "$(code check)" ;;
+  cargo)
+    # The formatter (fmt without --check) writes the tree: it appends a line to each file $FAKE_DIR/fmt-writes names, and
+    # is noted a write among a logging world's git calls, as the step's own.
+    if [[ " $* " == *" fmt "* && " $* " != *" --check "* ]]; then
+      if [[ -f $FAKE_DIR/git-calls ]]; then printf '%s\\t-\\t%s\\n' "$PPID" "cargo fmt" >> "$FAKE_DIR/git-calls"; fi
+      if [[ -f $FAKE_DIR/fmt-writes ]]; then while IFS= read -r f; do echo "// formatted" >> "$f"; done < "$FAKE_DIR/fmt-writes"; fi
+    fi
+    exit 0 ;;
+  *) exit 2 ;;
+esac
+`
+// The real git, which a world that logs its git calls runs behind its stand-in.
+export const REAL_GIT = (process.env.PATH || '').split(path.delimiter).map((d) => path.join(d, 'git')).find((f) => fs.existsSync(f))
+// A stand-in for git that logs each call a line in $FAKE_DIR/git-calls (the caller's pid, a digest of what it was given
+// on stdin when it reads one, its arguments), then runs the real git.
+export const LOGGING_GIT = `#!/usr/bin/env bash
+in=-
+if [[ " $* " == *" patch-id "* || " $* " == *" --batch"* || " $* " == *" --stdin "* ]]; then
+  tmp=$(mktemp -p "$FAKE_DIR")
+  cat > "$tmp"
+  in=$(sha1sum < "$tmp" | cut -c1-12)
+  printf '%s\\t%s\\t%s\\n' "$PPID" "$in" "$*" >> "$FAKE_DIR/git-calls"
+  exec ${REAL_GIT} "$@" < "$tmp"
+fi
+printf '%s\\t%s\\t%s\\n' "$PPID" "$in" "$*" >> "$FAKE_DIR/git-calls"
+exec ${REAL_GIT} "$@"
+`
