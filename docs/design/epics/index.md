@@ -47,9 +47,14 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     The loop's risk table (`.claude/skills/pinax/loop/config.json`, `risk`) lists known factors it weighs, and the
     logic of Gate, Encryption or Commits (AGENTS.md rule 8) is high. Low is for a story that changes nothing a person
     relies on beyond its own new command. A story whose diff will raise its own floor declares that floor at least:
-    one whose Contexts name a context whose crate the base does not hold creates the crate and its generated
-    `clippy.toml` (the brief refuses it declared below the level the risk table gives that file), and one that adds to
-    the declaration (its generated table) or changes how the file system adapter writes, medium at least. It is declared once the story's work starts, in a change to the specs that
+    one whose Contexts name a context whose crate a high row of the risk table holds whole (Gate, Commits,
+    Encryption and the git, git-crypt and gpg adapters) declares high, the crate held by the base or not, and the brief
+    refuses it declared lower, naming the context and the row; one whose Contexts name a context whose crate the base
+    does not hold creates the crate and its generated `clippy.toml` (the brief refuses it declared below the level the
+    risk table gives that file); and one that adds to the declaration (its generated table), changes how the file
+    system adapter writes or changes the store's selection (the real-store guard and the file the store's selection
+    lives in, which the risk table holds as medium rows of single files, so no Contexts line sets that floor and the
+    story declares it itself), medium at least. It is declared once the story's work starts, in a change to the specs that
     lands before the build, and the spec reviewer judges the call and its reason. `/pinax:feat`'s brief reads the
     size and the risk as `origin/main` has them, never as the build's checkout changes them, and refuses a story with
     no risk or a risk with no reason (D-007, which says why). The builder's model and effort follow the declared risk and size (Opus at medium effort at low and medium risk, and at

@@ -66,6 +66,13 @@ files they will change.
 - **Risk before the code is the declared call alone.** The Risk with its reason (D-007) sets what runs before the
   code; the brief no longer computes triggers from a list of paths to set beside it. Once code exists, the diff's
   paths set the floor and call the reviewers they call, as they already do.
+- **A story's own Contexts are its declaration, which a floor may read.** David's decision of 2026-12-21: the brief
+  refuses a story declared below high whose Contexts name a context whose crate a high row of the risk table holds
+  whole, as it refuses one that creates a crate below the level the generated `clippy.toml` raises. Three stories
+  declared medium were re-rated high from their code, each because its diff reached a crate such a row holds whole,
+  and one of them named that crate in its own Contexts line. A Contexts line is not a prediction of the paths a
+  story changes: a story's own Contexts are its declaration, which a floor may read, while no list of paths predicts
+  a trigger before the code, and the brief still computes none.
 - **The glossary gap is checked on the diff.** A changed file in a published part, in a change that leaves
   `docs/design/architecture/glossary.md` unchanged, is a gap the gate and the general reviewer's brief name. It is a
   fact for the reviewer, never a refusal: a refactor inside a published file changes no published word.

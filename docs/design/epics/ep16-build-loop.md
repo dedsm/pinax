@@ -1923,7 +1923,7 @@ windows.
 
 - **Size**: S: one refusal of the brief and the rule it reads.
 - **Risk**: medium: `.claude/**` is a medium trigger; the risk floor's guarantee widens, and never narrows.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST98
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

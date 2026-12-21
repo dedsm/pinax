@@ -396,22 +396,30 @@ const planOf = (root, cfg, args, usage) => {
   if (declared.missing.length) return { status: 1, text: `not ready:\n${declared.missing.map((r) => `  - ${r}`).join('\n')}` }
   const floor = contextFloor(root, cfg, based.story, at)
   if (floor && LEVELS.indexOf(declared.risk) < LEVELS.indexOf(floor.level)) {
-    return { status: 1, text: `not ready:\n  - ${out.story.id} declares its risk ${declared.risk}, but ${floor.why}, which sets its floor at ${floor.level}: declare ${floor.level} at least, with its reason, in a change to the specs that lands before the build (docs/design/epics/index.md, Format; P39)` }
+    return { status: 1, text: `not ready:\n  - ${out.story.id} declares its risk ${declared.risk}, but ${floor.why}, which sets its floor at ${floor.level}: declare ${floor.level} at least, with its reason, in a change to the specs that lands before the build (docs/design/epics/index.md, Format; ${floor.cite})` }
   }
   const story = { ...out.story, size: declared.size || out.story.size }
   return planFrom(root, cfg, out, story, criteriaOf(cfg, out, story), saved, declared, based.story.spec_risk || null, based.story.done_commands || [])
 }
 
-// The floor a story's diff will raise that its Contexts line already shows (P39): a context it declares whose crate the
-// base does not hold is a crate the story creates, with its generated clippy.toml, which the risk table's row of the
-// declaration and its check raises to its level. Null when none does.
+// The floor a story's Contexts line already shows. A story's Contexts are its own declaration, which a floor may read
+// (D-010, P61); no list of paths predicts a trigger before the code. Two floors: a context whose crate a high row of
+// the risk table holds whole sets high, held by the base or not; and (P39) a context whose crate the base does not hold
+// is a crate the story creates, with its generated clippy.toml, which the risk table's row of the declaration and its
+// check raises to its level. Null when none does.
 const contextFloor = (root, cfg, story, at) => {
   const names = story[cfg.epic?.contexts || 'contexts'] || []
-  const created = (declarationTable()?.contexts || []).filter((c) => names.includes(c.name) && c.crate && !git(['ls-tree', '-d', '--name-only', at, '--', c.crate], { cwd: root, allow: true }))
+  const declared = (declarationTable()?.contexts || []).filter((c) => names.includes(c.name) && c.crate)
+  // A path no row names narrower than a crate: `<crate>/**` matches it, a row of a file or a folder of the crate does not.
+  const whole = declared.flatMap((c) => riskOf(cfg, [`${c.crate}/Cargo.toml`]).triggers.filter((t) => t.level === 'high').map((t) => ({ c, row: t.trigger })))
+  if (whole.length) {
+    return { level: 'high', cite: 'D-010', why: `its Contexts name ${whole.map(({ c, row }) => `${c.name} (${c.crate}), which the risk table's row "${row}" holds whole`).join(', ')}` }
+  }
+  const created = declared.filter((c) => !git(['ls-tree', '-d', '--name-only', at, '--', c.crate], { cwd: root, allow: true }))
   if (!created.length) return null
   const raised = riskOf(cfg, created.map((c) => `${c.crate}/clippy.toml`))
   if (raised.level === 'low') return null
-  return { level: raised.level, why: `its Contexts name ${created.map((c) => `${c.name} (${c.crate})`).join(', ')}, whose crate the base does not hold, so its diff creates ${created.length > 1 ? 'them' : 'it'} and ${created.length > 1 ? 'their' : 'its'} generated clippy.toml (${raised.triggers.map((t) => t.trigger).join('; ')})` }
+  return { level: raised.level, cite: 'P39', why: `its Contexts name ${created.map((c) => `${c.name} (${c.crate})`).join(', ')}, whose crate the base does not hold, so its diff creates ${created.length > 1 ? 'them' : 'it'} and ${created.length > 1 ? 'their' : 'its'} generated clippy.toml (${raised.triggers.map((t) => t.trigger).join('; ')})` }
 }
 
 // The rest of the plan, from the story and its calls: its risk at its floors; the builder.

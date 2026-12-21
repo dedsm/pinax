@@ -122,8 +122,9 @@ What each step of the feat skill does, as its script runs it. `next` names the s
   diff's paths do, D-010), the contexts its Contexts line declares, the models (the builder's, at its risk's and
   size's effort or a declared model trial's, and each reviewer's), and the story's own section of its epic with
   brain's cited lines as a reference: the ranges its "Brain's behaviour (brain.py lines):" paragraph gives, wrapped
-  over as many lines as it takes, and nothing else of the section. It refuses a story declared low whose Contexts name a
-  context whose crate the base does not hold: creating the crate generates files the risk table raises. An M story's
+  over as many lines as it takes, and nothing else of the section. It refuses a story declared below high whose Contexts name
+  a context whose crate a high row of the risk table holds whole, held by the base or not, and a story declared low whose
+  Contexts name a context whose crate the base does not hold: creating the crate generates files the risk table raises. An M story's
   size declared with no reason is a gap it names; an XS or S needs none. A flag (a done check long enough to prescribe
   its proofs, or one that runs more than the black-box tests and `scripts/dev check`) never stops the build.
 - **Tests**: the story opens with commits that hold test paths alone (the config's `testPaths`). A refactor's tests,
