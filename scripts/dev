@@ -311,11 +311,12 @@ build_phase() {
     export_binaries
 }
 tests_phase() {
-    local junit=$1 share=$2 filter=()
+    local junit=$1 share=$2 filter=() from=(--workspace)
+    [[ -z ${PINAX_TESTS_ARCHIVE:-} ]] || from=(--archive-file "$PINAX_TESTS_ARCHIVE" --workspace-remap "$here")
     if [[ $share != 1/1 ]]; then
         # The share's tests, balanced by their measured time (scripts/shares.mjs), named one by one.
         local listed mine expr=
-        listed=$(cargo nextest list --config-file scripts/nextest.toml --offline --workspace --message-format oneline) || return
+        listed=$(cargo nextest list --config-file scripts/nextest.toml --offline "${from[@]}" --message-format oneline) || return
         mine=$(node scripts/shares.mjs "$share" scripts/test-times.json <<<"$listed") || return
         local binary name
         while read -r binary name; do
@@ -328,7 +329,7 @@ tests_phase() {
     # test failed, so the gate names the failure from it.
     rm -f target/nextest/junit/junit.xml
     local ran=0
-    cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${filter[@]}" || ran=$?
+    cargo nextest run --config-file scripts/nextest.toml --offline "${from[@]}" --no-fail-fast --profile junit "${filter[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit/cargo.xml"
     fi
@@ -377,7 +378,13 @@ inside_phases() {
     else
         echo "scripts/dev check: share $share: formatting, clippy and the conformance checks run in share 1/$n"
     fi
-    timed build build_phase
+    if [[ -n ${PINAX_TESTS_ARCHIVE:-} ]]; then
+        # The tests and the binaries they drive were built once for every share, ahead of it (CI's build job).
+        echo "scripts/dev check: the tests and the binaries built once ahead of the shares, run from $PINAX_TESTS_ARCHIVE"
+        export_binaries
+    else
+        timed build build_phase
+    fi
     if ((no_run)); then
         echo "scripts/dev check: --no-run: the tests built, none run, nor the doctests"
         timed "tests (built)" cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-run

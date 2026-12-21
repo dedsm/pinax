@@ -75,6 +75,7 @@ env:
 jobs:
   linux:
     name: check (linux, ${{ matrix.share }})
+    needs: linux-tests
     runs-on: ubuntu-latest
     # Every job times out at 10 minutes, past the longest of the last 30 runs (4.4), so a runner that stops answering
     # fails the job in minutes, never at GitHub's default of 6 hours (run 50587258488's macOS loop share hung, and
@@ -182,12 +183,21 @@ jobs:
       # The check of this share: of a pull request (its range since its base, which scripts/dev check reads to tell a
       # change of documents alone) or another push, every check of the share; of a merge whose compile cache's key is
       # new, formatting, clippy, the build, the tests' build and the conformance checks, no test run (--no-run).
+      - uses: actions/download-artifact@v4
+        if: steps.what.outputs.what == 'all'
+        with:
+          name: tests-linux
+          path: target
+      - name: the built binaries, executable
+        if: steps.what.outputs.what == 'all'
+        run: chmod +x target/debug/pinax target/debug/archcheck target/debug/xtask target/debug/pinax-schemas
       - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop job
         if: steps.what.outputs.run == 'true' && (steps.what.outputs.what != 'merge' || steps.cache.outputs.cache-hit != 'true')
         env:
           WHAT: ${{ steps.what.outputs.what }}
           BASE: ${{ github.event.pull_request.base.sha }}
           SHARE: ${{ matrix.share }}
+          PINAX_TESTS_ARCHIVE: ${{ steps.what.outputs.what == 'all' && 'target/tests.tar.zst' || '' }}
         run: |
           if [[ $WHAT == merge ]]; then args=(--no-run); else args=(--tests-share "$SHARE" ${BASE:+--since "$BASE"}); fi
           nix develop -c scripts/dev check --without loop --junit tmp/check/junit "${args[@]}"
@@ -247,6 +257,7 @@ jobs:
 
   macos:
     name: check (macos, ${{ matrix.share }})
+    needs: macos-tests
     runs-on: macos-latest
     timeout-minutes: 10
     strategy:
@@ -339,6 +350,14 @@ jobs:
         env:
           JOB: check (macos, ${{ matrix.share }})
         run: echo "name=junit-$(printf '%s' "$JOB" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.what.outputs.what == 'all'
+        with:
+          name: tests-macos
+          path: target
+      - name: the built binaries, executable
+        if: steps.what.outputs.what == 'all'
+        run: chmod +x target/debug/pinax target/debug/archcheck target/debug/xtask target/debug/pinax-schemas
       - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop jobs
         if: steps.what.outputs.run == 'true' && (steps.what.outputs.what != 'merge' || steps.cache.outputs.cache-hit != 'true')
         env:
@@ -346,6 +365,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           SHARE: ${{ matrix.share }}
           PINAX_DEV_SHELL: "1"
+          PINAX_TESTS_ARCHIVE: ${{ steps.what.outputs.what == 'all' && 'target/tests.tar.zst' || '' }}
         run: |
           if [[ $WHAT == merge ]]; then args=(--no-run); else args=(--tests-share "$SHARE" ${BASE:+--since "$BASE"}); fi
           scripts/dev check --without loop --junit tmp/check/junit "${args[@]}"
@@ -356,6 +376,81 @@ jobs:
           path: tmp/check/junit
           if-no-files-found: ignore
           retention-days: 14
+
+  # TRY (ST106's AC106c, a pull request of its own, never merged): the workspace's tests and the binaries they drive
+  # compiled once on each platform, ahead of its shares, which run them from that build.
+  linux-tests:
+    name: build tests (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *what
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        if: steps.what.outputs.what == 'all'
+        with: *nix
+      - name: the dev shell's cargo and rustc on PATH, for the cache's key
+        if: steps.what.outputs.what == 'all'
+        run: nix develop -c which cargo rustc | xargs -n 1 dirname >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
+        if: steps.what.outputs.what == 'all'
+        with:
+          save-if: false
+      - name: the tests and their binaries, built once
+        if: steps.what.outputs.what == 'all'
+        run: |
+          nix develop -c cargo build -q -p pinax-cli -p archcheck -p xtask
+          nix develop -c cargo nextest archive --config-file scripts/nextest.toml --workspace --archive-file target/tests.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: steps.what.outputs.what == 'all'
+        with:
+          name: tests-linux
+          path: |
+            target/tests.tar.zst
+            target/debug/pinax
+            target/debug/archcheck
+            target/debug/xtask
+            target/debug/pinax-schemas
+          retention-days: 1
+
+  macos-tests:
+    name: build tests (macos)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *what
+      - name: the tool versions the flake pins
+        if: steps.what.outputs.what == 'all'
+        run: grep -v '^#' .github/tools.env >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@master
+        if: steps.what.outputs.what == 'all'
+        with:
+          toolchain: ${{ env.RUST }}
+      - uses: taiki-e/install-action@v2
+        if: steps.what.outputs.what == 'all'
+        with:
+          tool: cargo-nextest
+      - uses: Swatinem/rust-cache@v2
+        if: steps.what.outputs.what == 'all'
+        with:
+          save-if: false
+      - name: the tests and their binaries, built once
+        if: steps.what.outputs.what == 'all'
+        run: |
+          cargo build -q -p pinax-cli -p archcheck -p xtask
+          cargo nextest archive --config-file scripts/nextest.toml --workspace --archive-file target/tests.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: steps.what.outputs.what == 'all'
+        with:
+          name: tests-macos
+          path: |
+            target/tests.tar.zst
+            target/debug/pinax
+            target/debug/archcheck
+            target/debug/xtask
+            target/debug/pinax-schemas
+          retention-days: 1
 
   # The build loop's own tests (scripts/check.d/loop), every share of them on each platform: node at the version the
   # flake pins (.github/actions/node), the runner's git, and on macOS the flake's bash (.github/actions/bash), as the
