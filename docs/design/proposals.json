@@ -3353,6 +3353,219 @@
         "why": "It adds a writing agent to the review and gate path (feat SKILL.md, review.mjs, loop.mjs) and changes who commits a fix, which the fix reviewer, the audit's trail and the report's span all read. The handoff and the agent's permissions need design first, and P42's compaction trial should be weighed against it."
       },
       "state": "open"
+    },
+    {
+      "id": "P63",
+      "retro": "2026-12-21T02:42:07.355Z",
+      "kind": "measure",
+      "title": "The report prices the builder's own requests by loop step (each request's dollars by kind of token, its context, and the findings answered in that step) beside carry's split by step, and the tally sums them over the counted builds",
+      "why": "Fixing review findings is now the builder's largest cost that no measure prices. Open P42, P50, P52 and P62 all estimate the cost from the review to ready by hand ('assuming half come after the gate at about 210k'), and today's rates have cut cache reads by 60%, so those estimates no longer hold. Carry prices only the tool results. Each request's re-read of its opening context and of its own earlier output, its output and its cache writes have no split by step. A split by step measured the same way as carry's lets you decide who fixes findings and at what context (P50 and P62), when to compact (P42) and how chatty the steps are (P52) from measured figures. Its entry in config.measures names that decision.",
+      "arithmetic": "Least squares over the 59 landed Opus builds since ST63, re-priced at today's rates: builder dollars = 1.46 + 0.0027 x lines + 0.53 x fixed findings (R2 0.77, against 0.59 on lines alone); builder requests = 39 + 0.023 x lines + 7.2 x fixed findings (R2 0.71, against 0.48). M builds alone (43): $0.52 and 7.3 requests per fixed finding. By severity: a low $0.37 and 4.6 requests, a medium or higher $0.64 and 9.8 requests. 465 of 514 findings were fixed, 383 of them low. At the M median of 7 fixed findings, about $3.6 of the M median builder's $9.66 goes with fixing. Carry over its 11 builds is $29.89 ($2.72 a build, about 30% of the builder), $17.59 of it in the 'brief' step. The other ~70% of the builder's dollars has no split by step. Expected change in cost: 0 (it is a measure; it sets the figures P42, P50, P52 and P62 are judged by).",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/report.test.mjs",
+        ".claude/skills/pinax/test/tally.test.mjs",
+        ".claude/skills/pinax/test/measures.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/measures.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It reuses the step attribution report.mjs already makes for carry and adds a measure that no verdict reads. It touches report.mjs and tally.mjs (ci, land, the judge) only to record and print figures, and needs a config.measures entry naming its decision."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P64",
+      "retro": "2026-12-21T02:42:07.355Z",
+      "kind": "check",
+      "title": "The full check stops compiling doctests where there are none: no crate holds a doc example, so the doctests phase builds every library for 0 tests in each gate and in CI's last share",
+      "why": "AGENTS.md rule 11 keeps /// docs for clap's help, generated schemas and public APIs, and none holds a fenced example: git grep finds no code block in a /// or //! comment under crates/, tools/, xtask/ or tests/. Even so, scripts/dev check runs cargo test --workspace --doc at every gate and in CI's last share on both platforms, compiling every library's doctest harness to run nothing. That is build minutes at every gate (the builder waits on it) and CI wall on the second shares.",
+      "arithmetic": "The doctests phase's wall, summed over each build's gates, for the 11 builds since carry was recorded: 4.7-55.2 s (median 21.1 s), 9.9-189 s CPU (median 46.4 s). M: ST35 55.2, ST37 35.9, ST36 21.1, ST97 37.5 (median 36.7 s, -0.6 min). S: ST87 15.6, ST96 11.2 (-0.2 min). XS: 53.2, 4.7, 10.7, 14.7, 47.6 (median 14.7 s, -0.25 min). In CI, config.health.ci.linux_split records 41 s of share 2/2's 290 s check step as 'the doctests' build ... for no doctest'. The run's wall falls only when a 2/2 share is the longest job: it was in the baseline run (330 s) but not in ST96's (macOS 1/2, 321 s), so 0 to -41 s a run. Costs no dollars. Expected change: M -0.6, S -0.2, XS -0.25 build minutes.",
+      "files": [
+        "scripts/dev",
+        ".github/workflows/ci.yml",
+        "AGENTS.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/check.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/check.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -0.6
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -0.2
+        },
+        {
+          "size": "XS",
+          "measure": "minutes",
+          "change": -0.25
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "No guarantee's file changes, but you must choose how: Cargo's own [lib] doctest = false in each crate (rule 10, though it touches every crate's manifest), or scripts/dev skipping the phase when no doc example exists. Either way, something must stop a doc example being added later and silently never run."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P65",
+      "retro": "2026-12-21T02:42:07.355Z",
+      "kind": "measure",
+      "title": "Health flags a CI job against its own warm median, not the fixed 180 s ceiling that every check job passes on every run",
+      "why": "health.ci flags a warm job past a 180 s ceiling, to say 'add a share or make the tests cheaper'. Since P59's split no warm check job comes near it, so every run flags every check job (ST96's line names 6 jobs) and the flag cannot tell a job that slowed from a normal one. Flagging each job past its own median of the last health.ci.last warm runs by health.ci.threshold, with the ceiling printed once as the target and the gap of the longest job, turns it back into a signal you can act on.",
+      "arithmetic": "In the CI runs of the last 11 landed builds (ST35-ST96), 35 of 35 check jobs (the 3-4 s 'check (linux, nix)' aggregator aside) passed 180 s: 219-435 s; 39 of 70 check and loop-test jobs did. A share-2 job's floor is about 45 s of setup + 127 s for the tests' build (every share compiles the workspace's crates; rust-cache holds none, by design) + 66 s of tests + 41 s of doctests, about 280 s, so 180 s cannot be reached without more shares. The flag fires on 100% of runs and carries no information. Expected change in cost: 0.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md",
+        ".claude/skills/pinax/test/time.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/time.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "You decide what 180 s means: a target to reach with more shares (within the five macOS runners a free account holds at once), or a drift alarm per job. tally.mjs enforces the judge, though this changes only health's CI flags, never a verdict on a loop change."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }
