@@ -34,3 +34,100 @@ fn a_step_of_the_setup_the_test_runs_itself_fails_in_the_setup() {
     s.commit_all("store: 1 file");
     s.git(&["mv", "a.md", "archive/a.md"]).set_up();
 }
+
+// Each kind of starting store the harness offers, by what it is.
+const STARTING: [(&str, fn(&Sandbox)); 6] = [
+    ("encrypted", Sandbox::crypt_store),
+    ("opted in", Sandbox::opted_in_store),
+    ("committed", Sandbox::committed_store),
+    ("hooked", Sandbox::hooked_store),
+    ("locked clone", Sandbox::locked_clone),
+    ("locked and hooked", Sandbox::locked_store),
+];
+
+fn head(s: &Sandbox) -> String {
+    s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned()
+}
+
+// A starting store is built once a test run and copied into each test that asks for it: a test's setup starts no
+// git-crypt run for it (the ceiling: none), the copy is the one build (its commit), and it is the test's own (at its
+// path, clean without git-crypt cleaning a file again, naming no other sandbox, and changed by nothing another does).
+#[test]
+fn ac106a_each_starting_store_is_built_once_and_copied_into_each_test_starting_no_git_crypt() {
+    for (kind, make) in STARTING {
+        let first = Sandbox::new();
+        make(&first);
+        let s = Sandbox::new().counting_crypt_runs();
+        make(&s);
+        assert_eq!(s.crypt_runs(), 0, "{kind}: the setup of a store already built starts no git-crypt run");
+        assert_eq!(head(&s), head(&first), "{kind}: both tests hold the one build's commit");
+
+        let status = s.git(&["status", "--porcelain"]).ok();
+        assert_eq!(status.stdout, "", "{kind}: the copy is clean");
+        assert_eq!(
+            s.crypt_runs(),
+            0,
+            "{kind}: git sees the copy clean without cleaning a file through git-crypt again"
+        );
+        let others = [first.root().to_path_buf(), first.real().to_path_buf()];
+        for config in [s.store().join(".git").join("config"), s.local_toml()] {
+            let Ok(text) = std::fs::read_to_string(&config) else { continue };
+            for other in &others {
+                assert!(
+                    !text.contains(&other.display().to_string()),
+                    "{kind}: {} names another sandbox:\n{text}",
+                    config.display()
+                );
+            }
+        }
+        if s.local_toml().exists() {
+            assert!(
+                std::fs::read_to_string(s.local_toml()).expect("local.toml").contains(&s.store().display().to_string())
+            );
+        }
+
+        s.write("projects/mine.md", "# mine\n");
+        s.git(&["add", "-A"]).ok();
+        s.git(&["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "mine"]).ok();
+        assert!(!first.store().join("projects/mine.md").exists(), "{kind}: another test's copy is untouched");
+        assert_ne!(head(&s), head(&first), "{kind}: a commit in one copy moves no other");
+    }
+}
+
+// The setup of a store already built in this run, encrypted and committed, starts no git-crypt run, and a test's own
+// work in it is counted as before: the counter sees git's filter runs.
+#[test]
+fn ac106a_git_crypt_runs_are_counted_through_git() {
+    let s = Sandbox::new().counting_crypt_runs();
+    s.crypt_store();
+    let before = s.crypt_runs();
+    s.write("projects/q.md", "# q\n");
+    s.git(&["add", "projects/q.md"]).ok();
+    assert!(s.crypt_runs() > before, "staging an encrypted file cleans it through git-crypt, which is counted");
+}
+
+// The black-box tests build as one test binary: the binary running this test lists the tests of every file under
+// tests/tests, each named by its file and its name.
+#[test]
+fn ac106b_the_black_box_tests_build_as_one_binary() {
+    let exe = std::env::current_exe().expect("the test binary");
+    let out = std::process::Command::new(&exe)
+        .args(["--list", "--format", "terse"])
+        .output()
+        .expect("the test binary lists its tests");
+    let listed = String::from_utf8_lossy(&out.stdout);
+    let files: std::collections::BTreeSet<&str> = listed
+        .lines()
+        .filter_map(|l| l.strip_suffix(": test"))
+        .filter_map(|t| t.split_once("::"))
+        .map(|(f, _)| f)
+        .collect();
+    for file in ["harness", "adopt", "commit", "init"] {
+        assert!(files.contains(file), "the binary holds {file}.rs's tests, named {file}::<test>: it lists {files:?}");
+    }
+    let on_disk = std::fs::read_dir(pinax_spec::checkout().join("tests/tests"))
+        .expect("tests/tests")
+        .filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".rs").map(str::to_owned))
+        .count();
+    assert!(files.len() >= on_disk - 1, "every test file's tests are in the binary: {} of {on_disk}", files.len());
+}

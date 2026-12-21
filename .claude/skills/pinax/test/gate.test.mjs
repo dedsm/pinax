@@ -104,7 +104,7 @@ test("the glossary gap follows the declaration's table alone, on the diff, and t
 })
 
 // The story built to its gate, its tests crate a package of its own, the check's JUnit reports as given: the gate's record.
-const gatedWith = (w, reports) => {
+const gatedWith = (w, reports, status = 0) => {
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n', 'tests/Cargo.toml': '[package]\nname = "pinax-spec"\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
@@ -115,7 +115,7 @@ const gatedWith = (w, reports) => {
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   fs.rmSync(path.join(w.fake, 'calls'), { force: true })
   const gate = w.loop('gate', '--json')
-  assert.equal(gate.status, 0, gate.out + gate.err)
+  assert.equal(gate.status, status, gate.out + gate.err)
   return { record: JSON.parse(gate.out), calls: fs.readFileSync(path.join(w.fake, 'calls'), 'utf8').trim().split('\n') }
 }
 
@@ -229,4 +229,31 @@ test("the gate runs the done check the epic reader gave and takes the story's st
   const none = w.loop('gate')
   assert.equal(none.status, 1, none.out + none.err)
   assert.match(none.out, /the epic reader at HEAD gives no story ST01, .*ST02 names a context the declaration does not hold: Gone/)
+})
+
+// The black-box tests built as one binary, each test file a module of it (the loop config's `oneBinary`): the check's
+// report names its tests `<file>::<test>` under that binary's suite.
+const ONE_BINARY = (cfg) => {
+  cfg.oneBinary = { files: '^tests/tests/([^/]+)\\.rs$', binary: 'pinax-spec::spec' }
+}
+const oneBinaryJunit = (names) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="nextest-run">\n<testsuite name="pinax-spec::spec">\n${names.map((n) => `<testcase name="${n}" classname="pinax-spec::spec"/>`).join('\n')}\n</testsuite>\n</testsuites>\n`
+
+test("ac106e: with the black-box tests in one binary, the gate finds a done command's test file among the tests the full check ran", () => {
+  const w = world('done-one-binary', { config: ONE_BINARY })
+  const { record, calls } = gatedWith(w, { 'cargo.xml': oneBinaryJunit(['a::works', 'b::other']) })
+  assert.ok(!calls.includes('test tests/tests/a.rs'), `its tests ran once, in the check: ${calls}`)
+  assert.equal(record.ok, true, record.why?.join('\n'))
+  assert.deepEqual(record.done, [
+    { command: 'scripts/dev test tests/tests/a.rs', exit: 0, reused: true, files: ['tests/tests/a.rs'] },
+    { command: 'scripts/dev check', exit: 0, reused: true },
+  ])
+})
+
+test('ac106e: with the black-box tests in one binary, the gate refuses a done check whose test file ran no test in the full check', () => {
+  const w = world('done-one-binary-none', { config: ONE_BINARY })
+  // The binary ran, a file other than the done check's: tests/tests/a.rs ran no test.
+  const { record } = gatedWith(w, { 'cargo.xml': oneBinaryJunit(['b::other', 'ab::close']) }, 1)
+  assert.equal(record.ok, false, 'the gate fails')
+  assert.ok(record.why.some((y) => y.includes('tests/tests/a.rs') && /ran no test/.test(y)), `it names the file that ran no test: ${record.why.join('\n')}`)
 })

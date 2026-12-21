@@ -63,6 +63,7 @@ pub struct Sandbox {
     now: String,
     extra: Vec<(String, Option<String>)>,
     gpg_used: std::cell::Cell<bool>,
+    crypt_runs: std::cell::Cell<usize>,
 }
 
 impl Drop for Sandbox {
@@ -269,6 +270,7 @@ impl Sandbox {
             now: DEFAULT_NOW.into(),
             extra: Vec::new(),
             gpg_used: std::cell::Cell::new(false),
+            crypt_runs: std::cell::Cell::new(0),
         }
     }
 
