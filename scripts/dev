@@ -311,12 +311,12 @@ build_phase() {
     export_binaries
 }
 tests_phase() {
-    local junit=$1 share=$2 filter=() from=(--workspace)
+    local junit=$1 share=$2 filter=() from=(--offline --workspace)
     [[ -z ${PINAX_TESTS_ARCHIVE:-} ]] || from=(--archive-file "$PINAX_TESTS_ARCHIVE" --workspace-remap "$here")
     if [[ $share != 1/1 ]]; then
         # The share's tests, balanced by their measured time (scripts/shares.mjs), named one by one.
         local listed mine expr=
-        listed=$(cargo nextest list --config-file scripts/nextest.toml --offline "${from[@]}" --message-format oneline) || return
+        listed=$(cargo nextest list --config-file scripts/nextest.toml "${from[@]}" --message-format oneline) || return
         mine=$(node scripts/shares.mjs "$share" scripts/test-times.json <<<"$listed") || return
         local binary name
         while read -r binary name; do
@@ -329,7 +329,7 @@ tests_phase() {
     # test failed, so the gate names the failure from it.
     rm -f target/nextest/junit/junit.xml
     local ran=0
-    cargo nextest run --config-file scripts/nextest.toml --offline "${from[@]}" --no-fail-fast --profile junit "${filter[@]}" || ran=$?
+    cargo nextest run --config-file scripts/nextest.toml "${from[@]}" --no-fail-fast --profile junit "${filter[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit/cargo.xml"
     fi
