@@ -227,7 +227,8 @@ jobs:
       matrix:
         include:
           - { platform: linux, os: ubuntu-latest }
-          - { platform: macos, os: macos-latest }
+          # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks.
+          # - { platform: macos, os: macos-latest }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
@@ -247,6 +248,8 @@ jobs:
 
   macos:
     name: check (macos, ${{ matrix.share }})
+    # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks.
+    if: false
     runs-on: macos-latest
     timeout-minutes: 10
     strategy:
@@ -373,8 +376,9 @@ jobs:
       matrix:
         include:
           - { platform: linux, os: ubuntu-latest, shard: 1/1 }
-          - { platform: macos, os: macos-latest, shard: 1/2 }
-          - { platform: macos, os: macos-latest, shard: 2/2 }
+          # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks.
+          # - { platform: macos, os: macos-latest, shard: 1/2 }
+          # - { platform: macos, os: macos-latest, shard: 2/2 }
     env:
       SINCE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
