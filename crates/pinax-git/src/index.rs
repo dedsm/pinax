@@ -10,13 +10,14 @@ use std::sync::OnceLock;
 
 use pinax_commits::ports::{Blob, Index, IndexError, Recorded};
 use pinax_encryption::ports::RepoProbe;
-use pinax_exec::run::{Command, RunOutcome};
+use pinax_exec::run::RunOutcome;
 use pinax_gate::ports::StagedTree;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::CRYPT_HEADER;
 use pinax_lifecycle::ports::{Change, Commit, State, SyncRepo};
 
-use crate::listing::{entries, fields, names};
+use crate::cmd::Prepared;
+use crate::listing::{entries, fields, names, staged_paths};
 use crate::repo::Repo;
 
 fn why(out: &RunOutcome) -> String {
@@ -33,7 +34,7 @@ fn why(out: &RunOutcome) -> String {
 impl Repo {
     // The index is the hook's own when a commit hook gave one (GIT_INDEX_FILE): the one whose staged paths were checked is
     // the one committed.
-    fn on_index<I, S>(&self, args: I) -> Result<Command, IndexError>
+    fn on_index<I, S>(&self, args: I) -> Result<Prepared<'_>, IndexError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
@@ -107,10 +108,11 @@ impl SyncRepo for Repo {
     }
 
     fn exclude(&self, line: &str) -> Result<PathBuf, String> {
-        let out = self.git.run(["rev-parse", "--git-path", "info/exclude"]);
-        let why = out.detail().map(str::to_owned).unwrap_or_default();
-        let named = out.ok().map(|o| String::from_utf8_lossy(&o).trim_end_matches('\n').to_owned());
-        let named = named.filter(|n| !n.is_empty()).ok_or_else(|| format!("cannot locate info/exclude: {why}"))?;
+        let named = match self.layout(None) {
+            Ok(layout) if !layout.info_exclude.is_empty() => layout.info_exclude,
+            Ok(_) => return Err("cannot locate info/exclude: ".to_owned()),
+            Err(out) => return Err(format!("cannot locate info/exclude: {}", out.detail().unwrap_or_default())),
+        };
         let file = self.git.store().join(named);
         let have = std::fs::read(&file).unwrap_or_default();
         if String::from_utf8_lossy(&have).lines().any(|l| l == line) {
@@ -240,9 +242,10 @@ impl Index for Repo {
     }
 
     fn listed(&self) -> Result<Vec<RelPath>, IndexError> {
-        let out = self.index_output(["ls-files", "--cached", "-z"])?;
+        // The index's entries, as every read of it asks: their paths are what `ls-files --cached` lists.
+        let out = self.index_output(["ls-files", "-s", "-z"])?;
         // A path that is not a store path names no page and no generated file.
-        Ok(names(&out).filter_map(|n| RelPath::new(&n).ok()).collect())
+        Ok(staged_paths(&out).filter_map(|n| RelPath::new(&String::from_utf8_lossy(n)).ok()).collect())
     }
 
     fn hash(&self, path: &RelPath, text: &str) -> Result<Blob, IndexError> {
@@ -313,6 +316,7 @@ mod tests {
         git(dir.path(), &["config", "user.name", "t"]);
         git(dir.path(), &["config", "user.email", "t@pinax.invalid"]);
         git(dir.path(), &["config", "commit.gpgsign", "false"]);
+        repo.forget();
         assert!(Index::commit(&repo, "store: 1 file").is_ok_and(|r| r.ok), "opted in");
         let free = Repo::new(Tool::find("git", "PINAX_GIT", None, None), dir.path().to_path_buf());
         assert!(free.git.command(["commit"]).is_ok(), "no fixed clock, nothing refused");

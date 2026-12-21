@@ -12,8 +12,8 @@ use pinax_kernel::store::{Revision, RevisionError, Revisions};
 
 use pinax_gate::ports::StagedTreeError;
 
-use crate::cmd::Git;
-use crate::listing::{entries, store_paths};
+use crate::cmd::{Git, LAYOUT};
+use crate::listing::{entries, staged_paths, store_paths};
 use crate::staged::Snapshot;
 
 /// The repository at a store's path, reached through the git `tool` names.
@@ -25,6 +25,25 @@ pub struct Repo {
     pub(crate) git_dir: OnceLock<Result<PathBuf, RunOutcome>>,
     pub(crate) own_index: OnceLock<Option<PathBuf>>,
     pub(crate) remote_env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
+}
+
+// HEAD's blobs: every read of HEAD's whole tree asks in these words.
+pub(crate) const HEAD_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "HEAD"];
+
+// The filter's keys, and `attr.tree`, which the attribute sources read: one read of the configuration. `^attr.tree$`
+// matches that key alone, since every key holds a dot, and names it as the key is written.
+const CONFIG_READ: [&str; 4] = ["config", "-z", "--get-regexp", r"^(filter|diff)\.git-crypt\.|^attr.tree$"];
+const CRYPT_READ: [&str; 4] = ["config", "-z", "--get-regexp", r"^(filter|diff)\.git-crypt\."];
+
+pub(crate) struct Layout {
+    pub(crate) git_dir: PathBuf,
+    pub(crate) shallow: bool,
+    pub(crate) hooks: String,
+    pub(crate) info_attributes: String,
+    pub(crate) info_exclude: String,
+    pub(crate) fetch_head: String,
+    pub(crate) common_dir: PathBuf,
+    pub(crate) head: Option<String>,
 }
 
 /// The store's git config key that opts it in to commits under the fixed clock (the test seam's).
@@ -50,6 +69,12 @@ impl Repo {
     /// program that runs git on the store (git-crypt) must not pass down either.
     pub fn local_vars(&self) -> Vec<std::ffi::OsString> {
         self.git.local_vars().to_vec()
+    }
+
+    /// Forgets what git has said of the store this run: another program (git-crypt) has changed the repository, so
+    /// every question is asked again.
+    pub fn forget(&self) {
+        self.git.forget();
     }
 
     /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`).
@@ -78,19 +103,40 @@ impl Repo {
     }
 
     pub(crate) fn git_directory(&self) -> Result<&Path, &RunOutcome> {
-        self.git_dir
-            .get_or_init(|| {
-                let out = self.git.run(["--no-optional-locks", "rev-parse", "--absolute-git-dir"]);
-                if let RunOutcome::Ok(said) = &out {
-                    let dir = String::from_utf8_lossy(&said.stdout).trim_end_matches('\n').to_owned();
-                    if !dir.is_empty() {
-                        return Ok(PathBuf::from(dir));
-                    }
-                }
-                Err(out)
-            })
-            .as_ref()
-            .map(PathBuf::as_path)
+        self.git_dir.get_or_init(|| self.layout(None).map(|l| l.git_dir)).as_ref().map(PathBuf::as_path)
+    }
+
+    // A run cut short by `within` is the outcome it was; an answer of other than a line each is git's failure.
+    pub(crate) fn layout(&self, within: Option<std::time::Duration>) -> Result<Layout, RunOutcome> {
+        let out = self.git.run_for(LAYOUT, within);
+        let said = match &out {
+            RunOutcome::Ok(said) => &said.stdout,
+            RunOutcome::Unavailable(failure) if failure.exit == Some(1) => &failure.stdout,
+            _ => return Err(out),
+        };
+        // Lines, not words: a path may hold a space.
+        let text = String::from_utf8_lossy(said).into_owned();
+        let mut lines: Vec<&str> = text.lines().collect();
+        let head = match out {
+            RunOutcome::Ok(_) => lines.pop().map(str::to_owned),
+            _ => None,
+        };
+        let [git_dir, shallow, hooks, info_attributes, info_exclude, fetch_head, common_dir] = lines[..] else {
+            return Err(out);
+        };
+        if git_dir.is_empty() || common_dir.is_empty() {
+            return Err(out);
+        }
+        Ok(Layout {
+            git_dir: PathBuf::from(git_dir),
+            shallow: shallow == "true",
+            hooks: hooks.to_owned(),
+            info_attributes: info_attributes.to_owned(),
+            info_exclude: info_exclude.to_owned(),
+            fetch_head: fetch_head.to_owned(),
+            common_dir: PathBuf::from(common_dir),
+            head,
+        })
     }
 }
 
@@ -108,14 +154,23 @@ pub fn toplevel(tool: &Tool, cwd: &Path) -> Option<PathBuf> {
 
 impl Revisions for Repo {
     fn at_head(&self, path: &RelPath) -> Result<Revision, RevisionError> {
-        let listing = self.output(["ls-tree", "-z", "HEAD", "--", path.as_str()])?;
-        let Some(([_, kind, id], _)) = entries(&listing).find(|(_, p)| *p == path.as_str()) else {
-            return Ok(Revision::Missing);
-        };
-        match kind {
-            "blob" => self.blob(id).map(Revision::Blob),
-            _ => Ok(Revision::Tree),
+        // HEAD's whole listing, which every other read of HEAD's files asks for too: a directory is no entry of it,
+        // but the prefix of its files'.
+        let listing = self.output(HEAD_TREE)?;
+        let under = format!("{path}/");
+        let mut found = Revision::Missing;
+        for ([_, kind, id], p) in entries(&listing) {
+            if p == path.as_str() {
+                return match kind {
+                    "blob" => self.blob(id).map(Revision::Blob),
+                    _ => Ok(Revision::Tree),
+                };
+            }
+            if p.starts_with(&under) {
+                found = Revision::Tree;
+            }
         }
+        Ok(found)
     }
 
     fn in_index(&self, path: &RelPath) -> Result<Option<Vec<u8>>, RevisionError> {
@@ -143,19 +198,19 @@ impl RepoProbe for Repo {
     }
 
     fn crypt_config(&self) -> BTreeMap<String, String> {
-        let out = self.git.run(["config", "-z", "--get-regexp", r"^(filter|diff)\.git-crypt\."]);
-        let RunOutcome::Ok(out) = out else {
-            return BTreeMap::new();
+        // A read that failed is asked again for the filter's keys alone, so a failure to read `attr.tree` is the
+        // attribute sources' to report, never a store with no filter.
+        let out = match self.config_read() {
+            RunOutcome::Ok(out) => out,
+            RunOutcome::Unavailable(f) if f.exit == Some(1) && f.stderr.trim().is_empty() => return BTreeMap::new(),
+            _ => match self.git.run(CRYPT_READ) {
+                RunOutcome::Ok(out) => out,
+                _ => return BTreeMap::new(),
+            },
         };
-        // Each record is `<key>\n<value>`, or `<key>` alone for a key set without a value; later scopes win, as
-        // they do in git.
-        String::from_utf8_lossy(&out.stdout)
-            .split('\0')
-            .filter_map(|record| {
-                let (key, value) = record.split_once('\n').unwrap_or((record, ""));
-                (!key.is_empty()).then(|| (key.to_lowercase(), value.to_owned()))
-            })
-            .collect()
+        let mut config = config_records(&out.stdout);
+        config.retain(|key, _| key.starts_with("filter.git-crypt.") || key.starts_with("diff.git-crypt."));
+        config
     }
 
     fn is_executable(&self, path: &Path) -> bool {
@@ -163,10 +218,12 @@ impl RepoProbe for Repo {
     }
 
     fn tracked_files(&self) -> Vec<RelPath> {
-        let Some(listing) = self.git.run(["ls-files", "-z"]).ok() else {
+        // The index's entries, as every read of it asks: their paths are what `ls-files` lists.
+        let Some(listing) = self.git.run(["ls-files", "-s", "-z"]).ok() else {
             return Vec::new();
         };
-        store_paths(&listing).collect()
+        let paths = staged_paths(&listing).filter_map(|p| std::str::from_utf8(p).ok());
+        paths.filter_map(|p| RelPath::new(p).ok()).collect()
     }
 
     fn git_dir(&self) -> Option<PathBuf> {
@@ -174,9 +231,7 @@ impl RepoProbe for Repo {
     }
 
     fn common_dir(&self) -> Option<PathBuf> {
-        let out = self.git.run(["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok()?;
-        let dir = String::from_utf8_lossy(&out).trim_end_matches('\n').to_owned();
-        (!dir.is_empty()).then(|| PathBuf::from(dir))
+        self.layout(None).ok().map(|l| l.common_dir)
     }
 
     fn lock_dir(&self) -> Option<PathBuf> {
@@ -189,11 +244,11 @@ impl RepoProbe for Repo {
     }
 
     fn has_head(&self) -> bool {
-        self.git.run(["rev-parse", "--verify", "-q", "HEAD^{commit}"]).ok().is_some()
+        self.layout(None).is_ok_and(|layout| layout.head.is_some())
     }
 
     fn blobs_at_head(&self) -> Vec<Entry> {
-        let Some(listing) = self.git.run(["ls-tree", "-r", "-z", "HEAD"]).ok() else {
+        let Some(listing) = self.git.run(HEAD_TREE).ok() else {
             return Vec::new();
         };
         entries(&listing)
@@ -249,13 +304,42 @@ impl RepoProbe for Repo {
     }
 
     fn is_true(&self, key: &str) -> bool {
-        // git reads the boolean (true, yes, on, 1, a key without a value…), in every scope it reads.
+        // A key of the filter's is in the configuration read already: unset, or spelled `true` or `false` as pinax
+        // writes it, it needs no other question. Any other spelling is git's to read (yes, on, 1, a key without a
+        // value…), in every scope it reads.
+        let lower = key.to_lowercase();
+        if lower.starts_with("filter.git-crypt.") || lower.starts_with("diff.git-crypt.") {
+            match self.crypt_config().get(&lower).map(String::as_str) {
+                None => return false,
+                Some("true") => return true,
+                Some("false") => return false,
+                Some(_) => {}
+            }
+        }
         self.git.run(["config", "--type=bool", "--get", key]).ok().is_some_and(|out| out.trim_ascii() == b"true")
     }
 
     fn check_out_head(&self) -> Result<(), String> {
         changed(self.git.run(["checkout", "-q", "-f", "HEAD", "--", "."]))
     }
+}
+
+impl Repo {
+    pub(crate) fn config_read(&self) -> RunOutcome {
+        self.git.run(CONFIG_READ)
+    }
+}
+
+// Each record of `config -z --get-regexp` is `<key>\n<value>`, or `<key>` alone for a key set without a value; later
+// scopes win, as they do in git.
+pub(crate) fn config_records(said: &[u8]) -> BTreeMap<String, String> {
+    String::from_utf8_lossy(said)
+        .split('\0')
+        .filter_map(|record| {
+            let (key, value) = record.split_once('\n').unwrap_or((record, ""));
+            (!key.is_empty()).then(|| (key.to_lowercase(), value.to_owned()))
+        })
+        .collect()
 }
 
 fn entry(path: &str, mode: &str, id: &str) -> Option<Entry> {
@@ -357,5 +441,24 @@ pub(crate) mod tests {
         let broken =
             Repo::new(Tool::find("git", "PINAX_GIT", Some("/nonexistent/git".as_ref()), None), dir.path().into());
         assert!(matches!(broken.checkout(), Checkout::GitDoesNotRun { .. }));
+    }
+
+    #[test]
+    fn a_filter_key_is_true_as_git_reads_it() {
+        let (dir, repo) = repo(&[("a.md", "a\n")]);
+        let key = "filter.git-crypt.required";
+        assert!(!repo.is_true(key), "unset");
+        for (value, read) in
+            [("true", true), ("false", false), ("yes", true), ("off", false), ("2", true), ("x", false)]
+        {
+            git(dir.path(), &["config", key, value]);
+            repo.forget();
+            assert_eq!(repo.is_true(key), read, "{value}");
+        }
+        git(dir.path(), &["config", "--unset", key]);
+        let mut config = std::fs::OpenOptions::new().append(true).open(dir.path().join(".git/config")).expect("open");
+        std::io::Write::write_all(&mut config, b"[filter \"git-crypt\"]\n\trequired\n").expect("written");
+        repo.forget();
+        assert!(repo.is_true("filter.git-crypt.Required"), "a key without a value");
     }
 }
