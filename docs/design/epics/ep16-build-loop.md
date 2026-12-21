@@ -2027,7 +2027,7 @@ sleep, about −$0.2 and −2 minutes an M or S build where the builder polled, 
   review record, the skill's waiting rule and its measure.
 - **Risk**: medium: `.claude/**` is a medium trigger; the gate, review and ready guarantees' files change what they
   print and write, never what they refuse, which AC103c and the reviewers guard.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST100
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

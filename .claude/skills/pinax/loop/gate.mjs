@@ -9,7 +9,7 @@
 // makes of it, and `land` merges it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { declarationTable, fixBase, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
+import { declarationTable, dueBriefs, fixBase, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
 import {
   allRecords,
   blobAt,
@@ -193,6 +193,9 @@ export const gate = async () => {
     at: now(),
   }
   writeJson(recordFile(dir, 'gate', root, tip), record)
+  // A passing gate writes the briefs of the reviewers then due, which `next` names, and says how to start each: the build
+  // starts them in one message, with no call of `review brief` between.
+  const briefed = ok ? dueBriefs(root, cfg, story) : []
   const text = [
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
     ...why.map((w) => `  - ${w}`),
@@ -207,6 +210,7 @@ export const gate = async () => {
     `  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s wall${p.cpu === null ? '' : `, ${p.cpu} CPU s`}`).join('; ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`,
     ...(suite.phases ? measuredText(suite) : []),
     ...(suite.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s own CPU: ${suite.grew.map((g) => `${g.name} ${g.cpu} CPU s (was ${g.before} CPU s)`).join(', ')}`] : []),
+    ...(briefed.length ? ['', `reviewers due, their briefs written (start ${briefed.length > 1 ? 'them in one message' : 'it'}, then review record):`, ...briefed] : []),
   ].join('\n')
   return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, tree: record.tree, ok, full_check: true, suite } }
 }
