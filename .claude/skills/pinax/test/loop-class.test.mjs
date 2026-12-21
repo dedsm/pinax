@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { envOf, GIT_ENV, changeTree, everyCheck } from './harness-check.mjs'
+import { envOf, GIT_ENV, changeTree, everyCheck, RUST_PHASES } from './harness-check.mjs'
 
 const has = (t, rel) => fs.existsSync(path.join(t.work, rel))
 
@@ -122,4 +122,48 @@ test("ac108b: the class is the loop config's, and a change of the loop's own fil
   loopOnly(d, d.check(), 'a file the config names')
   d.commit({ '.claude/skills/pinax/README.md': '# The loop, again\n' }, 'docs(build): the loop')
   everyCheck(d.check(), 'a file the config no longer names')
+})
+
+test("ac113b: scripts/dev check on a change of the proposals list and the loop's epic alone runs no Rust phase, saying what it left out and why", () => {
+  const t = changeTree('loop-own-proposals')
+  // The list the config names, the one a retro's decision edits, whatever its path.
+  const proposals = JSON.parse(fs.readFileSync(path.join(t.work, '.claude/skills/pinax/loop/config.json'), 'utf8')).proposals
+  assert.ok(proposals, 'the config names the proposals list')
+  const decided = { [proposals]: '{ "proposals": [] }\n', 'docs/design/epics/ep16-build-loop.md': '# EP16: The build loop\n\nA story, decided.\n' }
+  t.commit(decided, 'docs(build): a decision on a proposal')
+  assert.match(classOf(t), /^loop: /)
+  // The loop's epic is one of the loop's paths, so the loop's tests run beside it.
+  loopOnly(t, t.check(), 'against where HEAD left origin/main')
+  loopOnly(t, t.check('--since', 'HEAD~1'), 'the range since HEAD~1')
+  // Beside a crate file it is every check, as any of the loop's own files is.
+  t.write('crates/pinax-kernel/src/new.rs', 'pub fn new() {}\n')
+  everyCheck(t.check(), 'the proposals list beside an untracked crate file')
+})
+
+test("ac113b: a change of the proposals list alone runs no Rust phase and none of the loop's tests, saying what it left out and why", () => {
+  const t = changeTree('loop-own-proposals-alone')
+  const proposals = JSON.parse(fs.readFileSync(path.join(t.work, '.claude/skills/pinax/loop/config.json'), 'utf8')).proposals
+  t.commit({ [proposals]: '{ "proposals": [] }\n' }, 'docs(build): a decision on a proposal')
+  assert.match(classOf(t), /^loop: /)
+  const alone = (done, why) => {
+    assert.equal(done.status, 0, `${why}: ${done.all}`)
+    for (const p of RUST_PHASES) assert.ok(!done.phases.includes(p), `${why}: no ${p} phase: ${done.phases}`)
+    assert.ok(!has(t, 'junit/cargo.xml'), `${why}: no cargo.xml`)
+    assert.deepEqual(done.tests, [], `${why}: no test of the workspace`)
+    assert.deepEqual(done.loop, [], `${why}: none of the loop's tests: ${done.all}`)
+    assert.ok(!has(t, 'junit/loop.xml'), `${why}: no loop.xml, no loop path changed`)
+    assert.deepEqual(done.checks, ['archcheck'], `${why}: archcheck runs, tools does not`)
+    assert.match(done.all, /== scripts\/check\.d\/prose$/m, `${why}: prose runs`)
+    assert.match(done.all, /touches none of the loop's paths/, `${why}: says the loop's tests were skipped, and why`)
+    const said = done.all.split('\n').filter((l) => /left out/.test(l) && /the loop's own files alone/.test(l)).join('\n')
+    for (const what of ['formatting', 'clippy', 'build', 'tests', 'doctests', 'check.d/tools']) {
+      assert.ok(said.includes(what), `${why}: says it left out ${what} because the change touches the loop's own files alone: ${done.all}`)
+    }
+  }
+  alone(t.check(), 'against where HEAD left origin/main')
+  alone(t.check('--since', 'HEAD~1'), 'the range since HEAD~1')
+  // Edited in the working tree alone, on a base that already holds the first edit.
+  t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  t.write(proposals, '{ "proposals": [], "edited": true }\n')
+  alone(t.check(), 'the working tree')
 })

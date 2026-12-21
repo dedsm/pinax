@@ -458,6 +458,8 @@ sandboxed() {
 case $1 in
     epic)
         shift
+        # The reader runs offline, so a cargo home that never fetched the workspace's crates fetches them first.
+        cargo fetch -q
         exec cargo run --offline -q -p xtask -- epic "$@"
         ;;
     test)

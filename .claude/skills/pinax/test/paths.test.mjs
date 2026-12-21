@@ -323,6 +323,7 @@ test("ac108a: the loop's own files are declared once beside the documents, and t
     'AGENTS.md',
     `${cfg.epics}/index.md`,
     `${cfg.epics}/ep16-build-loop.md`,
+    cfg.proposals,
     ...cfg.loopPaths.filter((p) => /^docs\/design\/decisions\//.test(p)),
   ]
   for (const f of own) assert.equal(isLoopOwn(cfg, f), true, `${f} is one of the loop's own files`)
@@ -376,9 +377,11 @@ test("ac108a: the loop's own files are declared once beside the documents, and t
   for (const f of [...never, ...tracked.filter((f) => roots.test(f)), ...generated, ...named.filter((p) => !p.includes('*')), ...namedFiles]) {
     assert.equal(isLoopOwn(cfg, f), false, `${f}, which a Rust phase or a test reads, is none of the loop's own files`)
   }
-  // Each of the loop's own files is one of the loop's paths (so its tests run on it), and none is a document.
+  // Each of the loop's own files is one of the loop's paths (so its tests run on it), and none is a document: but the
+  // proposals list, which no loop test reads, is no loop path, so a decision on a proposal runs none of the loop's tests.
   for (const f of tracked.filter((f) => isLoopOwn(cfg, f))) {
-    assert.ok(matches(cfg.loopPaths, f), `${f} is one of the loop's paths`)
+    if (f === cfg.proposals) assert.equal(matches(cfg.loopPaths, f), false, `${f}, which no loop test reads, is no loop path`)
+    else assert.ok(matches(cfg.loopPaths, f), `${f} is one of the loop's paths`)
     assert.equal(isDocument(cfg, f), false, `${f} is no document`)
   }
 })
