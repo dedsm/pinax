@@ -8,6 +8,7 @@ skills `/pinax:<name>`. No marketplace and no install step.
 | `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, tests, red, code, gate, review, push (its pull request), CI, land, report |
 | `/pinax:review` | `loop/loop.mjs` | reviews a story's change with fresh read-only reviewers the script briefs, and records their findings |
 | `/pinax:retro`  | `loop/loop.mjs` | tallies every run's report with a script; one agent proposes the loop's next move, with its arithmetic |
+| `/pinax:drive`  | `drive/`        | drives the build from one session: starts each story's build in a lane, lands the specs, follows CI, runs the retros, asks the owner what is theirs |
 
 ## The shape
 

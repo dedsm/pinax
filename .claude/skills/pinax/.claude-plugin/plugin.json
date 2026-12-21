@@ -1,6 +1,6 @@
 {
   "name": "pinax",
-  "description": "Pinax's build loop: /pinax:feat builds an epic's next ready story in one session, with scripts for every fact and step (brief, red, gate, review, push, CI, report); /pinax:review reviews a story's change with fresh read-only reviewers; /pinax:retro tallies every run and proposes the loop's next move",
+  "description": "Pinax's build loop: /pinax:feat builds an epic's next ready story in one session, with scripts for every fact and step (brief, red, gate, review, push, CI, report); /pinax:review reviews a story's change with fresh read-only reviewers; /pinax:retro tallies every run and proposes the loop's next move; /pinax:drive drives the build from one session, starting each story's build in a lane",
   "author": {
     "name": "David De Sousa"
   },
