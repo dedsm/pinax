@@ -35,15 +35,15 @@ the brief of a story, the one next step from the branch's state, and each review
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.
 
-- `gate` 63–225
-- `dependenciesAdded` 241–246
-- `lastGated` 357–376
-- `ready` 575–611
-- `push` 625–751
-- `titleOf` 773–792
-- `describe` 831–858
-- `land` 882–954
-- `ci` 1067–1279
+- `gate` 63–234
+- `dependenciesAdded` 250–255
+- `lastGated` 366–385
+- `ready` 584–620
+- `push` 634–760
+- `titleOf` 782–801
+- `describe` 840–867
+- `land` 891–963
+- `ci` 1076–1288
 
 ## lib.mjs
 what the build loop's scripts share.

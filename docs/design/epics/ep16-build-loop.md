@@ -2355,7 +2355,7 @@ Expectations (P69): about −3 minutes on the median build at M medium and at S,
 - **Size**: XS: one behaviour of the gate, which done command it counts from its own full check.
 - **Risk**: medium: `.claude/**` is a medium trigger, and the change touches what the gate takes as the done check's
   proof, held by AC112b's refusal of a flake check that did not run.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

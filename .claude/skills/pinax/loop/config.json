@@ -8,6 +8,7 @@
   "commands": {
     "fmt": ["cargo", "fmt", "--all"],
     "check": ["check"],
+    "nix": ["--nix"],
     "test": ["test"]
   },
   "checkReports": { "args": ["--junit", "{dir}"], "dir": "tmp/check/junit" },

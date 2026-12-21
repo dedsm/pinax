@@ -155,7 +155,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   owner. Code committed before the review skips nothing: the review of the tests commits stays due.
 - **Build**: a test fixed after red keeps the proof, and the gate lists it for the reviewer.
 - **Gate**: once per tree, on a clean tree: the formatter must change nothing, the full check (`scripts/dev check`)
-  runs once, each command of the done check runs, the size is measured (one number, the lines of code and of tests
+  runs once (with the flake's checks when the done check names `scripts/dev check --nix`: `doneCommand` below), each
+  command of the done check runs, the size is measured (one number, the lines of code and of tests
   together, the loop's own included; no line count refuses or flags a story), the story must be marked done in its
   epic, no decision record it adds may take a number `origin/main` already holds in another file, every test path
   changed since the red commit is listed (a fixture and the harness named as such), and each dependency the change adds
@@ -281,9 +282,12 @@ Everything that is Pinax's own is in `loop/config.json`:
   whole (`ceiling`), and how it was set (`about`).
 - `base`, `launcher`, `records`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check and test argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
-  checks of its own).
+  checks of its own) and, in `nix`, the flag that adds the flake's checks to the check.
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
-  The gate runs the full check once and counts a done command equal to it from that run; a `scripts/dev test <paths>`
+  The gate runs the full check once and counts a done command equal to it from that run; a done check that names
+  `scripts/dev check --nix` makes that one run the check with the flake's checks, counts the command from it, recorded as
+  reused with that run's exit, and fails the gate naming the command and its exit when the run fails, the full check
+  never run a second time before the flake's; a `scripts/dev test <paths>`
   command whose every test file (a loop test file, each of a folder's, a black-box or crate test file) the full check's
   own JUnit reports of that run name, at the same commit and passing, is counted from it too, recorded as reused with
   those files; one any of whose files the reports do not name runs, but for a black-box test file whose one binary
