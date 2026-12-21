@@ -17,7 +17,7 @@
   "docsSkip": ["docs/design/epics/**"],
   "specPaths": ["docs/**", "AGENTS.md"],
   "testPaths": "^tests/|^crates/[^/]+/tests/|^\\.claude/skills/pinax/test/",
-  "testsChanged": { "fixture": "(^|/)fixtures/", "harness": "^tests/src/|^\\.claude/skills/pinax/test/harness\\.mjs$" },
+  "testsChanged": { "fixture": "(^|/)fixtures/", "harness": "^tests/src/|^\\.claude/skills/pinax/test/harness(-[a-z]+)?\\.mjs$" },
   "epic": {
     "contexts": "contexts",
     "criteria": "^\\(([^)]*)\\)"
