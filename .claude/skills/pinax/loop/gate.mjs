@@ -85,7 +85,13 @@ export const gate = async () => {
   // The full check writes the JUnit reports of the tests it runs into the config's folder (checkReports), where the
   // failures are named from and the done check reads what it ran.
   const reports = path.join(root, cfg.checkReports.dir)
-  const checkArgs = [...cfg.commands.check, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))]
+  const full = `${cfg.launcher} ${cfg.commands.check.join(' ')}`
+  const tests = `${cfg.launcher} ${cfg.commands.test.join(' ')} `
+  // A done command that is the full check with the flake's checks is that check run with them: the one run is the
+  // gate's, and no second run of the whole check follows it. The flake's checks end that run, which fails when they do.
+  const withFlake = `${full} ${cfg.commands.nix.join(' ')}`
+  const flake = (said.done_commands || []).includes(withFlake)
+  const checkArgs = [...cfg.commands.check, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir)), ...(flake ? cfg.commands.nix : [])]
   const check = launch(root, cfg, checkArgs)
   // What the full check took, measured as it runs, so no one times the suite by hand: its wall, and each phase's wall
   // and own CPU as the check wrote them. The machine's CPU and load are no measure of the change (ST80).
@@ -96,8 +102,6 @@ export const gate = async () => {
     why.push(...(failed.length ? saidOf(failed) : [`the full check failed (exit ${check.status})`]))
   }
 
-  const full = `${cfg.launcher} ${cfg.commands.check.join(' ')}`
-  const tests = `${cfg.launcher} ${cfg.commands.test.join(' ')} `
   // What the check's own reports of this run name, read once: a done command whose every test file they name was run
   // and passed by the check at this commit, and is counted from it (P35).
   const checked = check.status === 0 ? junitNames(reports, since) : null
@@ -105,6 +109,11 @@ export const gate = async () => {
   for (const command of said.done_commands || []) {
     if (command === full) {
       done.push({ command, exit: check.status, reused: true })
+      continue
+    }
+    if (command === withFlake) {
+      done.push({ command, exit: check.status, reused: true })
+      if (check.status !== 0) why.push(`the done check's \`${command}\` exited ${check.status}`)
       continue
     }
     const files = checked && command.startsWith(tests) ? testFilesOf(root, command.slice(tests.length).split(' ')) : null
@@ -187,7 +196,7 @@ export const gate = async () => {
     ok,
     why,
     fmt: { exit: fmt.status, changed: touched },
-    check: { exit: check.status, tail: `${check.stdout}\n${check.stderr}`.trim().split('\n').slice(-15) },
+    check: { exit: check.status, flake, tail: `${check.stdout}\n${check.stderr}`.trim().split('\n').slice(-15) },
     suite,
     done,
     size,
@@ -214,7 +223,7 @@ export const gate = async () => {
     `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     `  dependencies added: ${dependencies_added.join(', ') || 'none'}${dependencies_added.length ? ': a fact for the general reviewer, who judges whether one the workspace already has does the job (AGENTS.md rule 10)' : ''}`,
-    `  the full check: ${suite.wall_seconds} s wall`,
+    `  the full check${flake ? " with the flake's checks" : ''}: ${suite.wall_seconds} s wall`,
     `  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s wall${p.cpu === null ? '' : `, ${p.cpu} CPU s`}`).join('; ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`,
     ...(suite.phases ? measuredText(suite) : []),
     ...speedText(suite),

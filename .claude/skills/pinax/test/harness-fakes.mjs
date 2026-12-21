@@ -28,10 +28,17 @@ case $1 in
     fi
     exit "$(code test)" ;;
   check)
-    # Given --junit <dir>, the check's JUnit reports and its phases' times: the files in $FAKE_DIR/check-junit/, as its
-    # run wrote them.
-    if [[ \${2-} == --junit ]]; then mkdir -p "$3"; cp "$FAKE_DIR"/check-junit/* "$3"/ 2>/dev/null; fi
-    exit "$(code check)" ;;
+    # Given --junit <dir> (in any position, as scripts/dev takes it), the check's JUnit reports and its phases' times:
+    # the files in $FAKE_DIR/check-junit/, as its run wrote them.
+    args=("$@")
+    for ((i = 0; i < \${#args[@]}; i++)); do
+      if [[ \${args[i]} == --junit ]]; then mkdir -p "\${args[i + 1]}"; cp "$FAKE_DIR"/check-junit/* "\${args[i + 1]}"/ 2>/dev/null; fi
+    done
+    # The real command stops at the first failing phase, so the flake's checks run only after a passing run of the rest:
+    # given --nix, they end it with $FAKE_DIR/nix.exit when planted, the status a failing nix flake check gives it.
+    status=$(code check)
+    for a in "$@"; do if [[ $a == --nix && $status == 0 && -f $FAKE_DIR/nix.exit ]]; then status=$(code nix); fi; done
+    exit "$status" ;;
   cargo)
     # The formatter (fmt without --check) writes the tree: it appends a line to each file $FAKE_DIR/fmt-writes names, and
     # is noted a write among a logging world's git calls, as the step's own.
