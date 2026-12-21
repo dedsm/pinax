@@ -447,6 +447,9 @@ export const commits = (root, from, to = 'HEAD') => {
           return { status: status[0], path: p.join('\t') }
         })
       const out = { sha: sha.trim(), tree, subject: body.split('\n')[0], story: trailer, fixes: idsOf(fixes), files }
+      // A Story: line git does not read as a trailer (not in the message's last paragraph): named, so a refusal says why.
+      const stray = trailer ? null : /^Story:[ \t]*(\S+)/m.exec(body)
+      if (stray) out.stray = stray[1]
       // A commit of tests that also adds packages to the lock (P26): named so, the tests commit it may be.
       if (addsOnly(root, out)) out.lock_adds = true
       return out
@@ -540,6 +543,16 @@ export const specChangeOf = (root, cfg, mine) => {
   return { id: `${SPEC}${id.slice(0, 12)}`, commits: mine, paths, others }
 }
 
+// Why a branch's commits name no story when one holds a Story: line git does not read as a trailer; '' with none.
+const strayNote = (commits) => {
+  const strays = commits.filter((c) => c.stray)
+  if (!strays.length) return ''
+  const named = strays.map((c) => `${c.sha.slice(0, 12)} holds "Story: ${c.stray}"`).join(', ')
+  return (
+    `; ${named}, which git does not read as a trailer: a trailer sits in the commit's last paragraph, beside the attribution lines, ` +
+    'so put it there (`git commit --amend --trailer "Story: <id>"` for the last commit)'
+  )
+}
 // The story the branch builds: a change to the specs alone, by its paths; else the Story: trailer of its last commit
 // since the base that has one, else, before any commit, a change to the specs alone gated at HEAD since the latest
 // brief (pushed by hand, so no push record names its base), else the story of the latest brief in the records. Commits
@@ -584,7 +597,7 @@ export const currentStory = (root, cfg, given) => {
   if (spec) {
     refuse(
       `no story, and no change to the specs alone: ${spec.others.join(', ')} ${spec.others.length > 1 ? 'are' : 'is'} ` +
-        'beyond the epics and docs a change with no story may touch: brief its story, or send the specs on their own',
+        `beyond the epics and docs a change with no story may touch: brief its story, or send the specs on their own${strayNote(spec.commits)}`,
     )
   }
   refuse('no story: run brief <epic> <story> first')

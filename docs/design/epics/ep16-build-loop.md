@@ -2425,7 +2425,7 @@ several to them); remote control on from the session's start.
   fixed cost for little.
 - **Risk**: medium: `.claude/**` is a medium trigger, and AC114b changes what of the owner's settings reaches an
   unattended session, held by its test that hooks and plugins never do.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

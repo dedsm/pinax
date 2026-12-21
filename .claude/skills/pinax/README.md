@@ -102,6 +102,20 @@ spec) runs at high effort whatever the session's, on its configured model: the a
 (`.claude/agents/pinax-reader.md`, the retro's proposer's too, which runs at high as well) sets it, `review brief` names it, and `review record` keeps the reviewer's requests
 by model and effort (`ran`) and says when it ran off it. `start` refuses a story the brief would, and writes nothing; the session briefs the story itself.
 
+`drive/start` opens that session in a herdr terminal as the drive skill says: inside the flake's dev shell
+(`nix develop … -c claude …`), because the terminal's login shell holds none of the dev shell's tools and every command
+the skills write (`node .claude/skills/pinax/loop/loop.mjs …`, `scripts/dev …`) needs them; with remote control on from
+its start (`--remote-control`); and with `--settings` holding only the keys the owner's own settings hold (a key it lacks
+is left out, because Claude Code refuses a null where it expects a boolean), their plugins turned off and their hooks
+never passed, the session loading the project's and the checkout's local settings alone (`--setting-sources project,local`).
+The keys it hands on are `env`, `attribution`, `skipAutoPermissionPrompt`, `alwaysThinkingEnabled`, `idleCompaction`,
+`modelSettings` and `statusLine`; any other key the owner holds (a theme, say) stays theirs.
+
+A commit's `Story:` line is a trailer only where git reads it as one: in the commit's last paragraph, beside the
+attribution lines (`git commit --trailer "Story: <id>" --trailer "Co-Authored-By: …"`, never a `-m` paragraph of its
+own ahead of them). A commit whose `Story:` line sits elsewhere names no story, and every command that finds none for the
+branch (`red`, `next`, `gate`, `review`, `report`) says which commit holds the line and how to move it.
+
 How the builder prepares and builds is its own (D-024, D-028). The brief prints the story's section and brain's cited
 lines as a reference, never their text and never an instruction (`brain: lines … define the behaviour at the published
 language`); nothing in the brief, the skill or the story says how to build: which files to read, which seams, crates,

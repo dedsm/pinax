@@ -35,8 +35,12 @@ is a story's open decision or a proposal, asked of the owner and recorded where 
 1. `scripts/dev epic next` (or `--story <id>`) says which stories are ready: their dependencies landed, no open
    decision. Two stories build at once only in different lanes and when they touch different files.
 2. `drive/start <lane> <epic> <story>`: readies the lane and starts the session in a herdr terminal (the space named
-   Pinax, or `PINAX_HERDR_SPACE`), at the model and effort `loop.mjs start` prints, with `/remote-control` on. Nothing
-   in the session changes its effort afterwards.
+   Pinax, or `PINAX_HERDR_SPACE`), at the model and effort `loop.mjs start` prints. The session runs in the flake's dev
+   shell (`nix develop … -c claude`), so `node` and the other tools of `scripts/dev` are on its PATH whatever the
+   terminal's login shell holds; it starts with remote control on (`--remote-control <story>`), no key typed by hand; and
+   its settings (`--settings`) are the owner's `env`, `attribution`, `skipAutoPermissionPrompt`, `alwaysThinkingEnabled`,
+   `idleCompaction`, `modelSettings` and `statusLine` that the owner's file holds (never a key it lacks, as null), and
+   their plugins turned off, never their hooks. Nothing in the session changes its effort afterwards.
 3. `drive/watch <name> <story>` in the background (its name is the story's id in lower case). It ends when the report
    is written and the session idle, closes the session, and prints its last screen: the builder's final message.
 4. When it ends, read that message and the story's `tmp/loop/<story>/report.json` in its lane: landed or stopped, the
