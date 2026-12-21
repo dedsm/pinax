@@ -73,6 +73,15 @@ fancy-regex has lookarounds, but a second, backtracking engine for two one-chara
 lines, and bounding the word by consuming its neighbours (`(?:^|[^a-z0-9])…`) would miss a word whose left neighbour
 ended the previous match.
 
+### doc example scan (`scripts/dev`, `doc_examples`)
+Whether the doctests would run any test is rustdoc's to say, but asking it is the build the scan saves: rustdoc compiles
+every library before it collects one example. `git grep` over the Rust files git lists (tracked, or untracked and not
+ignored) looks for what rustdoc may read as one: a fence anywhere on a `///` or `//!` comment's line (a list item's, a
+blockquote's) or an indented code block in one, a block doc comment, a doc attribute on one line or split by rustfmt
+(whose text, or included file, it cannot follow). It over-counts on purpose (a `text` fence, three backticks inside a
+line, a list continued four spaces deep, a fixture's Rust): an extra run costs the time saved, a missed example would go
+unrun. Where git cannot answer, the doctests run.
+
 ### published glob containment (`tools/archcheck`, `paths.rs`, `check_published`)
 No glob library decides whether one glob's paths are all another's, so each is judged by what it can name: the path it
 reads as with each wildcard a plain name (`crates/*/src/hook.rs` is `crates/x/src/hook.rs`, which is no one context's),

@@ -1893,7 +1893,7 @@ minutes; no dollars.
 - **Size**: S: one phase of the check, when it runs.
 - **Risk**: medium: `scripts/**` and `.github/**` are medium triggers; a phase left out wrongly would hide a failing
   example, which AC99b guards.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST97
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`

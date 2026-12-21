@@ -531,13 +531,18 @@ header says `# check.d: reads documents` (prose, archcheck, archcheck built alon
 clippy, the build, the tests, the doctests and every other conformance check, and says which and why; the gate takes
 that as the change's full check, and sets its phases only against a base whose check ran no tests either (and a check
 that ran them never against one of documents alone). A change of any other file, of no file, or one it cannot tell runs
-every check.
+every check. The doctests, which rustdoc builds for every library before it knows whether one holds an example, run only
+when a crate may hold a doc example (`scripts/dev`'s scan, D-031: a fence anywhere on a `///` or `//!` comment's line or
+an indented code block in one, a block doc comment or a doc attribute, split by rustfmt or not, in any Rust file git
+lists, committed or not; where git cannot tell, they run); with none, the check leaves them out, says why, and times no
+doctests phase.
 
 CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a
 time per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs
 `scripts/dev check --without loop` on Linux and on macOS, which leaves the loop's tests out and says so, on each in
 two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each,
-formatting, clippy and the conformance checks in the first, the doctests in the last; on Linux a job of the name the
+formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the
+last; on Linux a job of the name the
 ruleset on `main` requires, `check (linux, nix)`, passes when both shares did), and the loop's tests in jobs of
 their own beside it: one on Linux, two shares on macOS, each of which first fetches the pull request's or the push's
 base and asks `loop/touches.mjs` whether the push touches the loop's paths, and when it does not ends there, in
