@@ -19,6 +19,7 @@
 #                     origin/main.
 # The tests build nothing and read nothing the check builds, so the check starts them first, beside its Rust phases:
 # check.d: beside the build
+# check.d: reads the loop's own files
 set -euo pipefail
 shard=() since=()
 while (($#)); do

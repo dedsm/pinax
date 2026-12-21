@@ -18,6 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { add, zero } from './span.mjs'
 import {
+  CLASS_WORDS,
   KINDS,
   LEVELS,
   SIZES,
@@ -445,14 +446,16 @@ const phasesOfReport = (r) => [...(Array.isArray(r.suite) ? r.suite : [])].rever
 const ciBuildOf = (r) => {
   const runs = Array.isArray(r.ci?.runs) ? r.ci.runs : []
   const phases = phasesOfReport(r)
-  if (!runs.length) return { story: r.story, at: r.at, recorded: false, phases }
+  // A report from before the class was recorded ran every check.
+  const kind = r.ci?.class || 'all'
+  if (!runs.length) return { story: r.story, at: r.at, recorded: false, phases, class: kind }
   const walls = runs.map((x) => x.wall_seconds).filter(Number.isFinite)
   // Each job's cache as the ci step named it (AC99), when it did: a report from before named the run's alone.
   const jobs = runs.flatMap((x) =>
     (x.jobs || []).filter((j) => Number.isFinite(j.wall_seconds)).map((j) => ({ name: j.name, seconds: j.wall_seconds, ...(typeof j.cold === 'boolean' ? { cold: j.cold } : {}) })),
   )
   const longest = jobs.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
-  return { story: r.story, at: r.at, recorded: true, run: walls.length ? Math.max(...walls) : null, longest, jobs, cold: r.ci.cold ?? null, phases }
+  return { story: r.story, at: r.at, recorded: true, run: walls.length ? Math.max(...walls) : null, longest, jobs, cold: r.ci.cold ?? null, phases, class: kind }
 }
 
 // The test suites' speed, from each landed build's last check that measured its tests (its report's suite):
@@ -587,12 +590,16 @@ const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 // tests cheaper. The ceiling is the target, printed with the longest job's gap to it, and flags nothing (ST102). A
 // cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still flagged against
 // their medians, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci step named
-// each job's cache is cold when its run was.
+// each job's cache is cold when its run was. The latest run is set only against runs of its class (lib.mjs classOf:
+// documents alone, the loop's own files alone, or every check), its baseline and its jobs' medians among them; the
+// config's baseline is a run of every check's, so a run of another class has none until `settle` of its class ran.
 const isWarmJob = (b, j) => (typeof j.cold === 'boolean' ? !j.cold : b.cold !== true)
 const ciHealthOf = (cfg, builds) => {
   const h = { threshold: 1.25, ceiling: 180, settle: 5, last: 10, ...(cfg.health.ci || {}) }
-  const recorded = builds.filter((b) => b.recorded && Number.isFinite(b.run))
-  const latest = recorded[recorded.length - 1] || null
+  const runs = builds.filter((b) => b.recorded && Number.isFinite(b.run))
+  const latest = runs[runs.length - 1] || null
+  const kind = latest?.class || 'all'
+  const recorded = runs.filter((b) => (b.class || 'all') === kind)
   const warm = recorded.filter((b) => b !== latest && b.cold !== true).slice(-h.last)
   const baseline =
     warm.length >= h.settle
@@ -601,9 +608,11 @@ const ciHealthOf = (cfg, builds) => {
           provisional: false,
           at: String(warm[warm.length - 1].at || '').slice(0, 10) || null,
           builds: warm.map((b) => b.story),
-          from: `the median of the last ${warm.length} landed warm runs`,
+          from: `the median of the last ${warm.length} landed warm runs${kind === 'all' ? '' : ` of ${CLASS_WORDS[kind]}`}`,
         }
-      : h.baseline || null
+      : kind === 'all'
+        ? h.baseline || null
+        : null
   const flags = []
   const unmeasured = []
   if (latest) {
@@ -611,11 +620,13 @@ const ciHealthOf = (cfg, builds) => {
       flags.push({ kind: 'run', story: latest.story, seconds: latest.run, baseline: baseline.seconds, threshold: h.threshold })
     }
     const warmJobs = latest.jobs.filter((j) => isWarmJob(latest, j))
-    // A loop share longer than every other job is flagged as that, with its remedy, and not again against its own median.
+    // A loop share longer than every other job is flagged as that, with its remedy, and not again against its own median;
+    // only in a run of every check: in another class the check jobs end in seconds, so a loop share is the run's longest
+    // by design, and is set against its own median as any job.
     const loop = new RegExp(cfg.ci?.loopJob || '^loop tests\\b')
     const others = warmJobs.filter((x) => !loop.test(x.name))
     const top = others.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
-    const shares = warmJobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds)
+    const shares = kind === 'all' ? warmJobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds) : []
     const before = recorded.slice(0, recorded.indexOf(latest))
     for (const j of warmJobs.filter((x) => !shares.includes(x))) {
       const runs = before.flatMap((b) => b.jobs.filter((x) => x.name === j.name && isWarmJob(b, x)).map((x) => x.seconds)).slice(-h.last)
@@ -638,15 +649,16 @@ const ciHealthOf = (cfg, builds) => {
   const gap = latest?.longest ? latest.longest.seconds - h.ceiling : null
   const target = gap === null ? '' : `; target ${h.ceiling} s, the longest job ${gap >= 0 ? `${gap} s over` : `${-gap} s under`} it`
   const noMedian = unmeasured.length ? `; no median yet (${unmeasured.map((u) => `${u.name} ${u.runs} of ${h.last} warm runs`).join(', ')})` : ''
+  const ofClass = kind === 'all' ? '' : ` (${CLASS_WORDS[kind]})`
   const line = !latest
     ? 'CI: no landed build records its CI yet'
     : latest.cold === true
-      ? `CI of ${latest.story}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
-      : `CI of ${latest.story}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
+      ? `CI of ${latest.story}${ofClass}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
+      : `CI of ${latest.story}${ofClass}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
   const where = baseline?.provisional !== false && baseline?.at ? `, recorded ${baseline.at}` : baseline?.at ? `, as of ${baseline.at}` : ''
   const baselineText = baseline
     ? `CI baseline: ${baseline.seconds} s${baseline.provisional ? ', provisional' : ''}${where}, from ${baseline.from || 'no builds'}${(baseline.builds || []).length ? ` (${baseline.builds.join(', ')})` : ''}`
-    : 'CI baseline: none'
+    : `CI baseline: none${kind === 'all' ? '' : ` of ${CLASS_WORDS[kind]} until ${h.settle} warm runs of it`}`
   return { baseline, flags, cold: latest?.cold === true ? latest.story : null, latest: latest?.story || null, line, baseline_text: baselineText, threshold: h.threshold, ceiling: h.ceiling, gap, unmeasured }
 }
 

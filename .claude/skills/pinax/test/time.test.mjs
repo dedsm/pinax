@@ -296,6 +296,47 @@ test("ac97a: the gate takes a check of documents alone as the change's full chec
   assert.equal(gateOf().suite?.against, 'ST04')
 })
 
+// The phases of a check of the loop's own files alone: the documents' checks and the loop's tests.
+const LOOP_OWN = [...DOCUMENTS, ['scripts/check.d/loop', 1000, 1040, 60]]
+
+test("ac108b: the gate takes a check of the loop's own files alone as the change's full check", () => {
+  const w = world('gate-loop-own', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  plantPhases(w, LOOP_OWN)
+  builtToGate(w)
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
+  const gate = readJson(path.join(w.records, `gate-${tip}.json`))
+  assert.equal(gate.ok, true, JSON.stringify(gate.why))
+  assert.deepEqual(gate.done.find((d) => d.command === 'scripts/dev check'), { command: 'scripts/dev check', exit: 0, reused: true }, 'the done check counts it')
+  assert.deepEqual(gate.suite?.phases.map((p) => p.name), LOOP_OWN.map((p) => p[0]))
+})
+
+test("ac108d: the gate sets a check of the loop's own files alone only against one of the same class, and no other class against it", () => {
+  const w = world('gate-loop-own-against', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const ofRows = (rows) => rows.map(([name, a, b, cpu]) => ({ name, seconds: b - a, cpu }))
+  plantPhases(w, LOOP_OWN)
+  builtToGate(w)
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
+  const gateOf = () => readJson(path.join(w.records, `gate-${tip}.json`))
+  // Landed in turn: a check of every phase, one of the loop's own files alone, one of documents alone, each class's
+  // last measured past the other's when it is set against its own.
+  landedBefore(w, { rust: false, crates: { clippy: 0, build: 0 }, phases: ofRows(FRESH) }, { story: 'ST03', minute: '20' })
+  landedBefore(w, { rust: false, crates: { 'build (archcheck)': 0 }, phases: ofRows(LOOP_OWN) }, { story: 'ST05', minute: '30' })
+  landedBefore(w, { rust: false, crates: { 'build (archcheck)': 0 }, phases: ofRows(DOCUMENTS) }, { story: 'ST04', minute: '40' })
+  w.loop('gate')
+  assert.equal(gateOf().suite?.against, 'ST05', "the loop's own files alone, set against the last of their class, past a later check of documents alone")
+  landedBefore(w, { rust: false, crates: { 'build (archcheck)': 0 }, phases: ofRows(LOOP_OWN) }, { story: 'ST06', minute: '50' })
+  plantPhases(w, DOCUMENTS)
+  w.loop('gate')
+  assert.equal(gateOf().suite?.against, 'ST04', "documents alone, past a later check of the loop's own files")
+  plantPhases(w, FRESH)
+  w.loop('gate')
+  assert.equal(gateOf().suite?.against, 'ST03', 'every phase, against neither')
+  // Its loop phase grown past the threshold against the last of its class is flagged.
+  plantPhases(w, LOOP_OWN.map((p) => (p[0] === 'scripts/check.d/loop' ? [p[0], p[1], p[2], 90] : p)))
+  w.loop('gate')
+  assert.deepEqual(gateOf().suite?.grew?.map((g) => g.name), ['scripts/check.d/loop'], JSON.stringify(gateOf().suite))
+})
+
 test("the gate sets nothing against phases whose check counted no dependencies compiled", () => {
   const w = world('gate-phases-uncounted', { config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)

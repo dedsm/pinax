@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { BASE, CHECKOUT, LOOP } from './harness.mjs'
+import { BASE, CHECKOUT } from './harness.mjs'
+import { envOf, passing, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck } from './harness-check.mjs'
 
 const RUNNER = path.join(CHECKOUT, 'scripts/conformance')
 
@@ -27,13 +28,6 @@ const tree = (name, checks, files = {}) => {
   }
   return dir
 }
-// The environment a planted run sees: none of this run's own test runner's or check's variables (a nested node --test
-// would otherwise report to this run, and a report or a phase's time would land in the real check's folder).
-const envOf = (dir, extra = {}) => {
-  const env = { ...process.env }
-  for (const k of Object.keys(env)) if (/^(NODE_TEST|CHECK_|LOOP_|PINAX_)/.test(k)) delete env[k]
-  return { ...env, D: dir, ...extra }
-}
 // The runner, or a check, on a planted tree; a run past 60 s is ended (its status null), so a runner that waits for a
 // planted check that never ends fails here rather than hanging the loop's tests.
 const run = (dir, argv, extra = {}) => {
@@ -42,51 +36,8 @@ const run = (dir, argv, extra = {}) => {
   const err = `${done.stderr || ''}${done.error ? `${done.error}\n` : ''}`
   return { status: done.status, out, err, all: out + err }
 }
-const passing = (name) =>
-  `import fs from 'node:fs'\nimport { test } from 'node:test'\ntest('${name} passes', () => { fs.appendFileSync(process.env.D + '/ran', '${name}\\n') })\n`
 
 
-// A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest run` runs the planted tests ($D/tests, a name a
-// line) as nextest's `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1),
-// each test it runs appended to $D/ran; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
-// dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
-// compiled as $D/compiled says (none without them); `test --doc` fails while $D/doctests-fail is there, as a failing doc
-// example fails it; every other command does nothing.
-const FAKE_CARGO = `#!/usr/bin/env bash
-echo "$*" >> "$D/cargo-calls"
-if [[ $1 == test && " $* " == *" --doc "* && -e $D/doctests-fail ]]; then
-  echo "---- crates/pinax-kernel/src/example.rs - one (line 3) stdout ----"
-  echo "test result: FAILED. 0 passed; 1 failed"
-  exit 101
-fi
-if [[ $1 == clippy || $1 == build ]] && [[ " $* " == *" --message-format=json-render-diagnostics "* ]]; then
-  echo '{"reason":"compiler-artifact","package_id":"registry+https://github.com/rust-lang/crates.io-index#fresh@1.0.0","fresh":true}'
-  echo '{"reason":"compiler-artifact","package_id":"path+file:///w/crates/pinax-fresh#0.1.0","fresh":true}'
-  for ((c = 0; c < $(cat "$D/crates" 2>/dev/null || echo 0); c++)); do
-    echo '{"reason":"compiler-artifact","package_id":"path+file:///w/crates/pinax-c'$c'#0.1.0","fresh":false}'
-  done
-  for ((c = 0; c < $(cat "$D/compiled" 2>/dev/null || echo 0); c++)); do
-    echo '{"reason":"compiler-artifact","package_id":"registry+https://github.com/rust-lang/crates.io-index#dep'$c'@1.0.0","fresh":false}'
-  done
-  echo '{"reason":"build-finished","success":true}'
-fi
-[[ $1 == nextest ]] || exit 0
-i=1 n=1 args=("$@")
-for ((a = 0; a < \${#args[@]}; a++)); do
-  part=
-  [[ \${args[a]} == --partition ]] && part=\${args[a + 1]}
-  [[ \${args[a]} == --partition=* ]] && part=\${args[a]#--partition=}
-  if [[ -n $part ]]; then
-    [[ $part =~ ^count:([0-9]+)/([0-9]+)$ ]] || exit 3
-    i=\${BASH_REMATCH[1]} n=\${BASH_REMATCH[2]}
-  fi
-done
-k=0
-while read -r t; do
-  if ((k % n == i - 1)); then echo "$t" >> "$D/ran"; fi
-  k=$((k + 1))
-done < "$D/tests"
-`
 // The checkout's scripts/dev and its conformance runner in a planted tree, a repository of its own holding a crate with
 // a doc example (so the doctests run), with a planted conformance check and a stand-in cargo, run as CI runs it (no
 // sandbox; the dev shell's tools taken as there).
@@ -104,7 +55,6 @@ const devTree = (name, tests) => {
   if (init.status !== 0) throw new Error(`setting up the test: git init failed: ${init.stderr}`)
   return dir
 }
-const lines = (dir, file) => (fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), 'utf8').split('\n').filter(Boolean) : [])
 const dev = (dir, args) => {
   for (const f of ['ran', 'cargo-calls', 'checks']) fs.rmSync(path.join(dir, f), { force: true })
   return run(dir, ['scripts/dev', 'check', ...args], { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
@@ -180,110 +130,6 @@ test("scripts/dev check --junit writes each phase's and each check's own CPU, an
   assert.deepEqual(rowsOf().build.slice(3, 5), ['0', '0'], 'a warm build that found every crate fresh compiled none')
 })
 
-// A clone whose origin's main holds the checkout's scripts/dev, its runner, its conformance checks (tools a stand-in,
-// since the real one reads the dev shell's pins) and its loop, beside a crate file, the documents of each kind and the
-// loop's epic; with a stand-in cargo, an archcheck that notes it ran, and one loop test. Its check runs as CI runs it.
-const GIT_ENV = {
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.invalid',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.invalid',
-}
-const changeTree = (name, tweak = null) => {
-  const dir = path.join(BASE, name)
-  const work = path.join(dir, 'work')
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
-  const sh = (argv, cwd = work) => {
-    const done = spawnSync(argv[0], argv.slice(1), { cwd, env: envOf(dir, GIT_ENV), encoding: 'utf8' })
-    if (done.status !== 0) throw new Error(`setting up the test: ${argv.join(' ')} failed: ${done.stderr}`)
-    return done.stdout.trim()
-  }
-  const write = (rel, text, mode = 0o644) => {
-    fs.mkdirSync(path.dirname(path.join(work, rel)), { recursive: true })
-    fs.writeFileSync(path.join(work, rel), text, { mode })
-  }
-  sh(['git', 'init', '-q', '--bare', '-b', 'main', path.join(dir, 'remote.git')], dir)
-  sh(['git', 'clone', '-q', path.join(dir, 'remote.git'), work], dir)
-  fs.cpSync(LOOP, path.join(work, '.claude/skills/pinax/loop'), { recursive: true })
-  if (tweak) {
-    const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
-    tweak(cfg)
-    write('.claude/skills/pinax/loop/config.json', JSON.stringify(cfg, null, 2))
-  }
-  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
-    write(rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), 0o755)
-  }
-  write('scripts/check.d/tools', '#!/usr/bin/env bash\necho tools >> "$D/checks"\n', 0o755)
-  write('.claude/skills/pinax/test/one.test.mjs', passing('one'))
-  write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
-  // A crate that holds a doc example, which the doctests run.
-  write('crates/pinax-kernel/src/example.rs', EXAMPLE)
-  write('docs/design/epics/ep03-a.md', '# EP03: A\n')
-  write('docs/design/epics/ep16-build-loop.md', '# EP16: The build loop\n')
-  write('docs/design/decisions/d-099-a-product-choice.md', '# D-099: A product choice\n')
-  write('README.md', '# Pinax\n')
-  write('.gitignore', 'tmp/\ntarget/\nbin/\njunit/\n')
-  sh(['git', 'add', '.'])
-  sh(['git', 'commit', '-q', '-m', 'chore: the start'])
-  sh(['git', 'push', '-q', 'origin', 'main'])
-  write('bin/cargo', FAKE_CARGO, 0o755)
-  write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
-  // archcheck notes it ran, and fails while $D/archcheck-fails is there.
-  write('target/debug/archcheck', '#!/usr/bin/env bash\necho archcheck >> "$D/checks"\n[[ ! -e "$D/archcheck-fails" ]] || { echo "archcheck: A1 crossed"; exit 1; }\n', 0o755)
-  fs.writeFileSync(path.join(dir, 'tests'), 'a::one\n')
-  const commit = (files, subject) => {
-    for (const [rel, text] of Object.entries(files)) write(rel, text)
-    if (Object.keys(files).length) sh(['git', 'add', ...Object.keys(files)])
-    sh(['git', 'commit', '-q', '-m', subject])
-  }
-  // scripts/dev check: its status and output, cargo's calls, the conformance checks that noted they ran, which loop
-  // tests ran, and the phases it timed.
-  const check = (...args) => {
-    for (const f of ['ran', 'cargo-calls', 'checks']) fs.rmSync(path.join(dir, f), { force: true })
-    fs.rmSync(path.join(work, 'junit'), { recursive: true, force: true })
-    const done = spawnSync('scripts/dev', ['check', '--junit', 'junit', ...args], {
-      cwd: work,
-      env: envOf(dir, { ...GIT_ENV, PATH: `${path.join(work, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' }),
-      encoding: 'utf8',
-      timeout: 60000,
-    })
-    const out = `${done.stdout || ''}${done.stderr || ''}${done.error ? `${done.error}\n` : ''}`
-    const ran = lines(dir, 'ran')
-    return {
-      status: done.status,
-      all: out,
-      cargo: lines(dir, 'cargo-calls').filter((c) => !/^fetch\b/.test(c)),
-      checks: lines(dir, 'checks').sort(),
-      tests: ran.filter((t) => t.includes('::')),
-      loop: ran.filter((t) => !t.includes('::')),
-      phases: lines(work, 'junit/phases.tsv').map((l) => l.split('\t')[0]),
-    }
-  }
-  // What touches.mjs --documents answers here, the verdict scripts/dev check acts on: its first line.
-  const touches = (...args) =>
-    spawnSync('node', ['.claude/skills/pinax/loop/touches.mjs', '--documents', ...args], { cwd: work, env: envOf(dir, GIT_ENV), encoding: 'utf8' }).stdout.split('\n')[0]
-  return { dir, work, sh, write, commit, check, touches }
-}
-const EXAMPLE = '/// One.\n///\n/// ```\n/// assert_eq!(pinax_kernel::one(), 1);\n/// ```\npub fn one() -> u8 {\n    1\n}\n'
-const RUST_PHASES = ['formatting', 'clippy', 'build', 'tests', 'doctests']
-// Every check ran: each Rust phase, every test, every conformance check (the loop's tests by what the change touches).
-const everyCheck = (done, why) => {
-  assert.equal(done.status, 0, `${why}: ${done.all}`)
-  assert.match(done.cargo.join('\n'), /^fmt --all --check$/m, `${why}: formatting`)
-  assert.match(done.cargo.join('\n'), /^clippy /m, `${why}: clippy`)
-  assert.match(done.cargo.join('\n'), /^build .*-p pinax-cli/m, `${why}: the build`)
-  assert.match(done.cargo.join('\n'), /^nextest run /m, `${why}: the tests`)
-  assert.match(done.cargo.join('\n'), /^test .*--doc/m, `${why}: the doctests`)
-  assert.deepEqual(done.tests, ['a::one'], `${why}: every test`)
-  assert.deepEqual(done.checks, ['archcheck', 'tools'], `${why}: every conformance check`)
-  assert.match(done.all, /== scripts\/check\.d\/prose$/m, `${why}: prose`)
-  for (const p of RUST_PHASES) assert.ok(done.phases.includes(p), `${why}: ${p} timed: ${done.phases}`)
-  assert.doesNotMatch(done.all, /documents alone/, `${why}: never the documents' check`)
-}
-
 test("ac97a: scripts/dev check on a change of documents alone runs prose and archcheck and no Rust phase, saying what it left out and why", () => {
   const t = changeTree('documents-alone')
   t.commit({ 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n', 'docs/design/decisions/d-099-a-product-choice.md': '# D-099: A product choice, kept\n', 'README.md': '# Pinax, again\n' }, 'docs: three documents')
@@ -338,7 +184,7 @@ test("ac97a: the documents are the loop config's: the check follows the list it 
 test('ac97b: a change that touches any file outside the documents runs every check', () => {
   // Whole checks show scripts/dev runs every check on the verdict to run; the other edges are the verdict itself.
   const t = changeTree('every-check')
-  const runs = (why, ...args) => assert.match(t.touches(...args), /^run: /, why)
+  const runs = (why, ...args) => assert.match(t.touches(...args), /^all: /, why)
   everyCheck(t.check(), 'a change of nothing')
   t.commit({ 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n' }, 'docs: an epic')
   // A file outside the class in the working tree, tracked or not, beside committed documents; with --since too.
@@ -353,16 +199,16 @@ test('ac97b: a change that touches any file outside the documents runs every che
   // The range is the one given, not origin/main's: a crate commit pushed to origin, then a document committed.
   t.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
   t.commit({ 'README.md': '# Pinax, again\n' }, 'docs: the readme')
-  assert.match(t.touches(), /^skip: /, 'against origin/main, documents alone')
+  assert.match(t.touches(), /^documents: /, 'against origin/main, documents alone')
   everyCheck(t.check('--since', 'HEAD~2'), 'the range since HEAD~2, the pushed crate commit within it')
   // A crate file moved to a document's path is a change of the crate.
   t.sh(['git', 'mv', 'crates/pinax-kernel/src/lib.rs', 'docs/design/decisions/d-101-moved.md'])
   t.commit({}, 'docs: a crate file moved')
   runs('a crate file moved to a document', '--since', 'HEAD~1')
   runs('a crate file moved to a document, against origin/main')
-  // The loop's own epic is no document.
+  // The loop's own epic is no document: it is one of the loop's own files.
   t.commit({ 'docs/design/epics/ep16-build-loop.md': '# EP16: The build loop\n\nA story.\n' }, 'docs(build): a loop story')
-  runs("the loop's epic", '--since', 'HEAD~1')
+  assert.match(t.touches('--since', 'HEAD~1'), /^loop: /, "the loop's epic")
   // Where it cannot tell what the change touches, every check runs.
   runs('a base it cannot read', '--since', '0123456789abcdef0123456789abcdef01234567')
   t.sh(['git', 'update-ref', '-d', 'refs/remotes/origin/main'])

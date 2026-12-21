@@ -120,6 +120,15 @@ export const matches = (globs, file) => globs.some((g) => globRe(g).test(file))
 // A document (the config's `documents`): a file whose change no build, test, flake or loop test reads, so a change of
 // documents alone runs only the checks that read them. A loop path never is one, whatever the globs say.
 export const isDocument = (cfg, file) => matches(cfg.documents || [], file) && !matches(cfg.loopPaths || [], file)
+// One of the loop's own files (the config's `loopOwn`): a file no Rust phase reads, so a change of these alone runs the
+// loop's tests and the checks that read documents. A file generated from elsewhere never is one, whatever the globs say.
+export const isLoopOwn = (cfg, file) => matches(cfg.loopOwn || [], file) && !matches(cfg.generated || [], file)
+// The class of a change, by the files it touches: `documents` alone, the loop's own files (`loop`) alone, or `all`,
+// every check; a change of no file is `all`, nothing skipped on a guess.
+export const classOf = (cfg, files) =>
+  !files.length ? 'all' : files.every((f) => isDocument(cfg, f)) ? 'documents' : files.every((f) => isLoopOwn(cfg, f)) ? 'loop' : 'all'
+// What each class is, in words.
+export const CLASS_WORDS = { documents: 'documents alone', loop: "the loop's own files alone", all: 'every check' }
 
 export const readJson = (file, fallback = null) => {
   try {

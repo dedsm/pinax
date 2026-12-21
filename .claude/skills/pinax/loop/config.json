@@ -87,6 +87,15 @@
     "README.md",
     "LICENSE"
   ],
+  "loopOwn": [
+    ".claude/**",
+    "AGENTS.md",
+    "docs/design/epics/index.md",
+    "docs/design/epics/ep16-build-loop.md",
+    "docs/design/decisions/d-005-published-parts-in-the-declaration.md",
+    "docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md",
+    "docs/design/decisions/d-010-contexts-declared-read-list-computed.md"
+  ],
   "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/", "grows": "^tests/tests/[^/]+\\.rs$" },
   "models": {
     "builder": {

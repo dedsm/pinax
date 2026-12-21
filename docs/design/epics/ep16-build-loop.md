@@ -2235,7 +2235,7 @@ dollars −$0.03 a build at every size (CI's wait is outside build minutes).
 - **Size**: S: one class of change, declared once and read by the check, the gate, CI and health.
 - **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers; it narrows what the full check
   runs, held by AC108a's test of the paths the class never takes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST102
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`

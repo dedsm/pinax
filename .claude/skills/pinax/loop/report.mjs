@@ -21,6 +21,7 @@ import {
   base,
   changeOf,
   ciWaitOf,
+  classOf,
   commits,
   config,
   currentStory,
@@ -73,6 +74,15 @@ const ciTimeOf = (record) => {
       jobs: (r.jobs || []).map((j) => ({ name: j.name, started: j.started ?? null, ended: j.ended ?? null, wall_seconds: j.wall_seconds ?? null, cache: j.cache ?? null, cold: j.cold ?? null, tests: j.tests ?? null, runner: j.runner ?? null, machine: j.machine ?? null })),
     })),
   }
+}
+// The class of the change CI ran on: the net change of the head it checked, the story squashed onto its base as one
+// commit, as CI's own step reads the pull request's against its base; a file edited and restored on the way is none of
+// it. Without that head, the files the story's commits touched.
+const ciClassOf = (root, cfg, record, mine) => {
+  const head = /^[0-9a-f]{40}$/.test(String(record?.head)) ? record.head : null
+  const net = head ? git(['diff', '--no-renames', '--name-only', '-z', `${head}^1`, head], { cwd: root, allow: true }) : null
+  const files = net !== null ? net.split('\0').filter(Boolean) : mine.flatMap((c) => c.files.map((f) => f.path))
+  return classOf(cfg, [...new Set(files)])
 }
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
@@ -395,7 +405,8 @@ export const report = async (args) => {
     // what CI spent on the head it last followed, as the ci step recorded it (AC72): each run's wall and each job's,
     // and whether the compile cache was cold. A report written before records none, and the tally reads it so.
     // Each red head is kept by name too, the ones the ci step's record carries past a fix included (AC93).
-    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, red_heads: redHeadsOf(dir), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
+    // The class of the change CI ran on (lib.mjs classOf): health sets a run only against runs of its class.
+    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, red_heads: redHeadsOf(dir), class: ciClassOf(root, cfg, readJson(path.join(dir, 'ci.json')), mine), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
     // What each full check of the run spent, as its gate measured it: each phase's wall, own CPU and load, the machine,
     // and the last check's tests and loop test files with theirs; an earlier check's tests are its own gate's
     // record, not carried again.

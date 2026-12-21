@@ -124,7 +124,11 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   records the loop does not read, the architecture notes, the README; against `origin/main` with the working tree's
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
   (prose and archcheck, whose header says `# check.d: reads documents`, archcheck built alone) and says what it left out
-  and why; the gate takes that as the change's full check. Any other change runs every check. `--no-run` builds what
+  and why; the gate takes that as the change's full check. A change of the loop's own files alone (the loop config's
+  `loopOwn`: `.claude/`, AGENTS.md, the epics' index, the loop's epic and the decision records the loop reads, none of
+  which a Rust phase reads) runs no Rust phase either: only the checks whose header says `# check.d: reads the loop's
+  own files` (prose, archcheck, the loop's tests), saying what it left out and why, and the gate takes that as its full
+  check too. Any other change, or one of both classes' files, runs every check. `--no-run` builds what
   the tests need and runs none (CI's run of a merge whose compile cache's key is new).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
 - `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that commit holds them).
@@ -205,7 +209,8 @@ story's title, a short description and its trailers; a story's own commits are i
 `main` (a merge) runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop` in two jobs, each a
 share of the workspace's tests (`--tests-share`), a pull request of documents alone running only their checks in the
-first and skipping the rest of each job, and a merge whose tree is its pull request head's running no tests, compiling
+first and skipping the rest of each job, a pull request of the loop's own files alone skipping every step of both but
+prose on Linux, ending in seconds while the loop jobs run its tests, and a merge whose tree is its pull request head's running no tests, compiling
 in the first share only when its compile cache's key is new, so the cache it saves holds what pull requests restore;
 and the loop's tests in jobs of their own, one on Linux and two shares on macOS, which run them only when the pull request or the push touches the loop's paths (`loopPaths`) and otherwise end in seconds, saying so, and the flake's checks in a package job per
 platform); a red run is fixed before the story merges. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
