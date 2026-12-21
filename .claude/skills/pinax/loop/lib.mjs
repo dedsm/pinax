@@ -884,10 +884,11 @@ export const findingsByKind = (records) => {
   )
 }
 // What the JUnit reports a run wrote in a folder since `since` (milliseconds) name: each test case's file, as node's
-// reporter gives it (absolute), and each suite and class, as nextest names a test binary (<package>::<binary>). The
+// reporter gives it (absolute), each suite and class, as nextest names a test binary (<package>::<binary>), and each
+// test case by its class and name (<package>::<binary>::<test>). The
 // evidence the gate reads of what the full check ran, from the check's own run (P35, AGENTS.md rule 4).
 export const junitNames = (dir, since = 0) => {
-  const out = { files: new Set(), suites: new Set() }
+  const out = { files: new Set(), suites: new Set(), cases: new Set() }
   let names = []
   try {
     names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml'))
@@ -903,6 +904,7 @@ export const junitNames = (dir, since = 0) => {
       if (tag !== 'testcase') return
       if (attributes.file) out.files.add(path.resolve(attributes.file))
       if (attributes.classname) out.suites.add(attributes.classname)
+      if (attributes.classname && attributes.name) out.cases.add(`${attributes.classname}::${attributes.name}`)
     }
     try {
       parser.write(fs.readFileSync(file, 'utf8')).close()

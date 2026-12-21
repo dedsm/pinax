@@ -148,11 +148,28 @@ fn dry_run(s: &Sandbox) -> String {
 }
 
 #[test]
-fn ac2a_sync_adopts_a_brain_store_s_files_hooks_filter_and_cache() {
+fn ac2a_ac2c_sync_adopts_a_brain_store_s_files_hooks_filter_and_cache_in_one_mechanical_commit() {
     let s = Sandbox::new();
     let manual = brain_store(&s);
     let toml = s.read("brain.toml");
+    let before = count(&s);
     let run = s.pinax(&["sync"]).ok();
+    assert_eq!(count(&s), before + 1, "one commit");
+    let message = s.git(&["log", "-1", "--format=%B"]).ok().stdout;
+    assert_eq!(message.trim_end(), format!("{SUBJECT}\n\nPinax-Mechanical: true"));
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "the store is clean");
+    let tree = s.git(&["ls-tree", "--name-only", "HEAD"]).ok().stdout;
+    let names: Vec<&str> = tree.lines().collect();
+    for (name, held) in
+        [(".pinax-version", true), ("pinax.toml", true), (".brain-version", false), ("brain.toml", false)]
+    {
+        assert_eq!(names.contains(&name), held, "{name} in HEAD:\n{tree}");
+    }
+    assert!(
+        s.read("log.md").contains("\n- 2026-01-15 — pinax sync: adopt brain v22, v22 → v23\n"),
+        "{}",
+        s.read("log.md")
+    );
     let hooks = real(&s.hooks_dir());
     assert_eq!(
         run.stdout,
@@ -197,6 +214,11 @@ fn ac2a_sync_adopts_a_brain_store_s_files_hooks_filter_and_cache() {
         ".git/brain/ is left as it was"
     );
     s.pinax(&["version"]).ok();
+    let run = s.pinax(&["sync"]).ok();
+    assert_eq!(
+        run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n",
+        "a second sync is a Pinax one"
+    );
 }
 
 #[test]
@@ -287,35 +309,6 @@ fn ac2b_a_remedy_for_each_state_of_pinax_s_files_and_a_table_for_another_store_i
     put(&bl, "[stores.\"/elsewhere\".hooks]\nwarm = \"off\"\n");
     let plan = dry_run(&s);
     assert!(!plan.contains(&bl.display().to_string()), "a table for another store moves nothing:\n{plan}");
-}
-
-#[test]
-fn ac2c_the_adoption_is_one_mechanical_commit_that_passes_the_gate() {
-    let s = Sandbox::new();
-    brain_store(&s);
-    let before = count(&s);
-    s.pinax(&["sync"]).ok();
-    assert_eq!(count(&s), before + 1, "one commit");
-    let message = s.git(&["log", "-1", "--format=%B"]).ok().stdout;
-    assert_eq!(message.trim_end(), format!("{SUBJECT}\n\nPinax-Mechanical: true"));
-    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "the store is clean");
-    let tree = s.git(&["ls-tree", "--name-only", "HEAD"]).ok().stdout;
-    let names: Vec<&str> = tree.lines().collect();
-    for (name, held) in
-        [(".pinax-version", true), ("pinax.toml", true), (".brain-version", false), ("brain.toml", false)]
-    {
-        assert_eq!(names.contains(&name), held, "{name} in HEAD:\n{tree}");
-    }
-    assert!(
-        s.read("log.md").contains("\n- 2026-01-15 — pinax sync: adopt brain v22, v22 → v23\n"),
-        "{}",
-        s.read("log.md")
-    );
-    let run = s.pinax(&["sync"]).ok();
-    assert_eq!(
-        run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n",
-        "a second sync is a Pinax one"
-    );
 }
 
 #[test]

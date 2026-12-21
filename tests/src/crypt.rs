@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::starting::Runs;
 use crate::{SETUP, Sandbox, SetUp};
 
 /// git-crypt's header: the first ten bytes of every file it encrypted.
@@ -66,10 +67,10 @@ impl Sandbox {
         self.commit_all_at(dir, "store: 4 files");
     }
 
-    /// Makes the store's path an unlocked git-crypt store (`crypt_store_at`).
+    /// Makes the store's path an unlocked git-crypt store (`crypt_store_at`): a copy of this run's one build of it.
     #[track_caller]
     pub fn crypt_store(&self) {
-        self.crypt_store_at(&self.store());
+        self.starting("encrypted", Runs::Git, |s| s.crypt_store_at(&s.store()));
     }
 
     /// Makes the store's path an unlocked store that opts in to fixed-clock commits (`git config
@@ -77,6 +78,11 @@ impl Sandbox {
     /// made clean (`clean_store`, and its page given frontmatter), all committed.
     #[track_caller]
     pub fn opted_in_store(&self) {
+        self.starting("opted in", Runs::Git, Sandbox::build_opted_in_store);
+    }
+
+    #[track_caller]
+    fn build_opted_in_store(&self) {
         self.crypt_store();
         self.git(&["config", "pinax.fixedClockCommits", "true"]).set_up();
         self.clean_store();
@@ -88,8 +94,10 @@ impl Sandbox {
     /// `pinax hooks --install`, as a store is once it is set up on a machine.
     #[track_caller]
     pub fn locked_store(&self) {
-        self.locked_clone();
-        self.install_hooks();
+        self.starting("locked and hooked", Runs::Pinax, |s| {
+            s.locked_clone();
+            s.install_hooks();
+        });
     }
 
     /// Makes the store's path a locked clone: a clone of an unlocked store (made beside it, at `origin` under the
@@ -97,6 +105,11 @@ impl Sandbox {
     /// ciphertext.
     #[track_caller]
     pub fn locked_clone(&self) {
+        self.starting("locked clone", Runs::Git, Sandbox::build_locked_clone);
+    }
+
+    #[track_caller]
+    fn build_locked_clone(&self) {
         let origin = self.root().join("origin");
         self.crypt_store_at(&origin);
         let store = self.store();
@@ -106,6 +119,7 @@ impl Sandbox {
 
     #[track_caller]
     pub(crate) fn crypt(&self, dir: &Path, args: &[&str]) {
+        self.crypt_runs.set(self.crypt_runs.get() + 1);
         let run = self.command(Path::new("git-crypt"), dir).args(args).output().set_up("git-crypt runs");
         if !run.status.success() {
             panic!("{SETUP}git-crypt {args:?}: {}", String::from_utf8_lossy(&run.stderr));
@@ -187,5 +201,49 @@ impl Sandbox {
         let file = std::fs::OpenOptions::new().create(true).append(true).open(&path).set_up("the lock file");
         file.try_lock().set_up("the unlock lock, held");
         file
+    }
+}
+
+impl Sandbox {
+    /// The same sandbox, its git traced from here on (trace2's event target, set in the sandbox's global git
+    /// configuration, one file a git process), so `crypt_runs` can count the git-crypt runs git starts.
+    #[track_caller]
+    pub fn counting_crypt_runs(self) -> Sandbox {
+        let trace = self.real().join("trace2");
+        std::fs::create_dir_all(&trace).set_up("the trace's directory");
+        let config = self.real().join("gitconfig");
+        let mut text = std::fs::read_to_string(&config).set_up("the git configuration");
+        text.push_str(&format!("[trace2]\n\teventTarget = {}\n", trace.display()));
+        std::fs::write(&config, text).set_up("the git configuration");
+        self.crypt_runs.set(0);
+        self
+    }
+
+    /// The git-crypt runs started in this sandbox since `counting_crypt_runs`: each the harness started itself, and
+    /// each a git process started (a filter, a diff), as git's trace names them. A run pinax starts itself is not
+    /// counted.
+    #[track_caller]
+    pub fn crypt_runs(&self) -> usize {
+        let trace = self.real().join("trace2");
+        assert!(trace.is_dir(), "the sandbox counts no git-crypt run: make it with counting_crypt_runs");
+        let mut runs = self.crypt_runs.get();
+        for entry in std::fs::read_dir(&trace).set_up("the trace's directory") {
+            let text = std::fs::read_to_string(entry.set_up("a trace file").path()).set_up("a trace file");
+            for line in text.lines() {
+                let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+                if event["event"] != "child_start" {
+                    continue;
+                }
+                let argv: Vec<&str> =
+                    event["argv"].as_array().into_iter().flatten().filter_map(|a| a.as_str()).collect();
+                let program = argv.join(" ");
+                let program = program.trim_start_matches(['"', '\'']);
+                let program = program.split(['"', '\'', ' ']).next().unwrap_or_default();
+                if Path::new(program).file_name().is_some_and(|n| n == "git-crypt") {
+                    runs += 1;
+                }
+            }
+        }
+        runs
     }
 }

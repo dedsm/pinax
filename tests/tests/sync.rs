@@ -371,49 +371,11 @@ fn ac1c_a_store_never_stamped_is_refreshed_but_not_stamped_and_sync_says_why() {
 }
 
 #[test]
-fn ac1d_a_refused_commit_puts_back_what_sync_changed_and_keeps_another_s_unstaged_edit() {
+fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and_the_next_sync_succeeds() {
     let s = Sandbox::new();
     v22_store(&s);
     let other = fm("Other", "project", "planned", &[], "");
     s.write("projects/other.md", &other);
-    fs::remove_dir_all(s.store().join("goals")).expect("goals/ removed");
-    commit_unchecked(&s);
-    // Another session edits a page while the commit runs, and the gate refuses the commit.
-    let refuse = s.root().join("refuse");
-    fs::write(
-        &refuse,
-        "#!/bin/sh\nprintf 'their edit\\n' >> projects/other.md\necho 'refused by the gate' >&2\nexit 1\n",
-    )
-    .expect("the hook's program");
-    fs::set_permissions(&refuse, fs::Permissions::from_mode(0o755)).expect("executable");
-    let shim = format!("#!/bin/sh\n# pinax-hook pre-commit v1\nexec {} hook pre-commit \"$@\"\n", refuse.display());
-    fs::write(s.hooks_dir().join("pre-commit"), shim).expect("the shim");
-    s.pinax(&["hooks", "--check"]).set_up();
-    let (head, agents, log) = (s.git(&["rev-parse", "HEAD"]).ok().stdout, s.read("AGENTS.md"), s.read("log.md"));
-
-    let run = sync(&s, &[]).code(1);
-    assert!(
-        run.stderr.contains(
-            "pinax: mechanical commit failed (pre-commit gate?), and the store is as it was; fix what it names, then \
-             run `pinax sync` again:\n"
-        ),
-        "{}",
-        run.stderr
-    );
-    assert!(run.stderr.contains("refused by the gate"), "{}", run.stderr);
-    assert!(!run.stdout.contains("stamped"), "{}", run.stdout);
-    assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head);
-    assert!(!s.store().join("goals").exists(), "the file sync created and its folder are gone");
-    assert_eq!((s.read("AGENTS.md"), s.read("log.md")), (agents, log));
-    assert_eq!(s.read(".pinax-version"), "22\n");
-    assert_eq!(s.read("projects/other.md"), format!("{other}their edit\n"), "the other session's edit kept");
-    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, " M projects/other.md\n", "nothing left staged");
-}
-
-#[test]
-fn ac1d_a_refused_commit_puts_back_every_kind_of_change_and_the_next_sync_succeeds() {
-    let s = Sandbox::new();
-    v22_store(&s);
     s.write("goals/.gitkeep", "");
     s.write("projects/old/x.md", &fm("Old", "project", "planned", &[], ""));
     fs::remove_dir_all(s.store().join("areas")).expect("areas/ removed");
@@ -422,8 +384,9 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_and_the_next_sync_succee
     s.commit_past_hooks("store: log.md never committed");
     s.write(".agents/rules/mine.md", "# A rule of mine, never committed\n");
     fs::write(s.store().join(".git/info/exclude"), "projects/old/\n").expect("an exclude rule");
-    refuse_commits(&s, "");
-    let before = whole(&s);
+    // Another session edits a page while the commit runs, and the gate refuses the commit.
+    refuse_commits(&s, "printf 'their edit\\n' >> projects/other.md\n");
+    let (before, head) = (whole(&s), s.git(&["rev-parse", "HEAD"]).ok().stdout);
 
     let run = sync(&s, &[]).code(1);
     assert_eq!(
@@ -435,7 +398,13 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_and_the_next_sync_succee
         "{}",
         run.stderr
     );
-    assert_eq!(whole(&s), before, "a file removed, created, filled, staged untracked or untracked is as it was");
+    assert!(run.stderr.contains("refused by the gate"), "{}", run.stderr);
+    assert!(!run.stdout.contains("stamped"), "{}", run.stdout);
+    assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head);
+    assert_eq!(s.read("projects/other.md"), format!("{other}their edit\n"), "the other session's edit kept");
+    assert_eq!(s.git(&["status", "--porcelain", "--", "projects/other.md"]).ok().stdout, " M projects/other.md\n");
+    s.write("projects/other.md", &other);
+    assert_eq!(whole(&s), before, "a file removed, created, filled, staged untracked or untracked is as it was, nothing staged");
 
     fs::remove_file(s.hooks_dir().join("pre-commit")).expect("the refusing hook removed");
     s.install_hooks();

@@ -12,13 +12,14 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `docs/design/epics/` | The epics and their stories (`index.md` says the format); `scripts/dev epic` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
-| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
+| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
 | `xtask/` | The epic reader |
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
 | `scripts/dev` | Every command the build loop runs: `epic`, `test`, `check` (whose conformance checks `scripts/conformance` runs) |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
+| `scripts/shares.mjs`, `scripts/test-times`, `scripts/test-times.json` | The check's shares of the workspace's tests, balanced by their measured time: the planner `scripts/dev check --tests-share` runs, the script that refreshes the times from CI's and the full check's reports (`scripts/test-times --ci <dir>… --local <dir>…`), and the times |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
 | `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`); `README.md` says how it works. A build starts with the brief, which prints the story's section and brain's cited lines as a reference; nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
 | `.claude/agents/pinax-reader.md` | The read-only agent the loop's reviewers and retro proposer run as |
@@ -118,7 +119,9 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   with the working tree's changes: otherwise it says it skipped them and why); `--junit` writes the JUnit reports of the tests it runs into `<dir>` (nextest's as `cargo.xml`, the
   loop's tests' as `loop.xml`, whole or not at all), which the loop's gate reads; `--without <check>` leaves that
   conformance check out and says so (CI's check jobs leave out `loop`, which its loop jobs run; the gate never does);
-  `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests (nextest's partition), the build in each,
+  `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests, balanced by their measured time
+  (`scripts/shares.mjs` over `scripts/test-times.json`, which `scripts/test-times` refreshes; a test with no measure
+  placed by count), the build in each,
   formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the last (CI's check, in two on each
   platform). A change of documents alone (the loop config's `documents`: the specs' epics but the loop's, the decision
   records the loop does not read, the architecture notes, the README; against `origin/main` with the working tree's

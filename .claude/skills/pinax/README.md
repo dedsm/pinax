@@ -285,7 +285,11 @@ Everything that is Pinax's own is in `loop/config.json`:
   The gate runs the full check once and counts a done command equal to it from that run; a `scripts/dev test <paths>`
   command whose every test file (a loop test file, each of a folder's, a black-box or crate test file) the full check's
   own JUnit reports of that run name, at the same commit and passing, is counted from it too, recorded as reused with
-  those files; one any of whose files the reports do not name runs.
+  those files; one any of whose files the reports do not name runs, but for a black-box test file whose one binary
+  the reports show ran with no test of its module: the gate refuses that done check, the file having run no test.
+- `oneBinary`: which test files are modules of one test binary (`files`, a pattern whose group is the module, the black-box
+  tests' `tests/tests/<name>.rs`), the binary being their crate's one `[[test]]` target in its manifest: the gate
+  names such a file by its module's tests (`<file>::<test>`, or `r#<file>::<test>` for a Rust keyword) in that binary.
 - `docsPaths`, `docsSkip`, `specPaths`: what calls for the docs reviewer, and what a change to the specs alone may
   touch.
 - `testPaths`: what a tests commit may hold, and every path the gate lists when it changed after red;
@@ -648,7 +652,7 @@ doctests phase.
 CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a
 time per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs
 `scripts/dev check --without loop` on Linux and on macOS, which leaves the loop's tests out and says so, on each in
-two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, nextest's partition: the build in each,
+two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, balanced by the tests' measured time: the build in each,
 formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the
 last; on Linux a job of the name the
 ruleset on `main` requires, `check (linux, nix)`, passes when both shares did), and the loop's tests in jobs of

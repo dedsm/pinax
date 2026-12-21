@@ -45,6 +45,7 @@ const devTree = (name, tests) => {
   const dir = tree(name, { one: { body: 'echo one >> "$D/checks"' } }, {
     'scripts/dev': fs.readFileSync(path.join(CHECKOUT, 'scripts/dev'), 'utf8'),
     'scripts/conformance': fs.readFileSync(RUNNER, 'utf8'),
+    'scripts/shares.mjs': fs.readFileSync(path.join(CHECKOUT, 'scripts/shares.mjs'), 'utf8'),
     'bin/cargo': FAKE_CARGO,
     'target/debug/pinax-schemas': '#!/usr/bin/env bash\necho {}\n',
   })
