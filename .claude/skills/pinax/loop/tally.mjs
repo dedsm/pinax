@@ -20,6 +20,10 @@ import { add, zero } from './span.mjs'
 import {
   CLASS_WORDS,
   KINDS,
+  SEVERITIES,
+  TEXT,
+  readerEffort,
+  readerRuns,
   LEVELS,
   SIZES,
   agentOf,
@@ -718,7 +722,6 @@ const signed = (measure, n) => (n === null ? 'not yet' : MEASURES[measure](n))
 // findings, the pushed heads whose CI went red, and the defects later found in the build's landed code. The findings are
 // the general reviewer's alone, the one every build has (P33): a build that calls more reviewers finds more without
 // being worse. A report's findings by kind are its own; one that keeps none knows nothing of them.
-const SEVERITIES = ['critical', 'high', 'medium', 'low']
 const finite = (n) => (Number.isFinite(n) ? n : null)
 const kindsOf = (r) => r.review?.by_kind || null
 const generalOf = (r) => {
@@ -1455,6 +1458,35 @@ export const health = async () => {
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a
 // size, a measure, a change per build) and its advice, obvious or design with a one-line reason.
+// A proposal's routes: built as stated, or designed first.
+const ROUTES = ['obvious', 'design']
+// What the retro's proposer answers, as the JSON Schema Claude Code holds its run's output to (D-035): generated from
+// what retro record checks (assessmentOf, and the answer on the test suites' speed).
+export const proposalsSchema = (cfg) => {
+  const text = TEXT
+  const expectation = {
+    type: 'object',
+    properties: { size: { type: 'string', enum: Object.keys(cfg.health.baseline) }, measure: { type: 'string', enum: Object.keys(MEASURES) }, change: { type: 'number' } },
+    required: ['size', 'measure', 'change'],
+  }
+  const proposal = {
+    type: 'object',
+    properties: {
+      kind: { type: 'string' },
+      title: text,
+      why: { type: 'string' },
+      arithmetic: { type: 'string' },
+      files: { type: 'array', items: text, minItems: 1 },
+      expectations: { type: 'array', items: expectation, minItems: 1 },
+      advice: { type: 'object', properties: { route: { type: 'string', enum: ROUTES }, why: text }, required: ['route', 'why'] },
+    },
+    required: ['title', 'files', 'expectations', 'advice'],
+  }
+  // One of the two answers, as the record asks: a proposal's title, or the measure's reason none is needed.
+  const speed = { type: 'object', properties: { proposal: text, none: text }, anyOf: [{ required: ['proposal'] }, { required: ['none'] }] }
+  return { type: 'object', properties: { proposals: { type: 'array', items: proposal }, test_speed: speed }, required: ['proposals', 'test_speed'] }
+}
+
 const assessmentOf = (cfg, p) => {
   const why = []
   if (!p || typeof p !== 'object') return ['not an object']
@@ -1468,7 +1500,7 @@ const assessmentOf = (cfg, p) => {
     }
   }
   const a = p.advice
-  if (!a || !['obvious', 'design'].includes(a.route) || !String(a.why || '').trim()) why.push('no advice: obvious or design, with a one-line reason')
+  if (!a || !ROUTES.includes(a.route) || !String(a.why || '').trim()) why.push(`no advice: ${ROUTES.join(' or ')}, with a one-line reason`)
   return why
 }
 
@@ -1508,19 +1540,19 @@ const proposerBrief = (root, cfg) => {
     '',
     '- `files`: the paths it would change.',
     `- \`expectations\`: the effect it should have, in the tally's own units: each \`{"size": "M", "measure": "dollars", "change": -1.5}\`, its size one of ${sizes.join(', ')}, its measure ${Object.keys(MEASURES).join(' or ')} (the median per build), its change a number per build.`,
-    '- `advice`: `{"route": "obvious" | "design", "why": "<one line>"}`: whether it can be built as stated or needs design first, and why, weighing the guarantees it touches; advice alone, since David decides every proposal.',
+    `- \`advice\`: \`{"route": ${ROUTES.map((r) => `"${r}"`).join(' | ')}, "why": "<one line>"}\`: whether it can be built as stated or needs design first, and why, weighing the guarantees it touches; advice alone, since David decides every proposal.`,
     '',
     'End with one fenced JSON block:',
     '',
     '```json',
-    '{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "design", "why": "..."}}], "test_speed": {"none": "..."}}',
+    `{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "${ROUTES[ROUTES.length - 1]}", "why": "..."}}], "test_speed": {"none": "..."}}`,
     '```',
   ]
   const file = path.join(dir, 'brief.md')
   fs.writeFileSync(file, `${lines.join('\n')}\n`)
   return {
     data: { path: file, tally: tallyFile, facts },
-    text: `Start one agent with the Agent tool, as subagent_type pinax-reader on opus, its description "retro: proposals", its prompt only: Read ${file} and do what it says.`,
+    text: `the proposer's brief: ${file}; retro run starts the proposer on it and records its proposals`,
   }
 }
 
@@ -1532,21 +1564,31 @@ const record = (root, cfg, rest) => {
   const { opts } = options(more)
   const agent = agentOf(root, sessionId(opts.session), agentId)
   const { data } = finalJson(agent.transcript)
-  if (!data || !Array.isArray(data.proposals)) return { status: 1, text: `the proposer ${agent.id} ended with no proposals block (a fenced JSON {"proposals": [...]})` }
+  return recordProposals(root, cfg, agent, data)
+}
+
+// The proposer's answer recorded into the project's list, or why none of it is.
+// Why the record refuses a proposer's answer, or null: what retro record checks, which a run the loop started is held to
+// before it is recorded (D-035).
+const proposalsRefused = (cfg, data) => {
+  if (!data || !Array.isArray(data.proposals)) return 'it ended with no proposals block (a fenced JSON {"proposals": [...]})'
   // Each proposal carries the files it would touch, its expectations and its advice, or none of the block is recorded.
   const wrong = data.proposals.flatMap((p, i) => assessmentOf(cfg, p).map((why) => `proposal ${i + 1} (${String(p?.title || 'untitled')}): ${why}`))
-  if (wrong.length) return { status: 1, text: `the proposer ${agent.id} left proposals unassessed, so none is recorded:\n  ${wrong.join('\n  ')}` }
+  if (wrong.length) return `it left proposals unassessed, so none is recorded:\n  ${wrong.join('\n  ')}`
   // The test suites' speed, answered every retro: a proposal of this block, or the measure's reason none is needed.
   const speed = data.test_speed
   const titles = data.proposals.map((p) => String(p?.title || ''))
   const byProposal = speed && typeof speed.proposal === 'string' && titles.includes(speed.proposal)
   const byReason = speed && typeof speed.none === 'string' && speed.none.trim()
   if (!byProposal && !byReason) {
-    return {
-      status: 1,
-      text: `the proposer ${agent.id} did not answer for the test suites' speed, so nothing is recorded: its block needs "test_speed", {"proposal": "<a title of its proposals>"} or {"none": "<the measure's reason none is needed>"}${speed?.proposal ? `; no proposal of the block is titled ${JSON.stringify(speed.proposal)}` : ''}`,
-    }
+    return `it did not answer for the test suites' speed, so nothing is recorded: its block needs "test_speed", {"proposal": "<a title of its proposals>"} or {"none": "<the measure's reason none is needed>"}${speed?.proposal ? `; no proposal of the block is titled ${JSON.stringify(speed.proposal)}` : ''}`
   }
+  return null
+}
+
+const recordProposals = (root, cfg, agent, data) => {
+  const refused = proposalsRefused(cfg, data)
+  if (refused) return { status: 1, text: `the proposer ${agent.id}: ${refused}` }
   const t = tallyOf(root, cfg)
   const at = now()
   const list = mergedList(root, cfg)
@@ -1571,6 +1613,9 @@ const record = (root, cfg, rest) => {
   writeJson(proposalsFile(root, cfg), list)
   const dir = sharedDir(root)
   fs.mkdirSync(dir, { recursive: true })
+  const speed = data.test_speed
+  const titles = data.proposals.map((p) => String(p?.title || ''))
+  const byProposal = typeof speed.proposal === 'string' && titles.includes(speed.proposal)
   const testSpeed = byProposal ? { proposal: added[titles.indexOf(speed.proposal)].id } : { none: speed.none.trim() }
   const entry = { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), test_speed: testSpeed, agent: agent.id }
   fs.appendFileSync(path.join(dir, 'retros.jsonl'), `${JSON.stringify(entry)}\n`)
@@ -1580,6 +1625,17 @@ const record = (root, cfg, rest) => {
       `${added.length} proposals (${added.map((p) => p.id).join(', ')}) wait for David in ${cfg.proposals}, whatever their advice: ` +
       'nothing in the loop is built or lands without him; commit the list and send it through the spec path',
   }
+}
+
+// `retro run`: the proposer's brief written, the proposer started by the loop as the pinax-reader agent through Claude
+// Code's non-interactive mode (on opus, at its agent's effort, its answer held to the proposals schema), and its answer
+// recorded (D-035); a run that fails or ends without its answer is started again once, then reported.
+const runProposer = async (root, cfg) => {
+  const made = proposerBrief(root, cfg)
+  const [r] = await readerRuns(root, [{ brief: made.data.path, model: 'opus', effort: readerEffort(root) || 'high', schema: proposalsSchema(cfg), check: (data) => proposalsRefused(cfg, data) }])
+  if (!r.ok) return { status: 1, text: `the proposer gave no answer, nothing recorded: its first run ${r.why[0]}; started again, ${r.why[1]}` }
+  const out = recordProposals(root, cfg, { id: r.session }, r.data)
+  return { ...out, text: `${r.failed ? `the proposer was started again: its first run ${r.failed[0]}\n` : ''}${out.text}` }
 }
 
 const decide = (root, cfg, rest) => {
@@ -1611,6 +1667,7 @@ export const retro = async (args) => {
     return { data: { facts }, text: factsText(facts) }
   }
   if (sub === 'record') return record(root, cfg, rest)
+  if (sub === 'run') return runProposer(root, cfg)
   if (sub === 'decide') return decide(root, cfg, rest)
-  return refuse('usage: retro brief | retro facts <path>... | retro record <agent id> [--session <id>] | retro decide <id> --accept <story> | --drop <reason>')
+  return refuse('usage: retro run | retro brief | retro facts <path>... | retro record <agent id> [--session <id>] | retro decide <id> --accept <story> | --drop <reason>')
 }

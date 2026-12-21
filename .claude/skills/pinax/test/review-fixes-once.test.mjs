@@ -31,8 +31,7 @@ test('a fixed critical or high finding owes one spec re-read: a round of lower f
 })
 
 test("the reviewer of the fixes reads them once: a commit after its review that fixes no finding calls it not again", () => {
-  const w = world('fix-read-once')
-  builtToGate(w)
+  const w = world('fix-read-once', { at: 'gated' })
   reviewBy(w, w.records, 'general', 'g1', [{ severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the nit')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)

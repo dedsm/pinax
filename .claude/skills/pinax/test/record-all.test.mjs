@@ -116,23 +116,19 @@ test('ac103c_a_reviewer_still_working_is_left_for_a_later_call_and_one_handed_ba
   assert.deepEqual(recorded(w).map((r) => [r.kind, r.agent, r.findings.map((f) => f.id)]), [['docs', 'g2', ['R2']], ['general', 'g1', ['R1']]])
 })
 
-test('ac103c_a_reviewer_that_ended_without_its_findings_is_asked_once_more_as_recording_it_alone_would', () => {
+test('ac103c_a_reviewer_that_ended_without_its_findings_is_left_for_the_loop_to_start_again_as_recording_it_alone_would', () => {
   const w = world('record-all-missed', fast)
   toGate(w)
   w.reviewerSaying('g1', briefOf(w.records, 'general'), 'I read it and it looks fine.')
   w.reviewer('g2', briefOf(w.records, 'docs'), [other])
   const first = w.loop('review', 'record')
   assert.equal(first.status, 1, first.out + first.err)
-  assert.match(first.out, /the reviewer g1 ended with no findings block[^\n]*ask it once more, with SendMessage to g1/)
+  assert.match(first.out, /the reviewer g1 ended with no findings block[^\n]*review run general/)
+  assert.doesNotMatch(first.out, /SendMessage|once more/)
   assert.deepEqual(recorded(w).map((r) => [r.kind, r.agent]), [['docs', 'g2']], 'the docs reviewer was recorded all the same')
   // Nothing new from it since: there is nothing to record again.
   assert.equal(w.loop('review', 'record').status, 2, 'a reviewer that said nothing new is not tried again')
-  // Asked, and it answered, but missed again: another on a fresh brief, as `review record general g1` says.
-  w.reviewerSaying('g1', briefOf(w.records, 'general'), 'Still nothing more to add.')
-  const second = w.loop('review', 'record')
-  assert.equal(second.status, 1, second.out + second.err)
-  assert.match(second.out, /g1[^\n]*again after it was asked once more: start another on a fresh brief \(review brief general\)/)
-  // Given up on: its replacement is recorded, and the call neither names g1 nor exits 1 for it.
+  // Its replacement is recorded, and the call neither names g1 nor exits 1 for it.
   w.reviewer('g3', briefOf(w.records, 'general'), [nit])
   const third = w.loop('review', 'record')
   assert.equal(third.status, 0, third.out + third.err)

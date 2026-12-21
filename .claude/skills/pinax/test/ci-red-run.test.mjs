@@ -80,8 +80,7 @@ test('a red run stacked on another story whose failing job did not fail there is
 // change for. Its red head is on the base, as a push left it before D-026 (or one by hand): a pull request's red head
 // stays off the base, its commits the change's still.
 const redThenSpec = (name) => {
-  const w = world(name, fast)
-  pushStory(w)
+  const w = world(name, { ...fast, at: 'pushed' })
   w.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
   const red = headOf(w)
   w.answers({ 'runs.json': runOf(8, 'failure') })
@@ -121,8 +120,7 @@ test("a stopped run's red push, or one a later CI run of the base passed past, c
 })
 
 test("a pull request's red head stays off the base: a change committed after it is the story's, stopped or not, until the branch starts again from the base", () => {
-  const w = world('red-pr-then-spec', fast)
-  pushStory(w)
+  const w = world('red-pr-then-spec', { ...fast, at: 'pushed' })
   w.answers({ 'runs.json': runOf(8, 'failure') })
   assert.equal(w.loop('ci').status, 1)
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)

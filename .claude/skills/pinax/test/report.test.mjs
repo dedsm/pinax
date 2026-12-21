@@ -128,8 +128,7 @@ test("a change to the specs alone counts its own editing from before its first c
 })
 
 test("a run's report is also kept in the clone's shared git directory, where the tally reads it once its worktree is gone", () => {
-  const w = world('shared-report', { config: (c) => (c.models.trials = []) })
-  pushStory(w)
+  const w = world('shared-report', { at: 'pushed', config: (c) => (c.models.trials = []) })
   assert.equal(w.loop('ci').status, 0)
   assert.equal(w.loop('land').status, 0)
   const t0 = Date.now() + 60000
@@ -393,8 +392,7 @@ test('a report records its findings by reviewer kind and severity', () => {
 })
 
 test("a declared risk re-rated lower is a miss over in the report's forecast, though it holds the reviewers at it", () => {
-  const w = world('forecast-declared-over', { story: declaring('high: the security reviewer should read the link') })
-  builtToGate(w)
+  const w = world('forecast-declared-over', { at: 'gated', story: declaring('high: the security reviewer should read the link') })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   w.reviewer('g1', briefOf(w.records, 'general'), [], { ...RERATING, risk: 'medium', risk_reason: 'a link and nothing else' })
   assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)

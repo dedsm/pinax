@@ -24,8 +24,7 @@ test('push refuses a HEAD the base has moved past, sending the build to rebase a
 })
 
 test("a later push replaces the story's branch only with a lease on the head the loop last knew", () => {
-  const w = world('push-lease', fast)
-  pushStory(w)
+  const w = world('push-lease', { ...fast, at: 'pushed' })
   const first = remoteRev(w, 'refs/heads/story/ST01')
   // Pushed again from the same HEAD: the same squashed commit, nothing sent.
   const again = w.loop('push')
@@ -62,8 +61,7 @@ test("push squashes the story's own commits alone: one of another story, or of n
 })
 
 test("a squash rebased here through a conflict is still read as the story's commits: gated again, never a dead end", () => {
-  const w = world('land-conflict-squash', fast)
-  pushStory(w)
+  const w = world('land-conflict-squash', { ...fast, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   // Another lane changes the story's own file; GitHub cannot rebase the pull request, so land names the local path.
   w.land({ 'crates/pinax-new/src/lib.rs': 'pub fn other() {}\n' }, 'feat(new): another lane')

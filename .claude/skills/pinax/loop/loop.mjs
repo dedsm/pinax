@@ -12,9 +12,11 @@
 //   next                         the one next step, from the branch's state
 //   red                          the tests commit, proven failing on an assertion
 //   gate                         the formatter, the full check, the done check's commands, the size: a record per commit
+//   review run [<kind>...]       the reviewers next names (or the kinds given), briefed, started by the loop side by side
+//                                through claude -p and recorded from their answers (D-035)
 //   review brief <kind>          a reviewer's brief, written by the script (general, docs, security, tests, fix,
 //                                architecture; spec for a change to the specs alone)
-//   review record <kind> <agent> the reviewer's findings, read from its own transcript
+//   review record <kind> <agent> the findings of a reviewer started by hand, read from its own transcript
 //   review answer <id> --fixed <commit> | --reject <why>
 //   ready                        the gate's record for HEAD and a settled review, or why not: push asks it
 //   push                         only with HEAD's ready record and the base's tip under HEAD: the story squashed into one
@@ -27,12 +29,16 @@
 //                                base rebased by GitHub first, its checks followed again), the checkout reset to the base
 //   report [--status <s>]        the run's report from Claude Code's records, and its one line
 //   tally | health               the loop's health over every worktree's reports; health says when the retro is due
+//   retro run                    the proposer's brief written, the proposer started by the loop through claude -p, its
+//                                proposals recorded (D-035)
 //   retro brief                  the proposer's brief, the tally beside it, with each loop file's guarantees first
 //   retro facts <path>...        whether each path is in the loop, and the guarantees it enforces
-//   retro record <agent>         the retro's proposals, read from its proposer's transcript, into the project's list
+//   retro record <agent>         the proposals of a proposer started by hand, read from its transcript, into the project's list
 //   retro decide <id> --accept <story> | --drop <reason>   David's decision on a proposal, in that list
 import { spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
+import module from 'node:module'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { HERE, Stop, config, currentStory, event, fault, fetchBase, git, now, refuse, top } from './lib.mjs'
@@ -49,6 +55,52 @@ const unparsed = (dir) =>
     .map((f) => path.join(dir, String(f)))
     .filter((f) => spawnSync(process.execPath, ['--check', f], { stdio: 'ignore' }).status !== 0)
 
+// A git blob's id of the bytes given, as git hashes them.
+const blobId = (bytes) => crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
+// Whether `dest` holds the files listed, each with the bytes of its blob, and nothing else.
+const copied = (dest, rel, listed) => {
+  let there
+  try {
+    there = fs.readdirSync(dest, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+  } catch {
+    return false
+  }
+  if (there.length !== listed.length) return false
+  return listed.every(({ oid, file }) => {
+    try {
+      return blobId(fs.readFileSync(path.join(dest, path.relative(rel, file)))) === oid
+    } catch {
+      return false
+    }
+  })
+}
+// The listed files' bytes from one `git cat-file --batch`, which answers each name in turn with
+// "<oid> blob <size>\n<bytes>\n", or "<name> missing\n", written to a staging folder renamed into `dest` whole.
+const take = (root, commit, rel, listed, dest) => {
+  const staging = `${dest}.tmp-${process.pid}`
+  fs.rmSync(staging, { recursive: true, force: true })
+  const batch = spawnSync('git', ['cat-file', '--batch'], {
+    cwd: root,
+    input: listed.map(({ file }) => `${commit}:${file}\n`).join(''),
+    maxBuffer: 256 * 1024 * 1024,
+  })
+  if (batch.error || batch.status !== 0) fault(`cannot read the loop at ${commit}: ${batch.error || batch.stderr}`)
+  let at = 0
+  for (const { file } of listed) {
+    const eol = batch.stdout.indexOf(10, at)
+    const header = eol < 0 ? '' : batch.stdout.toString('utf8', at, eol)
+    const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1] ?? NaN)
+    if (Number.isNaN(size) || eol + 1 + size > batch.stdout.length) fault(`cannot read ${file} at ${commit}: ${header || 'no answer'}`)
+    const target = path.join(staging, path.relative(rel, file))
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.writeFileSync(target, batch.stdout.subarray(eol + 1, eol + 1 + size))
+    at = eol + 1 + size + 1
+  }
+  fs.mkdirSync(path.dirname(dest), { recursive: true })
+  fs.rmSync(dest, { recursive: true, force: true })
+  fs.renameSync(staging, dest)
+}
+
 // origin/main's copy, run in this process: the step reads the same argv, and the environment names the copy. One node
 // per step instead of two, and one git process for every file of the copy instead of one each: a step through the copy
 // cost 259 ms against 122 ms for the branch's own, most of a loop test's time (ST68).
@@ -62,42 +114,24 @@ const reexec = async () => {
   if (process.argv[2] === 'report') fetchBase(root, cfg)
   const commit = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
   if (!commit) refuse(`no ${cfg.base} here: fetch it (git fetch origin) before the loop runs`)
-  const listed = git(['ls-tree', '-r', '--name-only', commit, '--', rel], { cwd: root, allow: true })
-  if (!listed || !listed.split('\n').includes(`${rel}/loop.mjs`)) {
+  // Each file of the loop as the commit holds it, with its blob's id: `<mode> blob <oid>\t<path>`.
+  const listed = (git(['ls-tree', '-r', commit, '--', rel], { cwd: root, allow: true }) || '')
+    .split('\n')
+    .map((l) => /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(l))
+    .filter(Boolean)
+    .map(([, oid, file]) => ({ oid, file }))
+  if (!listed.some((f) => f.file === `${rel}/loop.mjs`)) {
     refuse(
       `${cfg.base} holds no loop at ${rel}: the loop runs as ${cfg.base} has it. To build the loop itself before it ` +
         'is there, run with PINAX_LOOP=branch, and every record will say the branch ran it',
     )
   }
-  // Taken from git on every run, never reused: a copy edited in the records judges nothing.
   const dest = path.join(root, cfg.records, 'loop', commit)
-  const files = listed.split('\n').filter(Boolean)
-  {
-    const staging = `${dest}.tmp-${process.pid}`
-    fs.rmSync(staging, { recursive: true, force: true })
-    // Every file's bytes from one `git cat-file --batch`, which answers each name in turn with
-    // "<oid> blob <size>\n<bytes>\n", or "<name> missing\n".
-    const batch = spawnSync('git', ['cat-file', '--batch'], {
-      cwd: root,
-      input: files.map((f) => `${commit}:${f}\n`).join(''),
-      maxBuffer: 256 * 1024 * 1024,
-    })
-    if (batch.error || batch.status !== 0) fault(`cannot read the loop at ${commit}: ${batch.error || batch.stderr}`)
-    let at = 0
-    for (const file of files) {
-      const eol = batch.stdout.indexOf(10, at)
-      const header = eol < 0 ? '' : batch.stdout.toString('utf8', at, eol)
-      const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1] ?? NaN)
-      if (Number.isNaN(size) || eol + 1 + size > batch.stdout.length) fault(`cannot read ${file} at ${commit}: ${header || 'no answer'}`)
-      const target = path.join(staging, path.relative(rel, file))
-      fs.mkdirSync(path.dirname(target), { recursive: true })
-      fs.writeFileSync(target, batch.stdout.subarray(eol + 1, eol + 1 + size))
-      at = eol + 1 + size + 1
-    }
-    fs.mkdirSync(path.dirname(dest), { recursive: true })
-    fs.rmSync(dest, { recursive: true, force: true })
-    fs.renameSync(staging, dest)
-  }
+  // A copy taken before is run again only when each of its files hashes to the blob the commit holds and it holds no
+  // other: a copy edited in the records judges nothing, and one that is not edited needs no second read of git (D-036).
+  if (!copied(dest, rel, listed)) take(root, commit, rel, listed, dest)
+  // Node's compile cache for the copy's modules, keyed by their bytes: a step's start reads them compiled (D-036).
+  module.enableCompileCache?.(path.join(root, cfg.records, 'loop', '.compiled'))
   Object.assign(process.env, { LOOP_RUNNING: '1', LOOP_SOURCE: cfg.base, LOOP_COMMIT: commit })
   try {
     await import(pathToFileURL(path.join(dest, 'loop.mjs')).href)

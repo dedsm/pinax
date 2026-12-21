@@ -7,6 +7,8 @@ import path from 'node:path'
 import {
   HERE,
   LEVELS,
+  readerEffort,
+  SEVERITIES,
   SIZES,
   atCommit,
   base,
@@ -59,6 +61,7 @@ import {
   treeOf,
   writeJson,
 } from './lib.mjs'
+import { mapOf } from './map.mjs'
 import { builds, modelTrialBuilds, regressionsOf, reports } from './tally.mjs'
 
 const ENTRY = `node ${config().home}/loop.mjs`
@@ -476,6 +479,14 @@ export const brief = async (args) => {
     at: now(),
   }
   record.flags = flagsOf(cfg, story, record.done_commands)
+  // A story of an epic that is one of the loop's own files changes the loop: its builder is given the loop's map, which
+  // map.mjs generates from the code, to read the lines it needs (D-034, reversing D-024 for the loop's own stories).
+  const map = path.join(cfg.home, 'map.md')
+  if (record.epic_path && matches(cfg.loopPaths || [], record.epic_path) && fs.existsSync(path.join(root, map))) {
+    record.map = map
+    // A map the checkout's loop no longer gives is named stale, never handed over as the code's.
+    record.map_fresh = fs.readFileSync(path.join(root, map), 'utf8') === mapOf(path.join(root, cfg.home))
+  }
   const section = sectionOf(root, record)
   record.reference = referenceOf(root, cfg, section.text)
   writeJson(path.join(recordsOf(root, cfg, story.id), 'brief.json'), record)
@@ -493,6 +504,13 @@ export const brief = async (args) => {
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.model_trial ? ` (the model trial ${record.models.builder.model_trial})` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
     referenceLine(record.reference),
+    ...(record.map
+      ? [
+          record.map_fresh
+            ? `map: ${record.map}: each file of the loop, what it does, and its exported functions with their lines`
+            : `map: ${record.map} is stale: the loop's code has changed since it was written (node ${path.join(cfg.home, 'map.mjs')} --write)`,
+        ]
+      : []),
     `loop: ${record.loop.source} ${record.loop.commit || ''} ${record.loop.digest.slice(0, 12)}`,
     '',
     ...(section.text
@@ -626,17 +644,13 @@ const touchesDocs = (cfg, paths) =>
 // A step that starts reviewers names their kinds too (`kinds`, in the order they are started), each a brief the next step
 // writes beforehand: the gate writes them all, as `review brief` does.
 const go = (step, why, run = null, kinds = null) => {
-  const out = { step, why, run: run || (step === 'stop' ? null : `${ENTRY} ${step === 'review-fix' || step === 'review-tests' ? `review brief ${step.slice(7)}` : step}`) }
+  const out = { step, why, run: run || (step === 'stop' ? null : `${ENTRY} ${step === 'review-fix' || step === 'review-tests' ? 'review run' : step}`) }
   const named = kinds || (step === 'review-tests' ? ['tests'] : step === 'review-fix' ? ['fix'] : null)
   return named?.length ? { ...out, kinds: named } : out
 }
-// The reviewers a step starts, each kind passed by the site that calls it. Their briefs written for HEAD (the gate writes
-// those then due), the command is `review record` once they are started; else the brief of the first kind.
-const reviewGo = (dir, tip, why, kinds, step = 'review') => {
-  const written = kinds.every((k) => fs.existsSync(path.join(dir, `review-brief-${k}-${tip.slice(0, 12)}.md`)))
-  const run = written ? `${ENTRY} review record` : step === 'review' ? `${ENTRY} review brief ${kinds[0]}` : null
-  return go(step, why, run, kinds)
-}
+// The reviewers a step starts, each kind passed by the site that calls it: one command briefs them, starts them side by
+// side and records each (D-035).
+const reviewGo = (dir, tip, why, kinds, step = 'review') => go(step, why, `${ENTRY} review run`, kinds)
 
 // Why a reviewer is called again: the paths a fix after its review touched.
 const againWhy = (a) =>
@@ -1097,12 +1111,12 @@ const timeLines = (cfg, gate) => {
 
 // The words every reviewer's brief ends with: the one answer the script reads from its transcript; the general
 // reviewer's holds its re-rating flat beside its findings (D-007), with no object nested to close (P29).
-const FINDINGS = '"findings": [{"severity": "critical|high|medium|low", "title": "one line", "where": "path:line", "why": "what is wrong and what would show it"}]'
-const RERATING = '"size": "XS|S|M|past M", "size_reason": "one sentence", "risk": "low|medium|high", "risk_reason": "one sentence"'
+const FINDINGS = `"findings": [{"severity": "${SEVERITIES.join('|')}", "title": "one line", "where": "path:line", "why": "what is wrong and what would show it"}]`
+const RERATING = `"size": "${[...SIZES, `past ${SIZES[SIZES.length - 1]}`].join('|')}", "size_reason": "one sentence", "risk": "${LEVELS.join('|')}", "risk_reason": "one sentence"`
 const answerFor = (kind) => [
   `## Your answer`,
   '',
-  'Say what you checked, briefly. End your last message with one fenced JSON block and nothing after it:',
+  'Say what you checked, briefly. Your answer is held to a schema: give it as the structured output your run asks for (started by hand, end your last message with it as one fenced JSON block and nothing after it), in this shape:',
   '',
   '```json',
   `{${FINDINGS}${kind === 'general' ? `, ${RERATING}` : ''}}`,
@@ -1187,14 +1201,7 @@ const specBrief = (root, cfg, story, kind) => {
   return writeBrief(cfg, dir, kind, tip, range, lines)
 }
 
-// The effort every reviewer runs at, whatever the build session's: the one its agent's definition sets, which Claude
-// Code starts it at. Null when the checkout's definition sets none.
-const READER = '.claude/agents/pinax-reader.md'
-export const readerEffort = (root) => {
-  const file = path.join(root, READER)
-  const front = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n/) : null
-  return front?.[1].match(/^effort:\s*(\S+)\s*$/m)?.[1] || null
-}
+export { readerEffort }
 
 // The line that starts a reviewer on a brief the script wrote, as `review brief` prints it and the gate prints it for each
 // reviewer then due.
@@ -1204,7 +1211,7 @@ export const briefLine = (root, made, kind) => {
   return {
     file,
     effort,
-    text: `Start a fresh reviewer with the Agent tool, as subagent_type pinax-reader on ${made.model}${effort ? ` at effort ${effort}` : ''}, its description "review: ${kind}", its prompt only: Read ${file} and do what it says.`,
+    text: `the ${kind} reviewer's brief: ${file}, for pinax-reader on ${made.model}${effort ? ` at effort ${effort}` : ''}; review run starts it and records its answer`,
   }
 }
 

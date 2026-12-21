@@ -1,4 +1,4 @@
-// The build loop's offline tests of the audit and of a reviewer asked once more (D-030): `scripts/dev test
+// The build loop's offline tests of the audit and of a reviewer that ends without its block (D-030): `scripts/dev test
 // .claude/skills/pinax/test/audit.test.mjs`, and every file of the folder in scripts/check.d/loop. The world each test
 // builds is harness.mjs's.
 import assert from 'node:assert/strict'
@@ -8,13 +8,12 @@ import { test } from 'node:test'
 import { world, builtToGate, briefOf, briefText, reviewBy, nextOf, request, toolResult, usage } from './harness.mjs'
 
 test("before ready the audit reads the builder's own trail since its first brief: what it said, what it ran and how it ended, what it wrote", () => {
-  const w = world('audit-trail')
-  builtToGate(w)
+  const w = world('audit-trail', { at: 'gated' })
   reviewBy(w, w.records, 'general', 'g1')
   const next = nextOf(w)
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /no audit yet/)
-  assert.match(JSON.stringify(next), /review brief audit/)
+  assert.deepEqual([next.kinds, next.run], [['audit'], 'node .claude/skills/pinax/loop/loop.mjs review run'])
   // The builder's session: one line before the story's first brief (left out), then its words, a command that failed and
   // one that passed, and a file it wrote.
   const at = (s) => new Date(Date.now() + s * 1000).toISOString()
@@ -45,33 +44,24 @@ test("before ready the audit reads the builder's own trail since its first brief
   assert.equal(nextOf(w).step, 'push')
 })
 
-test('a reviewer whose transcript ends without its block is asked once more, and on a second miss another is started', () => {
-  const w = world('ask-once-more')
-  builtToGate(w)
+test('ac105f: a reviewer started by hand whose transcript ends without its block is not asked once more: the loop starts another', () => {
+  const w = world('ask-once-more', { at: 'gated' })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   w.reviewerSaying('g1', briefOf(w.records, 'general'), 'I read it all and it looks fine.')
   const first = w.loop('review', 'record', 'general', 'g1')
   assert.equal(first.status, 1)
   assert.match(first.out, /ended with no findings block/)
-  assert.match(first.out, /ask it once more, with SendMessage to g1 and the message "End with the one fenced JSON block your brief asks for, and nothing after it\.", then run review record general g1 again/)
-  const second = w.loop('review', 'record', 'general', 'g1')
-  assert.equal(second.status, 1)
-  assert.match(second.out, /again after it was asked once more: start another on a fresh brief \(review brief general\)/)
-  // Asked once more, it answers with its block: recorded.
-  const w2 = world('ask-once-more-answered')
-  builtToGate(w2)
-  assert.equal(w2.loop('review', 'brief', 'general').status, 0)
-  w2.reviewerSaying('g1', briefOf(w2.records, 'general'), 'No block here.')
-  assert.equal(w2.loop('review', 'record', 'general', 'g1').status, 1)
-  w2.reviewer('g1', briefOf(w2.records, 'general'), [])
-  const answered = w2.loop('review', 'record', 'general', 'g1')
-  assert.equal(answered.status, 0, answered.out + answered.err)
+  assert.match(first.out, /review run general/)
+  assert.doesNotMatch(first.out, /SendMessage|once more|fresh brief/)
+  // The loop's own run of it answers with its block: recorded.
+  const ran = w.loop('review', 'run', 'general')
+  assert.equal(ran.status, 0, ran.out + ran.err)
+  assert.deepEqual(nextOf(w).kinds, ['audit'], 'the general review recorded: the audit is next')
 })
 
 test("an audit stands for the trail up to its head: a commit after it calls another, a fix of its own findings does not", () => {
   // Audited early, then a finding of the general reviewer fixed: the fix came after the audit, so it is audited again.
-  const w = world('audit-early')
-  builtToGate(w)
+  const w = world('audit-early', { at: 'gated' })
   reviewBy(w, w.records, 'audit', 'au1')
   reviewBy(w, w.records, 'general', 'g1', [{ severity: 'low', title: 'a nit', where: 'x:1', why: 'y' }])
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() { }\n' }, 'fix(new): the nit')
@@ -99,8 +89,7 @@ test("an audit stands for the trail up to its head: a commit after it calls anot
 })
 
 test('the audit reads the trail of every session that briefed the story, a build resumed in another session whole', () => {
-  const w = world('audit-sessions')
-  builtToGate(w)
+  const w = world('audit-sessions', { at: 'gated' })
   reviewBy(w, w.records, 'general', 'g1')
   // The story was first briefed in an earlier session, whose transcript holds a claim; this session holds the rest.
   const first = new Date(Date.now() - 3600000).toISOString()

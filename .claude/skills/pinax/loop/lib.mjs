@@ -1,7 +1,7 @@
 // lib.mjs: what the build loop's scripts share. Every fact comes from git, the tools and the scripts' own records,
 // never from a model's word. Exit statuses, for every step: 0 done, 1 the change failed the step (a verdict),
 // 2 refused (out of turn, or a usage error), 3 the loop's own fault (a command it could not start, a crash).
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -39,8 +39,29 @@ export const fault = (message, data) => {
   throw new Stop(3, message, data)
 }
 
+// Git's answers to the questions a step asks, kept until the step's next write: a step asks each once between two of
+// its writes (ST105). Kept on the process, not this module, so origin/main's copy and the loop.mjs that loaded it, two
+// modules in one process, share them. Any other program run, but gh and the launcher's readers, is a write: it, or what
+// it runs, may change what git answers.
+const READS = new Set(['grep', 'rev-parse', 'log', 'diff', 'merge-base', 'patch-id', 'ls-tree', 'cat-file', 'show', 'rev-list', 'for-each-ref', 'status', 'ls-files', 'diff-tree', 'diff-index', 'show-ref', 'symbolic-ref', 'name-rev', 'describe', 'var', 'cherry', 'check-ignore'])
+const answers = (globalThis[Symbol.for('pinax.loop.git')] ??= new Map())
+const readOnly = (argv) => {
+  if (argv[0] !== 'git') return false
+  const words = argv.slice(1).filter((a) => !a.startsWith('-'))
+  // `worktree list` reads; `config <key>` reads a value, `config <key> <value>` (or a flag that edits) writes one.
+  if (words[0] === 'worktree') return words[1] === 'list'
+  if (words[0] === 'config') return words.length === 2 && !argv.some((a) => /^--(add|unset|replace-all|rename-section|remove-section|edit)/.test(a))
+  return READS.has(words[0])
+}
+// The programs a step runs that change nothing git answers: gh, which acts on GitHub alone, and the launcher's epic
+// reader, tests and full check, which read the checkout and write only their reports. The launcher's cargo is a write:
+// the formatter rewrites the tree.
+const leavesGit = (argv) => path.basename(argv[0]) === 'gh' || (path.basename(argv[0]) === 'dev' && ['epic', 'test', 'check'].includes(argv[1]))
 // A program run to its end, its argv as given (no shell): its status, its output, and whether it could start at all.
 export const run = (argv, { cwd = process.cwd(), input, env, timeout } = {}) => {
+  const asked = !env && readOnly(argv) ? `${cwd}\0${argv.join('\0')}\0${input ?? ''}` : null
+  if (asked && answers.has(asked)) return answers.get(asked)
+  if (!asked && !leavesGit(argv)) answers.clear()
   const done = spawnSync(argv[0], argv.slice(1), {
     cwd,
     input,
@@ -49,12 +70,14 @@ export const run = (argv, { cwd = process.cwd(), input, env, timeout } = {}) => 
     maxBuffer: 256 * 1024 * 1024,
     ...(timeout ? { timeout } : {}),
   })
-  return {
+  const out = {
     status: done.error ? null : done.status,
     stdout: done.stdout || '',
     stderr: done.stderr || '',
     error: done.error ? String(done.error.message || done.error) : null,
   }
+  if (asked) answers.set(asked, out)
+  return out
 }
 
 export const git = (args, { cwd = process.cwd(), allow = false, input } = {}) => {
@@ -65,8 +88,12 @@ export const git = (args, { cwd = process.cwd(), allow = false, input } = {}) =>
 
 // A file's bytes as a commit holds it, a binary one's included; null when the commit holds no such file.
 export const blobAt = (root, rev, rel) => {
+  const asked = `${root}\0blob\0${rev}:${rel}`
+  if (answers.has(asked)) return answers.get(asked)
   const done = spawnSync('git', ['show', `${rev}:${rel}`], { cwd: root, maxBuffer: 256 * 1024 * 1024 })
-  return done.status === 0 && !done.error ? done.stdout : null
+  const out = done.status === 0 && !done.error ? done.stdout : null
+  answers.set(asked, out)
+  return out
 }
 
 export const top = (cwd = process.cwd()) => {
@@ -1174,3 +1201,175 @@ export const keepCommits = (root, story, sha) => {
   }
   git(['update-ref', ref, to], { cwd: root, allow: true })
 }
+
+// A finding's severities, most severe first: the one list review record checks, the reviewers' schema gives, and the
+// tally counts by.
+export const SEVERITIES = ['critical', 'high', 'medium', 'low']
+// What a reviewer answers, as the JSON Schema Claude Code holds its run's output to (D-035): generated from the lists
+// review record checks, so the run and the record read one shape. The general reviewer re-rates the size and the risk
+// beside its findings (D-007).
+// A text the record takes: one that holds more than blanks.
+export const TEXT = { type: 'string', minLength: 1, pattern: '\\S' }
+export const findingsSchema = (kind) => {
+  const text = TEXT
+  const finding = {
+    type: 'object',
+    properties: { severity: { type: 'string', enum: SEVERITIES }, title: text, where: { type: 'string' }, why: { type: 'string' } },
+    required: ['severity', 'title', 'where', 'why'],
+  }
+  const rerating =
+    kind === 'general'
+      ? { size: { type: 'string', enum: [...SIZES, `past ${SIZES[SIZES.length - 1]}`] }, size_reason: text, risk: { type: 'string', enum: LEVELS }, risk_reason: text }
+      : {}
+  return {
+    type: 'object',
+    properties: { findings: { type: 'array', items: finding }, ...rerating },
+    required: ['findings', ...Object.keys(rerating)],
+  }
+}
+
+// The pinax-reader agent as the base holds it (.claude/agents/pinax-reader.md at the config's base), never the branch's
+// it judges: its description, tools, effort and prompt (D-035). The checkout's only when the base has none, the change
+// that first brings it.
+export const readerAgent = (root) => {
+  const text = (blobAt(root, config().base, READER_AGENT) || (fs.existsSync(path.join(root, READER_AGENT)) ? fs.readFileSync(path.join(root, READER_AGENT)) : '')).toString('utf8')
+  const m = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/)
+  const field = (k) => m?.[1].match(new RegExp(`^${k}:\\s*(.+?)\\s*$`, 'm'))?.[1] || null
+  return {
+    description: field('description') || 'pinax-reader',
+    tools: (field('tools') || '').split(',').map((t) => t.trim()).filter(Boolean),
+    effort: field('effort'),
+    prompt: (m?.[2] || '').trim(),
+  }
+}
+// The tools a pinax-reader run is given: the agent's own, which read and change nothing; StructuredOutput, which a run
+// with a schema answers by, aside.
+export const readerTools = (root) => readerAgent(root).tools.filter((t) => t !== 'StructuredOutput')
+// The shell commands a reader may run without asking, each by its first words (D-035): git's reading commands and the
+// text tools none of whose flags runs another program. Any other command is refused (dontAsk), never asked: no one is
+// at the desk. The run loads none of the checkout's settings, so no hook rewrites a command and no rule of theirs
+// allows more.
+const READER_SHELL = [
+  ...['show', 'diff', 'log', 'ls-tree', 'ls-files', 'cat-file', 'rev-parse', 'status', 'blame', 'merge-base', 'rev-list', 'shortlog', 'describe', 'name-rev', 'diff-tree'].map((c) => `git ${c}`),
+  ...['cat', 'head', 'tail', 'wc', 'ls', 'grep', 'cut', 'diff', 'jq', 'tr', 'nl', 'stat', 'comm', 'pwd'],
+]
+// Left out: git grep, whose pager runs a program and is taken bundled (-nOcmd) or cut short (--open=), past any rule;
+// and uniq, which writes its second argument. Grep and the Grep tool search instead.
+// What writes whatever comes before it: a redirection, and git's --output, which git takes cut short to its shortest
+// unambiguous start (--out).
+const READER_DENIED = ['Bash(*>*)', 'Bash(git * --out*)']
+export const readerAllowed = (root) => [
+  ...readerTools(root).filter((t) => t !== 'Bash'),
+  ...(readerTools(root).includes('Bash') ? READER_SHELL.map((c) => `Bash(${c}:*)`) : []),
+]
+// The records' file of every reader run the loop started for a story, one JSON line a run, a failed one's too.
+export const READER_RUNS = 'reader-runs.jsonl'
+// The longest a reader's run may take before it is ended and said to have failed.
+const READER_TIMEOUT = 45 * 60 * 1000
+
+// One run of the pinax-reader agent through Claude Code's non-interactive mode (D-035), told only to read the brief the
+// script wrote: at the role's model and effort, its tools given, its answer held to the schema. Its session is named
+// so its transcript is found where Claude Code writes it. The answer, or why there is none.
+const readerOnce = (root, { brief, model, effort, schema }) =>
+  new Promise((resolve) => {
+    const session = crypto.randomUUID()
+    const agent = readerAgent(root)
+    const argv = [
+      '-p',
+      `Read ${brief} and do what it says.`,
+      '--agents',
+      JSON.stringify({ 'pinax-reader': { description: agent.description, prompt: agent.prompt, tools: agent.tools } }),
+      '--agent',
+      'pinax-reader',
+      '--setting-sources',
+      '',
+      '--model',
+      model,
+      '--effort',
+      effort,
+      '--tools',
+      readerTools(root).join(','),
+      '--allowedTools',
+      ...readerAllowed(root),
+      '--disallowedTools',
+      ...READER_DENIED,
+      '--permission-mode',
+      'dontAsk',
+      '--output-format',
+      'json',
+      '--json-schema',
+      JSON.stringify(schema),
+      '--session-id',
+      session,
+    ]
+    // Its own session, never the builder's; the owner's brain hook silenced, as in a build session.
+    const env = { ...process.env, SKIP_BRAIN_HOOK: '1' }
+    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k]
+    const started = now()
+    let child
+    try {
+      child = spawn('claude', argv, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
+    } catch (e) {
+      resolve({ ok: false, why: `claude could not start: ${e.message}`, session, started })
+      return
+    }
+    const out = []
+    const err = []
+    child.stdout.on('data', (b) => out.push(b))
+    child.stderr.on('data', (b) => err.push(b))
+    const timer = setTimeout(() => child.kill('SIGTERM'), READER_TIMEOUT)
+    child.on('error', (e) => {
+      clearTimeout(timer)
+      resolve({ ok: false, why: `claude could not start: ${e.message}`, session, started })
+    })
+    child.on('close', (status, signal) => {
+      clearTimeout(timer)
+      const text = Buffer.concat(out).toString('utf8').trim()
+      let result = null
+      try {
+        result = JSON.parse(text.split('\n').pop() || 'null')
+      } catch {
+        result = null
+      }
+      const transcript = path.join(projectDir(root), `${session}.jsonl`)
+      const cost = result ? { dollars: result.total_cost_usd ?? null, turns: result.num_turns ?? null, usage: result.usage || null, models: Object.entries(result.modelUsage || {}).sort((a, b) => (b[1]?.costUSD || 0) - (a[1]?.costUSD || 0)).map(([m]) => m) } : null
+      const base = { session, transcript, cost, started, ended: now() }
+      const data = result?.structured_output
+      if (result && !result.is_error && data && typeof data === 'object') return resolve({ ok: true, data, model: base.cost.models[0] || null, ...base })
+      const said = Buffer.concat(err).toString('utf8').trim().split('\n').slice(-3).join(' ')
+      const why = signal
+        ? `ended by ${signal}${signal === 'SIGTERM' ? ` after ${READER_TIMEOUT / 60000} minutes` : ''}`
+        : !result
+          ? `exited ${status} with no result${said ? `: ${said}` : ''}`
+          : result.is_error
+            ? `failed (${result.subtype || 'error'}): ${String(result.result || '').trim() || 'no message'}`
+            : 'ended without structured output'
+      resolve({ ok: false, why, ...base })
+    })
+  })
+
+// Each run side by side, a failed one started again once (D-035): its answer, or why both runs gave none. A run whose
+// answer the record would refuse (`check`, given, says why) failed too. Every run is kept in `attempts`, a failed one's
+// session and transcript with it, so its cost is counted.
+export const readerRuns = (root, runs) =>
+  Promise.all(
+    runs.map(async (r) => {
+      const attempts = []
+      const once = async () => {
+        const got = await readerOnce(root, r)
+        const refused = got.ok && r.check ? r.check(got.data) : null
+        const out = refused ? { ...got, ok: false, why: `gave an answer the record refuses: ${refused}` } : got
+        attempts.push({ session: out.session, transcript: out.transcript, cost: out.cost, started: out.started, ended: out.ended, ok: out.ok, ...(out.ok ? {} : { why: out.why }) })
+        return out
+      }
+      const first = await once()
+      if (first.ok) return { ...first, runs: 1, attempts }
+      const second = await once()
+      return second.ok ? { ...second, runs: 2, failed: [first.why], attempts } : { ...second, runs: 2, why: [first.why, second.why], attempts }
+    }),
+  )
+
+// The effort every reviewer runs at, whatever the build session's: the one its agent's definition sets, which Claude
+// Code starts it at. Null when the checkout's definition sets none.
+const READER_AGENT = '.claude/agents/pinax-reader.md'
+export const readerEffort = (root) => readerAgent(root).effort

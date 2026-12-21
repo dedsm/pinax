@@ -32,8 +32,7 @@ test('a red CI run asks for its fix before the next story', () => {
 })
 
 test('the ci step returns while a run goes on, says it is still running, and next names ci again', () => {
-  const w = world('ci-running', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
-  pushStory(w)
+  const w = world('ci-running', { at: 'pushed', config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'in_progress', conclusion: '', url: 'https://ci/9' }] })
   const started = Date.now()
   const ci = w.loop('ci')
@@ -70,8 +69,7 @@ test('a change pushed by hand still gets its CI verdict and its report once it i
 })
 
 test('ci tells a job that never ran for want of a runner from a failure, reruns it once, and shows each job', () => {
-  const w = world('ci-runner', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
-  pushStory(w)
+  const w = world('ci-runner', { at: 'pushed', config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   const step = (n) => ({ name: `step ${n}`, number: n, status: 'completed', conclusion: 'success' })
   const linux = { name: 'check (linux)', status: 'completed', conclusion: 'success', steps: [step(1), step(2)] }
   w.answers({

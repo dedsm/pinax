@@ -17,6 +17,7 @@ import { reratingOf, reviewRecords, state } from './brief.mjs'
 import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
 import { baselineOf, builds, measuresOver } from './tally.mjs'
 import {
+  READER_RUNS,
   allRecords,
   base,
   changeOf,
@@ -301,8 +302,24 @@ export const report = async (args) => {
 
   const unpriced = new Set()
   const reviewers = new Map()
-  for (const r of reviewRecords(root, cfg, story)) for (const v of r.reviews || []) reviewers.set(v.agent, `reviewer:${v.kind}`)
-  const { entries, missing } = entriesOf({ project, session, span, prices: cfg.prices, unpriced, reviewers })
+  const runs = []
+  for (const r of reviewRecords(root, cfg, story)) {
+    for (const v of r.reviews || []) {
+      reviewers.set(v.agent, `reviewer:${v.kind}`)
+      // A reviewer the loop started is a session of its own, its transcript named in its review (D-035).
+      if (v.transcript) runs.push({ id: v.agent, transcript: v.transcript, role: `reviewer:${v.kind}` })
+    }
+  }
+  // And every run the loop started, a failed one's too, as review run kept it.
+  const kept = path.join(recordsOf(root, cfg, story), READER_RUNS)
+  for (const line of fs.existsSync(kept) ? fs.readFileSync(kept, 'utf8').split('\n') : []) {
+    let a = null
+    try {
+      a = JSON.parse(line)
+    } catch {}
+    if (a?.session && a.transcript && !runs.some((r) => r.id === a.session)) runs.push({ id: a.session, transcript: a.transcript, role: a.role })
+  }
+  const { entries, missing } = entriesOf({ project, session, span, prices: cfg.prices, unpriced, reviewers, runs })
   const builder = entries.find((e) => e.role === 'builder')
   const failures = events.filter((e) => (e.step === 'gate' || e.step === 'red') && e.exit === 1).length
 

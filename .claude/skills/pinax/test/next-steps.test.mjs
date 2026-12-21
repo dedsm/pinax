@@ -105,8 +105,8 @@ test('ac103b_a_passing_gate_writes_the_briefs_of_the_reviewers_then_due_and_prin
   assert.match(next(w), /^ST01: review: no review yet by general, docs/)
   for (const kind of ['general', 'docs']) {
     const line = w.loop('review', 'brief', kind).out.trim().split('\n')[0]
-    assert.match(line, /^Start a fresh reviewer with the Agent tool, as subagent_type pinax-reader on \w+/)
-    assert.ok(gate.out.split('\n').includes(line), `the gate prints the line that starts the ${kind} reviewer, as review brief does:\n${line}\n--- gate:\n${gate.out}`)
+    assert.match(line, new RegExp(`^the ${kind} reviewer's brief: \\S+, for pinax-reader on \\w+[^;]*; review run starts it`))
+    assert.ok(gate.out.split('\n').includes(line), `the gate prints the ${kind} reviewer's brief line, as review brief does:\n${line}\n--- gate:\n${gate.out}`)
   }
 })
 
@@ -161,7 +161,7 @@ test('ac103b_the_gate_briefs_only_the_reviewers_then_due', () => {
   const gate = toGate(w, LONE)
   assert.equal(gate.status, 0, gate.out + gate.err)
   assert.deepEqual([...new Set(briefsIn(w.records).filter((n) => !/-tests-/.test(n)).map((n) => n.replace(/^review-brief-(\w+)-.*$/, '$1')))], ['general'], 'no docs touched, no docs brief')
-  assert.equal(gate.out.split('\n').filter((l) => l.startsWith('Start a fresh reviewer')).length, 1)
+  assert.equal(gate.out.split('\n').filter((l) => / reviewer's brief: /.test(l)).length, 1)
 })
 
 test('ac103b_a_second_gate_after_a_fixed_finding_briefs_the_reviewer_of_the_fixes', () => {
@@ -186,7 +186,7 @@ test('ac103a_the_steps_that_stop_short_of_done_end_with_next_too', () => {
   const ready = w.loop('ready')
   assert.equal(ready.status, 1, ready.out + ready.err)
   endsWithNext(w, 'ready', ready)
-  // A reviewer that ended with no findings block: asked once more.
+  // A reviewer that ended with no findings block: the loop starts another.
   w.reviewerSaying('g1', briefOf(w.records, 'general'), 'Looks fine to me.')
   const missed = w.loop('review', 'record', 'general', 'g1')
   assert.equal(missed.status, 1, missed.out + missed.err)
@@ -194,8 +194,7 @@ test('ac103a_the_steps_that_stop_short_of_done_end_with_next_too', () => {
 })
 
 test('ac103a_ci_ends_with_next_while_it_runs_and_when_it_failed', () => {
-  const w = world('steps-ci-open', fast)
-  pushStory(w)
+  const w = world('steps-ci-open', { ...fast, at: 'pushed' })
   w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'in_progress', conclusion: '', url: 'https://ci/9' }] })
   const open = w.loop('ci')
   assert.equal(open.status, 0, open.out + open.err)
@@ -206,12 +205,12 @@ test('ac103a_ci_ends_with_next_while_it_runs_and_when_it_failed', () => {
   endsWithNext(w, 'ci (failed)', failed)
 })
 
-test('ac103b_once_the_briefs_are_written_next_says_to_start_the_reviewers_and_record_them', () => {
+test('ac103b_once_the_briefs_are_written_next_says_to_run_the_reviewers_with_one_command', () => {
   const w = world('gate-briefs-run', fast)
   const gate = toGate(w, CODE)
   assert.equal(gate.status, 0, gate.out + gate.err)
   const last = gate.out.trimEnd().split('\n').slice(-3).join('\n')
   assert.doesNotMatch(last, /review brief/, `the gate's last lines send the builder to a brief it has:\n${last}`)
-  assert.match(last, /run: [^\n]*review record/)
-  assert.match(JSON.parse(w.loop('next', '--json').out).run, /review record$/)
+  assert.match(last, /run: [^\n]*review run/)
+  assert.match(JSON.parse(w.loop('next', '--json').out).run, /review run$/)
 })

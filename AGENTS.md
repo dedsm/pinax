@@ -186,7 +186,7 @@ there is one. The checks are the source of their own rules: read the script, not
 | `archcheck` | a break of the declaration, a generated file stale or missing, a decision-record number taken twice | `scripts/dev cargo run -q -p archcheck` | `scripts/dev cargo run -q -p archcheck -- --write` |
 | `prose` | story, criterion and proposal ids and a person's name in code comments and the living documents | `scripts/check.d/prose` | remove them (rule 11) |
 | `tools` | `.github/tools.env` out of step with the flake's pins | `nix develop -c scripts/check.d/tools` | `nix develop -c scripts/check.d/tools --write` |
-| `loop` | a failing test of the build loop, run only when the change touches the loop's paths | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
+| `loop` | a stale loop map (`loop/map.md`); a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
 
 ## Commits
 

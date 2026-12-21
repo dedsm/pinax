@@ -13,8 +13,7 @@ const late = { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1, update:
 const ghCalls = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
 
 test('ac110a: land waits for the head GitHub reports to change, records it as the pushed one, follows its CI, and the build lands with no rebase here', () => {
-  const w = world('ac110a-late', late)
-  pushStory(w)
+  const w = world('ac110a-late', { ...late, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   w.land(LANE, 'feat(kernel): another lane')
   const lane = remoteRev(w, 'main')
@@ -37,8 +36,7 @@ test('ac110a: land waits for the head GitHub reports to change, records it as th
 })
 
 test('ac110a: land that gives up on GitHub showing its rebase says why, sends no one to rebase, and lands once GitHub shows it', () => {
-  const w = world('ac110a-gave-up', late)
-  pushStory(w)
+  const w = world('ac110a-gave-up', { ...late, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   w.land(LANE, 'feat(kernel): another lane')
   w.answers({ 'pr-update-late': '99' })
@@ -69,8 +67,7 @@ test('ac110a: land that gives up on GitHub showing its rebase says why, sends no
 })
 
 test("ac110b: push replaces the head GitHub's own rebase made, and still refuses a head anyone else pushed", () => {
-  const w = world('ac110b-lease', fast)
-  pushStory(w)
+  const w = world('ac110b-lease', { ...fast, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   w.land(LANE, 'feat(kernel): another lane')
   // GitHub rebases the branch, and the loop never hears of it.
@@ -98,8 +95,7 @@ test("ac110b: push replaces the head GitHub's own rebase made, and still refuses
 })
 
 test("ac110a: a head another hand pushed while GitHub's rebase was awaited is refused, never followed or signed", () => {
-  const w = world('ac110a-foreign', late)
-  pushStory(w)
+  const w = world('ac110a-foreign', { ...late, at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   w.land(LANE, 'feat(kernel): another lane')
   // Another hand's commit (the squash amended, another patch) is what the branch shows after the update.

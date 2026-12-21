@@ -9,6 +9,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { FAKE_CLAUDE, answering } from './harness-claude.mjs'
+import { FAKE_DEV, LOGGING_GIT } from './harness-fakes.mjs'
+import { copyOf, namingOf, sharedSnapshot } from './harness-snapshot.mjs'
 import { FAKE_GH } from './harness-ci.mjs'
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -17,39 +20,6 @@ export const LOOP = path.join(CHECKOUT, '.claude/skills/pinax/loop')
 // Each test file's clones apart from every other's, so the check runs the files at once (P34): node --test runs each
 // file in a process of its own, the file its first argument.
 export const BASE = path.join(CHECKOUT, 'tmp', 'loop-test', path.basename(process.argv[1] || 'loop', '.test.mjs'))
-export const FAKE_DEV = `#!/usr/bin/env bash
-# A stand-in for scripts/dev: each command answers what the files in $FAKE_DIR say, and is logged in $FAKE_DIR/calls.
-set -u
-code() { cat "$FAKE_DIR/$1.exit" 2>/dev/null || echo 0; }
-echo "$*" >> "$FAKE_DIR/calls"
-case $1 in
-  epic)
-    # The reader: epic-at.json at a revision (--at) when planted, else epic.json; the story done, not ready, once the
-    # tree's epic marks it so, the one line of Markdown it reads.
-    answer=$FAKE_DIR/epic.json at=
-    for a in "$@"; do if [[ $a == --at ]]; then at=1; fi; done
-    if [[ -n $at && -f $FAKE_DIR/epic-at.json ]]; then answer=$FAKE_DIR/epic-at.json; fi
-    if [[ -z $at ]] && grep -q '^- \\*\\*Status\\*\\*: done' docs/design/epics/ep01-a.md 2>/dev/null; then
-      node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (j.story) { j.story.status = "done"; j.not_ready = [j.story.id + ": status is done, not open"] } console.log(JSON.stringify(j))' "$answer"
-      exit 1
-    fi
-    cat "$answer"; exit "$(code epic)" ;;
-  test)
-    shift
-    if [[ \${1-} == --junit ]]; then
-      if [[ -f $FAKE_DIR/junit.xml ]]; then mkdir -p "$(dirname "$2")"; cp "$FAKE_DIR/junit.xml" "$2"; fi
-      shift 2
-    fi
-    exit "$(code test)" ;;
-  check)
-    # Given --junit <dir>, the check's JUnit reports and its phases' times: the files in $FAKE_DIR/check-junit/, as its
-    # run wrote them.
-    if [[ \${2-} == --junit ]]; then mkdir -p "$3"; cp "$FAKE_DIR"/check-junit/* "$3"/ 2>/dev/null; fi
-    exit "$(code check)" ;;
-  cargo) exit 0 ;;
-  *) exit 2 ;;
-esac
-`
 export const EPIC = `# EP1: An epic
 
 ### ST01: A thing
@@ -104,10 +74,14 @@ export const junit = (cases) =>
         : `<testcase name="${name}" classname="pinax-spec::a"/>`,
     )
     .join('\n')}\n</testsuite>\n</testsuites>\n`
-// A world's environment: its fakes first on PATH, its Claude Code records, git's config only the test identity.
-const envOf = (dir) => {
+// A world's environment: its fakes first on PATH, its Claude Code records, git's config only the test identity. Its
+// steps run the branch's own loop (PINAX_LOOP=branch), which the world's clone holds as origin/main holds it, unless the
+// world is one of the named set that proves a step runs origin/main's copy (`copy`): the copy is proven there and paid
+// for there alone.
+const envOf = (dir, { copy = false } = {}) => {
   const env = { ...process.env }
-  for (const k of Object.keys(env)) if (/^(LOOP_|PINAX_|GIT_|CLAUDE_)/.test(k)) delete env[k]
+  for (const k of Object.keys(env)) if (/^(LOOP_|PINAX_|GIT_|CLAUDE_)/.test(k) || k === 'CLAUDECODE') delete env[k]
+  if (!copy) env.PINAX_LOOP = 'branch'
   return Object.assign(env, {
     FAKE_DIR: path.join(dir, 'fake'),
     PATH: `${path.join(dir, 'fake', 'bin')}:${process.env.PATH}`,
@@ -138,6 +112,7 @@ const start = (dir, { config, declaration, epic, story }) => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(path.join(fake, 'bin'), { recursive: true })
   fs.writeFileSync(path.join(fake, 'bin', 'gh'), FAKE_GH, { mode: 0o755 })
+  fs.writeFileSync(path.join(fake, 'bin', 'claude'), FAKE_CLAUDE, { mode: 0o755 })
   fs.writeFileSync(path.join(fake, 'remote'), remote)
   shIn(env, ['git', 'init', '-q', '--bare', '-b', 'main', remote], dir)
   shIn(env, ['git', 'clone', '-q', remote, work], dir)
@@ -145,6 +120,8 @@ const start = (dir, { config, declaration, epic, story }) => {
   if (config) writeIn(work, '.claude/skills/pinax/loop/config.json', config)
   if (declaration) writeIn(work, '.claude/skills/pinax/loop/declaration.json', declaration)
   writeIn(work, 'scripts/dev', FAKE_DEV, 0o755)
+  // The agent the loop starts its reviewers as, whose definition names their tools and effort.
+  writeIn(work, '.claude/agents/pinax-reader.md', fs.readFileSync(path.join(CHECKOUT, '.claude/agents/pinax-reader.md'), 'utf8'))
   writeIn(work, 'docs/design/epics/ep01-a.md', epic)
   writeIn(work, 'crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
   writeIn(work, 'crates/pinax-cli/src/main.rs', 'fn main() { pinax_kernel::kernel() }\n')
@@ -164,30 +141,47 @@ const start = (dir, { config, declaration, epic, story }) => {
 // copy of it: a start's git processes run once, a copy none. The template's files that name its folder (the clone's
 // origin, the fake gh's remote) are found once and rewritten in each copy to name the world's.
 const templates = new Map()
+// The stages a world can start at, each the steps a test would otherwise replay to reach it: built once per test file's
+// process and options, as a snapshot under BASE/.snapshots/, and each world at that stage a copy of it.
+const STAGES = {
+  gated: (w) => builtToGate(w),
+  pushed: (w) => pushStory(w),
+  landed: (w) => {
+    pushStory(w)
+    landStory(w)
+  },
+}
+const snapshots = new Map()
 // A world: the clone, its remote, the fakes' folder and Claude Code's records, each test's own.
 // A config tweak, given, edits the loop's config.json before it is committed as origin/main has it; a declaration,
 // given, is the loop's table of the architecture declaration (declaration.json, which archcheck derives), committed
 // with it in place of the checkout's.
 // An epic, given, is the planted epic's text in place of EPIC, as the base has it; a story, given, is laid over the
 // reader's answer for its story (epicJson's), its fields as the epic reader gives them: the loop reads no Markdown.
-export const world = (name, { config: tweak, declaration, epic = EPIC, story } = {}) => {
+// `at`, given, starts the world at a stage of STAGES; `copy` runs its steps as origin/main's copy (the named set that
+// proves it); `gitLog` logs every git call its steps make, each step's in `w.gitCalls`.
+export const world = (name, { config: tweak, declaration, epic = EPIC, story, at: stage, copy = false, gitLog = false } = {}) => {
   const dir = path.join(BASE, name)
   const [remote, work, fake, claude] = ['remote.git', 'work', 'fake', 'claude'].map((n) => path.join(dir, n))
   const cfg = tweak && JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
   if (tweak) tweak(cfg)
   const begin = { config: cfg && JSON.stringify(cfg, null, 2), declaration: declaration && JSON.stringify(declaration, null, 2), epic, story }
   const key = JSON.stringify(begin)
-  if (!templates.has(key)) {
-    const at = path.join(BASE, '.templates', String(templates.size))
-    start(at, begin)
-    const files = fs.readdirSync(at, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !/[\\/]objects$|[\\/]objects[\\/]/.test(e.parentPath))
-    templates.set(key, { at, naming: files.map((e) => path.join(e.parentPath, e.name)).filter((f) => fs.readFileSync(f).includes(at + path.sep)).map((f) => path.relative(at, f)) })
+  if (stage) {
+    const staged = JSON.stringify([stage, copy, key])
+    if (!snapshots.has(staged)) snapshots.set(staged, sharedSnapshot(BASE, { loop: LOOP, harness: HERE, files: [path.join(CHECKOUT, '.claude/agents/pinax-reader.md')] }, staged, (rel) => STAGES[stage](world(rel, { config: tweak, declaration, epic, story, copy }))))
+    copyOf(snapshots.get(staged), dir)
+  } else {
+    if (!templates.has(key)) {
+      const at = path.join(BASE, '.templates', String(templates.size))
+      start(at, begin)
+      templates.set(key, { at, naming: namingOf(at) })
+    }
+    copyOf(templates.get(key), dir)
   }
-  const { at, naming } = templates.get(key)
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.cpSync(at, dir, { recursive: true })
-  for (const f of naming.map((rel) => path.join(dir, rel))) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replaceAll(at + path.sep, dir + path.sep))
-  const env = envOf(dir)
+  if (gitLog) fs.writeFileSync(path.join(fake, 'bin', 'git'), LOGGING_GIT, { mode: 0o755 })
+  const gitCalls = []
+  const env = envOf(dir, { copy })
   const sh = (argv, cwd = work) => shIn(env, argv, cwd)
   const write = (rel, text, mode) => writeIn(work, rel, text, mode)
   const answers = (files) => {
@@ -197,7 +191,13 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story } =
   // test file ran.
   const loop = (...args) => {
     if (process.env.LOOP_TEST_STEPS && args[0]) fs.appendFileSync(process.env.LOOP_TEST_STEPS, `${args[0]}\n`)
+    const log = path.join(fake, 'git-calls')
+    if (gitLog) fs.rmSync(log, { force: true })
     const done = spawnSync(process.execPath, [path.join(work, '.claude/skills/pinax/loop/loop.mjs'), ...args], { cwd: work, env, encoding: 'utf8' })
+    if (gitLog) {
+      const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t')) : []
+      gitCalls.push({ step: args.join(' '), calls: calls.filter(([pid]) => Number(pid) === done.pid).map(([, input, argv]) => ({ input, argv })) })
+    }
     return { status: done.status, out: done.stdout, err: done.stderr, pid: done.pid }
   }
   const commit = (files, subject) => {
@@ -249,7 +249,7 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story } =
     sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.'], other)
     sh(['git', 'push', '-q', 'origin', 'main'], other)
   }
-  return { work, remote, fake, sh, loop, commit, answers, reviewer, reviewerSaying, records, write, transcript, report, land }
+  return { work, remote, fake, sh, loop, commit, answers, reviewer, reviewerSaying, records, write, transcript, report, land, gitCalls }
 }
 // A transcript's lines: a request of the builder's (its usage, its content blocks) and a tool's result.
 export const request = (id, at, usage, content = [{ type: 'text', text: 'ok' }]) => ({
@@ -357,13 +357,13 @@ export const briefOf = (dir, kind) => {
   assert.ok(name, `a ${kind} brief in ${dir}`)
   return path.join(dir, name)
 }
-// A reviewer briefed, started and recorded: the brief written, the reviewer's transcript, its findings read.
+// A reviewer briefed, started and recorded in one step (`review run <kind>`): the loop starts it, the stand-in for
+// Claude Code answering its findings (a general reviewer's with RERATING beside them). The id names nothing since the
+// loop starts its reviewers itself; kept so each call still says which reviewer it stands for.
 export const reviewBy = (w, dir, kind, id, findings = []) => {
-  const made = w.loop('review', 'brief', kind)
-  assert.equal(made.status, 0, made.out + made.err)
-  w.reviewer(id, briefOf(dir, kind), findings)
-  const recorded = w.loop('review', 'record', kind, id)
-  assert.equal(recorded.status, 0, recorded.out + recorded.err)
+  answering(w.fake, kind, [{ output: { findings, ...(kind === 'general' ? RERATING : {}) } }])
+  const ran = w.loop('review', 'run', kind)
+  assert.equal(ran.status, 0, ran.out + ran.err)
 }
 export const nextOf = (w, ...args) => JSON.parse(w.loop('next', ...args, '--json').out)
 export const specDir = (w) => path.join(w.work, 'tmp', 'loop', fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-')))

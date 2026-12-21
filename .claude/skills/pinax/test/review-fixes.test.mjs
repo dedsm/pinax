@@ -9,8 +9,7 @@ const doneEpic = (epic = EPIC) => epic.replace('**Status**: open', '**Status**: 
 test('a review first due after the fixes never stands in for the reviewer of the fixes', () => {
   // A fix raises the risk to high: the security reviewer, first due then, reads HEAD, and the reviewer of the fixes is
   // still called.
-  const w = world('fix-not-stood-in')
-  builtToGate(w)
+  const w = world('fix-not-stood-in', { at: 'gated' })
   reviewBy(w, w.records, 'general', 'g1', [{ severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
   const fix = w.commit({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n' }, 'fix(gate): the nit')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
@@ -88,8 +87,7 @@ test("a critical or high finding fixed in any record, the tests reviewer's inclu
 })
 
 test("after a rebase, next and the briefs name each fix by the commit that holds it now, and an answer the branch no longer holds is refused as stale before ready", () => {
-  const w = world('answers-rebased')
-  builtToGate(w)
+  const w = world('answers-rebased', { at: 'gated' })
   reviewBy(w, w.records, 'general', 'g1', [{ severity: 'high', title: 'a bug', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the bug')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)

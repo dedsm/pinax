@@ -219,7 +219,8 @@ export const insideOf = (span) => (t) => Number.isFinite(t) && t >= span.start &
 // What the session and its agents spent in the span: the builder's lines it holds, and every agent whose first request
 // it holds, each with its role (a reviewer by the review records' agents or its description, the retro's proposer, or an
 // agent). `missing` names a session with no transcript.
-export const entriesOf = ({ project, session, span, prices, unpriced, reviewers = new Map() }) => {
+// The runs the loop started itself (D-035), each a session of its own with its transcript and role, count as an agent's.
+export const entriesOf = ({ project, session, span, prices, unpriced, reviewers = new Map(), runs = [] }) => {
   const transcript = path.join(project, `${session}.jsonl`)
   if (!fs.existsSync(transcript)) return { entries: [], missing: `no transcript of session ${session} at ${transcript}` }
   const inside = insideOf(span)
@@ -242,6 +243,12 @@ export const entriesOf = ({ project, session, span, prices, unpriced, reviewers 
     const role = reviewers.get(id) || (kind ? `reviewer:${kind[1]}` : /^retro\b/.test(label) ? 'retro' : /^scout\b/.test(label) ? 'scout' : 'agent')
     // From its first request on: the prompt before it carries the parent session's start.
     entries.push({ id, label, role, ...measure(path.join(folder, n), (t) => t >= first, prices, unpriced) })
+  }
+  for (const r of runs) {
+    if (!fs.existsSync(r.transcript)) continue
+    const first = firstRequest(r.transcript)
+    if (!inside(first)) continue
+    entries.push({ id: r.id, label: r.role, role: r.role, ...measure(r.transcript, (t) => t >= first, prices, unpriced) })
   }
   return { entries, missing: null }
 }

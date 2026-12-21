@@ -5,14 +5,16 @@
 # table's loop row reads too), as .claude/skills/pinax/loop/touches.mjs answers: against origin/main with the working
 # tree's changes, or the range a push made with --since; otherwise this says it skipped them and why, and writes no
 # loop.xml, which the gate takes as no loop change only when no loop path changed. Where it cannot tell, they run.
-# Every test file (or the files given, which always run), each in a node --test process of its own, as many at once
-# as node --test would run (the cores but one), each file's clones under its own folder (the harness's), its output
-# printed whole as it ends. Each file runs under bash's `time`, so its own CPU (its process's and those it started and
+# The loop's map (loop/map.md) is checked fresh first. Every test file (or the files given, which always run), each in
+# a node --test process of its own, as many at once as node --test would run (the cores but one), each file's clones
+# under its own folder (the harness's), its output printed whole as it ends. Each file runs under bash's `time`, so its own CPU (its process's and those it started and
 # waited for, git and the loop's steps among them) is known: given CHECK_TESTS (scripts/dev check --junit), one line a
 # file is appended there, `loop`, the file, its wall, its own CPU and the loop steps its tests ran (`<step>:<n>,…`, from
 # LOOP_TEST_STEPS, where the harness notes each). Given CHECK_JUNIT, the files' JUnit reports go there as one loop.xml,
 # written whole or not at all: a run ended early (the check ends the checks beside it when another part fails) leaves
-# no loop.xml for the gate to read.
+# no loop.xml for the gate to read. Run whole (no files given, no share), the suite's steps, summed over its files,
+# are held under the config's testSteps.ceiling: a test starts at a stage the harness snapshots rather than replaying
+# the steps that reach it.
 #   --shard <i>/<n>   the i-th of n shares of the test files (as node --test-shard deals them: the k-th file, from 1,
 #                     to the share k mod n, n's share 0), the n shares together running each file once: CI runs every share, each in a job of its own, beside `scripts/dev check --without loop`.
 #   --since <rev>     what the change touches is the range <rev>..HEAD (CI: the push's), not the working tree against
@@ -46,6 +48,10 @@ while (($#)); do
   esac
 done
 if [[ -n ${CHECK_JUNIT-} ]]; then rm -f "$CHECK_JUNIT/loop.xml"; fi
+# The loop's map, generated from its code, fresh before any test runs: a stale one fails here, whatever runs after.
+if [[ -f .claude/skills/pinax/loop/map.mjs ]]; then node .claude/skills/pinax/loop/map.mjs --check; fi
+# The whole suite (no files given, no share) runs its steps under the config's ceiling (testSteps.ceiling).
+whole=$((!$# && !${#shard[@]}))
 if ((!$#)); then
   # Node's answer, or why there is none: a run on a guess, never a skip.
   touches=$(node .claude/skills/pinax/loop/touches.mjs ${since[@]+"${since[@]}"} 2>&1) || touches="run: what the change touches could not be read: $touches"
@@ -99,6 +105,16 @@ for ((k = 0; k < ${#files[@]}; k++)); do
   running[$!]=$k
 done
 while ((${#running[@]})); do finish; done
+if ((whole && status == 0)); then
+  ceiling=$(node -e 'let c = {}; try { c = JSON.parse(require("fs").readFileSync(".claude/skills/pinax/loop/config.json", "utf8")) } catch {} console.log(c.testSteps?.ceiling ?? "")')
+  steps=$({ cat "$work"/*.steps 2>/dev/null || true; } | wc -l)
+  if [[ -n $ceiling ]] && ((steps > ceiling)); then
+    echo "check.d/loop: the loop's tests ran $steps steps, past the ceiling of $ceiling (config.json's testSteps): start a test at a stage the harness snapshots instead of replaying the steps that reach it" >&2
+    status=1
+  else
+    echo "check.d/loop: the loop's tests ran $steps steps${ceiling:+, under the ceiling of $ceiling}"
+  fi
+fi
 if [[ -n ${CHECK_TESTS-} ]]; then
   for ((k = 0; k < ${#files[@]}; k++)); do cat "$work/$k.row" >>"$CHECK_TESTS" 2>/dev/null || true; done
 fi

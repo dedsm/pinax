@@ -9,8 +9,7 @@ import { world, pushStory, briefOf, nextOf, tallied, reviewBy } from './harness.
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 
 test("after a red CI run on its pushed head, the story's fix goes through gate, the fix reviewer, ready, push and ci, and the story lands at its newest head", () => {
-  const w = world('red-then-fix', fast)
-  pushStory(w)
+  const w = world('red-then-fix', { ...fast, at: 'pushed' })
   const red = headOf(w)
   w.answers({ 'runs.json': runOf(8, 'failure') })
   assert.equal(w.loop('ci').status, 1)
@@ -88,8 +87,7 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
 })
 
 test('a fix pushed by hand after a red run with no gate is named, with the way to bring it through the gate, and then followed', () => {
-  const w = world('red-fix-ungated', fast)
-  pushStory(w)
+  const w = world('red-fix-ungated', { ...fast, at: 'pushed' })
   const red = headOf(w)
   w.answers({ 'runs.json': runOf(8, 'failure') })
   assert.equal(w.loop('ci').status, 1)

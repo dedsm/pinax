@@ -95,8 +95,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
 })
 
 test('the general reviewer is asked for its re-rating flat beside its findings, and the flat and the nested forms both record', () => {
-  const w = world('rerate-flat')
-  builtToGate(w)
+  const w = world('rerate-flat', { at: 'gated' })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const said = briefText(w.records, 'general')
   assert.match(said, /^\{"findings": \[.*\], "size": "XS\|S\|M\|past M", "size_reason": [^\n]*"risk": "low\|medium\|high", "risk_reason": [^\n]*\}$/m, 'the re-rating flat beside the findings')

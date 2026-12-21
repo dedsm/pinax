@@ -16,8 +16,7 @@ const job = (name, from, to) => ({ name, status: 'completed', conclusion: 'succe
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
 test("ci records each run's wall and each job's name, start, end and wall, and the report keeps them", () => {
-  const w = world('ci-time')
-  pushStory(w)
+  const w = world('ci-time', { at: 'pushed' })
   w.answers({
     'runs.json': [{ databaseId: 21, name: 'ci', status: 'completed', conclusion: 'success', url: 'https://ci/21', createdAt: t(0), startedAt: t(2), updatedAt: t(170) }],
     'jobs-21.json': { jobs: [job('check (linux, nix)', 5, 145), job('package (macos, nix)', 4, 160), job('loop tests (macos, 1/2)', 6, 126)] },
@@ -354,8 +353,7 @@ test("the gate sets nothing against phases whose check counted no dependencies c
 })
 
 test('the gate says when the check wrote no phases', () => {
-  const w = world('gate-no-phases')
-  builtToGate(w)
+  const w = world('gate-no-phases', { at: 'gated' })
   const again = w.loop('gate')
   assert.match(again.out + again.err, /its phases: not recorded: the check wrote no tmp\/check\/junit\/phases\.tsv/)
 })

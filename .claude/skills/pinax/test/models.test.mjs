@@ -231,7 +231,7 @@ test("ac98e: every reviewer the loop starts runs as pinax-reader at high effort,
   assert.match(frontmatter(agent), /^effort: high$/m, 'the agent every reviewer runs as sets its effort')
   assert.doesNotMatch(frontmatter(agent), /^model:/m, 'its model is the one each brief names')
   const w = world('models-reviewer-effort')
-  atBase(w, { [agent]: read(agent) })
+  // The harness plants the checkout's agent in every world, as origin/main holds it.
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
@@ -255,7 +255,7 @@ test("ac98e: every reviewer the loop starts runs as pinax-reader at high effort,
 test('ac98e: after the gate, every reviewer kind is briefed at high on its own model, a Sonnet reviewer recorded at high too', () => {
   const agent = '.claude/agents/pinax-reader.md'
   const w = world('models-reviewer-kinds', { config: (c) => (c.models.reviewers.general = 'sonnet') })
-  atBase(w, { [agent]: read(agent) })
+  // The harness plants the checkout's agent in every world, as origin/main holds it.
   builtToGate(w)
   const models = { general: 'sonnet', docs: CONFIG.models.reviewers.docs, audit: CONFIG.models.reviewers.audit }
   for (const [kind, model] of Object.entries(models)) {

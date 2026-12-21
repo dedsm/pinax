@@ -8,8 +8,7 @@ import { world, pushStory, briefOf, nextOf, reviewBy } from './harness.mjs'
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 
 test("a fix after a red run, rebased and pushed by hand, is followed where the base holds its patches", () => {
-  const w = world('red-fix-by-hand', fast)
-  pushStory(w)
+  const w = world('red-fix-by-hand', { ...fast, at: 'pushed' })
   const red = headOf(w)
   w.answers({ 'runs.json': runOf(8, 'failure') })
   assert.equal(w.loop('ci').status, 1)
@@ -38,8 +37,7 @@ test("a fix after a red run, rebased and pushed by hand, is followed where the b
 })
 
 test("a fix after a red run rebased onto a base another lane moved is its own commits alone: in its size, in the fix reviewer's range, and its review stands through a second rebase", () => {
-  const w = world('red-fix-rebased', fast)
-  pushStory(w)
+  const w = world('red-fix-rebased', { ...fast, at: 'pushed' })
   const red = headOf(w)
   w.answers({ 'runs.json': runOf(8, 'failure') })
   assert.equal(w.loop('ci').status, 1)
