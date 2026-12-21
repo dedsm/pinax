@@ -5,7 +5,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use pinax_activity::ports::{BlobId, Change, ChangeKind, Commit, History, HistoryError, Overrun, Repository};
@@ -127,26 +126,19 @@ impl History for Repo {
         if !self.git.store().join(".git").exists() {
             return Ok(Repository::NotARepository);
         }
-        let out = self.run_within(
-            ["--no-optional-locks", "rev-parse", "--absolute-git-dir", "--is-shallow-repository"],
-            within,
-        )?;
-        let lines: Vec<String> = match &out {
-            // Lines, not words: the git directory's path may hold a space.
-            RunOutcome::Ok(o) => String::from_utf8_lossy(&o.stdout).lines().map(str::to_owned).collect(),
-            _ => Vec::new(),
-        };
-        let [git_dir, shallow] = lines.as_slice() else {
-            return Ok(Repository::Failed(out.detail().unwrap_or("rev-parse").to_owned()));
+        let layout = match self.layout(within) {
+            Ok(layout) => layout,
+            Err(RunOutcome::TimedOut { .. }) => return Err(Overrun),
+            Err(out) => return Ok(Repository::Failed(out.detail().unwrap_or("rev-parse").to_owned())),
         };
         // The cache's place, which the clock reads next: asked here once.
-        self.git_dir.get_or_init(|| Ok(PathBuf::from(git_dir)));
-        if shallow == "true" {
+        self.git_dir.get_or_init(|| Ok(layout.git_dir));
+        if layout.shallow {
             return Ok(Repository::Shallow);
         }
-        Ok(match self.run_within(["--no-optional-locks", "rev-parse", "--verify", "-q", "HEAD"], within)? {
-            RunOutcome::Ok(out) => Repository::Ready { head: String::from_utf8_lossy(&out.stdout).trim().to_owned() },
-            _ => Repository::Empty,
+        Ok(match layout.head {
+            Some(head) => Repository::Ready { head: head.trim().to_owned() },
+            None => Repository::Empty,
         })
     }
 

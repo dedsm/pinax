@@ -14,6 +14,12 @@ pub(crate) fn store_paths(bytes: &[u8]) -> impl Iterator<Item = RelPath> + '_ {
     fields(bytes).filter_map(|p| std::str::from_utf8(p).ok()).filter_map(|p| RelPath::new(p).ok())
 }
 
+// The path of each record of `ls-files -s -z`, as `ls-files -z` names them: one an entry, an unmerged path once a
+// stage.
+pub(crate) fn staged_paths(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
+    fields(bytes).filter_map(|record| record.iter().position(|b| *b == b'\t').map(|tab| &record[tab + 1..]))
+}
+
 pub(crate) fn entries(bytes: &[u8]) -> impl Iterator<Item = ([&str; 3], &str)> {
     fields(bytes).filter_map(|record| {
         let record = std::str::from_utf8(record).ok()?;
@@ -41,5 +47,8 @@ mod tests {
         let out = b"100644 blob 1111 0\ta b.md\0no tab\x00100644 2222 0\tc.md\0";
         let found: Vec<([&str; 3], &str)> = entries(out).collect();
         assert_eq!(found, [(["100644", "blob", "1111"], "a b.md"), (["100644", "2222", "0"], "c.md")]);
+        let paths: Vec<&[u8]> =
+            staged_paths(b"100644 1111 1\tf\x00100644 2222 2\tf\x00no tab\x00100644 3333 0\tcaf\xe9\0").collect();
+        assert_eq!(paths, [&b"f"[..], b"f", b"caf\xe9"]);
     }
 }

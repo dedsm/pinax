@@ -15,7 +15,7 @@ use pinax_kernel::relpath::RelPath;
 use crate::history::raw_records;
 use crate::listing::names;
 use crate::pool::parallel_map;
-use crate::repo::Repo;
+use crate::repo::{Repo, config_records};
 use crate::staged::{Unsmudged, failure};
 
 /// What each of git's pre-push lines (`<local ref> <local id> <remote ref> <remote id>`, brain.py 2989–3000) asks; a
@@ -142,9 +142,9 @@ impl Repo {
             .map(|out| names(&out).collect());
         // git's path, relative to the store as pinax names it (brain.py 2835–2836): an absolute one from git would
         // resolve the store's links (macOS's /var is /private/var) and name another path than the store's.
-        let info = match self.git.run(["rev-parse", "--git-path", "info/attributes"]) {
-            RunOutcome::Ok(out) => {
-                let path = self.git.store().join(String::from_utf8_lossy(&out.stdout).trim());
+        let info = match self.layout(None) {
+            Ok(layout) => {
+                let path = self.git.store().join(layout.info_attributes.trim());
                 let text = match std::fs::read(&path) {
                     Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
                     Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
@@ -152,10 +152,10 @@ impl Repo {
                 };
                 Ok(InfoAttributes { path: path.display().to_string(), text })
             }
-            out => Err(StagedTreeError(failure("rev-parse", &out))),
+            Err(out) => Err(StagedTreeError(failure("rev-parse", &out))),
         };
-        let attr_tree = match self.git.run(["config", "--get", "attr.tree"]) {
-            RunOutcome::Ok(out) => Ok(Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())),
+        let attr_tree = match self.config_read() {
+            RunOutcome::Ok(out) => Ok(config_records(&out.stdout).remove("attr.tree").map(|v| v.trim().to_owned())),
             RunOutcome::Unavailable(f) if f.exit == Some(1) && f.stderr.trim().is_empty() => Ok(None),
             out => Err(StagedTreeError(failure("config", &out))),
         };
@@ -272,6 +272,7 @@ mod tests {
         git(&["commit", "-q", "-m", "notes"]);
         std::fs::write(dir.path().join("a.md"), "a2\n").expect("written");
         git(&["commit", "-q", "-am", "projects: 1 file"]);
+        repo.forget();
         let head = String::from_utf8(repo.git.run(["rev-parse", "HEAD"]).ok().expect("HEAD")).expect("text");
         let id = |t: &str| ObjectId::parse(t.trim()).expect("an id");
         let range = Range::Push { tip: id(&head), known: Some(id(&base)), remote: "origin".into() };
@@ -315,6 +316,7 @@ mod tests {
         let base = String::from_utf8(repo.git.run(["rev-parse", "HEAD"]).ok().expect("HEAD")).expect("text");
         std::fs::write(dir.path().join("a.md"), "a2\n").expect("written");
         crate::repo::tests::git(dir.path(), &["commit", "-q", "-am", "projects: 1 file\n\u{1}narrative"]);
+        repo.forget();
         let head = String::from_utf8(repo.git.run(["rev-parse", "HEAD"]).ok().expect("HEAD")).expect("text");
         let id = |t: &str| ObjectId::parse(t.trim()).expect("an id");
         let range = Range::Push { tip: id(&head), known: Some(id(&base)), remote: "origin".into() };

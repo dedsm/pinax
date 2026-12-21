@@ -22,13 +22,17 @@ pub struct GitCryptCli<'a> {
     cwd: PathBuf,
     // git-crypt runs git, which must find the store's repository, never a caller's.
     local_vars: Box<dyn Fn() -> Vec<OsString> + 'a>,
+    // git-crypt changes what git answers (its filter's configuration, the index, the working files), and so may the
+    // unlock of another command, which holds the lock this one takes or waits for.
+    moved: Box<dyn Fn() + 'a>,
 }
 
 const STAGED_KEY: &str = ".pinax-key-";
 
 impl<'a> GitCryptCli<'a> {
     /// git-crypt as `tool` finds it, with git as `git` finds it, on the store at `store`; `local_vars` gives the variables
-    /// its runs must not inherit.
+    /// its runs must not inherit, and `moved` is called after anything that may have changed what git says of the
+    /// store: each run, the unlock lock taken, and each wait for another command's unlock.
     pub fn new(
         tool: Tool,
         git: Tool,
@@ -36,8 +40,9 @@ impl<'a> GitCryptCli<'a> {
         path: Option<OsString>,
         cwd: PathBuf,
         local_vars: Box<dyn Fn() -> Vec<OsString> + 'a>,
+        moved: Box<dyn Fn() + 'a>,
     ) -> GitCryptCli<'a> {
-        GitCryptCli { tool, git, store, path, cwd, local_vars }
+        GitCryptCli { tool, git, store, path, cwd, local_vars, moved }
     }
 
     fn verb(&self, args: &[&str]) -> Result<(), String> {
@@ -59,13 +64,15 @@ impl<'a> GitCryptCli<'a> {
             .filter_map(|p| p.parent().map(Path::to_path_buf));
         let path =
             std::env::join_paths(dirs.chain(self.path.iter().flat_map(std::env::split_paths))).unwrap_or_default();
-        Command::new(program)
+        let out = Command::new(program)
             .args(args)
             .current_dir(&self.store)
             .env_remove((self.local_vars)())
             .env("PATH", path)
             .stdin(input.to_vec())
-            .run()
+            .run();
+        (self.moved)();
+        out
     }
 }
 
@@ -127,7 +134,10 @@ impl GitCrypt for GitCryptCli<'_> {
     }
 
     fn lock(&self, dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Result<Held, Busy> {
-        lock::lock(dir, wait, on_wait)
+        let held = lock::lock(dir, wait, on_wait);
+        // Whoever held the lock may have unlocked the store since its state was read, waited for or not.
+        (self.moved)();
+        held
     }
 
     fn await_free(
@@ -137,7 +147,15 @@ impl GitCrypt for GitCryptCli<'_> {
         busy: &mut dyn FnMut() -> bool,
         on_wait: &mut dyn FnMut(),
     ) -> Result<(), Busy> {
-        lock::await_free(dir, wait, busy, on_wait)
+        let mut waited = false;
+        let free = lock::await_free(dir, wait, busy, &mut || {
+            waited = true;
+            on_wait();
+        });
+        if waited {
+            (self.moved)();
+        }
+        free
     }
 }
 
@@ -163,7 +181,7 @@ mod tests {
         let tool =
             Tool::find("git-crypt", "PINAX_GITCRYPT", Some(std::ffi::OsStr::new("/nonexistent/git-crypt")), None);
         let git = Tool::find("git", "PINAX_GIT", None, None);
-        GitCryptCli::new(tool, git, dir.to_path_buf(), None, dir.to_path_buf(), Box::new(Vec::new))
+        GitCryptCli::new(tool, git, dir.to_path_buf(), None, dir.to_path_buf(), Box::new(Vec::new), Box::new(|| ()))
     }
 
     #[test]
@@ -192,5 +210,37 @@ mod tests {
         gc.stage_key(&keys, b"\0GITCRYPTKEY").expect("staged").install(&dest).expect("installed");
         assert!(gc.has_key(&dest));
         assert_eq!(gc.read_key(&dest).expect("read"), b"\0GITCRYPTKEY");
+    }
+
+    #[test]
+    fn a_wait_for_another_unlock_the_lock_and_a_run_say_the_store_may_have_moved() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let moved = std::cell::Cell::new(0);
+        let program = dir.path().join("git-crypt");
+        std::fs::write(&program, "#!/bin/sh\nexit 0\n").expect("written");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("executable");
+        let tool = Tool::find("git-crypt", "PINAX_GITCRYPT", Some(program.as_os_str()), None);
+        let git = Tool::find("git", "PINAX_GIT", None, None);
+        let at = dir.path().to_path_buf();
+        let gc = GitCryptCli::new(
+            tool,
+            git,
+            at.clone(),
+            None,
+            at,
+            Box::new(Vec::new),
+            Box::new(|| moved.set(moved.get() + 1)),
+        );
+        let free = Duration::ZERO;
+        assert_eq!(gc.await_free(dir.path(), free, &mut || false, &mut || ()), Ok(()));
+        assert_eq!(moved.get(), 0, "nothing waited for");
+        drop(gc.lock(dir.path(), free, &mut || ()).expect("taken at once"));
+        assert_eq!(moved.get(), 1, "the lock taken, whatever the wait");
+        let other = gitcrypt(dir.path()).lock(dir.path(), free, &mut || ()).expect("held by another");
+        assert_eq!(gc.await_free(dir.path(), free, &mut || false, &mut || ()), Err(Busy));
+        assert_eq!(moved.get(), 2, "waited");
+        drop(other);
+        assert!(gc.init().is_ok());
+        assert_eq!(moved.get(), 3, "git-crypt ran");
     }
 }
