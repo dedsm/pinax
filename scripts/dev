@@ -84,10 +84,12 @@ package_of() {
     sed -n 's/^name = "\(.*\)"$/\1/p' "$d/Cargo.toml" | head -n 1
 }
 
-# The binaries the black-box tests drive (PINAX_BIN, PINAX_ARCHCHECK), and every contract's JSON schema, which the
-# pinax-schemas binary prints from the types (never committed, D-001 §11), at PINAX_SCHEMAS.
+# The binaries the black-box tests drive (PINAX_BIN, PINAX_ARCHCHECK, and the epic reader at PINAX_XTASK), each built
+# from the checkout before any test runs, and every contract's JSON schema, which the pinax-schemas binary prints from
+# the types (never committed, D-001 §11), at PINAX_SCHEMAS.
 binaries() {
     export PINAX_BIN=$here/target/debug/pinax PINAX_ARCHCHECK=$here/target/debug/archcheck
+    export PINAX_XTASK=$here/target/debug/xtask
     export PINAX_SCHEMAS=$here/target/pinax-schemas.json
 }
 export_binaries() {
@@ -141,8 +143,8 @@ inside_test() {
         node --test "${report[@]}" "${loop_tests[@]}" || status=1
     fi
     ((${#exprs[@]})) || return "$status"
-    # The pinax and archcheck binaries the black-box tests drive, and the contracts' schemas they validate against.
-    cargo build --offline -q -p pinax-cli -p archcheck || return 101
+    # The pinax, archcheck and xtask binaries the black-box tests drive, and the contracts' schemas they validate against.
+    cargo build --offline -q -p pinax-cli -p archcheck -p xtask || return 101
     export_binaries || return 101
     local filter
     filter=$(IFS='|'; echo "${exprs[*]}")
@@ -273,7 +275,7 @@ clippy_phase() {
     counted clippy --offline --workspace --all-targets -q -- -D warnings
 }
 build_phase() {
-    counted build --offline -q -p pinax-cli -p archcheck || return
+    counted build --offline -q -p pinax-cli -p archcheck -p xtask || return
     export_binaries
 }
 tests_phase() {
