@@ -21,9 +21,10 @@ last few builds; the misses, from each report's forecast, named once they repeat
 risk the general reviewer's re-rating from the code set lower or higher (D-007); each landed loop change judged once five builds of a size ran on it (below); and
 every past proposal with its state. It reads each run's own transcripts for what a report does not keep. No reader
 agents read the reports. Each build counts as it ran: one any of whose builder requests ran off the configured model
-is kept out of health, the baselines, the effort trial, the judge's verdicts and the models' verdict, and listed apart
-with its requests by model and effort; the effort trial counts a build only when every builder request ran at the
-trial's effort, and the tally names the builds briefed into it that ran at another.
+is kept out of health, the baselines, the judge's verdicts and the models' verdict, and listed apart with its requests
+by model and effort, unless a declared model trial counts it; a builder's model trial has its verdict, ended by a
+critical or high finding, a red run or a later defect in its builds, its dollars and minutes beside Opus's builds of
+its windows at its efforts.
 
 One agent judges what the tally cannot: it proposes what to change, each proposal with the arithmetic that justifies
 it from the tally, its expectations and its advice, after a script has given it the loop's facts (which file enforces
@@ -62,7 +63,7 @@ $ARGUMENTS
    any path.
 3. **Propose**: start the one agent it names with the Agent tool, as `subagent_type: pinax-reader` on Opus, its
    description `retro: proposals`, its prompt the line `retro brief` printed, `Read <the brief's absolute path> and do
-   what it says.`, and nothing else: the brief the loop wrote and records is the proposer's one source, never a prompt
+   what it says.`, and nothing else (it runs at high effort whatever this session's, as that agent sets it): the brief the loop wrote and records is the proposer's one source, never a prompt
    of your own (a summary of the tally, a list of questions), which `retro record` cannot set against it. Each
    proposal it ends with names its files, its expectations in the tally's units (a size, dollars or minutes, a change
    per build) and its advice, obvious or design with a one-line reason.

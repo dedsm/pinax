@@ -355,8 +355,8 @@ export const report = async (args) => {
     spec,
     // The contexts the story declared: a later reviewer's brief counts the stories built in each.
     contexts: said.contexts || [],
-    // The builder's model and effort as the brief set them, whether the build was in the effort trial, and the
-    // requests its transcript shows off that model and off that effort, of all of them.
+    // The builder's model and effort as the brief set them, and the requests its transcript shows off that model and off
+    // that effort, of all of them.
     models: briefed ? { builder: briefed, off: roles.builder ? offOf(roles.builder.ran, briefed) : null } : null,
     // The risk review ran at: the brief's and the diff's, the higher.
     // The risk the reviews ran at: the declared one, or the highest re-rating, held at its floors.

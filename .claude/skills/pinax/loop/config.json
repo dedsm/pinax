@@ -90,17 +90,14 @@
   "models": {
     "builder": {
       "model": "opus",
-      "effort": { "low": "medium", "medium": "high", "high": "high" },
-      "trial": {
-        "sizes": ["XS", "S"],
-        "effort": "medium",
-        "builds": 5,
-        "from": "Proofhouse's retro proposal P7, accepted by David on 2026-12-13, ported on his word the same day"
-      }
+      "effort": { "low": "medium", "medium": "medium", "high": { "XS": "medium", "S": "medium", "M": "high" } },
+      "from": "David's decision of 2026-12-21 with P49 and P60: medium at low and medium risk, at high risk medium for an XS or S story and high for an M one; the effort trial (P7) counted its builds and held, and is gone"
     },
     "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "fix": "sonnet", "spec": "opus", "architecture": "opus", "audit": "sonnet" },
-    "trials": [],
-    "trials_about": "Declared model trials (D-030), none until David declares one: each {name, role (builder, or reviewer:<kind> naming its stories), model, effort (the builder's, optional), and stories (ids), or builds (how many) with sizes (optional)}. A story the brief puts in one runs on its model and is counted in it, never kept apart as off-model."
+    "trials": [
+      { "name": "sonnet-builder", "role": "builder", "model": "sonnet", "risks": ["low", "medium"], "effort": { "low": "medium", "medium": "high" }, "builds": 5, "from": "P57, accepted by David on 2026-12-20; its risks, and its efforts those Opus ran them at before, one variable at a time, David's call of 2026-12-21" }
+    ],
+    "trials_about": "Declared model trials (D-030), each David's: {name, role (builder, or reviewer:<kind> naming its stories), model, effort (the builder's, optional: one for every risk, or one per risk it takes), risks (the risks it takes, optional: a story of another risk is never briefed into it), and stories (ids), or builds (how many) with sizes (optional)}. A story the brief puts in one runs on its model and is counted in it, never kept apart as off-model. A builder's trial ends as a regression on a critical or high finding, a red run on the pushed head or a later defect in its builds, and then takes no more stories."
   },
   "prices": {
     "read": "2026-12-21",
@@ -150,15 +147,14 @@
   },
   "checkTime": { "threshold": 1.25, "least": 5 },
   "measures": {
-    "about": "Every measure the report and the tally keep of the loop, each with the decision David makes with it and, where it has one, the point at which it retires (ST80): the tally prints each under its decision and names one past that point as due for deletion; a measure that informs no decision is deleted. `retires.rule` is how the tally knows the point: `trial` once the effort trial has counted its builds and given its verdict, `retro` once a retro is held after the story `after` landed. `from` says whether ST80's table set it or its build found it beyond the table, for David to confirm.",
+    "about": "Every measure the report and the tally keep of the loop, each with the decision David makes with it and, where it has one, the point at which it retires (ST80): the tally prints each under its decision and names one past that point as due for deletion; a measure that informs no decision is deleted. `retires.rule` is how the tally knows the point: `retro` once a retro is held after the story `after` landed. `from` says whether ST80's table set it or its build found it beyond the table, for David to confirm.",
     "list": [
       {"key": "health", "measure": "a build's dollars, its own minutes (its CI wait aside, P22) and agents (the report, its span), health by window (a size and a declared risk, P40) against its baselines, and the retro's rhythm", "decision": "when a retro is due", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "fit", "measure": "dollars against measured lines, the least-squares line over the counted builds, which health and the judge read dollars against (P48)", "decision": "when a retro is due, and keeping or reverting a landed loop change", "from": "P48"},
       {"key": "judge", "measure": "the judge: each loop change on cost, time and quality, defects and red CI among it", "decision": "keeping or reverting a landed loop change", "from": "ST80's table, as David confirmed it with the spec"},
-      {"key": "trial", "measure": "the effort trial: its builds against every earlier build at the default effort, by findings of medium or higher a build, the findings per 100 lines beside it (P17)", "decision": "the effort XS and S builders run at", "retires": {"when": "the trial has counted its builds (models.builder.trial.builds) and given its verdict", "rule": "trial"}, "from": "ST80's table, as David confirmed it with the spec"},
-      {"key": "model_trials", "measure": "each declared model trial with its builds against their windows (D-030)", "decision": "the model a role runs on", "from": "D-030"},
+      {"key": "model_trials", "measure": "each declared model trial with its builds against their windows (D-030), and a builder's trial's verdict by the judge's quality signals, its dollars and minutes beside Opus's builds of its windows at its efforts", "decision": "the model a role runs on", "from": "D-030"},
       {"key": "forecast", "measure": "the forecast: declared size and risk beside their re-ratings, a miss named twice", "decision": "how stories declare size and risk", "from": "ST80's table, as David confirmed it with the spec"},
-      {"key": "apart", "measure": "a build run off its model or effort (apart, off_brief)", "decision": "which builds the baselines and the trial count", "from": "ST80's table, as David confirmed it with the spec"},
+      {"key": "apart", "measure": "a build run off its model or effort (apart, off_brief)", "decision": "which builds the baselines count", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "phases", "measure": "the full check's phases, each its wall and its own CPU", "decision": "the general reviewer's added-time finding", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "ci", "measure": "CI's run and job walls, each check job's compile cache as its step read it, and health's CI flags", "decision": "a change to CI (a share, a cache)", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "costs", "measure": "the unit costs (costs.units)", "decision": "the general reviewer's added-time finding", "from": "ST80's table, as David confirmed it with the spec"},

@@ -22,6 +22,7 @@ import {
   SIZES,
   agentOf,
   allAt,
+  builderEffort,
   baselineToday,
   byTime,
   ciWaitOf,
@@ -44,6 +45,7 @@ import {
   requestOfLine,
   runKind,
   sameModel,
+  trialEffort,
   sessionId,
   sharedDir,
   splitText,
@@ -279,7 +281,7 @@ export const ranOf = (cfg, r) => {
 
 // The builds the numbers count: landed stories alone, never a stopped run or a change to the specs alone, which are
 // listed apart (`specs`, P46). A build any of whose builder requests ran off the configured model is kept apart: out of
-// health, the baselines, the effort trial, the judge's verdicts on loop changes and the verdict on a role's model, and
+// health, the baselines, the judge's verdicts on loop changes and the verdict on a role's model, and
 // listed with its split (AC32). A build a declared model trial counts (the config's models.trials, D-030) is neither:
 // it is its trial's, listed there against its window, and a builder's trial keeps it out of the rest.
 export const builds = (root, cfg, found = reports(root, cfg)) => {
@@ -304,12 +306,52 @@ export const modelTrialBuilds = (cfg, t, landed) =>
     return Boolean(ran) && sameModel(t.model, ran)
   })
 
-// The effort trial's builds: briefed into it, and every builder request run at its effort, none off the configured
-// model (AC33). Nothing in the loop sets a session's effort, so the brief's word is not taken for it.
-export const trialBuilds = (cfg, rs) => {
-  const trial = cfg.models.builder.trial
-  if (!trial) return []
-  return rs.filter((r) => r.models?.builder?.trial && ranOf(cfg, r).off.model === 0 && allAt(ranOf(cfg, r).split, trial.effort))
+// What ends a declared model trial as a regression: the judge's quality signals (QUALITY) that a single build shows,
+// a critical or high finding, a red run on the pushed head, a defect later found in its landed code, in any of its
+// builds; each signal with the builds that showed it.
+const ENDS = ['severe', 'ci_red', 'defects']
+export const regressionsOf = (root, cfg, theirs, defects = theirs.length ? defectsOf(root, cfg) : []) =>
+  ENDS.map((signal) => ({ signal, stories: theirs.filter((r) => QUALITY[signal].of(r, defects) > 0).map((r) => r.story) })).filter((x) => x.stories.length)
+
+// A declared model trial's verdict: regressed once any of its builds shows a signal that ends it, else running until it
+// has counted its builds, then held. A builder's trial is set beside the counted builds of its windows (a size and a
+// declared risk) whose every builder request ran on the configured model at the trial's effort for their risk, the
+// effort trial's builds left out: their median dollars and build minutes, and each signal a build on both sides.
+const verdictOf = (root, cfg, t, theirs, of, all, defects) => {
+  const regressions = regressionsOf(root, cfg, theirs, defects)
+  const verdict = regressions.length ? 'regressed' : !theirs.length ? 'not started' : Number.isFinite(of) && theirs.length < of ? 'running' : 'held'
+  if (t.role !== 'builder') return { verdict, regressions }
+  const windows = new Set(theirs.map(windowOf))
+  const effortFor = (r) => trialEffort(t, riskOf(r)) || builderEffort(cfg, riskOf(r), sizeOf(r))
+  const against = all.filter((r) => !r.models?.builder?.trial && windows.has(windowOf(r)) && allAt(ranOf(cfg, r).split, effortFor(r)))
+  const side = (rs) => ({
+    dollars: rs.length ? round(median(rs.map((r) => r.usage?.dollars))) : null,
+    minutes: rs.length ? round(median(rs.map((r) => buildMinutesOf(root, cfg, r))), 1) : null,
+  })
+  const per = (rs, f) => {
+    const xs = rs.map((r) => f(r, defects)).filter(Number.isFinite)
+    return xs.length ? round(mean(xs)) : null
+  }
+  return {
+    verdict,
+    regressions,
+    ...side(theirs),
+    against: { stories: against.map((r) => r.story), ...side(against) },
+    quality: Object.fromEntries(ENDS.map((k) => [k, { trial: per(theirs, QUALITY[k].of), against: per(against, QUALITY[k].of) }])),
+  }
+}
+const effortText = (effort) =>
+  !effort ? '' : typeof effort === 'string' ? ` at ${effort}` : ` at ${Object.entries(effort).map(([risk, e]) => `${e} for ${risk}`).join(', ')}`
+const verdictText = (m, cfg) => {
+  const ended = m.regressions.map((x) => `${QUALITY[x.signal].name} in ${x.stories.join(', ')}`).join('; ')
+  const beside = !m.against
+    ? ''
+    : m.dollars === null
+      ? ''
+      : m.against.stories.length
+        ? `; ${money(m.dollars)} and ${m.minutes} min a build against ${money(m.against.dollars)} and ${m.against.minutes} min for ${m.against.stories.join(', ')} on ${cfg.models.builder.model} at its efforts`
+        : `; no counted build on ${cfg.models.builder.model} of its windows at its efforts to set it against`
+  return `: ${m.verdict}${ended ? ` (${ended}): end the trial` : ''}${beside}`
 }
 
 // Each role's tool calls and requests in a report, read from the run's own transcripts, a call's `at` the index of its
@@ -369,44 +411,9 @@ export const baselineOf = (cfg, key, all, root = null) => {
   }
 }
 
-// The builder's effort trial (P17): its builds against every earlier build at the default effort, whatever its size,
-// by the findings of medium severity or higher a build (a defect at any size), the findings per 100 measured lines
-// shown beside it (a measure that favours small builds); and the builds briefed into it whose builder ran requests at
-// another effort, which it does not count (AC33). Its verdict once it has counted its builds: rose when its builds'
-// medium-or-higher findings a build passed the earlier builds', else held.
+// A build's findings of medium severity or higher, which a model trial's build lists.
 const SEVERE_UP = ['critical', 'high', 'medium']
 const severeOf = (r) => SEVERE_UP.reduce((n, v) => n + (r.review?.severities?.[v] || 0), 0)
-const trialOf = (cfg, all, landed) => {
-  const trial = cfg.models.builder.trial
-  if (!trial) return null
-  const inTrial = trialBuilds(cfg, all)
-  const briefed = landed.filter((r) => r.models?.builder?.trial)
-  const off = briefed.filter((r) => ranOf(cfg, r).split.some((x) => x.effort && x.effort !== trial.effort))
-  const firstAt = briefed.length ? briefed[0] : null
-  const earlier = all.filter((r) => r.review && !r.models?.builder?.trial && (!firstAt || byTime(r, firstAt) < 0))
-  const per100 = (rs) => {
-    const xs = rs.filter((r) => Number.isFinite(measuredLines(r)) && measuredLines(r) > 0)
-    const lines = xs.reduce((n, r) => n + measuredLines(r), 0)
-    return lines ? round((100 * xs.reduce((n, r) => n + (r.review?.findings || 0), 0)) / lines) : null
-  }
-  const actual = inTrial.length ? round(mean(inTrial.map(severeOf))) : null
-  const expected = earlier.length ? round(mean(earlier.map(severeOf))) : null
-  const verdict = !inTrial.length ? 'not started' : inTrial.length < trial.builds ? 'running' : expected === null ? 'no earlier builds' : actual > expected ? 'rose' : 'held'
-  return {
-    sizes: trial.sizes,
-    effort: trial.effort,
-    builds: inTrial.length,
-    of: trial.builds,
-    briefed: briefed.length,
-    off_effort: off.map((r) => ({ story: r.story, split: ranOf(cfg, r).split })),
-    severe_per_build: actual,
-    earlier: expected,
-    earlier_builds: earlier.length,
-    per_100_lines: { trial: per100(inTrial), earlier: per100(earlier) },
-    verdict,
-  }
-}
-
 // What CI and the full check spent on a build (AC73), from its report: its CI runs' wall (the longest of them, the
 // runs going side by side), its longest job, each job's wall, whether the compile cache was cold, and the full check's
 // wall per phase from its last gate that measured them. A report written before CI was recorded records none.
@@ -802,7 +809,7 @@ const missesText = (m) => {
 
 export const tallyOf = (root, cfg) => {
   // The builds: landed stories alone, never a stopped run or a change to the specs alone; health, the baselines, the
-  // trial, the judge and the models' verdict count those that ran on the configured model (all, last), and where the
+  // judge and the models' verdict count those that ran on the configured model (all, last), and where the
   // work went counts every landed build (lastLanded).
   const passedOver = []
   const { landed: every, all, apart, trials: inTrials, specs: specRuns } = builds(root, cfg, reports(root, cfg, passedOver))
@@ -962,14 +969,6 @@ export const tallyOf = (root, cfg) => {
     })
   }
 
-  // The builder's effort trial, and what ends it when its builds' findings rose.
-  const trial = trialOf(cfg, all, every)
-  if (trial && trial.verdict === 'rose') {
-    trial.end = `end the trial of ${trial.effort} builder effort on ${trial.sizes.join(' and ')} builds: their findings of medium or higher rose, ${trial.severe_per_build} a build over ${trial.builds} trial builds, against ${trial.earlier} for the ${trial.earlier_builds} earlier builds at the default effort`
-  } else if (trial && trial.verdict === 'held') {
-    trial.end = `keep ${trial.effort} builder effort on ${trial.sizes.join(' and ')} builds: their findings of medium or higher held, ${trial.severe_per_build} a build over ${trial.builds} trial builds, against ${trial.earlier} for the ${trial.earlier_builds} earlier builds at the default effort; then delete the trial and its measure`
-  }
-
   // Each story's spec weight: its done check's length and its tests against its code, as its report measured them.
   const specs = lastLanded.map((r) => {
     const measured = r.size?.code !== undefined ? { code: r.size.code, tests: r.size.tests } : null
@@ -1006,7 +1005,7 @@ export const tallyOf = (root, cfg) => {
     every: cfg.retro.every,
     proposals: cfg.proposals,
   }
-  const measures = measuresOf(cfg, { trial, retros, every })
+  const measures = measuresOf(cfg, { retros, every })
   // The declared model trials (D-030): each with its builds, set against the counted builds of their windows.
   const modelTrials = (cfg.models?.trials || []).map((t) => {
     const theirs = inTrials[t.name] || []
@@ -1016,7 +1015,9 @@ export const tallyOf = (root, cfg) => {
       role: t.role,
       model: t.model,
       effort: t.effort || null,
+      ...(Array.isArray(t.risks) ? { risks: t.risks } : {}),
       of,
+      ...verdictOf(root, cfg, t, theirs, of, all, defects),
       builds: theirs.map((r) => {
         const base = baselineOf(cfg, windowOf(r), all, root)
         return { story: r.story, window: windowOf(r), dollars: r.usage?.dollars ?? null, minutes: buildMinutesOf(root, cfg, r), findings: r.review?.findings ?? null, severe: severeOf(r), baseline: base ? { dollars: base.dollars, minutes: base.minutes, provisional: Boolean(base.provisional) } : null }
@@ -1068,7 +1069,6 @@ export const tallyOf = (root, cfg) => {
     roles: ranked,
     shell: shellKinds,
     models,
-    trial,
     specs,
     misses,
     proposals: list,
@@ -1098,13 +1098,6 @@ const LINES = {
     return `model of ${m.role}: ${at(m.from, m.effort.from)} -> ${at(m.to, m.effort.to)}: ${m.verdict} (${m.before.builds} before, ${m.after.builds} after)`
   }),
   apart: (t, cfg) => t.apart.length ? [apartText(t.apart, cfg)] : [],
-  trial: (t, cfg) => t.trial
-    ? [
-        `trial of ${t.trial.effort} effort on ${t.trial.sizes.join(' and ')}: ${t.trial.builds} of ${t.trial.of} builds, ${t.trial.severe_per_build ?? 'no'} findings of medium or higher a build against ${t.trial.earlier ?? 'none'} for the ${t.trial.earlier_builds} earlier builds at the default effort (findings per 100 lines: ${t.trial.per_100_lines.trial ?? 'unknown'} against ${t.trial.per_100_lines.earlier ?? 'unknown'}): ${t.trial.verdict}`,
-        ...(t.trial.briefed ? [offEffortText(t.trial)] : []),
-        ...(t.trial.end ? [t.trial.end] : []),
-      ]
-    : [],
   forecast: (t, cfg) => missesText(t.misses),
   judge: (t, cfg) => [
     ...changesText(t.changes, t.shown, cfg.retro.judge.least),
@@ -1119,7 +1112,7 @@ const LINES = {
     t.model_trials.length
       ? t.model_trials.map(
           (m) =>
-            `model trial ${m.name} (${m.role} on ${m.model}${m.effort ? ` at ${m.effort}` : ''}): ${m.builds.length}${m.of ? ` of ${m.of}` : ''} builds${m.builds.length ? `: ${m.builds.map((b) => `${b.story} (${b.window}) ${money(b.dollars)}, ${b.minutes} build min, ${b.findings ?? 'no'} findings${b.baseline ? ` against ${money(b.baseline.dollars)} and ${b.baseline.minutes} min${b.baseline.provisional ? ', provisional' : ''}` : ''}`).join('; ')}` : ''}`,
+            `model trial ${m.name} (${m.role} on ${m.model}${effortText(m.effort)}${m.risks ? `, ${m.risks.join(' and ')} risk` : ''}): ${m.builds.length}${m.of ? ` of ${m.of}` : ''} builds${m.builds.length ? `: ${m.builds.map((b) => `${b.story} (${b.window}) ${money(b.dollars)}, ${b.minutes} build min, ${b.findings ?? 'no'} findings${b.baseline ? ` against ${money(b.baseline.dollars)} and ${b.baseline.minutes} min${b.baseline.provisional ? ', provisional' : ''}` : ''}`).join('; ')}` : ''}${verdictText(m, cfg)}`,
         )
       : ['model trials: none declared'],
   spec_runs: (t, cfg) => {
@@ -1148,19 +1141,16 @@ export const PRINTED = Object.keys(LINES)
 const linesOf = (t, cfg) => Object.fromEntries(PRINTED.map((key) => [key, LINES[key](t, cfg)]))
 
 // Each measure the config declares, with whether it is past the point at which it retires (its `retires.rule`): the
-// trial once it has counted its builds and reached its verdict, a measure set to retire at a retro once one is held after
-// the story it names landed.
-const measuresOf = (cfg, { trial, retros, every }) =>
+// a measure set to retire at a retro once one is held after the story it names landed.
+const measuresOf = (cfg, { retros, every }) =>
   (cfg.measures?.list || []).map((m) => {
     const r = m.retires || null
     const landedAt = r?.after ? every.find((b) => b.story === r.after)?.at : null
     const due = !r
       ? false
-      : r.rule === 'trial'
-        ? !trial || trial.builds >= trial.of
-        : r.rule === 'retro'
-          ? Boolean(landedAt) && retros.some((x) => Date.parse(x.at) > Date.parse(landedAt))
-          : false
+      : r.rule === 'retro'
+        ? Boolean(landedAt) && retros.some((x) => Date.parse(x.at) > Date.parse(landedAt))
+        : false
     return { key: m.key, measure: m.measure, decision: m.decision, retires: r?.when || null, due, from: m.from || null }
   })
 
@@ -1188,11 +1178,9 @@ export const tally = async () => {
 const ciBuildText = (b) =>
   `CI ${b.story}: run ${b.run} s${b.cold ? ' (cold cache)' : ''}${b.longest ? `, longest ${b.longest.name} ${b.longest.seconds} s` : ''}; jobs: ${b.jobs.map((j) => `${j.name} ${j.seconds} s`).join(', ') || 'none'}`
 
-// The builds kept apart, each with its split, and the trial's briefed builds that ran off its effort.
+// The builds kept apart, each with its split.
 const apartText = (apart, cfg) =>
   `kept apart, off the builder's configured model (${cfg.models.builder.model}) and in no declared trial: ${apart.map((a) => `${a.story} (${splitText(a.split)})`).join('; ')}`
-const offEffortText = (trial) =>
-  `effort trial: ${trial.off_effort.length} of ${trial.briefed} builds briefed into it ran off its effort${trial.off_effort.length ? ` (${trial.off_effort.map((x) => `${x.story}: ${splitText(x.split)}`).join('; ')})` : ''}`
 
 // The reports in a shape the tally no longer reads, each named with why (EP16's AC109).
 const passedOverText = (t) => (t.passed_over.length ? [`passed over, in a shape from before: ${t.passed_over.map((p) => `${p.file} (${p.why})`).join('; ')}`] : [])
@@ -1205,11 +1193,10 @@ export const health = async () => {
     ...t.baselines.map((b) => b.text),
     t.ci.line,
     t.ci.baseline_text,
-    ...(t.trial?.briefed ? [offEffortText(t.trial)] : []),
     ...(t.retro.due ? [`retro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}`] : []),
   ].join('\n')
   const { builds: _, ...ci } = t.ci
-  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, apart: t.apart, trial: t.trial, model_trials: t.model_trials, retro: t.retro }, text }
+  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, apart: t.apart, model_trials: t.model_trials, retro: t.retro }, text }
 }
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a

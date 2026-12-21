@@ -10,6 +10,7 @@ import {
   SIZES,
   atCommit,
   base,
+  builderEffort,
   byTime,
   changeOf,
   commitPatch,
@@ -49,13 +50,15 @@ import {
   specChange,
   splitOf,
   strayPaths,
+  takesRisk,
+  trialEffort,
   testsCommitOf,
   testsOnly,
   top,
   treeOf,
   writeJson,
 } from './lib.mjs'
-import { builds, modelTrialBuilds, reports, trialBuilds } from './tally.mjs'
+import { builds, modelTrialBuilds, regressionsOf, reports } from './tally.mjs'
 
 const ENTRY = `node ${config().home}/loop.mjs`
 
@@ -180,35 +183,33 @@ const reviewersFor = (cfg, level, paths, story = {}) => {
 export const reviewerModel = (cfg, kind, story = {}) =>
   (cfg.models?.trials || []).find((t) => t.role === `reviewer:${kind}` && t.model && Array.isArray(t.stories) && t.stories.includes(story.id))?.model || cfg.models.reviewers[kind]
 
-// The builder's model and effort: the risk's effort, but a story of a size in the effort trial runs at the trial's
-// effort whatever its risk, while fewer of the trial's builds than it counts have their reports, a build counted only
-// when it landed and every builder request of its transcript ran at the trial's effort on the configured model, as
-// the tally counts it (EP16's AC33; a story briefed in the trial stays in it when briefed again).
+// The builder's model and effort: the configured model at its risk's and size's effort, or a declared model trial's
+// model, at its effort for the risk when it sets one.
 const builderFor = (root, cfg, level, story, past, saved) => {
-  const builder = { model: cfg.models.builder.model, effort: cfg.models.builder.effort[level] }
-  // A declared model trial on the builder (the config's models.trials) sets its model, and its effort when it names one.
-  const declared = modelTrialFor(root, cfg, 'builder', story, past, saved)
-  if (declared) return { model: declared.model, effort: declared.effort || builder.effort, model_trial: declared.name }
-  const trial = cfg.models.builder.trial
-  if (!trial || !(trial.sizes || []).includes(story.size)) return builder
-  const ran = trialBuilds(cfg, builds(root, cfg, past).all).length
-  if (ran >= trial.builds && !saved?.models?.builder?.trial) return builder
-  return { ...builder, effort: trial.effort, trial: true }
+  const builder = { model: cfg.models.builder.model, effort: builderEffort(cfg, level, story.size) }
+  const declared = modelTrialFor(root, cfg, 'builder', story, past, saved, level)
+  if (declared) return { model: declared.model, effort: trialEffort(declared, level) || builder.effort, model_trial: declared.name }
+  return builder
 }
 
-// The declared model trial a role of this story runs in (the config's models.trials, D-030): one that names the story,
-// or one of its size that has counted fewer builds than it asks, as the tally counts them (briefed into it, run on its
-// model). A story briefed into a trial stays in it when briefed again. Null when none.
-export const modelTrialFor = (root, cfg, role, story, past, saved) => {
+// The declared model trial a role of this story runs in (the config's models.trials, D-030): never one that does not
+// take the story's risk; else one that names the story, or one of its size that has counted fewer builds than it asks,
+// as the tally counts them (briefed into it, run on its model), and has not ended as a regression. A story briefed into
+// a trial stays in it when briefed again at a risk it takes; briefed again at one it does not (its diff raised it), it
+// leaves it, and a session still on the trial's model is kept apart as off its brief: the trial never counts a build of
+// a risk it does not take. Null when none.
+export const modelTrialFor = (root, cfg, role, story, past, saved, level) => {
   for (const t of cfg.models?.trials || []) {
-    if (t.role !== role || !t.name || !t.model) continue
+    if (t.role !== role || !t.name || !t.model || !takesRisk(t, level)) continue
     if ((saved?.models?.trials || []).includes(t.name)) return t
     if (Array.isArray(t.stories)) {
       if (t.stories.includes(story.id)) return t
       continue
     }
     if (t.sizes && !t.sizes.includes(story.size)) continue
-    if (Number.isFinite(t.builds) && modelTrialBuilds(cfg, t, builds(root, cfg, past).landed).length < t.builds) return t
+    if (!Number.isFinite(t.builds)) continue
+    const theirs = modelTrialBuilds(cfg, t, builds(root, cfg, past).landed)
+    if (theirs.length < t.builds && !regressionsOf(root, cfg, theirs).length) return t
   }
   return null
 }
@@ -481,7 +482,7 @@ export const brief = async (args) => {
     ...gaps.map((g) => `gap: ${g}`),
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
-    `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.trial ? ` (the effort trial on ${cfg.models.builder.trial.sizes.join(' and ')} builds)` : ''}${record.models.builder.model_trial ? ` (the model trial ${record.models.builder.model_trial})` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
+    `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.model_trial ? ` (the model trial ${record.models.builder.model_trial})` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
     referenceLine(record.reference),
     `loop: ${record.loop.source} ${record.loop.commit || ''} ${record.loop.digest.slice(0, 12)}`,
     `next: ${record.next.step}: ${record.next.why}`,
@@ -495,7 +496,7 @@ export const brief = async (args) => {
 
 // The command line that starts a story's build session (EP16's AC91, P36): `claude` at the model and the effort its
 // brief sets the builder, `/pinax:feat <epic> <story>` its first message. Nothing inside a session changes its effort,
-// so the risk's effort and the effort trial hold only when the session starts at them. It refuses a story the brief
+// so the brief's effort holds only when the session starts at it. It refuses a story the brief
 // would, and writes nothing: the session briefs the story itself.
 const quoted = (word) => (/^[A-Za-z0-9_./:=@%+-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`)
 export const start = async (args) => {
@@ -510,7 +511,7 @@ export const start = async (args) => {
   const env = { SKIP_BRAIN_HOOK: '1' }
   const line = [...Object.entries(env).map(([k, v]) => `${k}=${v}`), ...argv.map(quoted)].join(' ')
   return {
-    data: { epic: plan.out.epic, story: plan.story.id, model: builder.model, effort: builder.effort, trial: Boolean(builder.trial), ...(builder.model_trial ? { model_trial: builder.model_trial } : {}), env, argv, line },
+    data: { epic: plan.out.epic, story: plan.story.id, model: builder.model, effort: builder.effort, ...(builder.model_trial ? { model_trial: builder.model_trial } : {}), env, argv, line },
     text: line,
   }
 }

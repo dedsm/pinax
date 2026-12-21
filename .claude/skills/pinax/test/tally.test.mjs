@@ -16,7 +16,7 @@ test('every measure the tally prints is declared once in the config with the dec
   assert.equal(new Set(keys).size, keys.length, `each declared once: ${keys}`)
   for (const m of declared) {
     assert.ok(m.key && m.measure && m.decision, `each names its measure and its decision: ${JSON.stringify(m)}`)
-    if (m.retires) assert.ok(m.retires.when && ['trial', 'retro'].includes(m.retires.rule), `a retirement says when, by a rule the tally reads: ${JSON.stringify(m)}`)
+    if (m.retires) assert.ok(m.retires.when && ['retro'].includes(m.retires.rule), `a retirement says when, by a rule the tally reads: ${JSON.stringify(m)}`)
   }
   // Every measure the tally can print has its entry: one with none is refused here.
   const { PRINTED } = await import(path.join(LOOP, 'tally.mjs'))
@@ -24,9 +24,7 @@ test('every measure the tally prints is declared once in the config with the dec
   for (const key of PRINTED) assert.ok(keys.includes(key), `the tally prints ${key}, which the config declares no decision for`)
   // The measures ST80's table deletes are gone.
   for (const gone of ['moves', 'remeasure', 'machine']) assert.ok(!PRINTED.includes(gone) && !keys.includes(gone), `${gone} is deleted`)
-  // The trial retires on its own count and verdict; the reading and cache measures retired with their verdicts (P55).
-  const of = (key) => declared.find((m) => m.key === key) || {}
-  assert.equal(of('trial').retires?.rule, 'trial')
+  // The reading and cache measures retired with their verdicts (P55).
   for (const gone of ['reading', 'cache']) assert.ok(!PRINTED.includes(gone) && !keys.includes(gone), `${gone} is retired`)
   // The measures this change adds, each with its decision (D-030, P41, P46, P48).
   for (const key of ['fit', 'model_trials', 'carry', 'compactions', 'spec_runs']) assert.ok(PRINTED.includes(key) && keys.includes(key), `${key} is printed and declared`)
@@ -200,41 +198,6 @@ test("a build off the configured model is kept out of the judge's verdicts on lo
   assert.ok(!out.models.some((x) => x.role === 'builder'), `the builder's model never changed by design: ${JSON.stringify(out.models)}`)
 })
 
-test("the effort trial counts a build only when every builder request ran at its effort, and the brief keeps XS and S stories in it until that many have", () => {
-  const w = world('ran-trial')
-  const trial = { model: 'opus', effort: 'medium', trial: true }
-  const high = [{ model: 'claude-opus-5-5', effort: 'high', requests: 3 }]
-  const medium = [{ model: 'claude-opus-5-5', effort: 'medium', requests: 3 }]
-  // ST60, ST61 and ST43 were briefed at medium in the trial and ran every request at high; ST30 and ST31 ran at medium.
-  ranBuild(w, 'ST60', '2026-12-02T01:00:00Z', { briefed: trial, split: high })
-  ranBuild(w, 'ST61', '2026-12-02T02:00:00Z', { briefed: trial, split: high })
-  ranBuild(w, 'ST43', '2026-12-02T03:00:00Z', { briefed: trial, split: high })
-  ranBuild(w, 'ST30', '2026-12-02T04:00:00Z', { briefed: trial, split: medium })
-  ranBuild(w, 'ST31', '2026-12-02T05:00:00Z', { briefed: trial, split: medium })
-  const { out, text } = tallied(w)
-  assert.equal(out.trial.builds, 2, JSON.stringify(out.trial))
-  lineOf(text, 'trial of medium effort', '2 of 5 builds')
-  const health = w.loop('health')
-  assert.equal(health.status, 0, health.err)
-  const said = lineOf(health.out, 'trial', 'off its effort')
-  assert.ok(said.includes('3 of 5') && ['ST60', 'ST61', 'ST43'].every((e) => said.includes(e)), said)
-  const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
-  assert.deepEqual(brief.models.builder, trial, 'two trial builds ran at its effort, of the five it counts')
-})
-
-test('the effort trial counts no build off the configured model, and the brief counts landed builds as the tally does', () => {
-  const w = world('ran-trial-model')
-  const trial = { model: 'opus', effort: 'medium', trial: true }
-  const medium = [{ model: 'claude-opus-5-5', effort: 'medium', requests: 3 }]
-  for (let i = 0; i < 4; i++) ranBuild(w, `ST3${i}`, `2026-12-02T0${i}:00:00Z`, { briefed: trial, split: medium })
-  // At the trial's effort, but on Sonnet; and a run at its effort that stopped.
-  ranBuild(w, 'ST40', '2026-12-02T05:00:00Z', { briefed: trial, split: [{ model: 'claude-sonnet-5-5', effort: 'medium', requests: 3 }] })
-  ranBuild(w, 'ST41', '2026-12-02T06:00:00Z', { briefed: trial, split: medium, status: 'stopped' })
-  assert.equal(tallied(w).out.trial.builds, 4)
-  const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
-  assert.deepEqual(brief.models.builder, trial, 'four builds counted, of the five the trial counts')
-})
-
 test('a report predicts no triggers, and the tally names no trigger miss', () => {
   const w = world('no-predicted-triggers', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
@@ -294,9 +257,3 @@ const calling = (id, at, calls) => [
 ]
 const READ = ['Read', { file_path: 'crates/x.rs' }]
 
-test('the trial retires once it has counted its builds and given its verdict', () => {
-  const dueOf = (w, key) => (JSON.parse(w.loop('tally', '--json').out).measures || []).find((m) => m.key === key)?.due
-  // The trial counts five builds and none ran: not due. One that counts none has counted them all.
-  assert.equal(dueOf(world('trial-running'), 'trial'), false)
-  assert.equal(dueOf(world('trial-counted', { config: (c) => (c.models.builder.trial.builds = 0) }), 'trial'), true)
-})

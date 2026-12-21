@@ -1863,7 +1863,7 @@ build. P60's: 0.
   cheaper builder from its first build). Not past M: each part is a value or a filter on code that exists.
 - **Risk**: medium: `.claude/**` is a medium trigger; the builder's model changes for most builds, which the trial's
   verdict guards, while no gate, refusal or risk floor changes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST96
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

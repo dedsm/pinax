@@ -756,6 +756,18 @@ export const riskNow = (root, cfg, said, mine, rerating = null) => {
 // The sizes a story may have, smallest first, as the epics index gives them; past the largest it should have split.
 export const SIZES = ['XS', 'S', 'M']
 
+// The builder's effort outside a model trial: the config's for the risk, or, where the risk's entry is by size, the
+// size's (the largest's for a size it does not name).
+export const builderEffort = (cfg, risk, size) => {
+  const at = cfg.models.builder.effort[risk]
+  if (!at || typeof at === 'string') return at || null
+  return at[size] || at[SIZES.filter((s) => at[s]).pop()] || null
+}
+// A declared model trial's effort for a risk: one for every risk, or the risk's own; null when it sets none.
+export const trialEffort = (t, risk) => (typeof t.effort === 'string' ? t.effort : t.effort?.[risk] || null)
+// Whether a declared model trial takes a story of this risk: every risk unless it names the ones it takes.
+export const takesRisk = (t, risk) => !Array.isArray(t.risks) || t.risks.includes(risk)
+
 // Whether a run ran as configured, for the brief, the report and the tally (EP16's AC32, AC33). A model the config
 // names by its family (opus) is any id of that family (claude-opus-5-5, dated or not); a full id is itself.
 export const sameModel = (configured, ran) => {

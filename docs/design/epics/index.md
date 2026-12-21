@@ -28,7 +28,7 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
   reviewer judges what a pattern cannot. The architecture's checks, red, the tests reviewer and the reviewers judge how
   it is built. Then these fields:
   - **Size**: XS, S or M, a judgement of what the story risks and holds, never its line count. The size picks the
-    build's baseline in the loop's health and its effort trial; the guidelines below inform the call and set no limit.
+    build's baseline in the loop's health and, with the risk, the builder's effort; the guidelines below inform the call and set no limit.
     XS: one behaviour in one context, nothing published changing beyond a message. S: one behaviour or a small family
     of them, mostly in one context. M: one capability a person or an agent uses (a command or a family of commands, a
     contract, a hook). Riders weigh little: the kernel types a story adds, the adapters implementing its ports, the
@@ -52,8 +52,10 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     the declaration (its generated table) or changes how the file system adapter writes, medium at least. It is declared once the story's work starts, in a change to the specs that
     lands before the build, and the spec reviewer judges the call and its reason. `/pinax:feat`'s brief reads the
     size and the risk as `origin/main` has them, never as the build's checkout changes them, and refuses a story with
-    no risk or a risk with no reason (D-007, which says why). The declared risk sets the builder's effort (every story with a red has a reviewer of its tests before the code,
-    whatever its risk, D-028), never below what the diff's paths already trigger or a done
+    no risk or a risk with no reason (D-007, which says why). The builder's model and effort follow the declared risk and size (Opus at medium effort at low and medium risk, and at
+    high risk medium for an XS or S story and high for an M one), unless a declared model trial that names its risks
+    takes the story at its own (the loop's README says how); every reviewer runs at high effort whatever the builder's,
+    and every story with a red has a reviewer of its tests before the code, whatever its risk (D-028). The risk is never below what the diff's paths already trigger or a done
     check's own `Risk: high.` sentence; before the code no list of paths predicts a trigger or calls a reviewer: the
     diff's paths do, once there is one (D-010).
     Once the code is in, the general reviewer re-rates the size and the risk, each with a reason, lower or higher;
