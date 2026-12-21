@@ -6,15 +6,15 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, world, reportOf, lineOf } from './harness.mjs'
+import { EPIC, LOOP, RED, world, reportOf, lineOf, pushStory, reviewBy } from './harness.mjs'
 
 // A landed build's report with its CI as the ci step recorded it and its full check's phases as its gate did.
 // Given `coldJobs`, each job's cache is named, cold for those it lists; without, a job's cache is not named, as in a
 // report from before the ci step named each job's.
-const timed = (story, minute, { wall, jobs = {}, cold = false, coldJobs = null, phases = null }) => {
+const timed = (story, minute, { wall, jobs = {}, cold = false, coldJobs = null, phases = null, kind = null }) => {
   const r = reportOf(story, { dollars: 10, start: `2026-12-01T10:${minute}:00Z`, end: `2026-12-01T10:${minute}:30Z`, at: `2026-12-01T10:${minute}:40Z` })
   const named = (name) => (coldJobs ? { cold: coldJobs.includes(name) } : {})
-  r.ci = { red: 0, cold, runs: [{ name: 'ci', wall_seconds: wall, jobs: Object.entries(jobs).map(([name, seconds]) => ({ name, wall_seconds: seconds, ...named(name) })) }] }
+  r.ci = { red: 0, cold, ...(kind ? { class: kind } : {}), runs: [{ name: 'ci', wall_seconds: wall, jobs: Object.entries(jobs).map(([name, seconds]) => ({ name, wall_seconds: seconds, ...named(name) })) }] }
   if (phases) r.suite = [{ commit: 'a'.repeat(40), wall_seconds: 100, phases: Object.entries(phases).map(([name, seconds]) => ({ name, seconds })) }]
   return r
 }
@@ -175,4 +175,91 @@ test("health's CI baseline is the config's, with its date, until enough warm run
   const own = cfg.health.ci || {}
   assert.match(String(own.baseline?.at), /^\d{4}-\d{2}-\d{2}$/, "the CI baseline names its date")
   assert.ok(Number.isFinite(own.baseline?.seconds) && Number.isFinite(own.threshold) && Number.isFinite(own.ceiling), JSON.stringify(own))
+})
+
+const LOOP_SHARE = 'loop tests (macos, 1/2)'
+
+test("ac108d: health sets a CI run of the loop's own files alone only against runs of its class, and no other run against them", () => {
+  const w = world('ci-health-class', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
+  // Five runs of every check, from reports kept before the class was recorded (read as every check's), then five of the
+  // loop's own files alone, whose check jobs end in seconds.
+  const full = { [LINUX]: 280, [PACKAGE]: 150, [LOOP_SHARE]: 110 }
+  // As they ran on the loop's own builds: the loop shares longer than the package jobs, the run's longest by design.
+  const own = { [LINUX]: 8, [PACKAGE]: 100, [LOOP_SHARE]: 200 }
+  ;[0, 1, 2, 3, 4].forEach((i) => w.report(`ST1${i}`, timed(`ST1${i}`, `1${i}`, { wall: 300, jobs: full })))
+  ;[5, 6, 7, 8, 9].forEach((i) => w.report(`ST1${i}`, timed(`ST1${i}`, `1${i}`, { wall: 160, jobs: own, kind: 'loop' })))
+  // The latest of its class at 170 s: set against its class's median, 160 s, never the full runs' 300 s.
+  w.report('ST20', timed('ST20', '20', { wall: 170, jobs: own, kind: 'loop' }))
+  let ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.equal(ci.baseline?.seconds, 160, JSON.stringify(ci.baseline))
+  assert.deepEqual(ci.baseline?.builds, ['ST15', 'ST16', 'ST17', 'ST18', 'ST19'])
+  assert.deepEqual(ci.flags, [])
+  const line = lineOf(w.loop('health').out, 'CI', 'ST20')
+  assert.ok(line.includes("the loop's own files alone"), `the run's class named: ${line}`)
+  // Past 125% of its class's median, flagged.
+  w.report('ST21', timed('ST21', '21', { wall: 210, jobs: own, kind: 'loop' }))
+  ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.deepEqual((ci.flags || []).map((f) => f.kind), ['run'], JSON.stringify(ci.flags))
+  // Its loop share past its own median among its class's runs (200 s): flagged as any job, never as longer than the
+  // check jobs, which end in seconds.
+  w.report('ST24', timed('ST24', '22', { wall: 300, jobs: { ...own, [LOOP_SHARE]: 290 }, kind: 'loop' }))
+  ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.deepEqual((ci.flags || []).map((f) => [f.kind, f.name, f.median]).filter((f) => f[0] !== 'run'), [['job', LOOP_SHARE, 200]], JSON.stringify(ci.flags))
+  // A run of every check after them: set against the full runs alone, its check job against its own median among them
+  // (280 s), never the 8 s it took on the loop's own files.
+  w.report('ST25', timed('ST25', '25', { wall: 310, jobs: { ...full, [LINUX]: 285 }, kind: 'all' }))
+  ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.equal(ci.baseline?.seconds, 300, JSON.stringify(ci.baseline))
+  assert.deepEqual(ci.baseline?.builds, ['ST10', 'ST11', 'ST12', 'ST13', 'ST14'], 'the reports without a class, read as runs of every check')
+  assert.deepEqual(ci.flags, [], JSON.stringify(ci.flags))
+  assert.deepEqual(ci.unmeasured, [], 'each job set against its median among them')
+  // Its check job slowed past its median among the runs of every check (280 s): flagged.
+  w.report('ST26', timed('ST26', '26', { wall: 310, jobs: { ...full, [LINUX]: 360 }, kind: 'all' }))
+  ci = JSON.parse(w.loop('health', '--json').out).ci || {}
+  assert.deepEqual((ci.flags || []).map((f) => [f.kind, f.name, f.median]), [['job', LINUX, 280]], JSON.stringify(ci.flags))
+  // A run of the class with no run of it before is set against no baseline: the config's is the full runs'.
+  const first = world('ci-health-class-first', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
+  ;[0, 1].forEach((i) => first.report(`ST1${i}`, timed(`ST1${i}`, `1${i}`, { wall: 150, jobs: full })))
+  first.report('ST12', timed('ST12', '12', { wall: 260, jobs: own, kind: 'loop' }))
+  ci = JSON.parse(first.loop('health', '--json').out).ci || {}
+  assert.equal(ci.baseline, null, JSON.stringify(ci.baseline))
+  assert.deepEqual(ci.flags, [], JSON.stringify(ci.flags))
+})
+
+test("ac108d: the report records the class of the change CI ran on, from its net change", () => {
+  const T = (s) => new Date(Date.parse('2026-12-19T10:00:00Z') + s * 1000).toISOString()
+  const answers = {
+    'runs.json': [{ databaseId: 21, name: 'ci', status: 'completed', conclusion: 'success', url: 'https://ci/21', createdAt: T(0), startedAt: T(2), updatedAt: T(170) }],
+    'jobs-21.json': { jobs: [{ name: LINUX, status: 'completed', conclusion: 'success', startedAt: T(5), completedAt: T(145), steps: [] }] },
+  }
+  const classOf = (w, story = pushStory) => {
+    story(w)
+    w.answers(answers)
+    for (const step of ['ci', 'land']) assert.equal(w.loop(step).status, 0, `${step}: ${w.loop('next').out}`)
+    assert.equal(w.loop('report', '--status', 'landed').status, 0)
+    return JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).ci?.class
+  }
+  assert.equal(classOf(world('ci-class-all')), 'all', 'a story that touches a crate')
+  // The story's files (its test, its crate file, its epic) declared the loop's own: a change of that class.
+  const own = { config: (c) => Object.assign(c, { loopOwn: ['tests/tests/a.rs', 'crates/pinax-new/**', 'docs/design/epics/ep01-a.md'] }) }
+  assert.equal(classOf(world('ci-class-loop', own)), 'loop')
+  // A crate file outside the class added and removed again on the way: none of the net change CI ran on.
+  const restored = (w) => {
+    assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+    w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+    w.answers({ 'junit.xml': RED, 'test.exit': '100' })
+    assert.equal(w.loop('red').status, 0)
+    w.answers({ 'test.exit': '0' })
+    reviewBy(w, w.records, 'tests', 't1')
+    w.commit({ 'crates/pinax-other/src/lib.rs': 'pub fn other() {}\n' }, 'feat(other): a try')
+    w.sh(['git', 'rm', '-q', 'crates/pinax-other/src/lib.rs'])
+    w.sh(['git', 'commit', '-q', '-m', 'revert(other): the try undone', '-m', 'Why.', '-m', 'Story: ST01'])
+    w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
+    assert.equal(w.loop('gate').status, 0)
+    reviewBy(w, w.records, 'general', 'a1')
+    reviewBy(w, w.records, 'audit', 'au1')
+    assert.equal(w.loop('ready').status, 0)
+    assert.equal(w.loop('push').status, 0)
+  }
+  assert.equal(classOf(world('ci-class-restored', own), restored), 'loop')
 })

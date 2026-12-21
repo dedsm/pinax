@@ -300,7 +300,11 @@ Everything that is Pinax's own is in `loop/config.json`:
   records, the architecture notes, the README), save any of the loop's paths, which a document never is
   (`lib.mjs` `isDocument`): a change of documents alone runs, in the check and in CI, only the checks that read them,
   and the class holds no file the loop or its tests read and no path of a context but the documentation's (a test
-  holds each); `refactor`: what a refactor keeps (`kept`, a pattern of the black-box tests and the goldens), which the gate
+  holds each); `loopOwn`: the loop's own files (`.claude/`, AGENTS.md, the epics' index, the loop's epic and the
+  decision records the loop reads), none of which a Rust phase reads, save any file generated from elsewhere (`lib.mjs`
+  `isLoopOwn`): a change of these alone runs, in the check, the loop's tests and the checks that read documents and no
+  Rust phase, and in CI no check job's step but prose, and the class never takes a file a Rust phase or a test reads (a
+  test holds each); `refactor`: what a refactor keeps (`kept`, a pattern of the black-box tests and the goldens), which the gate
   refuses its change to delete or edit when it did not add them, judged on the net change from the base, save lines
   added to a test file (`grows`, a pattern of those that may gain lines and lose none: a test of the fix the swap
   makes), which it names for the reviewer. The loop keeps no map of the tree of its own: the declaration's contexts and
@@ -383,13 +387,18 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   cache under a new key: the target directory came back without it) or cold (nothing), the others skipped, and the
   step reads which ran (`cacheStep`). A package job reads Cachix, which says nothing of the kind, and is never named
   cold (a nixpkgs bump, its one cold case, shows once in health as a slow run). The report keeps them (`ci.runs`,
-  each job's `cache` and `cold`, and `ci.cold`, when any job was), and a report with none is read so.
+  each job's `cache` and `cold`, and `ci.cold`, when any job was), and a report with none is read so. It keeps the
+  class of the change CI ran on (`ci.class`, `lib.mjs` `classOf` on the net change of the head CI checked, the story
+  squashed onto its base: `all`, `loop` or `documents`), a report with none read as `all`.
 - The tally sets beside each build its run's wall, its longest job, each job's wall and the check's wall per phase;
   `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a warm job is past its own median
   (its last `health.ci.last` warm runs) by the same threshold, or a loop share runs longer than every other job (add a
   share, within GitHub's macOS runners, or make the tests cheaper); a job with fewer warm runs than that is set against
   none, and named. It prints the `ceiling` once a run as the target, with the longest job's gap to it. A run with a cold job (not a partial one), about 110 s more once, is named, and left out of the
-  baseline and the flags.
+  baseline and the flags. The latest run is set only against runs of its class: its baseline and its jobs' medians
+  among them, so a run of the loop's own files alone, whose check jobs end in seconds, is never set against a run of
+  every check nor one of those against it; the config's baseline is a run of every check's, so a run of another class
+  has none until `settle` warm runs of its class landed.
 - The test suites' speed is a measure of its own, asked of every retro. The full check first writes
   `machine.json` (`scripts/machine.mjs`, outside the sandbox, which hides the power state): an identity of the
   system, its processor model and core count, its kind (what CI's runners of one label share), its power state (the
@@ -572,14 +581,16 @@ none is refused), and where it cannot tell they run. Files given always run.
 `scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n shares of the test files (of those
 given, or all), every file once across the n shares.
 
-A change's checks scale with what it touches. `scripts/dev check` asks `loop/touches.mjs --documents` whether the change
-touches the documents alone (the config's `documents`, from where HEAD left `origin/main` with the working tree's
-changes, or the range since `<rev>` with `--since`, as CI asks): when it does, it runs only the conformance checks whose
-header says `# check.d: reads documents` (prose, archcheck, archcheck built alone for its own), leaves out formatting,
-clippy, the build, the tests, the doctests and every other conformance check, and says which and why; the gate takes
-that as the change's full check, and sets its phases only against a base whose check ran no tests either (and a check
-that ran them never against one of documents alone). A change of any other file, of no file, or one it cannot tell runs
-every check. The doctests, which rustdoc builds for every library before it knows whether one holds an example, run only
+A change's checks scale with what it touches. `scripts/dev check` asks `loop/touches.mjs --class` the change's class
+(`lib.mjs` `classOf`, from where HEAD left `origin/main` with the working tree's changes, or the range since `<rev>` with
+`--since`, as CI asks). Two classes run no Rust phase: a change of documents alone (the config's `documents`) runs only
+the conformance checks whose header says `# check.d: reads documents` (prose, archcheck), and a change of the loop's own
+files alone (the config's `loopOwn`) only those whose header says `# check.d: reads the loop's own files` (prose,
+archcheck, the loop's tests); either builds archcheck alone for its own, leaves out formatting, clippy, the build, the
+tests, the doctests and every other conformance check, and says which and why. The gate takes that as the change's full
+check, and sets its phases only against a base's check of the same class (every check, the loop's own files alone, or
+documents alone, read from the phases it ran), never one class against another. A change of any other file, of both
+classes' files, of no file, or one it cannot tell runs every check. The doctests, which rustdoc builds for every library before it knows whether one holds an example, run only
 when a crate may hold a doc example (`scripts/dev`'s scan, D-031: a fence anywhere on a `///` or `//!` comment's line or
 an indented code block in one, a block doc comment or a doc attribute, split by rustfmt or not, in any Rust file git
 lists, committed or not; where git cannot tell, they run); with none, the check leaves them out, says why, and times no
@@ -596,7 +607,9 @@ their own beside it: one on Linux, two shares on macOS, each of which first fetc
 base and asks `loop/touches.mjs` whether the push touches the loop's paths, and when it does not ends there, in
 seconds, in a step that says so. Each check job's first step decides what it runs and says so, before anything is
 installed: a pull request of documents alone runs their checks in share 1 and skips every other step (share 2 all of
-them), each job still a success for the ruleset; a push to `main` whose tree is its merged pull request head's, which
+them), each job still a success for the ruleset; a pull request of the loop's own files alone skips every step of both
+shares but prose on Linux's share 1, ending in seconds, while the loop jobs run its tests (archcheck, which needs a
+build, runs in the gate's full check); a push to `main` whose tree is its merged pull request head's, which
 passed on that tree, runs no tests, and in share 1 compiles (`scripts/dev check --no-run`: formatting, clippy, the build
 and the tests' build) only when its compile cache's key is new, so the cache it saves holds what pull requests then
 restore; any other pull request or push runs every check. With the macOS check's two shares and the macOS package job, a run holds five macOS

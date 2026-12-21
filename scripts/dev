@@ -19,11 +19,13 @@
 #       library's to run no test, so the check leaves them out and says why), and each executable under
 #       scripts/check.d/ (the conformance checks), run by scripts/conformance: a check whose header says `# check.d: beside the build` (the loop's tests) starts with
 #       the Rust phases and prints its output in its turn, and a failure anywhere ends every part still running.
-#       A change of documents alone (the loop config's `documents`, as .claude/skills/pinax/loop/touches.mjs
-#       --documents answers: from where HEAD left origin/main with the working tree's changes, or the range since
-#       <rev> with --since, as CI asks) runs only the conformance checks whose header says `# check.d: reads
-#       documents` (prose, archcheck), archcheck built alone for its own, and says what it left out and why; any other
-#       change, one of no file, or one it cannot tell runs every check.
+#       A change no Rust phase reads runs none, as .claude/skills/pinax/loop/touches.mjs --class answers (from where
+#       HEAD left origin/main with the working tree's changes, or the range since <rev> with --since, as CI asks):
+#       one of documents alone (the loop config's `documents`) runs only the conformance checks whose header says
+#       `# check.d: reads documents` (prose, archcheck), and one of the loop's own files alone (the loop config's
+#       `loopOwn`) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, the
+#       loop's tests); archcheck built alone for its own, and it says what it left out and why. Any other change,
+#       one of no file, or one it cannot tell runs every check.
 #       --junit writes the JUnit reports of the tests it runs into <dir> (inside the checkout), as test --junit
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
 #       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
@@ -191,31 +193,39 @@ inside_check() {
     done
     local phases=("$here/scripts/dev" __inside phases --share "$share") c
     ((no_run)) && phases+=(--no-run)
-    # What the change touches, or why every check runs: node's answer, its first line run: or skip:, a failure a run.
-    local touches=
+    # The change's class, or why every check runs: node's answer, its first line documents:, loop: or all:, a failure
+    # all.
+    local touches= class=all
     if ((!no_run)); then
-        touches=$(node .claude/skills/pinax/loop/touches.mjs --documents ${since[@]+"${since[@]}"} 2>&1) ||
-            touches="run: what the change touches could not be read: $touches"
+        touches=$(node .claude/skills/pinax/loop/touches.mjs --class ${since[@]+"${since[@]}"} 2>&1) ||
+            touches="all: what the change touches could not be read: $touches"
+        class=${touches%%:*}
     fi
-    if [[ $touches == skip:* ]]; then
-        local left=()
+    if [[ $class == documents || $class == loop ]]; then
+        # The conformance checks that read the class, by their header; every other left out.
+        local left=() header what
+        if [[ $class == documents ]]; then
+            header='# check.d: reads documents' what='documents alone'
+        else
+            header="# check.d: reads the loop's own files" what="the loop's own files alone"
+        fi
         for c in scripts/check.d/*; do
             [[ -f $c && -x $c ]] || continue
-            if [[ ${share%/*} != 1 ]] || ! grep -qx '# check\.d: reads documents' "$c"; then
+            if [[ ${share%/*} != 1 ]] || ! grep -qxF "$header" "$c"; then
                 without+=(--without "${c#scripts/check.d/}")
                 left+=("$c")
             fi
         done
-        echo "scripts/dev check: ${touches#skip: }"
+        echo "scripts/dev check: ${touches#*: }"
         if [[ ${share%/*} != 1 ]]; then
             echo "scripts/dev check: share $share: formatting, clippy, the build, the tests, the doctests and every" \
-                "conformance check left out: the change touches documents alone, whose checks run in share 1/${share#*/}"
+                "conformance check left out: the change touches $what, whose checks run in share 1/${share#*/}"
         else
             echo "scripts/dev check: formatting, clippy, the build, the tests and the doctests left out, and the" \
-                "conformance checks that read no documents (${left[*]:-none}): the change touches documents alone, which" \
-                "only the checks whose header says '# check.d: reads documents' read"
+                "conformance checks that read none of it (${left[*]:-none}): the change touches $what, which no Rust" \
+                "phase reads and only the checks whose header says '$header' read"
         fi
-        phases+=(--documents)
+        phases+=(--no-rust)
     elif [[ ${share%/*} != 1 ]]; then
         # The conformance checks run in the first share alone: every other leaves each out, and says so.
         for c in scripts/check.d/*; do [[ -f $c && -x $c ]] && without+=(--without "${c#scripts/check.d/}"); done
@@ -324,19 +334,20 @@ doc_examples() {
 # share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last
 # when a crate holds a doc example.
 inside_phases() {
-    local junit= share=1/1 documents=0 no_run=0
+    local junit= share=1/1 no_rust=0 no_run=0
     while (($#)); do
         case $1 in
             --junit) junit=$2; shift 2 ;;
             --share) share=$2; shift 2 ;;
-            --documents) documents=1; shift ;;
+            --no-rust) no_rust=1; shift ;;
             --no-run) no_run=1; shift ;;
             *) usage ;;
         esac
     done
     local i=${share%/*} n=${share#*/}
-    if ((documents)); then
-        # archcheck alone, which its check runs (PINAX_ARCHCHECK); a share but the first runs nothing.
+    if ((no_rust)); then
+        # A change no Rust phase reads (documents alone, the loop's own files alone): archcheck alone, which its check
+        # runs (PINAX_ARCHCHECK); a share but the first runs nothing.
         if ((i == 1)); then timed "build (archcheck)" counted build --offline -q -p archcheck; fi
         return
     fi

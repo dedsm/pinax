@@ -304,3 +304,81 @@ test("ac97c: the documents are declared once beside loopPaths and hold no loop p
   const named = [table.declaration, table.glossary, ...table.contexts.flatMap((c) => (c.published || []).flatMap((p) => p.paths))]
   for (const f of named) assert.ok(!isDocument(cfg, f) && !documents.some((d) => toRe(f).test(d)), `${f}, which the declaration names, is no document`)
 })
+
+test("ac108a: the loop's own files are declared once beside the documents, and the class never takes a file a Rust phase or a test reads", async () => {
+  const { isLoopOwn, isDocument, matches } = await import(path.join(LOOP, 'lib.mjs'))
+  const cfg = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
+  const keys = Object.keys(cfg)
+  assert.ok(Array.isArray(cfg.loopOwn) && cfg.loopOwn.length, "the config declares the loop's own files, a list of globs")
+  assert.equal(keys.indexOf('loopOwn'), keys.indexOf('documents') + 1, 'beside the documents')
+  // What the class is for: the loop's scripts, tests, skills and agent, the rules, the epics' index, the loop's epic and
+  // the decision records the loop reads.
+  const own = [
+    '.claude/skills/pinax/loop/gate.mjs',
+    '.claude/skills/pinax/loop/config.json',
+    '.claude/skills/pinax/test/paths.test.mjs',
+    '.claude/skills/pinax/README.md',
+    '.claude/skills/pinax/skills/feat/SKILL.md',
+    '.claude/agents/pinax-reader.md',
+    'AGENTS.md',
+    `${cfg.epics}/index.md`,
+    `${cfg.epics}/ep16-build-loop.md`,
+    ...cfg.loopPaths.filter((p) => /^docs\/design\/decisions\//.test(p)),
+  ]
+  for (const f of own) assert.equal(isLoopOwn(cfg, f), true, `${f} is one of the loop's own files`)
+  // Never a file a Rust phase reads, whether the checkout holds it or not: the scripts, CI's workflows and actions,
+  // Cargo's manifests and lock, the product's crates, the black-box tests, the epic reader, the tools, the Nix files and
+  // the flake, the skill the CLI embeds, the declaration and its glossary.
+  const never = [
+    'scripts/dev',
+    'scripts/conformance',
+    'scripts/nextest.toml',
+    'scripts/check.d/loop',
+    'scripts/check.d/prose',
+    'scripts/check.d/archcheck',
+    'scripts/check.d/tools',
+    '.github/workflows/ci.yml',
+    '.github/actions/node/action.yml',
+    '.github/tools.env',
+    'Cargo.toml',
+    'Cargo.lock',
+    'rust-toolchain.toml',
+    'rustfmt.toml',
+    '.rustfmt.toml',
+    'clippy.toml',
+    '.cargo/config.toml',
+    '.envrc',
+    'crates/pinax-cli/Cargo.toml',
+    'crates/pinax-cli/src/main.rs',
+    'crates/pinax-lifecycle/templates/AGENTS.md',
+    'tests/Cargo.toml',
+    'tests/src/lib.rs',
+    'tests/tests/prose.rs',
+    'tests/fixtures/archcheck/a/AGENTS.md',
+    'xtask/src/main.rs',
+    'tools/archcheck/src/main.rs',
+    'nix/package.nix',
+    'flake.nix',
+    'flake.lock',
+    'skills/pinax/SKILL.md',
+    'docs/design/architecture/architecture.toml',
+    'docs/design/architecture/glossary.md',
+  ]
+  const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: CHECKOUT, encoding: 'utf8' }).stdout.split('\0').filter(Boolean)
+  const roots = /^(scripts|\.github|\.cargo|crates|tests|xtask|tools|nix|skills)\/|^(Cargo\.(toml|lock)|flake\.(nix|lock)|rust-toolchain(\.toml)?|\.?rustfmt\.toml|clippy\.toml|\.envrc)$/
+  // And no file generated from the declaration, which a Rust phase or a test reads: the loop's table, each clippy.toml.
+  const generated = [...cfg.generated.filter((g) => !g.includes('*')), 'crates/pinax-cli/clippy.toml', ...tracked.filter((f) => matches(cfg.generated, f))]
+  assert.ok(generated.includes('.claude/skills/pinax/loop/declaration.json'), `the loop's table is generated: ${generated}`)
+  // Nor any file the declaration names: its glossary and the files its published parts name.
+  const table = JSON.parse(fs.readFileSync(path.join(LOOP, 'declaration.json'), 'utf8'))
+  const named = [table.declaration, table.glossary, ...table.contexts.flatMap((c) => (c.published || []).flatMap((p) => p.paths))]
+  const namedFiles = tracked.filter((f) => matches(named, f))
+  for (const f of [...never, ...tracked.filter((f) => roots.test(f)), ...generated, ...named.filter((p) => !p.includes('*')), ...namedFiles]) {
+    assert.equal(isLoopOwn(cfg, f), false, `${f}, which a Rust phase or a test reads, is none of the loop's own files`)
+  }
+  // Each of the loop's own files is one of the loop's paths (so its tests run on it), and none is a document.
+  for (const f of tracked.filter((f) => isLoopOwn(cfg, f))) {
+    assert.ok(matches(cfg.loopPaths, f), `${f} is one of the loop's paths`)
+    assert.equal(isDocument(cfg, f), false, `${f} is no document`)
+  }
+})

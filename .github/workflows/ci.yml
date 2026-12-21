@@ -45,7 +45,10 @@ env:
 # step decides and says, before anything is installed: a pull request of documents alone (the loop config's
 # `documents`: the specs' epics but the loop's, the decision records the loop does not read, the architecture notes,
 # the README) runs only the checks that read them (prose and archcheck, archcheck built alone) in share 1, and skips
-# every other step, share 2 all of them, each job still a success for the ruleset; a push to main (a merge) whose tree
+# every other step, share 2 all of them, each job still a success for the ruleset; a pull request of the loop's own
+# files alone (the loop config's `loopOwn`: .claude/, AGENTS.md, the epics' index, the loop's epic and the decision
+# records the loop reads, none of which a Rust phase reads) skips every step of both shares but prose on Linux's share
+# 1, ending in seconds, while the loop jobs run its tests; a push to main (a merge) whose tree
 # is its pull request head's, which passed on that same tree, runs no tests, and in share 1 compiles (clippy, the build
 # and the tests' build, `--no-run`) only when its compile cache's key is new, so the cache it saves holds what pull
 # requests then restore; any other pull request or push runs every check. The build loop's own tests run in jobs of
@@ -89,8 +92,10 @@ jobs:
           fetch-depth: ${{ github.event_name == 'push' && 2 || 1 }}
       # What this share checks, decided before anything is installed, with the runner's node and git, and said in the
       # step's log: `all`; `documents`, a pull request of documents alone (the loop config's documents, as
-      # .claude/skills/pinax/loop/touches.mjs --documents answers for the range since its base, fetched here), whose
-      # checks (prose, archcheck) run in share 1, the steps the Rust phases need skipped; or `merge`, a push to main
+      # .claude/skills/pinax/loop/touches.mjs --class answers for the range since its base, fetched here), whose
+      # checks (prose, archcheck) run in share 1, the steps the Rust phases need skipped; `loop`, a pull request of the
+      # loop's own files alone (the loop config's loopOwn), which no Rust phase reads, every step skipped but prose on
+      # Linux's share 1, the loop's tests running in the loop jobs; or `merge`, a push to main
       # whose tree is its second parent's, the pull request head whose run passed on that same tree, which runs no
       # tests and compiles only when its compile cache's key is new, in share 1, so the cache it saves holds what pull
       # requests then restore. `run` is whether this share runs any step after this one; a skipped step is the job's
@@ -106,9 +111,9 @@ jobs:
           what=all
           if [[ $EVENT == pull_request ]]; then
             git fetch -q --no-tags --depth=1 origin "$BASE" || true
-            said=$(node .claude/skills/pinax/loop/touches.mjs --documents --since "$BASE" 2>&1) || said="run: what the pull request touches could not be read: $said"
+            said=$(node .claude/skills/pinax/loop/touches.mjs --class --since "$BASE" 2>&1) || said="all: what the pull request touches could not be read: $said"
             echo "$said"
-            if [[ $said == skip:* ]]; then what=documents; fi
+            case ${said%%:*} in documents | loop) what=${said%%:*} ;; esac
           else
             merged=$(git rev-parse -q --verify 'HEAD^2^{tree}' || true)
             if [[ -n $merged && $merged == "$(git rev-parse 'HEAD^{tree}')" ]]; then what=merge; fi
@@ -117,10 +122,15 @@ jobs:
           case $what/${SHARE%/*} in
             documents/1) echo "Documents alone: this share runs the checks that read them (prose, archcheck); formatting, clippy, the build, the tests and the doctests are left out, and the steps only they need are skipped." ;;
             documents/*) run=false; echo "Documents alone: their checks run in share 1; this share's other steps are skipped." ;;
+            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests run in the loop jobs, prose in check (linux, 1/2), and archcheck, which needs a build, in the gate's full check (scripts/dev check)." ;;
             merge/1) echo "A merge whose tree is its pull request head's, which passed: no tests run; clippy, the build and the tests' build run only when the compile cache's key is new, so the cache saved holds what pull requests restore." ;;
             merge/*) run=false; echo "A merge whose tree is its pull request head's, which passed: no tests run, and share 1 keeps the compile cache; this share's other steps are skipped." ;;
           esac
           { echo "what=$what"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
+      # The loop's own files alone: prose, which reads them and needs only the runner's bash and git, in seconds.
+      - name: prose, the loop's own files alone
+        if: steps.what.outputs.what == 'loop' && matrix.share == '1/2'
+        run: scripts/check.d/prose
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         if: steps.what.outputs.run == 'true'
         with: &nix
