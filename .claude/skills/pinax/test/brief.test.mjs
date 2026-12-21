@@ -156,13 +156,98 @@ test("a story whose declared contexts the base holds no crate of declares the ri
   assert.equal(k.loop('brief', 'EP1', 'ST01').status, 0)
 })
 
+// The base holds the crates of the contexts a story names, so the P39 floor (a crate the story creates) stays out of it.
+const holding = (name, declared, contexts, config) => {
+  const w = world(name, { story: { ...declaring(declared), contexts }, config })
+  w.land({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', 'crates/pinax-encryption/src/lib.rs': 'pub fn e() {}\n', 'crates/pinax-git/src/lib.rs': 'pub fn g() {}\n', 'crates/pinax-fs/src/lib.rs': 'pub fn f() {}\n', 'crates/pinax-commits/src/lib.rs': 'pub fn c() {}\n', 'crates/pinax-gitcrypt/src/lib.rs': 'pub fn x() {}\n', 'crates/pinax-gpg/src/lib.rs': 'pub fn p() {}\n' }, 'feat(gate): the crates')
+  w.sh(['git', 'pull', '-q', '--rebase', 'origin', 'main'])
+  return w
+}
+
+test('AC100a: the brief refuses a story declared below high whose Contexts name a context a high row of the risk table holds whole', () => {
+  for (const [declared, contexts, name, row] of [
+    ['low: it adds one function', ['Gate'], 'Gate', "the commit gate or a commit's write set"],
+    ['medium: it touches the gate', ['Kernel', 'Gate'], 'Gate', "the commit gate or a commit's write set"],
+    ['low: it adds one function', ['Encryption'], 'Encryption', 'the encryption state, git-crypt or gpg'],
+    ['low: it adds one function', ['git adapter'], 'git adapter', "the commit gate or a commit's write set"],
+    ['low: it adds one function', ['Commits'], 'Commits', "the commit gate or a commit's write set"],
+    ['low: it adds one function', ['git-crypt adapter'], 'git-crypt adapter', 'the encryption state, git-crypt or gpg'],
+    ['low: it adds one function', ['gpg adapter'], 'gpg adapter', 'the encryption state, git-crypt or gpg'],
+    ['low: it adds one function', ['Kernel', 'Gate', 'Encryption'], 'Gate', "the commit gate or a commit's write set"],
+  ]) {
+    const w = holding(`high-floor-${name.replace(/\W/g, '-')}-${declared.split(':')[0]}`, declared, contexts)
+    const brief = w.loop('brief', 'EP1', 'ST01')
+    assert.equal(brief.status, 1, brief.out + brief.err)
+    const said = brief.out.replace(/\s+/g, ' ')
+    assert.match(said, new RegExp(`declares its risk ${declared.split(':')[0]}, but its Contexts name ${name}`), said)
+    assert.ok(said.includes(row), `names the row ${row}: ${said}`)
+    assert.match(said, /floor at high: declare high at least/)
+    assert.doesNotMatch(said, /the base does not hold/, 'the crate is there: this is not the floor of a crate the story creates')
+  }
+})
+
+test('AC100b: a story declared high is briefed, and one whose Contexts name no context a high row holds whole is briefed at its declared risk', () => {
+  const high = holding('high-floor-ok', 'high: it changes the gate', ['Gate'])
+  const made = high.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(made.status, 0, made.out + made.err)
+  assert.equal(JSON.parse(made.out).risk.level, 'high')
+  // The store's selection is a medium row on two files of File system adapter, not a crate a high row holds whole.
+  for (const contexts of [['Kernel'], ['File system adapter'], ['Kernel', 'File system adapter']]) {
+    const low = holding(`high-floor-none-${contexts.join('-').replace(/\W/g, '-')}`, 'low: it adds one function', contexts)
+    const brief = low.loop('brief', 'EP1', 'ST01', '--json')
+    assert.equal(brief.status, 0, brief.out + brief.err)
+    assert.equal(JSON.parse(brief.out).risk.level, 'low')
+  }
+})
+
+test('AC100b: a context with no crate is briefed at its declared risk whatever its paths overlap', () => {
+  for (const contexts of [['Build and verification'], ['Acceptance tests'], ['Kernel', 'Build and verification']]) {
+    for (const risk of ['low', 'medium']) {
+      const w = holding(`high-floor-nocrate-${contexts.join('-').replace(/\W/g, '-')}-${risk}`, `${risk}: it changes the loop`, contexts)
+      const brief = w.loop('brief', 'EP1', 'ST01', '--json')
+      assert.equal(brief.status, 0, brief.out + brief.err)
+      assert.equal(JSON.parse(brief.out).risk.level, risk)
+    }
+  }
+})
+
+test("AC100a and AC100b: the floor follows the risk table: a high row of a whole crate sets it, a high row of one file of a crate does not", () => {
+  const row = (paths) => (cfg) => cfg.risk.push({ trigger: 'a test row', level: 'high', paths })
+  // File system adapter is held by no high row in the shipped table: a high row of the whole crate sets the floor.
+  const whole = holding('high-floor-table-whole', 'low: it adds one function', ['File system adapter'], row(['crates/pinax-fs/**']))
+  const refused = whole.loop('brief', 'EP1', 'ST01')
+  assert.equal(refused.status, 1, refused.out + refused.err)
+  assert.match(refused.out.replace(/\s+/g, ' '), /its Contexts name File system adapter.*a test row.*floor at high/)
+  // A high row of one file of the crate holds it in part: the story is briefed at the risk it declares.
+  const part = holding('high-floor-table-part', 'low: it adds one function', ['File system adapter'], row(['crates/pinax-fs/src/store.rs']))
+  const made = part.loop('brief', 'EP1', 'ST01', '--json')
+  assert.equal(made.status, 0, made.out + made.err)
+  assert.equal(JSON.parse(made.out).risk.level, 'low')
+  // A crate taken out of the high rows is no longer a floor: the table is the one source.
+  const moved = holding('high-floor-table-out', 'low: it adds one function', ['Gate'], (cfg) => {
+    cfg.risk = cfg.risk.map((r) => ({ ...r, paths: Array.isArray(r.paths) ? r.paths.filter((p) => !p.startsWith('crates/pinax-gate')) : r.paths }))
+  })
+  assert.equal(moved.loop('brief', 'EP1', 'ST01').status, 0)
+})
+
+test("AC100c: the epics index says which contexts set a story's floor at high, and D-010 says a story's Contexts are its own declaration", () => {
+  const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8').replace(/\s+/g, ' ')
+  const format = read('docs/design/epics/index.md').split(' ## ').find((s) => s.startsWith('Format'))
+  assert.match(format, /whose crate a high row of the risk table holds whole/)
+  assert.match(format, /the store's selection/)
+  assert.match(format, /medium at least/)
+  const why = read('docs/design/decisions/d-010-contexts-declared-read-list-computed.md')
+  assert.match(why, /a story's own Contexts are its declaration, which a floor may read/)
+  assert.match(why, /no list of paths predicts a trigger before the code/)
+})
+
 test('what runs before the code follows the declared risk alone: the brief computes no triggers from a list of paths', () => {
-  // Declared low in a context a high trigger's paths hold: the builder's effort follows the call, and no path predicts a
+  // Declared low, its diff in a crate a high trigger's paths hold: the builder's effort follows the call, and no path predicts a
   // trigger or calls a reviewer; the tests are read before the build at every risk (D-028).
   const low = world('declared-low', { story: declaring('low: it adds one function and publishes nothing', 'M: one command') })
   low.land({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', [TOML_FILE]: '[project]\n' }, 'feat(gate): the gate')
   low.sh(['git', 'pull', '-q', '--rebase', 'origin', 'main'])
-  low.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'M', size_reason: 'one command', contexts: ['Gate'] } } })
+  low.answers({ 'epic.json': { ...epicJson(), story: { ...epicJson().story, size: 'M', size_reason: 'one command', contexts: ['Kernel'] } } })
   const made = low.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(made.status, 0, made.out + made.err)
   let brief = JSON.parse(made.out)
