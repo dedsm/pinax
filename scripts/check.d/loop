@@ -5,13 +5,16 @@
 # table's loop row reads too), as .claude/skills/pinax/loop/touches.mjs answers: against origin/main with the working
 # tree's changes, or the range a push made with --since; otherwise this says it skipped them and why, and writes no
 # loop.xml, which the gate takes as no loop change only when no loop path changed. Where it cannot tell, they run.
-# Every test file at once (or the files given, which always run): node --test runs each in a process of its own, in
-# parallel, each file's clones under its own folder (the harness's). Given CHECK_JUNIT (scripts/dev check --junit), its
-# JUnit report goes there as loop.xml, and the readable one to the terminal. The report is written whole or not at all:
-# a run ended early (the check ends the checks beside it when another part fails) leaves no loop.xml for the gate to
-# read.
-#   --shard <i>/<n>   the i-th of n shares of the test files (node --test-shard), the n shares together running each
-#                     file once: CI runs every share, each in a job of its own, beside `scripts/dev check --without loop`.
+# Every test file (or the files given, which always run), each in a node --test process of its own, as many at once
+# as node --test would run (the cores but one), each file's clones under its own folder (the harness's), its output
+# printed whole as it ends. Each file runs under bash's `time`, so its own CPU (its process's and those it started and
+# waited for, git and the loop's steps among them) is known: given CHECK_TESTS (scripts/dev check --junit), one line a
+# file is appended there, `loop`, the file, its wall, its own CPU and the loop steps its tests ran (`<step>:<n>,…`, from
+# LOOP_TEST_STEPS, where the harness notes each). Given CHECK_JUNIT, the files' JUnit reports go there as one loop.xml,
+# written whole or not at all: a run ended early (the check ends the checks beside it when another part fails) leaves
+# no loop.xml for the gate to read.
+#   --shard <i>/<n>   the i-th of n shares of the test files (as node --test-shard deals them: the k-th file, from 1,
+#                     to the share k mod n, n's share 0), the n shares together running each file once: CI runs every share, each in a job of its own, beside `scripts/dev check --without loop`.
 #   --since <rev>     what the change touches is the range <rev>..HEAD (CI: the push's), not the working tree against
 #                     origin/main.
 # The tests build nothing and read nothing the check builds, so the check starts them first, beside its Rust phases:
@@ -27,7 +30,7 @@ while (($#)); do
         echo "check.d/loop: --shard takes <i>/<n>, 1 <= i <= n, not '${2-}'" >&2
         exit 2
       fi
-      shard=("--test-shard=$i/$n")
+      shard=("$i" "$n")
       shift 2
       ;;
     --since)
@@ -51,18 +54,63 @@ if ((!$#)); then
   fi
   echo "check.d/loop: the loop's tests run: ${touches#run: }"
 fi
-report=()
-if [[ -n ${CHECK_JUNIT-} ]]; then
-  report=(--test-reporter=junit "--test-reporter-destination=$CHECK_JUNIT/loop.xml.part" --test-reporter=spec --test-reporter-destination=stdout)
+files=("$@")
+((${#files[@]})) || files=(.claude/skills/pinax/test/*.test.mjs)
+if ((${#shard[@]})); then
+  mine=()
+  for ((k = 0; k < ${#files[@]}; k++)); do (((k + 1) % shard[1] == shard[0] % shard[1])) && mine+=("${files[k]}"); done
+  files=(${mine[@]+"${mine[@]}"})
 fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+us() { local t=${EPOCHREALTIME/[.,]/}; echo "$((10#$t))"; }
+ms() { local v=${1/[.,]/}; echo "$((10#$v))"; }
+seconds() { printf '%d.%03d' "$(($1 / 1000))" "$(($1 % 1000))"; }
+# one <k>: the k-th file, alone, timed; its output, its JUnit report, its steps and its times in $work/<k>.*.
+one() {
+  local k=$1 file=${files[$1]} status=0 began TIMEFORMAT='%3U %3S'
+  began=$(us)
+  { time LOOP_TEST_STEPS=$work/$k.steps node --test --test-reporter=junit "--test-reporter-destination=$work/$k.xml" \
+    --test-reporter=spec --test-reporter-destination=stdout "$file" >"$work/$k.out" 2>&1 || status=$?; } 2>"$work/$k.cpu"
+  local user=0.000 system=0.000
+  read -r user system <"$work/$k.cpu" || true
+  local steps=
+  [[ -f $work/$k.steps ]] && steps=$(sort "$work/$k.steps" | uniq -c | awk '{ printf "%s%s:%s", (NR > 1 ? "," : ""), $2, $1 }')
+  printf 'loop\t%s\t%s\t%s\t%s\n' "${file##*/}" "$(seconds "$((($(us) - began) / 1000))")" "$(seconds "$(($(ms "$user") + $(ms "$system")))")" "$steps" >"$work/$k.row"
+  return "$status"
+}
+cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+most=$((cores > 1 ? cores - 1 : 1))
 status=0
-if (($#)); then
-  node --test ${shard[@]+"${shard[@]}"} ${report[@]+"${report[@]}"} "$@" || status=$?
-else
-  node --test ${shard[@]+"${shard[@]}"} ${report[@]+"${report[@]}"} .claude/skills/pinax/test/*.test.mjs || status=$?
+declare -A running=()
+# finish: the next file to end, its output printed whole, its verdict kept.
+finish() {
+  local who= s=0
+  wait -n -p who "${!running[@]}" || s=$?
+  [[ -n $who ]] || return 0
+  cat "$work/${running[$who]}.out"
+  ((s == 0 || status != 0)) || status=$s
+  unset "running[$who]"
+}
+for ((k = 0; k < ${#files[@]}; k++)); do
+  while ((${#running[@]} >= most)); do finish; done
+  one "$k" &
+  running[$!]=$k
+done
+while ((${#running[@]})); do finish; done
+if [[ -n ${CHECK_TESTS-} ]]; then
+  for ((k = 0; k < ${#files[@]}; k++)); do cat "$work/$k.row" >>"$CHECK_TESTS" 2>/dev/null || true; done
 fi
-# Node ended by a signal (128 and over) wrote part of its report at most: it is dropped, never published.
+# One report of every file's test cases, written whole: a run ended by a signal never gets here.
 if [[ -n ${CHECK_JUNIT-} ]]; then
-  if ((status < 128)); then mv "$CHECK_JUNIT/loop.xml.part" "$CHECK_JUNIT/loop.xml"; else rm -f "$CHECK_JUNIT/loop.xml.part"; fi
+  {
+    echo '<?xml version="1.0" encoding="utf-8"?>'
+    echo '<testsuites>'
+    for ((k = 0; k < ${#files[@]}; k++)); do
+      [[ -f $work/$k.xml ]] && sed -e '/^<?xml/d' -e '/^<testsuites>$/d' -e '/^<\/testsuites>$/d' "$work/$k.xml"
+    done
+    echo '</testsuites>'
+  } >"$CHECK_JUNIT/loop.xml.part"
+  mv "$CHECK_JUNIT/loop.xml.part" "$CHECK_JUNIT/loop.xml"
 fi
 exit "$status"

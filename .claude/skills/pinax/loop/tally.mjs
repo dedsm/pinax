@@ -455,6 +455,127 @@ const ciBuildOf = (r) => {
   return { story: r.story, at: r.at, recorded: true, run: walls.length ? Math.max(...walls) : null, longest, jobs, cold: r.ci.cold ?? null, phases }
 }
 
+// The test suites' speed, from each landed build's last check that measured its tests (its report's suite):
+// the machine, whether it ran noisy, and each suite with its tests' CPU divided by the run's speed factor. Seconds are
+// comparable only on the machine that measured them (its host, processor and cores), so a suite's CPU, its critical
+// path and a test's CPU are set against the median of the same machine's last `last` quiet builds before each; a
+// noisy build (a load past its cores) is kept, enters no median and raises no flag; a flag needs growth past
+// `threshold`, by `least` CPU seconds at least, in each of the machine's last `consecutive` quiet builds, never one
+// reading. A count and a share are the same anywhere: a test's share of its suite's CPU is set against the median of
+// every machine's last quiet builds, flagged the same way, and each suite's count against the build before.
+const SPEED = { threshold: 1.25, last: 10, consecutive: 2, least: 1, share_least: 0.02 }
+const machineKey = (m) => (m ? `${m.id}|${m.cpu}|${m.cores}` : null)
+const speedBuildOf = (r) => {
+  const s = [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => x?.suites && typeof x.suites === 'object')
+  if (!s) return null
+  // Each suite's tests by name, built once: health looks each test up in every build it sets against.
+  const byName = Object.fromEntries(Object.entries(s.suites).map(([suite, x]) => [suite, new Map((x.tests || []).map((t) => [t.name, t]))]))
+  return { story: r.story, at: r.at, machine: s.machine || null, key: machineKey(s.machine), noisy: s.noisy === true, suites: s.suites, byName }
+}
+const itemOf = (b, suite, name) => b.byName[suite]?.get(name) || null
+const speedHealthOf = (cfg, measured) => {
+  const h = { ...SPEED, ...(cfg.health.speed || {}) }
+  const latest = measured[measured.length - 1] || null
+  if (!latest) return { latest: null, machine: null, noisy: null, flags: [], counts: {}, line: 'test speed: no landed build measured its tests yet' }
+  const quiet = measured.filter((b) => !b.noisy)
+  const ofMachine = quiet.filter((b) => b.key === latest.key)
+  // The value of a measure in a build, and whether it grew against the median of the `last` builds before it in `pool`.
+  const grew = (pool, b, valueOf, least) => {
+    const v = valueOf(b)
+    const before = pool.slice(0, pool.indexOf(b)).map(valueOf).filter(Number.isFinite).slice(-h.last)
+    if (!Number.isFinite(v) || !before.length) return null
+    const m = median(before)
+    return v > m * h.threshold && v - m >= least ? { value: v, median: round(m, 3) } : null
+  }
+  // A measure flagged when each of the last `consecutive` builds of the pool, the latest among them, grew.
+  const flags = []
+  const run = (pool, kind, suite, name, valueOf, least) => {
+    const lastOnes = pool.slice(-h.consecutive)
+    if (latest.noisy || lastOnes.length < h.consecutive || lastOnes[lastOnes.length - 1] !== latest) return
+    const each = lastOnes.map((b) => grew(pool, b, valueOf, least))
+    if (each.every(Boolean)) flags.push({ kind, suite, ...(name ? { name } : {}), value: each[each.length - 1].value, median: each[each.length - 1].median, builds: lastOnes.map((b) => b.story) })
+  }
+  for (const [suite, x] of Object.entries(latest.suites)) {
+    run(ofMachine, 'cpu', suite, null, (b) => b.suites[suite]?.cpu_norm, h.least)
+    run(ofMachine, 'critical', suite, x.critical?.name, (b) => b.suites[suite]?.critical?.cpu_norm, h.least)
+    for (const t of x.tests || []) {
+      run(ofMachine, 'test', suite, t.name, (b) => itemOf(b, suite, t.name)?.cpu_norm, h.least)
+      run(quiet, 'share', suite, t.name, (b) => itemOf(b, suite, t.name)?.share, h.share_least)
+    }
+  }
+  flags.sort((a, b) => `${a.kind} ${a.suite} ${a.name || ''}`.localeCompare(`${b.kind} ${b.suite} ${b.name || ''}`))
+  const prev = measured[measured.length - 2] || null
+  const counts = Object.fromEntries(Object.entries(latest.suites).map(([suite, x]) => [suite, { count: x.count, before: prev?.suites[suite]?.count ?? null, against: prev?.story || null }]))
+  const signed = (n) => `${n < 0 ? '' : '+'}${n}`
+  const countText = Object.entries(counts).map(([suite, c]) => `${suite} ${c.count} tests${c.before === null ? '' : ` (${signed(c.count - c.before)})`}`).join(', ')
+  const medianOf = (valueOf) => {
+    const xs = ofMachine.filter((b) => b !== latest).map(valueOf).filter(Number.isFinite).slice(-h.last)
+    return xs.length ? round(median(xs), 1) : null
+  }
+  const suiteText = Object.entries(latest.suites)
+    .map(([suite, x]) => {
+      const m = medianOf((b) => b.suites[suite]?.cpu_norm)
+      return `${suite} ${x.cpu_norm ?? x.cpu} CPU s${m === null ? ', no median of its machine yet' : ` (median ${m})`}, critical path ${x.critical?.name} ${x.critical?.cpu_norm ?? '?'} CPU s`
+    })
+    .join('; ')
+  const flagText = (f) =>
+    f.kind === 'share'
+      ? `${f.suite} ${f.name}'s share ${f.value} past ${Math.round(h.threshold * 100)}% of its median ${f.median} over ${f.builds.join(', ')}`
+      : `${f.suite} ${f.kind === 'cpu' ? 'suite' : f.kind === 'critical' ? `critical path (${f.name})` : f.name} ${f.value} CPU s past ${Math.round(h.threshold * 100)}% of its median ${f.median} over ${f.builds.join(', ')}`
+  const where = `test speed of ${latest.story} on ${latest.machine?.id || 'an unrecorded machine'}`
+  const line = latest.noisy
+    ? `${where}: noisy (a load past its cores): kept, set against nothing, no flag; counts ${countText}`
+    : `${where}: ${suiteText}; counts ${countText}; flagged: ${flags.map(flagText).join('; ') || 'none'}`
+  return { latest: latest.story, machine: latest.machine?.id || null, noisy: latest.noisy, flags, counts, threshold: h.threshold, line }
+}
+// The costliest tests and files: by local CPU (the median of each over the last quiet builds' divided figures) and,
+// apart, by CI's wall on each runner kind (the median of each over its jobs' runs of that kind); and the tests each
+// build added, against the build measured before it, with their cost.
+const TOP = 10
+const ranked = (byName, field) =>
+  [...byName]
+    .map(([name, xs]) => ({ name, [field]: round(median(xs), 3) }))
+    .sort((a, b) => b[field] - a[field] || a.name.localeCompare(b.name))
+    .slice(0, TOP)
+const speedTallyOf = (cfg, measured, every) => {
+  const h = { ...SPEED, ...(cfg.health.speed || {}) }
+  const local = {}
+  for (const b of measured.filter((x) => !x.noisy).slice(-h.last)) {
+    for (const [suite, x] of Object.entries(b.suites)) {
+      const m = (local[suite] = local[suite] || new Map())
+      for (const t of x.tests || []) if (Number.isFinite(t.cpu_norm)) m.set(t.name, [...(m.get(t.name) || []), t.cpu_norm])
+    }
+  }
+  const ci = {}
+  for (const r of every.slice(-h.last)) {
+    for (const run of Array.isArray(r.ci?.runs) ? r.ci.runs : []) {
+      for (const j of run.jobs || []) {
+        if (!j.runner || !Array.isArray(j.tests)) continue
+        const m = (ci[j.runner] = ci[j.runner] || new Map())
+        for (const t of j.tests) if (Number.isFinite(t.seconds)) m.set(t.name, [...(m.get(t.name) || []), t.seconds])
+      }
+    }
+  }
+  // Each suite set against the last earlier build that ran it: a check that skipped the loop's tests adds none.
+  const added = []
+  measured.forEach((b, i) => {
+    const tests = Object.keys(b.suites)
+      .sort()
+      .flatMap((suite) => {
+        const before = measured.slice(0, i).reverse().find((x) => x.suites[suite])
+        return before ? (b.suites[suite].tests || []).filter((t) => !itemOf(before, suite, t.name)).map((t) => ({ suite, name: t.name, cpu_norm: t.cpu_norm ?? null })) : []
+      })
+    if (tests.length) added.push({ story: b.story, tests })
+  })
+  return {
+    costliest: {
+      local: Object.fromEntries(Object.keys(local).sort().map((suite) => [suite, ranked(local[suite], 'cpu_norm')])),
+      ci: Object.fromEntries(Object.keys(ci).sort().map((kind) => [kind, ranked(ci[kind], 'seconds')])),
+    },
+    added: added.slice(-h.last),
+  }
+}
+
 // The jobs of a build whose cache the ci step named cold.
 const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 
@@ -911,13 +1032,19 @@ export const tallyOf = (root, cfg) => {
     .map((key) => ({ size: key, ...(baselineOf(cfg, key, all, root) || {}) }))
     .filter((b) => Number.isFinite(b.dollars))
     .map((b) => {
-      const where = b.at ? `, recorded ${b.at} by the tally at ${String(b.commit || 'an unnamed commit').slice(0, 12)}, from ${(b.builds || []).join(', ') || 'no builds'}` : b.from ? `, from ${b.from}` : ''
+      // A settled entry names the decision that set it.
+      const by = b.decision ? `, set by ${b.decision}` : ''
+      const tallied = b.commit ? ` by the tally at ${String(b.commit).slice(0, 12)}` : ''
+      const where = b.at ? `, recorded ${b.at}${tallied}${by}, from ${(b.builds || []).join(', ') || 'no builds'}` : b.from ? `, from ${b.from}` : ''
       const measured = b.measured ? `, ${money(b.measured.dollars)} at the prices of ${b.measured.prices}` : ''
       return { ...b, text: `baseline ${b.size}: ${money(b.dollars)}${measured} and ${b.minutes} min${b.provisional ? ', provisional' : ''}${where}` }
     })
   // CI and the full check beside each landed build, and CI's health (AC73).
   const ciBuilds = every.map(ciBuildOf)
   const ci = { builds: ciBuilds.slice(-(cfg.health.last || 20)), ...ciHealthOf(cfg, ciBuilds) }
+  // The test suites' speed, over every landed build that measured its tests.
+  const measuredSpeed = every.map(speedBuildOf).filter(Boolean)
+  const speed = { ...speedHealthOf(cfg, measuredSpeed), ...speedTallyOf(cfg, measuredSpeed, every) }
 
   // Where each role's work went, by dollars and by kind of token, and how much of it read facts a script could give:
   // every read, the shell's included where the run's transcripts are still there.
@@ -1136,6 +1263,7 @@ export const tallyOf = (root, cfg) => {
     line,
     baselines,
     ci,
+    speed,
     passed_over: passedOver.map((p) => ({ file: p.file, why: p.why })),
     apart: apart.map((r) => ({ story: r.story, at: r.at, split: ranOf(cfg, r).split, from: ranOf(cfg, r).from, briefed: r.models?.builder?.model || null })),
     fit,
@@ -1165,6 +1293,12 @@ const LINES = {
   health: (t, cfg) => [t.line, ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
   ci: (t, cfg) => [t.ci.line, t.ci.baseline_text, ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText)],
   phases: (t, cfg) => t.ci.builds.filter((b) => b.recorded || b.phases).slice(-5).map((b) => `check ${b.story}: phases ${(b.phases || []).map((p) => `${p.name} ${p.seconds} s${Number.isFinite(p.cpu) ? ` (${p.cpu} CPU s)` : ''}`).join(', ') || 'not recorded'}`),
+  speed: (t, cfg) => [
+    t.speed.line,
+    ...Object.entries(t.speed.costliest.local).map(([suite, xs]) => `costliest ${suite} tests by local CPU: ${xs.map((x) => `${x.name} ${x.cpu_norm} s`).join(', ')}`),
+    ...Object.entries(t.speed.costliest.ci).map(([kind, xs]) => `costliest tests on CI's ${kind}, by wall: ${xs.map((x) => `${x.name} ${x.seconds} s`).join(', ')}`),
+    ...t.speed.added.map((a) => `${a.story} added: ${a.tests.map((x) => `${x.suite} ${x.name} ${x.cpu_norm ?? '?'} CPU s`).join(', ')}`),
+  ],
   passed_over: (t, cfg) => passedOverText(t),
   roles: (t, cfg) => t.roles.map(
     (r) =>
@@ -1294,10 +1428,12 @@ export const health = async () => {
     ...t.baselines.map((b) => b.text),
     t.ci.line,
     t.ci.baseline_text,
+    t.speed.line,
     ...(t.retro.due ? [`retro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}`] : []),
   ].join('\n')
   const { builds: _, ...ci } = t.ci
-  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, apart: t.apart, model_trials: t.model_trials, retro: t.retro }, text }
+  const { costliest: _c, added: _a, ...speed } = t.speed
+  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, speed, apart: t.apart, model_trials: t.model_trials, retro: t.retro }, text }
 }
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a
@@ -1346,6 +1482,11 @@ const proposerBrief = (root, cfg) => {
     '',
     `For any other path, \`node ${path.join(root, cfg.home, 'loop.mjs')} retro facts <path>...\` says whether it is in the loop and which guarantee it enforces.`,
     '',
+    "## The test suites' speed",
+    '',
+    "Every retro answers for the test suites' speed, a measure every change answers to (David's decision of 2026-12-21). The tally's `speed` gives it: each suite's CPU divided by its run's speed factor, its critical path and its tests' CPU, set only against the same machine's median; a noisy run (a load past its machine's cores) set against nothing; counts and shares across machines; `costliest`, the costliest tests and loop test files by local CPU and by CI's wall on each runner kind; and `added`, the tests each build added with their cost.",
+    'Answer it in the block, as `"test_speed"`: either `{"proposal": "<the title of a proposal in this block>"}`, a proposal that makes the suites cheaper with its arithmetic from this measure (the CPU seconds or the wall it saves, on which machine or runner kind), or `{"none": "<reason>"}`, the measure\'s reason none is needed (its figures: no suite, critical path or test grown, and the costliest left as they are and why). A block that answers neither is not recorded.',
+    '',
     '## What each proposal carries',
     '',
     '- `files`: the paths it would change.',
@@ -1355,7 +1496,7 @@ const proposerBrief = (root, cfg) => {
     'End with one fenced JSON block:',
     '',
     '```json',
-    '{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "design", "why": "..."}}]}',
+    '{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "design", "why": "..."}}], "test_speed": {"none": "..."}}',
     '```',
   ]
   const file = path.join(dir, 'brief.md')
@@ -1378,6 +1519,17 @@ const record = (root, cfg, rest) => {
   // Each proposal carries the files it would touch, its expectations and its advice, or none of the block is recorded.
   const wrong = data.proposals.flatMap((p, i) => assessmentOf(cfg, p).map((why) => `proposal ${i + 1} (${String(p?.title || 'untitled')}): ${why}`))
   if (wrong.length) return { status: 1, text: `the proposer ${agent.id} left proposals unassessed, so none is recorded:\n  ${wrong.join('\n  ')}` }
+  // The test suites' speed, answered every retro: a proposal of this block, or the measure's reason none is needed.
+  const speed = data.test_speed
+  const titles = data.proposals.map((p) => String(p?.title || ''))
+  const byProposal = speed && typeof speed.proposal === 'string' && titles.includes(speed.proposal)
+  const byReason = speed && typeof speed.none === 'string' && speed.none.trim()
+  if (!byProposal && !byReason) {
+    return {
+      status: 1,
+      text: `the proposer ${agent.id} did not answer for the test suites' speed, so nothing is recorded: its block needs "test_speed", {"proposal": "<a title of its proposals>"} or {"none": "<the measure's reason none is needed>"}${speed?.proposal ? `; no proposal of the block is titled ${JSON.stringify(speed.proposal)}` : ''}`,
+    }
+  }
   const t = tallyOf(root, cfg)
   const at = now()
   const list = mergedList(root, cfg)
@@ -1402,7 +1554,8 @@ const record = (root, cfg, rest) => {
   writeJson(proposalsFile(root, cfg), list)
   const dir = sharedDir(root)
   fs.mkdirSync(dir, { recursive: true })
-  const entry = { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), agent: agent.id }
+  const testSpeed = byProposal ? { proposal: added[titles.indexOf(speed.proposal)].id } : { none: speed.none.trim() }
+  const entry = { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), test_speed: testSpeed, agent: agent.id }
   fs.appendFileSync(path.join(dir, 'retros.jsonl'), `${JSON.stringify(entry)}\n`)
   return {
     data: entry,

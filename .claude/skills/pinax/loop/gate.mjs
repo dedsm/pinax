@@ -38,6 +38,7 @@ import {
   measure,
   junitFailures,
   junitNames,
+  junitCases,
   now,
   patchOf,
   readBrief,
@@ -89,6 +90,7 @@ export const gate = async () => {
   // What the full check took, measured as it runs, so no one times the suite by hand: its wall, and each phase's wall
   // and own CPU as the check wrote them. The machine's CPU and load are no measure of the change (ST80).
   const suite = { wall_seconds: Math.round(Date.now() - since) / 1000, ...phasesAgainst(root, cfg, story, from, reports, since) }
+  Object.assign(suite, speedOf(reports, since, suite.phases))
   if (check.status !== 0) {
     const failed = junitFailures(reports, since)
     why.push(...(failed.length ? saidOf(failed) : [`the full check failed (exit ${check.status})`]))
@@ -209,6 +211,7 @@ export const gate = async () => {
     `  the full check: ${suite.wall_seconds} s wall`,
     `  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s wall${p.cpu === null ? '' : `, ${p.cpu} CPU s`}`).join('; ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`,
     ...(suite.phases ? measuredText(suite) : []),
+    ...speedText(suite),
     ...(suite.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s own CPU: ${suite.grew.map((g) => `${g.name} ${g.cpu} CPU s (was ${g.before} CPU s)`).join(', ')}`] : []),
     ...(briefed.length ? ['', `reviewers due, their briefs written (start ${briefed.length > 1 ? 'them in one message' : 'it'}, then review record):`, ...briefed] : []),
   ].join('\n')
@@ -311,7 +314,12 @@ const phasesOf = (dir, since) => {
     .map((l) => l.split('\t'))
     .filter((r) => r.length >= 3 && r[0])
   const phases = rows
-    .map(([name, a, b, cpu]) => ({ name, seconds: round1(Number(b) - Number(a)), cpu: numberOf(cpu) === null ? null : round1(Number(cpu)) }))
+    .map(([name, a, b, cpu, , , l0, l1]) => ({
+      name,
+      seconds: round1(Number(b) - Number(a)),
+      cpu: numberOf(cpu) === null ? null : round1(Number(cpu)),
+      ...(numberOf(l0) !== null && numberOf(l1) !== null ? { load: { start: Number(l0), end: Number(l1) } } : {}),
+    }))
     .filter((r) => Number.isFinite(r.seconds))
   const counted = (i) => {
     const pairs = rows.filter((r) => numberOf(r[i]) !== null).map((r) => [r[0], Number(r[i])])
@@ -390,6 +398,76 @@ const phasesAgainst = (root, cfg, story, from, reports, since) => {
     if (p.cpu > was.cpu * threshold && p.cpu - was.cpu >= least) grew.push({ name: p.name, cpu: p.cpu, before: was.cpu })
   }
   return { ...own, against: last.story, before: last.phases, grew, apart }
+}
+
+// The test suites' speed as this run of the check measured it: the machine it ran on and its speed factor
+// (machine.json, which the check writes before any phase), whether it ran noisy (a load past the machine's cores when
+// the check began: kept, and set against nothing), and each suite (the workspace's, `cargo`, and the loop's) with
+// its tests (tests.tsv: a workspace test or a loop test file a line, its wall and own CPU, a loop file's steps), each
+// test's CPU also divided by the speed factor (null with no factor), its share of its suite's CPU, the suite's test
+// count (the loop's from its JUnit report, its files apart) and its critical path: the longest test by CPU, which
+// bounds the wall of a suite whose tests run side by side, or the longest file of the loop's, whose tests run one
+// after another. Nothing when the check wrote no tests.tsv.
+const round3 = (n) => Math.round(n * 1000) / 1000
+const fresh = (file, since) => {
+  try {
+    return fs.statSync(file).mtimeMs >= since - 5000 ? fs.readFileSync(file, 'utf8') : null
+  } catch {
+    return null
+  }
+}
+const stepsOf = (text) =>
+  Object.fromEntries(
+    String(text || '')
+      .split(',')
+      .map((x) => x.split(':'))
+      .filter(([name, n]) => name && Number.isFinite(Number(n)))
+      .map(([name, n]) => [name, Number(n)]),
+  )
+const speedOf = (dir, since, phases) => {
+  const rows = fresh(path.join(dir, 'tests.tsv'), since)
+  let machine = null
+  try {
+    machine = JSON.parse(fresh(path.join(dir, 'machine.json'), since) || 'null')
+  } catch {}
+  // Noisy by the load when the check began: its own side-by-side work loads the machine past its cores every run, so
+  // the phases' loads are records, never the verdict.
+  const noisy = machine && Number.isFinite(machine.cores) && Number.isFinite(machine.load) ? machine.load > machine.cores : null
+  if (!rows) return machine ? { machine, noisy } : {}
+  const factor = Number.isFinite(machine?.speed?.factor) && machine.speed.factor > 0 ? machine.speed.factor : null
+  const suites = {}
+  for (const [suite, name, wall, cpu, steps] of rows.split('\n').filter(Boolean).map((l) => l.split('\t'))) {
+    if (!name || !Number.isFinite(Number(wall)) || !Number.isFinite(Number(cpu))) continue
+    const test = { name, seconds: Number(wall), cpu: Number(cpu), cpu_norm: factor ? round3(Number(cpu) / factor) : null, ...(suite === 'loop' ? { steps: stepsOf(steps) } : {}) }
+    ;(suites[suite] = suites[suite] || []).push(test)
+  }
+  const loopCases = fresh(path.join(dir, 'loop.xml'), since) === null ? null : junitCases(path.join(dir, 'loop.xml')).length
+  const out = {}
+  for (const [name, tests] of Object.entries(suites)) {
+    const cpu = round3(tests.reduce((n, t) => n + t.cpu, 0))
+    for (const t of tests) t.share = cpu > 0 ? round3(t.cpu / cpu) : null
+    const top = tests.reduce((m, t) => (!m || t.cpu > m.cpu ? t : m), null)
+    out[name] = {
+      count: name === 'loop' && loopCases !== null ? loopCases : tests.length,
+      ...(name === 'loop' ? { files: tests.length } : {}),
+      cpu,
+      cpu_norm: factor ? round3(cpu / factor) : null,
+      critical: { name: top.name, cpu_norm: top.cpu_norm },
+      tests,
+    }
+  }
+  return { machine, noisy, suites: out }
+}
+// What the gate says of the run's speed: its machine and factor, the suites' counts and CPU, and a noisy run named.
+const speedText = (suite) => {
+  const lines = []
+  const m = suite.machine
+  if (m) lines.push(`  measured on ${m.id} (${m.cpu}, ${m.cores} cores), speed factor ${m.speed?.factor ?? 'unknown'}`)
+  if (suite.noisy) lines.push(`  noisy: a load of ${m.load} when the check began, past the machine's ${m.cores} cores: kept, set against nothing, and no flag`)
+  for (const [name, x] of Object.entries(suite.suites || {})) {
+    lines.push(`  ${name} suite: ${x.count} tests${x.files ? ` in ${x.files} files` : ''}, ${x.cpu} CPU s${x.cpu_norm === null ? '' : ` (${x.cpu_norm} at the factor)`}, critical path ${x.critical.name}`)
+  }
+  return lines
 }
 
 // How the gate says its phases were measured: cold (and what compiled), or with nothing alike to set them against.
@@ -971,6 +1049,20 @@ export const ci = async () => {
       return null
     }
   }
+  // A completed run's artifacts, downloaded once into the story's records (each a folder named as its job uploaded it),
+  // or null when it has none or gh cannot give them: each check and loop job uploads its JUnit reports and machine.
+  const artifactsOf = (id) => {
+    const into = path.join(dir, 'ci-artifacts', String(id))
+    if (!fs.existsSync(into)) {
+      const got = gh(['run', 'download', String(id), '--dir', `${into}.part`], call * 1000)
+      if (got.status !== 0) {
+        fs.rmSync(`${into}.part`, { recursive: true, force: true })
+        return null
+      }
+      fs.renameSync(`${into}.part`, into)
+    }
+    return into
+  }
   // Waits a poll's length, never so long that the looks after it could pass the bound: whether there is time to look
   // again.
   const wait = (until) => {
@@ -986,10 +1078,25 @@ export const ci = async () => {
   while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = list()
   for (const r of runs) {
     const jobs = jobsOf(r.databaseId)
+    const artifacts = r.status === 'completed' ? artifactsOf(r.databaseId) : null
     r.jobs = (jobs || []).map((j) => {
       const [started, ended] = [stamp(j.startedAt), j.status === 'completed' ? stamp(j.completedAt) : null]
       const cache = cacheOf(cfg, j)
-      return { name: j.name, status: j.status, conclusion: j.conclusion || null, state: jobState(j), started, ended, wall_seconds: secondsBetween(started, ended), cache, cold: cache === null ? null : cache === 'cold' }
+      const { tests, machine } = jobTestsOf(artifacts, j.name)
+      return {
+        name: j.name,
+        status: j.status,
+        conclusion: j.conclusion || null,
+        state: jobState(j),
+        started,
+        ended,
+        wall_seconds: secondsBetween(started, ended),
+        cache,
+        cold: cache === null ? null : cache === 'cold',
+        tests,
+        machine,
+        runner: machine?.kind || null,
+      }
     })
     const ends = r.jobs.map((j) => j.ended).filter(Boolean).sort()
     r.wall_seconds = r.status === 'completed' ? secondsBetween(stamp(r.startedAt) || stamp(r.createdAt), ends.pop() || stamp(r.updatedAt)) : null
@@ -1084,6 +1191,25 @@ export const ci = async () => {
     ]),
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
+}
+
+// A CI job's tests as its artifact holds them: `junit-<its name>`, every run of characters but letters and
+// digits a `-`, as ci.yml names it. Each workspace test's wall from cargo.xml (its binary and name), each loop test
+// file's from loop.xml (the sum of its tests', which run one after another), and the machine it ran on. CI gives no
+// per-test CPU worth comparing; its walls are set only against runs of the same runner kind. Nulls when the job
+// uploaded none.
+const artifactName = (job) => `junit-${String(job).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+const jobTestsOf = (artifacts, job) => {
+  const at = artifacts && path.join(artifacts, artifactName(job))
+  if (!at || !fs.existsSync(at)) return { tests: null, machine: null }
+  const tests = junitCases(path.join(at, 'cargo.xml')).map((c) => ({ suite: 'cargo', name: `${c.classname} ${c.name}`, seconds: c.seconds }))
+  const files = new Map()
+  for (const c of junitCases(path.join(at, 'loop.xml'))) {
+    const file = path.basename(c.file || 'unknown')
+    files.set(file, Math.round(((files.get(file) || 0) + (c.seconds || 0)) * 1000) / 1000)
+  }
+  tests.push(...[...files].map(([name, seconds]) => ({ suite: 'loop', name, seconds })))
+  return { tests, machine: readJson(path.join(at, 'machine.json')) || null }
 }
 
 // A time GitHub gives, or null: an unset one (a job not ended reads 0001-01-01) is none.

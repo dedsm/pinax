@@ -66,11 +66,14 @@ $ARGUMENTS
    what it says.`, and nothing else (it runs at high effort whatever this session's, as that agent sets it): the brief the loop wrote and records is the proposer's one source, never a prompt
    of your own (a summary of the tally, a list of questions), which `retro record` cannot set against it. Each
    proposal it ends with names its files, its expectations in the tally's units (a size, dollars or minutes, a change
-   per build) and its advice, obvious or design with a one-line reason.
+   per build) and its advice, obvious or design with a one-line reason. Its block also answers for the test suites'
+   speed, every retro (`test_speed`): the title of one of its proposals, made from that measure with its arithmetic,
+   or the measure's reason none is needed.
 4. **Record**: `node .claude/skills/pinax/loop/loop.mjs retro record <agent id>` puts its proposals in
    `docs/design/proposals.json`, each with its id, the state open, the script's facts for its files (never the
    proposer's word), its expectations and its advice, and marks the retro done; it refuses a block in which a proposal
-   lacks them, and records none of it: start the proposer again. Every proposal waits for the owner whatever its advice.
+   lacks them, or that answers neither way for the test suites' speed, and records none of it: start the proposer
+   again. Every proposal waits for the owner whatever its advice.
 5. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
    through the spec path `next` names: the gate, a spec reviewer, ready, push.
 6. **Decide**: when the owner decides on a proposal, record it with

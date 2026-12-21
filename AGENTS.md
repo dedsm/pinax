@@ -154,6 +154,13 @@ flags a run past its CI baseline by the threshold, a warm job past its own media
 threshold, and a loop share longer than every other job (`health.ci`), printing the ceiling as a target with the longest
 job's gap to it, and a run with a cold job named and left out of the baseline; and the general reviewer asks
 whether a change adds time, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
+The test suites' speed is a measure every change answers to too, and every retro asks for it: the full check records
+each workspace test's and each loop test file's CPU (its processes' included) and wall, the machine it ran on with a
+speed factor from a fixed workload, and the load at each phase's start and end; CI's jobs record each test's wall
+with their runner's kind. Locally it is measured by CPU divided by the speed factor, by counts and by shares, never by
+wall; on CI by each test's wall: seconds are set only against the same machine's (CI's against the same runner
+kind's), a run begun under a load past its cores is recorded as noisy and judged by nothing, and counts and shares are
+compared across machines.
 
 `test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
 network, no agents, no display. Crates are fetched before the sandbox starts. A test that needs the network is wrong.

@@ -2,7 +2,10 @@
 // file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, bulk, briefText } from './harness.mjs'
+import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, briefText } from './harness.mjs'
+
+// `n` numbered lines of 40 bytes each: 1,000 of them pass the 32 KB a file is given whole.
+const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
 
 test("each reviewer's brief inlines the diff of the range it reviews: the whole change, the tests commit, the fixes", () => {
   // At high risk, a reviewer of the tests commit reads its diff alone.

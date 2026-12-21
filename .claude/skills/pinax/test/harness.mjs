@@ -51,7 +51,9 @@ esac
 `
 export const FAKE_GH = `#!/usr/bin/env bash
 # A stand-in for gh, each call logged in $FAKE_DIR/gh-calls: run list answers runs-<commit>.json for the commit it names
-# when there is one, else runs.json; run view <id> answers jobs-<id>.json (else no jobs); run rerun and watch end at once.
+# when there is one, else runs.json; run view <id> answers jobs-<id>.json (else no jobs); run download <id> --dir <dir>
+# copies the artifacts of artifacts-<id>/ (a folder each) into <dir> (none: it fails, as gh does); run rerun and watch
+# end at once.
 echo "$*" >> "$FAKE_DIR/gh-calls"
 F=$FAKE_DIR; code() { cat "$F/$1.exit" 2>/dev/null || echo 0; }
 n=$(cat "$F/pr-number" 2>/dev/null || echo 5); url=https://github.test/o/r/pull/$n
@@ -65,6 +67,10 @@ case "$1 $2" in
     for a in "$@"; do if [[ -f $FAKE_DIR/runs-$a.json ]]; then runs=$FAKE_DIR/runs-$a.json; fi; done
     cat "$runs" ;;
   "run view") if [[ -f $FAKE_DIR/jobs-$3.json ]]; then cat "$FAKE_DIR/jobs-$3.json"; else echo '{"jobs":[]}'; fi ;;
+  "run download")
+    id=$3 d=; while [[ $# -gt 0 ]]; do [[ $1 == --dir || $1 == -D ]] && d=$2; shift; done
+    [[ -d $FAKE_DIR/artifacts-$id && -n $d ]] || { echo 'no valid artifacts found to download' >&2; exit 1; }
+    mkdir -p "$d"; cp -R "$FAKE_DIR/artifacts-$id"/. "$d"/ ;;
   "run rerun") exit 0 ;;
   "run watch") exit 0 ;;
   # One pull request on the world's bare remote (number pr-number, else 5): merge refused while behind main (as main's
@@ -234,7 +240,10 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story } =
   const answers = (files) => {
     for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(fake, file), typeof text === 'string' ? text : JSON.stringify(text))
   }
+  // Each step a test runs is noted where LOOP_TEST_STEPS names, when it does: scripts/check.d/loop records the steps each
+  // test file ran.
   const loop = (...args) => {
+    if (process.env.LOOP_TEST_STEPS && args[0]) fs.appendFileSync(process.env.LOOP_TEST_STEPS, `${args[0]}\n`)
     const done = spawnSync(process.execPath, [path.join(work, '.claude/skills/pinax/loop/loop.mjs'), ...args], { cwd: work, env, encoding: 'utf8' })
     return { status: done.status, out: done.stdout, err: done.stderr, pid: done.pid }
   }
@@ -406,8 +415,9 @@ export const reviewBy = (w, dir, kind, id, findings = []) => {
 export const nextOf = (w, ...args) => JSON.parse(w.loop('next', ...args, '--json').out)
 export const specDir = (w) => path.join(w.work, 'tmp', 'loop', fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-')))
 export const LOOP_FILE = (name) => `.claude/skills/pinax/loop/${name}`
-// The retro's proposer, an agent of this session whose last message ends with its proposals: its id.
-export const proposer = (w, id, proposals) => {
+// The retro's proposer, an agent of this session whose last message ends with its proposals and its answer on the test
+// suites' speed (`speed`: a proposal's title, or the measure's reason none is needed; null gives none): its id.
+export const proposer = (w, id, proposals, speed = { none: 'the measure shows no suite, critical path or test grown on any machine' }) => {
   const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
   fs.mkdirSync(folder, { recursive: true })
   const at = new Date().toISOString()
@@ -416,7 +426,7 @@ export const proposer = (w, id, proposals) => {
     {
       type: 'assistant',
       timestamp: at,
-      message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Proposed.\n\`\`\`json\n${JSON.stringify({ proposals })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
+      message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Proposed.\n\`\`\`json\n${JSON.stringify({ proposals, ...(speed ? { test_speed: speed } : {}) })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
     },
   ]
   fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
@@ -526,10 +536,6 @@ export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn n
   w.commit({ ...code, 'docs/design/epics/ep01-a.md': epic.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
 }
-// A Rust file of `n` public functions, a line of 40 bytes each, named by a tag and a number, for outlines.
-export const pubFns = (n, tag = 'f') => Array.from({ length: n }, (_, i) => `pub fn ${tag}_${String(i + 1).padStart(5, '0')}() {} //${'.'.repeat(39 - tag.length - 21)}`).join('\n') + '\n'
-// `n` numbered lines of 40 bytes each: 1,000 of them pass the 32 KB a file is given whole.
-export const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
 // The planted epic with its story's line citing brain, and a Commands line naming `commands` when given.
 export const portingEpic = (ports = "Brain's behaviour (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.", commands = []) =>
   EPIC.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
@@ -558,11 +564,3 @@ export const porting = (name, { brain = 'brain/brain.py', ports, commands = [], 
 }
 // The reviewer's brief of a kind, its text.
 export const briefText = (dir, kind) => fs.readFileSync(briefOf(dir, kind), 'utf8')
-// ST63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
-// at on its line.
-export const ranLine = (id, at, model, effort) => ({
-  type: 'assistant',
-  timestamp: at,
-  ...(effort ? { effort } : {}),
-  message: { id, role: 'assistant', model, content: [{ type: 'text', text: 'ok' }], usage: usage(1000, 10, 10) },
-})

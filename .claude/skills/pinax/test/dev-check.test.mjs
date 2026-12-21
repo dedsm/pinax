@@ -168,14 +168,16 @@ test("scripts/dev check --junit writes each phase's and each check's own CPU, an
   }
   // Three dependencies and two of the workspace's crates compiled in each of clippy and the build, the fresh ones not
   // counted; no count for a phase that compiles nothing it says.
-  assert.deepEqual(rows.clippy.slice(3), ['3', '2'])
-  assert.deepEqual(rows.build.slice(3), ['3', '2'])
-  for (const name of ['formatting', 'tests', 'doctests', 'scripts/check.d/one']) assert.equal(rows[name].length, 3, `${name}: ${rows[name]}`)
+  assert.deepEqual(rows.clippy.slice(3, 5), ['3', '2'])
+  assert.deepEqual(rows.build.slice(3, 5), ['3', '2'])
+  for (const name of ['formatting', 'tests', 'doctests', 'scripts/check.d/one']) assert.deepEqual(rows[name].slice(3, 5), ['', ''], `${name}: ${rows[name]}`)
+  // Every row ends with the load at its start and its end.
+  for (const [name, row] of Object.entries(rows)) assert.equal(row.length, 7, `${name}: ${row}`)
 
   fs.writeFileSync(path.join(dir, 'compiled'), '0')
   fs.writeFileSync(path.join(dir, 'crates'), '0')
   assert.equal(dev(dir, ['--junit', 'junit']).status, 0)
-  assert.deepEqual(rowsOf().build.slice(3), ['0', '0'], 'a warm build that found every crate fresh compiled none')
+  assert.deepEqual(rowsOf().build.slice(3, 5), ['0', '0'], 'a warm build that found every crate fresh compiled none')
 })
 
 // A clone whose origin's main holds the checkout's scripts/dev, its runner, its conformance checks (tools a stand-in,

@@ -4,7 +4,16 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, ranLine, porting, declaring, builtToGate, briefOf } from './harness.mjs'
+import { LOOP, EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, porting, declaring, builtToGate, briefOf } from './harness.mjs'
+
+// ST63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
+// at on its line.
+const ranLine = (id, at, model, effort) => ({
+  type: 'assistant',
+  timestamp: at,
+  ...(effort ? { effort } : {}),
+  message: { id, role: 'assistant', model, content: [{ type: 'text', text: 'ok' }], usage: usage(1000, 10, 10) },
+})
 
 test("a build's report records what the builder's reads cost to carry, each compaction, and the minutes it waited on CI (D-030, P41, P22)", () => {
   const w = world('report-carry')

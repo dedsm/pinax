@@ -70,7 +70,7 @@ const ciTimeOf = (record) => {
       name: r.name,
       conclusion: r.conclusion || null,
       wall_seconds: r.wall_seconds ?? null,
-      jobs: (r.jobs || []).map((j) => ({ name: j.name, started: j.started ?? null, ended: j.ended ?? null, wall_seconds: j.wall_seconds ?? null, cache: j.cache ?? null, cold: j.cold ?? null })),
+      jobs: (r.jobs || []).map((j) => ({ name: j.name, started: j.started ?? null, ended: j.ended ?? null, wall_seconds: j.wall_seconds ?? null, cache: j.cache ?? null, cold: j.cold ?? null, tests: j.tests ?? null, runner: j.runner ?? null, machine: j.machine ?? null })),
     })),
   }
 }
@@ -396,8 +396,15 @@ export const report = async (args) => {
     // and whether the compile cache was cold. A report written before records none, and the tally reads it so.
     // Each red head is kept by name too, the ones the ci step's record carries past a fix included (AC93).
     ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, red_heads: redHeadsOf(dir), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
-    // What each full check of the run spent, as its gate measured it: its CPU seconds and wall time, with the load.
-    suite: gates.filter((e) => e.suite).map((e) => ({ commit: e.commit, ...e.suite })),
+    // What each full check of the run spent, as its gate measured it: each phase's wall, own CPU and load, the machine,
+    // and the last check's tests and loop test files with theirs; an earlier check's tests are its own gate's
+    // record, not carried again.
+    suite: gates
+      .filter((e) => e.suite)
+      .map((e, i, all) => {
+        const { suites, ...rest } = e.suite
+        return { commit: e.commit, ...rest, ...(i === all.length - 1 && suites ? { suites } : {}) }
+      }),
     review: {
       findings: findings.length,
       fixed: findings.filter((f) => f.answer && f.answer.fixed).length,

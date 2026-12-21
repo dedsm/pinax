@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# nextest's wrapper script for every test of the junit profile (scripts/nextest.toml): the test binary as nextest starts
+# it and, given CHECK_TESTS (scripts/dev check --junit), one line appended there: `cargo`, the test (its binary id and
+# name, from nextest's NEXTEST_ATTEMPT_ID), its wall and its own CPU in seconds (the user and system time of the test's
+# process and of those it started and waited for, the binary under test and git among them, from bash's `time`: no
+# other test's or program's work). The check's gate keeps them.
+[[ -n ${CHECK_TESTS:-} ]] || exec "$@"
+TIMEFORMAT='%3U %3S'
+us() { local t=${EPOCHREALTIME/[.,]/}; echo "$((10#$t))"; }
+ms() { local v=${1/[.,]/}; echo "$((10#$v))"; }
+seconds() { printf '%d.%03d' "$(($1 / 1000))" "$(($1 % 1000))"; }
+began=$(us)
+times=$(mktemp)
+status=0
+{ time "$@" 2>&3 || status=$?; } 3>&2 2>"$times"
+wall=$((($(us) - began) / 1000))
+read -r user system <"$times" || true
+rm -f "$times"
+id=${NEXTEST_ATTEMPT_ID#*:}
+[[ -n ${NEXTEST_ATTEMPT_ID:-} ]] || id="$1\$${3-}"
+printf 'cargo\t%s\t%s\t%s\n' "${id/\$/ }" "$(seconds "$wall")" "$(seconds "$(($(ms "${user:-0.000}") + $(ms "${system:-0.000}")))")" >>"$CHECK_TESTS"
+exit "$status"

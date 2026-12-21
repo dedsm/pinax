@@ -2,5 +2,17 @@
 # through nextest, and `--junit <file>` (the build loop's red step) asks for the JUnit report this profile writes
 # (target/nextest/junit/junit.xml), which the loop reads instead of printed text; `scripts/dev check` runs the whole
 # workspace with it, and `--junit <dir>` (the loop's gate) keeps its report as <dir>/cargo.xml.
+# Every test of the profile runs through scripts/nextest-timed, which given CHECK_TESTS (the check's --junit) records
+# each test's wall and own CPU beside the report, the processes it started included: nextest's wrapper scripts, still
+# behind its experimental flag, are its one way to run a test inside a program of ours.
+experimental = ["wrapper-scripts"]
+
 [profile.junit.junit]
 path = "junit.xml"
+
+[scripts.wrapper.timed]
+command = { command-line = 'scripts/nextest-timed', relative-to = 'workspace-root' }
+
+[[profile.junit.scripts]]
+filter = "all()"
+run-wrapper = "timed"

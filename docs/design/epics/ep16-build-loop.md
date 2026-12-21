@@ -2088,7 +2088,7 @@ judged by); AC104i (P67): 0, health's M medium line within ±30% of its new base
   tally and the retro's brief.
 - **Risk**: medium: `.claude/**`, `scripts/**` and `.github/**` are medium triggers; health's flags and the retro's
   brief change, never a verdict on code.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST102
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`

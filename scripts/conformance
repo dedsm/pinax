@@ -10,9 +10,10 @@
 #     --without <check> leaves scripts/check.d/<check> out, and says so in its turn (CI runs the loop's tests in jobs of
 #     their own); a name that is no check is a usage error (exit 2).
 #     CHECK_TIMES, when set, names a file each check that ran is appended to as it ends, one line of tab-separated
-#     fields: its path, its start and its end in seconds since the epoch, and its own CPU (the user and system
-#     seconds of its processes, from bash's `time`, so no other program's work counts): the gate's record of the
-#     check's phases; the phase writes its own lines.
+#     fields: its path, its start and its end in seconds since the epoch, its own CPU (the user and system
+#     seconds of its processes, from bash's `time`, so no other program's work counts), two empty fields (what a
+#     cargo phase compiled) and the load average at its start and its end: the gate's record of the check's phases;
+#     the phase writes its own lines.
 set -euo pipefail
 
 usage() {
@@ -55,14 +56,20 @@ clock() { echo "${EPOCHREALTIME/,/.}"; }
 # check's own CPU, never another lane's. cpu_of <file> sums what it wrote there, its decimal point a point.
 TIMEFORMAT='%3U %3S'
 cpu_of() { awk '{ gsub(/,/, "."); printf "%.3f", $1 + $2 }' "$1" 2>/dev/null; }
-# timed <name> <start> <end> <cpu>: one line of CHECK_TIMES, when it is set.
-timed() { [[ -z ${CHECK_TIMES:-} ]] || printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >>"$CHECK_TIMES"; }
+# The load average now (its last minute's), as the system gives it.
+load_now() {
+    local l=
+    if [[ -r /proc/loadavg ]]; then read -r l _ </proc/loadavg; else l=$(sysctl -n vm.loadavg 2>/dev/null | awk '{ print $2 }'); fi
+    echo "${l:-0}"
+}
+# timed <name> <start> <end> <cpu> <load at start> <load at end>: one line of CHECK_TIMES, when it is set.
+timed() { [[ -z ${CHECK_TIMES:-} ]] || printf '%s\t%s\t%s\t%s\t\t\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" >>"$CHECK_TIMES"; }
 
 # What runs in a group of its own, by its leader's pid: the phase, and each check started beside the build (its
 # output in a file of its own until its turn). Whatever ends the runner (a failure, a signal, the end) ends every
 # group still there, a leader's children left behind too, and waits until it is gone: no process outlives the check.
 logs=$(mktemp -d)
-declare -A pid_of=() log_of=() status_of=() name_of=() start_of=() end_of=()
+declare -A pid_of=() log_of=() status_of=() name_of=() start_of=() end_of=() load_of=()
 running=()
 groups=()
 end_all() {
@@ -88,13 +95,14 @@ start() {
     local name=$1
     shift
     start_of[$name]=$(clock)
+    load_of[$name]=$(load_now)
     set -m
     if [[ $name == phase ]]; then
         "$@" </dev/null &
     else
         log_of[$name]=$logs/${#log_of[@]}
         # Its end noted as it ends, not when the runner reaps it at its turn, after a check run in turn before it.
-        { s=0; { time "$@" 2>&4 || s=$?; } 4>&2 2>"${log_of[$name]}.cpu"; clock >"${log_of[$name]}.end"; exit "$s"; } </dev/null >"${log_of[$name]}" 2>&1 &
+        { s=0; { time "$@" 2>&4 || s=$?; } 4>&2 2>"${log_of[$name]}.cpu"; clock >"${log_of[$name]}.end"; load_now >"${log_of[$name]}.load"; exit "$s"; } </dev/null >"${log_of[$name]}" 2>&1 &
     fi
     set +m
     pid_of[$name]=$!
@@ -142,13 +150,15 @@ for c in scripts/check.d/*; do
     elif [[ -n ${pid_of[$c]-} ]]; then
         until_done "$c"
         show "$c"
-        timed "$c" "${start_of[$c]}" "$(cat "${log_of[$c]}.end" 2>/dev/null || echo "${end_of[$c]}")" "$(cpu_of "${log_of[$c]}.cpu")"
+        timed "$c" "${start_of[$c]}" "$(cat "${log_of[$c]}.end" 2>/dev/null || echo "${end_of[$c]}")" "$(cpu_of "${log_of[$c]}.cpu")" \
+            "${load_of[$c]}" "$(cat "${log_of[$c]}.load" 2>/dev/null || load_now)"
     else
         echo "== $c"
         status=0
         began=$(clock)
+        load=$(load_now)
         { time "$c" 2>&4 || status=$?; } 4>&2 2>"$logs/cpu"
         ((status == 0)) || exit "$status"
-        timed "$c" "$began" "$(clock)" "$(cpu_of "$logs/cpu")"
+        timed "$c" "$began" "$(clock)" "$(cpu_of "$logs/cpu")" "$load" "$(load_now)"
     fi
 done
