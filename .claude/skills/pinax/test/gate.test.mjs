@@ -236,8 +236,12 @@ test("the gate runs the done check the epic reader gave and takes the story's st
 const ONE_BINARY = (cfg) => {
   cfg.oneBinary = { files: '^tests/tests/([^/]+)\\.rs$', binary: 'pinax-spec::spec' }
 }
-const oneBinaryJunit = (names) =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="nextest-run">\n<testsuite name="pinax-spec::spec">\n${names.map((n) => `<testcase name="${n}" classname="pinax-spec::spec"/>`).join('\n')}\n</testsuite>\n</testsuites>\n`
+// Each other suite given holds its own test names, as another binary's.
+const oneBinaryJunit = (names, others = {}) => {
+  const suite = (binary, tests) => `<testsuite name="${binary}">\n${tests.map((n) => `<testcase name="${n}" classname="${binary}"/>`).join('\n')}\n</testsuite>`
+  const suites = [suite('pinax-spec::spec', names), ...Object.entries(others).map(([b, t]) => suite(b, t))]
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="nextest-run">\n${suites.join('\n')}\n</testsuites>\n`
+}
 
 test("ac106e: with the black-box tests in one binary, the gate finds a done command's test file among the tests the full check ran", () => {
   const w = world('done-one-binary', { config: ONE_BINARY })
@@ -252,8 +256,9 @@ test("ac106e: with the black-box tests in one binary, the gate finds a done comm
 
 test('ac106e: with the black-box tests in one binary, the gate refuses a done check whose test file ran no test in the full check', () => {
   const w = world('done-one-binary-none', { config: ONE_BINARY })
-  // The binary ran, a file other than the done check's: tests/tests/a.rs ran no test.
-  const { record } = gatedWith(w, { 'cargo.xml': oneBinaryJunit(['b::other', 'ab::close']) }, 1)
+  // The binary ran, a file other than the done check's: tests/tests/a.rs ran no test, though another binary (a crate's
+  // unit tests) holds a test of a module `a`.
+  const { record } = gatedWith(w, { 'cargo.xml': oneBinaryJunit(['b::other', 'ab::close'], { 'pinax-foo::pinax_foo': ['a::works'] }) }, 1)
   assert.equal(record.ok, false, 'the gate fails')
   assert.ok(record.why.some((y) => y.includes('tests/tests/a.rs') && /ran no test/.test(y)), `it names the file that ran no test: ${record.why.join('\n')}`)
 })

@@ -49,17 +49,32 @@ fn head(s: &Sandbox) -> String {
     s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned()
 }
 
-// A starting store is built once a test run and copied into each test that asks for it: a test's setup starts no
-// git-crypt run for it (the ceiling: none), the copy is the one build (its commit), and it is the test's own (at its
-// path, clean without git-crypt cleaning a file again, naming no other sandbox, and changed by nothing another does).
+// Every kind of starting store, made once in a sandbox of this test's own.
+#[test]
+fn the_starting_stores_are_made() {
+    for (kind, make) in STARTING {
+        let s = Sandbox::new();
+        make(&s);
+        assert!(s.store().join(".git").is_dir(), "{kind}: a repository at the store's path");
+    }
+}
+
+// A starting store is built once a test run and copied into each test that asks for it: once another test, in a
+// process of its own as nextest runs each, has made every kind, a test's setup starts no git-crypt run for it (the
+// ceiling: none), the copy is the one build (its commit), and it is the test's own (at its path, clean without
+// git-crypt cleaning a file again, naming no other sandbox, and changed by nothing another does, an edit in place
+// included).
 #[test]
 fn ac106a_each_starting_store_is_built_once_and_copied_into_each_test_starting_no_git_crypt() {
+    let exe = std::env::current_exe().expect("the test binary");
+    let other = std::process::Command::new(exe).arg("the_starting_stores_are_made").output().expect("another test runs");
+    assert!(other.status.success(), "the other test made every kind:\n{}", String::from_utf8_lossy(&other.stdout));
     for (kind, make) in STARTING {
-        let first = Sandbox::new();
-        make(&first);
         let s = Sandbox::new().counting_crypt_runs();
         make(&s);
-        assert_eq!(s.crypt_runs(), 0, "{kind}: the setup of a store already built starts no git-crypt run");
+        assert_eq!(s.crypt_runs(), 0, "{kind}: the setup of a store another test's process built starts no git-crypt run");
+        let first = Sandbox::new();
+        make(&first);
         assert_eq!(head(&s), head(&first), "{kind}: both tests hold the one build's commit");
 
         let status = s.git(&["status", "--porcelain"]).ok();
@@ -86,6 +101,9 @@ fn ac106a_each_starting_store_is_built_once_and_copied_into_each_test_starting_n
             );
         }
 
+        let kept = std::fs::read(first.store().join(".gitignore")).expect("the other copy's .gitignore");
+        s.write(".gitignore", "edited in place\n");
+        assert_eq!(std::fs::read(first.store().join(".gitignore")).expect(".gitignore"), kept, "{kind}: an edit in place in one copy changes no other");
         s.write("projects/mine.md", "# mine\n");
         s.git(&["add", "-A"]).ok();
         s.git(&["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "mine"]).ok();
@@ -128,6 +146,7 @@ fn ac106b_the_black_box_tests_build_as_one_binary() {
     let on_disk = std::fs::read_dir(pinax_spec::checkout().join("tests/tests"))
         .expect("tests/tests")
         .filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".rs").map(str::to_owned))
-        .count();
-    assert!(files.len() >= on_disk - 1, "every test file's tests are in the binary: {} of {on_disk}", files.len());
+        .collect::<Vec<_>>();
+    let missing: Vec<&String> = on_disk.iter().filter(|f| !files.contains(f.as_str())).collect();
+    assert!(missing.is_empty(), "every test file's tests are in the binary; none of these: {missing:?}");
 }

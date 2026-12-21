@@ -63,15 +63,21 @@ test('ac106b: a black-box test file, and one test of it, still run alone by thei
   assert.deepEqual(done.ran, ['a::one', 'b::one'], 'a test named in each of two files runs, the namesake in the other file not')
 })
 
-// Three tests CI timed at a minute each, one only timed here (half a CI minute here, scaled as CI's and this machine's
-// shared tests are), and four tests with no measure, listed in an order nextest's count partition would split badly:
-// it puts two of the three heavy tests in share 1, which also carries formatting, clippy and the conformance checks.
-const HEAVY = ['a::h1', 'a::h2', 'a::h3']
-const TIMED = ['a::h1', 'a::h2', 'a::h3', 'a::l1', 'a::u1', 'a::u2', 'a::u3', 'a::u4']
+// Three tests CI timed on this platform's runners (h1, h2 and m: each platform's times its own), one timed only on a
+// machine here (l1), at half its CI time as the tests timed both ways are, and four tests with no measure; share 1 also
+// carries formatting, clippy and the conformance checks (`first`). Balanced, on Linux: share 1 holds its own minute,
+// h2 and m (180), share 2 h1 and l1 scaled (180). Each measure decides where a test goes: by count, or with the first
+// share's own load left out, h1 and h2 would share a side; l1 taken unscaled, or left unmeasured, would move m.
+const HEAVY = ['a::h1', 'a::h2', 'a::l1', 'a::m']
+const TIMED = ['a::h1', 'a::h2', 'a::l1', 'a::m', 'a::u1', 'a::u2', 'a::u3', 'a::u4']
 const times = () => {
-  const ci = { first: 60, tests: Object.fromEntries(HEAVY.map((t) => [`fake::bin ${t}`, 60])) }
-  return JSON.stringify({ linux: ci, macos: ci, local: { tests: { ...Object.fromEntries(HEAVY.map((t) => [`fake::bin ${t}`, 30])), 'fake::bin a::l1': 15 } } })
+  const linux = { first: 60, tests: { 'fake::bin a::h1': 100, 'fake::bin a::h2': 90, 'fake::bin a::m': 30 } }
+  const macos = { first: 60, tests: { 'fake::bin a::h1': 90, 'fake::bin a::h2': 100, 'fake::bin a::m': 30 } }
+  const local = { tests: { 'fake::bin a::h1': 50, 'fake::bin a::h2': 45, 'fake::bin a::l1': 40 } }
+  return JSON.stringify({ linux, macos, local })
 }
+// What each share holds of the measured tests on the platform this runs on: macOS's times swap h1's and h2's.
+const EXPECTED = process.platform === 'darwin' ? { '1/2': ['a::h1', 'a::m'], '2/2': ['a::h2', 'a::l1'] } : { '1/2': ['a::h2', 'a::m'], '2/2': ['a::h1', 'a::l1'] }
 
 test("ac106d: the check's shares are balanced by the tests' measured time, the first share's own phases counted, every test in exactly one share", () => {
   const dir = planted('dev-shares-timed', TIMED, { 'scripts/test-times.json': times() })
@@ -82,10 +88,9 @@ test("ac106d: the check's shares are balanced by the tests' measured time, the f
     shares[share] = done.ran
   }
   assert.deepEqual([...shares['1/2'], ...shares['2/2']].sort(), [...TIMED].sort(), 'every test runs in exactly one share')
-  const heavy = (s) => shares[s].filter((t) => HEAVY.includes(t))
-  assert.equal(heavy('1/2').length, 1, `share 1, which carries formatting, clippy and the conformance checks (a minute), takes one of the three timed minutes: ${shares['1/2']}`)
-  assert.equal(heavy('2/2').length, 2, `share 2 takes the other two: ${shares['2/2']}`)
-  assert.ok(shares['1/2'].includes('a::l1'), `the test timed only here, scaled to CI's half minute, evens share 1 out: ${shares['1/2']}`)
+  for (const share of ['1/2', '2/2']) {
+    assert.deepEqual(shares[share].filter((t) => HEAVY.includes(t)), EXPECTED[share], `share ${share} holds the measured tests that balance the two on ${process.platform}: ${shares[share]}`)
+  }
   const unmeasured = (s) => shares[s].filter((t) => /::u\d$/.test(t)).length
   assert.deepEqual([unmeasured('1/2'), unmeasured('2/2')], [2, 2], 'the tests with no measure are placed by count')
 })
