@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# drive/spec <loop args>…: runs the loop's script in the specs checkout (<work>/specs), where every change to the specs
+# alone is gated, reviewed and landed. drive/spec reset puts that checkout's specs branch at origin/main first; it
+# refuses when the checkout holds changes or commits origin/main does not.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+specs=$(cd "$here/../../../../.." && pwd)/specs
+cd "$specs"
+if [[ ${1:-} == reset ]]; then
+  [[ -z $(git status --porcelain) ]] || { echo "specs holds changes" >&2; exit 1; }
+  git fetch -q origin
+  [[ -z $(git log --oneline origin/main..HEAD) ]] || { echo "specs holds commits origin/main does not: land or drop them" >&2; exit 1; }
+  git checkout -q -B specs origin/main
+  git log --oneline -1
+  exit 0
+fi
+exec node .claude/skills/pinax/loop/loop.mjs "$@"

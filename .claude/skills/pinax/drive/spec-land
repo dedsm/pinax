@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# drive/spec-land: takes the specs checkout's committed, reviewed change to main: rebase onto origin/main, gate, ready,
+# push, CI (rerunning a job GitHub gave no runner, as the loop asks), land and report. Stops at the first step that
+# refuses, printing its words. CI can take 15 minutes or more: run it in the background.
+set -uo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+spec=$here/spec
+cd "$(cd "$here/../../../../.." && pwd)/specs"
+git fetch -q origin && git rebase -q origin/main || { echo "rebase failed"; exit 1; }
+step() { out=$("$spec" "$@" 2>&1); echo "$out" | grep -v '^    ' | tail -2; }
+step gate
+"$spec" next 2>&1 | grep -q 'run ready\|ready, then push' || { "$spec" next 2>&1 | head -3; exit 1; }
+step ready
+step push; echo "$out" | grep -q 'pull request' || exit 1
+for _ in 1 2 3 4 5 6 7 8; do
+  step ci
+  run=$(grep -o 'gh run rerun [0-9]* --failed' <<<"$out" | head -1 | awk '{print $3}')
+  if [[ -n $run ]]; then gh run rerun "$run" --failed; sleep 60; continue; fi
+  grep -q 'run ci again' <<<"$out" || break
+done
+grep -q -i 'passed\|land' <<<"$out" || exit 1
+step land; grep -q 'merged' <<<"$out" || exit 1
+step report

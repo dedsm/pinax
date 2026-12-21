@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# drive/start <lane> <epic> <story>: puts a build lane at origin/main, clears its stale test binaries, and starts the
+# story's build session there in a herdr terminal named after the story, at the model and effort the loop's brief sets.
+# The lane is a checkout beside this one (<work>/<lane>); it must hold no changes.
+set -euo pipefail
+lane=$1 epic=$2 story=$3
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+dir=$(cd "$here/../../../../.." && pwd)/$lane
+name=$(printf '%s' "$story" | tr '[:upper:]' '[:lower:]')
+[[ -d $dir ]] || { echo "no lane at $dir" >&2; exit 1; }
+[[ -z $(git -C "$dir" status --porcelain) ]] || { echo "$lane holds changes: commit or clear them first" >&2; exit 1; }
+git -C "$dir" fetch -q origin
+git -C "$dir" checkout -q --detach origin/main
+node "$here/sweep.mjs" "$dir/target"
+
+line=$(cd "$dir" && node .claude/skills/pinax/loop/loop.mjs start "$epic" "$story" 2>&1 | tail -1)
+[[ $line == *"claude --model"* ]] || { echo "$line" >&2; exit 1; }
+model=$(sed -E 's/.*--model ([^ ]+).*/\1/' <<<"$line")
+effort=$(sed -E 's/.*--effort ([^ ]+).*/\1/' <<<"$line")
+
+# The user's own settings but their hooks and plugins: the build loads the project's alone.
+settings=$(jq -c '{env, attribution, skipAutoPermissionPrompt, alwaysThinkingEnabled, idleCompaction, modelSettings,
+  statusLine, enabledPlugins: ((.enabledPlugins // {}) | map_values(false))}' "$HOME/.claude/settings.json")
+space=${PINAX_HERDR_SPACE:-$(herdr-app ls | jq -r '.spaces[] | select(.name == "Pinax") | .id' | head -1)}
+[[ -n $space ]] || { echo "no herdr space named Pinax (or set PINAX_HERDR_SPACE)" >&2; exit 1; }
+
+hc run --bg --json --name "$name" --cwd "$dir" --no-parent --label "herdr.space=$space" \
+  claude --model "$model" --effort "$effort" --strict-mcp-config --setting-sources project,local --settings "$settings" >/dev/null
+hc wait "$name" --timeout 60 --json >/dev/null
+address=$(hc get "$name" --json | jq -r '.address')
+tab=$(herdr-app ls | jq -r --arg t "$address" '.spaces[].tabs[] | select(any(.terminals[]; .terminal == $t)) | .id')
+[[ -n $tab ]] && herdr-app do tab.rename --id "$tab" --name "$story" >/dev/null
+hc keys "$name" / r e m o t e - c o n t r o l
+hc keys "$name" enter
+hc wait "$name" --timeout 30 --json >/dev/null
+hc send "$name" "/pinax:feat $epic $story — build it through the loop without asking anyone. Do not run a retro. End with one message: landed or stopped, the pull request and its merge commit, the report's line, each finding and how it was answered, any choice you made beyond what the story says, and anything the loop got wrong."
+echo "started $story in $lane ($model, $effort): watch it with drive/watch $name $story"
