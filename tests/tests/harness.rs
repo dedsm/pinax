@@ -35,8 +35,10 @@ fn a_step_of_the_setup_the_test_runs_itself_fails_in_the_setup() {
     s.git(&["mv", "a.md", "archive/a.md"]).set_up();
 }
 
+type Make = fn(&Sandbox);
+
 // Each kind of starting store the harness offers, by what it is.
-const STARTING: [(&str, fn(&Sandbox)); 6] = [
+const STARTING: [(&str, Make); 6] = [
     ("encrypted", Sandbox::crypt_store),
     ("opted in", Sandbox::opted_in_store),
     ("committed", Sandbox::committed_store),
