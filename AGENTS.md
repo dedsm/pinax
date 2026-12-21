@@ -94,6 +94,10 @@ Never read or write `~/brain` or any real store, and never run brain against one
    codecs, beside the harness. Write our own only when no library does the job (behind the published language a
    library's slightly different results are fine; see "The reference behaviour") or the one there is would cross a
    boundary rule, and say why in a decision record, cited from a one-line comment (D-003, D-031).
+   A crate is taken with its default features. Turning them off, or leaving out a feature a crate offers, is a choice
+   with its reason in a comment beside the dependency: what the project gives up and why it does not need it. A
+   crate's performance features (`perf` and the like) are never dropped for binary size or build time alone, and a
+   feature turned off is measured on a real store's commands before it lands.
 11. **A comment gives a reason the code cannot show**: an invariant, a `SAFETY:` note, an ecosystem quirk, a citation
    of brain's lines (`brain.py N–M`). A `///` doc stays where something reads it: clap's help, a type whose JSON schema
    is generated, a context's public API. What the code does, and how it came to be, is for the names and for the epics,
