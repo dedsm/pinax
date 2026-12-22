@@ -16,7 +16,7 @@
 // M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
-import { buildMinutesOf, cleanRecord, keepRetro, landedAt, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
+import { briefsOf, buildMinutesOf, cleanRecord, keepRetro, landedAt, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
 import { add, zero } from './span.mjs'
 import {
   CLASS_WORDS,
@@ -33,6 +33,7 @@ import {
   baselineToday,
   byTime,
   config,
+  declarationTable,
   finalJson,
   git,
   kindsAt,
@@ -267,25 +268,130 @@ export const ranOf = (cfg, r) => {
 // it is its trial's, listed there against its window, and a builder's trial keeps it out of the rest.
 export const builds = (root, cfg, found = reports(root, cfg)) => {
   const landed = found.filter(landedStory)
+  const onConfigured = (r) => sameModel(cfg.models.builder.model, r.models?.builder?.model || cfg.models.builder.model)
   const trials = {}
   const inTrial = new Set()
   for (const t of cfg.models?.trials || []) {
     trials[t.name] = modelTrialBuilds(cfg, t, landed)
-    if (t.role === 'builder') for (const r of trials[t.name]) inTrial.add(r)
+    // In a trial of two models a build on the configured one stays with the rest.
+    if (t.role === 'builder') for (const r of trials[t.name]) if (!t.beside || !onConfigured(r)) inTrial.add(r)
   }
-  const off = (r) => ranOf(cfg, r).off.model > 0 || !sameModel(cfg.models.builder.model, r.models?.builder?.model || cfg.models.builder.model)
+  // A brief that names the configured model by a version asks no more of health than its family does.
+  const off = (r) => !onConfigured(r) || offOf(ranOf(cfg, r).split, { model: cfg.models.builder.model }).model > 0
   const apart = landed.filter((r) => !inTrial.has(r) && off(r))
   return { landed, all: landed.filter((r) => !apart.includes(r) && !inTrial.has(r)), apart, trials, specs: found.filter((r) => runKind(r) === 'specs') }
 }
 // A declared model trial's builds (D-030): briefed into it (the report's `trials`), and run on its model, every
-// builder request for a builder's trial, the reviewer's own model for a reviewer's.
+// builder request for a builder's trial, the reviewer's own model for a reviewer's. One a decision ended holds the
+// builds the decision read; one of two models, those that count for either.
+const briefedInto = (t, r) => (r.trials || r.models?.builder?.trials || []).includes(t.name) && (!t.ended?.builds || t.ended.builds.includes(r.story))
 export const modelTrialBuilds = (cfg, t, landed) =>
   landed.filter((r) => {
-    if (!(r.trials || r.models?.builder?.trials || []).includes(t.name)) return false
+    if (!briefedInto(t, r)) return false
+    if (t.beside) return modelsOf(t).some((model) => countsFor(cfg, t, model, r))
     if (t.role === 'builder') return sameModel(t.model, r.models?.builder?.model) && ranOf(cfg, r).off.model === 0
     const ran = r.usage?.roles?.[t.role]?.model
     return Boolean(ran) && sameModel(t.model, ran)
   })
+
+// ---- A builder's trial of two models (D-030): `model`, the one tried, and `beside`, the one it is set beside ----
+
+const modelsOf = (t) => [t.model, t.beside]
+// Whether a build counts for a model of the trial: briefed on it, and every builder request on that very version at the
+// trial's effort. A request whose model or effort is unknown is not proven to be.
+const countsFor = (cfg, t, model, r) => {
+  const { split } = ranOf(cfg, r)
+  return r.models?.builder?.model === model && split.every((x) => x.model && sameModel(model, x.model)) && allAt(split, trialEffort(t, riskOf(r)) || builderEffort(cfg, riskOf(r), sizeOf(r)))
+}
+// Whether a story of these contexts is the product's: they name more than the context the trial sets aside, which the
+// config gives by its id in the declaration. One the declaration does not hold is refused: every story would count.
+const productOf = (t) => {
+  const aside = (declarationTable()?.contexts || []).find((c) => c.id === t.product.besides)
+  if (!aside) refuse(`the model trial ${t.name} sets aside the context ${t.product.besides}, which the declaration does not hold: name it by its id (the loop's config, models.trials)`)
+  return (contexts) => (contexts || []).some((c) => c !== aside.name)
+}
+// The trial as it stands, for the brief and the tally: each model's counted builds, every machine's, with the stories
+// the clone's checkouts are building on it, which hold their turns; the builds that count for neither; and what ended it
+// early: a later defect in a build on the model tried, or that model's builds with a critical or high finding of the
+// general reviewer outnumbering the other's by the trial's `lead`. One a decision ended holds the builds the decision
+// read, none being built, and no rule of its own ends it. `story`, the one asking, holds no turn of its own.
+export const pairOf = (root, cfg, t, landed, { story = null, defects = null } = {}) => {
+  const isProduct = productOf(t)
+  const into = landed.filter((r) => briefedInto(t, r))
+  const done = new Set(landed.map((r) => r.story))
+  const open = (t.ended ? [] : briefsOf(root, cfg)).filter((b) => !b.over && b.story !== story && !done.has(b.story) && (b.said.models?.trials || []).includes(t.name))
+  const sides = modelsOf(t).map((model) => {
+    const runs = into.filter((r) => countsFor(cfg, t, model, r))
+    const building = open.filter((b) => b.said.models.builder?.model === model)
+    const held = [
+      ...runs.map((r) => ({ size: sizeOf(r), product: isProduct(r.contexts) })),
+      ...building.map((b) => ({ size: b.said.story.size, product: isProduct(b.said.contexts) })),
+    ]
+    return { model, runs, product: runs.filter((r) => isProduct(r.contexts)), building, held }
+  })
+  const [tried, other] = sides
+  const found = defects || (tried.runs.length ? defectsOf(root, cfg) : [])
+  const showing = (side, signal) => side.runs.filter((r) => QUALITY[signal].of(r, found) > 0).map((r) => r.story)
+  const [defective, severe, theirs] = [showing(tried, 'defects'), showing(tried, 'severe'), showing(other, 'severe')]
+  const ended = t.ended
+    ? null
+    : defective.length
+      ? { rule: 'defects', stories: defective, why: `a later defect in ${defective.join(', ')}, built on ${t.model}` }
+      : severe.length - theirs.length >= t.lead
+        ? { rule: 'severe', stories: severe, why: `the builds on ${t.model} with a critical or high finding (${severe.join(', ')}) outnumber those on ${t.beside} (${theirs.join(', ') || 'none'}) by ${severe.length - theirs.length}` }
+        : null
+  return { sides, ended, isProduct, uncounted: into.filter((r) => !sides.some((s) => s.runs.includes(r))), defects: found }
+}
+// The model a story is given: of those that still need it, the one with fewer builds of its declared size, the model
+// tried when they are level; null when neither needs it or the trial ended. A model needs any story until it has its
+// builds, then the product's alone until it has those.
+export const turnOf = (t, { sides, ended, isProduct }, { size, contexts }) => {
+  if (ended) return null
+  const needs = ({ held }) => held.length < t.builds || (isProduct(contexts) && held.filter((h) => h.product).length < t.product.builds)
+  const ofSize = ({ held }) => held.filter((h) => h.size === size).length
+  const [first, second] = sides.filter(needs)
+  return (second && ofSize(second) < ofSize(first) ? second : first)?.model || null
+}
+// The tally's view of it, the two models side by side; build minutes only between builds of one machine and one size.
+const pairView = (root, cfg, t, pair) => {
+  const each = (rs, signal) => {
+    const count = rs.map((r) => QUALITY[signal].of(r, pair.defects) || 0).map((n) => (signal === 'severe' ? Math.min(n, 1) : n)).reduce((a, b) => a + b, 0)
+    return { count, per_build: rs.length ? round(count / rs.length) : null }
+  }
+  const sides = pair.sides.map(({ model, runs, product, building }) => ({
+    model,
+    builds: runs.map((r) => r.story),
+    product: product.map((r) => r.story),
+    asked: { builds: Math.max(0, t.builds - runs.length), product: Math.max(0, t.product.builds - product.length) },
+    building: building.map((b) => b.story),
+    dollars: Object.fromEntries(SIZES.map((size) => [size, middle(runs.filter((r) => sizeOf(r) === size).map((r) => r.usage?.dollars))]).filter(([, d]) => d !== null)),
+    severe: each(runs, 'severe'),
+    ci_red: each(runs, 'ci_red'),
+    defects: each(runs, 'defects'),
+  }))
+  const machineOf = (r) => (r.suite || []).map((s) => s.machine?.id).filter(Boolean).pop() || null
+  const machines = [...new Set(pair.sides.flatMap((s) => s.runs.map(machineOf)))].filter(Boolean).sort()
+  const minutes = machines.flatMap((machine) =>
+    SIZES.map((size) => ({ machine, size, ...Object.fromEntries(pair.sides.map((s) => [s.model, middle(s.runs.filter((r) => machineOf(r) === machine && sizeOf(r) === size).map((r) => buildMinutesOf(root, cfg, r)), 1)])) })).filter((x) => modelsOf(t).every((m) => x[m] !== null)),
+  )
+  const verdict = t.ended ? t.ended.verdict : pair.ended ? 'ended' : sides.every((s) => !s.asked.builds && !s.asked.product) ? 'due a decision' : sides.some((s) => s.builds.length || s.building.length) ? 'running' : 'not started'
+  return { beside: t.beside, product: t.product.builds, verdict, ended: pair.ended, sides, minutes, uncounted: pair.uncounted.map((r) => ({ story: r.story, model: r.models?.builder?.model || null, ran: ranOf(cfg, r).split })) }
+}
+const pairText = (m) => {
+  const said = { ended: `ended: ${m.ended?.why}: it takes no more stories`, 'due a decision': 'due a decision: each model has the builds it asks' }[m.verdict] || `${m.verdict}${m.decided ? `, by the decision of ${m.decided}` : ''}`
+  const rate = (x) => `${x.count}${x.count ? ` (${x.per_build} a build)` : ''}`
+  const asked = (n) => (n && !m.decided ? `, ${n} still asked` : '')
+  return [
+    `model trial ${m.name} (${m.role}, ${m.model} tried against ${m.beside}${effortText(m.effort)} effort${m.risks ? `, ${m.risks.join(' and ')} risk` : ''}): ${said}`,
+    ...m.sides.map(
+      (s) =>
+        `model trial ${m.name}, ${s.model}: ${s.builds.length} of ${m.of} builds${s.builds.length ? ` (${s.builds.join(', ')})` : ''}${asked(s.asked.builds)}; ${s.product.length} of ${m.product} the product's${asked(s.asked.product)}` +
+        `${s.building.length ? `; being built: ${s.building.join(', ')}` : ''}${s.builds.length ? `; median ${Object.entries(s.dollars).map(([size, d]) => `${money(d)} ${size}`).join(', ') || 'no dollars'}; critical or high findings in ${rate(s.severe)}; red CI runs ${rate(s.ci_red)}; later defects ${rate(s.defects)}` : ''}`,
+    ),
+    ...m.minutes.map((x) => `model trial ${m.name}, build minutes on ${x.machine}, ${x.size}: ${m.sides.map((s) => `${x[s.model]} on ${s.model}`).join(', ')}`),
+    ...(m.uncounted.length ? [`model trial ${m.name}, counted for neither: ${m.uncounted.map((u) => `${u.story} (${splitText(u.ran)})`).join('; ')}`] : []),
+  ]
+}
 
 // What ends a declared model trial as a regression: the judge's quality signals (QUALITY) that a single build shows,
 // a critical or high finding, a red run on the pushed head, a defect later found in its landed code, in any of its
@@ -298,9 +404,10 @@ export const regressionsOf = (root, cfg, theirs, defects = theirs.length ? defec
 // has counted its builds, then held. A builder's trial is set beside the counted builds of its windows (a size and a
 // declared risk) whose every builder request ran on the configured model at the trial's effort for their risk, the
 // effort trial's builds left out: their median dollars and build minutes, and each signal a build on both sides.
+// One the owner decided on (`ended`) has the decision's verdict, whatever its builds show.
 const verdictOf = (root, cfg, t, theirs, of, all, defects) => {
-  const regressions = regressionsOf(root, cfg, theirs, defects)
-  const verdict = regressions.length ? 'regressed' : !theirs.length ? 'not started' : Number.isFinite(of) && theirs.length < of ? 'running' : 'held'
+  const regressions = t.ended ? [] : regressionsOf(root, cfg, theirs, defects)
+  const verdict = t.ended ? t.ended.verdict : regressions.length ? 'regressed' : !theirs.length ? 'not started' : Number.isFinite(of) && theirs.length < of ? 'running' : 'held'
   if (t.role !== 'builder') return { verdict, regressions }
   const windows = new Set(theirs.map(windowOf))
   const effortFor = (r) => trialEffort(t, riskOf(r)) || builderEffort(cfg, riskOf(r), sizeOf(r))
@@ -332,7 +439,7 @@ const verdictText = (m, cfg) => {
       : m.against.stories.length
         ? `; ${money(m.dollars)} and ${m.minutes} min a build against ${money(m.against.dollars)} and ${m.against.minutes} min for ${m.against.stories.join(', ')} on ${cfg.models.builder.model} at its efforts`
         : `; no counted build on ${cfg.models.builder.model} of its windows at its efforts to set it against`
-  return `: ${m.verdict}${ended ? ` (${ended}): end the trial` : ''}${beside}`
+  return `: ${m.verdict}${m.decided ? `, by the decision of ${m.decided}` : ''}${ended ? ` (${ended}): end the trial` : ''}${beside}`
 }
 
 // Each role's tool calls and requests in a report, read from the run's own transcripts, a call's `at` the index of its
@@ -1179,7 +1286,8 @@ export const tallyOf = (root, cfg, found = null) => {
       effort: t.effort || null,
       ...(Array.isArray(t.risks) ? { risks: t.risks } : {}),
       of,
-      ...verdictOf(root, cfg, t, theirs, of, all, defects),
+      ...(t.beside ? pairView(root, cfg, t, pairOf(root, cfg, t, every, { defects })) : verdictOf(root, cfg, t, theirs, of, all, defects)),
+      ...(t.ended ? { decided: t.ended.at } : {}),
       builds: theirs.map((r) => {
         const base = baselineOf(cfg, windowOf(r), all, root)
         return { story: r.story, window: windowOf(r), dollars: r.usage?.dollars ?? null, minutes: buildMinutesOf(root, cfg, r), findings: r.review?.findings ?? null, severe: severeOf(r), baseline: base ? { dollars: base.dollars, minutes: base.minutes, provisional: Boolean(base.provisional) } : null }
@@ -1325,9 +1433,10 @@ const LINES = {
   ],
   model_trials: (t, cfg) =>
     t.model_trials.length
-      ? t.model_trials.map(
-          (m) =>
-            `model trial ${m.name} (${m.role} on ${m.model}${effortText(m.effort)}${m.risks ? `, ${m.risks.join(' and ')} risk` : ''}): ${m.builds.length}${m.of ? ` of ${m.of}` : ''} builds${m.builds.length ? `: ${m.builds.map((b) => `${b.story} (${b.window}) ${money(b.dollars)}, ${b.minutes} build min, ${b.findings ?? 'no'} findings${b.baseline ? ` against ${money(b.baseline.dollars)} and ${b.baseline.minutes} min${b.baseline.provisional ? ', provisional' : ''}` : ''}`).join('; ')}` : ''}${verdictText(m, cfg)}`,
+      ? t.model_trials.flatMap((m) =>
+          m.beside
+            ? pairText(m)
+            : `model trial ${m.name} (${m.role} on ${m.model}${effortText(m.effort)}${m.risks ? `, ${m.risks.join(' and ')} risk` : ''}): ${m.builds.length}${m.of && !m.decided ? ` of ${m.of}` : ''} builds${m.builds.length ? `: ${m.builds.map((b) => `${b.story} (${b.window}) ${money(b.dollars)}, ${b.minutes} build min, ${b.findings ?? 'no'} findings${b.baseline ? ` against ${money(b.baseline.dollars)} and ${b.baseline.minutes} min${b.baseline.provisional ? ', provisional' : ''}` : ''}`).join('; ')}` : ''}${verdictText(m, cfg)}`,
         )
       : ['model trials: none declared'],
   spec_runs: (t, cfg) => {
@@ -1415,7 +1524,7 @@ const ciBuildText = (b) =>
 
 // The builds kept apart, each with its split.
 const apartText = (apart, cfg) =>
-  `kept apart, off the builder's configured model (${cfg.models.builder.model}) and in no declared trial: ${apart.map((a) => `${a.story} (${splitText(a.split)})`).join('; ')}`
+  `kept apart, off the builder's configured model (${cfg.models.builder.model}) and counted in no declared trial: ${apart.map((a) => `${a.story} (${splitText(a.split)})`).join('; ')}`
 
 // The reports in a shape the tally no longer reads, each named with why (EP16's AC109).
 const passedOverText = (t) => (t.passed_over.length ? [`passed over, in a shape from before: ${t.passed_over.map((p) => `${p.file} (${p.why})`).join('; ')}`] : [])
@@ -1431,6 +1540,7 @@ export const health = async () => {
     t.ci.line,
     t.ci.baseline_text,
     t.speed.line,
+    ...t.model_trials.filter((m) => m.beside && !m.decided).flatMap(pairText),
     ...(t.retro.due ? [`retro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}`] : []),
     ...(shared.text ? [shared.text] : []),
   ].join('\n')

@@ -2605,7 +2605,7 @@ for, until the product's next stories are planned; none is written for its sake.
 - **Risk**: medium: `.claude/**` and the decision records (`docs/design/decisions/**`, which call the architecture
   reviewer) are medium triggers; it changes which model builds a story, never a gate, a review or a
   risk floor, and high risk stays on Opus.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST116
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

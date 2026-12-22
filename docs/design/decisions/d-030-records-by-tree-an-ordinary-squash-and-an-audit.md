@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-035
+status: accepted, amended by D-035, and on 2026-12-22 (decision 11)
 date: 2026-12-20
 ---
 
@@ -62,8 +62,9 @@ where its guarantees and measures no longer held:
 7. **Declared model trials.** The config's `models.trials` names each trial: its role (the builder, or
    `reviewer:<kind>`), its model, the builder's effort when it sets one, and the stories it names or how many builds
    (of which sizes) it counts. The brief puts a story in one, `start` prints its model, and a build briefed into it and
-   run on its model is counted in the trial (`model_trials` in the tally), never kept apart as off-model. A build off
-   the configured model in no declared trial stays apart.
+   run on its model is counted in the trial (`model_trials` in the tally), never kept apart as off-model; in a trial of
+   two models only a build that counts for one of them is (decision 11). A build off the configured model in no
+   declared trial stays apart.
 8. **Measures.** The cache and reading measures retire with their verdicts. The report records what the builder's
    reads cost to carry (each tool result's tokens times the requests that carried it, priced, by tool and by loop
    step), each compaction (P41), and the CI wait apart from the build's own minutes (P22); the tally keeps a baseline
@@ -76,9 +77,29 @@ where its guarantees and measures no longer held:
     when GitHub refuses (a conflict, or a repository setting that withholds it), land names the local path it has for
     a conflict: rebase here, gate again, ready and push. With merge commits alone allowed, this path has not been
     exercised against GitHub yet; the first build that meets a branch behind `main` shows which way it goes.
+11. **A trial that compares takes its two models in turn** (2026-12-22). The first builder's trial (Sonnet for five
+    builds of low or medium risk) took every story of its risks and ended on one critical or high finding, one red run
+    or one later defect. Its seven builds were about 30% cheaper in as long, and one had a high finding; so had one of
+    the last 16 Opus builds at the same risks, so a longer trial would most likely be ended by chance whichever model
+    is better, and nothing was built on the other model beside it. It is inconclusive. A trial may now name two models,
+    each by its full version, since builds on two versions of a family are not one sample:
+    - **In turn.** Of the two models, a story goes to the one with fewer counted builds of its declared size, the model
+      tried when level, so that both see the same weeks, the same loop and the same mix of sizes. Stories being built
+      in the clone hold their turns; a story briefed again keeps its model.
+    - **What counts.** A build whose every builder request ran on its model's very version at the trial's effort. Any
+      other counts for neither, is named with what it ran on, and is kept apart when it ran off the configured model.
+    - **Need before the turn.** Each model is asked the same number of builds, some of them of the product's stories,
+      since the loop's own say little of how a model writes Pinax. A model that alone needs a story takes it; one that
+      neither needs is built as outside the trial.
+    - **What ends it.** A later defect in a build on the model tried, which reached `main` past every reviewer; or that
+      model's builds with a critical or high finding of the general reviewer, when they outnumber the other's by three, a lead chance seldom
+      gives in eight builds each. One such finding is what the reviewers are there for, and a red CI run is as often
+      the runner's; neither ends it. With its builds counted the trial is due a decision, which the owner makes.
 
 ## Rejected
 
+- **Draw each story's model at random**: over eight builds a side chance leaves the sizes uneven; turns by size do not.
+- **Compare with the other model's past builds**: they ran on another loop and other stories, as the first trial's did.
 - **Keep `git commit-tree` and teach it the hooks**: a second copy of what `git commit` does, which drifts; HEAD would
   still not be what was pushed.
 - **Key red by tree too**: red proves a tests commit fails before the code exists; its tree is the tests commit's own,
@@ -99,5 +120,6 @@ which the loop still reads. The window baselines of a size and risk start provis
 ## Reversal
 
 The audit's findings over its first ten builds: none that a reviewer had not found, at its cost, retires it. A
-declared model trial's verdict decides its model; none declared costs nothing. A tree-keyed record that let a change
+declared model trial's verdict decides its model; none declared costs nothing. A trial of two models that is due a
+decision and gives none, its sides too close to tell, would reverse its count of builds (decision 11). A tree-keyed record that let a change
 past a gate it had not run on (a tree the gate never saw) would reverse decision 1.

@@ -50,25 +50,12 @@ test("ac98a: outside a model trial the builder runs on Opus at its risk's and si
   }
 })
 
-// P57's trial, as the config declares it.
-const P57 = () => (CONFIG.models.trials || []).find((t) => t.role === 'builder')
-
-test("ac98b: the config declares P57's trial: the builder on Sonnet for five builds of low or medium risk, at Opus's efforts before this change, every reviewer on its model", () => {
-  const t = P57()
-  assert.ok(t, `a declared builder trial: ${JSON.stringify(CONFIG.models.trials)}`)
-  assert.equal(t.model, 'sonnet')
-  assert.equal(t.builds, 5)
-  assert.deepEqual(t.risks, ['low', 'medium'])
-  assert.deepEqual(t.effort, { low: 'medium', medium: 'high' })
-  assert.equal(t.sizes, undefined, 'every size')
-  assert.ok(t.name && t.from, `named, with where it came from: ${JSON.stringify(t)}`)
-  assert.deepEqual(CONFIG.models.trials.filter((x) => x !== t), [], 'no reviewer in a trial')
-})
+// A trial of one model as P57's was declared, before the trial of two models that the config holds took its place.
+const P57 = { name: 'sonnet-builder', role: 'builder', model: 'sonnet', risks: ['low', 'medium'], effort: { low: 'medium', medium: 'high' }, builds: 5 }
 
 test('ac98b: a low or medium story goes to the declared trial at its effort for that risk; a high one never does; once counted, medium goes to Opus at medium', () => {
-  assert.ok(P57(), 'the config declares a builder trial')
-  const w = world('models-p57')
-  const name = P57().name
+  const w = world('models-p57', { config: (c) => (c.models.trials = [P57]) })
+  const { name } = P57
   storyAt(w, 'low', 'S')
   assert.deepEqual(started(w).argv, ['claude', '--model', 'sonnet', '--effort', 'medium', '/pinax:feat EP1 ST01'])
   storyAt(w, 'medium', 'M')

@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { detailOf, hardwarePasses } from './hardware.mjs'
-import { HERE, blobAt, blobsOf, ciWaitOf, config, git, oldShape, readJson, readLines, refuse, run, sharedDir, top } from './lib.mjs'
+import { HERE, allRecords, blobAt, blobsOf, ciWaitOf, config, git, listDirs, oldShape, readBrief, readJson, readLines, recordsOf, refuse, run, sharedDir, top } from './lib.mjs'
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const quietly = (f) => {
@@ -355,14 +355,34 @@ const onBranch = (root, cfg) => {
   return { tip, held: listed.map(([, oid, at], i) => ({ path: at, oid, file: `${name}:${at}`, record: quietly(() => JSON.parse(blobs[i].toString('utf8'))) })).filter((h) => h.record && typeof h.record === 'object') }
 }
 
+// This clone's checkouts, this one first.
+const checkoutsOf = (root) => {
+  const trees = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length))
+  return [...new Set([root, ...trees])]
+}
+// Each story's latest brief in any checkout of the clone (`said`), and whether its run is over: reported, landed or
+// stopped, since it was briefed. One that is not is still being built.
+export const briefsOf = (root, cfg) => {
+  const latest = new Map()
+  for (const tree of checkoutsOf(root)) {
+    for (const story of listDirs(allRecords(tree, cfg))) {
+      const dir = recordsOf(tree, cfg, story)
+      const said = readBrief(dir)
+      if (!said?.story) continue
+      const was = latest.get(story)
+      if (!was || later(said, was.said)) latest.set(story, { story, said, over: Date.parse(readJson(path.join(dir, 'report.json'))?.at) >= Date.parse(said.at) })
+    }
+  }
+  return [...latest.values()]
+}
+
 // This clone's own reports: each in a checkout of it (`where`, its records beside it), then each kept in its shared git
 // directory.
 const localReports = (root, cfg) => {
-  const trees = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length))
   const kept = path.join(sharedDir(root), 'reports')
   const names = (dir) => quietly(() => fs.readdirSync(dir).sort()) || []
   const files = [
-    ...[...new Set([root, ...trees])].flatMap((tree) => names(path.join(tree, cfg.records)).map((n) => ({ where: tree, file: path.join(tree, cfg.records, n, 'report.json') }))),
+    ...checkoutsOf(root).flatMap((tree) => names(path.join(tree, cfg.records)).map((n) => ({ where: tree, file: path.join(tree, cfg.records, n, 'report.json') }))),
     ...names(kept).filter((n) => n.endsWith('.json')).map((n) => ({ where: kept, file: path.join(kept, n) })),
   ]
   const seen = new Set()

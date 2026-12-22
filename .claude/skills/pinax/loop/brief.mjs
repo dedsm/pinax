@@ -18,6 +18,7 @@ import {
   commitPatch,
   commits,
   config,
+  declarationTable,
   currentStory,
   fetchBase,
   fixNow,
@@ -62,8 +63,8 @@ import {
   writeJson,
 } from './lib.mjs'
 import { mapOf } from './map.mjs'
-import { fetchRecords } from './records.mjs'
-import { builds, modelTrialBuilds, regressionsOf, reports } from './tally.mjs'
+import { briefsOf, fetchRecords } from './records.mjs'
+import { builds, modelTrialBuilds, pairOf, regressionsOf, reports, turnOf } from './tally.mjs'
 
 const ENTRY = `node ${config().home}/loop.mjs`
 
@@ -142,13 +143,6 @@ const blackBox = (cfg, command) => {
   return launcher === cfg.launcher && step === cfg.commands.test[0] && paths.length > 0 && paths.every((p) => tests.test(p))
 }
 
-// The loop's table of the architecture declaration (declaration.json, beside this file, as the loop that runs has it):
-// the glossary, and each context's id, name, crate, paths, ports and the parts of the published language it owns. tools/archcheck
-// derives it from docs/design/architecture/architecture.toml and `scripts/dev check` fails when it is stale, so the
-// loop keeps no copy of the declaration and no TOML reader of its own (AGENTS.md rule 4, D-005). Null when it cannot
-// be read: then no context is reached and no glossary gap is found.
-export const declarationTable = () => readJson(path.join(HERE, 'declaration.json'))
-
 // The contexts of the declaration the paths reach, by name, in the declaration's order.
 export const contextsOf = (table, paths) =>
   (table?.contexts || []).filter((c) => paths.some((p) => matches(c.paths || [], p))).map((c) => c.name)
@@ -188,13 +182,27 @@ const reviewersFor = (cfg, level, paths, story = {}) => {
 export const reviewerModel = (cfg, kind, story = {}) =>
   (cfg.models?.trials || []).find((t) => t.role === `reviewer:${kind}` && t.model && Array.isArray(t.stories) && t.stories.includes(story.id))?.model || cfg.models.reviewers[kind]
 
+// The contexts a story declares, in the declaration's order (D-010).
+const storyContexts = (cfg, story, table = declarationTable()) => (table?.contexts || []).filter((c) => (story[cfg.epic?.contexts || 'contexts'] || []).includes(c.name))
+
 // The builder's model and effort: the configured model at its risk's and size's effort, or a declared model trial's
 // model, at its effort for the risk when it sets one.
 const builderFor = (root, cfg, level, story, past, saved) => {
   const builder = { model: cfg.models.builder.model, effort: builderEffort(cfg, level, story.size) }
   const declared = modelTrialFor(root, cfg, 'builder', story, past, saved, level)
-  if (declared) return { model: declared.model, effort: trialEffort(declared, level) || builder.effort, model_trial: declared.name }
+  if (declared) return { model: declared.model, effort: trialEffort(declared.trial, level) || builder.effort, model_trial: declared.trial.name }
   return builder
+}
+
+const pairModel = (root, cfg, t, story, past, saved) => {
+  const was = briefsOf(root, cfg).find((b) => b.story === story.id)
+  const had = (was?.said.models?.trials || []).includes(t.name) ? was.said.models.builder.model : null
+  if (had && !was.over) return had
+  if (t.ended) return null
+  if (saved && was && !was.over) return null
+  const pair = pairOf(root, cfg, t, builds(root, cfg, past).landed, { story: story.id })
+  if (pair.ended) return null
+  return had || turnOf(t, pair, { size: story.size, contexts: storyContexts(cfg, story).map((c) => c.name) })
 }
 
 // The declared model trial a role of this story runs in (the config's models.trials, D-030): never one that does not
@@ -202,19 +210,29 @@ const builderFor = (root, cfg, level, story, past, saved) => {
 // as the tally counts them (briefed into it, run on its model), and has not ended as a regression. A story briefed into
 // a trial stays in it when briefed again at a risk it takes; briefed again at one it does not (its diff raised it), it
 // leaves it, and a session still on the trial's model is kept apart as off its brief: the trial never counts a build of
-// a risk it does not take. Null when none.
+// a risk it does not take. A trial of two models (`beside`) gives the story one of them (tally.mjs turnOf); a story
+// briefed again keeps the model it had, in whichever checkout of the clone it was briefed, unless its run is over and
+// the trial has ended, and one being built here outside the trial stays outside it. One a decision ended (`ended`)
+// takes no story. The trial with the model it gives; null when none.
 export const modelTrialFor = (root, cfg, role, story, past, saved, level) => {
   for (const t of cfg.models?.trials || []) {
     if (t.role !== role || !t.name || !t.model || !takesRisk(t, level)) continue
-    if ((saved?.models?.trials || []).includes(t.name)) return t
+    if (t.beside) {
+      const model = pairModel(root, cfg, t, story, past, saved)
+      if (model) return { trial: t, model }
+      continue
+    }
+    const given = { trial: t, model: t.model }
+    if (t.ended) continue
+    if ((saved?.models?.trials || []).includes(t.name)) return given
     if (Array.isArray(t.stories)) {
-      if (t.stories.includes(story.id)) return t
+      if (t.stories.includes(story.id)) return given
       continue
     }
     if (t.sizes && !t.sizes.includes(story.size)) continue
     if (!Number.isFinite(t.builds)) continue
     const theirs = modelTrialBuilds(cfg, t, builds(root, cfg, past).landed)
-    if (theirs.length < t.builds && !regressionsOf(root, cfg, theirs).length) return t
+    if (theirs.length < t.builds && !regressionsOf(root, cfg, theirs).length) return given
   }
   return null
 }
@@ -451,8 +469,7 @@ export const brief = async (args) => {
   if (plan.status) return plan
   const { out, saved, story, criteria, declared, doneCommands, changed, fromDiff, spec, level } = plan
   const table = declarationTable()
-  // The contexts the story declares, in the declaration's order (D-010).
-  const declaredContexts = (table?.contexts || []).filter((c) => (story[cfg.epic?.contexts || 'contexts'] || []).includes(c.name))
+  const declaredContexts = storyContexts(cfg, story, table)
   const contexts = declaredContexts.map((c) => c.name)
   const gaps = declared.gap ? [declared.gap] : []
   const triggers = fromDiff.triggers
