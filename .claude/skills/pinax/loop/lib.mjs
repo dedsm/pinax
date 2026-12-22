@@ -1154,10 +1154,15 @@ export const ciWaitOf = (events, inside = () => true) => {
 }
 
 // Claude Code's records of this checkout: its project directory under $CLAUDE_CONFIG_DIR/projects (by default
-// ~/.claude/projects), named after its path, every character but a letter or a digit made `-`.
-export const projectDir = (root) => {
-  const home = process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || '', '.claude')
-  return path.join(home, 'projects', root.replace(/[^A-Za-z0-9]/g, '-'))
+// ~/.claude/projects), named after its path, every character but a letter or a digit made `-`. Given a session, the one
+// that holds its transcript: a session is kept under the folder it started in, which may not be the checkout it works in
+// (the clone's root, another lane); the checkout's own when none does.
+export const projectDir = (root, session = null) => {
+  const projects = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || '', '.claude'), 'projects')
+  const own = path.join(projects, root.replace(/[^A-Za-z0-9]/g, '-'))
+  const holds = (dir) => fs.existsSync(path.join(dir, `${session}.jsonl`))
+  if (!session || holds(own)) return own
+  return listDirs(projects).map((d) => path.join(projects, d)).find(holds) || own
 }
 export const sessionId = (given) => {
   const id = given || process.env.CLAUDE_CODE_SESSION_ID
@@ -1167,7 +1172,7 @@ export const sessionId = (given) => {
 
 // An agent of the session: its meta and its transcript.
 export const agentOf = (root, session, agent) => {
-  const folder = path.join(projectDir(root), session, 'subagents')
+  const folder = path.join(projectDir(root, session), session, 'subagents')
   const id = agent.replace(/^agent-/, '')
   const transcript = path.join(folder, `agent-${id}.jsonl`)
   if (!fs.existsSync(transcript)) refuse(`no agent ${id} in this session's records (${folder})`)

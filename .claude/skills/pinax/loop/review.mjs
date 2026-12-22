@@ -188,7 +188,7 @@ const recordData = (root, cfg, story, kind, { id, data, model, briefed, ran, run
 const digestOf = (file) => createHash('sha1').update(fs.readFileSync(file)).digest('hex')
 const BRIEF_TOLD = /^Read (?:\S*\/)?(review-brief-(\w+)-[0-9a-f]{12}\.md) and do what it says\.$/
 const waitingReviewers = (root, cfg, story, session) => {
-  const folder = path.join(projectDir(root), session, 'subagents')
+  const folder = path.join(projectDir(root, session), session, 'subagents')
   const dir = recordsOf(root, cfg, story)
   const recorded = new Set(reviewRecords(root, cfg, story).flatMap((r) => (r.reviews || []).map((v) => v.agent)))
   const ids = fs.existsSync(folder) ? fs.readdirSync(folder).flatMap((n) => /^agent-(.+)\.jsonl$/.exec(n)?.[1] || []) : []

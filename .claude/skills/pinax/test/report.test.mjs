@@ -292,6 +292,23 @@ test("a report counts an agent from its first request, never its transcript's fi
   assert.equal(r.usage.roles['reviewer:spec']?.requests, 1)
 })
 
+test('a session kept under the folder it started in, not the checkout it worked in, is found there with its agents', () => {
+  const w = world('other-project')
+  const t0 = Date.now() + 60000
+  const at = (s) => new Date(t0 + s * 1000).toISOString()
+  specCommit(w)
+  w.transcript([request('edit', at(0), usage(1000, 10, 10), [editOf(w, 'e1')]), toolResult('e1', at(1), 'ok'), request('after', at(60), usage(1000, 10, 10))])
+  agentLog(w, 'g1', [prompt(at(100)), request('g1-1', at(120), usage(1000, 10, 10))], 'review: spec')
+  const projects = path.join(path.dirname(w.work), 'claude', 'projects')
+  fs.renameSync(path.join(projects, w.work.replace(/[^A-Za-z0-9]/g, '-')), path.join(projects, '-where-it-started'))
+  assert.equal(w.loop('report', '--status', 'stopped').status, 0)
+  const r = reportJson(specDir(w))
+  assert.equal(r.usage.missing, undefined)
+  assert.equal(r.usage.roles.builder?.requests, 2)
+  assert.equal(r.usage.roles['reviewer:spec']?.requests, 1)
+  assert.equal(r.usage.minutes, 2)
+})
+
 test('a feat build counts from its first brief in the session, less the span of a run nested in it, kept in the shared directory', () => {
   const w = world('span-feat')
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
