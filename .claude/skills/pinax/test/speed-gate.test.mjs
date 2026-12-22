@@ -71,10 +71,10 @@ test("ac104a: the gate keeps each test's and file's wall and CPU, the machine an
     loop.tests.map((t) => [t.name, t.seconds, t.cpu]),
     TESTS.filter((t) => t[0] === 'loop').map((t) => [t[1], t[2], t[3]]),
   )
-  // The report carries the gate's suite.
+  // The report carries the gate's suite, the machine by an identity of its own in place of its host name.
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const carried = (readJson(path.join(w.records, 'report.json')).suite || []).at(-1) || {}
-  assert.deepEqual(carried.machine, MACHINE)
+  assert.deepEqual({ ...carried.machine, id: MACHINE.id }, MACHINE)
   assert.deepEqual(carried.suites, suite.suites)
   assert.deepEqual(carried.phases, suite.phases)
 })

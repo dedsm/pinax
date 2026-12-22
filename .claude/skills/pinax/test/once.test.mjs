@@ -129,8 +129,7 @@ test("ac105d: any other world runs the branch's loop, and a story whose loop is 
 })
 
 test("ac105d: ready still refuses a change whose loop is not origin/main's when the branch's loop ran it", () => {
-  const w = world('ac105d-differs')
-  pushStory(w, { push: false })
+  const w = world('ac105d-differs', { at: 'ready' })
   fs.appendFileSync(path.join(w.work, COPY, 'lib.mjs'), '\n// changed on the branch\n')
   w.sh(['git', 'add', `${COPY}/lib.mjs`])
   w.sh(['git', 'commit', '-q', '-m', 'chore: the loop changed', '-m', 'Why.', '-m', 'Story: ST01'])
@@ -167,8 +166,7 @@ test("ac105d: a copy of origin/main's loop changed in the records is taken again
 })
 
 test("ac105d: ready judges the loop the gate ran at HEAD, not a working tree put back to the base's for a moment", () => {
-  const w = world('ac105d-put-back')
-  pushStory(w, { push: false })
+  const w = world('ac105d-put-back', { at: 'ready' })
   fs.appendFileSync(path.join(w.work, COPY, 'lib.mjs'), '\n// changed on the branch\n')
   w.sh(['git', 'add', `${COPY}/lib.mjs`])
   w.sh(['git', 'commit', '-q', '-m', 'chore: the loop changed', '-m', 'Why.', '-m', 'Story: ST01'])

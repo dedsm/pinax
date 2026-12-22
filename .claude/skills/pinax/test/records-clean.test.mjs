@@ -1,0 +1,256 @@
+// The build loop's offline tests of what a record it writes holds (EP16's AC115a, AC115c): no path under a home
+// directory, no person's name and no host name, wherever it stood, what the measures compare by kept; and a record that
+// still holds one, an email address or a key never pushed. `scripts/dev test
+// .claude/skills/pinax/test/records-clean.test.mjs`, and every file of the folder in scripts/check.d/loop.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { CHECKOUT, atBase, proposer, assessed, reportOf, request, toolResult, usage, world } from './harness.mjs'
+import { HOST, cloneOf, editKept, eventsOf, holdsName, keptIn, onBranch, onMachine, person, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
+
+const HOME_PATH = /(?:^|[^\w.])(?:\/(?:[^\s/"]+\/)*(?:home|Users)\/|~[\w.-]*\/)/
+const clean = (text, what) => {
+  assert.deepEqual(holdsName(text, 'ada', 'byron', 'abyron7', 'david', 'zelda'), [], `${what} holds no person's name: ${text}`)
+  assert.deepEqual(holdsName(text, HOST.replace(/[.]/g, '\\.')), [], `${what} holds no host name`)
+  assert.doesNotMatch(text, HOME_PATH, `${what} holds no path under a home directory`)
+}
+const PROSE = 'scripts/check.d/prose'
+const suiteOf = (r) => r?.suite?.[r.suite.length - 1] || {}
+// A run of ST01 reported as it stands, its events a build's.
+const reported = (w, events = {}, story = 'ST01') => {
+  eventsOf(w, story, events)
+  const done = w.loop('report', '--story', story, '--status', 'stopped')
+  assert.equal(done.status, 0, done.out + done.err)
+  return done
+}
+
+test("ac115a: a build's records that hold home paths, persons' names and the host name give a report free of them, wherever each stood", () => {
+  const w = world('clean-report', {
+    story: {
+      risk_reason: `Byron asked for it, as ADA did (ada's note, byron_notes, abyron7's shell); Adaptive steps stay; David and Zelda decided; see ${HOST}`,
+      size_reason: 'one file, /home/ada/notes/plan.md, and /Users/ada/Library/x, ~/notes/b.md or file:///var/home/byron/c; crates/pinax-kernel/src/lib.rs stays',
+    },
+  })
+  // The names the prose check refuses, as the checkout's own check has them, and one its list gains.
+  const prose = fs.readFileSync(path.join(CHECKOUT, 'scripts/check.d/prose'), 'utf8')
+  const more = prose.replace(/^( *'\\b)David(\\b\|a person.*)$/m, '$1David$2\n$1Zelda$2')
+  assert.ok(more.includes('Zelda'), "the prose check's list of names")
+  atBase(w, { [PROSE]: more })
+  // An identity git's config gives, and an account that is no word of it.
+  person(w, 'Ada Byron', 'abyron7', { config: true })
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  const at = (s) => new Date(Date.now() + 60000 + s * 1000).toISOString()
+  w.transcript([request('m1', at(0), usage(1000, 10, 10), [{ type: 'tool_use', id: 't1', name: 'mcp__byron__list', input: {} }]), toolResult('t1', at(1), 'x'.repeat(200)), request('m2', at(2), usage(2000, 10, 10))])
+  reported(w, { whys: [`the launcher could not run: ${w.work}/scripts/dev: no such file on ${HOST.toUpperCase()}`] })
+  const texts = { 'the report in the records': fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'), 'the clone\'s copy': JSON.stringify(keptIn(w, 'ST01--session-1')), 'the record on the branch': onBranch(w).text }
+  for (const [what, text] of Object.entries(texts)) clean(text, what)
+  assert.doesNotMatch(texts['the record on the branch'], /example\.invalid/, "nor does its commit give the identity's address")
+  const r = JSON.parse(texts['the report in the records'])
+  // What is no name, path or host stays as it was written.
+  assert.match(r.forecast.risk.predicted.reason, /asked for it, as .* did .*; Adaptive steps stay; .* and .* decided; see /)
+  assert.match(r.forecast.size.reason, /^one file, .*crates\/pinax-kernel\/src\/lib\.rs stays$/)
+  assert.equal(Object.keys(r.usage.roles.builder.tools).length, 1, 'a tool named for a person still counts')
+  assert.equal(r.usage.roles.builder.requests, 2)
+  assert.equal(r.loop.faults.length, 1)
+  assert.match(r.loop.faults[0].why, /^the launcher could not run: .*no such file on /)
+  assert.deepEqual(suiteOf(r).phases, [{ name: 'tests', seconds: 10, cpu: 10 }])
+})
+
+test("ac115a: a path under the machine's own home is cleaned wherever that home is, and one under root's", () => {
+  const w = world('clean-elsewhere', { story: { risk_reason: 'it reads /data/people/x/notes/plan.md and /root/plan.md; docs/home/plan.md and crates/x/src/root.rs stay' } })
+  w.env.HOME = '/data/people/x'
+  person(w, 'Quillon Mary Alice Nora Robert', 'quillon')
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  // As a program's output has them: after a colour, after a newline written out, after an option, from a folder below.
+  const quoted = ['\u001b[31m/home/zoe/a\u001b[0m end', '\u001b[1mQuillon end', '\\u001b[1mQuillon end', 'failed\\n/home/zoe/a end', 'failed\\nQuillon end', '../../home/zoe/a end', '-isystem/home/zoe/a end', '-isystem/data/people/x/a end', 'at%2FQuillon end', 'C:\\Users\\zoe\\a end', '\\/home\\/zoe\\/a end', 'at=%2Fhome%2Fzoe%2Fa end', '\\u002fhome\\u002fzoe end', '/home//zoe/a end', '/HOME/zoe/a end',
+    // A bracket and a backslash that only look like an escape's start, and the escapes an address or a string writes.
+    '[mary] end', '[Mary](x) end', 'CORP\\alice end', 'C:\\Users\\alice\\a end', 'C:\\\\Users\\\\Robert\\\\a end', '\\\\nora\\share end', 'at\\u002falice end', 'file%3A%2F%2F%2Fhome%2Fzoe%2Fa end', 'cwd%3D%2Fhome%2Fzoe%2Fa end', '\\x2fhome\\x2fzoe end', '%252Fhome%252Fzoe end', 'at%2Fdata%2Fpeople%2Fx%2Fa end',
+    // A path where a secret could stand.
+    'bad session token /home/zoe/projects/tool/auth end']
+  reported(w, { whys: quoted })
+  const whys = keptIn(w, 'ST01--session-1').loop.faults.map((f) => f.why)
+  assert.equal(whys.length, quoted.length)
+  for (const why of whys) assert.match(why, /^(?!.*(?:zoe|quillon|people|mary|alice|nora|robert)).* end$/is)
+  const { reason } = keptIn(w, 'ST01--session-1').forecast.risk.predicted
+  assert.match(reason, /^it reads .* and .*; docs\/home\/plan\.md and crates\/x\/src\/root\.rs stay$/)
+  assert.doesNotMatch(reason, /people|notes|(?<!src)\/root|^it reads [^;]*plan\.md/)
+})
+
+test("ac115a: a person whose name is one of the loop's own words leaves what the measures read as it was", () => {
+  const w = world('clean-own-words', { story: { size: 'M', size_reason: 'the builder asked for it' } })
+  person(w, 'Builder Claude M High', 'builder')
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  const at = (s) => new Date(Date.now() + 60000 + s * 1000).toISOString()
+  w.transcript([request('m1', at(0), usage(1000, 10, 10)), request('m2', at(2), usage(2000, 10, 10))])
+  reported(w)
+  const r = keptIn(w, 'ST01--session-1')
+  assert.equal(r.usage.roles.builder?.requests, 2, `the role is still the builder's: ${Object.keys(r.usage.roles)}`)
+  assert.equal(r.usage.agents[0].role, 'builder')
+  assert.equal(r.forecast.size.declared, 'M')
+  assert.ok(r.models.builder.model && r.models.builder.effort)
+  assert.match(JSON.stringify(r.usage.roles.builder.ran), /"claude-opus-[\d-]+"/, 'a model is no person')
+  assert.deepEqual(holdsName(r.forecast.size.reason, 'builder'), [], 'in a sentence it is a name')
+})
+
+test("ac115a: a retro's entry holds no home path, person's name or host name", () => {
+  const w = world('clean-retro')
+  person(w, 'Ada Byron', 'abyron7')
+  const done = w.loop('retro', 'record', proposer(w, 'p1', [assessed('A thing', ['scripts/dev'])], { none: `Byron (abyron7) measured it on ${HOST}, /home/ada/tally.json: no suite grew` }))
+  assert.equal(done.status, 0, done.out + done.err)
+  const kept = fs.readFileSync(path.join(sharedOf(w), 'retros.jsonl'), 'utf8')
+  clean(kept, "the retros' log")
+  assert.match(JSON.parse(kept).test_speed.none, /measured it on .*: no suite grew$/)
+  clean(onBranch(w).text, 'the entry on the branch')
+  assert.equal(retrosOn(w).length, 1)
+})
+
+test('ac115a: a machine and a checkout keep one identity from run to run, and two machines whose checkouts have one name are two', () => {
+  const w = world('clean-identity')
+  const seen = (c) => {
+    reported(c)
+    const { machine, checkout } = suiteOf(keptIn(c, `ST01--${c.env.CLAUDE_CODE_SESSION_ID}`))
+    assert.ok(machine?.id && checkout, `the check's machine and checkout are kept: ${JSON.stringify({ machine, checkout })}`)
+    assert.deepEqual([machine.cpu, machine.cores, machine.kind], ['A CPU', 8, 'linux x64, 8 cores'], 'the rest of the machine as it was measured')
+    return { machine: machine.id, checkout }
+  }
+  const first = seen(w)
+  assert.notEqual(first.machine, HOST)
+  assert.ok(!first.checkout.includes('/'), `a checkout's identity is no path: ${first.checkout}`)
+  assert.deepEqual(seen(w), first, 'the same machine and checkout from run to run')
+  // Another checkout of the same name on this machine: the machine's identity, a checkout of its own.
+  const beside = seen(cloneOf(w, 'beside', { home: w.env.HOME }))
+  assert.equal(beside.machine, first.machine)
+  assert.notEqual(beside.checkout, first.checkout)
+  // Another machine, its checkout of the same name at the same path; then this one again.
+  const { HOME, XDG_STATE_HOME } = w.env
+  onMachine(w, 'far')
+  const far = seen(w)
+  assert.notEqual(far.machine, first.machine)
+  assert.ok(![first.checkout, beside.checkout].includes(far.checkout), 'one path on two machines is two checkouts')
+  Object.assign(w.env, { HOME, XDG_STATE_HOME })
+  assert.deepEqual(seen(w), first)
+})
+
+test('ac115a: a full check is set against a kept one of this machine and checkout, and never one of another machine whose checkout has the same name', () => {
+  const w = world('clean-compared', { at: 'gated' })
+  // The check's phases as it writes them: warm, compiling a crate of the workspace.
+  fs.writeFileSync(path.join(w.fake, 'check-junit', 'phases.tsv'), 'clippy\t1\t11\t20\t0\t1\ntests\t11\t30\t40\n')
+  // ST00 landed from this checkout as the machine the clone is on now measured it, its record kept in the clone alone.
+  const landed = () => {
+    reported(w, { suite: { phases: [{ name: 'clippy', seconds: 10, cpu: 20 }, { name: 'tests', seconds: 19, cpu: 40 }], crates: { clippy: 1 } } }, 'ST00')
+    editKept(w, 'ST00--session-1', (r) => Object.assign(r, { status: 'landed', head: w.sh(['git', 'rev-parse', 'origin/main']) }))
+    fs.rmSync(path.join(w.work, 'tmp', 'loop', 'ST00'), { recursive: true })
+    const { checkout } = suiteOf(keptIn(w, 'ST00--session-1'))
+    assert.ok(typeof checkout === 'string' && !checkout.includes('/'), `its checkout is no path: ${checkout}`)
+  }
+  const against = () => {
+    const done = w.loop('gate')
+    assert.equal(done.status, 0, done.out + done.err)
+    const tree = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
+    return JSON.parse(fs.readFileSync(path.join(w.records, `gate-${tree}.json`), 'utf8')).suite.against
+  }
+  // Another machine measured it, at the same path; then this one did.
+  const { HOME, XDG_STATE_HOME } = w.env
+  onMachine(w, 'far')
+  landed()
+  Object.assign(w.env, { HOME, XDG_STATE_HOME })
+  assert.equal(against(), null, "another machine's check is set against nothing")
+  landed()
+  assert.equal(against(), 'ST00', "this machine's own is")
+})
+
+// A key of each kind, written in pieces so no scanner takes this file for one that leaks it.
+const KEYS = {
+  'an email address': 'someone.else@example.org',
+  'an address of other letters': 'jos\u00e9@example.org',
+  'an address in a longer word': 'someone.else@example.org-owned',
+  'an address before an underscore': 'someone.else@example.org_x',
+  'an address at a host of git': 'git@example.org',
+  'an address in an address': 'user=someone.else%40example.org',
+  'an address with its sign written out': 'someone.else\\u0040example.org',
+  'an AWS secret in a string': `aws_secret_access_key\\": \\"${'wJalrXUtnFEMI/K7'.repeat(2)}`,
+  'an AWS secret as its own JSON writes it': `"SecretAccessKey": "${'wJalrXUtnFEMI/K7'.repeat(2)}"`,
+  'an AWS session token': `"SessionToken": "${'IQoJb3JpZ2lu/A1'.repeat(6)}"`,
+  'a private key': `-----BEGIN OPENSSH ${'PRIVATE'} KEY-----`,
+  'a private key with no kind': `-----BEGIN ${'PRIVATE'} KEY-----`,
+  'a PGP private key': `-----BEGIN PGP ${'PRIVATE'} KEY BLOCK-----`,
+  'a GitHub token': `ghp_${'a1B2'.repeat(9)}`,
+  'a GitHub app token': `ghs_${'a1B2'.repeat(9)}`,
+  'a GitHub OAuth token': `gho_${'a1B2'.repeat(9)}`,
+  'a GitHub token after a newline written out': `\\nghp_${'a1B2'.repeat(9)}`,
+  'a GitHub token after an underscore': `token_ghp_${'a1B2'.repeat(9)}`,
+  'a fine-grained GitHub token': `github_pat_${'11ABCDEFG0'}${'aB3_'.repeat(12)}`,
+  'an Anthropic key': `sk-ant-${'api03'}-${'Ab1-'.repeat(20)}AA`,
+  'an AWS key': `AKIA${'ABCDEFGHIJKLMNOP'}`,
+  'a temporary AWS key': `ASIA${'ABCDEFGHIJKLMNOP'}`,
+  'a Cachix token': `eyJ${'hbGciOiJIUzI1NiJ9'}.eyJ${'qdGkiOiJhYmMtZGVmIiwic2NvcGVzIjoiY2FjaGUifQ'}.${'aB3-'.repeat(10)}`,
+}
+
+test('ac115c: a record that holds an email address or a key is never pushed: the loop names the record and each field, never the value, and the step succeeds', () => {
+  const w = world('refused-keys')
+  const kinds = Object.keys(KEYS)
+  const done = reported(w, { whys: kinds.map((k) => `the step failed with ${KEYS[k]} in its words`) })
+  const said = done.out + done.err
+  assert.match(said, /ST01--session-1/, `the record is named: ${said}`)
+  kinds.forEach((k, i) => {
+    assert.ok(said.includes(`loop.faults[${i}].why`), `the field that holds ${k} is named: ${said}`)
+    assert.ok(!said.includes(KEYS[k]), `never the value: ${said}`)
+  })
+  assert.deepEqual(reportsOn(w), [], 'it is not on the branch')
+  assert.ok(keptIn(w, 'ST01--session-1'), 'it stays in the clone')
+})
+
+test("ac115c: a retro's entry that holds one is refused and named as a report is, the retro still counted in its clone", () => {
+  const w = world('refused-retro')
+  const landedAt = '2026-12-01T10:00:00Z'
+  w.report('ST09', reportOf('ST09', { dollars: 1, start: landedAt, end: landedAt, at: landedAt }))
+  const key = KEYS['a GitHub token']
+  const done = w.loop('retro', 'record', proposer(w, 'p1', [assessed('A thing', ['scripts/dev'])], { none: `no suite grew, says ${KEYS['an email address']} with ${key}` }))
+  assert.equal(done.status, 0, done.out + done.err)
+  const said = done.out + done.err
+  assert.ok(said.includes('test_speed.none'), `the field is named: ${said}`)
+  assert.match(said, /retro/)
+  assert.ok(!said.includes(key) && !said.includes(KEYS['an email address']), `never the value: ${said}`)
+  assert.equal(retrosOn(w).length, 0)
+  assert.equal(JSON.parse(w.loop('tally', '--json').out).retro.landed_since, 0, 'the retro is counted where it was held')
+  // The next push names it again and carries what is clean.
+  const next = reported(w)
+  assert.ok((next.out + next.err).includes('test_speed.none'))
+  assert.deepEqual([reportsOn(w).length, retrosOn(w).length], [1, 0])
+})
+
+test("ac115c: a refused record stays counted in the clone and is named at each push until it is clean, and the clean ones beside it are pushed", () => {
+  const w = world('refused-named')
+  const url = w.sh(['git', 'remote', 'get-url', 'origin'])
+  // Two runs wait, origin out of reach; then the first's kept record comes to hold what the cleaning never saw.
+  w.sh(['git', 'remote', 'set-url', 'origin', path.join(path.dirname(w.work), 'nowhere.git')])
+  const counted = (r) => Object.assign(r, { ...reportOf(r.story, { at: r.at, start: r.span.start || r.at, end: r.span.end }), suite: r.suite })
+  reported(w, {}, 'ST01')
+  reported(w, {}, 'ST02')
+  editKept(w, 'ST01--session-1', (r) => {
+    counted(r)
+    r.notes = { host: `seen on ${HOST}`, people: ['none', 'Grace saw it', 'as gh0pper did'], where: '/home/grace/x' }
+  })
+  fs.rmSync(path.join(w.work, 'tmp', 'loop', 'ST01'), { recursive: true })
+  person(w, 'Grace Hopper', 'gh0pper', { config: true })
+  w.sh(['git', 'remote', 'set-url', 'origin', url])
+  const pushed = () => reportsOn(w).map((r) => r.story).sort()
+  const named = (said) => {
+    assert.match(said, /ST01--session-1/)
+    for (const field of ['notes.host', 'notes.people[1]', 'notes.people[2]', 'notes.where']) assert.ok(said.includes(field), `${field} is named: ${said}`)
+    assert.ok(!said.includes(HOST) && !/grace|gh0pper/i.test(said.replaceAll(w.work, '')), `never the value: ${said}`)
+  }
+  const third = reported(w, {}, 'ST03')
+  named(third.out + third.err)
+  assert.deepEqual(pushed(), ['ST02', 'ST03'], 'the clean records waiting beside it are pushed')
+  const tally = w.loop('tally', '--json')
+  assert.equal(JSON.parse(tally.out).landed, 1, 'the refused run is counted in its clone')
+  const again = reported(w, {}, 'ST04')
+  named(again.out + again.err)
+  // Clean, it goes with the next.
+  editKept(w, 'ST01--session-1', (r) => delete r.notes)
+  const last = reported(w, {}, 'ST05')
+  assert.doesNotMatch(last.out + last.err, /notes\.|waits/)
+  assert.deepEqual(pushed(), ['ST01', 'ST02', 'ST03', 'ST04', 'ST05'])
+})

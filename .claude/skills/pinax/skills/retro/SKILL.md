@@ -3,8 +3,8 @@ description: Tally every landed story's run with a script, and have one agent pr
 argument-hint: ''
 ---
 
-Looks back over every landed story's `/pinax:feat` report in every worktree of this clone (each story's
-`tmp/loop/<story>/report.json`; a stopped run and a change to the specs alone count not), and proposes the loop's
+Looks back over every landed story's `/pinax:feat` report from every machine (this clone's own, and those on `origin`'s
+`loop-records` branch, fetched first; a stopped run and a change to the specs alone count not), and proposes the loop's
 next move. The tally is a script's,
 `node .claude/skills/pinax/loop/loop.mjs tally`, the same every time, each measure printed under the decision it
 serves (`== <decision>`, as the loop config's `measures` declares it), one past its retirement named `due for
@@ -19,7 +19,7 @@ builds ran); each build's cache lifetime (the
 builder's longest wait between two requests, and its cache writes as billed against the 5-minute rate), summed over the
 last few builds; the misses, from each report's forecast, named once they repeat in two builds: a declared size or
 risk the general reviewer's re-rating from the code set lower or higher (D-007); each landed loop change judged once five builds of a size ran on it (below); and
-every past proposal with its state. It reads each run's own transcripts for what a report does not keep. No reader
+every past proposal with its state. It reads each run's own transcripts for what a report does not keep, naming the runs another machine ran as not measured. No reader
 agents read the reports. Each build counts as it ran: one any of whose builder requests ran off the configured model
 is kept out of health, the baselines, the judge's verdicts and the models' verdict, and listed apart with its requests
 by model and effort, unless a declared model trial counts it; a builder's model trial has its verdict, ended by a

@@ -269,7 +269,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   given, so one merged by hand never stays "stopped". A landed report runs the measures of the loop it runs as, the
   landed one (a report fetches `main` before it takes its copy), once over its own build's report (`measures`: the
   loop's commit and each measure's lines), so a story that adds a measure shows it on its own build. It reads the session's records and its
-  reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults; `health`
+  reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults, then what
+  became of its push ("Where the records are"); `health`
   compares the recent runs with the baseline and says when a retro is due, which the session that started the build
   runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
   and `usage.build_minutes`), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
@@ -294,7 +295,7 @@ Everything that is Pinax's own is in `loop/config.json`:
 
 - `testSteps`: the ceiling of the steps the loop's tests run, summed over the suite when `scripts/check.d/loop` runs it
   whole (`ceiling`), and how it was set (`about`).
-- `base`, `launcher`, `records`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
+- `base`, `launcher`, `records`, `recordsBranch`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check and test argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
   checks of its own) and, in `nix`, the flag that adds the flake's checks to the check.
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
@@ -500,14 +501,47 @@ general reviewer's brief name each file a change touches in a published part whi
 a fact for the reviewer, never a refusal (AGENTS.md rule 7, D-010). Like `config.json`, it is read as the loop that
 runs has it: `origin/main`'s.
 
+## Where the records are
+
+Each run's report and each retro's entry are on `loop-records` (the config's `recordsBranch`), a branch of `origin` of
+their own that shares no history with `main` (D-037): `reports/<story>--<session>.json` and `retros/<when>--<agent>.json`,
+a file each. A clone keeps what it recorded in its shared git directory too (`pinax-loop/reports/`, `pinax-loop/retros.jsonl`),
+and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the reviews, the events), which is never shared.
+
+- **Written clean.** The repository is public and a push cannot be taken back, so a record is cleaned as it is written: a
+  path under a home directory, a person's name (the git identity's, the machine account's, those the prose check
+  refuses, read from the rows of `scripts/check.d/prose` that say `a person's name`: with none it can read, no record is
+  written) and a host name are each replaced by a mark (`<home path>`, `<name>`, `<host>`), and the machine and the
+  checkout it was measured in are named by identities made with a secret the machine keeps
+  (`~/.local/state/pinax-loop/identity`, made at first use; deleted, the machine's later checks are compared with none of
+  its earlier ones). A full check is still set only against one of the same machine and checkout. What the measures
+  compare machines by is published as it was measured: the operating system, the processor's model and cores, its clock
+  and power settings, the load.
+- **Pushed** by `report` and by `retro run` (or `retro record`), with every record of the clone that still waits. Each is
+  read again first: one that still holds any of those, an email address or a key is not pushed, and the step names the
+  record and the field, never the value, at each push until it is cleaned by hand in the file it names. A push that
+  fails, or an `origin` out of reach, fails no step: the record waits and goes with the next.
+- **Fetched** by `tally`, `health` and the retro's steps before they count, by `report` before it pushes, and by `brief`
+  and `start`, since a model trial takes stories until every machine's builds in it are enough. When `origin` cannot be
+  reached they count what the clone has and say it may be behind (`start`, whose output is a command line, leaves that to the
+  session's brief). A reviewer's brief
+  names the context's past stories as last fetched. A retro is due by the builds that landed after the latest retro on
+  any machine, each by its merge's time, whenever it was reported.
+- **Earlier records**, those a machine wrote before they were shared, are pushed by nothing until a person carries them:
+  `loop.mjs records carry` prints what it would publish and writes each record, cleaned and whole, under
+  `tmp/loop/carry/`; read them, then run `loop.mjs records carry --push`. Run again, it adds nothing. Run it once in each
+  clone.
+
+A push to the branch runs no CI and needs no pull request, and `main`'s ruleset says nothing of it.
+
 ## What the report and the tally measure
 
 A run's report says what the run is (`kind`: `feat` for a story's build, `specs` for a change to the specs alone, the
 line's first word too); a specs-only run counts the session's work from its first edit of a path it changes or its
 first commit, whichever came first, never from a shell command that only names the path, nor the retro or the task
-before it. Each report is also kept in the clone's shared git directory (`pinax-loop/reports/<story>--<session>.json`,
-one per run, beside the retros' dates), and the tally reads it there as well as in every live worktree, counting a run
-once, so a build whose worktree is gone is still tallied. For the builder it records what its reads cost to carry
+before it. Each report is also kept in the clone's shared git directory and shared through `origin` ("Where the records
+are"), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose worktree is
+gone, or that another machine ran, is still tallied. For the builder it records what its reads cost to carry
 (`carry`, D-030): each tool result's tokens (the context's growth to the next request, less that request's output,
 shared among the calls by their characters), times the requests that carried it until a compaction dropped it or the
 run ended, priced as written once to the cache and read by each request after, by tool and by the loop step the call
@@ -537,7 +571,9 @@ the brief only says it, so the report's line and `next` name a builder that ran 
 in a `note:` line, and in its JSON as `off_brief`, counting this session's requests since the story was first briefed).
 A build any of whose builder requests ran a model other than the configured one is kept out of health, the size
 baselines, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart with
-its split (`apart`); a report that kept no split is read from its transcripts while they remain. A build the brief put
+its split (`apart`); a report that kept no split is read from its transcripts while they remain. A session's
+transcripts stay on the machine that ran it: a measure read from them (each role's reads, the builder's shell and its
+waits) names each run whose transcripts are not here as not measured, and never gives the report's smaller count. A build the brief put
 in a declared model trial and whose builder ran on that trial's model is counted in the trial (`model_trials`, with
 each build's window and dollars), never kept apart as off-model; one off-model and in no declared trial stays apart.
 A trial's verdict: regressed once any of its builds has a critical or high finding, a red run on its pushed head or a

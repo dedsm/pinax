@@ -9,6 +9,8 @@
 # history and are not read. tests/fixtures/prose holds this check's own planted failures and is skipped.
 # A comment is what follows `//` (not a URL's `://`) or `/*` on a line; the rules match any case. A proposal id is read
 # from two digits (P1 is the gate's pre-push rule). Files untracked but not ignored are read too.
+# The build loop reads the rows named "a person's name" from here, for the names it takes out of the records it publishes
+# (.claude/skills/pinax/loop/records.mjs, D-037): a row keeps that name, its pattern the names alone between `\b`.
 # Usage: scripts/check.d/prose [<root>]   (the checkout by default; the tree at <root> when given, as its tests do)
 set -euo pipefail
 
