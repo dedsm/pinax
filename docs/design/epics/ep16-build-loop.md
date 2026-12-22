@@ -2325,7 +2325,7 @@ macOS loop job; the run's longest job is no longer a macOS loop share (246 s on 
   architecture reviewer) are medium triggers, and it changes which jobs guard `main` and the platform the loop's own
   guards are proved on, so the reviewers weigh each against the guarantee it holds.
 - **Status**: open
-- **Depends on**: ST110
+- **Depends on**: ST110, ST117
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
@@ -2545,6 +2545,68 @@ ceiling when cold, 51 steps fewer than ST115 left it, by tests that start at a s
   records another machine published, so a security reviewer reads them; `.claude/**` alone would be medium.
 - **Status**: done
 - **Depends on**: ST115
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST117: Loop XLVII: a builder's trial sets two models side by side, and Sonnet 5.6 is tried against Opus 5.6
+
+The decision of 2026-12-22 on the trial of P57 (Sonnet as the builder at low and medium risk): it is inconclusive, and
+the trial goes on, on today's models. Its seven builds on Sonnet 5.5 (ST100 to ST103 and ST112 to ST114) cost about 30%
+less than the baselines of their sizes in as long, and one of them had a high finding of the general reviewer (ST103),
+which ends a trial by its rule. But of the last 16 Opus builds at the same risks one had one too (ST97), so a longer
+trial would most likely be ended by chance whichever model is better. The trial also takes every story of its risks, so
+nothing is built on the other model beside it; it ran at high effort at medium risk, where Opus runs at medium; it names
+its model by a family (`sonnet`), so builds on 5.5 and 5.6 would count as one; and all seven changed the loop alone,
+never Pinax. A trial that compares takes both models in turn.
+
+- **AC117a** `test`: a builder's trial that names two models gives a story of its risks to the one with fewer counted
+  builds of the story's declared size, and to the model tried when they are level: with none counted, the first S story
+  is built on Sonnet, the second on Opus, and the first XS on Sonnet whatever the S ones did. Every machine's landed
+  builds count, and a story briefed into the trial in any checkout of the clone and still being built holds its turn: of
+  two S stories briefed side by side with none counted, the first is built on Sonnet and the second on Opus. A story
+  briefed again keeps its model, a stopped run counts for neither, and a story of a risk the trial does
+  not take is built as outside it.
+- **AC117b** `test`: a build counts for a model of the trial only when every builder request ran on that very version at
+  the trial's effort: a build on Sonnet 5.5, or one that Claude Code moved to another version, is counted for neither
+  and named with what it ran on.
+- **AC117c** `test`: the trial runs until each model has counted the builds it asks, at least so many of them of
+  stories whose Contexts name more than Build and verification (the product's), and a model with its builds counted but
+  too few of the product's takes product stories alone; a story neither model needs is built as outside the trial. Need
+  comes before the turn: the turn is between the models that still need the story, and one that alone needs it takes it.
+  With Opus at 8 builds, 3 of them the product's and one of size M, and Sonnet at 6, two of size M, the next M story is
+  built on Sonnet. It
+  ends early only when a build on the model tried has a later defect in its landed code, or when the builds on it with a
+  critical or high finding of the general reviewer outnumber the other's by 3; one such finding, or a red CI run, never
+  ends it.
+- **AC117d** `test`: the tally and health give the trial's state for the two models side by side: the builds counted
+  and still asked, the product's among them, and, a build, the median dollars by size, the builds with a critical or
+  high finding, the red CI runs and the later defects; build minutes are set side by side only between builds of one
+  machine. An ended trial says which rule ended it; a finished one says it is due a decision and makes none.
+- **AC117e** `check`: the config holds the trial of Sonnet 5.6 against Opus 5.6 at low and medium risk, both at medium
+  effort, 8 builds each, 3 of them the product's; the trial of P57 is kept as ended with its seven builds, shown as
+  inconclusive by the decision of 2026-12-22 and never as regressed, and takes no story. ST111, briefed after this story lands with no build counted, is given Sonnet 5.6.
+- **AC117f** `doc`: D-030, amended, says why a comparing trial takes its models in turn and what ends it; the loop's
+  README, AGENTS.md and the retro skill say how a trial with two models gives a story its model and what ends it.
+
+A build on Opus within the trial is a build on the configured model, and stays in health and the baselines as today; one
+on Sonnet stays out of them. A trial of a reviewer, or one that names one model, runs as today.
+
+Brain's behaviour (brain.py lines): — (the loop's own trial)
+
+Expectations: no change in what a build does; about $1.50 less on a small story built on Sonnet if P57's builds hold on
+5.6, which the trial is there to tell. The verdict comes after 16 stories at low and medium risk, six of them the product's,
+and no product story is open when this one is written: the trial stays running, saying how many of them it still waits
+for, until the product's next stories are planned; none is written for its sake.
+
+- **Size**: M: one capability, a trial that compares two models, across the brief that gives the model, the counting and
+  the verdict; kept whole because a trial that takes turns and still ends on one finding, or one that ends well with
+  nothing beside it, gives no answer.
+- **Risk**: medium: `.claude/**` and the decision records (`docs/design/decisions/**`, which call the architecture
+  reviewer) are medium triggers; it changes which model builds a story, never a gate, a review or a
+  risk floor, and high risk stays on Opus.
+- **Status**: open
+- **Depends on**: ST116
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
