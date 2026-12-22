@@ -1,0 +1,15 @@
+{
+  "landed": 12,
+  "crossed": [
+    "M dollars"
+  ],
+  "proposals": [
+    "P18",
+    "P19",
+    "P20",
+    "P21"
+  ],
+  "cleaned": true,
+  "at": "2026-12-16T01:48:51.364Z",
+  "run": "run-b57ac01795c923c2"
+}

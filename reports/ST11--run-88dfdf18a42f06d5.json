@@ -1,0 +1,311 @@
+{
+  "kind": "feat",
+  "status": "landed",
+  "head": "519c8ec09a3c6ebffe5ef19e17bf4c7e5c614d64",
+  "size": {
+    "declared": "M",
+    "lines": 1250,
+    "code": 839,
+    "tests": 411,
+    "deleted": 28,
+    "skipped": 10,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 62,
+    "estimate_lines": null,
+    "gaps": [
+      "the size M is declared with no reason: an epic that shows a sign of holding too much says why it stays whole on its line, `- **Size**: M: <why, in a sentence>` (docs/design/stories/index.md, Format)",
+      "the Files change the published language (store and machine files and their format: crates/pinax-links/src/region.rs, crates/pinax-links/src/index.rs, crates/pinax-links/src/directory.rs, crates/pinax-links/src/generated.rs; commands and flags: crates/pinax-cli/src/args.rs, crates/pinax-cli/src/cmd/mod.rs, crates/pinax-cli/src/cmd/reindex.rs; the test seam: crates/pinax-cli/src/root.rs; environment variables: crates/pinax-cli/src/root.rs) and do not list docs/design/architecture/glossary.md: list it, and say there what changes (AGENTS.md rule 7)"
+    ],
+    "touches": 10
+  },
+  "domains": [
+    "the pinax-links crate",
+    "the pinax-cli crate",
+    "the tests crate"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "it rewrites a generated region inside the store's own index.md, people.md and orgs.md, where a wrong marker match would overwrite a person's text."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "It rewrites user-authored files (index.md around a marker match, and cells inside people.md and orgs.md tables), where a wrong match would destroy hand-written text. That is above the diff's low floor, but it touches no Gate, Encryption or Commits logic, and the marker and table cases are pinned by unit and black-box tests, so it stays medium, not high."
+      },
+      "actual": {
+        "level": "low",
+        "triggers": []
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "M",
+      "reason": null,
+      "rerated": {
+        "size": "M",
+        "reason": "One verb adds four Links modules (index, region rewrite, directory column, provider point; about 690 lines of code) and 411 lines of black-box tests over one parsed store. That fits M, toward its upper edge but with nothing that should split off, so the call was not close to 'past M'."
+      },
+      "lines": 1250
+    },
+    "cost": {
+      "declared": {
+        "size": "M",
+        "dollars": 8.33
+      },
+      "actual": 12.42
+    }
+  },
+  "ran_on": "58d5685f9736c93344e4a03c6b0818cb791e812b",
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "bfbbeca4ff276441bd8a20a61e8bb967f38a3dd0",
+      "wall_seconds": 136.094,
+      "cpu_seconds": 1104.6,
+      "load": {
+        "start": 14.34,
+        "end": 14.53
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "519c8ec09a3c6ebffe5ef19e17bf4c7e5c614d64",
+      "wall_seconds": 115.098,
+      "cpu_seconds": 574.14,
+      "load": {
+        "start": 6.48,
+        "end": 8.14
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 2,
+    "fixed": 1,
+    "rejected": 1,
+    "severities": {
+      "low": 2
+    },
+    "by_kind": {
+      "docs": {
+        "findings": 0,
+        "severities": {}
+      },
+      "general": {
+        "findings": 2,
+        "severities": {
+          "low": 2
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 78,
+        "tokens": {
+          "input": 151,
+          "output": 65706,
+          "cache_read": 12702569,
+          "cache_write": 229814
+        },
+        "first_request": 51070,
+        "dollars": 10.2664,
+        "tools": {
+          "Bash": 63,
+          "Read": 1,
+          "Write": 5,
+          "Edit": 7,
+          "ToolSearch": 2,
+          "Agent": 2,
+          "SendMessage": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 27,
+        "tokens": {
+          "input": 58,
+          "output": 21244,
+          "cache_read": 1525467,
+          "cache_write": 88222
+        },
+        "first_request": 10054,
+        "dollars": 1.8455,
+        "tools": {
+          "Read": 1,
+          "Bash": 24,
+          "SubagentHandback": 2
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 6,
+        "tokens": {
+          "input": 14,
+          "output": 1886,
+          "cache_read": 77382,
+          "cache_write": 21443
+        },
+        "first_request": 10061,
+        "dollars": 0.132,
+        "tools": {
+          "Read": 1,
+          "Bash": 3,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 151,
+          "output": 65706,
+          "cache_read": 12702569,
+          "cache_write": 229814
+        },
+        "dollars": 10.2664,
+        "requests": 78,
+        "tools": {
+          "Bash": 63,
+          "Read": 1,
+          "Write": 5,
+          "Edit": 7,
+          "ToolSearch": 2,
+          "Agent": 2,
+          "SendMessage": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 2
+          },
+          {
+            "model": "claude-opus-5-5",
+            "effort": "medium",
+            "requests": 55
+          },
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 21
+          }
+        ],
+        "longest_wait_seconds": 184,
+        "cache_writes": {
+          "tokens": 229814,
+          "dollars": 2.2938,
+          "at_5m": 1.4336
+        }
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 14,
+          "output": 1886,
+          "cache_read": 77382,
+          "cache_write": 21443
+        },
+        "dollars": 0.132,
+        "requests": 6,
+        "tools": {
+          "Read": 1,
+          "Bash": 3,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 6
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 58,
+          "output": 21244,
+          "cache_read": 1525467,
+          "cache_write": 88222
+        },
+        "dollars": 1.8455,
+        "requests": 27,
+        "tools": {
+          "Read": 1,
+          "Bash": 24,
+          "SubagentHandback": 2
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 27
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 223,
+      "output": 88836,
+      "cache_read": 14305418,
+      "cache_write": 339479
+    },
+    "dollars": 12.24,
+    "unpriced": [],
+    "minutes": 24.9,
+    "full_checks": 2,
+    "build_minutes": 24.9
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "519c8ec09a3c6ebffe5ef19e17bf4c7e5c614d64",
+    "digest": "3f96d529398dcb1788c22aeb96791d995b8993fdbe13e0929639d4215e6ca44f",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat E11 landed: $12.42, 14,879,995 tokens, 25.1 min, 2 agents, 2 full checks, loop: clean (loop origin/main 519c8ec09a3c 3f96d529398d)",
+  "story": "ST11",
+  "epic": "EP5",
+  "cleaned": true,
+  "at": "2026-12-18T22:44:10.796Z",
+  "run": "run-88dfdf18a42f06d5"
+}

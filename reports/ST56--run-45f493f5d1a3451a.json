@@ -1,0 +1,359 @@
+{
+  "story": "ST56",
+  "kind": "feat",
+  "epic": "EP8",
+  "status": "landed",
+  "head": "d8593e28e7ae2ef70e2157471b23fba6ceddd4ec",
+  "size": {
+    "declared": "S",
+    "lines": 1090,
+    "code": 677,
+    "tests": 413,
+    "deleted": 6,
+    "skipped": 12,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 58,
+    "estimate_lines": null,
+    "gaps": [
+      "the size S is declared with no reason: a story that shows a sign of holding too much says why it stays whole on its line, `- **Size**: S: <why, in a sentence>` (docs/design/epics/index.md, Format)"
+    ],
+    "touches": 0
+  },
+  "domains": [
+    "the pinax-capture crate",
+    "the pinax-cli crate",
+    "the pinax-kernel crate"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "medium",
+      "trial": true
+    },
+    "off": {
+      "model": 0,
+      "effort": 56,
+      "of": 56
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "low",
+        "declared": "low",
+        "reason": "new verbs over log.md alone; rotate-log moves old entries into the yearly archives, with git keeping the text, and commits nothing itself."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "In itself the work is low (new verbs, rotation worked out whole before writing, git keeps the text, nothing committed and no Gate, Encryption or Commits logic), but the regenerated .claude/skills/pinax/loop/declaration.json sets a floor of medium that the code does not raise above."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/loop/declaration.json"
+            ]
+          }
+        ]
+      },
+      "miss": "under"
+    },
+    "size": {
+      "declared": "S",
+      "reason": null,
+      "rerated": {
+        "size": "S",
+        "reason": "A small family of two verbs over log.md and its archives, almost all in Capture, with the kernel's one-variant message enum and the composition root's wiring as riders; it is not M, because the log is one capability, and nothing about it suggests splitting."
+      },
+      "lines": 1090
+    },
+    "cost": {
+      "declared": {
+        "size": "S",
+        "dollars": 9.46
+      },
+      "actual": 9.6
+    }
+  },
+  "ran_on": "444752216e5ba897078b8967f5433fa33faa5d6d",
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "6002547db3ff47ebe929fbdc653f0edbb5247fd7",
+      "wall_seconds": 73.476,
+      "cpu_seconds": 691.58,
+      "load": {
+        "start": 12.25,
+        "end": 13.57
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "d8593e28e7ae2ef70e2157471b23fba6ceddd4ec",
+      "wall_seconds": 95.46,
+      "cpu_seconds": 1849.17,
+      "load": {
+        "start": 22.52,
+        "end": 31.49
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 3,
+    "fixed": 2,
+    "rejected": 1,
+    "severities": {
+      "low": 3
+    },
+    "by_kind": {
+      "architecture": {
+        "findings": 1,
+        "severities": {
+          "low": 1
+        }
+      },
+      "docs": {
+        "findings": 0,
+        "severities": {}
+      },
+      "general": {
+        "findings": 2,
+        "severities": {
+          "low": 2
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 56,
+        "tokens": {
+          "input": 107,
+          "output": 52748,
+          "cache_read": 9065658,
+          "cache_write": 162474
+        },
+        "first_request": 52505,
+        "dollars": 7.4768,
+        "tools": {
+          "Bash": 49,
+          "Read": 1,
+          "Write": 6,
+          "Agent": 3
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 4,
+        "tokens": {
+          "input": 8,
+          "output": 1857,
+          "cache_read": 105963,
+          "cache_write": 50571
+        },
+        "first_request": 10385,
+        "dollars": 0.2493,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: architecture",
+        "role": "reviewer:architecture",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 9,
+        "tokens": {
+          "input": 18,
+          "output": 5268,
+          "cache_read": 397734,
+          "cache_write": 62974
+        },
+        "first_request": 10374,
+        "dollars": 0.7242,
+        "tools": {
+          "Read": 1,
+          "Bash": 7,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 15,
+        "tokens": {
+          "input": 32,
+          "output": 13066,
+          "cache_read": 778455,
+          "cache_write": 69351
+        },
+        "first_request": 10378,
+        "dollars": 1.1495,
+        "tools": {
+          "Read": 1,
+          "Bash": 13,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 107,
+          "output": 52748,
+          "cache_read": 9065658,
+          "cache_write": 162474
+        },
+        "dollars": 7.4768,
+        "requests": 56,
+        "tools": {
+          "Bash": 49,
+          "Read": 1,
+          "Write": 6,
+          "Agent": 3
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 56
+          }
+        ],
+        "longest_wait_seconds": 186,
+        "cache_writes": {
+          "tokens": 162474,
+          "dollars": 1.6247,
+          "at_5m": 1.0155
+        }
+      },
+      "reviewer:architecture": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 18,
+          "output": 5268,
+          "cache_read": 397734,
+          "cache_write": 62974
+        },
+        "dollars": 0.7242,
+        "requests": 9,
+        "tools": {
+          "Read": 1,
+          "Bash": 7,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 9
+          }
+        ]
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 8,
+          "output": 1857,
+          "cache_read": 105963,
+          "cache_write": 50571
+        },
+        "dollars": 0.2493,
+        "requests": 4,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 4
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 32,
+          "output": 13066,
+          "cache_read": 778455,
+          "cache_write": 69351
+        },
+        "dollars": 1.1495,
+        "requests": 15,
+        "tools": {
+          "Read": 1,
+          "Bash": 13,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 15
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 165,
+      "output": 72939,
+      "cache_read": 10347810,
+      "cache_write": 345370
+    },
+    "dollars": 9.6,
+    "unpriced": [],
+    "minutes": 21.2,
+    "full_checks": 2,
+    "build_minutes": 14.4
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "d8593e28e7ae2ef70e2157471b23fba6ceddd4ec",
+    "digest": "c29ddc4b98e6d399315b44eb5d3b0bd1c836c436f101486dcb3505680af16464",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat ST56 landed: $9.60, 10,766,284 tokens, 21.2 min, 3 agents, 2 full checks, loop: clean (loop origin/main d8593e28e7ae c29ddc4b98e6); the builder ran off its brief (opus at medium): claude-opus-5-5 at high 56",
+  "cleaned": true,
+  "at": "2026-12-19T09:07:19.103Z",
+  "run": "run-45f493f5d1a3451a"
+}

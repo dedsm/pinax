@@ -1,0 +1,486 @@
+{
+  "story": "spec-5640349f3e78",
+  "kind": "specs",
+  "epic": null,
+  "status": "landed",
+  "head": "1dca3576a38ba4636fbc1ebb9796ea545e7b170a",
+  "size": {
+    "declared": null,
+    "lines": 0,
+    "code": 0,
+    "tests": 0,
+    "deleted": 0,
+    "skipped": 21,
+    "tests_only": false
+  },
+  "spec": null,
+  "contexts": [],
+  "models": null,
+  "risk": null,
+  "forecast": null,
+  "ran_on": "ec0294242e1a88af0b0256de663ed1104572177c",
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0,
+    "red_heads": [],
+    "head": "1dca3576a38ba4636fbc1ebb9796ea545e7b170a",
+    "cold": false,
+    "runs": [
+      {
+        "name": "ci",
+        "conclusion": "success",
+        "wall_seconds": 247,
+        "jobs": [
+          {
+            "name": "loop tests (macos, 2/2)",
+            "wall_seconds": 88,
+            "cache": null,
+            "cold": null
+          },
+          {
+            "name": "check (macos, 2/2)",
+            "wall_seconds": 138,
+            "cache": "warm",
+            "cold": false
+          },
+          {
+            "name": "loop tests (linux, 1/1)",
+            "wall_seconds": 55,
+            "cache": null,
+            "cold": null
+          },
+          {
+            "name": "check (linux, nix)",
+            "wall_seconds": 240,
+            "cache": "warm",
+            "cold": false
+          },
+          {
+            "name": "check (macos, 1/2)",
+            "wall_seconds": 201,
+            "cache": "warm",
+            "cold": false
+          },
+          {
+            "name": "package (linux, nix)",
+            "wall_seconds": 23,
+            "cache": null,
+            "cold": null
+          },
+          {
+            "name": "package (macos, nix)",
+            "wall_seconds": 66,
+            "cache": null,
+            "cold": null
+          },
+          {
+            "name": "loop tests (macos, 1/2)",
+            "wall_seconds": 113,
+            "cache": null,
+            "cold": null
+          }
+        ]
+      }
+    ]
+  },
+  "suite": [
+    {
+      "commit": "8552d8a7d6387388c21c45c1580493d750ce541e",
+      "wall_seconds": 87.162,
+      "phases": [
+        {
+          "name": "formatting",
+          "seconds": 1,
+          "cpu": 1
+        },
+        {
+          "name": "clippy",
+          "seconds": 8.2,
+          "cpu": 45.1
+        },
+        {
+          "name": "build",
+          "seconds": 13.6,
+          "cpu": 55.9
+        },
+        {
+          "name": "tests",
+          "seconds": 52.2,
+          "cpu": 744.6
+        },
+        {
+          "name": "doctests",
+          "seconds": 7.6,
+          "cpu": 41.2
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.9,
+          "cpu": 1.9
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 0.1,
+          "cpu": 0.1
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1,
+          "cpu": 0.1
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": true,
+      "compiled": {
+        "clippy": 0,
+        "build": 0
+      },
+      "crates": {
+        "clippy": 117,
+        "build": 24
+      },
+      "against": "spec-9c4f639055b6",
+      "before": [
+        {
+          "name": "formatting",
+          "seconds": 1.3,
+          "cpu": 1.3
+        },
+        {
+          "name": "clippy",
+          "seconds": 4.8,
+          "cpu": 10.5
+        },
+        {
+          "name": "build",
+          "seconds": 12.5,
+          "cpu": 32.2
+        },
+        {
+          "name": "tests",
+          "seconds": 33,
+          "cpu": 338.2
+        },
+        {
+          "name": "doctests",
+          "seconds": 5.2,
+          "cpu": 17.9
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.9,
+          "cpu": 1.9
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 53.9,
+          "cpu": 336.4
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1,
+          "cpu": 0.1
+        }
+      ],
+      "grew": [
+        {
+          "name": "tests",
+          "cpu": 744.6,
+          "before": 338.2
+        },
+        {
+          "name": "doctests",
+          "cpu": 41.2,
+          "before": 17.9
+        }
+      ],
+      "apart": [
+        {
+          "name": "clippy",
+          "crates": 117,
+          "before_crates": 24
+        },
+        {
+          "name": "build",
+          "crates": 24,
+          "before_crates": 12
+        }
+      ]
+    },
+    {
+      "commit": "1dca3576a38ba4636fbc1ebb9796ea545e7b170a",
+      "wall_seconds": 58.954,
+      "phases": [
+        {
+          "name": "formatting",
+          "seconds": 1.2,
+          "cpu": 1.1
+        },
+        {
+          "name": "clippy",
+          "seconds": 0.3,
+          "cpu": 0.3
+        },
+        {
+          "name": "build",
+          "seconds": 0.2,
+          "cpu": 0.2
+        },
+        {
+          "name": "tests",
+          "seconds": 31.9,
+          "cpu": 328.7
+        },
+        {
+          "name": "doctests",
+          "seconds": 4.3,
+          "cpu": 4
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 3.1,
+          "cpu": 3.1
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 56.3,
+          "cpu": 342.2
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1,
+          "cpu": 0.1
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "clippy": 0,
+        "build": 0
+      },
+      "crates": {
+        "clippy": 0,
+        "build": 0
+      },
+      "against": "spec-9c4f639055b6",
+      "before": [
+        {
+          "name": "formatting",
+          "seconds": 1.2,
+          "cpu": 1.2
+        },
+        {
+          "name": "clippy",
+          "seconds": 0.4,
+          "cpu": 0.4
+        },
+        {
+          "name": "build",
+          "seconds": 0.3,
+          "cpu": 0.3
+        },
+        {
+          "name": "tests",
+          "seconds": 29.1,
+          "cpu": 268.1
+        },
+        {
+          "name": "doctests",
+          "seconds": 3.5,
+          "cpu": 3.3
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 3.3,
+          "cpu": 3.2
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 57.8,
+          "cpu": 350.2
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1,
+          "cpu": 0.1
+        }
+      ],
+      "grew": [],
+      "apart": []
+    }
+  ],
+  "review": {
+    "findings": 5,
+    "fixed": 5,
+    "rejected": 0,
+    "severities": {
+      "medium": 4,
+      "low": 1
+    },
+    "by_kind": {
+      "spec": {
+        "findings": 5,
+        "severities": {
+          "low": 1,
+          "medium": 4
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 21,
+        "tokens": {
+          "input": 50,
+          "output": 7505,
+          "cache_read": 5925268,
+          "cache_write": 16244
+        },
+        "first_request": 274762,
+        "dollars": 3.3129,
+        "by_kind": {
+          "input": 0.00025,
+          "output": 0.187625,
+          "cache_read": 2.962634,
+          "cache_write": 0.16244
+        },
+        "tools": {
+          "Bash": 15,
+          "Agent": 1,
+          "Write": 1
+        }
+      },
+      {
+        "label": "review: spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 17,
+        "tokens": {
+          "input": 34,
+          "output": 10133,
+          "cache_read": 531303,
+          "cache_write": 55475
+        },
+        "first_request": 11463,
+        "dollars": 0.8659,
+        "by_kind": {
+          "input": 0.00017,
+          "output": 0.253325,
+          "cache_read": 0.265652,
+          "cache_write": 0.346719
+        },
+        "tools": {
+          "Read": 2,
+          "Bash": 15,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 50,
+          "output": 7505,
+          "cache_read": 5925268,
+          "cache_write": 16244
+        },
+        "dollars": 3.3129,
+        "by_kind": {
+          "input": 0.0003,
+          "output": 0.1876,
+          "cache_read": 2.9626,
+          "cache_write": 0.1624
+        },
+        "requests": 21,
+        "tools": {
+          "Bash": 15,
+          "Agent": 1,
+          "Write": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 21
+          }
+        ],
+        "longest_wait_seconds": 206,
+        "cache_writes": {
+          "tokens": 16244,
+          "dollars": 0.1624,
+          "at_5m": 0.1015
+        }
+      },
+      "reviewer:spec": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 34,
+          "output": 10133,
+          "cache_read": 531303,
+          "cache_write": 55475
+        },
+        "dollars": 0.8659,
+        "by_kind": {
+          "input": 0.0002,
+          "output": 0.2533,
+          "cache_read": 0.2657,
+          "cache_write": 0.3467
+        },
+        "requests": 17,
+        "tools": {
+          "Read": 2,
+          "Bash": 15,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 17
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 84,
+      "output": 17638,
+      "cache_read": 6456571,
+      "cache_write": 71719
+    },
+    "dollars": 4.18,
+    "unpriced": [],
+    "minutes": 8.8,
+    "full_checks": 2,
+    "build_minutes": 4.6
+  },
+  "reading": null,
+  "loop": {
+    "source": "origin/main",
+    "commit": "1dca3576a38ba4636fbc1ebb9796ea545e7b170a",
+    "digest": "c5ac10db7c49334932521ba401c0350f9fb3a57085babb0f5e4c40d7a9d7637f",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "specs spec-5640349f3e78 landed: $4.18, 6,546,012 tokens, 8.8 min, 1 agents, 2 full checks, loop: clean (loop origin/main 1dca3576a38b c5ac10db7c49)",
+  "cleaned": true,
+  "at": "2026-12-20T06:25:09.575Z",
+  "run": "run-6acdb0e08d5914c1"
+}

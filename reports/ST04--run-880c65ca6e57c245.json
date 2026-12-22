@@ -1,0 +1,269 @@
+{
+  "status": "landed",
+  "head": "5d007c183eea4577fb9dd0535ae269e644db8593",
+  "size": {
+    "declared": "M",
+    "code": 1242,
+    "tests": 487,
+    "deleted": 6,
+    "skipped": 121,
+    "tests_only": false,
+    "limit": 1200,
+    "over": true
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 67,
+    "estimate_lines": null,
+    "gaps": [],
+    "touches": 18
+  },
+  "domains": [
+    "the workspace",
+    "the pinax-kernel crate",
+    "the pinax-config crate",
+    "the pinax-cli crate",
+    "the tests crate"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    }
+  },
+  "risk": "medium",
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "suite": [
+    {
+      "commit": "5ef7805af4ccc02d097a4a0784ea44cf91250c8d",
+      "wall_seconds": 188.507,
+      "cpu_seconds": 4497,
+      "load": {
+        "start": 65.26,
+        "end": 80.46
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "5d007c183eea4577fb9dd0535ae269e644db8593",
+      "wall_seconds": 40.798,
+      "cpu_seconds": 816.67,
+      "load": {
+        "start": 56.19,
+        "end": 46.23
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 5,
+    "fixed": 4,
+    "rejected": 1,
+    "severities": {
+      "medium": 1,
+      "low": 4
+    },
+    "by_kind": {
+      "docs": {
+        "findings": 0,
+        "severities": {}
+      },
+      "general": {
+        "findings": 5,
+        "severities": {
+          "low": 4,
+          "medium": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 71,
+        "tokens": {
+          "input": 146,
+          "output": 60366,
+          "cache_read": 10473937,
+          "cache_write": 144377
+        },
+        "first_request": 50668,
+        "dollars": 8.1906,
+        "tools": {
+          "Bash": 60,
+          "Write": 8,
+          "Read": 1,
+          "Edit": 1,
+          "Agent": 2
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 20,
+        "tokens": {
+          "input": 40,
+          "output": 13160,
+          "cache_read": 913526,
+          "cache_write": 80675
+        },
+        "first_request": 9044,
+        "dollars": 1.2902,
+        "tools": {
+          "Read": 6,
+          "Bash": 17,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 7,
+        "tokens": {
+          "input": 16,
+          "output": 2132,
+          "cache_read": 100824,
+          "cache_write": 22728
+        },
+        "first_request": 9049,
+        "dollars": 0.1475,
+        "tools": {
+          "Read": 1,
+          "Bash": 4,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 146,
+          "output": 60366,
+          "cache_read": 10473937,
+          "cache_write": 144377
+        },
+        "dollars": 8.1906,
+        "requests": 71,
+        "tools": {
+          "Bash": 60,
+          "Write": 8,
+          "Read": 1,
+          "Edit": 1,
+          "Agent": 2
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 71
+          }
+        ],
+        "longest_wait_seconds": 235,
+        "cache_writes": {
+          "tokens": 144377,
+          "dollars": 1.4438,
+          "at_5m": 0.9024
+        }
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 16,
+          "output": 2132,
+          "cache_read": 100824,
+          "cache_write": 22728
+        },
+        "dollars": 0.1475,
+        "requests": 7,
+        "tools": {
+          "Read": 1,
+          "Bash": 4,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 7
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 40,
+          "output": 13160,
+          "cache_read": 913526,
+          "cache_write": 80675
+        },
+        "dollars": 1.2902,
+        "requests": 20,
+        "tools": {
+          "Read": 6,
+          "Bash": 17,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 20
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 202,
+      "output": 75658,
+      "cache_read": 11488287,
+      "cache_write": 247780
+    },
+    "dollars": 9.63,
+    "unpriced": [],
+    "minutes": 28.4,
+    "full_checks": 2,
+    "build_minutes": 28.4
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "5d007c183eea4577fb9dd0535ae269e644db8593",
+    "digest": "e59de2e5ae850469e29aff59aae4ed01708c53270b69c711c1ee5b255de39fd8",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat E04 landed: $9.98, 12,051,507 tokens, 28.8 min, 2 agents, 2 full checks, loop: clean (loop origin/main 5d007c183eea e59de2e5ae85)",
+  "story": "ST04",
+  "epic": "EP2",
+  "ran_on": "90e47e48bb190525ff519965f8940a3e4464aa21",
+  "kind": "feat",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "declared": "medium"
+      }
+    }
+  },
+  "cleaned": true,
+  "at": "2026-12-13T23:23:16.400Z",
+  "run": "run-880c65ca6e57c245"
+}

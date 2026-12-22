@@ -1,0 +1,324 @@
+{
+  "kind": "feat",
+  "status": "landed",
+  "head": "680c6ff69c90c4c235a65dce4d54da584ce0ddde",
+  "size": {
+    "declared": "M",
+    "lines": 424,
+    "code": 190,
+    "tests": 234,
+    "deleted": 40,
+    "skipped": 32,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 65,
+    "estimate_lines": null,
+    "gaps": [],
+    "touches": 9
+  },
+  "domains": [
+    "the loop"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    },
+    "off": {
+      "model": 0,
+      "effort": 0,
+      "of": 78
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "it changes the loop's own scripts (`.claude/**`, a medium trigger), the judge's guarantee and the report's landed status among them, and no product code; nothing raises it: it changes what is counted, refuses one more report, and keeps XS and S builds briefed at the trial's effort longer, which changes no rule a build is held to."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "It changes only the loop's own scripts (a medium trigger), including the judge's thresholds and a new refusal on report --status landed, with no product, Gate, Encryption or Commits code; the refusal can only make the loop stricter, so nothing raises it to high."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/test/loop.test.mjs",
+              ".claude/skills/pinax/loop/brief.mjs",
+              ".claude/skills/pinax/loop/config.json",
+              ".claude/skills/pinax/loop/lib.mjs",
+              ".claude/skills/pinax/loop/report.mjs",
+              ".claude/skills/pinax/loop/tally.mjs",
+              ".claude/skills/pinax/skills/feat/SKILL.md",
+              ".claude/skills/pinax/skills/retro/SKILL.md"
+            ]
+          }
+        ]
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "M",
+      "reason": "it changes what health, the baselines, the trial and the judge count, and when a run may be called landed; four behaviours of the loop's numbers, bundled since each corrects what the tally reads from the same reports.",
+      "rerated": {
+        "size": "M",
+        "reason": "Four related behaviours (per-request splits and keeping apart, the trial by effort run, the zero thresholds, the landed refusal) in about 380 lines across report, tally, brief, lib and config with six tests: a clear M, not close to past M since each part is small and shares the same reports."
+      },
+      "lines": 424
+    },
+    "cost": {
+      "declared": {
+        "size": "M",
+        "dollars": 8.33
+      },
+      "actual": 11.62
+    }
+  },
+  "ran_on": "e4b2c0094cc40acc44ade44d3d53e8750ce74716",
+  "gates": {
+    "runs": 3,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "d2bccff58776221946c84fc57fbdb827b7393fa3",
+      "wall_seconds": 293.412,
+      "cpu_seconds": 4326.24,
+      "load": {
+        "start": 18.74,
+        "end": 12.95
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "95103e8c6ce1027d7562189277cc79f96043da44",
+      "wall_seconds": 148.874,
+      "cpu_seconds": 762.69,
+      "load": {
+        "start": 9.32,
+        "end": 7.48
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "680c6ff69c90c4c235a65dce4d54da584ce0ddde",
+      "wall_seconds": 133.504,
+      "cpu_seconds": 749.25,
+      "load": {
+        "start": 6.41,
+        "end": 7.07
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 6,
+    "fixed": 6,
+    "rejected": 0,
+    "severities": {
+      "low": 6
+    },
+    "by_kind": {
+      "docs": {
+        "findings": 2,
+        "severities": {
+          "low": 2
+        }
+      },
+      "general": {
+        "findings": 4,
+        "severities": {
+          "low": 4
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 75,
+        "tokens": {
+          "input": 143,
+          "output": 60997,
+          "cache_read": 12779274,
+          "cache_write": 181943
+        },
+        "first_request": 51339,
+        "dollars": 9.7347,
+        "tools": {
+          "Bash": 72,
+          "Edit": 1,
+          "Agent": 2,
+          "ToolSearch": 1,
+          "SendMessage": 1
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 5,
+        "tokens": {
+          "input": 10,
+          "output": 1983,
+          "cache_read": 118268,
+          "cache_write": 38543
+        },
+        "first_request": 10099,
+        "dollars": 0.2098,
+        "tools": {
+          "Read": 1,
+          "Bash": 3,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 23,
+        "tokens": {
+          "input": 48,
+          "output": 16270,
+          "cache_read": 1101437,
+          "cache_write": 68328
+        },
+        "first_request": 10090,
+        "dollars": 1.3848,
+        "tools": {
+          "Read": 1,
+          "Bash": 20,
+          "SubagentHandback": 2
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 143,
+          "output": 60997,
+          "cache_read": 12779274,
+          "cache_write": 181943
+        },
+        "dollars": 9.7347,
+        "requests": 75,
+        "tools": {
+          "Bash": 72,
+          "Edit": 1,
+          "Agent": 2,
+          "ToolSearch": 1,
+          "SendMessage": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 75
+          }
+        ],
+        "longest_wait_seconds": 575,
+        "cache_writes": {
+          "tokens": 181943,
+          "dollars": 1.8194,
+          "at_5m": 1.1371
+        }
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 10,
+          "output": 1983,
+          "cache_read": 118268,
+          "cache_write": 38543
+        },
+        "dollars": 0.2098,
+        "requests": 5,
+        "tools": {
+          "Read": 1,
+          "Bash": 3,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 5
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 48,
+          "output": 16270,
+          "cache_read": 1101437,
+          "cache_write": 68328
+        },
+        "dollars": 1.3848,
+        "requests": 23,
+        "tools": {
+          "Read": 1,
+          "Bash": 20,
+          "SubagentHandback": 2
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 23
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 201,
+      "output": 79250,
+      "cache_read": 13998979,
+      "cache_write": 288814
+    },
+    "dollars": 11.33,
+    "unpriced": [],
+    "minutes": 60.3,
+    "full_checks": 3,
+    "build_minutes": 60.3
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "680c6ff69c90c4c235a65dce4d54da584ce0ddde",
+    "digest": "63f651bfc000255af14cd44057ffd459e48c34f58346c29fe6df5e43c1af7d80",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat E63 landed: $11.62, 14,513,917 tokens, 60.6 min, 2 agents, 3 full checks, loop: clean (loop origin/main 680c6ff69c90 63f651bfc000)",
+  "story": "ST63",
+  "epic": "EP16",
+  "cleaned": true,
+  "at": "2026-12-19T04:14:34.564Z",
+  "run": "run-1f8bd7c2cb6e5da4"
+}

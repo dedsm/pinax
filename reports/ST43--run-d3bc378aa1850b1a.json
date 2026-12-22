@@ -1,0 +1,298 @@
+{
+  "kind": "feat",
+  "status": "landed",
+  "head": "3702dca35dc2f152f4dc82c01f1cd9e570b30ab4",
+  "size": {
+    "declared": "S",
+    "lines": 849,
+    "code": 460,
+    "tests": 389,
+    "deleted": 56,
+    "skipped": 11,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 60,
+    "estimate_lines": null,
+    "gaps": [
+      "the size S is declared with no reason: an epic that shows a sign of holding too much says why it stays whole on its line, `- **Size**: S: <why, in a sentence>` (docs/design/stories/index.md, Format)",
+      "the Files change the published language (text and --json output outside the contracts: crates/pinax-pages/src/query.rs; commands and flags: crates/pinax-cli/src/args.rs, crates/pinax-cli/src/cmd/mod.rs, crates/pinax-cli/src/cmd/q.rs; the test seam: crates/pinax-cli/src/root.rs; environment variables: crates/pinax-cli/src/root.rs) and do not list docs/design/architecture/glossary.md: list it, and say there what changes (AGENTS.md rule 7)"
+    ],
+    "touches": 10
+  },
+  "domains": [
+    "the workspace",
+    "the pinax-kernel crate",
+    "the pinax-pages crate",
+    "the pinax-cli crate",
+    "the tests crate"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "medium",
+      "trial": true
+    }
+  },
+  "risk": "low",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "low",
+        "declared": "low",
+        "reason": "a new read-only command; the date arithmetic it adds keeps the date grammar and PINAX_NOW handling E01's tests pin."
+      },
+      "rerated": {
+        "level": "low",
+        "reason": "Close call: a read-only page reader whose only change beyond its own command is the kernel Date's representation, used by every date check but behaviour-preserving and pinned by E01's grammar tests; the one published difference is the --due-before exit status in finding 1."
+      },
+      "actual": {
+        "level": "low",
+        "triggers": []
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "S",
+      "reason": null,
+      "rerated": {
+        "size": "S",
+        "reason": "Close to M, since the index's M reads 'a command', but the logic is one family of filters and two renderings in Pages (about 230 lines), the rest being riders (kernel date arithmetic, composition-root wiring) the index says weigh little."
+      },
+      "lines": 849
+    },
+    "cost": {
+      "declared": {
+        "size": "S",
+        "dollars": 9.2
+      },
+      "actual": 11.01
+    }
+  },
+  "ran_on": "519c8ec09a3c6ebffe5ef19e17bf4c7e5c614d64",
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "31197316a7d49b70b8ff5913931e0326a1b6354b",
+      "wall_seconds": 134.528,
+      "cpu_seconds": 563.06,
+      "load": {
+        "start": 4.51,
+        "end": 5.82
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "3702dca35dc2f152f4dc82c01f1cd9e570b30ab4",
+      "wall_seconds": 127.516,
+      "cpu_seconds": 491.38,
+      "load": {
+        "start": 4.39,
+        "end": 6.35
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 4,
+    "fixed": 4,
+    "rejected": 0,
+    "severities": {
+      "medium": 1,
+      "low": 3
+    },
+    "by_kind": {
+      "docs": {
+        "findings": 0,
+        "severities": {}
+      },
+      "general": {
+        "findings": 4,
+        "severities": {
+          "low": 3,
+          "medium": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 78,
+        "tokens": {
+          "input": 147,
+          "output": 58877,
+          "cache_read": 11449774,
+          "cache_write": 161668
+        },
+        "first_request": 51498,
+        "dollars": 8.8142,
+        "tools": {
+          "Bash": 73,
+          "Write": 3,
+          "Agent": 2
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 30,
+        "tokens": {
+          "input": 60,
+          "output": 20234,
+          "cache_read": 1467665,
+          "cache_write": 81460
+        },
+        "first_request": 9945,
+        "dollars": 1.7491,
+        "tools": {
+          "Read": 3,
+          "Bash": 29,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 5,
+        "tokens": {
+          "input": 12,
+          "output": 1592,
+          "cache_read": 64025,
+          "cache_write": 25055
+        },
+        "first_request": 9952,
+        "dollars": 0.1371,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 147,
+          "output": 58877,
+          "cache_read": 11449774,
+          "cache_write": 161668
+        },
+        "dollars": 8.8142,
+        "requests": 78,
+        "tools": {
+          "Bash": 73,
+          "Write": 3,
+          "Agent": 2
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 78
+          }
+        ],
+        "longest_wait_seconds": 187,
+        "cache_writes": {
+          "tokens": 161668,
+          "dollars": 1.6167,
+          "at_5m": 1.0104
+        }
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 12,
+          "output": 1592,
+          "cache_read": 64025,
+          "cache_write": 25055
+        },
+        "dollars": 0.1371,
+        "requests": 5,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 5
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 60,
+          "output": 20234,
+          "cache_read": 1467665,
+          "cache_write": 81460
+        },
+        "dollars": 1.7491,
+        "requests": 30,
+        "tools": {
+          "Read": 3,
+          "Bash": 29,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 30
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 219,
+      "output": 80703,
+      "cache_read": 12981464,
+      "cache_write": 268183
+    },
+    "dollars": 10.7,
+    "unpriced": [],
+    "minutes": 24.9,
+    "full_checks": 2,
+    "build_minutes": 24.9
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "3702dca35dc2f152f4dc82c01f1cd9e570b30ab4",
+    "digest": "3f96d529398dcb1788c22aeb96791d995b8993fdbe13e0929639d4215e6ca44f",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat E43 landed: $11.01, 13,477,069 tokens, 25.1 min, 2 agents, 2 full checks, loop: clean (loop origin/main 3702dca35dc2 3f96d529398d)",
+  "story": "ST43",
+  "epic": "EP5",
+  "cleaned": true,
+  "at": "2026-12-18T23:09:43.888Z",
+  "run": "run-d3bc378aa1850b1a"
+}

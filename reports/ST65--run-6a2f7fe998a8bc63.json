@@ -1,0 +1,456 @@
+{
+  "kind": "feat",
+  "status": "landed",
+  "head": "63cffe27d590d541ecc95b7623520ee5380b7a22",
+  "size": {
+    "declared": "M",
+    "lines": 1037,
+    "code": 506,
+    "tests": 531,
+    "deleted": 243,
+    "skipped": 228,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 151,
+    "estimate_lines": null,
+    "gaps": [],
+    "touches": 30
+  },
+  "domains": [
+    "the story reader",
+    "the tests crate",
+    "archcheck",
+    "the loop",
+    "the docs",
+    "the stories"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    },
+    "off": {
+      "model": 0,
+      "effort": 0,
+      "of": 142
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "it changes what every brief and readiness answer reads (`.claude/**` and archcheck's table, medium triggers, archcheck's calling the architecture reviewer; `xtask/**`, no trigger), moves the glossary gap from the Files to the diff and drops the Files' triggers, which no floor relies on; no product code, and the risk floor, the reviews and the done check keep every guarantee they hold from the diff."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "It changes what every brief and readiness answer reads (the loop's scripts and archcheck's table, both medium triggers) but no product code, and the floors, the reviews and the done check still rest on the diff, so it is not high."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the architecture declaration or its check",
+            "level": "medium",
+            "paths": [
+              "tools/archcheck/src/declaration.rs",
+              "tools/archcheck/src/table.rs"
+            ]
+          },
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/test/loop.test.mjs",
+              ".claude/skills/pinax/loop/brief.mjs",
+              ".claude/skills/pinax/loop/config.json",
+              ".claude/skills/pinax/loop/declaration.json",
+              ".claude/skills/pinax/loop/gate.mjs",
+              ".claude/skills/pinax/loop/lib.mjs",
+              ".claude/skills/pinax/loop/report.mjs",
+              ".claude/skills/pinax/loop/tally.mjs",
+              ".claude/skills/pinax/skills/feat/SKILL.md",
+              ".claude/skills/pinax/skills/review/SKILL.md"
+            ]
+          }
+        ]
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "M",
+      "reason": "a loop epic, split only by what it risks (index.md, \"Slicing\"), and it changes no declaration (archcheck's table gains derived fields, no context, path or read), so nothing goes apart for an architecture review. The conversion of the stories is already a change of its own. What is left is one switch: the reader and the brief must stop reading Files together, since either alone leaves a brief with no field to read; the glossary gap on the diff and archcheck's crates and ports could each land alone, but each serves only that switch: alone, the first would double the gap the brief still finds in the Files, and the second would give a table nothing reads.",
+      "rerated": {
+        "size": "M",
+        "reason": "One change across the story reader, archcheck's derived table, the brief, gate, report and tally, plus the story conversion, about 918 lines; it cannot land in pieces, though its many surfaces bring it near the top of M."
+      },
+      "lines": 1037
+    },
+    "cost": {
+      "declared": {
+        "size": "M",
+        "dollars": 8.33
+      },
+      "actual": 28.71
+    }
+  },
+  "ran_on": "28005129a23420716049d128c9e437ad2cecc6df",
+  "gates": {
+    "runs": 6,
+    "failed": 2
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "93f2b4d5baa8691ab7f8dc536463e1a3616385b1",
+      "wall_seconds": 200.251,
+      "cpu_seconds": 762.92,
+      "load": {
+        "start": 7.26,
+        "end": 6.45
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "6aea5224253a80ddf5d042b8577e28fbb5df1e5b",
+      "wall_seconds": 200.658,
+      "cpu_seconds": 767.81,
+      "load": {
+        "start": 5.51,
+        "end": 5.64
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "8ee2b2b38dfb30e6e49cdff0d819453e76c5e44e",
+      "wall_seconds": 6.596,
+      "cpu_seconds": 25.41,
+      "load": {
+        "start": 4.81,
+        "end": 5.21
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "8ee2b2b38dfb30e6e49cdff0d819453e76c5e44e",
+      "wall_seconds": 1.797,
+      "cpu_seconds": 6.12,
+      "load": {
+        "start": 6.2,
+        "end": 6.19
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "f9dc0541a54a01e1afebf7474f9bad41dc440e88",
+      "wall_seconds": 198.983,
+      "cpu_seconds": 743.66,
+      "load": {
+        "start": 4.8,
+        "end": 6.42
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "63cffe27d590d541ecc95b7623520ee5380b7a22",
+      "wall_seconds": 200.21,
+      "cpu_seconds": 750.91,
+      "load": {
+        "start": 8.26,
+        "end": 6.37
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 8,
+    "fixed": 7,
+    "rejected": 1,
+    "severities": {
+      "low": 8
+    },
+    "by_kind": {
+      "architecture": {
+        "findings": 2,
+        "severities": {
+          "low": 2
+        }
+      },
+      "docs": {
+        "findings": 1,
+        "severities": {
+          "low": 1
+        }
+      },
+      "general": {
+        "findings": 5,
+        "severities": {
+          "low": 5
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 139,
+        "tokens": {
+          "input": 262,
+          "output": 111423,
+          "cache_read": 35638567,
+          "cache_write": 311406
+        },
+        "first_request": 52678,
+        "dollars": 23.7202,
+        "tools": {
+          "Bash": 123,
+          "Read": 10,
+          "Agent": 5
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 30,
+        "tokens": {
+          "input": 60,
+          "output": 21874,
+          "cache_read": 2704797,
+          "cache_write": 126348
+        },
+        "first_request": 10119,
+        "dollars": 2.6892,
+        "tools": {
+          "Read": 10,
+          "Bash": 23,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 7,
+        "tokens": {
+          "input": 14,
+          "output": 3864,
+          "cache_read": 379328,
+          "cache_write": 84612
+        },
+        "first_request": 10128,
+        "dollars": 0.4891,
+        "tools": {
+          "Read": 1,
+          "Bash": 6,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: architecture",
+        "role": "reviewer:architecture",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 5,
+        "tokens": {
+          "input": 10,
+          "output": 1896,
+          "cache_read": 69270,
+          "cache_write": 22582
+        },
+        "first_request": 10146,
+        "dollars": 0.2232,
+        "tools": {
+          "Read": 1,
+          "Bash": 3,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: architecture",
+        "role": "reviewer:architecture",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 7,
+        "tokens": {
+          "input": 14,
+          "output": 3593,
+          "cache_read": 161934,
+          "cache_write": 34428
+        },
+        "first_request": 10153,
+        "dollars": 0.386,
+        "tools": {
+          "Read": 1,
+          "Bash": 6,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: architecture",
+        "role": "reviewer:architecture",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 9,
+        "tokens": {
+          "input": 18,
+          "output": 5665,
+          "cache_read": 506222,
+          "cache_write": 81063
+        },
+        "first_request": 10121,
+        "dollars": 0.9015,
+        "tools": {
+          "Read": 1,
+          "Bash": 7,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 262,
+          "output": 111423,
+          "cache_read": 35638567,
+          "cache_write": 311406
+        },
+        "dollars": 23.7202,
+        "requests": 139,
+        "tools": {
+          "Bash": 123,
+          "Read": 10,
+          "Agent": 5
+        },
+        "failures": 2,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 139
+          }
+        ],
+        "longest_wait_seconds": 401,
+        "cache_writes": {
+          "tokens": 311406,
+          "dollars": 3.1141,
+          "at_5m": 1.9463
+        }
+      },
+      "reviewer:architecture": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 42,
+          "output": 11154,
+          "cache_read": 737426,
+          "cache_write": 138073
+        },
+        "dollars": 1.5107,
+        "requests": 21,
+        "tools": {
+          "Read": 3,
+          "Bash": 16,
+          "SubagentHandback": 3
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 21
+          }
+        ]
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 14,
+          "output": 3864,
+          "cache_read": 379328,
+          "cache_write": 84612
+        },
+        "dollars": 0.4891,
+        "requests": 7,
+        "tools": {
+          "Read": 1,
+          "Bash": 6,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 7
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 60,
+          "output": 21874,
+          "cache_read": 2704797,
+          "cache_write": 126348
+        },
+        "dollars": 2.6892,
+        "requests": 30,
+        "tools": {
+          "Read": 10,
+          "Bash": 23,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 30
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 378,
+      "output": 148315,
+      "cache_read": 39460118,
+      "cache_write": 660439
+    },
+    "dollars": 28.41,
+    "unpriced": [],
+    "minutes": 77.2,
+    "full_checks": 6,
+    "build_minutes": 77.2
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "63cffe27d590d541ecc95b7623520ee5380b7a22",
+    "digest": "c81c1db2142e14aca0ea8692bc734f3b72bc3b793580c597625c4b710a40a10e",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat E65 landed: $28.71, 40,417,563 tokens, 77.4 min, 5 agents, 6 full checks, loop: clean (loop origin/main 63cffe27d590 c81c1db2142e)",
+  "story": "ST65",
+  "epic": "EP16",
+  "cleaned": true,
+  "at": "2026-12-19T06:43:19.745Z",
+  "run": "run-6a2f7fe998a8bc63"
+}

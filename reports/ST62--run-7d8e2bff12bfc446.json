@@ -1,0 +1,301 @@
+{
+  "kind": "feat",
+  "status": "landed",
+  "head": "6f34c49f48b843543221b684f591250b3bbcce6f",
+  "size": {
+    "declared": "S",
+    "lines": 408,
+    "code": 214,
+    "tests": 194,
+    "deleted": 4,
+    "skipped": 25,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 65,
+    "estimate_lines": null,
+    "gaps": [],
+    "touches": 5
+  },
+  "domains": [
+    "the loop"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "it changes the loop's own scripts (`.claude/**`, a medium trigger), the brief among them, which carries the review, done check and risk floor guarantees, though only what the builder and the reviewers read changes; no product code, and nothing raises it."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "It changes the loop's own scripts (the medium floor). Only what the builder and reviewers read changes; no gate, risk floor, done check or record logic changes, and a fault would show as a missing or misleading section rather than a wrong verdict, so nothing pushes it toward high."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/test/loop.test.mjs",
+              ".claude/skills/pinax/loop/brief.mjs",
+              ".claude/skills/pinax/loop/config.json",
+              ".claude/skills/pinax/skills/feat/SKILL.md"
+            ]
+          }
+        ]
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "S",
+      "reason": "one proposal, what the brief and the reviewers' briefs print, in one script with its config and the feat skill; nothing it changes judges a build.",
+      "rerated": {
+        "size": "S",
+        "reason": "One proposal in one script: about 190 lines of brief.mjs printing two bounded outputs from one shared helper, with config keys, two doc edits and seven tests. Nothing judges a build, so S is comfortable and not close to M."
+      },
+      "lines": 408
+    },
+    "cost": {
+      "declared": {
+        "size": "S",
+        "dollars": 9.2
+      },
+      "actual": 9.75
+    }
+  },
+  "ran_on": "e4b2c0094cc40acc44ade44d3d53e8750ce74716",
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "094bf98645daaec3f34ef1cc4999e98f9334de22",
+      "wall_seconds": 270.204,
+      "cpu_seconds": 5287.34,
+      "load": {
+        "start": 75.4,
+        "end": 20.81
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "6f34c49f48b843543221b684f591250b3bbcce6f",
+      "wall_seconds": 168.621,
+      "cpu_seconds": 2247.19,
+      "load": {
+        "start": 24.97,
+        "end": 14.56
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 3,
+    "fixed": 3,
+    "rejected": 0,
+    "severities": {
+      "low": 3
+    },
+    "by_kind": {
+      "docs": {
+        "findings": 0,
+        "severities": {}
+      },
+      "general": {
+        "findings": 3,
+        "severities": {
+          "low": 3
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 79,
+        "tokens": {
+          "input": 150,
+          "output": 55602,
+          "cache_read": 11219948,
+          "cache_write": 140477
+        },
+        "first_request": 50991,
+        "dollars": 8.4055,
+        "tools": {
+          "Bash": 74,
+          "Read": 1,
+          "Write": 1,
+          "Agent": 2
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 5,
+        "tokens": {
+          "input": 12,
+          "output": 1102,
+          "cache_read": 53330,
+          "cache_write": 16082
+        },
+        "first_request": 10222,
+        "dollars": 0.0929,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 20,
+        "tokens": {
+          "input": 40,
+          "output": 12752,
+          "cache_read": 650124,
+          "cache_write": 50514
+        },
+        "first_request": 10221,
+        "dollars": 0.9598,
+        "tools": {
+          "Read": 1,
+          "Bash": 19,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 150,
+          "output": 55602,
+          "cache_read": 11219948,
+          "cache_write": 140477
+        },
+        "dollars": 8.4055,
+        "requests": 79,
+        "tools": {
+          "Bash": 74,
+          "Read": 1,
+          "Write": 1,
+          "Agent": 2
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 79
+          }
+        ],
+        "longest_wait_seconds": 421,
+        "cache_writes": {
+          "tokens": 140477,
+          "dollars": 1.4048,
+          "at_5m": 0.878
+        }
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 12,
+          "output": 1102,
+          "cache_read": 53330,
+          "cache_write": 16082
+        },
+        "dollars": 0.0929,
+        "requests": 5,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 5
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 40,
+          "output": 12752,
+          "cache_read": 650124,
+          "cache_write": 50514
+        },
+        "dollars": 0.9598,
+        "requests": 20,
+        "tools": {
+          "Read": 1,
+          "Bash": 19,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 20
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 202,
+      "output": 69456,
+      "cache_read": 11923402,
+      "cache_write": 207073
+    },
+    "dollars": 9.46,
+    "unpriced": [],
+    "minutes": 43.6,
+    "full_checks": 2,
+    "build_minutes": 43.6
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "6f34c49f48b843543221b684f591250b3bbcce6f",
+    "digest": "d1e5236f9ea372521ae01c386216be90bea121d7ef71d3bba63b843bfd069d42",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat E62 landed: $9.75, 12,346,419 tokens, 43.8 min, 2 agents, 2 full checks, loop: clean (loop origin/main 6f34c49f48b8 d1e5236f9ea3)",
+  "story": "ST62",
+  "epic": "EP16",
+  "cleaned": true,
+  "at": "2026-12-19T03:57:42.710Z",
+  "run": "run-7d8e2bff12bfc446"
+}

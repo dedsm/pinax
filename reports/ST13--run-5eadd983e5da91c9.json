@@ -1,0 +1,381 @@
+{
+  "story": "ST13",
+  "kind": "feat",
+  "epic": "EP6",
+  "status": "landed",
+  "head": "79478d8b6b2eba25402660e0768e544d3925fb70",
+  "size": {
+    "declared": "M",
+    "lines": 1526,
+    "code": 785,
+    "tests": 741,
+    "deleted": 10,
+    "skipped": 12,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 97,
+    "estimate_lines": null,
+    "gaps": [
+      "the size M is declared with no reason: a story that shows a sign of holding too much says why it stays whole on its line, `- **Size**: M: <why, in a sentence>` (docs/design/epics/index.md, Format)"
+    ],
+    "touches": 0
+  },
+  "domains": [
+    "the pinax-cli crate",
+    "the pinax-pages crate"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    },
+    "off": {
+      "model": 0,
+      "effort": 0,
+      "of": 109
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "it rewrites the frontmatter of pages a person keeps, in place, where a wrong coercion or a lost field corrupts the page."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "It rewrites pages people keep, in place, and refuses on store-wide checks, but it touches no Gate, Encryption or Commits logic and the tests prove the round trips, so it sits between low and medium."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/loop/declaration.json"
+            ]
+          }
+        ]
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "M",
+      "reason": null,
+      "rerated": {
+        "size": "M",
+        "reason": "Four writers with one shared read, coerce, validate and write path over one page, about 700 lines of code and 740 of black-box tests: near the top of M but one concern."
+      },
+      "lines": 1526
+    },
+    "cost": {
+      "declared": {
+        "size": "M",
+        "dollars": 12.21
+      },
+      "actual": 19.9
+    }
+  },
+  "ran_on": "444752216e5ba897078b8967f5433fa33faa5d6d",
+  "gates": {
+    "runs": 4,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "a2c2a05babbec284ff3c55fdbdbb777e104fa1d8",
+      "wall_seconds": 90.64,
+      "cpu_seconds": 1503.86,
+      "load": {
+        "start": 12.29,
+        "end": 20.45
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "5ce46de2034d2200efa9ca86327f63ca4dfd6aaf",
+      "wall_seconds": 138.241,
+      "cpu_seconds": 3102.76,
+      "load": {
+        "start": 29.89,
+        "end": 44.03
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "2473b7dccf6f3a777227f34084a3483df0fbf63c",
+      "wall_seconds": 83.578,
+      "cpu_seconds": 1042.8,
+      "load": {
+        "start": 31.71,
+        "end": 24.5
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "79478d8b6b2eba25402660e0768e544d3925fb70",
+      "wall_seconds": 70.515,
+      "cpu_seconds": 893.56,
+      "load": {
+        "start": 9.03,
+        "end": 14.15
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 6,
+    "fixed": 6,
+    "rejected": 0,
+    "severities": {
+      "low": 5,
+      "medium": 1
+    },
+    "by_kind": {
+      "architecture": {
+        "findings": 2,
+        "severities": {
+          "low": 2
+        }
+      },
+      "docs": {
+        "findings": 1,
+        "severities": {
+          "low": 1
+        }
+      },
+      "general": {
+        "findings": 3,
+        "severities": {
+          "low": 2,
+          "medium": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 109,
+        "tokens": {
+          "input": 205,
+          "output": 88770,
+          "cache_read": 23573536,
+          "cache_write": 242771
+        },
+        "first_request": 52139,
+        "dollars": 16.4348,
+        "tools": {
+          "Bash": 98,
+          "Read": 2,
+          "Write": 6,
+          "Agent": 3
+        }
+      },
+      {
+        "label": "review: architecture",
+        "role": "reviewer:architecture",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 10,
+        "tokens": {
+          "input": 22,
+          "output": 8414,
+          "cache_read": 536090,
+          "cache_write": 73761
+        },
+        "first_request": 10355,
+        "dollars": 0.9395,
+        "tools": {
+          "Read": 1,
+          "Bash": 8,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 29,
+        "tokens": {
+          "input": 58,
+          "output": 19446,
+          "cache_read": 2232589,
+          "cache_write": 99305
+        },
+        "first_request": 10353,
+        "dollars": 2.2234,
+        "tools": {
+          "Read": 1,
+          "Bash": 27,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 6,
+        "tokens": {
+          "input": 12,
+          "output": 1753,
+          "cache_read": 237564,
+          "cache_write": 54013
+        },
+        "first_request": 10362,
+        "dollars": 0.3001,
+        "tools": {
+          "Read": 1,
+          "Bash": 4,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 205,
+          "output": 88770,
+          "cache_read": 23573536,
+          "cache_write": 242771
+        },
+        "dollars": 16.4348,
+        "requests": 109,
+        "tools": {
+          "Bash": 98,
+          "Read": 2,
+          "Write": 6,
+          "Agent": 3
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 109
+          }
+        ],
+        "longest_wait_seconds": 184,
+        "cache_writes": {
+          "tokens": 242771,
+          "dollars": 2.4277,
+          "at_5m": 1.5173
+        }
+      },
+      "reviewer:architecture": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 22,
+          "output": 8414,
+          "cache_read": 536090,
+          "cache_write": 73761
+        },
+        "dollars": 0.9395,
+        "requests": 10,
+        "tools": {
+          "Read": 1,
+          "Bash": 8,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 10
+          }
+        ]
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 12,
+          "output": 1753,
+          "cache_read": 237564,
+          "cache_write": 54013
+        },
+        "dollars": 0.3001,
+        "requests": 6,
+        "tools": {
+          "Read": 1,
+          "Bash": 4,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 6
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 58,
+          "output": 19446,
+          "cache_read": 2232589,
+          "cache_write": 99305
+        },
+        "dollars": 2.2234,
+        "requests": 29,
+        "tools": {
+          "Read": 1,
+          "Bash": 27,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 29
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 297,
+      "output": 118383,
+      "cache_read": 26579779,
+      "cache_write": 469850
+    },
+    "dollars": 19.9,
+    "unpriced": [],
+    "minutes": 31.8,
+    "full_checks": 4,
+    "build_minutes": 27.1
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "79478d8b6b2eba25402660e0768e544d3925fb70",
+    "digest": "2bd98d942a524a5191b58c5ef0fe1f28b323a78889305a2d4232d86ead845bd4",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat ST13 landed: $19.90, 27,168,309 tokens, 31.8 min, 3 agents, 4 full checks, loop: clean (loop origin/main 79478d8b6b2e 2bd98d942a52)",
+  "cleaned": true,
+  "at": "2026-12-19T09:17:53.369Z",
+  "run": "run-5eadd983e5da91c9"
+}

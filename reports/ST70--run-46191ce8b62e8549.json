@@ -1,0 +1,757 @@
+{
+  "story": "ST70",
+  "kind": "feat",
+  "epic": "EP16",
+  "status": "landed",
+  "head": "2212d14e56482556c7a963d64728772b7e23b94a",
+  "size": {
+    "declared": "S",
+    "lines": 134,
+    "code": 116,
+    "tests": 18,
+    "deleted": 52,
+    "skipped": 34,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 25,
+    "estimate_lines": null,
+    "gaps": [],
+    "touches": 0
+  },
+  "domains": [
+    "archcheck",
+    "the epic reader",
+    "the dev commands",
+    "nix",
+    "the loop",
+    "CI",
+    "the workspace"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "medium",
+      "trial": true
+    },
+    "off": {
+      "model": 0,
+      "effort": 87,
+      "of": 87
+    }
+  },
+  "risk": "high",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "high",
+        "declared": "high",
+        "reason": "`flake.nix`, `flake.lock`, `nix/**`, `.github/**` and `scripts/**` are medium triggers, and it is raised because CI then runs binaries it did not build, the patched git-crypt the encryption tests rely on among them: whoever can write the cache can change what CI tests, so the trust rule the diff holds (the pinned key, writes from pushes to `main` alone, the writer job naming the environment, nothing outside CI) is the security reviewer's to read, and the token's move into that environment, which no diff shows, is <name>'s (AC79), the gap until then named in the prose above."
+      },
+      "rerated": {
+        "level": "high",
+        "reason": "The triggers alone give medium, but CI now runs cached binaries it did not build (the patched git-crypt among them), so whoever holds the token can change what main's CI tests until it moves into the environment; that supply-chain trust keeps it high, though no Gate, Encryption or Commits logic is touched."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the sandbox, the dev commands or CI",
+            "level": "medium",
+            "paths": [
+              ".github/workflows/ci.yml",
+              "flake.lock",
+              "flake.nix",
+              "nix/package.nix"
+            ]
+          },
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/test/time.test.mjs",
+              ".claude/skills/pinax/loop/config.json",
+              ".claude/skills/pinax/loop/gate.mjs"
+            ]
+          }
+        ]
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "S",
+      "reason": "one capability, CI's Nix jobs taking the dependencies' build from a cache, with the split of the package that the cache needs to pay; the code already measured on a branch, and nothing removed.",
+      "rerated": {
+        "size": "S",
+        "reason": "About 128 lines for one capability (the dependencies built apart plus the cache in CI), taken from a branch where it was already measured, with nothing removed; not close to M."
+      },
+      "lines": 134
+    },
+    "cost": {
+      "declared": {
+        "size": "S",
+        "dollars": 9.58
+      },
+      "actual": 9.13
+    }
+  },
+  "ran_on": "a98a2b5d9c71bed15579f91c2e726fe0551b487f",
+  "gates": {
+    "runs": 3,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0,
+    "head": "2212d14e56482556c7a963d64728772b7e23b94a",
+    "cold": true,
+    "cache_changed": [
+      "flake.lock",
+      "flake.nix",
+      "nix/package.nix"
+    ],
+    "runs": [
+      {
+        "name": "ci",
+        "conclusion": "success",
+        "wall_seconds": 207,
+        "jobs": [
+          {
+            "name": "check (linux, nix)",
+            "wall_seconds": 161
+          },
+          {
+            "name": "loop tests (linux, 1/1)",
+            "wall_seconds": 57
+          },
+          {
+            "name": "loop tests (macos, 2/2)",
+            "wall_seconds": 67
+          },
+          {
+            "name": "loop tests (macos, 1/2)",
+            "wall_seconds": 152
+          },
+          {
+            "name": "package (macos, nix)",
+            "wall_seconds": 165
+          },
+          {
+            "name": "check (macos)",
+            "wall_seconds": 204
+          },
+          {
+            "name": "package (linux, nix)",
+            "wall_seconds": 117
+          }
+        ]
+      }
+    ]
+  },
+  "suite": [
+    {
+      "commit": "04261897c2b02675e6dc8219440f1726a9135e66",
+      "wall_seconds": 64.644,
+      "cpu_seconds": 1036.47,
+      "load": {
+        "start": 7.17,
+        "end": 20.04
+      },
+      "cpus": 24,
+      "phases": [
+        {
+          "name": "formatting",
+          "seconds": 1.1
+        },
+        {
+          "name": "clippy",
+          "seconds": 8.9
+        },
+        {
+          "name": "build",
+          "seconds": 13.4
+        },
+        {
+          "name": "tests",
+          "seconds": 31.5
+        },
+        {
+          "name": "doctests",
+          "seconds": 5.7
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.2
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 42.3
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1
+        }
+      ],
+      "against": "spec-29ed663a7212",
+      "before": [
+        {
+          "name": "formatting",
+          "seconds": 1.1
+        },
+        {
+          "name": "clippy",
+          "seconds": 0.4
+        },
+        {
+          "name": "build",
+          "seconds": 0.3
+        },
+        {
+          "name": "tests",
+          "seconds": 17.2
+        },
+        {
+          "name": "doctests",
+          "seconds": 1.9
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.3
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 38.9
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1
+        }
+      ],
+      "grew": [
+        {
+          "name": "clippy",
+          "seconds": 8.9,
+          "before": 0.4
+        },
+        {
+          "name": "build",
+          "seconds": 13.4,
+          "before": 0.3
+        },
+        {
+          "name": "tests",
+          "seconds": 31.5,
+          "before": 17.2
+        }
+      ]
+    },
+    {
+      "commit": "e262aaf7a57c7d313cae8d485a8851793695953a",
+      "wall_seconds": 40.813,
+      "cpu_seconds": 580.73,
+      "load": {
+        "start": 7.38,
+        "end": 17.45
+      },
+      "cpus": 24,
+      "phases": [
+        {
+          "name": "formatting",
+          "seconds": 1.1
+        },
+        {
+          "name": "clippy",
+          "seconds": 0.4
+        },
+        {
+          "name": "build",
+          "seconds": 0.3
+        },
+        {
+          "name": "tests",
+          "seconds": 16.6
+        },
+        {
+          "name": "doctests",
+          "seconds": 2
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.6
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 37.6
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1
+        }
+      ],
+      "against": "ST20",
+      "before": [
+        {
+          "name": "formatting",
+          "seconds": 0.8
+        },
+        {
+          "name": "clippy",
+          "seconds": 4.8
+        },
+        {
+          "name": "build",
+          "seconds": 7.9
+        },
+        {
+          "name": "tests",
+          "seconds": 36.9
+        },
+        {
+          "name": "doctests",
+          "seconds": 3
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.4
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 59.4
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1
+        }
+      ],
+      "grew": []
+    },
+    {
+      "commit": "2212d14e56482556c7a963d64728772b7e23b94a",
+      "wall_seconds": 39.738,
+      "cpu_seconds": 548.16,
+      "load": {
+        "start": 10.28,
+        "end": 17.9
+      },
+      "cpus": 24,
+      "phases": [
+        {
+          "name": "formatting",
+          "seconds": 1
+        },
+        {
+          "name": "clippy",
+          "seconds": 0.4
+        },
+        {
+          "name": "build",
+          "seconds": 0.3
+        },
+        {
+          "name": "tests",
+          "seconds": 17.5
+        },
+        {
+          "name": "doctests",
+          "seconds": 1.8
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.4
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 36.7
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1
+        }
+      ],
+      "against": "ST20",
+      "before": [
+        {
+          "name": "formatting",
+          "seconds": 0.8
+        },
+        {
+          "name": "clippy",
+          "seconds": 4.8
+        },
+        {
+          "name": "build",
+          "seconds": 7.9
+        },
+        {
+          "name": "tests",
+          "seconds": 36.9
+        },
+        {
+          "name": "doctests",
+          "seconds": 3
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.4
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 59.4
+        },
+        {
+          "name": "scripts/check.d/tools",
+          "seconds": 0.1
+        }
+      ],
+      "grew": []
+    }
+  ],
+  "review": {
+    "findings": 6,
+    "fixed": 6,
+    "rejected": 0,
+    "severities": {
+      "medium": 1,
+      "low": 5
+    },
+    "by_kind": {
+      "docs": {
+        "findings": 0,
+        "severities": {}
+      },
+      "fix": {
+        "findings": 0,
+        "severities": {}
+      },
+      "general": {
+        "findings": 2,
+        "severities": {
+          "low": 2
+        }
+      },
+      "security": {
+        "findings": 1,
+        "severities": {
+          "low": 1
+        }
+      },
+      "tests": {
+        "findings": 3,
+        "severities": {
+          "low": 2,
+          "medium": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 87,
+        "tokens": {
+          "input": 173,
+          "output": 33927,
+          "cache_read": 11035044,
+          "cache_write": 110467
+        },
+        "first_request": 56021,
+        "dollars": 7.4712,
+        "tools": {
+          "Bash": 73,
+          "Agent": 5,
+          "Edit": 1,
+          "ToolSearch": 1,
+          "WebSearch": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 10,
+        "tokens": {
+          "input": 20,
+          "output": 13182,
+          "cache_read": 256859,
+          "cache_write": 43895
+        },
+        "first_request": 11074,
+        "dollars": 0.7324,
+        "tools": {
+          "Read": 2,
+          "Bash": 8,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: fix",
+        "role": "reviewer:fix",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 4,
+        "tokens": {
+          "input": 10,
+          "output": 1228,
+          "cache_read": 46215,
+          "cache_write": 18616
+        },
+        "first_request": 11089,
+        "dollars": 0.1021,
+        "tools": {
+          "Read": 1,
+          "Bash": 1,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 3,
+        "tokens": {
+          "input": 6,
+          "output": 1045,
+          "cache_read": 34172,
+          "cache_write": 23650
+        },
+        "first_request": 11079,
+        "dollars": 0.1146,
+        "tools": {
+          "Read": 1,
+          "Bash": 1,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: tests",
+        "role": "reviewer:tests",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 7,
+        "tokens": {
+          "input": 14,
+          "output": 5777,
+          "cache_read": 116982,
+          "cache_write": 24421
+        },
+        "first_request": 11082,
+        "dollars": 0.3556,
+        "tools": {
+          "Read": 1,
+          "Bash": 5,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: security",
+        "role": "reviewer:security",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 4,
+        "tokens": {
+          "input": 8,
+          "output": 5623,
+          "cache_read": 67820,
+          "cache_write": 28907
+        },
+        "first_request": 11089,
+        "dollars": 0.3552,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 173,
+          "output": 33927,
+          "cache_read": 11035044,
+          "cache_write": 110467
+        },
+        "dollars": 7.4712,
+        "requests": 87,
+        "tools": {
+          "Bash": 73,
+          "Agent": 5,
+          "Edit": 1,
+          "ToolSearch": 1,
+          "WebSearch": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 87
+          }
+        ],
+        "longest_wait_seconds": 184,
+        "cache_writes": {
+          "tokens": 110467,
+          "dollars": 1.1047,
+          "at_5m": 0.6904
+        }
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 6,
+          "output": 1045,
+          "cache_read": 34172,
+          "cache_write": 23650
+        },
+        "dollars": 0.1146,
+        "requests": 3,
+        "tools": {
+          "Read": 1,
+          "Bash": 1,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 3
+          }
+        ]
+      },
+      "reviewer:fix": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 10,
+          "output": 1228,
+          "cache_read": 46215,
+          "cache_write": 18616
+        },
+        "dollars": 0.1021,
+        "requests": 4,
+        "tools": {
+          "Read": 1,
+          "Bash": 1,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 4
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 20,
+          "output": 13182,
+          "cache_read": 256859,
+          "cache_write": 43895
+        },
+        "dollars": 0.7324,
+        "requests": 10,
+        "tools": {
+          "Read": 2,
+          "Bash": 8,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 10
+          }
+        ]
+      },
+      "reviewer:security": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 8,
+          "output": 5623,
+          "cache_read": 67820,
+          "cache_write": 28907
+        },
+        "dollars": 0.3552,
+        "requests": 4,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 4
+          }
+        ]
+      },
+      "reviewer:tests": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 14,
+          "output": 5777,
+          "cache_read": 116982,
+          "cache_write": 24421
+        },
+        "dollars": 0.3556,
+        "requests": 7,
+        "tools": {
+          "Read": 1,
+          "Bash": 5,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 7
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 231,
+      "output": 60782,
+      "cache_read": 11557092,
+      "cache_write": 249956
+    },
+    "dollars": 9.13,
+    "unpriced": [],
+    "minutes": 20.4,
+    "full_checks": 3,
+    "build_minutes": 16.7
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "2212d14e56482556c7a963d64728772b7e23b94a",
+    "digest": "cf91357226557c54a09b1bfa9c024b22c1c5cb562e3d12f3be21ea7bf2e77a1c",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat ST70 landed: $9.13, 11,868,061 tokens, 20.4 min, 5 agents, 3 full checks, loop: clean (loop origin/main 2212d14e5648 cf9135722655); the builder ran off its brief (opus at medium): claude-opus-5-5 at high 87",
+  "cleaned": true,
+  "at": "2026-12-19T12:27:53.974Z",
+  "run": "run-46191ce8b62e8549"
+}

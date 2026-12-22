@@ -1,0 +1,187 @@
+{
+  "kind": "specs",
+  "status": "landed",
+  "head": "2b5dca819bb79e73730ba0a6b046659a472ed3f1",
+  "size": {
+    "declared": null,
+    "lines": 0,
+    "code": 0,
+    "tests": 0,
+    "deleted": 0,
+    "skipped": 27,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": null,
+  "domains": [],
+  "models": null,
+  "risk": null,
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "suite": [
+    {
+      "commit": "c1ecaa4bddbc8e0315130a7d3514e7d1fafb9613",
+      "wall_seconds": 77.181,
+      "cpu_seconds": 258.51,
+      "load": {
+        "start": 4.71,
+        "end": 5.41
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "2b5dca819bb79e73730ba0a6b046659a472ed3f1",
+      "wall_seconds": 76.479,
+      "cpu_seconds": 263.43,
+      "load": {
+        "start": 4.69,
+        "end": 5.15
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 4,
+    "fixed": 3,
+    "rejected": 1,
+    "severities": {
+      "low": 4
+    },
+    "by_kind": {
+      "spec": {
+        "findings": 4,
+        "severities": {
+          "low": 4
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 12,
+        "tokens": {
+          "input": 24,
+          "output": 3008,
+          "cache_read": 1502255,
+          "cache_write": 8247
+        },
+        "first_request": 122007,
+        "dollars": 0.9089,
+        "tools": {
+          "Bash": 10,
+          "Agent": 1
+        }
+      },
+      {
+        "label": "review: spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 11,
+        "tokens": {
+          "input": 22,
+          "output": 5604,
+          "cache_read": 187617,
+          "cache_write": 23285
+        },
+        "first_request": 9341,
+        "dollars": 0.3795,
+        "tools": {
+          "Read": 1,
+          "Bash": 9,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 24,
+          "output": 3008,
+          "cache_read": 1502255,
+          "cache_write": 8247
+        },
+        "dollars": 0.9089,
+        "requests": 12,
+        "tools": {
+          "Bash": 10,
+          "Agent": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 12
+          }
+        ],
+        "longest_wait_seconds": 191,
+        "cache_writes": {
+          "tokens": 8247,
+          "dollars": 0.0825,
+          "at_5m": 0.0515
+        }
+      },
+      "reviewer:spec": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 22,
+          "output": 5604,
+          "cache_read": 187617,
+          "cache_write": 23285
+        },
+        "dollars": 0.3795,
+        "requests": 11,
+        "tools": {
+          "Read": 1,
+          "Bash": 9,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 11
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 46,
+      "output": 8612,
+      "cache_read": 1689872,
+      "cache_write": 31532
+    },
+    "dollars": 1.29,
+    "unpriced": [],
+    "minutes": 11.7,
+    "full_checks": 2,
+    "build_minutes": 4.2
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "2b5dca819bb79e73730ba0a6b046659a472ed3f1",
+    "digest": "55cacd1897fe38c92a214c47363660a02cb931714857223cda82b25347690926",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "specs spec-92c08d5a5e3e landed: $1.29, 1,730,062 tokens, 11.7 min, 1 agents, 2 full checks, loop: clean (loop origin/main 2b5dca819bb7 55cacd1897fe)",
+  "story": "spec-92c08d5a5e3e",
+  "ran_on": "7762d1b2f8bf63ee6776ce456dd49cae5859ef0d",
+  "cleaned": true,
+  "at": "2026-12-16T00:25:34.579Z",
+  "run": "run-291fac7c6e81030d"
+}

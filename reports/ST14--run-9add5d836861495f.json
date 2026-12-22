@@ -1,0 +1,369 @@
+{
+  "story": "ST14",
+  "kind": "feat",
+  "epic": "EP7",
+  "status": "landed",
+  "head": "9c48e75377f1372ca5b2a5a9318dfb6eab141f14",
+  "size": {
+    "declared": "M",
+    "lines": 1289,
+    "code": 849,
+    "tests": 440,
+    "deleted": 46,
+    "skipped": 13,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 57,
+    "estimate_lines": null,
+    "gaps": [
+      "the size M is declared with no reason: a story that shows a sign of holding too much says why it stays whole on its line, `- **Size**: M: <why, in a sentence>` (docs/design/epics/index.md, Format)"
+    ],
+    "touches": 0
+  },
+  "domains": [
+    "the pinax-cli crate",
+    "the pinax-links crate",
+    "the pinax-pages crate"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    },
+    "off": {
+      "model": 0,
+      "effort": 0,
+      "of": 92
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "it moves pages and rewrites links in other pages' bodies and ref fields across the store, outside verbatim spans."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "It rewrites other pages' text store-wide and removes a file through a new StoreWriter::remove guarded against links out of the store, which lifts it above low; it touches none of Gate, Encryption or Commits, so the declared medium stands."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the real-store guard or the store's selection",
+            "level": "medium",
+            "paths": [
+              "crates/pinax-fs/src/store.rs"
+            ]
+          },
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/loop/declaration.json"
+            ]
+          }
+        ]
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "M",
+      "reason": null,
+      "rerated": {
+        "size": "M",
+        "reason": "One command across two new domain modules (relocate 420 lines, event 184), a port method and 440 lines of tests: near the top of M but one coherent outcome, with nothing that should split off."
+      },
+      "lines": 1289
+    },
+    "cost": {
+      "declared": {
+        "size": "M",
+        "dollars": 12.21
+      },
+      "actual": 16.28
+    }
+  },
+  "ran_on": "79478d8b6b2eba25402660e0768e544d3925fb70",
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "a8c62defe034c00c50b1478ed20f2b2245850ffe",
+      "wall_seconds": 99.841,
+      "cpu_seconds": 1850.47,
+      "load": {
+        "start": 26.99,
+        "end": 33.74
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "9c48e75377f1372ca5b2a5a9318dfb6eab141f14",
+      "wall_seconds": 116.23,
+      "cpu_seconds": 2468.91,
+      "load": {
+        "start": 40.95,
+        "end": 36.17
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 6,
+    "fixed": 6,
+    "rejected": 0,
+    "severities": {
+      "low": 5,
+      "medium": 1
+    },
+    "by_kind": {
+      "architecture": {
+        "findings": 3,
+        "severities": {
+          "low": 3
+        }
+      },
+      "docs": {
+        "findings": 1,
+        "severities": {
+          "low": 1
+        }
+      },
+      "general": {
+        "findings": 2,
+        "severities": {
+          "low": 1,
+          "medium": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 92,
+        "tokens": {
+          "input": 174,
+          "output": 84772,
+          "cache_read": 18066794,
+          "cache_write": 220190
+        },
+        "first_request": 52119,
+        "dollars": 13.3555,
+        "tools": {
+          "Bash": 83,
+          "Read": 4,
+          "Write": 4,
+          "Agent": 3
+        }
+      },
+      {
+        "label": "review: architecture",
+        "role": "reviewer:architecture",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 9,
+        "tokens": {
+          "input": 18,
+          "output": 5962,
+          "cache_read": 422910,
+          "cache_write": 64064
+        },
+        "first_request": 10361,
+        "dollars": 0.761,
+        "tools": {
+          "Read": 1,
+          "Bash": 7,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 5,
+        "tokens": {
+          "input": 12,
+          "output": 1851,
+          "cache_read": 172752,
+          "cache_write": 56195
+        },
+        "first_request": 10372,
+        "dollars": 0.2904,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 18,
+        "tokens": {
+          "input": 38,
+          "output": 24125,
+          "cache_read": 1268644,
+          "cache_write": 101312
+        },
+        "first_request": 10363,
+        "dollars": 1.8708,
+        "tools": {
+          "Read": 1,
+          "Bash": 15,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 174,
+          "output": 84772,
+          "cache_read": 18066794,
+          "cache_write": 220190
+        },
+        "dollars": 13.3555,
+        "requests": 92,
+        "tools": {
+          "Bash": 83,
+          "Read": 4,
+          "Write": 4,
+          "Agent": 3
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 92
+          }
+        ],
+        "longest_wait_seconds": 184,
+        "cache_writes": {
+          "tokens": 220190,
+          "dollars": 2.2019,
+          "at_5m": 1.3762
+        }
+      },
+      "reviewer:architecture": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 18,
+          "output": 5962,
+          "cache_read": 422910,
+          "cache_write": 64064
+        },
+        "dollars": 0.761,
+        "requests": 9,
+        "tools": {
+          "Read": 1,
+          "Bash": 7,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 9
+          }
+        ]
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 12,
+          "output": 1851,
+          "cache_read": 172752,
+          "cache_write": 56195
+        },
+        "dollars": 0.2904,
+        "requests": 5,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 5
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 38,
+          "output": 24125,
+          "cache_read": 1268644,
+          "cache_write": 101312
+        },
+        "dollars": 1.8708,
+        "requests": 18,
+        "tools": {
+          "Read": 1,
+          "Bash": 15,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 18
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 242,
+      "output": 116710,
+      "cache_read": 19931100,
+      "cache_write": 441761
+    },
+    "dollars": 16.28,
+    "unpriced": [],
+    "minutes": 30.1,
+    "full_checks": 2,
+    "build_minutes": 24.3
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "9c48e75377f1372ca5b2a5a9318dfb6eab141f14",
+    "digest": "5b485968cd9a2082a6b4593e864c53b8002d64f4315eabf314041b2dc3beef26",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat ST14 landed: $16.28, 20,489,813 tokens, 30.1 min, 3 agents, 2 full checks, loop: clean (loop origin/main 9c48e75377f1 5b485968cd9a)",
+  "cleaned": true,
+  "at": "2026-12-19T09:49:40.370Z",
+  "run": "run-9add5d836861495f"
+}

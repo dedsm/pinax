@@ -1,0 +1,384 @@
+{
+  "kind": "specs",
+  "status": "landed",
+  "head": "962c70ed784f528170bb2a1a38bde7e7584e9434",
+  "size": {
+    "declared": null,
+    "lines": 0,
+    "code": 0,
+    "tests": 0,
+    "deleted": 0,
+    "skipped": 117,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": null,
+  "domains": [],
+  "models": null,
+  "risk": null,
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "suite": [
+    {
+      "commit": "2dc9ff9ef9eebc6bcfb34a114e1ae4d18387ee7b",
+      "wall_seconds": 45.275,
+      "cpu_seconds": 858.12,
+      "load": {
+        "start": 26.45,
+        "end": 25.81
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "962c70ed784f528170bb2a1a38bde7e7584e9434",
+      "wall_seconds": 17.714,
+      "cpu_seconds": 56.54,
+      "load": {
+        "start": 7.49,
+        "end": 8.55
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 3,
+    "fixed": 3,
+    "rejected": 0,
+    "severities": {
+      "medium": 1,
+      "low": 2
+    },
+    "by_kind": {
+      "spec": {
+        "findings": 3,
+        "severities": {
+          "low": 2,
+          "medium": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 166,
+        "tokens": {
+          "input": 360,
+          "output": 105389,
+          "cache_read": 32527834,
+          "cache_write": 316930
+        },
+        "first_request": 264223,
+        "dollars": 22.0697,
+        "tools": {
+          "Bash": 112,
+          "Edit": 2,
+          "Agent": 8,
+          "mcp__claude-artifacts__db_get": 5,
+          "mcp__claude-artifacts__db_write": 5,
+          "mcp__claude_ai_Claude_Docs__update": 3,
+          "ToolSearch": 2,
+          "mcp__claude-artifacts__db_list": 2,
+          "SendMessage": 2,
+          "ListAgents": 1,
+          "mcp__claude_ai_Claude_Docs__read": 5,
+          "mcp__claude_ai_Claude_Docs__guide": 2,
+          "Skill": 1
+        }
+      },
+      {
+        "label": "review: spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 25,
+        "tokens": {
+          "input": 50,
+          "output": 15649,
+          "cache_read": 1391237,
+          "cache_write": 80537
+        },
+        "first_request": 9090,
+        "dollars": 1.5904,
+        "tools": {
+          "Read": 2,
+          "Bash": 24,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "Architecture review of E50",
+        "role": "agent",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 20,
+        "tokens": {
+          "input": 40,
+          "output": 17454,
+          "cache_read": 1344516,
+          "cache_write": 101747
+        },
+        "first_request": 31752,
+        "dollars": 1.7447,
+        "tools": {
+          "Bash": 19,
+          "Read": 1,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 33,
+        "tokens": {
+          "input": 66,
+          "output": 23227,
+          "cache_read": 2161269,
+          "cache_write": 102072
+        },
+        "first_request": 9091,
+        "dollars": 2.2996,
+        "tools": {
+          "Read": 2,
+          "Bash": 32,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "Audit S4-S15 epics for slicing",
+        "role": "agent",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 79,
+        "tokens": {
+          "input": 158,
+          "output": 120684,
+          "cache_read": 14791181,
+          "cache_write": 289705
+        },
+        "first_request": 32276,
+        "dollars": 12.2241,
+        "tools": {
+          "Bash": 62,
+          "Read": 18,
+          "Write": 8,
+          "Edit": 29,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "retro: proposals",
+        "role": "retro",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 13,
+        "tokens": {
+          "input": 26,
+          "output": 9672,
+          "cache_read": 519515,
+          "cache_write": 63361
+        },
+        "first_request": 10403,
+        "dollars": 0.8977,
+        "tools": {
+          "Bash": 13,
+          "Read": 1
+        }
+      },
+      {
+        "label": "review: spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 34,
+        "tokens": {
+          "input": 68,
+          "output": 16432,
+          "cache_read": 2340339,
+          "cache_write": 100888
+        },
+        "first_request": 9261,
+        "dollars": 2.2119,
+        "tools": {
+          "Read": 2,
+          "Bash": 32,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 21,
+        "tokens": {
+          "input": 42,
+          "output": 9840,
+          "cache_read": 968396,
+          "cache_write": 71727
+        },
+        "first_request": 9278,
+        "dollars": 1.1787,
+        "tools": {
+          "Read": 3,
+          "Bash": 19,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "Size audit of S4–S15",
+        "role": "agent",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 67,
+        "tokens": {
+          "input": 136,
+          "output": 70049,
+          "cache_read": 10440437,
+          "cache_write": 220019
+        },
+        "first_request": 32391,
+        "dollars": 8.3472,
+        "tools": {
+          "Bash": 46,
+          "Write": 4,
+          "SubagentHandback": 2,
+          "Read": 13,
+          "Edit": 21
+        }
+      }
+    ],
+    "roles": {
+      "agent": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 334,
+          "output": 208187,
+          "cache_read": 26576134,
+          "cache_write": 611471
+        },
+        "dollars": 22.316,
+        "requests": 166,
+        "tools": {
+          "Bash": 127,
+          "Read": 32,
+          "SubagentHandback": 4,
+          "Write": 12,
+          "Edit": 50
+        },
+        "failures": 0
+      },
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 360,
+          "output": 105389,
+          "cache_read": 32527834,
+          "cache_write": 316930
+        },
+        "dollars": 22.0697,
+        "requests": 166,
+        "tools": {
+          "Bash": 112,
+          "Edit": 2,
+          "Agent": 8,
+          "mcp__claude-artifacts__db_get": 5,
+          "mcp__claude-artifacts__db_write": 5,
+          "mcp__claude_ai_Claude_Docs__update": 3,
+          "ToolSearch": 2,
+          "mcp__claude-artifacts__db_list": 2,
+          "SendMessage": 2,
+          "ListAgents": 1,
+          "mcp__claude_ai_Claude_Docs__read": 5,
+          "mcp__claude_ai_Claude_Docs__guide": 2,
+          "Skill": 1
+        },
+        "failures": 0,
+        "longest_wait_seconds": 64180,
+        "cache_writes": {
+          "tokens": 316930,
+          "dollars": 3.1693,
+          "at_5m": 1.9808
+        },
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 166
+          }
+        ]
+      },
+      "retro": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 26,
+          "output": 9672,
+          "cache_read": 519515,
+          "cache_write": 63361
+        },
+        "dollars": 0.8977,
+        "requests": 13,
+        "tools": {
+          "Bash": 13,
+          "Read": 1
+        },
+        "failures": 0
+      },
+      "reviewer:spec": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 226,
+          "output": 65148,
+          "cache_read": 6861241,
+          "cache_write": 355224
+        },
+        "dollars": 7.2806,
+        "requests": 113,
+        "tools": {
+          "Read": 9,
+          "Bash": 107,
+          "SubagentHandback": 4
+        },
+        "failures": 0
+      }
+    },
+    "tokens": {
+      "input": 946,
+      "output": 388396,
+      "cache_read": 66484724,
+      "cache_write": 1346986
+    },
+    "dollars": 52.56,
+    "unpriced": [],
+    "minutes": 1161.6,
+    "full_checks": 2,
+    "build_minutes": 1146.3
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "962c70ed784f528170bb2a1a38bde7e7584e9434",
+    "digest": "5d206dcac1bd0942f11adf27dac7cf509fb15ee619315d3f232648c4bb1d5212",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "specs spec-2dc9ff9ef9ee landed: $52.56, 68,221,052 tokens, 1161.6 min, 8 agents, 2 full checks, loop: clean (loop origin/main 962c70ed784f 5d206dcac1bd)",
+  "story": "spec-2dc9ff9ef9ee",
+  "ran_on": "ecd6d7082169d9eb2fb75a860d4b8ffd3fe733c8",
+  "cleaned": true,
+  "at": "2026-12-15T18:47:22.732Z",
+  "run": "run-56b0800200a87336"
+}

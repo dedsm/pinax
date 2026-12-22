@@ -1,0 +1,364 @@
+{
+  "kind": "feat",
+  "status": "landed",
+  "head": "f5b2c2c317017ed6f5a09017c4b8a3c87bb9b8a5",
+  "size": {
+    "declared": "M",
+    "lines": 3844,
+    "code": 643,
+    "tests": 3201,
+    "deleted": 2926,
+    "skipped": 47,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 65,
+    "estimate_lines": null,
+    "gaps": [],
+    "touches": 0
+  },
+  "domains": [
+    "archcheck",
+    "the story reader",
+    "the dev commands",
+    "nix",
+    "the loop",
+    "CI",
+    "the workspace"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    },
+    "off": {
+      "model": 0,
+      "effort": 0,
+      "of": 131
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "it changes the loop's own scripts, its check and the dev commands (`.claude/**`, `scripts/check.d/loop` and `scripts/dev`, medium triggers), the judge's and the done check's guarantees among them, and no product code; nothing raises it: the judge and health change what they count, never a rule a build is held to, `scripts/dev check` only adds the reports of the tests it already runs, and the done check counts a command only on the check's own evidence that its tests ran and passed at the same commit, so no test goes unrun."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "It changes the loop's own scripts, the dev commands and the full check (medium triggers) but no product code and no Gate, Encryption or Commits logic, and the done check reuses a command only on evidence from the check's own passing run, so nothing raises it to high."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the sandbox, the dev commands or CI",
+            "level": "medium",
+            "paths": [
+              "scripts/check.d/loop",
+              "scripts/dev",
+              "scripts/nextest.toml"
+            ]
+          },
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/test/brief.test.mjs",
+              ".claude/skills/pinax/test/ci.test.mjs",
+              ".claude/skills/pinax/test/facts.test.mjs",
+              ".claude/skills/pinax/test/gate.test.mjs",
+              ".claude/skills/pinax/test/harness.mjs",
+              ".claude/skills/pinax/test/judge.test.mjs",
+              ".claude/skills/pinax/test/loop.test.mjs",
+              ".claude/skills/pinax/test/push.test.mjs",
+              ".claude/skills/pinax/test/red.test.mjs",
+              ".claude/skills/pinax/test/report.test.mjs",
+              ".claude/skills/pinax/test/retro.test.mjs",
+              ".claude/skills/pinax/test/review-diff.test.mjs",
+              ".claude/skills/pinax/test/review-fixes.test.mjs",
+              ".claude/skills/pinax/test/review.test.mjs",
+              ".claude/skills/pinax/test/tally.test.mjs",
+              ".claude/skills/pinax/loop/config.json",
+              ".claude/skills/pinax/loop/gate.mjs",
+              ".claude/skills/pinax/loop/lib.mjs",
+              ".claude/skills/pinax/loop/report.mjs",
+              ".claude/skills/pinax/loop/span.mjs",
+              ".claude/skills/pinax/loop/tally.mjs"
+            ]
+          },
+          {
+            "trigger": "deletions",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/test/loop.test.mjs"
+            ]
+          }
+        ]
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "M",
+      "reason": "four proposals of one retro and the baseline reset, in the report, the tally, the gate, the full check's JUnit reports (`scripts/dev`), the loop's config and its tests; a loop epic split only by what it risks, and it changes no declaration, so nothing goes apart.",
+      "rerated": {
+        "size": "M",
+        "reason": "About 634 lines of code across span, report, tally, gate, lib and scripts/dev, plus a mechanical move of about 3,000 test lines, carry five behaviours of one retro: well inside M, and the split adds no new behaviour."
+      },
+      "lines": 3844
+    },
+    "cost": {
+      "declared": {
+        "size": "M",
+        "dollars": 12.21
+      },
+      "actual": 26.32
+    }
+  },
+  "ran_on": "50743aa63241c5d299464b771a9301a996ec85ab",
+  "gates": {
+    "runs": 3,
+    "failed": 1
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "5c8eb4d2bceef2f34fa47e2a01dac6b075c9ea63",
+      "wall_seconds": 73.24,
+      "cpu_seconds": 711.1,
+      "load": {
+        "start": 7.37,
+        "end": 12.51
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "3d9e979976307f5047133d8848c824eb9786c2da",
+      "wall_seconds": 76.309,
+      "cpu_seconds": 906.99,
+      "load": {
+        "start": 9.6,
+        "end": 13.14
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "f5b2c2c317017ed6f5a09017c4b8a3c87bb9b8a5",
+      "wall_seconds": 47.71,
+      "cpu_seconds": 439.09,
+      "load": {
+        "start": 5.89,
+        "end": 7.39
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 6,
+    "fixed": 5,
+    "rejected": 1,
+    "severities": {
+      "medium": 3,
+      "low": 3
+    },
+    "by_kind": {
+      "docs": {
+        "findings": 3,
+        "severities": {
+          "low": 1,
+          "medium": 2
+        }
+      },
+      "general": {
+        "findings": 3,
+        "severities": {
+          "low": 2,
+          "medium": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 131,
+        "tokens": {
+          "input": 261,
+          "output": 124594,
+          "cache_read": 32100728,
+          "cache_write": 291473
+        },
+        "first_request": 52732,
+        "dollars": 22.0812,
+        "tools": {
+          "Bash": 123,
+          "Read": 3,
+          "TaskCreate": 2,
+          "Write": 2,
+          "TaskUpdate": 2,
+          "Agent": 2
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 6,
+        "tokens": {
+          "input": 14,
+          "output": 3709,
+          "cache_read": 277716,
+          "cache_write": 72023
+        },
+        "first_request": 10347,
+        "dollars": 0.4091,
+        "tools": {
+          "Read": 1,
+          "Bash": 3,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 40,
+        "tokens": {
+          "input": 80,
+          "output": 32763,
+          "cache_read": 4185394,
+          "cache_write": 147245
+        },
+        "first_request": 10340,
+        "dollars": 3.8325,
+        "tools": {
+          "Read": 7,
+          "Bash": 35,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 261,
+          "output": 124594,
+          "cache_read": 32100728,
+          "cache_write": 291473
+        },
+        "dollars": 22.0812,
+        "requests": 131,
+        "tools": {
+          "Bash": 123,
+          "Read": 3,
+          "TaskCreate": 2,
+          "Write": 2,
+          "TaskUpdate": 2,
+          "Agent": 2
+        },
+        "failures": 1,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 131
+          }
+        ],
+        "longest_wait_seconds": 288,
+        "cache_writes": {
+          "tokens": 291473,
+          "dollars": 2.9147,
+          "at_5m": 1.8217
+        }
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 14,
+          "output": 3709,
+          "cache_read": 277716,
+          "cache_write": 72023
+        },
+        "dollars": 0.4091,
+        "requests": 6,
+        "tools": {
+          "Read": 1,
+          "Bash": 3,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 6
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 80,
+          "output": 32763,
+          "cache_read": 4185394,
+          "cache_write": 147245
+        },
+        "dollars": 3.8325,
+        "requests": 40,
+        "tools": {
+          "Read": 7,
+          "Bash": 35,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 40
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 355,
+      "output": 161066,
+      "cache_read": 36563838,
+      "cache_write": 510741
+    },
+    "dollars": 26.32,
+    "unpriced": [],
+    "minutes": 44.7,
+    "full_checks": 3,
+    "build_minutes": 44.7
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "f5b2c2c317017ed6f5a09017c4b8a3c87bb9b8a5",
+    "digest": "9e36d2df272d3e2634a638bee86a2985ab44fa07f681303ac7fd2e2e56779f47",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat E66 landed: $26.32, 37,236,000 tokens, 44.7 min, 2 agents, 3 full checks, loop: clean (loop origin/main f5b2c2c31701 9e36d2df272d)",
+  "story": "ST66",
+  "epic": "EP16",
+  "cleaned": true,
+  "at": "2026-12-19T08:09:44.066Z",
+  "run": "run-507860fefd912ddd"
+}

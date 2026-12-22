@@ -1,0 +1,325 @@
+{
+  "story": "ST68",
+  "kind": "feat",
+  "epic": "EP16",
+  "status": "landed",
+  "head": "1fd0dadf4beb3ca725077c3587150445dd2cf6ed",
+  "size": {
+    "declared": "S",
+    "lines": 558,
+    "code": 322,
+    "tests": 236,
+    "deleted": 63,
+    "skipped": 24,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 65,
+    "estimate_lines": null,
+    "gaps": [],
+    "touches": 0
+  },
+  "domains": [
+    "archcheck",
+    "the epic reader",
+    "the dev commands",
+    "nix",
+    "the loop",
+    "CI",
+    "the workspace"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "medium",
+      "trial": true
+    },
+    "off": {
+      "model": 0,
+      "effort": 67,
+      "of": 67
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "`scripts/**`, `.claude/**` and `.github/**` are medium triggers; it changes how the check that every gate reads runs and stops (process groups, a report written whole), and the loop's dispatch to the base's copy; nothing raises it: every test still runs once per platform, and the gate reads the same reports."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "The scripts/**, .claude/** and .github/** triggers set the floor and the change alters how the check every gate reads runs and stops, but it leaves the gate's verdict logic, encryption and commits alone and the gate reads the same reports."
+      },
+      "actual": {
+        "level": "medium",
+        "triggers": [
+          {
+            "trigger": "the sandbox, the dev commands or CI",
+            "level": "medium",
+            "paths": [
+              ".github/workflows/ci.yml",
+              "scripts/check.d/loop",
+              "scripts/conformance",
+              "scripts/dev"
+            ]
+          },
+          {
+            "trigger": "the loop's own scripts",
+            "level": "medium",
+            "paths": [
+              ".claude/skills/pinax/test/check.test.mjs",
+              ".claude/skills/pinax/test/dispatch.test.mjs",
+              ".claude/skills/pinax/test/harness.mjs",
+              ".claude/skills/pinax/loop/loop.mjs"
+            ]
+          }
+        ]
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "S",
+      "reason": "the same tests run faster, in `scripts/dev`, the conformance checks' runner, `scripts/check.d/loop`, `loop.mjs` and CI's workflow, the code already measured on a branch. It adds guarantees to how the check stops (a failure ends every running check, the loop's report whole or absent) and two options (`--without`, `--shard`), and removes none. AC65 could ship apart from the rest; it stays, as a loop story is split only by what it risks (index.md, \"Slicing\"), and it carries the same medium risk as the rest, for about twenty lines of `loop.mjs`.",
+      "rerated": {
+        "size": "S",
+        "reason": "One family of behaviours (how the check and CI run their parts, plus the dispatch speed-up) in one context with no published Pinax interface changing, though a new 136-line process-group runner plus the in-process dispatch and the CI restructure bring it close to M."
+      },
+      "lines": 558
+    },
+    "cost": {
+      "declared": {
+        "size": "S",
+        "dollars": 9.46
+      },
+      "actual": 9.58
+    }
+  },
+  "ran_on": "278a74c8ec66ee9aa8274e6c7554cb52a261475d",
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "a0638edac6efb49a7a0c335b3b1b8f13e681ba23",
+      "wall_seconds": 36.268,
+      "cpu_seconds": 469.85,
+      "load": {
+        "start": 6.83,
+        "end": 13.29
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "1fd0dadf4beb3ca725077c3587150445dd2cf6ed",
+      "wall_seconds": 36.317,
+      "cpu_seconds": 472.72,
+      "load": {
+        "start": 6.03,
+        "end": 12.73
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 2,
+    "fixed": 2,
+    "rejected": 0,
+    "severities": {
+      "medium": 1,
+      "low": 1
+    },
+    "by_kind": {
+      "docs": {
+        "findings": 0,
+        "severities": {}
+      },
+      "general": {
+        "findings": 2,
+        "severities": {
+          "low": 1,
+          "medium": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 67,
+        "tokens": {
+          "input": 125,
+          "output": 58743,
+          "cache_read": 9947939,
+          "cache_write": 150393
+        },
+        "first_request": 52800,
+        "dollars": 7.9471,
+        "tools": {
+          "Bash": 64,
+          "Write": 4,
+          "Edit": 1,
+          "Agent": 2
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 8,
+        "tokens": {
+          "input": 18,
+          "output": 3151,
+          "cache_read": 252557,
+          "cache_write": 44475
+        },
+        "first_request": 10438,
+        "dollars": 0.2899,
+        "tools": {
+          "Read": 1,
+          "Bash": 5,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 14,
+        "tokens": {
+          "input": 28,
+          "output": 22679,
+          "cache_read": 686580,
+          "cache_write": 69043
+        },
+        "first_request": 10433,
+        "dollars": 1.3419,
+        "tools": {
+          "Read": 2,
+          "Bash": 11,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 125,
+          "output": 58743,
+          "cache_read": 9947939,
+          "cache_write": 150393
+        },
+        "dollars": 7.9471,
+        "requests": 67,
+        "tools": {
+          "Bash": 64,
+          "Write": 4,
+          "Edit": 1,
+          "Agent": 2
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 67
+          }
+        ],
+        "longest_wait_seconds": 189,
+        "cache_writes": {
+          "tokens": 150393,
+          "dollars": 1.5039,
+          "at_5m": 0.94
+        }
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 18,
+          "output": 3151,
+          "cache_read": 252557,
+          "cache_write": 44475
+        },
+        "dollars": 0.2899,
+        "requests": 8,
+        "tools": {
+          "Read": 1,
+          "Bash": 5,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 8
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 28,
+          "output": 22679,
+          "cache_read": 686580,
+          "cache_write": 69043
+        },
+        "dollars": 1.3419,
+        "requests": 14,
+        "tools": {
+          "Read": 2,
+          "Bash": 11,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 14
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 171,
+      "output": 84573,
+      "cache_read": 10887076,
+      "cache_write": 263911
+    },
+    "dollars": 9.58,
+    "unpriced": [],
+    "minutes": 22.6,
+    "full_checks": 2,
+    "build_minutes": 18.6
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "1fd0dadf4beb3ca725077c3587150445dd2cf6ed",
+    "digest": "2606171b6c232c932ba5fb478d13ca3b83e9c38c77dd342c61202280fb8a1f11",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat ST68 landed: $9.58, 11,235,731 tokens, 22.6 min, 2 agents, 2 full checks, loop: clean (loop origin/main 1fd0dadf4beb 2606171b6c23); the builder ran off its brief (opus at medium): claude-opus-5-5 at high 67",
+  "cleaned": true,
+  "at": "2026-12-19T10:37:45.136Z",
+  "run": "run-6171422c2ada1885"
+}

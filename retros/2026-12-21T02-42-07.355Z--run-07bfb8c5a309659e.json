@@ -1,0 +1,19 @@
+{
+  "landed": 79,
+  "crossed": [
+    "M high dollars",
+    "M high minutes",
+    "M medium dollars",
+    "M medium minutes",
+    "S medium dollars",
+    "S medium minutes"
+  ],
+  "proposals": [
+    "P63",
+    "P64",
+    "P65"
+  ],
+  "cleaned": true,
+  "at": "2026-12-21T02:42:07.355Z",
+  "run": "run-07bfb8c5a309659e"
+}

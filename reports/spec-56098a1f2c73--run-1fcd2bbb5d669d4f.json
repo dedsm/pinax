@@ -1,0 +1,205 @@
+{
+  "story": "spec-56098a1f2c73",
+  "kind": "specs",
+  "status": "landed",
+  "head": "ce3969c8dd2774304b4e73838b4fefe14ce4f828",
+  "size": {
+    "declared": null,
+    "lines": 0,
+    "code": 0,
+    "tests": 0,
+    "deleted": 0,
+    "skipped": 243,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": null,
+  "domains": [],
+  "models": null,
+  "risk": null,
+  "forecast": null,
+  "ran_on": "444752216e5ba897078b8967f5433fa33faa5d6d",
+  "gates": {
+    "runs": 3,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "ae64bec1d4d0fb733921e81b5a31b822510dbc06",
+      "wall_seconds": 170.652,
+      "cpu_seconds": 3350.72,
+      "load": {
+        "start": 22.52,
+        "end": 34.77
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "7f64050012fc8c1f17d3183f38a240a657848b60",
+      "wall_seconds": 100.75,
+      "cpu_seconds": 2045.61,
+      "load": {
+        "start": 23.84,
+        "end": 34.75
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "ce3969c8dd2774304b4e73838b4fefe14ce4f828",
+      "wall_seconds": 152.638,
+      "cpu_seconds": 3301.55,
+      "load": {
+        "start": 31.45,
+        "end": 40.57
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 1,
+    "fixed": 1,
+    "rejected": 0,
+    "severities": {
+      "low": 1
+    },
+    "by_kind": {
+      "spec": {
+        "findings": 1,
+        "severities": {
+          "low": 1
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 17,
+        "tokens": {
+          "input": 34,
+          "output": 4661,
+          "cache_read": 1726359,
+          "cache_write": 10845
+        },
+        "first_request": 96862,
+        "dollars": 1.0883,
+        "tools": {
+          "Bash": 12,
+          "Agent": 1,
+          "Edit": 2,
+          "Read": 1
+        }
+      },
+      {
+        "label": "review: spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 14,
+        "tokens": {
+          "input": 28,
+          "output": 7439,
+          "cache_read": 357571,
+          "cache_write": 34261
+        },
+        "first_request": 9677,
+        "dollars": 0.579,
+        "tools": {
+          "Read": 1,
+          "Bash": 12,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 34,
+          "output": 4661,
+          "cache_read": 1726359,
+          "cache_write": 10845
+        },
+        "dollars": 1.0883,
+        "requests": 17,
+        "tools": {
+          "Bash": 12,
+          "Agent": 1,
+          "Edit": 2,
+          "Read": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 17
+          }
+        ],
+        "longest_wait_seconds": 349,
+        "cache_writes": {
+          "tokens": 10845,
+          "dollars": 0.1085,
+          "at_5m": 0.0678
+        }
+      },
+      "reviewer:spec": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 28,
+          "output": 7439,
+          "cache_read": 357571,
+          "cache_write": 34261
+        },
+        "dollars": 0.579,
+        "requests": 14,
+        "tools": {
+          "Read": 1,
+          "Bash": 12,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 14
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 62,
+      "output": 12100,
+      "cache_read": 2083930,
+      "cache_write": 45106
+    },
+    "dollars": 1.67,
+    "unpriced": [],
+    "minutes": 15.2,
+    "full_checks": 3,
+    "build_minutes": 9.4
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "79478d8b6b2eba25402660e0768e544d3925fb70",
+    "digest": "2bd98d942a524a5191b58c5ef0fe1f28b323a78889305a2d4232d86ead845bd4",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "specs spec-56098a1f2c73 landed: $1.67, 2,141,198 tokens, 15.2 min, 1 agents, 3 full checks, loop: clean (loop origin/main 79478d8b6b2e 2bd98d942a52)",
+  "cleaned": true,
+  "at": "2026-12-19T09:13:38.498Z",
+  "run": "run-1fcd2bbb5d669d4f"
+}

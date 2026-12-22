@@ -1,0 +1,379 @@
+{
+  "kind": "feat",
+  "status": "landed",
+  "head": "28005129a23420716049d128c9e437ad2cecc6df",
+  "size": {
+    "declared": "M",
+    "lines": 358,
+    "code": 112,
+    "tests": 246,
+    "deleted": 30,
+    "skipped": 51,
+    "tests_only": false
+  },
+  "estimate": null,
+  "spec": {
+    "done_check_chars": 65,
+    "estimate_lines": null,
+    "gaps": [],
+    "touches": 10
+  },
+  "domains": [
+    "the loop",
+    "the docs"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    },
+    "off": {
+      "model": 0,
+      "effort": 0,
+      "of": 1
+    }
+  },
+  "risk": "medium",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "medium",
+        "declared": "medium",
+        "reason": "it changes the loop's own scripts (`.claude/**`, a medium trigger) where the review guarantee is met, asking for more reviews and never fewer, and rule 1's line between the map and the published language, which <name> drew in accepting P31, amending D-005; no product code and no declaration, so nothing raises it. A change never grades itself, so the architecture row this epic adds cannot read its own D-005 amendment: the parent session gives it an architecture-lens review by hand after it lands, as it gave D-008's."
+      },
+      "rerated": {
+        "level": "medium",
+        "reason": "Only the loop's own scripts and docs change (.claude/**, a medium trigger). The logic decides when reviews are due, and it errs towards more reviews, never fewer. There is no product code and no declaration change, so nothing pushes it to high, though a mistake here could silently skip a review."
+      },
+      "actual": {
+        "level": "low",
+        "triggers": []
+      },
+      "miss": null
+    },
+    "size": {
+      "declared": "M",
+      "reason": "three holes in the review guarantee (when a review is due, what records, what the reviewer is shown) and the line between the map and the published language in AGENTS.md rule 1 and D-005; bundled because they share the review's state and the general reviewer's brief.",
+      "rerated": {
+        "size": "M",
+        "reason": "Three related holes in one review guarantee: when reviews are due, what records, and what the brief shows. They sit mostly in brief.mjs, with a two-paragraph rule amendment and about 340 lines. That fits M without signs of holding too much; splitting would re-touch the same state() and brief code."
+      },
+      "lines": 358
+    },
+    "cost": {
+      "declared": {
+        "size": "M",
+        "dollars": 8.33
+      },
+      "actual": 0.12
+    }
+  },
+  "ran_on": "6f34c49f48b843543221b684f591250b3bbcce6f",
+  "gates": {
+    "runs": 5,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0
+  },
+  "suite": [
+    {
+      "commit": "18b90c34b0f42d35aeb6a96a504fbde208ca2d32",
+      "wall_seconds": 162.782,
+      "cpu_seconds": 1367.86,
+      "load": {
+        "start": 6.87,
+        "end": 9.34
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "a25c3a11c40820841ac95c062b1d608a11d28b30",
+      "wall_seconds": 253.568,
+      "cpu_seconds": 3679.36,
+      "load": {
+        "start": 27.58,
+        "end": 15.19
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "1b3547f9fcb65f7ac59aee964936bd0e58c00753",
+      "wall_seconds": 184.079,
+      "cpu_seconds": 686.5,
+      "load": {
+        "start": 7.74,
+        "end": 5.92
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "c83c10829cb2cef5dc2128dc2dd2140779a7c026",
+      "wall_seconds": 179.514,
+      "cpu_seconds": 669.39,
+      "load": {
+        "start": 6.41,
+        "end": 6.28
+      },
+      "cpus": 24
+    },
+    {
+      "commit": "c83c10829cb2cef5dc2128dc2dd2140779a7c026",
+      "wall_seconds": 177.595,
+      "cpu_seconds": 657.96,
+      "load": {
+        "start": 5.41,
+        "end": 5.61
+      },
+      "cpus": 24
+    }
+  ],
+  "review": {
+    "findings": 5,
+    "fixed": 4,
+    "rejected": 1,
+    "severities": {
+      "low": 4,
+      "medium": 1
+    },
+    "by_kind": {
+      "architecture": {
+        "findings": 2,
+        "severities": {
+          "low": 1,
+          "medium": 1
+        }
+      },
+      "docs": {
+        "findings": 0,
+        "severities": {}
+      },
+      "general": {
+        "findings": 3,
+        "severities": {
+          "low": 3
+        }
+      }
+    }
+  },
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 76,
+        "tokens": {
+          "input": 144,
+          "output": 56792,
+          "cache_read": 11747552,
+          "cache_write": 150762
+        },
+        "first_request": 51661,
+        "dollars": 8.8019,
+        "tools": {
+          "Bash": 63,
+          "Read": 5,
+          "Edit": 7,
+          "Agent": 3
+        }
+      },
+      {
+        "label": "review: docs",
+        "role": "reviewer:docs",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "requests": 7,
+        "tokens": {
+          "input": 14,
+          "output": 2080,
+          "cache_read": 213088,
+          "cache_write": 43748
+        },
+        "first_request": 10141,
+        "dollars": 0.2592,
+        "tools": {
+          "Read": 1,
+          "Bash": 6,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: general",
+        "role": "reviewer:general",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 15,
+        "tokens": {
+          "input": 30,
+          "output": 19813,
+          "cache_read": 787745,
+          "cache_write": 79601
+        },
+        "first_request": 10140,
+        "dollars": 1.3869,
+        "tools": {
+          "Read": 6,
+          "Bash": 11,
+          "SubagentHandback": 1
+        }
+      },
+      {
+        "label": "review: architecture",
+        "role": "reviewer:architecture",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 12,
+        "tokens": {
+          "input": 24,
+          "output": 8680,
+          "cache_read": 518923,
+          "cache_write": 59382
+        },
+        "first_request": 10173,
+        "dollars": 0.8477,
+        "tools": {
+          "Read": 2,
+          "Bash": 10,
+          "SubagentHandback": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 144,
+          "output": 56792,
+          "cache_read": 11747552,
+          "cache_write": 150762
+        },
+        "dollars": 8.8019,
+        "requests": 76,
+        "tools": {
+          "Bash": 63,
+          "Read": 5,
+          "Edit": 7,
+          "Agent": 3
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 76
+          }
+        ],
+        "longest_wait_seconds": 1304,
+        "cache_writes": {
+          "tokens": 150762,
+          "dollars": 1.5076,
+          "at_5m": 0.9423
+        }
+      },
+      "reviewer:architecture": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 24,
+          "output": 8680,
+          "cache_read": 518923,
+          "cache_write": 59382
+        },
+        "dollars": 0.8477,
+        "requests": 12,
+        "tools": {
+          "Read": 2,
+          "Bash": 10,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 12
+          }
+        ]
+      },
+      "reviewer:docs": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 14,
+          "output": 2080,
+          "cache_read": 213088,
+          "cache_write": 43748
+        },
+        "dollars": 0.2592,
+        "requests": 7,
+        "tools": {
+          "Read": 1,
+          "Bash": 6,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-sonnet-5-5",
+            "effort": "medium",
+            "requests": 7
+          }
+        ]
+      },
+      "reviewer:general": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 30,
+          "output": 19813,
+          "cache_read": 787745,
+          "cache_write": 79601
+        },
+        "dollars": 1.3869,
+        "requests": 15,
+        "tools": {
+          "Read": 6,
+          "Bash": 11,
+          "SubagentHandback": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 15
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 212,
+      "output": 87365,
+      "cache_read": 13267308,
+      "cache_write": 333493
+    },
+    "dollars": 11.3,
+    "unpriced": [],
+    "minutes": 64.7,
+    "full_checks": 5,
+    "build_minutes": 64.7
+  },
+  "loop": {
+    "source": "origin/main",
+    "commit": "28005129a23420716049d128c9e437ad2cecc6df",
+    "digest": "1118d4eaa092a49c735ee1bb2349d7dcda480a3dde6cf6802552a17304a99705",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat E64 landed: $0.12, 223,210 tokens, 0 min, 0 agents, 5 full checks, loop: clean (loop origin/main 28005129a234 1118d4eaa092)",
+  "story": "ST64",
+  "epic": "EP16",
+  "cleaned": true,
+  "at": "2026-12-19T05:25:07.358Z",
+  "run": "run-869557392449f1e5"
+}
