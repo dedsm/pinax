@@ -2430,3 +2430,66 @@ several to them); remote control on from the session's start.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST115: Loop XLV: the loop's records are kept in the repository, on a branch of their own
+
+The decision of 2026-12-21: the loop's records (each run's report and the retros' log) travel between machines in this
+repository, so the tally, health and the retro count every machine's builds. Today they sit in the clone's own git
+directory (`pinax-loop/`), which git does not track: a second machine starts with none, the three builds of
+2026-12-21 driven from a new machine (ST112 to ST114) are missing from the first one's tally, and a clone deleted takes
+its history with it. They cannot go on `main`, which takes no direct push and would run CI for each, so they get a
+branch of their own, `loop-records`. The repository is public and what is pushed cannot be taken back, so a record is
+safe to publish when it is written. Measured on 2026-12-22 over the 133 reports of one clone (7.4 MB; the largest
+1.2 MB, the median 15 KB): 71 hold an absolute path under a home directory, nearly all in the full check's `checkout`;
+six quote a person's name in a forecast's reason; seven hold the machine's host name, which can itself hold a person's
+name; none holds an email address or a key.
+
+- **AC115a** `test`: a report or a retro's entry the loop writes holds no path under a home directory, no person's name
+  and no host name, wherever in the record it stood; a build's records that hold each of them give a report free of
+  them. A person's name is, in any case, each word of the git identity's name, the machine account's name, and the names
+  the prose check refuses: with the identity "Ada Byron" and the account `ada`, "Byron asked for it" is cleaned and
+  "Adaptive" is left alone. What the measures compare by still holds: a full check is set only against one of the same machine and the
+  same checkout, two machines whose checkouts have the same name are never taken for one, and a machine keeps one
+  identity from run to run.
+- **AC115b** `test`: once a run's report or a retro is recorded, the next tally, health or retro in another clone of
+  the same `origin` counts it, with no step made by hand; two clones that record at the same time both keep their
+  records, and a run or a retro is counted once. Only the builds landed after the latest retro on any machine count
+  towards the next: with 20 landed builds in one clone and 3 in another that then records a retro, the first says none
+  has landed since it.
+- **AC115c** `test`: a record that still holds a home path, a person's name or a host name (as AC115a means them), an
+  email address or a key (a private key's block, or a GitHub, Anthropic, AWS or Cachix token) is never pushed: the
+  loop names the record and the field, never the value. The step that recorded it still succeeds, the clean records
+  waiting beside it are pushed, and the refused one stays in the clone, counted there and named again at each push
+  until it is clean.
+- **AC115d** `test`: with `origin` out of reach, or its push refused, the step that recorded still succeeds and says
+  the record waits, the tally, health and the retro read what the clone has and say it may be behind, and the
+  waiting record goes with the next one that is pushed.
+- **AC115e** `test`: one command carries a clone's records written before this story onto the branch, cleaned as
+  AC115a's are: it first shows what it would publish and pushes only when told to, run again it adds nothing, and
+  the tally over the branch counts the same builds, with the same dollars and minutes, as the tally before it. The
+  build proves it on planted records and never runs it on the clone's own.
+- **AC115f** `test`: a measure the tally reads from a session's transcripts, which stay on the machine that ran it, names
+  each run whose transcripts are not there as not measured, and never gives the report's smaller count in its place.
+- **AC115g** `doc`: a decision record says why the records are public, on a branch of `origin` that shares no history
+  with `main`, and what a record never holds; the loop's README and the drive skill say where the records are, when
+  they are fetched and pushed, and how a machine's earlier records are carried over. A push to the branch runs no CI
+  and needs no pull request, and `main`'s ruleset is as it was.
+- **AC115h** `person`: each machine's earlier records are carried onto the branch once what the command shows was
+  read, and a tally on either machine then counts ST112, ST113 and ST114 beside the builds before them.
+
+Brain's behaviour (brain.py lines): — (the loop's own records)
+
+Expectations: every machine's builds in every tally, health and retro, and none lost with a clone; no change in a
+build's dollars, and a few seconds for the fetch and the push.
+
+- **Size**: M: one capability, the loop's records shared through the repository, held whole because writing them clean
+  (AC115a, AC115c), waiting out a push that fails (AC115d) and carrying the earlier ones over (AC115e) are of no use
+  apart from it, and sharing them without the cleaning is unsafe.
+- **Risk**: high: it publishes, on a public repository and past recall, what the loop records of a person's machine,
+  and moves the records every measure reads, so a security reviewer reads what leaves the machine; `.claude/**` alone
+  would be medium.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
