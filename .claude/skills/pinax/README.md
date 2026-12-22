@@ -95,7 +95,8 @@ the owner's own brain hook, whose session-start lines are never the build's), at
 brief sets the builder: outside a declared model trial, the configured model (Opus) at the builder's effort its
 declared risk and size set (`models.builder.effort`: medium at low and medium risk, and at high risk medium for an XS
 or S story and high for an M one); in a declared model trial (D-030), the trial's model at its effort for the story's
-risk, a model trial that names its risks taking no story of another. Nothing inside a session changes its effort, so
+risk, a model trial that names its risks taking no story of another, and one of two models giving the story one of them
+("A trial of two models", below). Nothing inside a session changes its effort, so
 the brief's effort holds only when the session starts at it: a session started at another effort builds at that one,
 and the tally counts it so. Every reviewer the loop starts (general, tests, security, architecture, docs, fix, audit,
 spec) runs at high effort whatever the session's, on its configured model: the agent it runs as
@@ -377,7 +378,10 @@ Everything that is Pinax's own is in `loop/config.json`:
   builder, or `reviewer:<kind>`), a model, the builder's effort when it sets one (one for every risk, or one per risk),
   the risks it takes when it names them (a model trial that names its risks takes no story of another, even one it
   names), and the stories it names or how many builds (of which sizes) it counts: a story the brief puts in one starts
-  on its model and is counted in it, never kept apart as off-model; `prices`: today's dollars per million tokens, dated, with the page they were read from, and the
+  on its model and is counted in it, never kept apart as off-model (in a trial of two models, when it counts for one of
+  them); a builder's trial of two models names the second
+  (`beside`), the builds it asks of each (`builds`), how many of them the product's (`product`) and the lead that ends it
+  (`lead`); `ended`, the decision that ended a trial, which then takes no story; `prices`: today's dollars per million tokens, dated, with the page they were read from, and the
   earlier tables (`earlier`), each by the day it was read. Every measure in dollars reads today's: a report names the
   table that priced it (`usage.prices`; one that names none, `unmarked`'s), and the tally reads an earlier table's
   dollars of each kind of token again at today's rate over that table's. A model that came after the table was read is
@@ -591,13 +595,33 @@ its split (`apart`); a report that kept no split is read from its transcripts wh
 transcripts stay on the machine that ran it: a measure read from them (each role's reads, the builder's shell and its
 waits) names each run whose transcripts are not here as not measured, and never gives the report's smaller count. A build the brief put
 in a declared model trial and whose builder ran on that trial's model is counted in the trial (`model_trials`, with
-each build's window and dollars), never kept apart as off-model; one off-model and in no declared trial stays apart.
-A trial's verdict: regressed once any of its builds has a critical or high finding, a red run on its pushed head or a
+each build's window and dollars), never kept apart as off-model; in a trial of two models that holds for a build that
+counts for one of them (below), and one off the configured model that counts for neither is kept apart. One off-model
+and in no declared trial stays apart.
+The verdict of a trial of one model: regressed once any of its builds has a critical or high finding, a red run on its pushed head or a
 defect later found in its landed code (and the brief then takes no more stories into it), else running until it has
 counted its builds, then held. A builder's trial is set beside the counted builds of its windows (a size and a declared
 risk) whose every builder request ran on the configured model at the trial's effort for their risk, the builds of the
 effort trial that ran before it left out: its median dollars and build minutes beside theirs, each signal a build on
-both sides. A report written while the effort trial ran is read as any other.
+both sides. A report written while the effort trial ran is read as any other. A trial a decision ended keeps the builds
+the decision read and is shown with its verdict.
+
+**A trial of two models** (D-030) takes them in turn, so each story built on one has another beside it. A story of its
+risks goes to the model with fewer builds of its declared size, to the model tried when they are level. The builds are
+every machine's landed ones, and those being built: a story briefed into the trial in any checkout of the clone holds
+its turn until its run is reported, so the driver starts a second story once the first is briefed. Need comes before the
+turn: a model needs any story until it has its builds, then the product's alone (a story whose Contexts name more than
+Build and verification) until it has those; a model that alone needs a story takes it, and one neither needs is built
+as outside the trial. A story briefed again keeps its model, and one being built outside the trial stays
+outside it; a stopped run counts for neither. A build counts for a
+model when every builder request ran on that very version at the trial's effort; the others are named with what they
+ran on. A build on the configured model stays in health and the baselines, one on the other stays out of them.
+It ends early on a later defect in a build on the model tried, or when that model's builds with a critical or high
+finding of the general reviewer outnumber the other's by three (`lead`), never on one such finding or a red CI run;
+with every build it asks counted, it is due a decision, which the owner makes. The tally and health print the two side
+by side: the builds counted, still asked and being built, the product's among them, the median dollars by size, the
+builds with a critical or high finding, the red CI runs and the later defects, and build minutes only between builds
+of one size on one machine.
 `report --status landed` refuses (exit 2), naming the step the change is at, a run whose CI on its pushed head has not
 passed: still running, rerun for want of a runner, failed, or not yet seen.
 
@@ -634,7 +658,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never |
 | The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | keeping or reverting a landed loop change | never |
 | Dollars against measured lines, the least-squares line health and the judge read dollars against (`fit`) | when a retro is due, and keeping or reverting a landed loop change | never |
-| Each declared model trial with its builds against their windows, a builder's trial's verdict with its dollars and minutes beside Opus's builds of its windows at its efforts (`model_trials`) | the model a role runs on | never |
+| Each declared model trial with its builds against their windows, a builder's trial's verdict with its dollars and minutes beside Opus's builds of its windows at its efforts, or the two models of a trial side by side (`model_trials`) | the model a role runs on | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
 | Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
 | The builder's own requests by loop step, with their dollars by kind of token, their mean context and the findings answered in each, by size (`steps`) | who fixes findings and at what context, when to compact | never |

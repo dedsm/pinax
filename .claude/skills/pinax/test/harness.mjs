@@ -340,6 +340,8 @@ export const TABLE = {
       published: [{ part: 'contracts', what: 'contracts', paths: ['crates/pinax-new/src/wire.rs'] }],
     },
     { id: 'acceptance', name: 'Acceptance', crate: null, paths: ['tests/**'], ports: [], published: [] },
+    // The context the config's trial of two models sets aside.
+    { id: 'tooling', name: 'Build and verification', crate: null, paths: ['scripts/**'], ports: [], published: [] },
   ],
 }
 // A story through its build: brief, tests, red, code, gate, empty reviews and audit, ready, push (unless told not to).

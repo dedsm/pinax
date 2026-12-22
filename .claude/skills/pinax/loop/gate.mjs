@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { sameCheckout } from './records.mjs'
-import { declarationTable, dueBriefs, fixBase, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
+import { dueBriefs, fixBase, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
 import {
   allRecords,
   blobAt,
@@ -19,6 +19,7 @@ import {
   commitPatch,
   commits,
   config,
+  declarationTable,
   fixNow,
   keepCommits,
   recordAt,

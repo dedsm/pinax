@@ -25,6 +25,13 @@ export const configOf = (cfg) => {
   return cfg
 }
 
+// The loop's table of the architecture declaration (declaration.json, beside this file, as the loop that runs has it):
+// the glossary, and each context's id, name, crate, paths, ports and the parts of the published language it owns. tools/archcheck
+// derives it from docs/design/architecture/architecture.toml and `scripts/dev check` fails when it is stale, so the
+// loop keeps no copy of the declaration and no TOML reader of its own (AGENTS.md rule 4, D-005). Null when it cannot
+// be read: then no context is reached and no glossary gap is found.
+export const declarationTable = () => readJson(path.join(HERE, 'declaration.json'))
+
 export class Stop extends Error {
   constructor(status, message, data = null) {
     super(message)

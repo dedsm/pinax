@@ -22,9 +22,12 @@ risk the general reviewer's re-rating from the code set lower or higher (D-007);
 every past proposal with its state. It reads each run's own transcripts for what a report does not keep, naming the runs another machine ran as not measured. No reader
 agents read the reports. Each build counts as it ran: one any of whose builder requests ran off the configured model
 is kept out of health, the baselines, the judge's verdicts and the models' verdict, and listed apart with its requests
-by model and effort, unless a declared model trial counts it; a builder's model trial has its verdict, ended by a
+by model and effort, unless a declared model trial counts it; a builder's trial of one model has its verdict, ended by a
 critical or high finding, a red run or a later defect in its builds, its dollars and minutes beside Opus's builds of
-its windows at its efforts.
+its windows at its efforts. A trial of two models gives a story to the one with fewer counted builds of its size, the
+stories being built counted too, among those that still need it, the model tried when level, and the tally sets the two side by side; it ends early on a later defect in a build on the
+model tried, or when that model's builds with a critical or high finding of the general reviewer outnumber the other's by three, and with its
+builds counted it is due the owner's decision.
 
 One agent judges what the tally cannot: it proposes what to change, each proposal with the arithmetic that justifies
 it from the tally, its expectations and its advice, after a script has given it the loop's facts (which file enforces

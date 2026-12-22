@@ -43,7 +43,9 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
 ## Building a story
 
 1. `scripts/dev epic next` (or `--story <id>`) says which stories are ready: their dependencies landed, no open
-   decision. Two stories build at once only in different lanes and when they touch different files.
+   decision. Two stories build at once only in different lanes and when they touch different files, the second started
+   once the first has briefed (its `tmp/loop/<story>/brief.json`): a trial of two models gives a story its model by the
+   turns the briefed ones hold.
 2. `drive/start <lane> <epic> <story>`: readies the lane and starts the session in a herdr terminal (the space named
    Pinax, or `PINAX_HERDR_SPACE`), at the model and effort `loop.mjs start` prints. The session runs in the flake's dev
    shell (`nix develop … -c claude`), so `node` and the other tools of `scripts/dev` are on its PATH whatever the
