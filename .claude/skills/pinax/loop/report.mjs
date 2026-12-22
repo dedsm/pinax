@@ -1,6 +1,6 @@
 // report.mjs: a feat run's report, written by a script from Claude Code's own records of the session (M0.01n, taken
 // into M0.01zf), however the run ends. It reads, under $CLAUDE_CONFIG_DIR/projects/ (by default ~/.claude/projects/),
-// the checkout's project directory: the session's transcript (<session>.jsonl, the session CLAUDE_CODE_SESSION_ID
+// the project directory that holds the session (the checkout's, or the one it started in): the session's transcript (<session>.jsonl, the session CLAUDE_CODE_SESSION_ID
 // names) and each agent it started (<session>/subagents/agent-<id>.jsonl and its meta), and the story's own records
 // (its events, gates, red and review records). It writes <records>/<story>/report.json, cleaned of what no record may
 // hold, keeps a copy in the clone's shared git directory (pinax-loop/reports/<story>--<session>.json, one per run, a
@@ -281,7 +281,7 @@ export const report = async (args) => {
   const ownCommits = merged?.merge && merged.base && merged.head ? (!recorded && held ? commits(root, merged.base, merged.head) : (merged.commits || []).map((c) => ({ sha: c.sha, tree: c.tree || null, subject: c.subject, story: c.story ?? null, fixes: c.fixes || [], files: c.files || [], ...(c.lock_adds ? { lock_adds: true } : {}) }))) : null
   const change = kind === 'specs' ? (ownCommits ? specChangeOf(root, cfg, ownCommits) : specChange(root, cfg)) : null
   const own = change && change.id === story
-  const project = projectDir(root)
+  const project = projectDir(root, session)
   const transcript = path.join(project, `${session}.jsonl`)
   const shared = path.join(sharedDir(root), 'reports')
   const others = othersOf(sessionReports(allRecords(root, cfg), shared, session), story, session)

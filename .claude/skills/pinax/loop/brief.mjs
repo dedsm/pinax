@@ -985,7 +985,7 @@ const offBrief = (root, cfg, story, session) => {
   if (!briefed || !session) return null
   const briefs = readLines(path.join(recordsOf(root, cfg, story), 'events.jsonl')).filter((e) => e.step === 'brief' && e.exit === 0)
   const since = Date.parse(briefs[0]?.at || said.at)
-  const split = splitOf(requestsOf(path.join(projectDir(root), `${session}.jsonl`), since))
+  const split = splitOf(requestsOf(path.join(projectDir(root, session), `${session}.jsonl`), since))
   return split.length ? offText(briefed, split) : null
 }
 
@@ -1324,7 +1324,7 @@ const auditLines = (root, cfg, story, dir) => {
   const session = process.env.CLAUDE_CODE_SESSION_ID || null
   const briefs = readLines(path.join(dir, 'events.jsonl')).filter((e) => e.step === 'brief' && e.exit === 0)
   const sessions = [...new Set([...briefs.map((e) => e.session).filter(Boolean), ...(session ? [session] : [])])]
-  const transcripts = sessions.map((s) => path.join(projectDir(root), `${s}.jsonl`)).filter((f) => fs.existsSync(f))
+  const transcripts = sessions.map((s) => path.join(projectDir(root, s), `${s}.jsonl`)).filter((f) => fs.existsSync(f))
   const transcript = transcripts.length ? transcripts : null
   const since = Date.parse(briefs[0]?.at || '')
   const one = (t, n) => {
