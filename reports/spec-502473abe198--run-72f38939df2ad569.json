@@ -22235,26 +22235,250 @@
     }
   },
   "usage": {
-    "agents": [],
-    "roles": {},
-    "tokens": {
-      "input": 0,
-      "output": 0,
-      "cache_read": 0,
-      "cache_write": 0
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "requests": 25,
+        "tokens": {
+          "input": 51,
+          "output": 7243,
+          "cache_read": 3033370,
+          "cache_write": 18180
+        },
+        "first_request": 112610,
+        "dollars": 0.8972,
+        "by_kind": {
+          "input": 0.000204,
+          "output": 0.14486,
+          "cache_read": 0.606674,
+          "cache_write": 0.14544
+        },
+        "tools": {
+          "Bash": 21,
+          "Edit": 2,
+          "ToolSearch": 1,
+          "TaskStop": 1
+        }
+      },
+      {
+        "label": "reviewer:spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "requests": 17,
+        "tokens": {
+          "input": 34,
+          "output": 6411,
+          "cache_read": 454301,
+          "cache_write": 42042
+        },
+        "first_request": 5749,
+        "dollars": 0.5556,
+        "by_kind": {
+          "input": 0.000136,
+          "output": 0.12822,
+          "cache_read": 0.09086,
+          "cache_write": 0.336336
+        },
+        "tools": {
+          "Read": 5,
+          "Bash": 4,
+          "Grep": 11,
+          "StructuredOutput": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "tokens": {
+          "input": 51,
+          "output": 7243,
+          "cache_read": 3033370,
+          "cache_write": 18180
+        },
+        "dollars": 0.8972,
+        "by_kind": {
+          "input": 0.0002,
+          "output": 0.1449,
+          "cache_read": 0.6067,
+          "cache_write": 0.1454
+        },
+        "requests": 25,
+        "tools": {
+          "Bash": 21,
+          "Edit": 2,
+          "ToolSearch": 1,
+          "TaskStop": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "medium",
+            "requests": 25
+          }
+        ]
+      },
+      "reviewer:spec": {
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "tokens": {
+          "input": 34,
+          "output": 6411,
+          "cache_read": 454301,
+          "cache_write": 42042
+        },
+        "dollars": 0.5556,
+        "by_kind": {
+          "input": 0.0001,
+          "output": 0.1282,
+          "cache_read": 0.0909,
+          "cache_write": 0.3363
+        },
+        "requests": 17,
+        "tools": {
+          "Read": 5,
+          "Bash": 4,
+          "Grep": 11,
+          "StructuredOutput": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-5",
+            "effort": "high",
+            "requests": 17
+          }
+        ]
+      }
     },
-    "dollars": 0,
+    "tokens": {
+      "input": 85,
+      "output": 13654,
+      "cache_read": 3487671,
+      "cache_write": 60222
+    },
+    "dollars": 1.45,
     "prices": "2026-12-21",
     "unpriced": [],
-    "minutes": 0,
+    "minutes": 31,
     "ci_wait_minutes": 33.7,
     "build_minutes": 0,
-    "full_checks": 3,
-    "missing": "no transcript of session <session> at <home path>"
+    "full_checks": 3
   },
-  "carry": null,
-  "steps": null,
-  "compactions": null,
+  "carry": {
+    "tokens": 7473,
+    "carried": 101837,
+    "dollars": 0.0802,
+    "by_tool": {
+      "Bash": {
+        "calls": 21,
+        "tokens": 7145,
+        "carried": 97665,
+        "dollars": 0.0767
+      },
+      "Edit": {
+        "calls": 2,
+        "tokens": 210,
+        "carried": 4040,
+        "dollars": 0.0025
+      },
+      "TaskStop": {
+        "calls": 1,
+        "tokens": 104,
+        "carried": 104,
+        "dollars": 0.0009
+      },
+      "ToolSearch": {
+        "calls": 1,
+        "tokens": 14,
+        "carried": 28,
+        "dollars": 0.0001
+      }
+    },
+    "by_step": {
+      "ci": {
+        "calls": 15,
+        "tokens": 5542,
+        "carried": 64795,
+        "dollars": 0.0573
+      },
+      "gate": {
+        "calls": 6,
+        "tokens": 1205,
+        "carried": 21624,
+        "dollars": 0.014
+      },
+      "before the brief": {
+        "calls": 2,
+        "tokens": 450,
+        "carried": 10450,
+        "dollars": 0.0057
+      },
+      "review run": {
+        "calls": 2,
+        "tokens": 276,
+        "carried": 4968,
+        "dollars": 0.0032
+      }
+    }
+  },
+  "steps": {
+    "before the brief": {
+      "requests": 2,
+      "dollars": 0.0709,
+      "by_kind": {
+        "input": 0.000016,
+        "output": 0.01302,
+        "cache_read": 0.04484,
+        "cache_write": 0.012984
+      },
+      "context_mean": 112913,
+      "findings": 0
+    },
+    "gate": {
+      "requests": 8,
+      "dollars": 0.263,
+      "by_kind": {
+        "input": 0.000064,
+        "output": 0.03858,
+        "cache_read": 0.192059,
+        "cache_write": 0.032248
+      },
+      "context_mean": 120543,
+      "findings": 0
+    },
+    "review run": {
+      "requests": 1,
+      "dollars": 0.0395,
+      "by_kind": {
+        "input": 0.000008,
+        "output": 0.00934,
+        "cache_read": 0.023071,
+        "cache_write": 0.007048
+      },
+      "context_mean": 116238,
+      "findings": 0
+    },
+    "ci": {
+      "requests": 14,
+      "dollars": 0.5239,
+      "by_kind": {
+        "input": 0.000116,
+        "output": 0.08392,
+        "cache_read": 0.346704,
+        "cache_write": 0.09316
+      },
+      "context_mean": 124657,
+      "findings": 0
+    }
+  },
+  "compactions": [],
   "trials": [],
   "loop": {
     "source": "origin/main",
@@ -22265,7 +22489,7 @@
     "dollars": 0,
     "summary": "loop: clean"
   },
-  "line": "specs spec-502473abe198 landed: $0.00, 0 tokens, 0 min, 0 agents, 3 full checks, loop: clean (loop origin/main 4f9ce61fafc6 89457214780f); no transcript of session <session> at <home path>",
+  "line": "specs spec-502473abe198 landed: $1.45, 3,561,632 tokens, 31 min, 1 agents, 3 full checks, loop: clean (loop origin/main 4f9ce61fafc6 89457214780f)",
   "measures": {
     "loop": "4f9ce61fafc60aa4b613288a42c3fcf955bc7121",
     "lines": {
@@ -22303,8 +22527,8 @@
         "model trial sonnet-builder (builder on sonnet at medium for low, high for medium, low and medium risk): 0 of 5 builds: not started"
       ],
       "spec_runs": [
-        "changes to the specs alone, apart from the builds: 1 runs, $0.00 and 0 min in all, a median $0.00 and 0 min; by role: ",
-        "specs spec-502473abe198 landed: $0.00, 0 min ()"
+        "changes to the specs alone, apart from the builds: 1 runs, $1.45 and 31 min in all, a median $1.45 and 31 min; by role: builder $0.90, reviewer:spec $0.56",
+        "specs spec-502473abe198 landed: $1.45, 31 min (builder $0.90, reviewer:spec $0.56)"
       ],
       "compactions": [
         "compactions: no counted build recorded one"
@@ -22321,6 +22545,7 @@
     }
   },
   "cleaned": true,
-  "at": "2026-12-21T17:01:44.489Z",
+  "at": "2026-12-21T17:01:45.677Z",
+  "landed_at": "2026-12-21T18:01:39+01:00",
   "run": "run-72f38939df2ad569"
 }
