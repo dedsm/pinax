@@ -508,8 +508,8 @@ runs has it: `origin/main`'s.
 ## Where the records are
 
 Each run's report and each retro's entry are on `loop-records` (the config's `recordsBranch`), a branch of `origin` of
-their own that shares no history with `main` (D-037): `reports/<story>--<session>.json` and `retros/<when>--<agent>.json`,
-a file each. A clone keeps what it recorded in its shared git directory too (`pinax-loop/reports/`, `pinax-loop/retros.jsonl`),
+their own that shares no history with `main` (D-037): `reports/<story>--<run>.json` and `retros/<when>--<run>.json`, a
+file each, the run a hash of the session's id. A clone keeps what it recorded in its shared git directory too (`pinax-loop/reports/`, `pinax-loop/retros.jsonl`),
 and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the reviews, the events), which is never shared.
 
 - **Written clean.** The repository is public and a push cannot be taken back, so a record is cleaned as it is written: a
@@ -524,6 +524,11 @@ and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the re
   profile) or the clock: the fields are left out, and in a sentence a mark stands in their place (`<processor>`,
   `<power state>`, `<clock>`; `loop/hardware.mjs` says how each is told). The gate's own record, in `tmp/loop/`, keeps
   them as measured.
+- **Published without sessions or times.** The copy on the branch holds no session's or agent's id and no time a run, an
+  agent, a CI job or a compaction began or ended: only when the record was made (`at`) and its merge landed (`landed_at`),
+  which order the runs and say when a retro is due. How long each took stays. The clone's own copy keeps them, since the
+  tally finds a session's transcripts by its id and the report leaves out a run nested in another by their times. A report
+  whose start nothing tells is counted by no tally and is not published.
 - **Pushed** by `report` and by `retro run` (or `retro record`), with every record of the clone that still waits. Each is
   read again first: one that still holds any of those, an email address or a key is not pushed, and the step names the
   record and the field, never the value, at each push until it is cleaned by hand in the file it names. A push that
@@ -540,7 +545,7 @@ and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the re
   clone.
 - **Published records are replaced** by the same command: one already on the branch, whichever machine wrote it, that holds
   what cleaning takes out today is shown with its fields and, with `--push`, replaced by its cleaned copy in a new commit
-  on the branch's tip. The branch's history keeps the one before: the branch is never force-pushed. One that holds an
+  on the branch's tip. The branch's history keeps the one before: the branch is never force-pushed by the loop. One that holds an
   email address or a key is named with its field and left as it is for a person, and the command exits 1.
 
 A push to the branch runs no CI and needs no pull request, and `main`'s ruleset says nothing of it.

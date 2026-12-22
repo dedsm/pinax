@@ -442,7 +442,8 @@ export const oldShape = (r) => {
   const epic = r.epic === undefined || r.epic === null || (typeof r.epic === 'string' && /^EP\d+$/.test(r.epic))
   if (typeof r.story !== 'string' || /^E\d+$/.test(r.story) || !epic) return 'its story and its epic in the words from before D-012'
   if (!r.kind) return 'no kind: written before a report said what its run was'
-  if (!r.span?.start || !r.span?.end) return 'no span: written before the span (P32)'
+  // A published report names its run and no time of it (D-037).
+  if (!r.run && (!r.span?.start || !r.span?.end)) return 'no span: written before the span (P32)'
   return null
 }
 // The commits of from..`to` (HEAD unless given: a landed story's report reads its own commits, which its pull request

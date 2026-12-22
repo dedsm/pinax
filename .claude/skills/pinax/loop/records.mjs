@@ -2,7 +2,7 @@
 // repository, on a branch of origin of their own (the config's recordsBranch), so every machine's tally, health and
 // retro count every machine's (D-037). The repository is public and a push is past recall, so a record is cleaned as it
 // is written: no path under a home directory, no person's name, no host name, no hardware (hardware.mjs) wherever it
-// stood, the machine and the checkout it was measured in named by an identity that says neither; and each is read again before its push, which one
+// stood, and in the copy it publishes no session's id and no time a run began or ended (publishedOf), the machine and the checkout it was measured in named by an identity that says neither; and each is read again before its push, which one
 // that still holds any of them, an email address or a key never passes. A clone keeps what it recorded in its shared git
 // directory; what of that origin's branch lacks waits, whatever kept it back, and goes with the next push. A record from
 // before (it does not say it was cleaned) is never pushed but by `records carry --push`, which also replaces a published
@@ -294,13 +294,35 @@ const textOf = (record) => `${JSON.stringify(record, null, 2)}\n`
 // When a build landed: its merge's time, whenever it was reported; a report from before names none, and counts by its own.
 export const landedAt = (r) => Date.parse(r.landed_at || r.at)
 const later = (a, b) => Date.parse(a?.at) > Date.parse(b?.at)
-const retroKey = (r) => `${r.at}\0${r.agent || ''}`
-const runKey = (r) => `${r.story}\0${r.session || r.at || ''}`
+// What a published record calls its run, or a retro its proposer, in place of the session's id: the same on every machine, so
+// one run is one file whoever pushes it. A plain hash: a session's id is random, and is not found by hashing guesses.
+const runId = (of, id) => `run-${crypto.createHash('sha256').update(`${of}\0${id}`).digest('hex').slice(0, 16)}`
+const runOf = (r) => r.run || (r.story ? runId(r.story, r.session || r.at || '') : runId('retro', r.agent || ''))
+const retroKey = (r) => `${r.at}\0${runOf(r)}`
+const runKey = (r) => `${r.story}\0${runOf(r)}`
+// A report's name in the clone, by its session, which the loop finds the session's transcripts and other runs by.
 const reportName = (r) => `${slug(r.story)}--${slug(r.session || r.at)}`
+const TIME = /^\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:?\d\d)$/
+// A record as it is published (D-037): no session's or agent's id, and no time but its own (`at`) and its merge's
+// (`landed_at`), which order the runs and say when a retro is due. The clone's own copy keeps them.
+export const publishedOf = (record) => {
+  const strip = (v, key) => {
+    if (typeof v === 'string') return v.replace(new RegExp(UUID, 'gi'), '<session>')
+    if (Array.isArray(v)) return v.map((x) => strip(x, key))
+    if (!v || typeof v !== 'object') return v
+    return Object.fromEntries(
+      Object.entries(v)
+        .filter(([k, x]) => !(k === 'session' || TIME.test(x) || (key === 'speed' && k === 'at') || (key === 'agents' && (k === 'id' || (k === 'label' && x === v.id)))))
+        .map(([k, x]) => [k, strip(x, k)]),
+    )
+  }
+  const { at, landed_at, span, agent, ...rest } = record
+  return { ...strip(rest, null), at, ...(landed_at === undefined ? {} : { landed_at }), run: runOf(record) }
+}
 const RETROS = 'retros.jsonl'
 // A record as it is shared: its path on the branch, one file each so two machines' never meet in one, and its name here.
-const reportEntry = (record, file) => ({ path: `reports/${reportName(record)}.json`, name: reportName(record), file, record })
-const retroEntry = (record, file) => ({ path: `retros/${slug(record.at)}--${slug(record.agent || 'retro')}.json`, name: `the retro of ${slug(record.at)}`, file, record })
+const reportEntry = (record, file) => ({ path: `reports/${slug(record.story)}--${runOf(record)}.json`, name: record.session ? reportName(record) : `${slug(record.story)}--${runOf(record)}`, file, record: publishedOf(record) })
+const retroEntry = (record, file) => ({ path: `retros/${slug(record.at)}--${runOf(record)}.json`, name: `the retro of ${slug(record.at)}`, file, record: publishedOf(record) })
 
 const branchOf = (cfg) => {
   const remote = String(cfg.base).split('/')[0]
@@ -412,11 +434,12 @@ const lacking = (entries, held) => {
     return e.replaces ? h?.oid === e.replaces : !h || later(e.record, h.record)
   })
 }
-// What this clone recorded that waits for the branch: its records that say they were cleaned, less those it holds.
+// What this clone recorded that waits for the branch: its records that say they were cleaned, less those it holds and a
+// report in a shape no tally reads, which its published copy would no longer show.
 const waitingIn = (root, held) => {
   const kept = path.join(sharedDir(root), 'reports')
   const retros = path.join(sharedDir(root), RETROS)
-  const reports = (quietly(() => fs.readdirSync(kept)) || []).filter((n) => n.endsWith('.json')).sort().map((n) => path.join(kept, n)).map((f) => ({ f, r: readJson(f) })).filter(({ r }) => r?.cleaned === true && r.story)
+  const reports = (quietly(() => fs.readdirSync(kept)) || []).filter((n) => n.endsWith('.json')).sort().map((n) => path.join(kept, n)).map((f) => ({ f, r: readJson(f) })).filter(({ r }) => r?.cleaned === true && r.story && !oldShape(r))
   return lacking([...reports.map(({ f, r }) => reportEntry(r, f)), ...readLines(retros).filter((r) => r.cleaned === true && r.at).map((r) => retroEntry(r, retros))], held)
 }
 // A commit of the entries on the branch's tip (none: the branch's first, which no other history leads to), made beside
@@ -435,7 +458,7 @@ const commitOf = (root, tip, entries) => {
     made(tip ? ['read-tree', tip] : ['read-tree', '--empty'])
     const rows = entries.map((e) => `100644 ${made(['hash-object', '-w', '--stdin'], textOf(e.record))}\t${e.path}\n`)
     made(['update-index', '--add', '--index-info'], rows.join(''))
-    return made(['commit-tree', made(['write-tree']), ...(tip ? ['-p', tip] : []), '-m', `records: ${entries.length === 1 ? entries[0].name : `${entries.length} records`}`])
+    return made(['commit-tree', made(['write-tree']), ...(tip ? ['-p', tip] : []), '-m', `records: ${entries.length === 1 ? path.basename(entries[0].path, '.json') : `${entries.length} records`}`])
   } finally {
     fs.rmSync(index, { force: true })
   }
@@ -523,11 +546,11 @@ export const records = async (args) => {
     const minutes = buildMinutesOf(root, cfg, { ...record, where })
     const whole = Number.isFinite(minutes) && !Number.isFinite(record.usage.build_minutes) ? { ...record, usage: { ...record.usage, build_minutes: minutes } } : record
     const c = cleanRecord(who, whole)
-    return { ...reportEntry(c.record, file), ...c }
+    return { ...c, ...reportEntry(c.record, file) }
   })
   const retros = retrosOf(root, cfg, { shared: false }).map((r) => {
     const c = cleanRecord(who, r)
-    return { ...retroEntry(c.record, path.join(sharedDir(root), RETROS)), ...c }
+    return { ...c, ...retroEntry(c.record, path.join(sharedDir(root), RETROS)) }
   })
   const { held } = onBranch(root, cfg)
   const published = held.map((h) => {

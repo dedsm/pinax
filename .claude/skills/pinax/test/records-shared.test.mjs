@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
+import { publishedOf } from '../loop/records.mjs'
 import { assessed, buildLines, lineOf, proposer, reportOf, request, usage, world } from './harness.mjs'
 import { BRANCH, cloneOf, eventsOf, onBranch, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
 
@@ -91,7 +92,7 @@ exit 0
   assert.equal(done.status, 0, done.err)
   assert.ok(fs.existsSync(raced), 'the other clone recorded while this one pushed')
   assert.deepEqual(reportsOn(w).map((r) => r.story).sort(), ['ST01', 'ST03'])
-  assert.deepEqual(retrosOn(w).map((r) => r.agent).sort(), ['p1', 'p2'])
+  assert.deepEqual(retrosOn(w).map((r) => r.run).sort(), ['p1', 'p2'].map((agent) => publishedOf({ agent }).run).sort())
 })
 
 test('ac115b: only the builds landed after the latest retro on any machine count towards the next', () => {
@@ -223,4 +224,47 @@ test("ac115f: the reads of a reviewer the loop started are read from its own ses
   const general = tallyOf(w).out.roles.find((x) => x.role === 'reviewer:general')
   assert.equal(general.reads.calls, 3, JSON.stringify(general.reads))
   assert.deepEqual(general.reads.not_measured, [])
+})
+
+test("a published record names no session and no agent, and no time but its own and its merge's, in its text, its path or its commit; the clone's copy keeps them, and the run is counted once", () => {
+  const w = world('shared-anonymous', { config: (c) => (c.models.trials = []) })
+  const session = '0f8fad5b-d9cb-469f-a165-70867728950e'
+  const agent = 'a5f2c11710ad7dfeb'
+  const time = (m) => `2026-12-01T10:${m}:00.000Z`
+  const r = reportOf('ST01', { start: time('01'), end: time('02'), at: time('30') })
+  r.session = session
+  r.cleaned = true
+  r.landed_at = time('29')
+  r.span.nested = [{ story: 'ST07', start: time('03'), end: time('04') }]
+  r.usage.agents = [{ ...r.usage.agents[0], id: session }, { id: agent, label: agent, role: 'agent', start: time('05'), end: time('06') }]
+  r.usage.missing = `no transcript of session ${session}`
+  r.line = `feat ST01 landed; no transcript of session ${session}`
+  r.compactions = [{ at: time('07'), step: 'gate', pre_tokens: 5, context_after: 1, requests_after: 1, cache_read_after: 1 }]
+  r.loop = { faults: [{ step: 'gate', at: time('08'), end: time('09'), minutes: 1, dollars: 0 }] }
+  r.ci = { runs: [{ name: 'ci', wall_seconds: 9, jobs: [{ name: 'check', started: time('10'), ended: time('11'), wall_seconds: 9 }] }] }
+  r.suite = [{ commit: 'a'.repeat(40), phases: [{ name: 'tests', seconds: 1, cpu: 1, load: { start: 1, end: 2 } }], machine: { id: 'machine-0123456789abcdef', cores: 8, speed: { at: 1797873267.501, factor: 0.5 } } }]
+  const kept = path.join(sharedOf(w), 'reports', `ST01--${session}.json`)
+  fs.mkdirSync(path.dirname(kept), { recursive: true })
+  fs.writeFileSync(kept, JSON.stringify(r))
+  fs.writeFileSync(path.join(sharedOf(w), 'retros.jsonl'), `${JSON.stringify({ at: time('20'), landed: 0, crossed: [], proposals: [], agent, cleaned: true })}\n`)
+  const before = tallyOf(w).out
+  const done = w.loop('records', 'carry', '--push')
+  assert.equal(done.status, 0, done.out + done.err)
+  const { text, files } = onBranch(w)
+  assert.equal(Object.keys(files).length, 2)
+  assert.ok(!text.includes(session) && !text.includes(agent), text)
+  assert.deepEqual([...new Set(text.match(/2026-12-01T10:\d\d/g))].sort(), [time('20'), time('29'), time('30')].map((t) => t.slice(0, 16)))
+  assert.ok(!text.includes('1797873267'))
+  const [published] = reportsOn(w)
+  assert.deepEqual(published.suite[0].phases[0].load, { start: 1, end: 2 }, 'a load is no time')
+  assert.equal(published.usage.minutes, 8)
+  assert.equal(published.ci.runs[0].jobs[0].wall_seconds, 9)
+  assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).session, session, "the clone's copy keeps it")
+  // Counted once here, where both copies are, and as much in a clone that has the branch alone.
+  for (const t of [tallyOf(w).out, tallyOf(cloneOf(w, 'away')).out]) {
+    assert.deepEqual([t.landed, t.runs, t.retro.landed_since, t.health], [before.landed, before.runs, before.retro.landed_since, before.health])
+    assert.equal(t.landed, 1)
+  }
+  assert.equal(w.loop('records', 'carry', '--push').status, 0)
+  assert.equal(onBranch(w).text, text, 'run again, it adds nothing')
 })
