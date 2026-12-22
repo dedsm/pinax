@@ -1032,15 +1032,66 @@ const spentToday = (prices, then, x) => {
   if (!today) return x
   return { ...x, ...totalOf(today) }
 }
+// A report some of whose models had no price when it was written (its `unpriced`), with what it left without dollars
+// priced from its tokens at today's rates. It keeps one count of cache writes, so all are priced at the hour's rate, as
+// every clone reads them; its steps keep no tokens, so a builder priced so has none (the tally names them not measured).
+// One that is not priced whole (a model still without a price, or an agent whose requests ran on several, its tokens
+// not told apart) has no dollars, never the part it has: its `unpriced` still names its models.
+const pricedLate = (prices, r) => {
+  const u = r.usage
+  const bare = (x) => x?.dollars === null
+  const pricedAt = (x) => {
+    const p = priceOf(prices, x.model)
+    if (!p || !x.tokens) return x
+    const t = x.tokens
+    return { ...x, ...totalOf({ input: ((t.input || 0) * p.input) / 1e6, output: ((t.output || 0) * p.output) / 1e6, cache_read: ((t.cache_read || 0) * p.cache_read) / 1e6, cache_write: ((t.cache_write || 0) * p.cache_write_1h) / 1e6 }) }
+  }
+  const agentsOf = (role) => (u.agents || []).filter((a) => a.role === role)
+  // Whether each of a role's agents ran on its one model: the role's requests by model are then its agents' summed.
+  const apart = (role) => {
+    const by = {}
+    for (const x of u.roles?.[role]?.ran || []) by[x.model] = (by[x.model] || 0) + x.requests
+    for (const a of agentsOf(role)) by[a.model] = (by[a.model] || 0) - (a.requests || 0)
+    return !u.roles?.[role]?.ran || Object.values(by).every((n) => n === 0)
+  }
+  const agents = (u.agents || []).map((a) => (bare(a) && apart(a.role) ? pricedAt(a) : a))
+  const roles = Object.fromEntries(
+    Object.entries(u.roles || {}).map(([role, v]) => {
+      const late = (u.agents || []).flatMap((a, i) => (a.role === role && bare(a) && !bare(agents[i]) ? [agents[i]] : []))
+      if (!late.length) return [role, bare(v) && !agentsOf(role).some(bare) ? pricedAt(v) : v]
+      const kinds = Object.fromEntries(KINDS.map((k) => [k, late.reduce((n, a) => n + a.by_kind[k], v.by_kind?.[k] || 0)]))
+      return [role, { ...v, dollars: cents(late.reduce((n, a) => n + a.dollars, v.dollars || 0), 4), ...(bare(v) || v.by_kind ? { by_kind: kinds } : {}) }]
+    }),
+  )
+  const found = [...(u.agents || []), ...Object.values(u.roles || {})].some(bare)
+  const whole = found && ![...agents, ...Object.values(roles)].some(bare)
+  const late = Object.entries(roles).reduce((n, [k, v]) => n + (v.dollars || 0) - (u.roles[k].dollars || 0), 0)
+  const usage = {
+    ...u,
+    agents,
+    roles,
+    dollars: whole ? cents((u.dollars || 0) + late, 2) : null,
+    unpriced: whole ? [] : u.unpriced,
+    ...(whole && u.written ? { written: { ...u.written, dollars: cents(u.written.dollars + late, 2) } } : {}),
+  }
+  if (!agentsOf('builder').some(bare) && !bare(u.roles?.builder)) return { ...r, usage }
+  const p = bare(roles.builder) ? null : priceOf(prices, roles.builder.model)
+  const carried = (c) => ({ ...c, dollars: cents(((c.tokens || 0) * p.cache_write_1h + (c.carried || 0) * p.cache_read) / 1e6, 4) })
+  const each = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, carried(v)]))
+  return { ...r, usage, steps: null, carry: p && r.carry ? { ...carried(r.carry), by_tool: each(r.carry.by_tool), by_step: each(r.carry.by_step) } : null }
+}
 // A report at today's prices: each agent's and each role's dollars, the run's, the builder's steps', and the carry's (its tool results
 // written once to the hour's cache and read again by the requests after them); as written when today's priced it,
 // null when it names a table the config does not keep.
 export const reportToday = (prices, r) => {
-  const u = r?.usage
-  if (!u) return r
-  const then = tableOf(prices, u.prices)
+  if (!r?.usage) return r
+  const then = tableOf(prices, r.usage.prices)
   if (!then) return null
-  if (then === prices) return r
+  const today = then === prices ? r : repriced(prices, then, r)
+  return r.usage.unpriced?.length ? pricedLate(prices, today) : today
+}
+const repriced = (prices, then, r) => {
+  const u = r.usage
   const roles = Object.fromEntries(Object.entries(u.roles || {}).map(([k, v]) => [k, spentToday(prices, then, v)]))
   const moved = Object.keys(roles).reduce((n, k) => n + (Number.isFinite(u.roles[k].dollars) ? roles[k].dollars - u.roles[k].dollars : 0), 0)
   const usage = {

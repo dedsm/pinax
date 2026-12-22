@@ -105,6 +105,21 @@ test('ac104e: a build on another machine is never set against this one', () => {
   lineOf(h.text, 'test speed', 'ST16', 'host-b')
 })
 
+test("ac116a: a machine's builds whose records name its processor and those whose do not are set against each other, and two machines' never are", () => {
+  const { cpu: _cpu, power: _power, clock_mhz: _clock, ...bare } = A
+  const w = speedWorld('speed-health-bare')
+  for (const s of ['ST10', 'ST11', 'ST12']) measured(w, s)
+  const grown = [['gate.test.mjs', 90], ['tally.test.mjs', 60]]
+  measured(w, 'ST13', { on: bare, loop: grown })
+  measured(w, 'ST14', { on: bare, loop: grown })
+  const flags = () => (JSON.parse(w.loop('health', '--json').out).speed?.flags || []).filter((f) => f.kind !== 'share')
+  assert.deepEqual(flags().find((f) => f.kind === 'cpu')?.median, 100, 'set against its builds from before')
+  // Another machine alike in all a record still holds.
+  measured(w, 'ST15', { on: { ...bare, id: 'host-c' }, loop: [['gate.test.mjs', 300], ['tally.test.mjs', 60]] })
+  measured(w, 'ST16', { on: { ...bare, id: 'host-c' }, loop: [['gate.test.mjs', 300], ['tally.test.mjs', 60]] })
+  assert.deepEqual(flags(), [])
+})
+
 test('ac104e: a measurement under a load past the cores is kept, marked noisy, enters no baseline and raises no flag', () => {
   const w = speedWorld('speed-health-noisy')
   for (const s of ['ST10', 'ST11', 'ST12', 'ST13', 'ST14']) measured(w, s)

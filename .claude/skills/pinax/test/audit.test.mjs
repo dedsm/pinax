@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { world, builtToGate, briefOf, briefText, reviewBy, nextOf, request, toolResult, usage } from './harness.mjs'
+import { world, briefOf, briefText, reviewBy, nextOf, request, toolResult, usage } from './harness.mjs'
 
 test("before ready the audit reads the builder's own trail since its first brief: what it said, what it ran and how it ended, what it wrote", () => {
   const w = world('audit-trail', { at: 'gated' })
@@ -75,8 +75,7 @@ test("an audit stands for the trail up to its head: a commit after it calls anot
   assert.equal(nextOf(w).step, 'push')
 
   // The audit's own finding fixed: the reviewer of the fixes reads it, and no other audit is called.
-  const v = world('audit-own-fix')
-  builtToGate(v)
+  const v = world('audit-own-fix', { at: 'gated' })
   reviewBy(v, v.records, 'general', 'g1')
   reviewBy(v, v.records, 'audit', 'au1', [{ severity: 'medium', title: 'a check claimed, never run', where: 'trail', why: 'y' }])
   const own = v.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() { }\n' }, 'test(new): run what was claimed')

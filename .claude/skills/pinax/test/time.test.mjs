@@ -159,7 +159,7 @@ const landedBefore = (w, suite = {}, { story = 'ST00', minute = '31' } = {}) => 
 }
 
 test("the gate records the full check's wall and own CPU per phase, and names each phase whose own CPU grew past the threshold against the base's last gated build", () => {
-  const w = world('gate-phases', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const w = world('gate-phases', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)
   plantPhases(w)
   builtToGate(w)
@@ -192,7 +192,7 @@ test("the gate records the full check's wall and own CPU per phase, and names ea
 })
 
 test("the gate leaves unflagged a phase whose wall grew on a loaded machine while its own CPU did not, and never flags one measured cold", () => {
-  const w = world('gate-phases-apart', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const w = world('gate-phases-apart', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)
   // Another lane's work: the tests phase took 200 s of wall instead of 40, its own CPU what it was.
   plantPhases(w, phasesWith('tests', (p) => [p[0], p[1], p[1] + 200, 101]))
@@ -225,7 +225,7 @@ test("the gate leaves unflagged a phase whose wall grew on a loaded machine whil
 })
 
 test('the gate sets a check that compiled the workspace\'s crates only against a base whose check did too, and one that compiled none only against one that compiled none', () => {
-  const w = world('gate-phases-kind', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const w = world('gate-phases-kind', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   // The base's last gated build compiled no crate of the workspace (a loop-only build): its clippy and build took 2 and
   // 1 CPU s. This check compiles them: set against it, every product build after one would read clippy and the build
   // as grown.
@@ -272,7 +272,7 @@ const DOCUMENTS = [
 ]
 
 test("ac97a: the gate takes a check of documents alone as the change's full check, and sets no later check against its phases", () => {
-  const w = world('gate-documents', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const w = world('gate-documents', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   plantPhases(w, DOCUMENTS)
   builtToGate(w)
   const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
@@ -299,7 +299,7 @@ test("ac97a: the gate takes a check of documents alone as the change's full chec
 const LOOP_OWN = [...DOCUMENTS, ['scripts/check.d/loop', 1000, 1040, 60]]
 
 test("ac108b: the gate takes a check of the loop's own files alone as the change's full check", () => {
-  const w = world('gate-loop-own', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const w = world('gate-loop-own', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   plantPhases(w, LOOP_OWN)
   builtToGate(w)
   const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
@@ -310,7 +310,7 @@ test("ac108b: the gate takes a check of the loop's own files alone as the change
 })
 
 test("ac108d: the gate sets a check of the loop's own files alone only against one of the same class, and no other class against it", () => {
-  const w = world('gate-loop-own-against', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const w = world('gate-loop-own-against', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   const ofRows = (rows) => rows.map(([name, a, b, cpu]) => ({ name, seconds: b - a, cpu }))
   plantPhases(w, LOOP_OWN)
   builtToGate(w)
@@ -337,7 +337,7 @@ test("ac108d: the gate sets a check of the loop's own files alone only against o
 })
 
 test("the gate sets nothing against phases whose check counted no dependencies compiled", () => {
-  const w = world('gate-phases-uncounted', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const w = world('gate-phases-uncounted', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)
   plantPhases(w, PHASES.map((p) => p.slice(0, 4)))
   builtToGate(w)
@@ -359,7 +359,7 @@ test('the gate says when the check wrote no phases', () => {
 })
 
 test("the general reviewer is asked whether the change adds CI or check time, given the phases' deltas and the unit costs with their platforms", () => {
-  const w = world('time-brief', { config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const w = world('time-brief', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)
   plantPhases(w)
   builtToGate(w)

@@ -51,7 +51,7 @@ const plant = (w, { machine = MACHINE, load } = {}) => {
 const gated = (w) => readJson(path.join(w.records, `gate-${w.sh(['git', 'rev-parse', 'HEAD^{tree}'])}.json`))
 
 test("ac104a: the gate keeps each test's and file's wall and CPU, the machine and each phase's load, and the report carries them", () => {
-  const w = world('speed-gate')
+  const w = world('speed-gate', { at: 'tested' })
   plant(w)
   builtToGate(w)
   const suite = gated(w).suite || {}
@@ -71,16 +71,18 @@ test("ac104a: the gate keeps each test's and file's wall and CPU, the machine an
     loop.tests.map((t) => [t.name, t.seconds, t.cpu]),
     TESTS.filter((t) => t[0] === 'loop').map((t) => [t[1], t[2], t[3]]),
   )
-  // The report carries the gate's suite, the machine by an identity of its own in place of its host name.
+  // The report carries the gate's suite, the machine by an identity of its own in place of its host name, and with none
+  // of the hardware it is (ST116).
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const carried = (readJson(path.join(w.records, 'report.json')).suite || []).at(-1) || {}
-  assert.deepEqual({ ...carried.machine, id: MACHINE.id }, MACHINE)
+  const { cpu: _cpu, power: _power, clock_mhz: _clock, ...measured } = MACHINE
+  assert.deepEqual({ ...carried.machine, id: MACHINE.id }, measured)
   assert.deepEqual(carried.suites, suite.suites)
   assert.deepEqual(carried.phases, suite.phases)
 })
 
 test('ac104a: a check begun under a load past the machine\'s cores is kept, marked noisy, and the gate says so', () => {
-  const w = world('speed-gate-noisy')
+  const w = world('speed-gate-noisy', { at: 'tested' })
   plant(w, { machine: { ...MACHINE, load: 9.5 }, load: [3, 3] })
   builtToGate(w)
   const suite = gated(w).suite || {}
@@ -89,14 +91,14 @@ test('ac104a: a check begun under a load past the machine\'s cores is kept, mark
   const again = w.loop('gate')
   assert.match(again.out + again.err, /noisy: a load of 9\.5 when the check began, past the machine's 8 cores/)
   // The check's own work loads the machine past its cores (its tests run side by side): no noise of another's.
-  const own = world('speed-gate-own-load')
+  const own = world('speed-gate-own-load', { at: 'tested' })
   plant(own, { machine: { ...MACHINE, load: 1.2 }, load: [30, 60] })
   builtToGate(own)
   assert.equal(gated(own).suite?.noisy, false)
 })
 
 test("ac104b: the gate keeps each test's and file's CPU both as measured and divided by the run's speed factor", () => {
-  const w = world('speed-gate-factor')
+  const w = world('speed-gate-factor', { at: 'tested' })
   plant(w)
   builtToGate(w)
   const { cargo, loop } = gated(w).suite?.suites || {}
@@ -108,7 +110,7 @@ test("ac104b: the gate keeps each test's and file's CPU both as measured and div
   assert.equal(cargo.cpu_norm, 10)
   assert.equal(loop.cpu_norm, 20)
   // With no machine recorded the factor is unknown: no divided figure.
-  const bare = world('speed-gate-factor-none')
+  const bare = world('speed-gate-factor-none', { at: 'tested' })
   plant(bare, { machine: null })
   builtToGate(bare)
   const none = gated(bare).suite?.suites?.cargo?.tests || []
@@ -116,7 +118,7 @@ test("ac104b: the gate keeps each test's and file's CPU both as measured and div
 })
 
 test("ac104c: the gate keeps what no load or machine changes: each suite's test count, each test's share of its suite's CPU, and the loop steps each file ran", () => {
-  const w = world('speed-gate-counts')
+  const w = world('speed-gate-counts', { at: 'tested' })
   plant(w)
   builtToGate(w)
   const { cargo, loop } = gated(w).suite?.suites || {}

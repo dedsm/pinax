@@ -2543,7 +2543,7 @@ ceiling when cold, 51 steps fewer than ST115 left it, by tests that start at a s
   the same build, the carried records wait for the first, and each alone would pay a build's fixed cost for little.
 - **Risk**: high: AC116a and AC116b decide what is published on a public repository, past recall, and AC116b rewrites
   records another machine published, so a security reviewer reads them; `.claude/**` alone would be medium.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST115
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

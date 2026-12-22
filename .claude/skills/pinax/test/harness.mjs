@@ -154,6 +154,7 @@ const templates = new Map()
 // The stages a world can start at, each the steps a test would otherwise replay to reach it: built once per test file's
 // process and options, as a snapshot under BASE/.snapshots/, and each world at that stage a copy of it.
 const STAGES = {
+  tested: (w) => builtToTests(w),
   gated: (w) => builtToGate(w),
   ready: (w) => pushStory(w, { push: false }),
   pushed: (w) => pushStory(w),
@@ -260,7 +261,7 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story, at
     sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.'], other)
     sh(['git', 'push', '-q', 'origin', 'main'], other)
   }
-  return { work, remote, fake, env, sh, loop, commit, answers, reviewer, reviewerSaying, records, write, transcript, report, land, gitCalls }
+  return { stage, work, remote, fake, env, sh, loop, commit, answers, reviewer, reviewerSaying, records, write, transcript, report, land, gitCalls }
 }
 // A transcript's lines: a request of the builder's (its usage, its content blocks) and a tool's result.
 export const request = (id, at, usage, content = [{ type: 'text', text: 'ok' }]) => ({
@@ -343,12 +344,7 @@ export const TABLE = {
 }
 // A story through its build: brief, tests, red, code, gate, empty reviews and audit, ready, push (unless told not to).
 export const pushStory = (w, { push = true, extra = {} } = {}) => {
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  reviewBy(w, w.records, 'tests', 't1')
+  if (w.stage !== 'tested') builtToTests(w)
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done'), ...extra }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'a1')
@@ -489,14 +485,19 @@ export const declaring = (risk, size = 'S: one small behaviour in one crate') =>
   const [[level, risk_reason], [sized, size_reason]] = [call(risk), call(size)]
   return { risk: level, risk_reason, size: sized, size_reason }
 }
-// A story of the planted epic built to its gate, its code in `code` (with its epic marked done).
-export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, epic = EPIC) => {
+// A story of the planted epic up to its code: briefed, its tests red and reviewed (the stage `tested`).
+export const builtToTests = (w) => {
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
   reviewBy(w, w.records, 'tests', 't1')
+}
+// A story of the planted epic built to its gate, its code in `code` (with its epic marked done), from the start or
+// from the stage `tested`.
+export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, epic = EPIC) => {
+  if (w.stage !== 'tested') builtToTests(w)
   w.commit({ ...code, 'docs/design/epics/ep01-a.md': epic.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
 }

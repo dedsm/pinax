@@ -10,10 +10,11 @@
 # under its own folder (the harness's), its output printed whole as it ends. Each file runs under bash's `time`, so its own CPU (its process's and those it started and
 # waited for, git and the loop's steps among them) is known: given CHECK_TESTS (scripts/dev check --junit), one line a
 # file is appended there, `loop`, the file, its wall, its own CPU and the loop steps its tests ran (`<step>:<n>,…`, from
-# LOOP_TEST_STEPS, where the harness notes each). Given CHECK_JUNIT, the files' JUnit reports go there as one loop.xml,
+# LOOP_TEST_STEPS, where the harness notes each, and each snapshot a test starts at with the steps that built it). Given CHECK_JUNIT, the files' JUnit reports go there as one loop.xml,
 # written whole or not at all: a run ended early (the check ends the checks beside it when another part fails) leaves
 # no loop.xml for the gate to read. Run whole (no files given, no share), the suite's steps, summed over its files,
-# are held under the config's testSteps.ceiling: a test starts at a stage the harness snapshots rather than replaying
+# and those that built each snapshot they start at, once, whether it was built in this run or an earlier one, are held
+# under the config's testSteps.ceiling: a test starts at a stage the harness snapshots rather than replaying
 # the steps that reach it.
 #   --shard <i>/<n>   the i-th of n shares of the test files (as node --test-shard deals them: the k-th file, from 1,
 #                     to the share k mod n, n's share 0), the n shares together running each file once: CI runs every share, each in a job of its own, beside `scripts/dev check --without loop`.
@@ -82,7 +83,7 @@ one() {
   local user=0.000 system=0.000
   read -r user system <"$work/$k.cpu" || true
   local steps=
-  [[ -f $work/$k.steps ]] && steps=$(sort "$work/$k.steps" | uniq -c | awk '{ printf "%s%s:%s", (NR > 1 ? "," : ""), $2, $1 }')
+  [[ -f $work/$k.steps ]] && steps=$(sed '/^snapshot /d' "$work/$k.steps" | sort | uniq -c | awk '{ printf "%s%s:%s", (NR > 1 ? "," : ""), $2, $1 }')
   printf 'loop\t%s\t%s\t%s\t%s\n' "${file##*/}" "$(seconds "$((($(us) - began) / 1000))")" "$(seconds "$(($(ms "$user") + $(ms "$system")))")" "$steps" >"$work/$k.row"
   return "$status"
 }
@@ -107,7 +108,7 @@ done
 while ((${#running[@]})); do finish; done
 if ((whole && status == 0)); then
   ceiling=$(node -e 'let c = {}; try { c = JSON.parse(require("fs").readFileSync(".claude/skills/pinax/loop/config.json", "utf8")) } catch {} console.log(c.testSteps?.ceiling ?? "")')
-  steps=$({ cat "$work"/*.steps 2>/dev/null || true; } | wc -l)
+  steps=$({ cat "$work"/*.steps 2>/dev/null || true; } | awk '$1 != "snapshot" { n++; next } !seen[$2]++ { n += $3 } END { print n + 0 }')
   if [[ -n $ceiling ]] && ((steps > ceiling)); then
     echo "check.d/loop: the loop's tests ran $steps steps, past the ceiling of $ceiling (config.json's testSteps): start a test at a stage the harness snapshots instead of replaying the steps that reach it" >&2
     status=1

@@ -294,7 +294,7 @@ then name the source `branch`, and `ready` refuses that once `main` has a loop t
 Everything that is Pinax's own is in `loop/config.json`:
 
 - `testSteps`: the ceiling of the steps the loop's tests run, summed over the suite when `scripts/check.d/loop` runs it
-  whole (`ceiling`), and how it was set (`about`).
+  whole (`ceiling`), each snapshot's own steps counted once, and how it was set (`about`).
 - `base`, `launcher`, `records`, `recordsBranch`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check and test argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
   checks of its own) and, in `nix`, the flag that adds the flake's checks to the check.
@@ -380,9 +380,13 @@ Everything that is Pinax's own is in `loop/config.json`:
   on its model and is counted in it, never kept apart as off-model; `prices`: today's dollars per million tokens, dated, with the page they were read from, and the
   earlier tables (`earlier`), each by the day it was read. Every measure in dollars reads today's: a report names the
   table that priced it (`usage.prices`; one that names none, `unmarked`'s), and the tally reads an earlier table's
-  dollars of each kind of token again at today's rate over that table's; a proposal names the table its expected
-  dollars were set at (`prices`), and the judge reads one set at an earlier table, or naming none, by the factor of the
-  builds before the change it was set against;
+  dollars of each kind of token again at today's rate over that table's. A model that came after the table was read is
+  added to it with the day its rates were read (`read`): a report written before names it (`usage.unpriced`) and is
+  priced from its tokens, all its cache writes at the hour's rate, since it keeps one count of them; its dollars by step
+  are named as not measured. A report whose agent ran on several models is not priced so, its tokens kept as one count,
+  whatever the config prices. Such a build, or one whose models still have no price, is named by health and the tally
+  and is in no median of dollars. A proposal names the table its expected dollars were set at (`prices`), and the judge
+  reads one set at an earlier table, or naming none, by the factor of the builds before the change it was set against;
   `health`: the baseline of a window, a size and a declared risk (`M medium`), or a size alone for a build that
   declared none, a decision recorded with its date (`at`), the loop commit whose tally computed it (`commit`), the
   builds it was taken from (`builds`) and the prices it was measured at (`prices`; one at an earlier table holds its
@@ -514,9 +518,12 @@ and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the re
   written) and a host name are each replaced by a mark (`<home path>`, `<name>`, `<host>`), and the machine and the
   checkout it was measured in are named by identities made with a secret the machine keeps
   (`~/.local/state/pinax-loop/identity`, made at first use; deleted, the machine's later checks are compared with none of
-  its earlier ones). A full check is still set only against one of the same machine and checkout. What the measures
-  compare machines by is published as it was measured: the operating system, the processor's model and cores, its clock
-  and power settings, the load.
+  its earlier ones). A full check is still set only against one of the same machine and checkout. Of a machine a
+  record holds its identity, its operating system and architecture, its core count, its load and the run's speed factor,
+  which are all the measures need. It never holds the processor's model, the power state (the governor, the platform
+  profile) or the clock: the fields are left out, and in a sentence a mark stands in their place (`<processor>`,
+  `<power state>`, `<clock>`; `loop/hardware.mjs` says how each is told). The gate's own record, in `tmp/loop/`, keeps
+  them as measured.
 - **Pushed** by `report` and by `retro run` (or `retro record`), with every record of the clone that still waits. Each is
   read again first: one that still holds any of those, an email address or a key is not pushed, and the step names the
   record and the field, never the value, at each push until it is cleaned by hand in the file it names. A push that
@@ -531,6 +538,10 @@ and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the re
   `loop.mjs records carry` prints what it would publish and writes each record, cleaned and whole, under
   `tmp/loop/carry/`; read them, then run `loop.mjs records carry --push`. Run again, it adds nothing. Run it once in each
   clone.
+- **Published records are replaced** by the same command: one already on the branch, whichever machine wrote it, that holds
+  what cleaning takes out today is shown with its fields and, with `--push`, replaced by its cleaned copy in a new commit
+  on the branch's tip. The branch's history keeps the one before: the branch is never force-pushed. One that holds an
+  email address or a key is named with its field and left as it is for a person, and the command exits 1.
 
 A push to the branch runs no CI and needs no pull request, and `main`'s ruleset says nothing of it.
 
@@ -662,22 +673,25 @@ the owner: the loop reverts nothing and builds no proposal by itself.
 
 `scripts/dev test .claude/skills/pinax/test` runs the loop offline with `node --test`, every test file at once, and
 `scripts/check.d/loop` (every check and CI job that a change to the loop reaches) runs each file in a `node --test`
-process of its own, as many at once as the cores but one, each timed: a file or a few per step (red, the
-gate, review, ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and
-the check's time, and a landing after `main` moved), a step's split so that no file's tests, which run one after another, hold the suite's wall far past
-the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI and pull request helpers
-with the stand-in for `gh` in `harness-ci.mjs`, which are no test files; red runs only the files its tests commit changes. Each test builds
-throwaway clones under `tmp/loop-test/<its file>/`, each with a bare remote as its origin and the loop committed as
-`origin/main` has it, a stand-in for `scripts/dev`, for `gh` and for `claude -p` (`harness-claude.mjs`) whose answers
-are files, and Claude Code's records under a folder of their own. A world runs the branch's loop (`PINAX_LOOP=branch`),
-which its clone holds as `origin/main` does; a named set, each world `copy` (`dispatch.test.mjs` and the tests of a
-step's copy and its git questions), runs `origin/main`'s copy and proves it there. A test that starts where many do
-(a story gated, pushed or landed) takes a copy of a snapshot of that stage (`world(…, { at })`) rather than replaying its steps: built once, by the
-first test file's process to want it, under a lock, and shared by every other and by later runs while what it is built
-by is the same (`tmp/loop-test/.snapshots/<digest>`, the digest of the loop's folder, the harness's modules and the agent
-a world copies), so a warm run replays fewer steps than a cold one, and the ceiling is set by the cold; `scripts/check.d/loop`, run whole, holds the suite's steps under the
-config's `testSteps.ceiling`, and first checks the loop's map fresh (`loop/map.mjs`, D-034). Run it after any change to
-the loop.
+process of its own, as many at once as the cores but one, each timed: a file or a few per step (red, the gate, review,
+ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and the check's
+time, and a landing after `main` moved), a step's split so that no file's tests, which run one after another, hold the
+suite's wall far past the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI
+and pull request helpers with the stand-in for `gh` in `harness-ci.mjs`, which are no test files; red runs only the
+files its tests commit changes. Each test builds throwaway clones under `tmp/loop-test/<its file>/`, each with a bare
+remote as its origin and the loop committed as `origin/main` has it, a stand-in for `scripts/dev`, for `gh` and for
+`claude -p` (`harness-claude.mjs`) whose answers are files, and Claude Code's records under a folder of their own. A
+world runs the branch's loop (`PINAX_LOOP=branch`), which its clone holds as `origin/main` does; a named set, each world
+`copy` (`dispatch.test.mjs` and the tests of a step's copy and its git questions), runs `origin/main`'s copy and proves
+it there. A test that starts where many do (a story whose tests are reviewed, gated, ready, pushed or landed) takes a
+copy of a snapshot of that stage (`world(…, { at })`) rather than replaying its steps: built once, by the first test
+file's process to want it, under a lock, and shared by every other and by later runs while what it is built by is the
+same (`tmp/loop-test/.snapshots/<digest>`, the digest of the loop's folder, the harness's modules and the agent a world
+copies), so a warm run replays fewer steps than a cold one but counts the same: a snapshot keeps the number of steps
+that built it, each file that starts at one notes it, and the count is the steps the tests ran themselves plus each
+noted snapshot's, once. `scripts/check.d/loop`, run whole, holds that count under the config's `testSteps.ceiling`, one
+verdict cold or warm, and first checks the loop's map fresh (`loop/map.mjs`, D-034). Run it after any change to the
+loop.
 
 In the full check, `scripts/check.d/loop` says in its header `# check.d: beside the build`: it needs nothing the
 check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust

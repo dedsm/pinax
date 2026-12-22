@@ -35,8 +35,7 @@ test('the general reviewer is given the declared calls and the facts, and review
 
 test('after the code the risk is the highest re-rating, at its floors: the security reviewer and the reviewer of the fixes follow it', () => {
   // Re-rated higher: the security reviewer, then the reviewer of the fixes.
-  const up = world('rerate-up')
-  builtToGate(up)
+  const up = world('rerate-up', { at: 'gated' })
   assert.equal(up.loop('review', 'brief', 'general').status, 0)
   up.reviewer('g1', briefOf(up.records, 'general'), [{ severity: 'low', title: 'a nit', where: 'x:1', why: 'y' }], { ...RERATING, risk: 'high', risk_reason: 'it reaches the commit path after all' })
   assert.equal(up.loop('review', 'record', 'general', 'g1').status, 0)
@@ -51,8 +50,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.equal(next.step, 'review-fix', next.why)
 
   // Several general reviews: the highest re-rating counts, a later lower one taking nothing away.
-  const many = world('rerate-many')
-  builtToGate(many)
+  const many = world('rerate-many', { at: 'gated' })
   assert.equal(many.loop('review', 'brief', 'general').status, 0)
   many.reviewer('g1', briefOf(many.records, 'general'), [], { ...RERATING, risk: 'high', risk_reason: 'it reaches the commit path after all' })
   assert.equal(many.loop('review', 'record', 'general', 'g1').status, 0)
@@ -86,7 +84,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.match(next.why, /security/)
 
   // Re-rated low, its floor high: the diff's paths hold it there.
-  const floor = world('rerate-floor')
+  const floor = world('rerate-floor', { at: 'tested' })
   builtToGate(floor, { 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n' })
   reviewBy(floor, floor.records, 'general', 'g1')
   next = nextOf(floor)

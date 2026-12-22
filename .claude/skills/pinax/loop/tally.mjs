@@ -69,7 +69,12 @@ const median = (xs) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
-const money = (n) => `$${Number(n).toFixed(2)}`
+// The median of what is known, rounded; null when nothing is.
+const middle = (xs, places = 2) => {
+  const m = median(xs)
+  return m === null ? null : round(m, places)
+}
+const money = (n) => (n === null || n === undefined ? 'no dollars' : `$${Number(n).toFixed(2)}`)
 const pct = (r) => `${r >= 1 ? '+' : ''}${Math.round((r - 1) * 100)}%`
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 // The tools whose calls read facts a script could give: reading, searching and listing the code.
@@ -101,6 +106,8 @@ export const reports = (root, cfg, passedOver = []) =>
     })
     .sort(byTime)
 
+// Whether a run's models have no price, so that it has no dollars (lib.mjs's reportToday).
+const unpricedOf = (r) => !Number.isFinite(r.usage?.dollars) && Boolean(r.usage?.unpriced?.length)
 const sizeOf = (r) => r.size?.declared || r.size?.size || null
 // The risk a build declared, its forecast's: a window, of health and of the judge, is a size and that risk (P33, P40).
 const riskOf = (r) => r.forecast?.risk?.predicted?.declared || null
@@ -299,7 +306,7 @@ const verdictOf = (root, cfg, t, theirs, of, all, defects) => {
   const effortFor = (r) => trialEffort(t, riskOf(r)) || builderEffort(cfg, riskOf(r), sizeOf(r))
   const against = all.filter((r) => !r.models?.builder?.trial && windows.has(windowOf(r)) && allAt(ranOf(cfg, r).split, effortFor(r)))
   const side = (rs) => ({
-    dollars: rs.length ? round(median(rs.map((r) => r.usage?.dollars))) : null,
+    dollars: middle(rs.map((r) => r.usage?.dollars)),
     minutes: rs.length ? round(median(rs.map((r) => buildMinutesOf(root, cfg, r))), 1) : null,
   })
   const per = (rs, f) => {
@@ -416,14 +423,15 @@ const ciBuildOf = (r) => {
 
 // The test suites' speed, from each landed build's last check that measured its tests (its report's suite):
 // the machine, whether it ran noisy, and each suite with its tests' CPU divided by the run's speed factor. Seconds are
-// comparable only on the machine that measured them (its host, processor and cores), so a suite's CPU, its critical
+// comparable only on the machine that measured them (its identity and its cores), so a suite's CPU, its critical
 // path and a test's CPU are set against the median of the same machine's last `last` quiet builds before each; a
 // noisy build (a load past its cores) is kept, enters no median and raises no flag; a flag needs growth past
 // `threshold`, by `least` CPU seconds at least, in each of the machine's last `consecutive` quiet builds, never one
 // reading. A count and a share are the same anywhere: a test's share of its suite's CPU is set against the median of
 // every machine's last quiet builds, flagged the same way, and each suite's count against the build before.
 const SPEED = { threshold: 1.25, last: 10, consecutive: 2, least: 1, share_least: 0.02 }
-const machineKey = (m) => (m ? `${m.id}|${m.cpu}|${m.cores}` : null)
+// By its identity, never its processor: a record from before ST116 names it, one since does not.
+const machineKey = (m) => (m ? `${m.id}|${m.cores}` : null)
 const speedBuildOf = (r) => {
   const s = [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => x?.suites && typeof x.suites === 'object')
   if (!s) return null
@@ -749,7 +757,8 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
     x.at = j
     byKey.set(key, x)
   })
-  const builds = all.filter((r) => sizeOf(r) && Number.isFinite(r.usage?.dollars))
+  // A build with no price for its models is judged on all but its dollars.
+  const builds = all.filter((r) => sizeOf(r) && (Number.isFinite(r.usage?.dollars) || unpricedOf(r)))
   const fit = fitOf(builds)
   const known = builds.map((r) => index.get(r.ran_on)).filter((i) => i !== undefined)
   const floor = known.length ? Math.min(...known) : -1
@@ -776,14 +785,14 @@ const loopChanges = (root, cfg, all, proposals, defects) => {
       if (!after.length) continue
       const before = builds.filter((r) => windowOf(r) === key && !on(r)).slice(-judge.before)
       const side = (rs) => {
-        const predicted = rs.map((r) => perPredicted(fit, r))
+        const predicted = rs.filter((r) => !unpricedOf(r)).map((r) => perPredicted(fit, r))
         return {
           builds: rs.length,
           stories: rs.map((r) => r.story),
-          dollars: rs.length ? round(median(rs.map((r) => r.usage.dollars))) : null,
+          dollars: middle(rs.map((r) => r.usage.dollars)),
           minutes: rs.length ? round(median(rs.map((r) => buildMinutesOf(root, cfg, r))), 1) : null,
           // The median of dollars over what the build's lines predict (P48), when every build of the side measured them.
-          per_predicted: rs.length && predicted.every(Number.isFinite) ? round(median(predicted)) : null,
+          per_predicted: predicted.length && predicted.every(Number.isFinite) ? round(median(predicted)) : null,
         }
       }
       const per = (rs, of) => {
@@ -957,8 +966,8 @@ export const tallyOf = (root, cfg, found = null) => {
   }
   const crossed = []
   const perOf = (rs) => {
-    const xs = rs.map((r) => perPredicted(fit, r))
-    return rs.length && xs.every(Number.isFinite) ? median(xs) : null
+    const xs = rs.filter((r) => !unpricedOf(r)).map((r) => perPredicted(fit, r))
+    return xs.length && xs.every(Number.isFinite) ? median(xs) : null
   }
   for (const [key, rs] of Object.entries(health)) {
     const dollars = median(rs.map((r) => r.usage?.dollars))
@@ -1233,6 +1242,7 @@ export const tallyOf = (root, cfg, found = null) => {
     health,
     crossed,
     line,
+    unpriced: [...every, ...specRuns].filter(unpricedOf).map((r) => ({ story: r.story, models: r.usage.unpriced, lacking: r.usage.unpriced.filter((m) => !priceOf(cfg.prices, m)) })),
     baselines,
     ci,
     speed,
@@ -1263,8 +1273,17 @@ export const tallyOf = (root, cfg, found = null) => {
 const notHere = (stories) => (stories.length ? `, not measured in ${stories.join(', ')} (no transcripts on this machine)` : '')
 // What the tally prints, a measure's lines under its key (the config's measures, ST80), each key's lines from the tally
 // and the config.
+// Why a run has no dollars: its models have no price, or they do and its tokens were kept as one count.
+const unpricedText = ({ unpriced }) => {
+  const told = (runs, key) => runs.map((u) => `${u.story} (${u[key].join(', ')})`).join('; ')
+  const [none, mixed] = [unpriced.filter((u) => u.lacking.length), unpriced.filter((u) => !u.lacking.length)]
+  return [
+    ...(none.length ? [`no price for the models of ${told(none, 'lacking')}: in no median of dollars until the config's prices hold them`] : []),
+    ...(mixed.length ? [`an agent's tokens not told apart by the models it ran on, in ${told(mixed, 'models')}: in no median of dollars`] : []),
+  ]
+}
 const LINES = {
-  health: (t, cfg) => [t.line, ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
+  health: (t, cfg) => [t.line, ...unpricedText(t), ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
   ci: (t, cfg) => [t.ci.line, t.ci.baseline_text, ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText)],
   phases: (t, cfg) => t.ci.builds.filter((b) => b.recorded || b.phases).slice(-5).map((b) => `check ${b.story}: phases ${(b.phases || []).map((p) => `${p.name} ${p.seconds} s${Number.isFinite(p.cpu) ? ` (${p.cpu} CPU s)` : ''}`).join(', ') || 'not recorded'}`),
   speed: (t, cfg) => [
@@ -1331,7 +1350,7 @@ const LINES = {
   },
   steps: (t) => {
     const sizes = Object.entries(t.steps.by_size)
-    const missing = t.steps.not_measured.length ? [`steps: ${t.steps.not_measured.length} build${t.steps.not_measured.length === 1 ? '' : 's'} not measured (a report with no steps: from before they were recorded, or a run with no transcript): ${t.steps.not_measured.join(', ')}`] : []
+    const missing = t.steps.not_measured.length ? [`steps: ${t.steps.not_measured.length} build${t.steps.not_measured.length === 1 ? '' : 's'} not measured (a report with no steps: from before they were recorded, or a run with no transcript; or one written while its builder's model had no price): ${t.steps.not_measured.join(', ')}`] : []
     if (!sizes.length) return t.steps.not_measured.length ? missing : ['steps: no build recorded them yet']
     return [
       ...sizes.map(
@@ -1366,7 +1385,7 @@ const measuresOf = (cfg, { retros, every }) =>
 
 // The measures of the loop that runs this, each its lines over the reports given (a landed build's own, as its report
 // runs them): a story that adds a measure shows it on its own build once it has landed.
-export const measuresOver = (root, cfg, found) => linesOf(tallyOf(root, cfg, found), cfg)
+export const measuresOver = (root, cfg, found) => linesOf(tallyOf(root, cfg, found.map((r) => reportToday(cfg.prices, r) || r)), cfg)
 
 export const tally = async () => {
   const root = top()
@@ -1407,6 +1426,7 @@ export const health = async () => {
   const t = tallyOf(root, config())
   const text = [
     t.line,
+    ...unpricedText(t),
     ...t.baselines.map((b) => b.text),
     t.ci.line,
     t.ci.baseline_text,

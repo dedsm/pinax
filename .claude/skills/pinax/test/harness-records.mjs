@@ -88,6 +88,22 @@ export const recordsIn = (texts) =>
   })
 export const reportsOn = (w) => recordsIn(Object.values(onBranch(w).files)).filter((r) => r?.story)
 export const retrosOn = (w) => recordsIn(Object.values(onBranch(w).files)).filter((r) => r && !r.story && Array.isArray(r.proposals))
+// Records put on the origin's branch as another machine published them, each at its path, in one commit on its tip.
+export const publish = (w, files) => {
+  const at = fs.mkdtempSync(path.join(path.dirname(w.work), 'published-'))
+  const has = onBranch(w).tip
+  w.sh(['git', 'init', '-q', '-b', BRANCH, at])
+  if (has) w.sh(['git', 'pull', '-q', w.remote, BRANCH], at)
+  for (const [rel, record] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(at, rel)), { recursive: true })
+    fs.writeFileSync(path.join(at, rel), `${JSON.stringify(record, null, 2)}\n`)
+  }
+  w.sh(['git', 'add', '.'], at)
+  const name = ['AUTHOR', 'COMMITTER'].map((who) => `GIT_${who}_NAME=pinax loop`)
+  w.sh(['env', ...name, 'git', 'commit', '-q', '-m', 'records: planted'], at)
+  w.sh(['git', 'push', '-q', w.remote, `HEAD:refs/heads/${BRANCH}`], at)
+  return onBranch(w).tip
+}
 // The clone's shared folder of records, and a record the loop kept there, read or edited in place.
 export const sharedOf = (w) => path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'pinax-loop')
 export const keptIn = (w, name) => {
@@ -100,6 +116,12 @@ export const editKept = (w, name, change) => {
   change(r)
   fs.writeFileSync(file, `${JSON.stringify(r, null, 2)}\n`)
 }
+// An invented machine as a check records it, hardware and all: never a real one's, which this file would publish; and what of its hardware a text of the loop's could quote: its
+// processor's model, whole or in part, its power state and its clock.
+export const HARDWARE = { cpu: 'AMD Ryzen AI 9 HX 999 w/ Radeon 999M', power: { governor: 'schedutil', profile: 'cool' }, clock_mhz: 3210 }
+export const machineOf = (id, more = {}) => ({ id, os: 'linux', arch: 'x64', cores: 12, kind: 'linux x64, 12 cores', load: 3.5, speed: { at: 1, seconds: 0.09, reference: 0.1, factor: 0.9 }, ...HARDWARE, ...more })
+export const HARDWARE_WORDS = /ryzen|radeon|xeon|6975P|epyc|7763|zarquon|HX 999|999M|7950x|\bM3 Pro|\bapple m\d|i7-12700H|neoverse|cortex|powersave|low-power|schedutil|ondemand|conservative|balanced|governor performance|low power|power saver|\d ?[kmg]hz|hz\W+\d/i
+export const HARDWARE_FIELDS = /"(?:cpu": ?["n]|power"|clock_mhz"|governor"|profile")/
 // A story's events as a build's steps left them: a gate that measured its full check in this checkout on this machine,
 // and one step the loop failed in for each reason of `whys`.
 export const eventsOf = (w, story, { whys = [], suite = {} } = {}) => {

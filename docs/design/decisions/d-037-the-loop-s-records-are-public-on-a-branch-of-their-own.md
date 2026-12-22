@@ -25,16 +25,22 @@ email address or a key.
   was. It is never force-pushed: a push another machine's came before is made again on that one's tip.
 - **Public.** They are public because the repository is: they hold what builds of public code cost and how they went,
   and one place that every clone already reaches needs no service, account or key of its own. That holds only while a
-  record does not say whose they are, so it is cleaned when it is written, not when it is pushed. What the measures
-  compare machines by is published as measured: the operating system, the processor's model and cores, its clock and
-  power settings, the load. Many machines are alike in all of them, and a person who holds theirs to be private is not
-  served by this branch.
+  record does not say whose they are, so it is cleaned when it is written, not when it is pushed.
+- **No hardware past the core count** (the decision of 2026-12-22, which changes this record's first text: it published
+  the processor's model, its clock and its power settings as measured). They say what hardware a person uses, and no
+  measure needs them: the machine's identity tells machines apart, its core count and load say whether a run was noisy, and
+  the speed factor sets its seconds. A record keeps of a machine its identity, operating system, architecture, core count,
+  load and speed factor, a list of what stays, so what a check comes to measure later is not published until it is named
+  there. A machine's builds are compared by its identity and its cores, so those from before, which name the processor, are
+  still set against those after.
 - **What a record never holds.** A path under a home directory; a person's name (each word of the git identity's name
-  and of the machine account's, and the names the prose check refuses, in any case, as whole words); a host name; an
-  email address; a key (a private key's block, or a GitHub, Anthropic, AWS or Cachix token). `git@<host>:` and
-  `git@<host>/` are a git remote's form, not an address. The first three are taken out as the record is written, a mark
-  in their place. Each record is read again before its push, as it is written and with its escapes read (`%41da`), and
-  one that still holds any of the five is not pushed: the loop names the record and the field, never the value.
+  and of the machine account's, and the names the prose check refuses, in any case, as whole words); a host name; a
+  processor's model, a power state (a governor, a platform profile) or a clock, as a field or in a sentence; an email
+  address; a key (a private key's block, or a GitHub, Anthropic, AWS or Cachix token). `git@<host>:` and `git@<host>/`
+  are a git remote's form, not an address. All but the last two are taken out as the record is written, a mark in their
+  place in a sentence, a field of the machine's left out. Each record is read again before its push, as it is written
+  and with its escapes read (`%41da`), and one that still holds any of them is not pushed: the loop names the record and
+  the field, never the value.
 - **What stands for the machine and the checkout.** Two checks are compared only when one machine measured them in one
   checkout, so a record names both by an identity: a keyed hash (HMAC-SHA-256) with a random secret the machine keeps in
   `$XDG_STATE_HOME/pinax-loop/identity` (`~/.local/state` by default) and never publishes. A plain hash of a host name
@@ -52,6 +58,13 @@ email address or a key.
   a trial asks for a number of builds, not a number on each machine.
 - **Earlier records are carried by a person.** `loop.mjs records carry` writes what it would publish where it can be
   read, and `--push` publishes it. A record that does not say it was cleaned is pushed by nothing else.
+- **A published record is replaced by a person too**, with the same command: one that holds what cleaning takes out today,
+  whichever machine wrote it, is shown with its fields and replaced by its cleaned copy in a new commit on the tip. An
+  address or a key in one is never taken out by a script: it is named and left, since a key published is a key to revoke,
+  which a quiet replacement would hide.
+- **What the history still holds.** The branch is never force-pushed, so its history keeps every record as first published:
+  the report of ST115's build and that of the change to the specs that followed it, each naming the processors, the power
+  state and the clock of the machine and of CI's runners. That is accepted (2026-12-22).
 
 ## Rejected
 
@@ -72,13 +85,16 @@ email address or a key.
 A fetch in each tally, `health`, retro, `brief` and `start`, and a fetch and a push in each report: a few seconds. A
 name the machine does not know (a colleague's, quoted in a reason) is published: nothing here can tell it from a word. A
 word that is a name here and a word in a sentence is cleaned from the sentence, and from a test's name, which another
-machine then knows by another one. Only `/home`, `/Users`, `/root` and the user's own home are known as homes: another
-person's elsewhere is not. A home directory shared by two machines shares the secret: they are then told apart by
-nothing, and their checks may be set against each other. A measure read from transcripts, which stay on the machine that
-ran the session, is not measured for another machine's runs, and the tally names them.
+machine then knows by another one. A processor is told in a sentence by the names makers give their families, by the
+short names no other thing shares (`i7-12700H`, `M3 Pro`) and by the machine's own and the record's; one quoted from
+another machine by its number alone (`7950X`), by a short name that could be anything (`M3`), or of a maker not listed,
+is published. Only `/home`, `/Users`, `/root` and the user's own home are known as homes: another person's elsewhere is
+not. A home directory shared by two machines shares the secret: they are then told apart by nothing, and their checks
+may be set against each other. A measure read from transcripts, which stay on the machine that ran the session, is not
+measured for another machine's runs, and the tally names them.
 
 ## Reversal
 
-A record found on the branch holding any of the five reverses the publishing until the hole is closed; the history of
+A record found on the branch holding a path under a home directory, a name, a host name, an address or a key reverses the publishing until the hole is closed; the history of
 the branch, which nothing else leads to, can then be replaced by the owner. The repository made private would make the
 cleaning needless, not wrong.

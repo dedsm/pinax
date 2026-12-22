@@ -30,8 +30,9 @@
 //   report [--status <s>]        the run's report from Claude Code's records, and its one line, shared through origin
 //   tally | health               the loop's health over every machine's reports, fetched from origin first (D-037); health says
 //                                when the retro is due
-//   records carry [--push]       this clone's records from before they were shared, cleaned: shown, and pushed onto the
-//                                records' branch only with --push
+//   records carry [--push]       this clone's records from before they were shared, and any machine's already on the records'
+//                                branch that hold what cleaning takes out, cleaned: shown, and pushed or replaced there only
+//                                with --push; exits 1 while one there holds an address or a key, which a person cleans
 //   retro run                    the proposer's brief written, the proposer started by the loop through claude -p, its
 //                                proposals recorded (D-035)
 //   retro brief                  the proposer's brief, the tally beside it, with each loop file's guarantees first

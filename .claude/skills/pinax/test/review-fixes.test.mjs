@@ -2,7 +2,7 @@
 // file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EPIC, world, RED, briefOf, reviewBy, nextOf, declaring, builtToGate, briefText } from './harness.mjs'
+import { EPIC, world, RED, briefOf, reviewBy, nextOf, declaring, briefText } from './harness.mjs'
 
 const doneEpic = (epic = EPIC) => epic.replace('**Status**: open', '**Status**: done')
 
@@ -33,8 +33,7 @@ test('a review first due after the fixes never stands in for the reviewer of the
 
   // A high finding fixed in a fix that touches the docs: the docs reviewer, first due then, reads HEAD and finds
   // nothing, and the reviewer of the fixes is still called.
-  const d = world('fix-not-stood-in-docs')
-  builtToGate(d)
+  const d = world('fix-not-stood-in-docs', { at: 'gated' })
   reviewBy(d, d.records, 'general', 'g1', [{ severity: 'high', title: 'a fault', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
   const fixed = d.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n', 'docs/guide.md': '# Guide\n' }, 'fix(new): the fault')
   assert.equal(d.loop('review', 'answer', 'R1', '--fixed', fixed).status, 0)
@@ -49,8 +48,7 @@ test('a review first due after the fixes never stands in for the reviewer of the
 
 test("a critical or high finding fixed in any record, the tests reviewer's included, calls the reviewer of the fixes", () => {
   // Below high risk, the fixed high finding is the only ground: the general reviewer's, re-rated low.
-  const low = world('fix-high-finding-low')
-  builtToGate(low)
+  const low = world('fix-high-finding-low', { at: 'gated' })
   assert.equal(low.loop('review', 'brief', 'general').status, 0)
   low.reviewer('g1', briefOf(low.records, 'general'), [{ severity: 'high', title: 'a bug', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
   assert.equal(low.loop('review', 'record', 'general', 'g1').status, 0)

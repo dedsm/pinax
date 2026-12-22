@@ -1,15 +1,17 @@
 // records.mjs: the loop's records (each run's report, each retro's entry) written clean and shared through the
 // repository, on a branch of origin of their own (the config's recordsBranch), so every machine's tally, health and
 // retro count every machine's (D-037). The repository is public and a push is past recall, so a record is cleaned as it
-// is written: no path under a home directory, no person's name, no host name, wherever it stood, the machine and the
-// checkout it was measured in named by an identity that says neither; and each is read again before its push, which one
+// is written: no path under a home directory, no person's name, no host name, no hardware (hardware.mjs) wherever it
+// stood, the machine and the checkout it was measured in named by an identity that says neither; and each is read again before its push, which one
 // that still holds any of them, an email address or a key never passes. A clone keeps what it recorded in its shared git
 // directory; what of that origin's branch lacks waits, whatever kept it back, and goes with the next push. A record from
-// before (it does not say it was cleaned) is never pushed but by `records carry --push`.
+// before (it does not say it was cleaned) is never pushed but by `records carry --push`, which also replaces a published
+// one that holds what is cleaned today.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { detailOf, hardwarePasses } from './hardware.mjs'
 import { HERE, blobAt, blobsOf, ciWaitOf, config, git, oldShape, readJson, readLines, refuse, run, sharedDir, top } from './lib.mjs'
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -24,7 +26,7 @@ const quietly = (f) => {
 // ---- What a record never holds ----
 
 // What stands where one of them did.
-const MARK = { path: '<home path>', host: '<host>', name: '<name>' }
+const MARK = { path: '<home path>', host: '<host>', name: '<name>', processor: '<processor>', power: '<power state>', clock: '<clock>' }
 // A key, by the form its issuer gives it: a private key's block, a GitHub, Anthropic or AWS token, and a Cachix one (a
 // JSON web token, or a cache's own secret signing key, twice a public one's length). Written here, not taken from a
 // scanner: D-037. None asks what stands before it: a key run into a word is a key.
@@ -69,7 +71,8 @@ const decoded = (text) => {
 }
 
 // A person's name is a word of its own, in any case: letters or digits beside it make another word, an underscore none.
-const wordsRe = (words) => (words.length ? new RegExp(`(?:(?<![\\p{L}\\p{N}])|${AFTER_ESCAPE})(?:${[...words].sort((a, b) => b.length - a.length).map(quoted).join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null)
+const WORD_START = `(?:(?<![\\p{L}\\p{N}])|${AFTER_ESCAPE})`
+const wordsRe = (words) => (words.length ? new RegExp(`${WORD_START}(?:${[...words].sort((a, b) => b.length - a.length).map(quoted).join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null)
 // The words of a name, its initials left out: one letter names no one, and is a size here.
 const wordsOf = (name) => String(name || '').normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter((w) => [...w].length > 1 && /\p{L}/u.test(w))
 // The names the prose check refuses, read from its own list (each row's pattern, `|`, then what it names), as the base
@@ -98,7 +101,7 @@ const familiesOf = (cfg) => [...new Set(configWords(cfg).map((w) => /^claude-([a
 // name as any other.
 const ownWords = (cfg, names) => {
   const words = new Set(configWords(cfg).flatMap((w) => w.split(/[:/.]/)).filter(Boolean))
-  for (const file of fs.readdirSync(HERE).filter((n) => n.endsWith('.mjs'))) {
+  for (const file of fs.readdirSync(HERE).filter((n) => n.endsWith('.mjs') && n !== 'hardware.mjs')) {
     const code = fs.readFileSync(path.join(HERE, file), 'utf8').replace(/^\s*\/\/.*$/gm, '')
     for (const [w] of code.matchAll(/[A-Za-z_][A-Za-z0-9_]*/g)) words.add(w)
   }
@@ -173,10 +176,20 @@ export const whoOf = (root, cfg) => {
   const account = quietly(() => os.userInfo())
   const names = [ident('GIT_AUTHOR_IDENT'), ident('GIT_COMMITTER_IDENT'), git(['config', 'user.name'], { cwd: root, allow: true }), run(['id', '-un']).stdout.trim() || account?.username, process.env.USER, process.env.LOGNAME].flatMap(wordsOf)
   const homes = [os.homedir(), process.env.HOME, account?.homedir].filter((h) => h && path.isAbsolute(h)).map((h) => h.replace(/\/+$/, '')).filter(Boolean)
-  return { root, names: wordsRe([...new Set([...names, ...prose].map((n) => n.toLowerCase()))]), hosts: hostsRe([os.hostname()]), paths: pathsRe([...new Set(homes)].sort((a, b) => b.length - a.length)), own: ownWords(cfg, prose), kept: KEPT.word(familiesOf(cfg)) }
+  return { root, names: wordsRe([...new Set([...names, ...prose].map((n) => n.toLowerCase()))]), ...hostsOf([os.hostname()]), paths: pathsRe([...new Set(homes)].sort((a, b) => b.length - a.length)), ...hardwareOf(os.cpus().map((c) => c.model || '')), own: ownWords(cfg, prose), kept: KEPT.word(familiesOf(cfg)) }
 }
-const hostsRe = (hosts) => wordsRe([...new Set(hosts.flatMap((h) => [h, h.split('.')[0]]))].filter((h) => h.length > 1 && /\p{L}/u.test(h)))
-// The passes over a text, each what it takes out, in order: a path holds names, and a host name may.
+// The hosts by name (`hosts`), and those of them no processor is called (`compound`: `ryzen-atlas`, `xeon.lab`).
+const hostsOf = (names) => {
+  const all = [...new Set(names.flatMap((h) => [h, h.split('.')[0]]))].filter((h) => h.length > 1 && /\p{L}/u.test(h))
+  return { hosts: wordsRe(all), compound: wordsRe(all.filter((h) => /[-.]/.test(h))) }
+}
+// The processors known by name, and the passes that take them, a power state and a clock out.
+const hardwareOf = (models) => ({ models: [...new Set(models)], hardware: hardwarePasses(WORD_START, [...new Set(models)], MARK) })
+const HARDWARE = 'the hardware'
+const hostPass = (which) => ['a host name', (who, text) => (who[which] ? outside(who.kept, text, (part) => part.replace(who[which], MARK.host)) : text)]
+// The passes over a text, each what it takes out, in order: a path holds names, and a host name may. Either may hold a
+// processor's name too, and is no longer told once a mark stands in it, so paths and compound hosts go before the hardware;
+// a host called only what a processor is goes after it, or it would leave the rest of the processor's model.
 const PASSES = [
   [
     'a path under a home directory',
@@ -186,7 +199,9 @@ const PASSES = [
         part.replaceAll(`${who.root}/`, '').replace(who.paths, (m) => `${MARK.path}${/[.,;:!?)\]}]*$/.exec(m)[0]}`),
       ),
   ],
-  ['a host name', (who, text) => (who.hosts ? outside(who.kept, text, (part) => part.replace(who.hosts, MARK.host)) : text)],
+  hostPass('compound'),
+  HARDWARE,
+  hostPass('hosts'),
   ["a person's name", (who, text) => (who.names ? outside(who.kept, text, (part) => part.replace(who.names, MARK.name)) : text)],
 ]
 // Whether a value, or a key (`review run`, `reviewer:general`), is made of the loop's own words alone.
@@ -195,10 +210,14 @@ const isOwn = (who, text, key) => text.split(key ? /[:/. ]/ : /[:/.]/).every((w)
 const cleanText = (who, text, key = false) => {
   let out = text.normalize('NFC')
   const held = []
-  for (const [what, pass] of PASSES) {
-    const next = isOwn(who, out, key) ? out : pass(who, out)
-    if (next !== out) held.push(what)
+  const take = (what, next) => {
+    if (next !== out && !held.includes(what)) held.push(what)
     out = next
+  }
+  for (const pass of PASSES) {
+    // The hardware, whatever word the loop shares with it.
+    if (pass === HARDWARE) for (const [what, take1] of who.hardware) take(what, outside(who.kept, out, take1))
+    else take(pass[0], isOwn(who, out, key) ? out : pass[1](who, out))
   }
   return { out, held }
 }
@@ -216,15 +235,18 @@ const unsafeIn = (who, text) => {
 export const cleanRecord = (who, record) => {
   const cleaned = []
   const unsafe = []
-  // The hosts a record of another machine, or of this one under another name, says it was measured on.
+  // The hosts a record of another machine, or of this one under another name, says it was measured on, and the
+  // processors it names.
   const seen = []
+  const models = []
   const machines = (v) => {
     if (!v || typeof v !== 'object') return
     if (typeof v.machine?.id === 'string' && !IDENTITY.test(v.machine.id)) seen.push(v.machine.id)
+    if (typeof v.machine?.cpu === 'string') models.push(v.machine.cpu)
     Object.values(v).forEach(machines)
   }
   machines(record)
-  const as = seen.length ? { ...who, hosts: hostsRe([os.hostname(), ...seen]) } : who
+  const as = { ...who, ...(seen.length ? hostsOf([os.hostname(), ...seen]) : {}), ...(models.length ? hardwareOf([...who.models, ...models]) : {}) }
   const text = (value, field, key = false) => {
     const { out, held } = cleanText(as, value, key)
     for (const what of held) cleaned.push({ field, what })
@@ -242,12 +264,17 @@ export const cleanRecord = (who, record) => {
     if (!value || typeof value !== 'object') return value
     const taken = new Set()
     return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => {
+      Object.entries(value).flatMap(([k, v]) => {
+        const detail = detailOf(k, v, key)
+        if (detail) {
+          cleaned.push({ field: `${field}${field ? '.' : ''}${/^\w+$/.test(k) && !unsafeIn(as, k).length ? cleanText(as, k, true).out : '<key>'}`, what: detail })
+          return []
+        }
         let name = text(k, `${field || 'the record'} (a key of it)`, true)
         while (taken.has(name)) name += '+'
         taken.add(name)
         const shown = unsafeIn(as, name).length ? '<key>' : name
-        return [name, walk(v, field ? `${field}.${shown}` : shown, k, key)]
+        return [[name, walk(v, field ? `${field}.${shown}` : shown, k, key)]]
       }),
     )
   }
@@ -376,12 +403,13 @@ export const keepRetro = (root, record) => {
 // ---- Pushing ----
 
 // Of the entries given, those the branch lacks, or holds an earlier report of; one of the same time stands as the branch
-// has it, so what was taken out of it there by hand is never put back.
+// has it, so what was taken out of it there by hand is never put back. The cleaned copy of one it holds (`replaces`, the
+// blob it was cleaned from) stands for that blob alone: one another machine changed since is not pushed over, and the command says to run it again.
 const lacking = (entries, held) => {
   const there = new Map(held.map((h) => [h.path, h]))
   return entries.filter((e) => {
     const h = there.get(e.path)
-    return !h || later(e.record, h.record)
+    return e.replaces ? h?.oid === e.replaces : !h || later(e.record, h.record)
   })
 }
 // What this clone recorded that waits for the branch: its records that say they were cleaned, less those it holds.
@@ -414,12 +442,13 @@ const commitOf = (root, tip, entries) => {
 }
 // The records that wait, and those given beside them, pushed to the branch: each read again first, one that holds what
 // no record may left out and named. A push another clone's came before is made again on what that one left; one origin
-// refuses, or that cannot reach it, leaves the records waiting, and never fails the step that recorded.
+// refuses, or that cannot reach it, leaves the records waiting, and never fails the step that recorded. One given stands
+// before the clone's own of its path, which may be the same from before it was cleaned; a path in `stays` is left as it is.
 const TRIES = 8
-export const shareRecords = (root, cfg, more = []) => {
+export const shareRecords = (root, cfg, more = [], stays = new Set()) => {
   const { remote, branch, ref } = branchOf(cfg)
   const who = whoOf(root, cfg)
-  const leftOf = ({ held }) => [...new Map([...lacking(more, held), ...waitingIn(root, held)].map((e) => [e.path, e])).values()]
+  const leftOf = ({ held }) => [...new Map([...waitingIn(root, held), ...lacking(more, held)].filter((e) => !stays.has(e.path)).map((e) => [e.path, e])).values()]
   let on = onBranch(root, cfg)
   let why = null
   let pushed = []
@@ -478,7 +507,9 @@ export const readRecords = (root, cfg) => {
 
 // `records carry`: this clone's records the branch lacks, from before they were shared, cleaned as a new one is, each
 // written whole where a person reads it, and pushed only with --push. A build's own minutes are written into its report:
-// the events they were told from stay in the checkout.
+// the events they were told from stay in the checkout. And the records the branch holds, whichever machine wrote them, that
+// hold what a record's cleaning takes out, each to be replaced there by its cleaned copy; one that holds what is never
+// taken out (an address, a key) is a person's to clean: named, left as it is, and the command exits 1.
 export const records = async (args) => {
   const [sub, ...flags] = args
   if (sub !== 'carry' || flags.some((f) => f !== '--push')) refuse('usage: records carry [--push]')
@@ -498,20 +529,44 @@ export const records = async (args) => {
     const c = cleanRecord(who, r)
     return { ...retroEntry(c.record, path.join(sharedDir(root), RETROS)), ...c }
   })
-  const due = lacking([...reports, ...retros], onBranch(root, cfg).held)
-  const good = due.filter((e) => !e.unsafe.length)
-  const refused = refusedText(due.filter((e) => e.unsafe.length).map((e) => ({ ...e, held: e.unsafe })))
+  const { held } = onBranch(root, cfg)
+  const published = held.map((h) => {
+    const c = cleanRecord(who, h.record)
+    const { name: called } = h.path.startsWith('reports/') ? { name: path.basename(h.path, '.json') } : retroEntry(c.record, h.file)
+    return { path: h.path, name: called, file: h.file, replaces: h.oid, ...c }
+  })
+  const left = published.filter((e) => e.unsafe.length)
+  const kept = new Set(left.map((e) => e.path))
+  const due = lacking([...reports, ...retros], held).filter((e) => !kept.has(e.path))
+  const added = due.filter((e) => !e.unsafe.length)
+  const replaced = published.filter((e) => e.cleaned.length && !e.unsafe.length && !added.some((a) => a.path === e.path))
+  const good = [...added, ...replaced]
+  const refused = [
+    ...refusedText(due.filter((e) => e.unsafe.length).map((e) => ({ ...e, held: e.unsafe }))),
+    ...left.map((e) => `records: ${e.name} is on ${name} and is left as it is while ${heldText(e.unsafe)}: a person cleans it there`),
+  ]
   const count = (xs, what) => `${xs.length} ${what}${xs.length === 1 ? '' : 's'}`
   const counts = (xs) => [count(xs.filter((e) => e.record.story), 'report'), count(xs.filter((e) => !e.record.story), 'retro')].join(' and ')
   const behind = why ? [`records: origin could not be reached (${why}): what ${name} holds may be behind`] : []
   const passed = passedOver.length ? [`left in the clone, in a shape no tally reads: ${passedOver.map((p) => p.file).join(', ')}`] : []
   if (flags.length) {
-    if (!good.length) return { text: [...behind, `nothing to carry: ${name} holds every record this clone may publish`, ...refused, ...passed].join('\n') }
-    const done = shareRecords(root, cfg, good)
-    const left = lacking(good, [...onBranch(root, cfg).held, ...done.pushed])
+    if (!good.length) return { status: left.length ? 1 : 0, text: [...behind, `nothing to carry: ${name} holds every record this clone may publish`, ...refused, ...passed].join('\n') }
+    const done = shareRecords(root, cfg, good, kept)
+    const now = [...onBranch(root, cfg).held, ...done.pushed]
+    const sent = (e) => done.pushed.includes(e)
+    // One another machine changed first is no longer the one read here: what stands there may still hold it.
+    const stale = (e) => now.some((h) => h.path === e.path && (({ cleaned, unsafe }) => cleaned.length + unsafe.length > 0)(cleanRecord(who, h.record)))
+    const waits = [...lacking(added, now), ...replaced.filter((e) => !sent(e) && stale(e))]
+    const [put, swapped, theirs] = [added.filter((e) => !waits.includes(e)), replaced.filter(sent), replaced.filter((e) => !sent(e) && !stale(e))]
+    const said = [
+      ...(put.length ? [`carried ${counts(put)} onto ${name}`] : []),
+      ...(swapped.length ? [`replaced ${counts(swapped)} on ${name} by the cleaned copy`] : []),
+      ...(theirs.length ? [`not replaced, clean already as another push left it: ${namesOf(theirs)}`] : []),
+      ...(waits.length ? [`not carried: ${counts(waits)} (${done.why || 'another push changed it first'}): ${namesOf(waits)}: run it again`] : []),
+    ]
     return {
-      status: left.length ? 1 : 0,
-      text: [left.length ? `not carried: ${counts(left)} (${done.why || 'refused'}): run it again` : `carried ${counts(good)} onto ${name}`, ...refused, ...passed].join('\n'),
+      status: waits.length || left.length ? 1 : 0,
+      text: [...said, ...refused, ...passed].join('\n'),
     }
   }
   const dir = path.join(root, cfg.records, 'carry')
@@ -526,11 +581,16 @@ export const records = async (args) => {
     return `  ${e.name}: ${what}; cleaned: ${[...new Set(e.cleaned.map((c) => `${c.field} (${c.what})`))].join(', ') || 'nothing'}`
   }
   return {
-    data: { publish: good.map((e) => e.path), refused: due.length - good.length },
+    status: left.length ? 1 : 0,
+    data: { publish: added.map((e) => e.path), replace: replaced.map((e) => e.path), refused: due.length - added.length, left: left.map((e) => e.path) },
     text: [
       ...behind,
       ...(good.length
-        ? [`${counts(good)} of this clone would be published on ${name}, which is public and past recall:`, ...good.map(line), `Each is written whole, as it would go, in ${dir} : read them, then run records carry --push. Nothing was pushed.`]
+        ? [
+            ...(added.length ? [`${counts(added)} of this clone would be published on ${name}, which is public and past recall:`, ...added.map(line)] : []),
+            ...(replaced.length ? [`${counts(replaced)} on ${name} would be replaced there by the cleaned copy (the branch's history keeps the one before):`, ...replaced.map(line)] : []),
+            `Each is written whole, as it would go, in ${dir} : read them, then run records carry --push. Nothing was pushed.`,
+          ]
         : [`nothing to carry: ${name} holds every record this clone may publish`]),
       ...refused,
       ...passed,

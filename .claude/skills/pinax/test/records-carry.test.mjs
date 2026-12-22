@@ -1,12 +1,12 @@
 // The build loop's offline tests of the command that carries a clone's earlier records onto the shared branch (EP16's
-// AC115e), over planted records alone. `scripts/dev test .claude/skills/pinax/test/records-carry.test.mjs`, and every
+// AC115e), and replaces those already on it that hold what cleaning takes out (AC116b), over planted records alone. `scripts/dev test .claude/skills/pinax/test/records-carry.test.mjs`, and every
 // file of the folder in scripts/check.d/loop.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { reportOf, world } from './harness.mjs'
-import { HOST, cloneOf, eventsOf, holdsName, onBranch, person, recordsIn, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
+import { BRANCH, HARDWARE_FIELDS, HARDWARE_WORDS, HOST, cloneOf, eventsOf, holdsName, machineOf, onBranch, person, publish, recordsIn, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
 
 // The records a clone holds from before they were shared, as the loop then wrote them: three landed builds (two kept in
 // the clone's shared folder, one in the checkout's records alone, its own minutes told from its events), a run with an
@@ -108,6 +108,145 @@ test('ac115e: a carried check is of the machine and checkout a later one of the 
   assert.ok(byStory.ST01 && byStory.ST06, `both are on the branch: ${Object.keys(byStory)}`)
   assert.equal(byStory.ST01.machine.id, byStory.ST06.machine.id)
   assert.equal(byStory.ST01.checkout, byStory.ST06.checkout)
+})
+
+// A landed run as another machine published it before its hardware was cleaned: its machine by an identity, whole.
+const theirs = (story, h, more = {}) => {
+  const at = (m) => `2026-12-01T${h}:${m}:00.000Z`
+  const machine = machineOf('machine-0123456789abcdef')
+  return {
+    ...reportOf(story, { dollars: 7, start: at('00'), end: at('30'), at: at('31') }),
+    session: `theirs-${story}`,
+    suite: [{ commit: 'c'.repeat(40), wall_seconds: 60, checkout: 'checkout-0123456789abcdef', warm: true, rust: true, phases: [{ name: 'tests', seconds: 10, cpu: 7 }], noisy: false, machine, suites: { loop: { count: 3, cpu: 7, cpu_norm: 7, critical: { name: 'a.test.mjs', cpu_norm: 7 }, tests: [{ name: 'a.test.mjs', seconds: 1, cpu: 7, cpu_norm: 7, share: 1 }] } } }],
+    cleaned: true,
+    ...more,
+  }
+}
+const at = (r) => `reports/${r.story}--${r.session}.json`
+
+test("ac116b: a published record that holds what cleaning takes out is shown with its fields, and replaced by its cleaned copy, whichever machine wrote it, only when told to", () => {
+  const w = world('carry-replace', { config: (c) => (c.models.trials = []) })
+  person(w, 'Ada Byron', 'abyron7')
+  const measures = { lines: { speed: ['measured on machine-0123456789abcdef (AMD Ryzen AI 9 HX 999 w/ Radeon 999M, 12 cores)'] } }
+  const [hardware, named, clean] = [theirs('ST01', '10', { measures }), theirs('ST02', '11', { notes: ['seen in /home/zoe/x', 'Byron asked', `on ${HOST}`] }), theirs('ST03', '12')]
+  for (const r of [named, clean]) for (const k of ['cpu', 'power', 'clock_mhz']) delete r.suite[0].machine[k]
+  const retro = { at: '2026-12-01T09:00:00.000Z', landed: 0, crossed: [], proposals: [], test_speed: { none: 'at 3210 MHz none grew' }, agent: 'b1', cleaned: true }
+  const tip = publish(w, { [at(hardware)]: hardware, [at(named)]: named, [at(clean)]: clean, 'retros/one--b1.json': retro })
+  // The clone holds the first of them too, as the machine that wrote it does.
+  fs.mkdirSync(path.join(sharedOf(w), 'reports'), { recursive: true })
+  fs.writeFileSync(path.join(sharedOf(w), at(hardware)), JSON.stringify(hardware))
+  // And one the branch lacks, which waits since before its hardware was cleaned (it says it was), and goes there clean.
+  const mine = { ...theirs('ST04', '13'), session: 'session-1' }
+  // And one from before records were shared, which says nothing of it.
+  const older = { ...theirs('ST05', '14'), session: 'session-1', cleaned: undefined }
+  for (const r of [mine, older]) fs.writeFileSync(path.join(sharedOf(w), at(r)), JSON.stringify(r))
+  const before = tallyOf(w)
+  assert.equal(before.landed, 5)
+
+  const shown = w.loop('records', 'carry')
+  assert.equal(shown.status, 0, shown.out + shown.err)
+  assert.equal(onBranch(w).tip, tip, 'shown, nothing is pushed')
+  const lineFor = (name) => shown.out.split('\n').find((l) => l.trim().startsWith(name)) || ''
+  for (const field of ['suite[0].machine.cpu', 'suite[0].machine.power', 'suite[0].machine.clock_mhz', 'measures.lines.speed[0]']) assert.ok(lineFor('ST01--theirs-ST01').includes(field), `${field} is named: ${shown.out}`)
+  for (const field of ['notes[0]', 'notes[1]', 'notes[2]']) assert.ok(lineFor('ST02--theirs-ST02').includes(field), `${field} is named: ${shown.out}`)
+  assert.ok(shown.out.includes('test_speed.none'), shown.out)
+  assert.ok(!shown.out.includes('ST03--theirs-ST03'), 'a clean one is not named')
+  assert.doesNotMatch(shown.out, HARDWARE_WORDS, 'never the value')
+  // Its cleaned copy, whole, to be read before it goes.
+  const copy = path.join(w.work, 'tmp/loop/carry', at(hardware))
+  for (const file of [copy, ...[mine, older].map((r) => path.join(w.work, 'tmp/loop/carry', at(r)))]) {
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), HARDWARE_FIELDS, file)
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), HARDWARE_WORDS, file)
+  }
+
+  const done = w.loop('records', 'carry', '--push')
+  assert.equal(done.status, 0, done.out + done.err)
+  const now = onBranch(w)
+  assert.equal(w.sh(['git', '-C', w.remote, 'rev-parse', `${now.tip}^`]), tip, "one new commit on the branch's tip")
+  assert.deepEqual(Object.keys(now.files).sort(), [at(hardware), at(named), at(clean), at(mine), at(older), 'retros/one--b1.json'].sort())
+  assert.doesNotMatch(now.text, HARDWARE_FIELDS)
+  assert.doesNotMatch(now.text, HARDWARE_WORDS)
+  assert.deepEqual(holdsName(now.text, 'byron', 'zoe', HOST.replace(/[.]/g, '\\.')), [])
+  assert.deepEqual(now.files[at(hardware)], JSON.parse(fs.readFileSync(copy, 'utf8')), 'what was shown is what was published')
+  assert.deepEqual(now.files[at(clean)], clean)
+  assert.deepEqual([now.files[at(hardware)].suite[0].machine.id, now.files[at(hardware)].suite[0].machine.cores], ['machine-0123456789abcdef', 12])
+
+  // Run again, it adds and replaces nothing.
+  const again = w.loop('records', 'carry', '--push')
+  assert.equal(again.status, 0, again.out + again.err)
+  assert.equal(onBranch(w).tip, now.tip)
+  // Each run is counted once, here and in a clone that holds the branch alone, at the same dollars and minutes.
+  assert.deepEqual(countOf(tallyOf(w)), countOf(before))
+  assert.deepEqual(countOf(tallyOf(cloneOf(w, 'away'))), countOf(before))
+})
+
+test('ac116b: a published record that holds an email address or a key is named with its field and left as it is, the command exiting 1', () => {
+  const w = world('carry-left')
+  const key = `ghp_${'a1B2'.repeat(9)}`
+  const held = theirs('ST01', '10', { notes: ['ask someone@example.org', `with ${key}`] })
+  const other = theirs('ST02', '11')
+  const retro = { at: '2026-12-01T09:00:00.000Z', landed: 0, crossed: [], proposals: [], test_speed: { none: 'someone@example.org saw none grow at 3210 MHz' }, agent: 'b1', cleaned: true }
+  const tip = publish(w, { [at(held)]: held, [at(other)]: other, 'retros/one--b1.json': retro })
+  const named = (done) => {
+    assert.equal(done.status, 1, done.out + done.err)
+    const said = done.out + done.err
+    for (const x of ['ST01--theirs-ST01', 'notes[0]', 'notes[1]', 'test_speed.none']) assert.ok(said.includes(x), `${x} is named: ${said}`)
+    assert.ok(!said.includes('someone@example') && !said.includes(key), `never the value: ${said}`)
+  }
+  named(w.loop('records', 'carry'))
+  assert.equal(onBranch(w).tip, tip)
+  named(w.loop('records', 'carry', '--push'))
+  const { files, tip: after } = onBranch(w)
+  assert.deepEqual([files[at(held)], files['retros/one--b1.json']], [held, retro], 'left as they are, for a person')
+  assert.equal(files[at(other)].suite[0].machine.cpu, undefined, 'the one beside it is replaced')
+  named(w.loop('records', 'carry', '--push'))
+  assert.equal(onBranch(w).tip, after)
+})
+
+test("ac116b: a published record left for a person is not replaced by this clone's later report of its run", () => {
+  const w = world('carry-left-later')
+  const held = theirs('ST01', '10', { notes: ['ask someone@example.org'] })
+  const other = theirs('ST02', '11')
+  publish(w, { [at(held)]: held, [at(other)]: other })
+  const later = theirs('ST01', '10', { at: '2026-12-01T12:00:00.000Z' })
+  for (const k of ['cpu', 'power', 'clock_mhz']) delete later.suite[0].machine[k]
+  fs.mkdirSync(path.join(sharedOf(w), 'reports'), { recursive: true })
+  fs.writeFileSync(path.join(sharedOf(w), at(later)), JSON.stringify(later))
+  const done = w.loop('records', 'carry', '--push')
+  assert.equal(done.status, 1, done.out + done.err)
+  const { files } = onBranch(w)
+  assert.deepEqual(files[at(held)], held)
+  assert.equal(files[at(other)].suite[0].machine.cpu, undefined)
+})
+
+test('ac116b: a published record another machine changes while the command runs is not said to be replaced, and the command exits 1', () => {
+  const w = world('carry-raced')
+  const git = w.sh(['which', 'git'])
+  const [r, other, third] = [theirs('ST01', '10'), theirs('ST02', '11'), theirs('ST03', '12')]
+  const tip = publish(w, { [at(r)]: r, [at(other)]: other, [at(third)]: third })
+  // One they left with hardware still, and one they cleaned themselves.
+  const clean = theirs('ST03', '12', { at: '2026-12-01T12:00:00.000Z' })
+  for (const k of ['cpu', 'power', 'clock_mhz']) delete clean.suite[0].machine[k]
+  const theirsNow = publish(w, { [at(r)]: { ...r, at: '2026-12-01T12:00:00.000Z' }, [at(third)]: clean })
+  const ref = `refs/heads/${BRANCH}`
+  w.sh(['git', '-C', w.remote, 'update-ref', ref, tip])
+  // Their push lands between the command's own look at the branch and its push's.
+  fs.writeFileSync(path.join(w.fake, 'bin', 'git'), `#!/usr/bin/env bash
+if [[ $1 == fetch ]]; then
+  echo x >>"$FAKE_DIR/fetches"
+  [[ $(wc -l <"$FAKE_DIR/fetches") != 2 ]] || ${git} -C ${w.remote} update-ref ${ref} ${theirsNow}
+fi
+exec ${git} "$@"
+`, { mode: 0o755 })
+  const done = w.loop('records', 'carry', '--push')
+  assert.equal(done.status, 1, done.out + done.err)
+  assert.match(done.out, /replaced 1 report/)
+  assert.match(done.out, /ST01--theirs-ST01[^\n]*run it again/)
+  assert.match(done.out, /not replaced[^\n]*ST03--theirs-ST03/)
+  const { files } = onBranch(w)
+  assert.deepEqual(files[at(third)], clean)
+  assert.equal(files[at(r)].at, '2026-12-01T12:00:00.000Z', 'theirs stands')
+  assert.equal(files[at(other)].suite[0].machine.cpu, undefined)
 })
 
 test('ac115e: the command refuses what it does not know', () => {
