@@ -19,10 +19,10 @@ email address or a key.
 ## Decision
 
 - **Where.** The records are on `loop-records` (the loop config's `recordsBranch`), a branch of `origin` that shares no
-  history with `main`: its first commit has no parent, and it holds only `reports/<story>--<session>.json` and
-  `retros/<when>--<agent>.json`, a file each, so two machines' records never meet in one file. A push to it runs no CI
+  history with `main`: its first commit has no parent, and it holds only `reports/<story>--<run>.json` and
+  `retros/<when>--<run>.json`, a file each, so two machines' records never meet in one file. A push to it runs no CI
   (the workflow runs on `main` and on pull requests into it), needs no pull request, and leaves `main`'s ruleset as it
-  was. It is never force-pushed: a push another machine's came before is made again on that one's tip.
+  was. The loop never force-pushes it: a push another machine's came before is made again on that one's tip.
 - **Public.** They are public because the repository is: they hold what builds of public code cost and how they went,
   and one place that every clone already reaches needs no service, account or key of its own. That holds only while a
   record does not say whose they are, so it is cleaned when it is written, not when it is pushed.
@@ -33,6 +33,12 @@ email address or a key.
   load and speed factor, a list of what stays, so what a check comes to measure later is not published until it is named
   there. A machine's builds are compared by its identity and its cores, so those from before, which name the processor, are
   still set against those after.
+- **No session and no time of a run** (the owner's decision of 2026-12-22, which changes this record's first text: it
+  published both). No decision needs another machine's: they say when a person worked and which of their sessions did what.
+  The published copy leaves out every session's and agent's id and every time but the record's own (`at`) and its merge's
+  (`landed_at`), which order the runs and say when a retro is due. A run is named by a hash of its story and session, so
+  it is one file whichever machine pushes it; the hash needs no secret, since a session's id is random and is not guessed.
+  The clone's copy keeps both, since the report and the tally read that machine's transcripts by them.
 - **What a record never holds.** A path under a home directory; a person's name (each word of the git identity's name
   and of the machine account's, and the names the prose check refuses, in any case, as whole words); a host name; a
   processor's model, a power state (a governor, a platform profile) or a clock, as a field or in a sentence; an email
@@ -62,9 +68,10 @@ email address or a key.
   whichever machine wrote it, is shown with its fields and replaced by its cleaned copy in a new commit on the tip. An
   address or a key in one is never taken out by a script: it is named and left, since a key published is a key to revoke,
   which a quiet replacement would hide.
-- **What the history still holds.** The branch is never force-pushed, so its history keeps every record as first published:
-  the report of ST115's build and that of the change to the specs that followed it, each naming the processors, the power
-  state and the clock of the machine and of CI's runners. That is accepted (2026-12-22).
+- **The history was replaced once.** The branch's first commits held session ids, times, and in three reports the
+  processors, the power state and the clock of the machine and of CI's runners. On 2026-12-22 the owner had the branch
+  replaced by one commit of the same records without them, force-pushed by hand. The loop itself never does this. Who
+  fetched the branch before still has the old commits, and GitHub may serve them by their hash until it collects them.
 
 ## Rejected
 
