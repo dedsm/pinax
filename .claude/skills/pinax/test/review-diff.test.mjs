@@ -58,7 +58,7 @@ test("a spec reviewer's brief inlines the change's diff", () => {
 })
 
 test("a reviewer's diff is bounded: a file's cut at 32 KB and past 96 KB left out, each named with the git diff that shows the rest", () => {
-  const w = world('diff-bounds')
+  const w = world('diff-bounds', { at: 'tested' })
   const big = { 'crates/pinax-new/src/a.rs': bulk(1000, 'a'), 'crates/pinax-new/src/b.rs': bulk(1000, 'b'), 'crates/pinax-new/src/c.rs': bulk(1000, 'c'), 'crates/pinax-new/src/d.rs': bulk(1000, 'd'), 'crates/pinax-new/src/e.rs': bulk(1000, 'e') }
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', ...big })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)

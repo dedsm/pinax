@@ -219,3 +219,113 @@ test("ac96c: the judge reads a proposal's expected change in dollars, set at the
   near(dollars.expected, -2 * (dollarsAt('today') / dollarsAt('then')) - 1, 'the expected change at today\'s rates')
   near(dollars.measured, 0, 'what it measured: the same work, the same dollars')
 })
+
+// A landed build whose report was written while its models had no price, as ST115's was: its tokens kept, its dollars none.
+const TOKENS = {
+  builder: { input: 185, output: 169887, cache_read: 18813780, cache_write: 561204 },
+  'reviewer:docs': { input: 14, output: 17813, cache_read: 431957, cache_write: 134361 },
+}
+const unpricedAt = (story, at, models = { builder: 'claude-opus-5-6', 'reviewer:docs': 'claude-sonnet-5-6' }) => {
+  const r = reportOf(story, { at, start: at, end: at })
+  const none = { dollars: null, by_kind: null }
+  r.usage = {
+    ...r.usage,
+    dollars: 0,
+    prices: '2026-12-21',
+    unpriced: [...new Set(Object.values(models))],
+    roles: Object.fromEntries(Object.entries(models).map(([role, model]) => [role, { model, effort: 'high', tokens: TOKENS[role], ...none, requests: 3, tools: {}, failures: 0, ran: [{ model, effort: 'high', requests: 3 }] }])),
+    agents: Object.entries(models).map(([role, model]) => ({ id: role, label: role, role, model, effort: 'high', requests: 3, tokens: TOKENS[role], ...none, start: at, end: at })),
+  }
+  r.carry = { ...CARRY, dollars: 0, by_tool: { Read: { calls: 1, ...CARRY, dollars: 0 } }, by_step: { gate: { calls: 1, ...CARRY, dollars: 0 } } }
+  r.steps = { gate: { requests: 3, dollars: 0, by_kind: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, context_mean: 1000, findings: 0 } }
+  return r
+}
+const NEW = { 'claude-opus-5-6': [4, 20, 0.2, 5, 8], 'claude-sonnet-5-6': [2, 10, 0.1, 2.5, 4] }
+const atHour = (model, t) => (t.input * NEW[model][0] + t.output * NEW[model][1] + t.cache_read * NEW[model][2] + t.cache_write * NEW[model][4]) / 1e6
+
+test('ac116c: a request on Opus 5.6 or Sonnet 5.6 is priced at its rates, a cache write at its own cache\'s', () => {
+  const w = world('prices-new-models')
+  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
+  const t0 = Date.now() + 60000
+  const asked = (id, s, model) => {
+    const line = request(id, new Date(t0 + s * 1000).toISOString(), { input_tokens: 1e6, output_tokens: 1e6, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 2e6, cache_creation: { ephemeral_5m_input_tokens: 1e6, ephemeral_1h_input_tokens: 1e6 } })
+    line.message.model = model
+    return line
+  }
+  const priced = (model) => {
+    w.transcript([asked('m1', 0, model)])
+    const done = w.loop('report', '--status', 'stopped')
+    assert.equal(done.status, 0, done.err)
+    assert.doesNotMatch(done.out, /no price for/)
+    return JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).usage.roles.builder.by_kind
+  }
+  for (const [model, [input, output, cache_read, five, hour]] of Object.entries(NEW)) {
+    assert.deepEqual(priced(model), { input, output, cache_read, cache_write: five + hour }, model)
+    assert.equal(CONFIG().prices.models[model].read, '2026-12-22', `the day ${model}'s rates were read, after the table's others`)
+  }
+})
+
+test("ac116c: a build whose report was written while its models had no price is counted at its tokens' price, its cache writes at the hour's rate and its dollars by step named as not measured", () => {
+  const w = world('prices-late', { config: (c) => (c.models.trials = []) })
+  const r = unpricedAt('ST01', '2026-12-22T10:00:00Z')
+  // Beside them a reviewer that had its price, its cache writes at five minutes' rate, and a role of two agents of which
+  // one had: what was priced stands.
+  const work = WORK['reviewer:general']
+  const kinds = byKind('today', work)
+  const had = { model: work.model, tokens: work.tokens, dollars: Math.round(total(kinds) * 1e4) / 1e4, by_kind: kinds, requests: 3 }
+  const doubled = Object.fromEntries(Object.entries(work.tokens).map(([k, n]) => [k, n + TOKENS['reviewer:docs'][k]]))
+  r.usage.roles['reviewer:general'] = { ...had, effort: 'high', tools: {}, failures: 0 }
+  r.usage.roles['reviewer:fix'] = { ...had, tokens: doubled, requests: 6, effort: 'high', tools: {}, failures: 0, ran: [{ model: work.model, effort: 'high', requests: 3 }, { model: 'claude-sonnet-5-6', effort: 'high', requests: 3 }] }
+  r.usage.agents.push(...['reviewer:general', 'reviewer:fix'].map((role) => ({ id: `had-${role}`, label: role, role, ...had })), { ...r.usage.agents[1], id: 'late', label: 'reviewer:fix', role: 'reviewer:fix' })
+  r.usage.dollars = Math.round(2 * had.dollars * 100) / 100
+  w.report('ST01', r)
+  // Its transcript, where this clone holds it, says its cache writes were five minutes': no other clone could read that.
+  const five = request('m1', '2026-12-22T10:00:00Z', { input_tokens: 185, output_tokens: 1, cache_read_input_tokens: 1, cache_creation_input_tokens: 561204, cache_creation: { ephemeral_5m_input_tokens: 561204, ephemeral_1h_input_tokens: 0 } })
+  five.message.model = 'claude-opus-5-6'
+  w.transcript([five])
+  const { out, text } = tallied(w)
+  const [builder, docs] = [atHour('claude-opus-5-6', TOKENS.builder), atHour('claude-sonnet-5-6', TOKENS['reviewer:docs'])]
+  const whole = builder + 2 * docs + 2 * had.dollars
+  near(out.health.S.dollars, whole, "health's dollars")
+  near(out.roles.find((x) => x.role === 'reviewer:general').dollars, had.dollars, 'what had its price keeps it')
+  near(out.roles.find((x) => x.role === 'reviewer:fix').dollars, had.dollars + docs, "the role's two agents")
+  near(out.roles.find((r) => r.role === 'builder').dollars, builder, "the builder's")
+  near(out.roles.find((r) => r.role === 'builder').by_kind.cache_write, 4.49, "the builder's cache writes")
+  near(out.roles.find((r) => r.role === 'reviewer:docs').dollars, docs, "the reviewer's")
+  near(out.carry.dollars, (CARRY.tokens * 8 + CARRY.carried * 0.2) / 1e6, 'the carry, whose tokens it kept')
+  assert.deepEqual(out.steps, { by_size: {}, not_measured: ['ST01'] })
+  assert.match(text, /steps: [^\n]*not measured[^\n]*ST01/)
+  const health = w.loop('health')
+  assert.ok(health.out.includes(`$${whole.toFixed(2)}`), health.out)
+  assert.ok(!/\$0\.00|no price/.test(health.out), health.out)
+})
+
+test('ac116c: a build whose models still have no price is named, and is in no median of dollars', () => {
+  const w = world('prices-none', { config: (c) => ((c.models.trials = []), (c.health.baseline = {})) })
+  const start = w.sh(['git', 'rev-parse', 'origin/main'])
+  const { head } = landChange(w, 'ST07')
+  w.report('ST00', { ...reportOf('ST00', { dollars: 10, at: '2026-12-21T10:00:00Z', start: '2026-12-21T10:00:00Z', end: '2026-12-21T10:00:00Z' }), ran_on: start })
+  // Its builder on a model with no price, its reviewer on one that has: no part of it is given for the whole.
+  w.report('ST01', { ...unpricedAt('ST01', '2026-12-22T10:00:00Z', { builder: 'claude-opus-9-9', 'reviewer:docs': 'claude-sonnet-5-6' }), ran_on: head })
+  for (const [i, dollars] of [10, 12, 20].entries()) {
+    const at = `2026-12-22T1${i + 1}:00:00Z`
+    w.report(`ST0${i + 2}`, { ...reportOf(`ST0${i + 2}`, { dollars, at, start: at, end: at }), ran_on: head })
+  }
+  // And one whose builder ran on two models, each with a price: its tokens are not told apart, and that is said.
+  const two = unpricedAt('ST08', '2026-12-20T10:00:00Z')
+  two.usage.roles.builder.ran = [{ model: 'claude-opus-5-6', effort: 'high', requests: 2 }, { model: 'claude-sonnet-5-6', effort: 'high', requests: 1 }]
+  w.report('ST08', two)
+  const { out, text } = tallied(w)
+  assert.match(text, /not told apart[^\n]*ST08/)
+  assert.doesNotMatch(text, /no price for the models of[^\n]*ST08/)
+  assert.equal(out.health.S.dollars, 11, "health's median of 10, 10, 12 and 20")
+  assert.equal(out.health.S.baseline.dollars, 11, "its window's baseline")
+  assert.equal(out.health.S.runs, 5, 'its minutes still count')
+  const { after } = changeOf(out, 'ST07').sizes.S
+  assert.deepEqual([after.builds, after.dollars], [4, 12], "the judge's median of 10, 12 and 20, the build still judged")
+  assert.match(text, /no price[^\n]*ST01[^\n]*claude-opus-9-9/)
+  assert.deepEqual(out.steps.not_measured.includes('ST01'), true)
+  const health = w.loop('health').out
+  assert.match(health, /no price[^\n]*ST01[^\n]*claude-opus-9-9/)
+  assert.doesNotMatch(health, /\$0\.00|NaN/)
+})

@@ -53,13 +53,34 @@ const codeOf = ({ loop, harness, files }) => {
 // A snapshot shared by every test file's process of a run (and the runs after it while the code is the same), under
 // tmp/loop-test/.snapshots/<digest>: the first process to want it builds it, holding a lock folder, and writes its
 // list of files that name its folder last, which the others wait for (60 s at most, then build their own).
+// The loop steps its building ran are kept with it, and each process that starts a test at it notes them where
+// LOOP_TEST_STEPS names as one line, `snapshot <name> <steps>`, which scripts/check.d/loop counts once a suite whoever
+// built it and when: a suite's count is the same whether its snapshots are cold or warm.
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+const stepsIn = (file, build) => {
+  const was = process.env.LOOP_TEST_STEPS
+  fs.rmSync(file, { force: true })
+  process.env.LOOP_TEST_STEPS = file
+  try {
+    build()
+  } finally {
+    if (was === undefined) delete process.env.LOOP_TEST_STEPS
+    else process.env.LOOP_TEST_STEPS = was
+  }
+  const steps = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).length : 0
+  fs.rmSync(file, { force: true })
+  return steps
+}
 export const sharedSnapshot = (base, by, staged, build) => {
   const name = crypto.createHash('sha256').update(`${codeOf(by)}\0${staged}`).digest('hex').slice(0, 16)
   const at = path.join(base, '..', '.snapshots', name)
   const done = `${at}.json`
-  const ready = () => (fs.existsSync(done) ? { at, naming: JSON.parse(fs.readFileSync(done, 'utf8')) } : null)
-  if (ready()) return ready()
+  const ready = () => (fs.existsSync(done) ? { at, ...JSON.parse(fs.readFileSync(done, 'utf8')) } : null)
+  const noted = (snapshot) => {
+    if (process.env.LOOP_TEST_STEPS) fs.appendFileSync(process.env.LOOP_TEST_STEPS, `snapshot ${name} ${snapshot.steps}\n`)
+    return snapshot
+  }
+  if (ready()) return noted(ready())
   fs.mkdirSync(path.dirname(at), { recursive: true })
   // A lock older than ten minutes is a build that died: taken over.
   try {
@@ -74,11 +95,11 @@ export const sharedSnapshot = (base, by, staged, build) => {
   if (mine) fs.rmSync(at, { recursive: true, force: true })
   if (!mine) {
     for (let waited = 0; waited < 60000 && !ready(); waited += 50) sleep(50)
-    if (ready()) return ready()
+    if (ready()) return noted(ready())
   }
   const own = mine ? at : `${at}-${process.pid}`
-  build(path.relative(base, own))
+  const steps = stepsIn(`${own}.steps`, () => build(path.relative(base, own)))
   const naming = namingOf(own)
-  if (mine) fs.writeFileSync(done, JSON.stringify(naming))
-  return { at: own, naming }
+  if (mine) fs.writeFileSync(done, JSON.stringify({ naming, steps }))
+  return noted({ at: own, naming, steps })
 }

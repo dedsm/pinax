@@ -36,7 +36,9 @@ counts every machine's builds with nothing done by hand. A line that says a reco
 next push. A line that says a record is not pushed names the file and the field to clean by hand. What a machine recorded
 before they were shared is carried once in each clone, by the owner, since the repository is public and a push cannot be
 taken back: `node .claude/skills/pinax/loop/loop.mjs records carry` shows what it would publish and writes it under
-`tmp/loop/carry/` to be read, and `records carry --push` publishes it. The driver never runs it with `--push` unasked.
+`tmp/loop/carry/` to be read, and `records carry --push` publishes it. The same command shows, and with `--push` replaces,
+a record already published that holds what cleaning takes out today; one that holds an email address or a key it names and
+leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
 
 ## Building a story
 

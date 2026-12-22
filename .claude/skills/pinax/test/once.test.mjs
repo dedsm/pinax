@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { BASE, CHECKOUT, LOOP, landStory, pushStory, world } from './harness.mjs'
+import { BASE, CHECKOUT, HERE, LOOP, landStory, pushStory, world } from './harness.mjs'
 
 // The git commands that only read: any other is a write, after which a question may be asked again.
 const READS = new Set(['config', 'worktree', 'grep', 'rev-parse', 'log', 'diff', 'merge-base', 'patch-id', 'ls-tree', 'cat-file', 'show', 'rev-list', 'for-each-ref', 'status', 'ls-files', 'diff-tree', 'diff-index', 'show-ref', 'symbolic-ref', 'name-rev', 'describe', 'var', 'cherry', 'check-ignore'])
@@ -66,9 +66,11 @@ const planted = (name, ceiling, files) => {
   }
   return dir
 }
-const checkIn = (dir, ...args) => {
+const checkIn = (at, ...args) => {
+  const { dir, env: more = {} } = typeof at === 'string' ? { dir: at } : at
   const env = { ...process.env }
   for (const k of Object.keys(env)) if (/^(NODE_TEST|CHECK_|LOOP_|PINAX_)/.test(k)) delete env[k]
+  Object.assign(env, more)
   const done = spawnSync('scripts/check.d/loop', args, { cwd: dir, env, encoding: 'utf8', timeout: 60000 })
   return { status: done.status, all: `${done.stdout}${done.stderr}` }
 }
@@ -87,6 +89,50 @@ test("ac105b: the loop's check holds the suite's step count under the config's c
   assert.equal(share.status, 0, share.all)
   const given = checkIn(over, '.claude/skills/pinax/test/two.test.mjs', '.claude/skills/pinax/test/one.test.mjs')
   assert.equal(given.status, 0, given.all)
+})
+
+// A test file that starts a test at each stage given, a snapshot its files share whose building runs 3 steps, then runs n.
+const staging = (name, n, stages) => `import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { sharedSnapshot } from './harness-snapshot.mjs'
+test('${name} starts at a stage', () => {
+  const step = (k) => fs.appendFileSync(process.env.LOOP_TEST_STEPS, 'next\\n'.repeat(k))
+  const base = path.resolve('tmp/loop-test/${name}')
+  fs.mkdirSync(base, { recursive: true })
+  for (const stage of ${JSON.stringify(stages)}) sharedSnapshot(base, { loop: path.resolve('.claude/skills/pinax/loop'), harness: import.meta.dirname, files: [] }, stage, (rel) => {
+    fs.mkdirSync(path.join(base, rel), { recursive: true })
+    step(3)
+  })
+  step(${n})
+})
+`
+const stagedTree = (name, ceiling) => {
+  const dir = planted(name, ceiling, {})
+  const at = path.join(dir, '.claude/skills/pinax/test')
+  fs.mkdirSync(at, { recursive: true })
+  fs.copyFileSync(path.join(HERE, 'harness-snapshot.mjs'), path.join(at, 'harness-snapshot.mjs'))
+  for (const [file, n] of [['one', 1], ['two', 2]]) fs.writeFileSync(path.join(at, `${file}.test.mjs`), staging(file, n, file === 'one' ? ['gated'] : ['gated', 'landed']))
+  return dir
+}
+test("ac116d: the suite's steps are counted the same, and get one verdict, whether its snapshots are cold or warm", () => {
+  // 9 steps: 1 and 2 of the files' own, and the 3 that build each of two snapshots, the one both start at counted once.
+  const over = stagedTree('ac116d-over', 8)
+  for (const when of ['cold', 'warm', 'warm again']) {
+    const failed = checkIn(over)
+    assert.equal(failed.status, 1, `${when}: ${failed.all}`)
+    assert.match(failed.all, /ran 9 steps, past the ceiling of 8/, when)
+  }
+  // One file run alone built the snapshots: the whole suite after it counts them all the same.
+  const under = stagedTree('ac116d-under', 9)
+  assert.equal(checkIn(under, '.claude/skills/pinax/test/two.test.mjs').status, 0)
+  const passed = checkIn(under)
+  assert.equal(passed.status, 0, passed.all)
+  assert.match(passed.all, /ran 9 steps/)
+  // Each file's own row names the steps its tests ran, and no snapshot's.
+  const rows = path.join(under, 'rows.tsv')
+  assert.equal(checkIn({ dir: under, env: { CHECK_TESTS: rows } }).status, 0)
+  assert.deepEqual(fs.readFileSync(rows, 'utf8').trim().split('\n').map((l) => l.split('\t')).map((r) => [r[1], r[4]]), [['one.test.mjs', 'next:1'], ['two.test.mjs', 'next:2']])
 })
 
 // The count before ST105: 1,599 when it was written; 2,124 measured on origin/main at 7c60f98 (scripts/check.d/loop run

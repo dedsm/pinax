@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, atBase, proposer, assessed, reportOf, request, toolResult, usage, world } from './harness.mjs'
-import { HOST, cloneOf, editKept, eventsOf, holdsName, keptIn, onBranch, onMachine, person, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
+import { HOST, cloneOf, editKept, HARDWARE_FIELDS, HARDWARE_WORDS, eventsOf, holdsName, keptIn, machineOf, onBranch, onMachine, person, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
 
 const HOME_PATH = /(?:^|[^\w.])(?:\/(?:[^\s/"]+\/)*(?:home|Users)\/|~[\w.-]*\/)/
 const clean = (text, what) => {
@@ -111,7 +111,7 @@ test('ac115a: a machine and a checkout keep one identity from run to run, and tw
     reported(c)
     const { machine, checkout } = suiteOf(keptIn(c, `ST01--${c.env.CLAUDE_CODE_SESSION_ID}`))
     assert.ok(machine?.id && checkout, `the check's machine and checkout are kept: ${JSON.stringify({ machine, checkout })}`)
-    assert.deepEqual([machine.cpu, machine.cores, machine.kind], ['A CPU', 8, 'linux x64, 8 cores'], 'the rest of the machine as it was measured')
+    assert.deepEqual([machine.os, machine.cores, machine.kind], ['linux', 8, 'linux x64, 8 cores'], 'the rest of the machine as it was measured')
     return { machine: machine.id, checkout }
   }
   const first = seen(w)
@@ -158,6 +158,56 @@ test('ac115a: a full check is set against a kept one of this machine and checkou
   assert.equal(against(), null, "another machine's check is set against nothing")
   landed()
   assert.equal(against(), 'ST00', "this machine's own is")
+})
+
+test("ac116a: a report holds no processor model, power state or clock, as a field or in a sentence, and keeps the system, the cores, the load and the speed factor", () => {
+  const w = world('clean-hardware')
+  const said = {
+    'measured on lane (AMD Ryzen AI 9 HX 999 w/ Radeon 999M, 12 cores), speed factor 0.9': /^measured on lane \(.*, 12 cores\), speed factor 0\.9$/,
+    'on a Ryzen 7 5800X 8 cores, governor powersave, profile low-power, at 3210 MHz end': /^on a .* 8 cores, .*, .*, at .* end$/,
+    'an Intel(R) Xeon(R) 6975P-C at 2.4GHz, a load of 3.5, its governor: performance, a balanced power profile end': /^an .* at .*, a load of 3\.5, .*, .* end$/,
+    'the runner had an AMD EPYC 7763 64-Core Processor and schedutil end': /^the runner had an .* and .* end$/,
+    'an Apple M3 Pro, 12 cores, and the Zarquon 9000 of its own end': /^an .*, 12 cores, and the .* of its own end$/,
+    'a Zarquon, part of its own, 24 cores end': /^a (?!Zarquon).*, part of its own, 24 cores end$/,
+    'on an Intel(R) Core(TM) i7-12700H and a Neoverse-N1, then a Cortex-A76 end': /^on an .* and a .*, then a .* end$/,
+    'the governor is ondemand, or a conservative governor; platform profile: balanced-performance, or the quiet profile end': /^the .*, or a .*; .*, or the .* end$/,
+    // The unit first, a file of the system's, short names, other separators.
+    'read "clock_mhz": 3210, CPU max MHz:      4321.0000, cpu MHz\t\t: 3123.4, then 3210000 kHz, 12 cores end': /^read .*, .*, .*, then .*, 12 cores end$/,
+    'an i7-12700H, an M3 Pro, 12 cores, and ryzen_9_7950x end': /^an .*, an .*, 12 cores, and [^\d]* end$/,
+    'an i7-1165G7, an i7-1068NG7, an i7-860, an i3-N305, or an i7-7Y75 end': /^an <[^\d]*>, an <[^\d]*>, an <[^\d]*>, an <[^\d]*>, or an <[^\d]*> end$/,
+    'left on powersave, then low-power, then schedutil end': /^left on <[^>]*>, then <[^>]*>, then <[^>]*> end$/,
+    'the low power profile, or profile: power saver end': /^the .*, or .* end$/,
+    // A path or a host that holds a processor's name is taken out whole.
+    'in /home/alice/cortex-tools/client-acme/plan.md and /home/xeon/project/x end': /^in <home path> and <home path> end$/,
+    'seen on ryzen-atlas end': /^seen on <host> end$/,
+    // What only looks like one stays.
+    'the performance of a balanced tree: core count 24, 902.7 CPU s, quiet runs, a conservative count, the epic index end': /^the performance of a balanced tree: core count 24, 902\.7 CPU s, quiet runs, a conservative count, the epic index end$/,
+  }
+  // CI's jobs name the runner each ran on.
+  fs.mkdirSync(w.records, { recursive: true })
+  const runner = machineOf('runner-1', { cpu: 'Intel(R) Xeon(R) 6975P-C', power: { governor: null, profile: null }, clock_mhz: null, cores: 4 })
+  fs.writeFileSync(path.join(w.records, 'ci.json'), JSON.stringify({ head: 'a'.repeat(40), runs: [{ name: 'CI', conclusion: 'success', wall_seconds: 9, jobs: [{ name: 'check', wall_seconds: 9, runner: 'linux x64, 4 cores', machine: runner }] }] }))
+  reported(w, { whys: Object.keys(said), suite: { machine: machineOf('ryzen-atlas', { cpu: 'Zarquon 9000' }) } })
+  const r = keptIn(w, 'ST01--session-1')
+  Object.values(said).forEach((want, i) => assert.match(r.loop.faults[i].why, want))
+  const kept = JSON.stringify({ ...r, loop: { ...r.loop, faults: r.loop.faults.slice(0, -1) } })
+  for (const [what, text] of Object.entries({ 'the report in the records': fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'), 'the record on the branch': onBranch(w).text })) assert.doesNotMatch(text, HARDWARE_FIELDS, what)
+  assert.doesNotMatch(kept, HARDWARE_WORDS)
+  assert.doesNotMatch(kept, /\bquiet profile/)
+  const measured = ({ os, arch, cores, kind, load, speed }) => ({ os, arch, cores, kind, load, factor: speed?.factor })
+  const want = { os: 'linux', arch: 'x64', cores: 12, kind: 'linux x64, 12 cores', load: 3.5, factor: 0.9 }
+  assert.deepEqual(measured(suiteOf(r).machine), want)
+  assert.deepEqual(measured(r.ci.runs[0].jobs[0].machine), { ...want, cores: 4 })
+  assert.equal(reportsOn(w).length, 1, 'it is on the branch')
+})
+
+test("ac116a: a retro's entry holds none of them either", () => {
+  const w = world('clean-hardware-retro')
+  const done = w.loop('retro', 'record', proposer(w, 'p1', [assessed('A thing', ['scripts/dev'])], { none: 'on the AMD Ryzen AI 9 HX 999, 12 cores, at 3210 MHz with the governor powersave: no suite grew' }))
+  assert.equal(done.status, 0, done.out + done.err)
+  const [entry] = retrosOn(w)
+  assert.match(entry.test_speed.none, /^on the .*, 12 cores, at .*: no suite grew$/)
+  for (const text of [JSON.stringify(entry), fs.readFileSync(path.join(sharedOf(w), 'retros.jsonl'), 'utf8')]) assert.doesNotMatch(text, HARDWARE_WORDS)
 })
 
 // A key of each kind, written in pieces so no scanner takes this file for one that leaks it.

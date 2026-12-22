@@ -77,16 +77,8 @@ test('ac103a_a_step_that_refuses_the_change_ends_with_next_too', () => {
   assert.match(w.loop('next').out, /^ST01: build: the gate failed at HEAD/)
 })
 
-// A story built to its gate, the code given (docs beside it make the docs reviewer due), the gate's own output returned.
+// A story whose tests are reviewed (the stage `tested`) taken to its gate, the code given (docs beside it make the docs reviewer due), the gate's own output returned.
 const toGate = (w, code) => {
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  assert.equal(w.loop('review', 'brief', 'tests').status, 0)
-  w.reviewer('t1', briefOf(w.records, 'tests'), [])
-  assert.equal(w.loop('review', 'record', 'tests', 't1').status, 0)
   w.commit({ ...code, 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   return w.loop('gate')
 }
@@ -96,7 +88,7 @@ const stamped = (dir) => Object.fromEntries(briefsIn(dir).map((n) => [n, [fs.rea
 const CODE = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/guide.md': '# Guide\n\nThe thing.\n' }
 
 test('ac103b_a_passing_gate_writes_the_briefs_of_the_reviewers_then_due_and_prints_the_line_that_starts_each', () => {
-  const w = world('gate-briefs', fast)
+  const w = world('gate-briefs', { ...fast, at: 'tested' })
   const gate = toGate(w, CODE)
   assert.equal(gate.status, 0, gate.out + gate.err)
   // The general and the docs reviewer are due, nothing else yet (the audit waits for their reviews).
@@ -112,7 +104,7 @@ test('ac103b_a_passing_gate_writes_the_briefs_of_the_reviewers_then_due_and_prin
 
 
 test('ac103b_review_brief_after_the_gate_writes_nothing_new', () => {
-  const w = world('gate-briefs-kept', fast)
+  const w = world('gate-briefs-kept', { ...fast, at: 'tested' })
   const gate = toGate(w, CODE)
   assert.equal(gate.status, 0, gate.out + gate.err)
   const before = stamped(w.records)
@@ -134,16 +126,8 @@ test('ac103b_review_brief_after_the_gate_writes_nothing_new', () => {
 })
 
 test('ac103b_a_failing_gate_writes_no_brief', () => {
-  const w = world('gate-briefs-failed', fast)
+  const w = world('gate-briefs-failed', { ...fast, at: 'tested' })
   const before = (() => {
-    assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-    w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-    w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-    assert.equal(w.loop('red').status, 0)
-    w.answers({ 'test.exit': '0' })
-    assert.equal(w.loop('review', 'brief', 'tests').status, 0)
-    w.reviewer('t1', briefOf(w.records, 'tests'), [])
-    assert.equal(w.loop('review', 'record', 'tests', 't1').status, 0)
     w.commit({ ...CODE, 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
     return briefsIn(w.records)
   })()
@@ -157,7 +141,7 @@ test('ac103b_a_failing_gate_writes_no_brief', () => {
 const LONE = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }
 
 test('ac103b_the_gate_briefs_only_the_reviewers_then_due', () => {
-  const w = world('gate-briefs-due-only', fast)
+  const w = world('gate-briefs-due-only', { ...fast, at: 'tested' })
   const gate = toGate(w, LONE)
   assert.equal(gate.status, 0, gate.out + gate.err)
   assert.deepEqual([...new Set(briefsIn(w.records).filter((n) => !/-tests-/.test(n)).map((n) => n.replace(/^review-brief-(\w+)-.*$/, '$1')))], ['general'], 'no docs touched, no docs brief')
@@ -165,7 +149,7 @@ test('ac103b_the_gate_briefs_only_the_reviewers_then_due', () => {
 })
 
 test('ac103b_a_second_gate_after_a_fixed_finding_briefs_the_reviewer_of_the_fixes', () => {
-  const w = world('gate-briefs-fix', fast)
+  const w = world('gate-briefs-fix', { ...fast, at: 'tested' })
   assert.equal(toGate(w, LONE).status, 0)
   w.reviewer('a1', briefOf(w.records, 'general'), [finding])
   assert.equal(w.loop('review', 'record', 'general', 'a1').status, 0)
@@ -180,7 +164,7 @@ test('ac103b_a_second_gate_after_a_fixed_finding_briefs_the_reviewer_of_the_fixe
 })
 
 test('ac103a_the_steps_that_stop_short_of_done_end_with_next_too', () => {
-  const w = world('steps-stop-short', fast)
+  const w = world('steps-stop-short', { ...fast, at: 'tested' })
   assert.equal(toGate(w, LONE).status, 0)
   // Not ready: no review yet.
   const ready = w.loop('ready')
@@ -206,7 +190,7 @@ test('ac103a_ci_ends_with_next_while_it_runs_and_when_it_failed', () => {
 })
 
 test('ac103b_once_the_briefs_are_written_next_says_to_run_the_reviewers_with_one_command', () => {
-  const w = world('gate-briefs-run', fast)
+  const w = world('gate-briefs-run', { ...fast, at: 'tested' })
   const gate = toGate(w, CODE)
   assert.equal(gate.status, 0, gate.out + gate.err)
   const last = gate.out.trimEnd().split('\n').slice(-3).join('\n')

@@ -61,7 +61,7 @@ test('a change to the specs alone that touches the declaration needs the archite
 const TOML = 'docs/design/architecture/architecture.toml'
 
 test('once the architecture reviewer has read a change, a fix that changes the declaration, its check or a decision record calls it again on the fixes since', () => {
-  const w = world('architecture-again')
+  const w = world('architecture-again', { at: 'tested' })
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [TOML]: '[contexts]\n' })
   reviewBy(w, w.records, 'general', 'g1', [{ severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
   reviewBy(w, w.records, 'docs', 'd1')
@@ -145,7 +145,7 @@ test('a change to the specs alone calls the architecture reviewer again when a f
 })
 
 test('a decision record calls the architecture reviewer at its first review', () => {
-  const w = world('architecture-decision')
+  const w = world('architecture-decision', { at: 'tested' })
   const record = 'docs/design/decisions/d-009-a-choice.md'
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [record]: '# D-009: A choice\n' })
   reviewBy(w, w.records, 'general', 'g1')

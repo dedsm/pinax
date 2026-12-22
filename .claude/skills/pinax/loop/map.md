@@ -45,6 +45,12 @@ the gate, once per commit, and what a pull request and a landing ask of it.
 - `land` 892–964
 - `ci` 1077–1289
 
+## hardware.mjs
+what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
+
+- `detailOf` 13–18
+- `hardwarePasses` 59–67
+
 ## lib.mjs
 what the build loop's scripts share.
 
@@ -139,32 +145,32 @@ what the build loop's scripts share.
 - `KINDS` 1000–1000
 - `tableOf` 1004–1008
 - `kindsAt` 1018–1025
-- `reportToday` 1038–1070
-- `writtenToday` 1074–1077
-- `baselineToday` 1080–1087
-- `ciWaitOf` 1092–1102
-- `projectDir` 1106–1109
-- `sessionId` 1110–1114
-- `agentOf` 1117–1123
-- `briefedAgent` 1127–1134
-- `finalJson` 1146–1161
-- `options` 1164–1177
-- `treeOf` 1182–1187
-- `recordAt` 1190–1193
-- `recordFile` 1195–1195
-- `atCommit` 1198–1198
-- `unsquash` 1205–1220
-- `changeOf` 1222–1225
-- `keepCommits` 1228–1237
-- `SEVERITIES` 1241–1241
-- `TEXT` 1246–1246
-- `findingsSchema` 1247–1263
-- `readerAgent` 1268–1278
-- `readerTools` 1281–1281
-- `readerAllowed` 1295–1298
-- `READER_RUNS` 1300–1300
-- `readerRuns` 1388–1404
-- `readerEffort` 1409–1409
+- `reportToday` 1086–1092
+- `writtenToday` 1125–1128
+- `baselineToday` 1131–1138
+- `ciWaitOf` 1143–1153
+- `projectDir` 1157–1160
+- `sessionId` 1161–1165
+- `agentOf` 1168–1174
+- `briefedAgent` 1178–1185
+- `finalJson` 1197–1212
+- `options` 1215–1228
+- `treeOf` 1233–1238
+- `recordAt` 1241–1244
+- `recordFile` 1246–1246
+- `atCommit` 1249–1249
+- `unsquash` 1256–1271
+- `changeOf` 1273–1276
+- `keepCommits` 1279–1288
+- `SEVERITIES` 1292–1292
+- `TEXT` 1297–1297
+- `findingsSchema` 1298–1314
+- `readerAgent` 1319–1329
+- `readerTools` 1332–1332
+- `readerAllowed` 1346–1349
+- `READER_RUNS` 1351–1351
+- `readerRuns` 1439–1455
+- `readerEffort` 1460–1460
 
 ## loop.mjs
 the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run on the host with node.
@@ -180,20 +186,20 @@ the loop's map (map.md beside it), generated from the loop's code: each file of 
 ## records.mjs
 the loop's records (each run's report, each retro's entry) written clean and shared through the repository, on a branch of origin of their own (the config's recordsBranch), so every machine's tally, health and retro count every machine's (D-037).
 
-- `sameCheckout` 158–158
-- `whoOf` 170–177
-- `cleanRecord` 216–255
-- `landedAt` 268–268
-- `fetchRecords` 287–295
-- `runsOf` 331–344
-- `retrosOf` 346–349
-- `buildMinutesOf` 352–363
-- `keepReport` 366–370
-- `keepRetro` 371–374
-- `shareRecords` 419–456
-- `shareText` 460–465
-- `readRecords` 467–475
-- `records` 482–539
+- `sameCheckout` 161–161
+- `whoOf` 173–180
+- `cleanRecord` 235–282
+- `landedAt` 295–295
+- `fetchRecords` 314–322
+- `runsOf` 358–371
+- `retrosOf` 373–376
+- `buildMinutesOf` 379–390
+- `keepReport` 393–397
+- `keepRetro` 398–401
+- `shareRecords` 448–485
+- `shareText` 489–494
+- `readRecords` 496–504
+- `records` 513–599
 
 ## red.mjs
 the proof that a story's tests failed before its code.
@@ -234,25 +240,25 @@ a run's span, and what the session and its agents spent in it (P32): the one rea
 ## tally.mjs
 the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037; AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every few landed stories, or on a threshold newly crossed.
 
-- `reports` 93–102
-- `windowOf` 107–107
-- `shellKind` 135–160
-- `sleepSeconds` 164–177
-- `shellReads` 178–178
-- `ranOf` 248–254
-- `builds` 261–272
-- `modelTrialBuilds` 275–281
-- `regressionsOf` 287–288
-- `baselineOf` 368–393
-- `factsOf` 659–666
-- `defectsOf` 696–713
-- `tallyOf` 939–1260
-- `PRINTED` 1350–1350
-- `measuresOver` 1369–1369
-- `tally` 1371–1391
-- `health` 1404–1420
-- `proposalsSchema` 1428–1451
-- `retro` 1624–1638
+- `reports` 98–107
+- `windowOf` 114–114
+- `shellKind` 142–167
+- `sleepSeconds` 171–184
+- `shellReads` 185–185
+- `ranOf` 255–261
+- `builds` 268–279
+- `modelTrialBuilds` 282–288
+- `regressionsOf` 294–295
+- `baselineOf` 375–400
+- `factsOf` 667–674
+- `defectsOf` 704–721
+- `tallyOf` 948–1270
+- `PRINTED` 1369–1369
+- `measuresOver` 1388–1388
+- `tally` 1390–1410
+- `health` 1423–1440
+- `proposalsSchema` 1448–1471
+- `retro` 1644–1658
 
 ## touches.mjs
 whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop jobs run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.
