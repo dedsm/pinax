@@ -2493,3 +2493,58 @@ build's dollars, and a few seconds for the fetch and the push.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST116: Loop XLVI: the records name no hardware, today's models are priced, and the step ceiling holds warm
+
+Three faults of the records and the measures met by ST115's build on 2026-12-22, before any machine's earlier records
+are carried onto the public branch. The first changes what D-037 decided (that the processor, the clock and the power
+settings are published as measured), by the decision of 2026-12-22: a record names no hardware past its core count. The
+copy of ST115's report already published is replaced, and stays readable in the branch's history, which is accepted: the
+branch is never force-pushed. Each suite measure of a record names the machine's processor model, its power state
+(the governor and the profile) and its clock, which say what hardware a person uses and which no measure needs: the
+machine's identity tells machines apart, its core count and load say whether a run was noisy, and the speed factor sets
+its seconds. The builders and reviewers now run on Opus 5.6 and Sonnet 5.6, which the loop's price table lacks, so
+ST115's 31 million tokens count as $0.00 and pull down the median of its window. And the ceiling of the loop tests'
+steps (1,700) is checked against the steps a run made, which are fewer when its snapshots are warm: ST115's suite
+passed warm at 1,699 steps while the same suite ran 1,751 cold.
+
+- **AC116a** `test`: a report or a retro's entry the loop writes holds no processor model, no power state and no clock,
+  as a field or in a sentence (a measure's line that says what the check was measured on); it keeps the operating
+  system, the architecture, the core count, the load and the speed factor. A machine's builds from before and after
+  this story, whose records do and do not name the processor, are still set against each other, and two machines'
+  never are.
+- **AC116b** `test`: what `records carry` writes and publishes holds none of them either; and a record already on the
+  branch that holds what cleaning takes out (a home path, a person's name, a host name, or a detail AC116a names) is
+  shown by it, with the fields named, and replaced there by its cleaned copy, in a new commit on the branch's tip,
+  with `--push`, whichever machine wrote it: run again it adds and replaces nothing, and the run is counted once, with
+  the same dollars and minutes. A published record that holds an email address or a key is named, with its field, and
+  left as it is for a person, the command exiting 1. The build proves it on planted records and never runs it on the branch `origin` holds.
+- **AC116c** `test`: a request on Opus 5.6 or Sonnet 5.6 is priced at the rates the pricing page gives (read on
+  2026-12-22, dollars per million tokens: Opus 5.6 input 4, output 20, cache read 0.20, cache write 5 for five minutes
+  and 8 for an hour; Sonnet 5.6 input 2, output 10, cache read 0.10, cache write 2.50 and 4), and a landed build whose
+  report was written while its models had no price is counted by health and the tally at its tokens' price, never at
+  $0.00. Such a report keeps one count of cache writes, so all of them are priced at the hour's rate, the same in every
+  clone (ST115's builder wrote 561,204 tokens to the cache: $4.49), and its dollars by step, which it kept no tokens
+  for, are named as not measured. One whose models still have no price is named and left out of every median of dollars.
+- **AC116d** `test`: the ceiling of the loop tests' steps gives one verdict for one suite, whether its snapshots are
+  cold or warm: a suite past the ceiling when cold fails when warm too, and the count printed is the same.
+- **AC116e** `doc`: D-037, amended with the decision of 2026-12-22 and what the branch's history still holds, and the
+  loop's README say which of a machine's details a record holds and which it never
+  does, and that `records carry` also replaces a published record; the README says how the ceiling counts.
+- **AC116f** `person`: ST115's published report is replaced by its cleaned copy once what the command shows was read,
+  and the branch's tip then names no processor, power state or clock.
+
+Brain's behaviour (brain.py lines): — (the loop's own records and measures)
+
+Expectations: no change in a build's dollars or minutes; ST115's build counted at its price; the suite within its
+ceiling when cold, 51 steps fewer than ST115 left it, by tests that start at a stage the harness snapshots.
+
+- **Size**: S: three small corrections of what a build records and is judged by, kept together because each was met by
+  the same build, the carried records wait for the first, and each alone would pay a build's fixed cost for little.
+- **Risk**: high: AC116a and AC116b decide what is published on a public repository, past recall, and AC116b rewrites
+  records another machine published, so a security reviewer reads them; `.claude/**` alone would be medium.
+- **Status**: open
+- **Depends on**: ST115
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
