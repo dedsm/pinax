@@ -2,9 +2,10 @@
 // into M0.01zf), however the run ends. It reads, under $CLAUDE_CONFIG_DIR/projects/ (by default ~/.claude/projects/),
 // the checkout's project directory: the session's transcript (<session>.jsonl, the session CLAUDE_CODE_SESSION_ID
 // names) and each agent it started (<session>/subagents/agent-<id>.jsonl and its meta), and the story's own records
-// (its events, gates, red and review records). It writes <records>/<story>/report.json, keeps a copy in the clone's shared
-// git directory (pinax-loop/reports/<story>--<session>.json, one per run, a session's later report replacing its
-// earlier one), where the tally finds it once the worktree is gone (P10), and prints one line, last.
+// (its events, gates, red and review records). It writes <records>/<story>/report.json, cleaned of what no record may
+// hold, keeps a copy in the clone's shared git directory (pinax-loop/reports/<story>--<session>.json, one per run, a
+// session's later report replacing its earlier one), where the tally finds it once the worktree is gone (P10), shares it
+// with every other clone (records.mjs, D-037), and prints one line, then what became of its push.
 //
 // The run counts over its span (span.mjs, P32): a feat build from its first brief in the session, a change to the specs
 // alone from its own first event, to now, less the session's other runs nested in it, read from every report of the
@@ -15,6 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
 import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
+import { cleanRecord, keepReport, shareRecords, shareText, whoOf } from './records.mjs'
 import { baselineOf, builds, measuresOver } from './tally.mjs'
 import {
   READER_RUNS,
@@ -406,6 +408,8 @@ export const report = async (args) => {
       ? { number: merged.pr?.number ?? null, url: merged.pr?.url ?? null, branch: merged.branch || null, head: merged.built || merged.head, squash: merged.squash || null, merge: merged.merge, merged_by: merged.by === 'outside the loop' ? 'outside the loop' : 'the loop', commits: (ownCommits || merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject })) }
       : null,
     at: now(),
+    // When its merge landed it, the merge commit's own time, whoever merged it and whenever it is reported: the retro counts builds by it; null for one that merged nothing.
+    landed_at: merged?.merge ? git(['show', '-s', '--format=%cI', merged.merge], { cwd: root, allow: true }) || null : null,
     session,
     // The span the run counted over: its start, its end and the session's runs nested in it, left out (P32).
     span: spanRecord({ ...span, end: Math.max(Date.now(), ...entries.map((e) => ms(e.end)).filter(Number.isFinite)) }),
@@ -460,7 +464,10 @@ export const report = async (args) => {
   // Landed, the loop that runs this is the landed one (loop.mjs fetches the base before it takes its copy for a report):
   // its measures run once over this build's report, so a measure the story adds shows on its own build.
   if (status === 'landed') out.measures = { loop: loop.commit || null, lines: measuresOver(root, cfg, [out]) }
-  writeJson(path.join(dir, 'report.json'), out)
-  writeJson(path.join(sharedDir(root), 'reports', `${story}--${session}.json`), out)
-  return { data: out, text: line, story, fields: { status, kind } }
+  // Clean before it is written anywhere, then shared with every other clone; a push that fails leaves it waiting.
+  const { record } = cleanRecord(whoOf(root, cfg), out)
+  writeJson(path.join(dir, 'report.json'), record)
+  keepReport(root, record)
+  const shared_as = shareText(cfg, shareRecords(root, cfg))
+  return { data: record, text: [record.line, shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
 }

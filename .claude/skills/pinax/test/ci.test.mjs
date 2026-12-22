@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, world, RED, pushStory, reviewBy, nextOf, specDir } from './harness.mjs'
+import { EPIC, world, RED, reviewBy, nextOf, specDir } from './harness.mjs'
 
 test('a red CI run asks for its fix before the next story', () => {
   const w = world('ci-red')
@@ -52,8 +52,7 @@ test('the ci step returns while a run goes on, says it is still running, and nex
 })
 
 test('a change pushed by hand still gets its CI verdict and its report once it is in the base', () => {
-  const w = world('hand-push')
-  pushStory(w, { push: false })
+  const w = world('hand-push', { at: 'ready' })
   w.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
   let next = nextOf(w)
   assert.equal(next.step, 'ci', next.why)

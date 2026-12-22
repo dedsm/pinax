@@ -62,6 +62,7 @@ import {
   writeJson,
 } from './lib.mjs'
 import { mapOf } from './map.mjs'
+import { fetchRecords } from './records.mjs'
 import { builds, modelTrialBuilds, regressionsOf, reports } from './tally.mjs'
 
 const ENTRY = `node ${config().home}/loop.mjs`
@@ -444,6 +445,8 @@ const planFrom = (root, cfg, out, story, criteria, saved, declared, spec, doneCo
 export const brief = async (args) => {
   const root = top()
   const cfg = config()
+  // A model trial's builds are counted over every machine's: with origin out of reach, as this clone last fetched them.
+  const { why: behind } = fetchRecords(root, cfg)
   const plan = planOf(root, cfg, args, 'usage: brief <epic> [<story>]')
   if (plan.status) return plan
   const { out, saved, story, criteria, declared, doneCommands, changed, fromDiff, spec, level } = plan
@@ -503,6 +506,7 @@ export const brief = async (args) => {
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.model_trial ? ` (the model trial ${record.models.builder.model_trial})` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
+    ...(behind ? [`records: origin could not be reached (${behind}): a model trial's builds are counted from what the clone has, and may be behind`] : []),
     referenceLine(record.reference),
     ...(record.map
       ? [
@@ -529,6 +533,8 @@ export const start = async (args) => {
   if (!args[1]) refuse('usage: start <epic> <story>')
   const root = top()
   const cfg = config()
+  // Its output is a command line and nothing more: the session's own brief says when the count may be behind.
+  fetchRecords(root, cfg)
   const plan = planOf(root, cfg, args, 'usage: start <epic> <story>')
   if (plan.status) return plan
   const { builder } = plan

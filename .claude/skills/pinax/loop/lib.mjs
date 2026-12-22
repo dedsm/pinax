@@ -96,6 +96,25 @@ export const blobAt = (root, rev, rel) => {
   return out
 }
 
+// A git blob's id of the bytes given, as git hashes them.
+export const blobId = (bytes) => crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
+// The bytes of each object named (`<id>`, or `<commit>:<path>`), in order, from one `git cat-file --batch`, which answers
+// each name in turn with "<oid> blob <size>\n<bytes>\n", or "<name> missing\n".
+export const blobsOf = (root, names) => {
+  if (!names.length) return []
+  const batch = spawnSync('git', ['cat-file', '--batch'], { cwd: root, input: names.map((n) => `${n}\n`).join(''), maxBuffer: 256 * 1024 * 1024 })
+  if (batch.error || batch.status !== 0) fault(`git cat-file --batch failed: ${batch.error || batch.stderr}`)
+  let at = 0
+  return names.map((name) => {
+    const eol = batch.stdout.indexOf(10, at)
+    const header = eol < 0 ? '' : batch.stdout.toString('utf8', at, eol)
+    const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1] ?? NaN)
+    if (Number.isNaN(size) || eol + 1 + size > batch.stdout.length) fault(`cannot read ${name}: ${header || 'no answer'}`)
+    at = eol + 1 + size + 1
+    return batch.stdout.subarray(eol + 1, eol + 1 + size)
+  })
+}
+
 export const top = (cwd = process.cwd()) => {
   const root = git(['rev-parse', '--show-toplevel'], { cwd, allow: true })
   if (!root) refuse(`${cwd} is not in a git work tree: run the loop from the worktree that builds the story`)
@@ -518,8 +537,8 @@ export const recordsOf = (root, cfg, story) => path.join(root, cfg.records, stor
 export const allRecords = (root, cfg) => path.join(root, cfg.records)
 // A run's brief record; `fallback` when it has none.
 export const readBrief = (dir, fallback = null) => readJson(path.join(dir, 'brief.json'), fallback)
-// The clone's shared git directory, where the loop keeps what every worktree shares and outlives any of them: when the
-// retro was last done, and a copy of every run's report (P10).
+// The clone's shared git directory, where the loop keeps what every worktree shares and outlives any of them: each retro
+// held here, and a copy of every run's report (P10), which records.mjs shares with every other clone.
 export const sharedDir = (root) => path.join(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root }), 'pinax-loop')
 
 // A change to the specs alone: commits since the base, every path they change an epic or a docs page (the config's

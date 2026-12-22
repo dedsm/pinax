@@ -52,8 +52,7 @@ test("a landed story whose CI was red, or not yet seen to its end, is not left f
 })
 
 test('a change rebased and pushed by hand is found in the base by its patches, and its CI followed there', () => {
-  const w = world('hand-rebase')
-  pushStory(w, { push: false })
+  const w = world('hand-rebase', { at: 'ready' })
   w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')
   w.sh(['git', 'fetch', '-q', 'origin'])
   w.sh(['git', 'rebase', '-q', 'origin/main'])

@@ -30,6 +30,14 @@ stories still open (`scripts/dev epic next`), each story's open decisions, the p
 loop, a choice to revisit) becomes a story or a criterion of one, through the spec path; a decision the owner must take
 is a story's open decision or a proposal, asked of the owner and recorded where it lives once answered.
 
+The loop's records (each run's report, each retro's entry) are shared the same way, on a branch of `origin` of their own,
+`loop-records` (D-037): `report` and the retro push them, and `health`, the tally and the retro fetch them first, so each
+counts every machine's builds with nothing done by hand. A line that says a record waits needs nothing: it goes with the
+next push. A line that says a record is not pushed names the file and the field to clean by hand. What a machine recorded
+before they were shared is carried once in each clone, by the owner, since the repository is public and a push cannot be
+taken back: `node .claude/skills/pinax/loop/loop.mjs records carry` shows what it would publish and writes it under
+`tmp/loop/carry/` to be read, and `records carry --push` publishes it. The driver never runs it with `--push` unasked.
+
 ## Building a story
 
 1. `scripts/dev epic next` (or `--story <id>`) says which stories are ready: their dependencies landed, no open

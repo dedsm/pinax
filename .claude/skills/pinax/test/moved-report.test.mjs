@@ -9,8 +9,7 @@ import { LOOP, world, pushStory, nextOf, reportOf as plantedReport } from './har
 import { LANE, byOtherHands, ciOf, fast, gateAt, otherCode, rebaseHere, remoteRev, reportOf } from './harness-ci.mjs'
 
 test("ac110c: red's proof survives a rebase after push, and main's newer commits are never counted in it", () => {
-  const w = world('ac110c-red', fast)
-  pushStory(w, { push: false })
+  const w = world('ac110c-red', { ...fast, at: 'ready' })
   // main moves before the push: the story's commits are rebased, red's proof standing by their patch.
   w.land(LANE, 'feat(kernel): another lane')
   rebaseHere(w)
@@ -69,6 +68,7 @@ test('ac110d: a pull request merged outside the loop, its CI passed, is reported
   assert.equal(r.pull_request.merge, merge)
   assert.equal(r.pull_request.number, 5)
   assert.match(r.pull_request.merged_by, /outside the loop/)
+  assert.equal(Date.parse(r.landed_at), Date.parse(w.sh(['git', '-C', w.remote, 'show', '-s', '--format=%cI', merge])), 'it landed when it was merged, not when it was pushed')
   assert.equal(nextOf(w).step, 'done')
 })
 

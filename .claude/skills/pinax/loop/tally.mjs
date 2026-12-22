@@ -1,11 +1,11 @@
-// tally.mjs: the retro's tally, a script over every run's report in every worktree of the clone (AC16, AC25), the
-// health line that follows each landed story with no agent, and when the retro is due (AC26): every few landed stories,
-// or on a threshold newly crossed. It reads each run's own transcripts too, found by the report's session under
-// Claude Code's projects folder, for what a report does not keep: every read a role made, the shell's included, and
+// tally.mjs: the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037;
+// AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every few
+// landed stories, or on a threshold newly crossed. It reads each run's own transcripts too, found by the report's session
+// under Claude Code's projects folder, for what a report does not keep: every read a role made, the shell's included, and
 // each shell command's kind and the tokens its output carries into later turns (AC32, AC37). The retro's one proposing
 // agent reads the tally; its proposals, read from its own transcript, go into the project's list (the config's
 // proposals, a spec the spec path takes), each with an id and a state, and David's decision on each is recorded there
-// (AC31). When the retro was last done is kept in the clone's shared git directory, where every worktree finds it.
+// (AC31). When the retro was last done is the latest retro held on any machine.
 // Before the proposer proposes, a script gives it the loop's facts: each file of the loop with the guarantees it
 // enforces (retro brief, retro facts); each proposal it records carries those facts, its expectations in the tally's
 // own units and its advice, and waits for David whatever its advice. The tally judges each landed loop change once
@@ -16,6 +16,7 @@
 // M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
+import { buildMinutesOf, cleanRecord, keepRetro, landedAt, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
 import { add, zero } from './span.mjs'
 import {
   CLASS_WORDS,
@@ -31,7 +32,6 @@ import {
   builderEffort,
   baselineToday,
   byTime,
-  ciWaitOf,
   config,
   finalJson,
   git,
@@ -53,7 +53,6 @@ import {
   sameModel,
   trialEffort,
   sessionId,
-  sharedDir,
   splitText,
   tableOf,
   top,
@@ -87,60 +86,20 @@ const WITH_SUB = new Set(['git', 'dev', 'cargo', 'nix', 'npm', 'npx', 'gh'])
 // A tool's output in tokens, at about four characters a token: a transcript keeps the text, not its count.
 const CHARS_PER_TOKEN = 4
 
-// Every report in every worktree of the clone, oldest first: each story's report.json, then each report kept in the
-// shared git directory (P10), so a build whose worktree is gone is still tallied. A report found twice (a worktree's and
-// its copy) counts once, the worktree's. Each is read as it is written (EP16's AC109): one in a shape from before D-012,
-// the span (P32) or the kind is never mapped or read again, but named in `passedOver`, with why, and passed over.
-export const reports = (root, cfg, passedOver = []) => {
-  const trees = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '')
-    .split('\n')
-    .filter((l) => l.startsWith('worktree '))
-    .map((l) => l.slice('worktree '.length))
-  const out = []
-  const seen = new Set()
-  const kept = path.join(sharedDir(root), 'reports')
-  const found = [...new Set([root, ...trees])].flatMap((tree) => {
-    const folder = path.join(tree, cfg.records)
-    try {
-      return fs
-        .readdirSync(folder, { withFileTypes: true })
-        .filter((e) => e.isDirectory() && fs.existsSync(path.join(folder, e.name, 'report.json')))
-        .map((e) => ({ tree, file: path.join(folder, e.name, 'report.json') }))
-    } catch {
+// Every run any machine reported, oldest first, each once (records.mjs's runsOf: this clone's worktrees and shared git
+// directory, then the records' branch as last fetched). Each is read as it is written (EP16's AC109): one in a shape from
+// before D-012, the span (P32) or the kind is never mapped or read again, but named in `passedOver`, with why, and passed
+// over.
+export const reports = (root, cfg, passedOver = []) =>
+  runsOf(root, cfg, { passedOver })
+    .flatMap(({ record, where, file }) => {
+      // Read at today's prices (ST96), whatever table priced it.
+      const today = reportToday(cfg.prices, record)
+      if (today) return [{ ...today, where }]
+      passedOver.push({ file, why: `priced at the table read ${record.usage.prices}, which the config does not keep` })
       return []
-    }
-  })
-  let copies = []
-  try {
-    copies = fs.readdirSync(kept).filter((n) => n.endsWith('.json')).sort()
-  } catch {
-    copies = []
-  }
-  found.push(...copies.map((n) => ({ tree: kept, file: path.join(kept, n), copy: true })))
-  const runs = new Set()
-  for (const { tree, file, copy } of found) {
-    if (seen.has(fs.realpathSync(file))) continue
-    seen.add(fs.realpathSync(file))
-    const r = readJson(file)
-    if (!r || typeof r !== 'object') continue
-    const why = oldShape(r)
-    if (why) {
-      passedOver.push({ file, why })
-      continue
-    }
-    // Read at today's prices (ST96), whatever table priced it.
-    const today = reportToday(cfg.prices, r)
-    if (!today) {
-      passedOver.push({ file, why: `priced at the table read ${r.usage.prices}, which the config does not keep` })
-      continue
-    }
-    const key = `${r.story}\0${r.session || ''}\0${r.at || ''}`
-    if (copy && runs.has(key)) continue
-    runs.add(key)
-    out.push({ ...today, where: tree })
-  }
-  return out.sort(byTime)
-}
+    })
+    .sort(byTime)
 
 const sizeOf = (r) => r.size?.declared || r.size?.size || null
 // The risk a build declared, its forecast's: a window, of health and of the judge, is a size and that risk (P33, P40).
@@ -148,20 +107,6 @@ const riskOf = (r) => r.forecast?.risk?.predicted?.declared || null
 export const windowOf = (r) => [sizeOf(r), riskOf(r)].filter(Boolean).join(' ')
 // A build's measured lines, its code and its tests as its gate counted them; null when none were.
 const measuredLines = (r) => (Number.isFinite(r.size?.lines) ? r.size.lines : Number.isFinite(r.size?.code) ? r.size.code + (r.size.tests || 0) : null)
-// A build's own minutes (P22): its run's, less what it waited on CI from push to the verdict. A report from before
-// records none: its wait is read from its story's events where a checkout still holds them, else it counts whole.
-const buildMinutesOf = (root, cfg, r) => {
-  if (Number.isFinite(r.usage?.build_minutes)) return r.usage.build_minutes
-  if (!Number.isFinite(r.usage?.minutes)) return null
-  if (r.build_minutes_read === undefined) {
-    const file = [r.where, root].map((w) => w && path.join(w, cfg.records, r.story, 'events.jsonl')).find((f) => f && fs.existsSync(f))
-    const start = Date.parse(r.span?.start || '')
-    const end = Date.parse(r.span?.end || '')
-    const inside = (t) => Number.isFinite(t) && (!Number.isFinite(start) || t >= start) && (!Number.isFinite(end) || t <= end)
-    r.build_minutes_read = file ? round(Math.max(0, r.usage.minutes - ciWaitOf(readLines(file), inside)), 1) : r.usage.minutes
-  }
-  return r.build_minutes_read
-}
 // Dollars against lines (P48): the least-squares line through the counted builds whose lines were measured, so a
 // build's dollars are read against what its lines predict; null with fewer than three such builds.
 const fitOf = (rs) => {
@@ -384,25 +329,32 @@ const verdictText = (m, cfg) => {
 }
 
 // Each role's tool calls and requests in a report, read from the run's own transcripts, a call's `at` the index of its
-// request in the role's list: none for a role whose transcripts are gone.
+// request in the role's list. They stay on the machine that ran it: a role any of whose agents' is not here is in no
+// `byRole`, since what is left of it would read as all of it.
 // Each agent's first request is named in `starts`, so a measure of one request after another never joins two agents.
 // Read once per report: the role measures and the loop changes' windows both ask.
 const seenByReport = new WeakMap()
 const transcriptsOf = (r) => {
   if (seenByReport.has(r)) return seenByReport.get(r)
-  const file = sessionFile(r.session)
+  const session = sessionFile(r.session)
   const byRole = {}
+  const missing = new Set()
   seenByReport.set(r, byRole)
-  if (!file) return byRole
   for (const a of r.usage?.agents || []) {
-    const own = a.role === 'builder' ? file : path.join(path.dirname(file), r.session, 'subagents', `agent-${a.id}.jsonl`)
-    if (!fs.existsSync(own)) continue
-    const { calls, requests } = a.role === 'builder' ? callsOf(own, a.start, a.end) : callsOf(own, null, null)
+    const started = session && path.join(path.dirname(session), r.session, 'subagents', `agent-${a.id}.jsonl`)
+    // The builder's is the session's; a reviewer's an agent of it, or a session of its own the loop started (D-035).
+    const own = a.role === 'builder' ? session : started && fs.existsSync(started) ? started : sessionFile(a.id)
+    const { calls, requests } = !own ? { calls: [], requests: [] } : a.role === 'builder' ? callsOf(own, a.start, a.end) : callsOf(own, null, null)
+    if (!requests.length) {
+      missing.add(a.role)
+      continue
+    }
     const x = (byRole[a.role] = byRole[a.role] || { calls: [], requests: [], starts: [] })
     x.starts.push(x.requests.length)
     x.calls.push(...calls.map((c) => ({ ...c, at: c.at + x.requests.length })))
     x.requests.push(...requests)
   }
+  for (const role of missing) delete byRole[role]
   return byRole
 }
 
@@ -1063,12 +1015,13 @@ export const tallyOf = (root, cfg, found = null) => {
   const speed = { ...speedHealthOf(cfg, measuredSpeed), ...speedTallyOf(cfg, measuredSpeed, every) }
 
   // Where each role's work went, by dollars and by kind of token, and how much of it read facts a script could give:
-  // every read, the shell's included where the run's transcripts are still there.
+  // every read, the shell's included, of the runs whose transcripts are here; the others are named as not measured, never
+  // given their report's count, which holds none of the shell's.
   const roles = new Map()
   const shell = new Map()
   // How the builder waited, by the size its build declared: the seconds its sleeps slept and the commands its shell moved to
   // the background, read from its transcript.
-  const waits = { builds: 0, sleeps: 0, sleep_seconds: 0, asked: 0, background: 0, by_size: {} }
+  const waits = { builds: 0, not_measured: [], sleeps: 0, sleep_seconds: 0, asked: 0, background: 0, by_size: {} }
   for (const r of lastLanded) {
     const seen = transcriptsOf(r)
     for (const [role, v] of Object.entries(r.usage?.roles || {})) {
@@ -1079,7 +1032,7 @@ export const tallyOf = (root, cfg, found = null) => {
         turns: 0,
         tools: {},
         builds: 0,
-        reads: { calls: 0, shell: 0, from_transcripts: 0 },
+        reads: { calls: null, shell: null, from_transcripts: 0, not_measured: [] },
         by_kind: Object.fromEntries(KINDS.map((k) => [k, 0])),
       }
       x.dollars += v.dollars || 0
@@ -1096,7 +1049,8 @@ export const tallyOf = (root, cfg, found = null) => {
         x.reads.calls += shellReads0 + calls.filter((c) => FACT_TOOLS.has(c.name)).length
         x.reads.from_transcripts += 1
       } else {
-        x.reads.calls += Object.entries(v.tools || {}).filter(([k]) => FACT_TOOLS.has(k)).reduce((a, [, n]) => a + n, 0)
+        x.reads.not_measured.push(r.story)
+        if (role === 'builder') waits.not_measured.push(r.story)
       }
       if (role === 'builder' && calls) {
         const mine = (waits.by_size[sizeOf(r) || 'none'] = waits.by_size[sizeOf(r) || 'none'] || { builds: 0, sleeps: 0, sleep_seconds: 0, asked: 0, background: 0 })
@@ -1188,10 +1142,12 @@ export const tallyOf = (root, cfg, found = null) => {
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
   // When the retro is due: every few landed stories since the last retro, or a threshold newly crossed.
-  const retros = readLines(path.join(sharedDir(root), 'retros.jsonl'))
-  const lastRetro = retros[retros.length - 1] || { landed: 0, crossed: [] }
+  // The last retro is the latest held on any machine, and a build counts by when it landed: a clone learns of another's
+  // builds and retros in any order, so a count kept at the retro would tell nothing.
+  const retros = retrosOf(root, cfg)
+  const lastRetro = retros[retros.length - 1] || { crossed: [] }
   const landed = every.length
-  const since = landed - (lastRetro.landed || 0)
+  const since = lastRetro.at ? every.filter((r) => landedAt(r) > Date.parse(lastRetro.at)).length : landed
   const keys = crossed.map((c) => `${c.size} ${c.measure}`)
   const fresh = keys.filter((k) => !(lastRetro.crossed || []).includes(k))
   const due = since >= cfg.retro.every || fresh.length > 0
@@ -1303,6 +1259,8 @@ export const tallyOf = (root, cfg, found = null) => {
   }
 }
 
+// The runs a measure read from transcripts could not be taken of: theirs are on the machine that ran them.
+const notHere = (stories) => (stories.length ? `, not measured in ${stories.join(', ')} (no transcripts on this machine)` : '')
 // What the tally prints, a measure's lines under its key (the config's measures, ST80), each key's lines from the tally
 // and the config.
 const LINES = {
@@ -1319,7 +1277,7 @@ const LINES = {
   roles: (t, cfg) => t.roles.map(
     (r) =>
       `role ${r.role}: ${money(r.dollars)} (cache writes ${money(r.by_kind.cache_write)}, cache reads ${money(r.by_kind.cache_read)}, input ${money(r.by_kind.input)}, output ${money(r.by_kind.output)}), ` +
-      `${r.turns} turns, ${r.calls} tool calls, ${r.reads.calls} reads (${r.reads.shell} through the shell)`,
+      `${r.turns} turns, ${r.calls} tool calls, ${r.reads.from_transcripts ? `${r.reads.calls} reads (${r.reads.shell} through the shell)` : 'no reads measured'}${notHere(r.reads.not_measured)}`,
   ),
   shell: (t, cfg) => [
     ...t.shell.slice(0, 8).map((k) => `builder's shell ${k.kind}${k.read ? ' (reads)' : ''}: ${k.calls} calls, ${grouped(k.output_tokens)} tokens out, ${grouped(k.carried_tokens)} carried into later turns (${money(k.carried_dollars)})`),
@@ -1329,6 +1287,7 @@ const LINES = {
           ...Object.entries(t.waits.by_size).map(([size, x]) => `builder's shell waits ${size}: ${x.builds} build${x.builds === 1 ? '' : 's'}, ${x.sleeps} sleeps for ${grouped(x.sleep_seconds)} s, ${x.background} moved to the background, ${x.asked} asked to run there`),
         ]
       : []),
+    ...(t.waits.not_measured.length ? [`builder's shell${notHere(t.waits.not_measured)}`] : []),
   ],
   models: (t, cfg) => t.models.map((m) => {
     const at = (model, effort) => `${model}${effort ? ` at ${effort}` : ''}`
@@ -1396,11 +1355,11 @@ const linesOf = (t, cfg) => Object.fromEntries(PRINTED.map((key) => [key, LINES[
 const measuresOf = (cfg, { retros, every }) =>
   (cfg.measures?.list || []).map((m) => {
     const r = m.retires || null
-    const landedAt = r?.after ? every.find((b) => b.story === r.after)?.at : null
+    const after = r?.after ? every.find((b) => b.story === r.after) : null
     const due = !r
       ? false
       : r.rule === 'retro'
-        ? Boolean(landedAt) && retros.some((x) => Date.parse(x.at) > Date.parse(landedAt))
+        ? Boolean(after) && retros.some((x) => Date.parse(x.at) > landedAt(after))
         : false
     return { key: m.key, measure: m.measure, decision: m.decision, retires: r?.when || null, due, from: m.from || null }
   })
@@ -1412,7 +1371,8 @@ export const measuresOver = (root, cfg, found) => linesOf(tallyOf(root, cfg, fou
 export const tally = async () => {
   const root = top()
   const cfg = config()
-  const t = tallyOf(root, cfg)
+  const shared = readRecords(root, cfg)
+  const t = { ...tallyOf(root, cfg), records: shared.data }
   const lines = linesOf(t, cfg)
   // Each decision once, in the order the config first names it, its measures' lines under it; then what no entry
   // declares a decision for.
@@ -1425,6 +1385,7 @@ export const tally = async () => {
       return body.length ? [`== ${decision}`, ...body] : []
     }),
     ...(t.undeclared.some((k) => (lines[k] || []).length) ? ['== no decision declared', ...t.undeclared.flatMap((k) => lines[k] || [])] : []),
+    ...(shared.text ? [shared.text] : []),
   ].join('\n')
   return { data: t, text }
 }
@@ -1442,6 +1403,7 @@ const passedOverText = (t) => (t.passed_over.length ? [`passed over, in a shape 
 
 export const health = async () => {
   const root = top()
+  const shared = readRecords(root, config())
   const t = tallyOf(root, config())
   const text = [
     t.line,
@@ -1450,10 +1412,11 @@ export const health = async () => {
     t.ci.baseline_text,
     t.speed.line,
     ...(t.retro.due ? [`retro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}`] : []),
+    ...(shared.text ? [shared.text] : []),
   ].join('\n')
   const { builds: _, ...ci } = t.ci
   const { costliest: _c, added: _a, ...speed } = t.speed
-  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, speed, apart: t.apart, model_trials: t.model_trials, retro: t.retro }, text }
+  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, speed, apart: t.apart, model_trials: t.model_trials, retro: t.retro, records: shared.data }, text }
 }
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a
@@ -1510,7 +1473,8 @@ const proposerBrief = (root, cfg) => {
   const dir = path.join(root, cfg.records, 'retro')
   fs.mkdirSync(dir, { recursive: true })
   const tallyFile = path.join(dir, 'tally.json')
-  writeJson(tallyFile, tallyOf(root, cfg))
+  const shared = readRecords(root, cfg)
+  writeJson(tallyFile, { ...tallyOf(root, cfg), records: shared.data })
   const facts = factsOf(cfg, (git(['ls-files'], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)).filter((f) => f.loop)
   const guarded = Object.keys(cfg.retro.guarantees || {}).map((g) => `- ${g}: ${facts.filter((f) => f.guarantees.includes(g)).map((f) => `\`${f.path}\``).join(', ') || 'no file of this checkout'}`)
   const sizes = Object.keys(cfg.health.baseline)
@@ -1552,7 +1516,7 @@ const proposerBrief = (root, cfg) => {
   fs.writeFileSync(file, `${lines.join('\n')}\n`)
   return {
     data: { path: file, tally: tallyFile, facts },
-    text: `the proposer's brief: ${file}; retro run starts the proposer on it and records its proposals`,
+    text: `the proposer's brief: ${file}; retro run starts the proposer on it and records its proposals${shared.text ? `\n${shared.text}` : ''}`,
   }
 }
 
@@ -1589,6 +1553,7 @@ const proposalsRefused = (cfg, data) => {
 const recordProposals = (root, cfg, agent, data) => {
   const refused = proposalsRefused(cfg, data)
   if (refused) return { status: 1, text: `the proposer ${agent.id}: ${refused}` }
+  const shared = readRecords(root, cfg)
   const t = tallyOf(root, cfg)
   const at = now()
   const list = mergedList(root, cfg)
@@ -1609,21 +1574,21 @@ const recordProposals = (root, cfg, agent, data) => {
     prices: cfg.prices.read,
     state: 'open',
   }))
-  list.proposals.push(...added)
-  writeJson(proposalsFile(root, cfg), list)
-  const dir = sharedDir(root)
-  fs.mkdirSync(dir, { recursive: true })
   const speed = data.test_speed
   const titles = data.proposals.map((p) => String(p?.title || ''))
   const byProposal = typeof speed.proposal === 'string' && titles.includes(speed.proposal)
   const testSpeed = byProposal ? { proposal: added[titles.indexOf(speed.proposal)].id } : { none: speed.none.trim() }
-  const entry = { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), test_speed: testSpeed, agent: agent.id }
-  fs.appendFileSync(path.join(dir, 'retros.jsonl'), `${JSON.stringify(entry)}\n`)
+  const { record: entry } = cleanRecord(whoOf(root, cfg), { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), test_speed: testSpeed, agent: agent.id })
+  // Written once nothing before it can fail: a step run again would add the proposals a second time.
+  list.proposals.push(...added)
+  writeJson(proposalsFile(root, cfg), list)
+  keepRetro(root, entry)
+  const share = shareRecords(root, cfg)
   return {
     data: entry,
     text:
       `${added.length} proposals (${added.map((p) => p.id).join(', ')}) wait for David in ${cfg.proposals}, whatever their advice: ` +
-      'nothing in the loop is built or lands without him; commit the list and send it through the spec path',
+      ['nothing in the loop is built or lands without him; commit the list and send it through the spec path', share.why && shared.text, shareText(cfg, share)].filter(Boolean).join('\n'),
   }
 }
 

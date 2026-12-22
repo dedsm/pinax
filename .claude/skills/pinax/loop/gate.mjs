@@ -9,6 +9,7 @@
 // makes of it, and `land` merges it.
 import fs from 'node:fs'
 import path from 'node:path'
+import { sameCheckout } from './records.mjs'
 import { declarationTable, dueBriefs, fixBase, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
 import {
   allRecords,
@@ -356,7 +357,7 @@ const classOfPhases = (phases) => (phases.some((p) => p.name === 'tests') ? 'all
 const comparable = (r, checkout, rust, kind) =>
   [...(Array.isArray(r.suite) ? r.suite : [])]
     .reverse()
-    .find((x) => Array.isArray(x?.phases) && x.checkout === checkout && x.warm === true && x.rust === rust && classOfPhases(x.phases) === kind) || null
+    .find((x) => Array.isArray(x?.phases) && sameCheckout(checkout, x.checkout) && x.warm === true && x.rust === rust && classOfPhases(x.phases) === kind) || null
 
 // The base's last gated build: the latest landed story but this one whose report keeps its full check's phases
 // measured warm in this checkout, doing the same kind of work (a build measured cold, or in another checkout under its

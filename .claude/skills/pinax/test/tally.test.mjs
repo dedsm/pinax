@@ -39,7 +39,8 @@ test('the tally prints each measure under its decision, names one past its retir
       c.measures.list = c.measures.list.filter((m) => m.key !== 'proposals')
     },
   })
-  w.report('ST10', reportOf('ST10', { start: '2026-12-01T10:00:00Z', end: '2026-12-01T10:30:00Z', at: '2026-12-01T10:31:00Z' }))
+  // Landed before the retro below, and reported again after it.
+  w.report('ST10', { ...reportOf('ST10', { start: '2026-12-01T10:00:00Z', end: '2026-12-01T10:30:00Z', at: '2026-12-03T10:31:00Z' }), landed_at: '2026-12-01T10:31:00Z' })
   const tally = w.loop('tally', '--json')
   assert.equal(tally.status, 0, tally.err)
   let out = JSON.parse(tally.out)

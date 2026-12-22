@@ -373,8 +373,7 @@ test('a later report of a run never starts later than an earlier report of it', 
 })
 
 test('a report records its findings by reviewer kind and severity', () => {
-  const w = world('findings-by-kind')
-  pushStory(w, { push: false })
+  const w = world('findings-by-kind', { at: 'ready' })
   // The general review's record: the tests review's, at the tests commit, is another.
   const file = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => path.join(w.records, n)).find((f) => JSON.parse(fs.readFileSync(f, 'utf8')).reviews.some((v) => v.kind === 'general'))
   const record = JSON.parse(fs.readFileSync(file, 'utf8'))

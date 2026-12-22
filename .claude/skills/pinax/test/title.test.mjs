@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, RED, world, pushStory, reviewBy, nextOf } from './harness.mjs'
+import { EPIC, RED, world, reviewBy, nextOf } from './harness.mjs'
 import { titleOf } from '../loop/gate.mjs'
 
 const gh = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
@@ -47,8 +47,7 @@ const fakeGpg = (w, fail = false) => {
 }
 
 test('with commit.gpgsign on, the squashed commit is signed with the key user.signingkey names, and a push run again sends nothing new', () => {
-  const w = world('sign-on')
-  pushStory(w, { push: false })
+  const w = world('sign-on', { at: 'ready' })
   fakeGpg(w)
   w.sh(['git', 'config', 'user.signingkey', 'ABCD1234'])
   const pushed = w.loop('push')
@@ -66,8 +65,7 @@ test('with commit.gpgsign on, the squashed commit is signed with the key user.si
 })
 
 test("when GitHub rebases a branch behind the base, land signs GitHub's unsigned commit again and sends it in its place", () => {
-  const w = world('sign-rebased', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
-  pushStory(w, { push: false })
+  const w = world('sign-rebased', { at: 'ready', config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   fakeGpg(w)
   assert.equal(w.loop('push').status, 0)
   assert.equal(w.loop('ci').status, 0)
@@ -111,8 +109,7 @@ test('land merges a push recorded before D-028, with no description, with its su
 })
 
 test('a signature that fails ends the push with its message, and nothing unsigned is pushed in its place', () => {
-  const w = world('sign-fails')
-  pushStory(w, { push: false })
+  const w = world('sign-fails', { at: 'ready' })
   const tip = w.sh(['git', 'rev-parse', 'HEAD'])
   fakeGpg(w, true)
   const pushed = w.loop('push')
@@ -125,8 +122,7 @@ test('a signature that fails ends the push with its message, and nothing unsigne
 })
 
 test("a commit hook that changes what the squash holds ends the push: only the tree ready read is sent", () => {
-  const w = world('hook-changes-tree')
-  pushStory(w, { push: false })
+  const w = world('hook-changes-tree', { at: 'ready' })
   const tip = w.sh(['git', 'rev-parse', 'HEAD'])
   const hook = path.join(w.work, '.git', 'hooks', 'pre-commit')
   fs.mkdirSync(path.dirname(hook), { recursive: true })

@@ -2488,7 +2488,7 @@ build's dollars, and a few seconds for the fetch and the push.
 - **Risk**: high: it publishes, on a public repository and past recall, what the loop records of a person's machine,
   and moves the records every measure reads, so a security reviewer reads what leaves the machine; `.claude/**` alone
   would be medium.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

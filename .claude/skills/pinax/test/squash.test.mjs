@@ -8,8 +8,7 @@ import { world, pushStory, reviewBy, nextOf } from './harness.mjs'
 import { fast, remoteRev } from './harness-ci.mjs'
 
 test('push refuses a HEAD the base has moved past, sending the build to rebase and gate; then it squashes onto the new tip', () => {
-  const w = world('push-moved', fast)
-  pushStory(w, { push: false })
+  const w = world('push-moved', { ...fast, at: 'ready' })
   w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')
   const refused = w.loop('push')
   assert.equal(refused.status, 1, refused.out + refused.err)

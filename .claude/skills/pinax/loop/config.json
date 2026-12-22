@@ -3,6 +3,7 @@
   "base": "origin/main",
   "launcher": "scripts/dev",
   "records": "tmp/loop",
+  "recordsBranch": "loop-records",
   "epics": "docs/design/epics",
   "proposals": "docs/design/proposals.json",
   "commands": {
@@ -70,6 +71,7 @@
     "scripts/conformance",
     "scripts/shares.mjs",
     "scripts/check.d/loop",
+    "scripts/check.d/prose",
     ".github/workflows/ci.yml",
     ".github/actions/**",
     ".github/tools.env",

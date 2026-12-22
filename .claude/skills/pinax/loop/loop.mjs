@@ -27,8 +27,11 @@
 //                                names ci again)
 //   land                         the pull request merged with a merge commit once its checks passed (a branch behind the
 //                                base rebased by GitHub first, its checks followed again), the checkout reset to the base
-//   report [--status <s>]        the run's report from Claude Code's records, and its one line
-//   tally | health               the loop's health over every worktree's reports; health says when the retro is due
+//   report [--status <s>]        the run's report from Claude Code's records, and its one line, shared through origin
+//   tally | health               the loop's health over every machine's reports, fetched from origin first (D-037); health says
+//                                when the retro is due
+//   records carry [--push]       this clone's records from before they were shared, cleaned: shown, and pushed onto the
+//                                records' branch only with --push
 //   retro run                    the proposer's brief written, the proposer started by the loop through claude -p, its
 //                                proposals recorded (D-035)
 //   retro brief                  the proposer's brief, the tally beside it, with each loop file's guarantees first
@@ -36,12 +39,11 @@
 //   retro record <agent>         the proposals of a proposer started by hand, read from its transcript, into the project's list
 //   retro decide <id> --accept <story> | --drop <reason>   David's decision on a proposal, in that list
 import { spawnSync } from 'node:child_process'
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import module from 'node:module'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { HERE, Stop, config, currentStory, event, fault, fetchBase, git, now, refuse, top } from './lib.mjs'
+import { HERE, Stop, blobId, blobsOf, config, currentStory, event, fault, fetchBase, git, now, refuse, top } from './lib.mjs'
 
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
 const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'land', 'report'])
@@ -55,8 +57,6 @@ const unparsed = (dir) =>
     .map((f) => path.join(dir, String(f)))
     .filter((f) => spawnSync(process.execPath, ['--check', f], { stdio: 'ignore' }).status !== 0)
 
-// A git blob's id of the bytes given, as git hashes them.
-const blobId = (bytes) => crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
 // Whether `dest` holds the files listed, each with the bytes of its blob, and nothing else.
 const copied = (dest, rel, listed) => {
   let there
@@ -74,28 +74,15 @@ const copied = (dest, rel, listed) => {
     }
   })
 }
-// The listed files' bytes from one `git cat-file --batch`, which answers each name in turn with
-// "<oid> blob <size>\n<bytes>\n", or "<name> missing\n", written to a staging folder renamed into `dest` whole.
+// The listed files' bytes, written to a staging folder renamed into `dest` whole.
 const take = (root, commit, rel, listed, dest) => {
   const staging = `${dest}.tmp-${process.pid}`
   fs.rmSync(staging, { recursive: true, force: true })
-  const batch = spawnSync('git', ['cat-file', '--batch'], {
-    cwd: root,
-    input: listed.map(({ file }) => `${commit}:${file}\n`).join(''),
-    maxBuffer: 256 * 1024 * 1024,
-  })
-  if (batch.error || batch.status !== 0) fault(`cannot read the loop at ${commit}: ${batch.error || batch.stderr}`)
-  let at = 0
-  for (const { file } of listed) {
-    const eol = batch.stdout.indexOf(10, at)
-    const header = eol < 0 ? '' : batch.stdout.toString('utf8', at, eol)
-    const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1] ?? NaN)
-    if (Number.isNaN(size) || eol + 1 + size > batch.stdout.length) fault(`cannot read ${file} at ${commit}: ${header || 'no answer'}`)
-    const target = path.join(staging, path.relative(rel, file))
+  blobsOf(root, listed.map(({ file }) => `${commit}:${file}`)).forEach((bytes, i) => {
+    const target = path.join(staging, path.relative(rel, listed[i].file))
     fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, batch.stdout.subarray(eol + 1, eol + 1 + size))
-    at = eol + 1 + size + 1
-  }
+    fs.writeFileSync(target, bytes)
+  })
   fs.mkdirSync(path.dirname(dest), { recursive: true })
   fs.rmSync(dest, { recursive: true, force: true })
   fs.renameSync(staging, dest)
@@ -161,6 +148,7 @@ const STEPS = {
   tally: () => import('./tally.mjs').then((m) => m.tally),
   health: () => import('./tally.mjs').then((m) => m.health),
   retro: () => import('./tally.mjs').then((m) => m.retro),
+  records: () => import('./records.mjs').then((m) => m.records),
 }
 
 // Exit once what was written to stdout has drained: a pipe takes 64 KiB at a time, and an exit before it drains cuts

@@ -85,13 +85,20 @@ const envOf = (dir, { copy = false } = {}) => {
   return Object.assign(env, {
     FAKE_DIR: path.join(dir, 'fake'),
     PATH: `${path.join(dir, 'fake', 'bin')}:${process.env.PATH}`,
+    // A home of the world's own: what a machine keeps for the loop under it never reaches the real one.
+    HOME: path.join(dir, 'home'),
+    XDG_STATE_HOME: path.join(dir, 'home', '.local', 'state'),
     CLAUDE_CONFIG_DIR: path.join(dir, 'claude'),
     CLAUDE_CODE_SESSION_ID: 'session-1',
+    // The machine's account, as its shell has it and as the stand-in for `id` says: never that of whoever runs the tests.
+    USER: 'quillon',
+    LOGNAME: 'quillon',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
-    GIT_AUTHOR_NAME: 'Test',
+    // A name no record of the loop's holds: every word of the git identity's is cleaned from what the loop writes.
+    GIT_AUTHOR_NAME: 'Quillon Harness',
     GIT_AUTHOR_EMAIL: 'test@example.invalid',
-    GIT_COMMITTER_NAME: 'Test',
+    GIT_COMMITTER_NAME: 'Quillon Harness',
     GIT_COMMITTER_EMAIL: 'test@example.invalid',
   })
 }
@@ -111,7 +118,10 @@ const start = (dir, { config, declaration, epic, story }) => {
   const [remote, work, fake] = ['remote.git', 'work', 'fake'].map((n) => path.join(dir, n))
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(path.join(fake, 'bin'), { recursive: true })
+  fs.mkdirSync(path.join(dir, 'home'), { recursive: true })
   fs.writeFileSync(path.join(fake, 'bin', 'gh'), FAKE_GH, { mode: 0o755 })
+  fs.writeFileSync(path.join(fake, 'bin', 'id'), '#!/bin/sh\ncat "$FAKE_DIR/account"\n', { mode: 0o755 })
+  fs.writeFileSync(path.join(fake, 'account'), 'quillon\n')
   fs.writeFileSync(path.join(fake, 'bin', 'claude'), FAKE_CLAUDE, { mode: 0o755 })
   fs.writeFileSync(path.join(fake, 'remote'), remote)
   shIn(env, ['git', 'init', '-q', '--bare', '-b', 'main', remote], dir)
@@ -145,6 +155,7 @@ const templates = new Map()
 // process and options, as a snapshot under BASE/.snapshots/, and each world at that stage a copy of it.
 const STAGES = {
   gated: (w) => builtToGate(w),
+  ready: (w) => pushStory(w, { push: false }),
   pushed: (w) => pushStory(w),
   landed: (w) => {
     pushStory(w)
@@ -249,7 +260,7 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story, at
     sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.'], other)
     sh(['git', 'push', '-q', 'origin', 'main'], other)
   }
-  return { work, remote, fake, sh, loop, commit, answers, reviewer, reviewerSaying, records, write, transcript, report, land, gitCalls }
+  return { work, remote, fake, env, sh, loop, commit, answers, reviewer, reviewerSaying, records, write, transcript, report, land, gitCalls }
 }
 // A transcript's lines: a request of the builder's (its usage, its content blocks) and a tool's result.
 export const request = (id, at, usage, content = [{ type: 'text', text: 'ok' }]) => ({
