@@ -400,7 +400,7 @@ Where the pictures differ, this holds: the order of the rows under a goal and an
 - **Design**: project-light-wide.png, project-dark-wide.png, project-light-narrow.png, project-long-light-wide.png, goal-light-wide.png, area-light-wide.png, plain-light-wide.png, approved 2026-12-24
 - **Size**: M: one frame and what each of these kinds puts in it; a page half in the new look would be worse than either.
 - **Risk**: high: it shows text agents wrote in new places and rewrites how links in it read, on a screen that can type into a session.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST134
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_live.rs` passes, then `scripts/dev check`

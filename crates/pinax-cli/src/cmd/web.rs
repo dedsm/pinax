@@ -27,11 +27,11 @@ use pinax_promises::people::persons;
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, FoundWords};
 use pinax_views::head::no_store;
-use pinax_views::page::fields;
+use pinax_views::page::{fields, is_plain};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::changes::{News, Reading};
 use pinax_web::door::Door;
-use pinax_web::page::{Above, Beside, FieldShown, Linked, Logged, PageScreen, Titled, body};
+use pinax_web::page::{Above, Beside, FieldShown, Laid, Linked, Logged, PageScreen, Plain, Templates, Titled, body};
 use pinax_web::ports::StoreChanges;
 use pinax_web::screen::{Screen, port_taken};
 use pinax_web::session::{Agent, StoreSessions};
@@ -41,6 +41,7 @@ use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
 
 use super::day::{Read, read};
+use super::sheet::{Named, sheet};
 use super::state::{Ask, activity, briefed, budget};
 use super::{Context, Ran, Stop, unreadable};
 use crate::args::WebArgs;
@@ -242,7 +243,9 @@ fn page(cx: &Context<'_>, named: &str) -> Option<Screen> {
         let listed = cx.universe.files();
         let path = discover::markdown(&listed).find(|path| path.as_str() == named)?;
         match cx.files.read_text(path) {
-            Ok(text) => Some(Screen::page(shown(cx, path, &text, &listed))),
+            Ok(text) => {
+                shown(cx, path, &text, &listed).map_or_else(|| page(cx, named), |shown| Some(Screen::page(shown)))
+            }
             Err(ReadError::Missing) => None,
             Err(ReadError::Locked) => Some(Screen::locked(&unreadable(path, ReadError::Locked))),
             Err(why) => Some(Screen::Unreadable(unreadable(path, why).message().to_owned())),
@@ -250,36 +253,43 @@ fn page(cx: &Context<'_>, named: &str) -> Option<Screen> {
     })
 }
 
-fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> PageScreen {
-    let (files, held) = (Files::of(listed), parse(text));
+fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Option<PageScreen> {
+    let held = parse(text);
     let title = titled(path, held.as_ref()).title;
-    let body = body(held.as_ref().map_or(text, Page::body), &title, &files);
     let pages = store_pages(listed, cx.files);
-    let tab = match outward(path, &set(&pages)) {
+    let sensitive = set(&pages);
+    let tab = match outward(path, &sensitive) {
         Outward::Title => Some(title.clone()),
         Outward::Neutral(id) => Some(id.to_owned()),
         Outward::Nameless => None,
     };
-    if !discover::pages(listed).contains(path) {
-        return PageScreen {
-            tab,
-            list: None,
-            title,
-            retitled: None,
-            fields: Vec::new(),
-            body,
-            beside: Beside::default(),
-        };
-    }
-    let list = pages.iter().find(|(at, _)| at == path).and_then(|node| ListName::of(node, &RefIndex::of(&pages)));
-    let held = held.map(|page| fields(&page, &cx.extra_fields())).unwrap_or_default();
-    PageScreen {
-        tab,
-        list,
-        title,
-        retitled: None,
-        fields: held.into_iter().map(|field| FieldShown::new(field.name, &field.values, &files)).collect(),
-        body,
+    let is_page = discover::pages(listed).contains(path);
+    let index = RefIndex::of(&pages);
+    let list = pages.iter().find(|(at, _)| at == path).and_then(|node| ListName::of(node, &index));
+    let laid = match &held {
+        Some(page) if is_page && is_plain(page, &index) => Laid::Plain(plain(cx, path, page, &title, listed, &pages)),
+        _ => {
+            let body = held.as_ref().map_or(text, Page::body);
+            let page = held.as_ref().filter(|_| is_page);
+            Laid::Sheet(Box::new(sheet(cx, &Named { path, page, is_page, title: &title, body }, listed)?))
+        }
+    };
+    Some(PageScreen { tab, list, title, retitled: None, laid })
+}
+
+fn plain(
+    cx: &Context<'_>,
+    path: &RelPath,
+    page: &Page,
+    title: &str,
+    listed: &[RelPath],
+    pages: &[(RelPath, Page)],
+) -> Plain {
+    let files = Files::of(listed);
+    let held = fields(page, &cx.extra_fields()).into_iter();
+    Plain {
+        fields: held.map(|field| FieldShown::new(field.name, &field.values, &files)).collect(),
+        body: body(page.body(), title, &files, &Templates::default()),
         beside: Beside {
             linked: backlinks(path, listed, cx.files)
                 .into_iter()
@@ -290,20 +300,17 @@ fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Pa
                     mark: None,
                 })
                 .collect(),
-            above: above(path, &pages),
+            above: above(path, pages).into_iter().map(|page| Above { page, mark: None }).collect(),
             log: entries_for(path, listed, cx.files).iter().map(|line| Logged::new(line, &files)).collect(),
         },
     }
 }
 
-fn titled(path: &RelPath, page: Option<&Page>) -> Titled {
+pub(super) fn titled(path: &RelPath, page: Option<&Page>) -> Titled {
     Titled::new(path, page.map_or_else(|| stem(path.as_str()), |page| title(path, page)))
 }
 
-fn above(path: &RelPath, pages: &[(RelPath, Page)]) -> Vec<Above> {
+fn above(path: &RelPath, pages: &[(RelPath, Page)]) -> Vec<Titled> {
     let Some(page) = pages.iter().find(|(at, _)| at == path) else { return Vec::new() };
-    ancestors(page, &RefIndex::of(pages))
-        .into_iter()
-        .map(|(at, page)| Above { page: titled(at, Some(page)), mark: None })
-        .collect()
+    ancestors(page, &RefIndex::of(pages)).into_iter().map(|(at, page)| titled(at, Some(page))).collect()
 }

@@ -21,10 +21,19 @@ struct Patterns {
     datelike: Regex,
 }
 
+macro_rules! section {
+    () => {
+        "Milestones"
+    };
+}
+pub(crate) use section;
+
+pub const SECTION: &str = section!();
+
 static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
     let re = |p: &str| Regex::new(p).expect("a valid pattern");
     Patterns {
-        section: re(r"^##\s+Milestones\s*$"),
+        section: re(&format!(r"^##\s+{SECTION}\s*$")),
         end: re(r"^#{1,2}\s"),
         checkbox: re(r"^\s*[-*]\s+\[([ xX])\]\s*(.*)$"),
         dated: re(r"^(\d{4}-\d{2}-\d{2}) — (\S.*)$"),
@@ -38,6 +47,11 @@ pub struct Milestone {
     pub ticked: bool,
     pub dated: Option<(Date, String)>,
     pub near: Option<String>,
+}
+
+pub fn dated(words: &str) -> Option<(Date, &str)> {
+    let found = PATTERNS.dated.captures(words)?;
+    Some((found.get(1)?.as_str().parse().ok()?, found.get(2)?.as_str()))
 }
 
 pub fn scan(texts: &PageTexts) -> Vec<Milestone> {
@@ -58,10 +72,7 @@ pub fn scan(texts: &PageTexts) -> Vec<Milestone> {
         let tick = checkbox.get(1).map_or("", |m| m.as_str());
         let rest = p.checkbox.captures(raw).unwrap_or(checkbox).get(2).map_or("", |m| m.as_str());
         let rest = py::rstrip(rest);
-        let dated = p.dated.captures(rest).and_then(|c| {
-            let date = c.get(1)?.as_str().parse::<Date>().ok()?;
-            Some((date, py::strip(c.get(2)?.as_str()).to_owned()))
-        });
+        let dated = dated(rest).map(|(date, text)| (date, py::strip(text).to_owned()));
         let near = (dated.is_none() && p.datelike.is_match(rest)).then(|| py::strip(raw).to_owned());
         found.push(Milestone { line: n + 1, ticked: !py::strip(tick).is_empty(), dated, near });
     }

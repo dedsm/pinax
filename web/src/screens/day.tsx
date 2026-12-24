@@ -1,10 +1,9 @@
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import type {
   AboutWords,
   CalendarWords,
   CarryWords,
   DateWords,
-  DayKind,
   DayMark,
   EntryWords,
   GroupWords,
@@ -15,13 +14,11 @@ import { addressOf } from '../opening'
 import {
   Blankslate,
   Button,
-  ChecklistIcon,
   CounterLabel,
   Heading,
   InfoIcon,
   Label,
   Link,
-  MilestoneIcon,
   StopIcon,
   PageLayout,
   ProgressBar,
@@ -31,10 +28,8 @@ import {
 import { At } from './at'
 import styles from './day.module.css'
 import { Said } from './said'
-import { KINDS } from './side'
+import { KindIcon } from './side'
 import { follow } from './to'
-
-const ICONS: Record<DayKind, ReactNode> = { ...KINDS, task: <ChecklistIcon />, milestone: <MilestoneIcon /> }
 
 const Title = ({ path, title, size }: { path: string | null; title: string; size?: 'medium' }) =>
   path === null ? (
@@ -56,7 +51,9 @@ function Row({ row, mark }: { row: RowWords; mark?: DayMark }) {
       className={path === null ? styles.Row : `${styles.Row} ${styles.Opens}`}
       data-marked={mark ? (path ?? title) : undefined}
     >
-      <span className={styles.Tile}>{ICONS[kind]}</span>
+      <span className={styles.Tile}>
+        <KindIcon kind={kind} />
+      </span>
       <div className={styles.Said}>
         <div className={styles.Line}>
           <Title path={path} title={title} />
@@ -122,7 +119,7 @@ const Entry = ({ kind, title, path, line }: EntryWords) => (
   <div className={styles.Entry}>
     <Title path={path} title={title} size="medium" />
     <Text size="small" className={styles.Muted}>
-      {ICONS[kind]} <span>{line}</span>
+      <KindIcon kind={kind} /> <span>{line}</span>
     </Text>
   </div>
 )

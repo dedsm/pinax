@@ -33,7 +33,11 @@ function marked(visit: Visit, at: string, words: SideWords): ListName | 'today' 
 
 function holdsSheets(visit: Visit | undefined) {
   const opened = visit?.now
-  return typeof opened === 'object' && opened !== null && ('day' in opened || 'list' in opened)
+  return (
+    typeof opened === 'object' &&
+    opened !== null &&
+    ('day' in opened || 'list' in opened || ('page' in opened && 'sheet' in opened.page.laid))
+  )
 }
 
 const TYPED_IN = 'input, textarea, select, [contenteditable]'

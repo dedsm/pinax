@@ -1,0 +1,25 @@
+.Lead {
+  display: flex;
+  gap: var(--base-size-12);
+  padding: var(--base-size-16) var(--base-size-24);
+  background: var(--bgColor-accent-muted);
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-accent-muted);
+  border-radius: var(--borderRadius-large) var(--borderRadius-large) 0 0;
+}
+
+.Icon {
+  display: inline-flex;
+  padding-top: var(--base-size-4);
+  color: var(--fgColor-accent);
+}
+
+.Said {
+  flex: 1;
+  min-width: 0;
+  max-width: 80ch;
+}
+
+.Label {
+  display: block;
+  color: var(--fgColor-muted);
+}

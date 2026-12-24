@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::body::Piece;
+use crate::body::{Caption, Piece, is_inline};
 
 const TRIED: usize = 2_500;
 
@@ -95,6 +95,9 @@ impl Piece {
             | Piece::Quote { holds }
             | Piece::List { holds, .. }
             | Piece::Item { holds }
+            | Piece::Steps { holds }
+            | Piece::Step { holds, .. }
+            | Piece::Decision { holds, .. }
             | Piece::Table { holds }
             | Piece::Row { holds }
             | Piece::Cell { holds, .. }
@@ -108,7 +111,7 @@ impl Piece {
         }
     }
 
-    fn holding(&self, holds: Vec<Piece>) -> Piece {
+    pub(crate) fn holding(&self, holds: Vec<Piece>) -> Piece {
         let mut held = self.clone();
         match &mut held {
             Piece::Block { holds: held }
@@ -118,6 +121,9 @@ impl Piece {
             | Piece::Quote { holds: held }
             | Piece::List { holds: held, .. }
             | Piece::Item { holds: held }
+            | Piece::Steps { holds: held }
+            | Piece::Step { holds: held, .. }
+            | Piece::Decision { holds: held, .. }
             | Piece::Table { holds: held }
             | Piece::Row { holds: held }
             | Piece::Cell { holds: held, .. }
@@ -146,6 +152,7 @@ impl Piece {
     fn whole(self) -> Vec<Piece> {
         vec![match self {
             Piece::Item { .. } => Piece::List { start: None, holds: vec![self] },
+            Piece::Step { .. } => Piece::Steps { holds: vec![self] },
             Piece::Row { .. } => Piece::Table { holds: vec![self] },
             _ => self,
         }]
@@ -154,6 +161,9 @@ impl Piece {
     fn with_mark(self, mark: Mark) -> Piece {
         match self {
             Piece::Item { holds } => Piece::Item { holds: vec![Piece::Marked { mark, holds }] },
+            Piece::Step { reached, next, at, holds } => {
+                Piece::Step { reached, next, at, holds: vec![Piece::Marked { mark, holds }] }
+            }
             Piece::Row { mut holds } => {
                 match holds.last_mut() {
                     Some(Piece::Cell { holds, .. }) => {
@@ -169,7 +179,7 @@ impl Piece {
         }
     }
 
-    fn inner(&self) -> &[Piece] {
+    pub(crate) fn inner(&self) -> &[Piece] {
         self.holds().unwrap_or_default()
     }
 }
@@ -192,9 +202,23 @@ impl Block for Piece {
     fn changed(self, was: &Piece) -> Piece {
         let highlighted = match &self {
             Piece::Item { holds } => return self.holding(compared(&spaced_as(was.inner(), holds), holds)),
-            Piece::List { .. } | Piece::Quote { .. } | Piece::Table { .. } => {
+            Piece::List { .. } | Piece::Quote { .. } | Piece::Table { .. } | Piece::Steps { .. } => {
                 return self.holding(compared(was.inner(), self.inner()));
             }
+            Piece::Heading { holds, caption: Some(Caption { part: Some(_), .. }), .. } if holds == was.inner() => {
+                return self;
+            }
+            Piece::Step { reached, at, holds, .. } => {
+                let old = spaced_as(was.inner(), holds);
+                let marked = compared(&old, holds);
+                match was {
+                    Piece::Step { reached: before, at: on, .. } if (before, on) == (reached, at) => {
+                        return self.holding(marked);
+                    }
+                    _ => self.holding(unmarked(marked)),
+                }
+            }
+            Piece::Decision { holds, .. } => self.holding(unmarked(compared(was.inner(), holds))),
             Piece::Row { holds } => {
                 let mut old = was.inner().iter();
                 let cells = holds.iter().map(|cell| {
@@ -219,10 +243,36 @@ impl Block for Piece {
     fn gone(self) -> Piece {
         let shell = match &self {
             Piece::Item { .. } | Piece::Row { .. } => self.holding(Vec::new()),
+            Piece::Step { .. } => Piece::Step { reached: None, next: false, at: None, holds: Vec::new() },
             _ => return Piece::Marked { mark: Mark::Gone { was: vec![self] }, holds: Vec::new() },
         };
         shell.with_mark(Mark::Gone { was: self.whole() })
     }
+}
+
+fn freshened(new: &Piece) -> Piece {
+    if new.inner().iter().all(is_inline) {
+        return new.holding(fresh(&[], new.inner()));
+    }
+    new.holding(new.inner().iter().map(freshened).collect())
+}
+
+fn unmarked(marked: Vec<Piece>) -> Vec<Piece> {
+    let mut held = Vec::with_capacity(marked.len());
+    for piece in marked {
+        match piece {
+            Piece::Marked { mark: Mark::Gone { .. }, .. } => {}
+            Piece::Marked { mark: Mark::Changed { .. }, holds } => held.extend(holds),
+            Piece::Marked { mark: Mark::New, holds } => {
+                held.extend(holds.iter().map(freshened));
+            }
+            _ => {
+                let holds = unmarked(piece.inner().to_vec());
+                held.push(piece.holding(holds));
+            }
+        }
+    }
+    held
 }
 
 pub(crate) fn fresh(was: &[Piece], now: &[Piece]) -> Vec<Piece> {
@@ -278,7 +328,7 @@ fn differing(was: &[Piece], now: &[Piece], cut: &dyn Fn(&str) -> Vec<usize>) -> 
     told
 }
 
-fn said(pieces: &[Piece], text: &mut String) {
+pub(crate) fn said(pieces: &[Piece], text: &mut String) {
     for piece in pieces {
         match piece.holds() {
             Some(holds) => said(holds, text),
@@ -287,7 +337,7 @@ fn said(pieces: &[Piece], text: &mut String) {
     }
 }
 
-fn within(pieces: &[Piece], at: &mut usize, wanted: &Range<usize>) -> Vec<Piece> {
+pub(crate) fn within(pieces: &[Piece], at: &mut usize, wanted: &Range<usize>) -> Vec<Piece> {
     let mut found = Vec::new();
     for piece in pieces {
         if let Some(holds) = piece.holds() {
@@ -318,10 +368,10 @@ mod tests {
     use pinax_links::resolved::Files;
 
     use super::*;
-    use crate::body::{laid_out, text};
+    use crate::body::{Templates, laid_out, text};
 
     fn read(body: &str) -> Vec<Piece> {
-        laid_out(body, &Files::of(&[]).in_body(body))
+        laid_out(body, &Files::of(&[]), &Templates::default())
     }
 
     fn told(pieces: &[Piece]) -> String {

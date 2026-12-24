@@ -1,0 +1,61 @@
+.Dated {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--base-size-16);
+}
+
+.Said {
+  flex: 1;
+  min-width: 0;
+  max-width: 80ch;
+  color: var(--fgColor-default);
+  font: var(--text-body-shorthand-large);
+}
+
+.Ahead {
+  font-weight: var(--text-title-weight-small);
+}
+
+.Reached {
+  color: var(--fgColor-muted);
+  font: var(--text-body-shorthand-medium);
+}
+
+.At {
+  flex-shrink: 0;
+  color: var(--fgColor-muted);
+}
+
+.Title {
+  flex: 1;
+  min-width: 0;
+  max-width: 80ch;
+  color: var(--fgColor-default);
+}
+
+.Reason {
+  color: var(--fgColor-default);
+  margin-top: var(--base-size-4);
+}
+
+.Struck {
+  color: var(--fgColor-muted);
+  font-weight: var(--text-body-weight);
+}
+
+.Reason > :last-child {
+  margin-bottom: 0;
+}
+
+.Entry {
+  display: grid;
+  gap: 0 var(--base-size-16);
+  grid-template-columns: var(--base-size-112) 1fr;
+}
+
+.Line {
+  color: var(--fgColor-default);
+  min-width: 0;
+  max-width: 80ch;
+}

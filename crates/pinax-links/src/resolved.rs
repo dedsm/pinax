@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use pinax_kernel::relpath::RelPath;
@@ -20,11 +21,18 @@ pub struct Link {
     pub to: To,
 }
 
-pub struct Files(Universe);
+pub struct Files {
+    universe: Universe,
+    titles: BTreeMap<RelPath, String>,
+}
 
 impl Files {
     pub fn of(listed: &[RelPath]) -> Files {
-        Files(Universe::of(listed))
+        Files { universe: Universe::of(listed), titles: BTreeMap::new() }
+    }
+
+    pub fn titled(self, titles: BTreeMap<RelPath, String>) -> Files {
+        Files { titles, ..self }
     }
 
     pub fn in_body(&self, body: &str) -> Vec<Link> {
@@ -38,17 +46,25 @@ impl Files {
     pub fn in_field(&self, key: &str, value: &str) -> Vec<Link> {
         let target = strip(value);
         if is_bare_parent(key, target) {
-            return vec![Link { at: 0..value.len(), shown: target.to_owned(), to: self.to(target) }];
+            let to = self.to(target);
+            return vec![Link { at: 0..value.len(), shown: self.named(&to, target), to }];
         }
         self.in_text(value)
     }
 
     fn link(&self, link: Written, text: &str) -> Link {
-        Link { shown: link.shown(text).to_owned(), to: self.to(&link.target), at: link.at }
+        let to = self.to(&link.target);
+        let shown = link.words(text).map_or_else(|| self.named(&to, link.name(text)), str::to_owned);
+        Link { shown, to, at: link.at }
+    }
+
+    fn named(&self, to: &To, name: &str) -> String {
+        let title = if let To::File(path) = to { self.titles.get(path) } else { None };
+        title.map_or(name, String::as_str).to_owned()
     }
 
     fn to(&self, target: &str) -> To {
-        match self.0.file(target).map(|path| RelPath::new(&path)) {
+        match self.universe.file(target).map(|path| RelPath::new(&path)) {
             Ok(Ok(path)) => To::File(path),
             Err(Problem::Ambiguous { .. }) => To::Several,
             Ok(Err(_)) | Err(_) => To::None,
@@ -74,6 +90,16 @@ mod tests {
         let named = [file("projects/a.md"), file("areas/dup.md"), To::Several, file("log.md"), file("raw/x.md")];
         assert_eq!(to, [&named[..], &[To::None, To::None]].concat());
         assert_eq!(files.in_text("`[[a]]`").len(), 1, "a field has no verbatim span");
+    }
+
+    #[test]
+    fn a_link_with_no_words_of_its_own_reads_as_the_title_of_its_page_when_one_is_given() {
+        let titles = BTreeMap::from([(path("projects/a.md"), "The boat".to_owned())]);
+        let files = Files::of(&["projects/a.md", "projects/b.md"].map(path)).titled(titles);
+        let shown = |links: Vec<Link>| links.into_iter().map(|link| link.shown).collect::<Vec<_>>();
+        let body = "[[a]] [[a#part]] [[a|her]] [[a| ]] [[b#part]] [[c]]";
+        assert_eq!(shown(files.in_body(body)), ["The boat", "The boat", "her", "The boat", "b#part", "c"]);
+        assert_eq!(shown(files.in_field("parent", "a")), ["The boat"]);
     }
 
     #[test]

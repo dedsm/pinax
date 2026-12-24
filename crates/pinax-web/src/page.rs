@@ -6,15 +6,31 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, laid_out, linked};
 use crate::marks::{Block, Mark, compared, fresh};
+use crate::sheet::Sheet;
+
+pub use crate::body::Templates;
 
 /// A markdown file of the store as its screen shows it: `tab` is all the browser keeps of it beside its address, the
-/// app's name when there is none, and a file that is no page has nothing `beside` it.
+/// app's name when there is none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PageScreen {
     pub title: String,
     pub retitled: Option<Mark>,
     pub tab: Option<String>,
     pub list: Option<ListName>,
+    pub laid: Laid,
+}
+
+/// How a page is laid out: as its fields, its body and what is beside it, or as a sheet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Laid {
+    Plain(Plain),
+    Sheet(Box<Sheet>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Plain {
     pub fields: Vec<FieldShown>,
     pub body: Vec<Piece>,
     pub beside: Beside,
@@ -74,8 +90,18 @@ impl Titled {
 
 impl FieldShown {
     pub fn new(name: String, values: &[String], files: &Files) -> FieldShown {
-        let shown = values.iter().map(|value| linked(value, &files.in_field(&name, value)));
-        let value = shown.collect::<Vec<_>>().join(&Piece::Text { text: ", ".to_owned() });
+        FieldShown::named(&name.clone(), name, values, files)
+    }
+
+    pub(crate) fn named(key: &str, name: String, values: &[String], files: &Files) -> FieldShown {
+        let shown = values.iter().map(|value| linked(value, &files.in_field(key, value)));
+        let mut value: Vec<Piece> = Vec::new();
+        for piece in shown.collect::<Vec<_>>().join(&Piece::Text { text: ", ".to_owned() }) {
+            match (value.last_mut(), piece) {
+                (Some(Piece::Text { text }), Piece::Text { text: more }) => text.push_str(&more),
+                (_, piece) => value.push(piece),
+            }
+        }
         FieldShown { name, value, mark: None }
     }
 }
@@ -88,7 +114,7 @@ impl Logged {
 }
 
 impl Titled {
-    fn link(&self) -> Piece {
+    pub(crate) fn link(&self) -> Piece {
         Piece::Page { path: self.path.clone(), text: self.title.clone() }
     }
 }
@@ -199,6 +225,18 @@ impl PageScreen {
             retitled: (self.title != was.title).then_some(retitled),
             tab: self.tab.clone(),
             list: self.list,
+            laid: match (&was.laid, &self.laid) {
+                (Laid::Plain(was), Laid::Plain(now)) => Laid::Plain(now.since(was)),
+                (Laid::Sheet(was), Laid::Sheet(now)) => Laid::Sheet(Box::new(now.since(was))),
+                _ => self.laid.clone(),
+            },
+        }
+    }
+}
+
+impl Plain {
+    fn since(&self, was: &Plain) -> Plain {
+        Plain {
             fields: compared(&was.fields, &self.fields),
             body: compared(&was.body, &self.body),
             beside: Beside {
@@ -210,9 +248,8 @@ impl PageScreen {
     }
 }
 
-pub fn body(text: &str, title: &str, files: &Files) -> Vec<Piece> {
-    let text = past_title(text, title);
-    laid_out(text, &files.in_body(text))
+pub fn body(text: &str, title: &str, files: &Files, templates: &Templates) -> Vec<Piece> {
+    laid_out(past_title(text, title), files, templates)
 }
 
 fn past_title<'t>(text: &'t str, title: &str) -> &'t str {
@@ -243,7 +280,7 @@ mod tests {
         let files = Files::of(&[RelPath::new("projects/a.md").expect("a path")]);
         let shown = FieldShown::new("links".to_owned(), &["[[a".to_owned(), "a]]".to_owned()], &files);
         let text = |text: &str| Piece::Text { text: text.to_owned() };
-        assert_eq!(shown.value, [text("[[a"), text(", "), text("a]]")]);
+        assert_eq!(shown.value, [text("[[a, a]]")]);
     }
 
     #[test]
@@ -259,11 +296,14 @@ mod tests {
             mark: None,
         };
         let logged = |line: &str| Logged { line: text(line), mark: None };
-        let was = PageScreen {
-            title: "A".to_owned(),
+        let screen = |title: &str, plain: &Plain| PageScreen {
+            title: title.to_owned(),
             retitled: None,
             tab: None,
             list: None,
+            laid: Laid::Plain(plain.clone()),
+        };
+        let was = Plain {
             fields: vec![field("next", "a"), field("due", "b")],
             body: Vec::new(),
             beside: Beside {
@@ -272,8 +312,7 @@ mod tests {
                 log: vec![logged("one")],
             },
         };
-        let now = PageScreen {
-            title: "B".to_owned(),
+        let now = Plain {
             fields: vec![field("due", "c"), field("tags", "d")],
             beside: Beside {
                 linked: vec![linked("l", "z"), linked("n", "y")],
@@ -282,10 +321,12 @@ mod tests {
             },
             ..was.clone()
         };
-        assert_eq!(was.since(&was), was);
-        let marked = now.since(&was);
+        assert_eq!(screen("A", &was).since(&screen("A", &was)), screen("A", &was));
+        let PageScreen { retitled, laid: Laid::Plain(marked), .. } = screen("B", &now).since(&screen("A", &was)) else {
+            panic!("a plain page stays one")
+        };
         let changed = |was: &str| Some(Mark::Changed { was: text(was) });
-        assert_eq!(marked.retitled, changed("A"));
+        assert_eq!(retitled, changed("A"));
         let fields: Vec<_> = marked.fields.iter().map(|field| (field.name.as_str(), field.mark.clone())).collect();
         assert_eq!(
             fields,

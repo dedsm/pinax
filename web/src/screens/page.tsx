@@ -1,11 +1,12 @@
 import { type ReactNode, useId, useSyncExternalStore } from 'react'
-import type { Above, Beside, Linked, Mark, PageScreen as PageShown, Titled } from '../generated'
+import type { Above, Beside, Linked, Mark, PageScreen as PageShown, Plain, Titled } from '../generated'
 import { keysOf } from '../keys'
 import { onSessions, sessionsSeen } from '../sessions'
 import { Heading, PageLayout, Stack, Text } from '../ui'
 import { Marked } from './mark'
 import styles from './page.module.css'
 import { Pieces } from './pieces'
+import { SheetPage } from './sheet'
 import { To } from './to'
 
 interface ListedProps<T> {
@@ -82,7 +83,8 @@ const BesidePage = ({ linked, above, log }: Beside) => (
 
 const isBare = ({ linked, above, log }: Beside) => linked.length + above.length + log.length === 0
 
-export function PageScreen({ title, retitled, fields, body, beside }: PageShown) {
+function PlainPage({ title, retitled, plain }: Pick<PageShown, 'title' | 'retitled'> & { plain: Plain }) {
+  const { fields, body, beside } = plain
   const narrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
   return (
     <PageLayout containerWidth="xlarge" className={styles.Page}>
@@ -124,3 +126,10 @@ export function PageScreen({ title, retitled, fields, body, beside }: PageShown)
     </PageLayout>
   )
 }
+
+export const PageScreen = ({ title, retitled, laid }: PageShown) =>
+  'sheet' in laid ? (
+    <SheetPage title={title} retitled={retitled} sheet={laid.sheet} />
+  ) : (
+    <PlainPage title={title} retitled={retitled} plain={laid.plain} />
+  )

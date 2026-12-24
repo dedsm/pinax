@@ -28,9 +28,12 @@ pub(crate) struct Written {
 }
 
 impl Written {
-    pub fn shown<'t>(&self, text: &'t str) -> &'t str {
-        let label = strip(&text[self.label.clone()]);
-        if label.is_empty() { strip(&text[self.named.clone()]) } else { label }
+    pub fn words<'t>(&self, text: &'t str) -> Option<&'t str> {
+        Some(strip(&text[self.label.clone()])).filter(|label| !label.is_empty())
+    }
+
+    pub fn name<'t>(&self, text: &'t str) -> &'t str {
+        strip(&text[self.named.clone()])
     }
 }
 
@@ -207,8 +210,10 @@ mod tests {
     fn a_link_is_told_where_it_stands_in_the_body_and_its_label_as_written() {
         let body = "`é [[a]]` — [[b|the `é b` one]] [[ c#h ]] [[d| ]] [[e|`f`]]\n";
         let found = written_in_body(body);
-        let told: Vec<(&str, &str, &str)> =
-            found.iter().map(|w| (&body[w.at.clone()], w.target.as_str(), w.shown(body))).collect();
+        let told: Vec<(&str, &str, &str)> = found
+            .iter()
+            .map(|w| (&body[w.at.clone()], w.target.as_str(), w.words(body).unwrap_or_else(|| w.name(body))))
+            .collect();
         assert_eq!(
             told,
             [

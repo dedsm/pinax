@@ -723,7 +723,9 @@
             "crates/pinax-web/src/body.rs",
             "crates/pinax-web/src/marks.rs",
             "crates/pinax-web/src/changes.rs",
-            "crates/pinax-web/src/session.rs"
+            "crates/pinax-web/src/session.rs",
+            "crates/pinax-web/src/sheet.rs",
+            "crates/pinax-web/src/known.rs"
           ]
         }
       ]
@@ -752,6 +754,11 @@
             "web/src/screens/list.tsx",
             "web/src/screens/find.tsx",
             "web/src/screens/at.tsx",
+            "web/src/screens/sheet.tsx",
+            "web/src/screens/lead.tsx",
+            "web/src/screens/sections.tsx",
+            "web/src/screens/known.tsx",
+            "web/src/screens/cut.tsx",
             "web/src/address.ts",
             "web/src/app.tsx",
             "web/src/screens/sessions.tsx",

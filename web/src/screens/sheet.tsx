@@ -1,0 +1,280 @@
+import { type ReactNode, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import type { FactOf, FieldShown, Neighbour, PageScreen as PageShown, Sheet, WorkUnder } from '../generated'
+import { keysOf } from '../keys'
+import { addressOf } from '../opening'
+import { onSessions, sessionsSeen } from '../sessions'
+import {
+  AlertIcon,
+  ArchiveIcon,
+  Breadcrumbs,
+  Button,
+  CalendarIcon,
+  CheckCircleIcon,
+  CounterLabel,
+  FileIcon,
+  Heading,
+  HistoryIcon,
+  IssueDraftIcon,
+  Link,
+  PageLayout,
+  PulseIcon,
+  StopIcon,
+  TelescopeIcon,
+  Text,
+} from '../ui'
+import { More, Within, isMarkedItself, useCut } from './cut'
+import { History } from './known'
+import { Lead } from './lead'
+import { Row } from './list'
+import { Marked } from './mark'
+import { Pieces, designed } from './pieces'
+import { Bar, ITEMS, Sections, type Stop, Titled, partsOf } from './sections'
+import styles from './sheet.module.css'
+import { KindIcon } from './side'
+import { follow } from './to'
+
+const LONG = 60
+const ROWS = 8
+const NEAR = 6
+const HISTORY = 'History'
+
+const FACTS: Record<FactOf, { icon: ReactNode; tone?: string }> = {
+  active: { icon: <PulseIcon className={styles.Good} /> },
+  blocked: { icon: <StopIcon />, tone: styles.Bad },
+  waiting: { icon: <IssueDraftIcon />, tone: styles.Muted },
+  done: { icon: <CheckCircleIcon className={styles.Done} /> },
+  aside: { icon: <ArchiveIcon />, tone: styles.Muted },
+  due: { icon: <CalendarIcon />, tone: styles.Muted },
+  late: { icon: <AlertIcon />, tone: styles.Bad },
+  focus: { icon: <TelescopeIcon /> },
+  reference: { icon: <FileIcon />, tone: styles.Muted },
+  worked: { icon: <HistoryIcon />, tone: styles.Muted },
+}
+
+function Work({ rows, finished, name, id }: WorkUnder & { id: string }) {
+  const [all, setAll] = useState(false)
+  const { shown, ...more } = useCut(rows, ROWS, isMarkedItself)
+  const isOpened = all || finished.some(isMarkedItself)
+  return (
+    <section className={styles.Section}>
+      <Titled id={id} name={name}>
+        <CounterLabel>{rows.filter(({ mark }) => mark?.how !== 'gone').length}</CounterLabel>
+      </Titled>
+      <ul aria-labelledby={id} className={styles.Rows}>
+        {[...shown, ...(isOpened ? finished : [])].map(({ row, mark }) => (
+          <li key={row.path} className={styles.Row}>
+            <Marked mark={mark} page={row.path}>
+              <Row {...row} />
+            </Marked>
+          </li>
+        ))}
+      </ul>
+      <More {...more} />
+      {!isOpened && finished.length > 0 && (
+        <Button variant="invisible" onClick={() => setAll(true)}>{`Show ${finished.length} finished`}</Button>
+      )}
+    </section>
+  )
+}
+
+const Beside = ({ id, name, children }: { id: string; name: string; children: ReactNode }) => (
+  <section>
+    <Heading as="h2" variant="small" id={id} className={styles.Beside}>
+      {name}
+    </Heading>
+    {children}
+  </section>
+)
+
+function Details({ of }: { of: FieldShown[] }) {
+  const id = useId()
+  const { shown, ...more } = useCut(of, NEAR, isMarkedItself)
+  if (of.length === 0) return null
+  return (
+    <Beside id={id} name="Details">
+      <dl className={styles.Fields}>
+        {shown.flatMap(({ name, value, mark }) => [
+          <dt key={name} className={styles.Muted}>
+            <Text size="medium">{name}</Text>
+          </dt>,
+          <dd key={`${name}:`} className={styles.Value}>
+            <Marked mark={mark}>
+              <Text size="medium" className={styles.Line}>
+                <Pieces of={value} />
+              </Text>
+            </Marked>
+          </dd>,
+        ])}
+      </dl>
+      <More {...more} />
+    </Beside>
+  )
+}
+
+function Near({ name, of }: { name: string; of: Neighbour[] }) {
+  const id = useId()
+  const { shown, ...more } = useCut(of, NEAR, isMarkedItself)
+  if (of.length === 0) return null
+  return (
+    <Beside id={id} name={name}>
+      <ul aria-labelledby={id} className={styles.Near}>
+        {shown.map(({ page, kind, said, mark }) => {
+          return (
+            <li key={page.path}>
+              <Marked mark={mark} page={page.path}>
+                <Link href={addressOf(page.path)} onClick={follow} className={styles.Neighbour}>
+                  <span className={styles.Icon}>
+                    <KindIcon kind={kind} />
+                  </span>
+                  <span className={styles.About}>
+                    <Text size="medium" className={styles.Line}>
+                      {page.title}
+                    </Text>{' '}
+                    {said !== null && (
+                      <Text size="small" className={`${styles.Line} ${styles.Muted}`}>
+                        {said}
+                      </Text>
+                    )}
+                  </span>
+                </Link>
+              </Marked>
+            </li>
+          )
+        })}
+      </ul>
+      <More {...more} />
+    </Beside>
+  )
+}
+
+const Pane = ({ details, people, mentions }: Pick<Sheet, 'details' | 'people' | 'mentions'>) => (
+  <div className={styles.Pane}>
+    <Details of={details} />
+    <Near name="People" of={people} />
+    <Near name="Mentioned in" of={mentions} />
+  </div>
+)
+
+function Header({ title, retitled, sheet }: SheetPageProps) {
+  const { above, facts, kind, named } = sheet
+  const keys = keysOf(facts)
+  return (
+    <header>
+      <Marked mark={above.mark}>
+        {above.pages.length > 0 && (
+          <Breadcrumbs>
+            {above.pages.map(({ path, title }) => (
+              <Breadcrumbs.Item key={path} href={addressOf(path)} onClick={follow}>
+                {title}
+              </Breadcrumbs.Item>
+            ))}
+          </Breadcrumbs>
+        )}
+      </Marked>
+      <div className={styles.Named}>
+        <span className={styles.Tile}>
+          <KindIcon kind={kind} size={24} aria-label={named} />
+        </span>
+        <div className={styles.Title}>
+          <Marked mark={retitled}>
+            <Heading as="h1" className={title.length > LONG ? styles.Long : undefined}>
+              {title}
+            </Heading>
+          </Marked>
+        </div>
+      </div>
+      {facts.length > 0 && (
+        <div className={styles.Facts}>
+          {facts.map(({ of, said, mark }, at) => (
+            <Marked mark={mark} key={keys[at]}>
+              {mark?.how !== 'gone' && (
+                <Text size="medium" className={`${styles.Fact} ${FACTS[of].tone ?? ''}`}>
+                  {FACTS[of].icon}
+                  <span>
+                    <Pieces of={said} />
+                  </span>
+                </Text>
+              )}
+            </Marked>
+          ))}
+        </div>
+      )}
+    </header>
+  )
+}
+
+export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
+  sheet: Sheet
+}
+
+export function SheetPage(props: SheetPageProps) {
+  const { body, details, history, mentions, next, people, summary, work } = props.sheet
+  const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
+  const base = useId()
+  const { opening, before, after, stops } = useMemo(() => {
+    const at = work?.at ?? body.length
+    const { opening, parts: before } = partsOf(body.slice(0, at))
+    const { parts: after } = partsOf(body.slice(at))
+    const names = [before.map(({ name }) => name), work ? [work.name] : [], after.map(({ name }) => name)].flat()
+    const all = history.length > 0 ? [...names, HISTORY] : names
+    const stops: Stop[] = all.map((name, nth) => ({ id: `${base}${nth}`, name }))
+    return { opening, before, after, stops }
+  }, [base, body, history, work])
+  const ids = stops.map(({ id }) => id)
+  const isBare = details.length + people.length + mentions.length === 0
+  const pane = !isBare && <Pane details={details} people={people} mentions={mentions} />
+  return (
+    <main className={styles.Page}>
+      <Header {...props} />
+      <Bar stops={stops} />
+      <div className={styles.Laid}>
+        <PageLayout containerWidth="full" padding="none" columnGap="normal" rowGap="normal">
+          <PageLayout.Content as="div" padding="none">
+            <div className={`${styles.Sheet} ${pane ? '' : styles.Alone}`}>
+              {next && (
+                <Lead label={next.is_set ? 'Next step' : null}>
+                  <Marked mark={next.mark}>
+                    <Text weight="semibold">
+                      <Pieces of={next.said} />
+                    </Text>
+                  </Marked>
+                </Lead>
+              )}
+              <div className={`${styles.Text} ${designed}`}>
+                {summary && (
+                  <Marked mark={summary.mark}>
+                    <Text as="p" className={styles.Summary}>
+                      <Pieces of={summary.said} />
+                    </Text>
+                  </Marked>
+                )}
+                {opening.length > 0 && (
+                  <div className={styles.Section}>
+                    <Within value={{ first: ITEMS }}>
+                      <Pieces of={opening} />
+                    </Within>
+                  </div>
+                )}
+                <Sections of={before} ids={ids} />
+                {work && <Work {...work} id={ids[before.length] ?? ''} />}
+                <Sections of={after} ids={ids.slice(before.length + (work ? 1 : 0))} />
+                {history.length > 0 && (
+                  <section className={styles.Section}>
+                    <Titled id={ids.at(-1) ?? ''} name={HISTORY} />
+                    <History of={history} named={ids.at(-1) ?? ''} />
+                  </section>
+                )}
+              </div>
+            </div>
+            {isNarrowed && pane && <div className={styles.Laid}>{pane}</div>}
+          </PageLayout.Content>
+          {!isNarrowed && pane && (
+            <PageLayout.Pane aria-label="Beside the page" divider="none" padding="none">
+              {pane}
+            </PageLayout.Pane>
+          )}
+        </PageLayout>
+      </div>
+    </main>
+  )
+}

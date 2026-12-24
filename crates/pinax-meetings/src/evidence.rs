@@ -86,8 +86,12 @@ pub fn subject_key(page: &Page, index: &RefIndex<'_>) -> Subject {
     }
 }
 
+pub fn is_review_or_evidence(page: &Page) -> bool {
+    is_evidence(page) || ShapeTag::PerfReview.on(page)
+}
+
 pub fn about(page: &Page, index: &RefIndex<'_>) -> Option<Subject> {
-    (is_evidence(page) || ShapeTag::PerfReview.on(page)).then(|| subject_key(page, index))
+    is_review_or_evidence(page).then(|| subject_key(page, index))
 }
 
 pub fn pages_of<'a>(pages: &'a [(RelPath, Page)], index: &RefIndex<'_>, key: &Subject) -> Vec<&'a (RelPath, Page)> {

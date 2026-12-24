@@ -8,7 +8,7 @@ use pinax_pages::query::is_finished;
 use pinax_pages::resolve::RefIndex;
 
 use super::{AtRight, ListName, ListRow, Node, PageKind, Presses, Work, placed, row, said_of};
-use crate::words::{dated, days_to};
+use crate::words::{capital, dated, days_to};
 
 type Groups = Vec<(&'static str, Vec<ListRow>)>;
 
@@ -96,6 +96,7 @@ impl Work<'_> {
             title: title(path, series).to_owned(),
             path: meeting.path.to_string(),
             kind: PageKind::Meeting,
+            blocked: None,
             line: Some(topics(meeting)),
             at: Some(self.on(meeting.date)),
         });
@@ -126,9 +127,4 @@ impl Work<'_> {
         });
         vec![("Organisations", organisations), ("Reference", reference)]
     }
-}
-
-pub(crate) fn capital(said: &str) -> String {
-    let mut letters = said.chars();
-    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }

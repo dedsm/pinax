@@ -8,6 +8,7 @@ use crate::discover;
 use crate::fields;
 use crate::frontmatter::{parse, serialize};
 use crate::horizon;
+use crate::milestones::section;
 use crate::page::{Page, PageRef, Value};
 use crate::plan::{Plan, Unreadable};
 use crate::schema::{Attention, Horizon, Kind, ShapeTag, Status};
@@ -16,7 +17,24 @@ use crate::shapes::ShapeCreator;
 use crate::slug::Slug;
 use crate::validate::{self, validate_page};
 
-const PROJECT: &str = r#"
+macro_rules! decisions {
+    () => {
+        "Decisions"
+    };
+}
+
+macro_rules! state {
+    () => {
+        "Current state"
+    };
+}
+
+pub const DECISIONS: &str = decisions!();
+
+pub const STATE: &str = state!();
+
+const PROJECT: &str = concat!(
+    r#"
 <!-- 2-4 lines: what this is, why it matters now, and what "done" looks like. REWRITE. -->
 <!-- TODO: fill -->
 
@@ -26,13 +44,17 @@ const PROJECT: &str = r#"
 
 <!-- The rationale, written once so it isn't re-litigated. Touch only if the premise changes. -->
 
-## Current state
+## "#,
+    state!(),
+    r#"
 
 <!-- REWRITE IN PLACE. Never add a second dated "where it stands" section.
      Stamp what you actually checked: "verified against the code 2026-07-26",
      and mirror that date into the `verified` field. -->
 
-## Decisions
+## "#,
+    decisions!(),
+    r#"
 
 <!-- APPEND. `### <decision> — <date>`, each with why + consequences.
      Superseded ones stay, struck through, pointing at what replaced them. -->
@@ -50,9 +72,11 @@ const PROJECT: &str = r#"
 <!-- Optional. Where the design doc, the tracker and the code disagree. Stamp the check date. -->
 
 ## Links & sources
-"#;
+"#
+);
 
-const GOAL: &str = r#"
+const GOAL: &str = concat!(
+    r#"
 <!-- 2-4 lines: the outcome by `due`, and why it earns its place: a quarter goal is one
      of the 3-5 live slots; a half or year goal (`horizon`) is the longer outcome
      the quarter goals under it serve. REWRITE. -->
@@ -69,14 +93,18 @@ const GOAL: &str = r#"
 <!-- REWRITE IN PLACE. Falsifiable — each line checkable true/false at `due`:
      "shipped X", "p95 under Y", not "made progress on X". -->
 
-## Milestones
+## "#,
+    section!(),
+    r#"
 
 <!-- APPEND, then check off. `- [ ]` checkbox lines: review counts checked vs
      total from here at read time — never store a percentage anywhere. A dated one,
      `- [ ] 2027-03-31 — <text>` (a real date, an em dash, the text), is due like a
      `due` date: it shows in `pinax day` and goes overdue. -->
 
-## Decisions
+## "#,
+    decisions!(),
+    r#"
 
 <!-- APPEND. `### <decision> — <date>`, each with why + consequences.
      Superseded ones stay, struck through, pointing at what replaced them. -->
@@ -84,9 +112,11 @@ const GOAL: &str = r#"
 ## Open
 
 <!-- Questions, risks, blockers. Delete lines as they close — this section should SHRINK. -->
-"#;
+"#
+);
 
-const AREA: &str = r#"
+const AREA: &str = concat!(
+    r#"
 <!-- 2-4 lines: the responsibility, and what "healthy" looks like.
      No end state — if it has one, it's a project, not an area. -->
 <!-- TODO: fill -->
@@ -95,7 +125,9 @@ const AREA: &str = r#"
 
 <!-- The position you defend. Rewriting this is rare and deserves a log entry. -->
 
-## Current state
+## "#,
+    state!(),
+    r#"
 
 <!-- REWRITE IN PLACE. Where adoption/health actually is, and when you last checked. -->
 
@@ -104,7 +136,9 @@ const AREA: &str = r#"
 <!-- `### <thread> — <date>` per open debate: positions, who holds what, where it stands.
      Close one by moving its outcome into Decisions, then DELETE it here. -->
 
-## Decisions
+## "#,
+    decisions!(),
+    r#"
 
 <!-- APPEND. -->
 
@@ -114,7 +148,8 @@ const AREA: &str = r#"
      The proof you'll want at review or negotiation time, written while it's fresh. -->
 
 ## Links & sources
-"#;
+"#
+);
 
 const MOC: &str = r#"
 <!-- What this map is for, and the rule for what belongs in it. -->
@@ -293,6 +328,11 @@ fn shape_skeleton(tag: ShapeTag) -> Option<&'static str> {
         ShapeTag::Evidence => Some(EVIDENCE),
         ShapeTag::PerfReview => Some(PERF_REVIEW),
     }
+}
+
+pub fn skeletons() -> impl Iterator<Item = &'static str> {
+    let kinds = Kind::ALL.iter().map(|&kind| kind_skeleton(kind));
+    kinds.chain(ShapeTag::ALL.iter().filter_map(|&tag| shape_skeleton(tag)))
 }
 
 const TAGGED_SHAPES: [ShapeTag; 3] = [ShapeTag::Person, ShapeTag::Org, ShapeTag::Event];

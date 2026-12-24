@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import type { ListGroup, ListRow, ListWords } from '../generated'
 import { addressOf } from '../opening'
-import { Button, CounterLabel, Heading, Link, PageLayout, SearchIcon, Text, TextInput } from '../ui'
+import { Button, CounterLabel, Heading, Link, PageLayout, SearchIcon, StopIcon, Text, TextInput } from '../ui'
 import styles from './list.module.css'
 import { At } from './at'
-import { KINDS } from './side'
+import { KindIcon } from './side'
 import { follow } from './to'
 
 const FIRST = 20
@@ -16,21 +16,30 @@ function narrowed(rows: ListRow[], words: string) {
   return rows.filter(({ title }) => each.every((word) => folded(title).includes(word)))
 }
 
-const Row = ({ title, path, kind, line, at }: ListRow) => (
-  <li className={styles.Row}>
-    <Link href={addressOf(path)} onClick={follow} className={styles.Link}>
-      <span className={styles.Tile}>{KINDS[kind]}</span>
-      <span className={styles.Said}>
-        <Text weight="semibold">{title}</Text>{' '}
+export const Row = ({ title, path, kind, blocked, line, at }: ListRow) => (
+  <Link href={addressOf(path)} onClick={follow} className={styles.Link}>
+    <span className={styles.Tile}>
+      <KindIcon kind={kind} />
+    </span>
+    <span className={styles.Said}>
+      <Text weight="semibold" className={styles.Line}>
+        {title}
+      </Text>{' '}
+      <span className={styles.Under}>
+        {blocked !== null && (
+          <Text size="medium" weight="semibold" className={styles.Blocked}>
+            <StopIcon /> {blocked}
+          </Text>
+        )}{' '}
         {line !== null && (
-          <Text size="medium" className={styles.Muted}>
+          <Text size="medium" className={`${styles.Line} ${styles.Muted}`}>
             {line}
           </Text>
         )}
-      </span>{' '}
-      {at !== null && <At {...at} />}
-    </Link>
-  </li>
+      </span>
+    </span>{' '}
+    {at !== null && <At {...at} />}
+  </Link>
 )
 
 function Group({ name, rows }: ListGroup) {
@@ -47,7 +56,9 @@ function Group({ name, rows }: ListGroup) {
       </div>
       <ul aria-labelledby={named} className={styles.Sheet}>
         {shown.map((row) => (
-          <Row {...row} key={row.path} />
+          <li key={row.path} className={styles.Row}>
+            <Row {...row} />
+          </li>
         ))}
       </ul>
       {shown.length < rows.length && (

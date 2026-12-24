@@ -1112,17 +1112,64 @@ The page says no balance line, no `Over your limit` on a row and no next milesto
 A page's address is its store path (`http://127.0.0.1:<port>/projects/x.md`), of any markdown file of the store (what a
 wikilink can name; see Links). Its heading is the title (the frontmatter's, else the stem), as is the tab's, but the
 tab's is the neutral id when the path holds one, and `Pinax` for a page of the sensitive set whose path holds none,
-whatever `contexts.meetings` says. Then the fields the registry gives its kind and shapes, but the title, that hold a
-value, in the registry's order, then those `schema.extra_fields` adds, a list's values joined by `, `. Then its body as
-markdown (CommonMark, with tables, task lists and strikethrough), a first line that is `# <title>` left out; HTML in it,
-a comment included, is text, and a task's box is told as `Done` or `Not done`. In the body, a field and a log line, a
-wikilink shows its label, else what it names, and opens its file, never at a heading; one that names none is followed by
-`(no such page)`, or `(more than one page)`, and opens nothing. A markdown link opens an `http`, `https` or `mailto`
-address; any other is its text, then `(<target>)`. An image is a link of its text, never loaded. Beside the body, each
-list left out when empty: `Above`, the pages up the `parent` chain, the nearest first; `Linked from`, the pages `pinax
-links --to P --json` gives, in its order, each with the names of the fields that hold the link, in the page's order,
-then the lines of its body that do, as written; `Log`, the lines `pinax log --for P` prints. A markdown file that is no
-page (`log.md`, one in raw/) has its title and its body alone. `Day` goes back to the day, as `Today` of the side bar does. An address that names no
+whatever `contexts.meetings` says.
+
+*The body* is read as markdown (CommonMark, with tables, task lists and strikethrough), a first line that is `# <title>`
+left out; HTML in it is text, a comment included, and a task's box is told as `Done` or `Not done`. In the body, a field
+and a log line, a wikilink opens its file, never at a heading; one that names none is followed by `(no such page)`, or
+`(more than one page)`, and opens nothing. A markdown link opens an `http`, `https` or `mailto` address; any other is its
+text, then `(<target>)`. An image is a link of its text, never loaded.
+
+*A page of a person, a series, a meeting of one, a review or evidence* shows its heading, then the fields the registry
+gives its kind and shapes, but the title, that hold a value, in the registry's order, then those `schema.extra_fields`
+adds, a list's values joined by `, `; then its body, a wikilink by its label, else what it names. Beside it, each list
+left out when empty: `Above`, the pages up the `parent` chain, the nearest first; `Linked from`, the pages `pinax links
+--to P --json` gives, in its order, each with the names of the fields that hold the link, in the page's order, then the
+lines of its body that do, as written; `Log`, the lines `pinax log --for P` prints. `Day` goes back to the day.
+
+*Any other markdown file* is a sheet (D-052). A file that is no page (`log.md`, one in raw/) has its heading and its body
+alone. In all of it a wikilink reads by its label, else as the title of the page it opens; one that opens a review or an
+evidence page reads by what it names, such a page above by its stem, and the title of neither is
+sent with the sheet.
+
+- Above the heading, the pages up the `parent` chain, the furthest first. Beside it an icon named for its kind:
+  `Project`, `Initiative`, `Goal`, `Area`, `Reference`, `Map`, `Organisation`, `Event` or `File`.
+- Under it, of a project, an initiative and a goal: `Active`, `Blocked`, `Not started` (`planned`, `idea`), `Done` or
+  `Set aside` (`archived`); when it is open and has a `due`, `<n> days late`, else `Due <date>`; `In focus`; and `Worked
+  on today|yesterday|<n> days ago` by the activity clock. Of any other page, `Reference` for a reference and `Changed
+  today|yesterday|<n> days ago`; an area's counts the pages under it.
+- A bar of the page's sections, from two on, goes to each and marks the one being read; a
+  name past 60 letters is cut short there, told whole to a pointer and a screen reader, and stands in full over its section.
+- `Next step` and the `next` of a page that has one; `No next step is set` on an open project, initiative or goal that
+  has none. Then the `summary`, unless the body's first paragraph opens with the same words.
+- The body. A section is a heading of the first or second level and what follows it; one that holds nothing, no section of a
+  lower level either, is not shown.
+  A comment that a template of this version put in a page, in the same words, white space aside, is not shown, nor the
+  item, list, quote or section it leaves with nothing; any other is shown as text. A list shows twelve items, then `Show <n> more`.
+- Under `## Milestones`, `<n> of <n> reached` counts its milestones as `pinax q` and the list of goals do, and a bulleted
+  list with a box in it is a line of steps: each milestone's text, then its date, the box ticked told as `Reached`, the
+  one that is, or holds, the earliest unticked dated one marked as the next. With no milestone it is text as any other.
+  An item that is no milestone keeps its place and its words.
+- Under `## Decisions`, a decision is a heading of the third level that ends in ` — YYYY-MM-DD`, and what follows it: its
+  title, its date, its reason. The latest is first; one whose whole title is struck through, its date inside or not,
+  stays struck and stands after the others, by date. Five show, then `Show <n> more`. Any other heading of the third
+  level there stays as written, always shown, with as many blocks before it as it had.
+- Beside `Current state`, when the page has that section and a `verified`, `Checked <date>`.
+- `History`: the lines `pinax log --for P` prints, the date in words, a link to the page itself that opens one and is
+  followed by `:` or `—` left out, five, then `Show <n> more`.
+- A goal has `The work under it`, after its milestones, else before its first section; an area has `Open work`, before its
+  first section, each with its count. They are the open goals, initiatives and projects anywhere under the page that no
+  other open goal or initiative under it holds, late first, then by due date, then by title, each as in its list (below),
+  a blocked one saying `Blocked` before its line, and none that it is `Under` this page. Eight, then `Show <n> more`; an area then has `Show <n> finished`, the
+  `done` and `archived` ones anywhere under it, the last finished first, each `Done <date>`, `Done` or `Set aside`.
+- Beside the sheet, or under it when the window is narrow or a session is open, each left out when empty, six of each,
+  then `Show <n> more`. `Details`: the fields that hold a value and are not said above, a kind, a status and a `due` that
+  cannot be read among them, in the order the plain page has them, by their names in words (`Quiet days`), a date in
+  words; a finished page shows its `due` nowhere. `People`: the person pages that a field or the body links to, by title, with their summaries. `Mentioned in`: the pages `pinax links --to P --json` gives, but reviews and
+  evidence, each with `Sits under this page` when its `parent` is this one, else the first sentence of its body that holds
+  the link, else its title alone.
+
+`Pinax` goes back to the day, as `Today` of the side bar does. An address that names no
 markdown file of the store is `Nothing here`, the page's request for it answered 404 (the address too, unless it ends in
 `.md` or starts `/lists/`: such an address is answered with the app whatever it names, so nothing tells a request without the token which
 pages there are); one that cannot be read shows that refusal's message. Back returns to a screen as it was left, where it
@@ -1186,8 +1233,8 @@ resolved>`. The hc terminals of this machine whose `pinax.store` is this store a
 reaches no other: a request that names another is answered 404, as one to start from a path that is no markdown file of
 the store is. On every screen, when there is one, a list named `Sessions` holds them, each `<hc's address> <the title
 its program set, else the program's name>` and one of `Running` (it never said what it does), `Working`, `Waiting for
-you` (any other status it reports) or `Ended`, kept up to date. Its name opens it beside the page, whose lists `Above`,
-`Linked from` and `Log` are then under its body, and whose lines about a change are at the foot of its own part, over no
+you` (any other status it reports) or `Ended`, kept up to date. Its name opens it beside the page, what stood beside
+the page's text then being under it, and whose lines about a change are at the foot of its own part, over no
 row of the session's; it stays there while other pages are opened, until `Hide`: its screen (an ended one's last
 screen, as text), which takes keys and passes every byte both ways as it is, but for a paste (below), and `In a
 terminal: <hc> attach <address>`. Closing the browser or `pinax web` ends no session.
@@ -1212,9 +1259,12 @@ session again.` Opening the app asks hc for its list, which starts hc's server w
 An open screen follows the store: a change to a file's bytes, whoever makes it and committed or not, shows within a
 moment, with no reload; what changes no byte of the store (a commit alone, a task, the hour) shows with the next one or
 on a load. What is sent first names the pages that changed or went and holds no text. On a page a block (a paragraph, a
-heading, a list item, a table row, a field, the title, an entry beside the body) that is new or differs says `Changed
-just now` and opens to the whole block as it was; a new one has nothing to open. In the body and the fields the
-sentences that differ are highlighted (in a code block, the lines). One removed leaves `Removed just now`, which opens
+heading, a list item, a table row, a field, the title, a milestone, a decision, the next step, what stands under or
+above the title, a row of the work under the page, an entry beside the body) that is new or differs says `Changed
+just now` and opens to the whole block as it was; a new one has nothing to open. When a page was last worked on, how many
+milestones are reached and which is next are never marked. In the body, the fields and what stands around the title the
+sentences that differ are highlighted (in a code block, the lines). A list cut short shows whole when what is marked in
+it would be out of sight. One removed leaves `Removed just now`, which opens
 to it. On the day a row of the sheet or of a list that was not on the screen says `New`, one that reads differently `Changed
 just now`, in whichever group it now stands, and opens to nothing; one that only moved is not marked, one gone leaves no
 line, there or at the foot, and `Coming up` and what is beside it are not marked. A group or a list opens past its first rows when one of the hidden is marked. A mark is against the screen as it was opened or

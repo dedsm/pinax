@@ -5,7 +5,7 @@ import { addressOf, go } from '../opening'
 import { ActionList, Dialog, SearchIcon, Text, TextInput } from '../ui'
 import styles from './find.module.css'
 import { WHY } from './shut'
-import { KINDS } from './side'
+import { KindIcon } from './side'
 
 const rowsOf = (found: Found | null) => (found && 'rows' in found ? found.rows : [])
 
@@ -130,7 +130,9 @@ export function FindScreen({ store, close }: { store: SideWords; close: () => vo
               active={row === at}
               onSelect={() => open(path)}
             >
-              <ActionList.LeadingVisual>{KINDS[kind]}</ActionList.LeadingVisual>
+              <ActionList.LeadingVisual>
+                <KindIcon kind={kind} />
+              </ActionList.LeadingVisual>
               <span className={styles.Row}>
                 {title}{' '}
                 {line !== null && (

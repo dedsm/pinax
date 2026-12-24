@@ -1,19 +1,23 @@
 .Paragraph {
+  max-width: var(--prose-width, none);
   margin: 0 0 var(--base-size-16);
 }
 
 .Heading {
+  max-width: var(--prose-width, none);
   margin: var(--base-size-24) 0 var(--base-size-8);
 }
 
 .Quote {
   border-left: var(--borderWidth-thick) solid var(--borderColor-muted);
   color: var(--fgColor-muted);
+  max-width: var(--prose-width, none);
   margin: 0 0 var(--base-size-16);
   padding: 0 0 0 var(--base-size-16);
 }
 
 .List {
+  max-width: var(--prose-width, none);
   margin: 0 0 var(--base-size-16);
   padding-left: var(--base-size-24);
 }
@@ -48,6 +52,7 @@
   background-color: var(--bgColor-muted);
   border-radius: var(--borderRadius-medium);
   margin: 0 0 var(--base-size-16);
+  max-width: var(--prose-width, none);
   padding: var(--base-size-12);
   white-space: pre-wrap;
 }
@@ -55,6 +60,10 @@
 .Table {
   border-spacing: 0;
   margin: 0 0 var(--base-size-16);
+}
+
+.Words {
+  max-width: var(--prose-width, none);
 }
 
 .Cell {
@@ -66,4 +75,23 @@
 
 .Muted {
   color: var(--fgColor-muted);
+}
+
+.Designed .List {
+  display: grid;
+  gap: var(--base-size-4);
+}
+
+.Designed .Quote {
+  border-left-width: var(--borderWidth-thicker);
+}
+
+.Designed .Cell {
+  padding: var(--base-size-8) var(--base-size-24) var(--base-size-8) 0;
+}
+
+.Designed .Named {
+  color: var(--fgColor-muted);
+  font: var(--text-title-shorthand-small);
+  font-size: var(--text-body-size-medium);
 }
