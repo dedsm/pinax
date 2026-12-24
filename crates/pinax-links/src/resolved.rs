@@ -1,0 +1,88 @@
+use std::ops::Range;
+
+use pinax_kernel::relpath::RelPath;
+use pinax_pages::page::strip;
+
+use crate::lint::{Problem, Universe};
+use crate::wikilink::{Written, is_bare_parent, written, written_in_body};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum To {
+    File(RelPath),
+    None,
+    Several,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    pub at: Range<usize>,
+    pub shown: String,
+    pub to: To,
+}
+
+pub struct Files(Universe);
+
+impl Files {
+    pub fn of(listed: &[RelPath]) -> Files {
+        Files(Universe::of(listed))
+    }
+
+    pub fn in_body(&self, body: &str) -> Vec<Link> {
+        written_in_body(body).into_iter().map(|link| self.link(link, body)).collect()
+    }
+
+    pub fn in_text(&self, text: &str) -> Vec<Link> {
+        written(text).into_iter().map(|link| self.link(link, text)).collect()
+    }
+
+    pub fn in_field(&self, key: &str, value: &str) -> Vec<Link> {
+        let target = strip(value);
+        if is_bare_parent(key, target) {
+            return vec![Link { at: 0..value.len(), shown: target.to_owned(), to: self.to(target) }];
+        }
+        self.in_text(value)
+    }
+
+    fn link(&self, link: Written, text: &str) -> Link {
+        Link { shown: link.shown(text).to_owned(), to: self.to(&link.target), at: link.at }
+    }
+
+    fn to(&self, target: &str) -> To {
+        match self.0.file(target).map(|path| RelPath::new(&path)) {
+            Ok(Ok(path)) => To::File(path),
+            Err(Problem::Ambiguous { .. }) => To::Several,
+            Ok(Err(_)) | Err(_) => To::None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn path(text: &str) -> RelPath {
+        RelPath::new(text).expect("a path")
+    }
+
+    #[test]
+    fn a_link_goes_to_the_one_file_it_names() {
+        let listed = ["projects/a.md", "areas/dup.md", "goals/dup.md", "log.md", "raw/x.md", "tmp/t.md", "raw/n.txt"];
+        let files = Files::of(&listed.map(path));
+        let body = "[[a]] [[areas/dup|d]] [[dup]] [[log]] [[raw/x#h]] [[t]] [[n]] `[[a]]`";
+        let to: Vec<To> = files.in_body(body).into_iter().map(|link| link.to).collect();
+        let file = |text: &str| To::File(path(text));
+        let named = [file("projects/a.md"), file("areas/dup.md"), To::Several, file("log.md"), file("raw/x.md")];
+        assert_eq!(to, [&named[..], &[To::None, To::None]].concat());
+        assert_eq!(files.in_text("`[[a]]`").len(), 1, "a field has no verbatim span");
+    }
+
+    #[test]
+    fn a_bare_parent_is_a_link_and_no_other_bare_value_is() {
+        let files = Files::of(&[path("projects/hub.md")]);
+        let hub = Link { at: 0..4, shown: "hub".to_owned(), to: To::File(path("projects/hub.md")) };
+        assert_eq!(files.in_field("parent", " hub"), [hub]);
+        assert_eq!(files.in_field("source", "hub"), []);
+        assert_eq!(files.in_field("parent", ""), []);
+        assert_eq!(files.in_field("parent", "[[hub]]").len(), 1);
+    }
+}

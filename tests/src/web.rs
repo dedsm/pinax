@@ -214,6 +214,22 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn follow(&mut self, link: &str) {
+        let followed = self.ask("follow", json!({"link": link})) == true;
+        assert!(followed, "expected a link {link:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn back(&mut self) {
+        self.ask("back", json!({}));
+    }
+
+    #[track_caller]
+    pub fn history(&mut self) -> Vec<Vec<String>> {
+        nested(&self.ask("history", json!({})))
+    }
+
+    #[track_caller]
     pub fn eval(&mut self, js: &str) -> Value {
         self.ask("eval", json!({"js": js}))
     }

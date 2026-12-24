@@ -5,7 +5,7 @@ import './ground.css'
 import { BaseStyles, ThemeProvider } from '@primer/react'
 import type { ReactNode } from 'react'
 
-export { Details, Heading, PageLayout, Spinner, Stack, Text } from '@primer/react'
+export { Checkbox, Details, Heading, Link, PageLayout, Spinner, Stack, Text } from '@primer/react'
 
 export const Ground = ({ children }: { children: ReactNode }) => (
   <ThemeProvider colorMode="auto">

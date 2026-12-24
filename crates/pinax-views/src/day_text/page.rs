@@ -30,13 +30,15 @@ pub struct Titles {
     pub people: BTreeMap<String, String>,
 }
 
-/// An item as the day's page says it: `why` it is there, by how many `days`, and the rest in one `line`.
+/// An item as the day's page says it: `why` it is there, by how many `days`, the `path` of its page when it has one,
+/// and the rest in one `line`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct RowWords {
     pub why: String,
     pub overdue: bool,
     pub days: Option<String>,
     pub title: String,
+    pub path: Option<String>,
     pub line: Option<String>,
 }
 
@@ -241,6 +243,7 @@ impl Teller<'_> {
             overdue: first.overdue,
             days: first.days,
             title: self.title(item),
+            path: item.path.clone(),
             line: (!line.is_empty()).then(|| line.join(" ")),
         }
     }

@@ -68,6 +68,7 @@ const ops = {
   shows: ({ text }) =>
     page
       .getByText(text)
+      .filter({ visible: true })
       .first()
       .waitFor()
       .then(
@@ -78,7 +79,24 @@ const ops = {
   leaves: () => page.locator('body').evaluateAll(LEAVES),
   items: ({ list }) => page.getByRole('list', { name: list }).getByRole('listitem').evaluateAll(LEAVES),
   press: ({ key }) => page.keyboard.press(key).then(() => null),
-  click: ({ text }) => page.getByText(text, { exact: true }).click().then(() => null),
+  click: ({ text }) => page.getByText(text, { exact: true }).filter({ visible: true }).click().then(() => null),
+  follow: ({ link }) =>
+    page
+      .getByRole('link', { name: link, exact: true })
+      .filter({ visible: true })
+      .first()
+      .click()
+      .then(
+        () => true,
+        () => false,
+      ),
+  back: () => page.goBack().then(() => null),
+  async history() {
+    const session = await page.context().newCDPSession(page)
+    const { entries } = await session.send('Page.getNavigationHistory')
+    await session.detach()
+    return entries.map(({ url, title }) => [url, title])
+  },
   eval: ({ js }) => page.evaluate(js).then((value) => value ?? null),
   cookies: () => page.context().cookies(),
   traffic: () => Promise.all(traffic),

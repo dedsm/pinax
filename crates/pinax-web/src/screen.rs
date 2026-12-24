@@ -3,13 +3,18 @@ use pinax_views::day_text::PageWords;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// What `/api/day` answers: the day, or a store that cannot be read, as the command line says it, the remedy included.
+use crate::page::PageScreen;
+
+/// What `/api/day` and `/api/page` answer: the day or a page, or what cannot be read, the store or the page, as the
+/// command line says it, the remedy included.
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Screen {
     Day(Box<PageWords>),
+    Page(Box<PageScreen>),
     Locked(String),
     Absent(String),
+    Unreadable(String),
 }
 
 /// What a key is exchanged for.
@@ -28,6 +33,10 @@ pub struct Answers<'a> {
 impl Screen {
     pub fn day(words: PageWords) -> Screen {
         Screen::Day(Box::new(words))
+    }
+
+    pub fn page(page: PageScreen) -> Screen {
+        Screen::Page(Box::new(page))
     }
 
     pub fn locked(refusal: &Refusal) -> Screen {

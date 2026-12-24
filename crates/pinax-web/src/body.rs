@@ -1,0 +1,321 @@
+use std::collections::BTreeSet;
+
+use pinax_links::resolved::{Link, To};
+use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TextMergeStream};
+use schemars::JsonSchema;
+use serde::Serialize;
+
+const DEEPEST: usize = 16;
+
+const OUTSIDE: [&str; 3] = ["http://", "https://", "mailto:"];
+
+/// A piece of a text, laid out as markdown says. What it holds is text, never markup.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(tag = "is", rename_all = "lowercase")]
+pub enum Piece {
+    Text { text: String },
+    Code { text: String },
+    Break,
+    Rule,
+    Block { text: String },
+    Paragraph { holds: Vec<Piece> },
+    Heading { level: u8, holds: Vec<Piece> },
+    Quote { holds: Vec<Piece> },
+    List { start: Option<u64>, holds: Vec<Piece> },
+    Item { done: Option<bool>, holds: Vec<Piece> },
+    Table { holds: Vec<Piece> },
+    Row { holds: Vec<Piece> },
+    Cell { head: bool, holds: Vec<Piece> },
+    Stress { holds: Vec<Piece> },
+    Strong { holds: Vec<Piece> },
+    Struck { holds: Vec<Piece> },
+    Outside { to: String, holds: Vec<Piece> },
+    Page { path: String, text: String },
+    Nowhere { text: String, why: String },
+}
+
+fn text(text: impl Into<String>) -> Piece {
+    Piece::Text { text: text.into() }
+}
+
+fn link(link: &Link) -> Piece {
+    let shown = link.shown.clone();
+    let nowhere = |why: &str| Piece::Nowhere { text: shown.clone(), why: why.to_owned() };
+    match &link.to {
+        To::File(path) => Piece::Page { path: path.to_string(), text: shown.clone() },
+        To::None => nowhere("no such page"),
+        To::Several => nowhere("more than one page"),
+    }
+}
+
+pub fn linked(value: &str, links: &[Link]) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let mut from = 0;
+    for found in links {
+        pieces.extend([text(&value[from..found.at.start]), link(found)]);
+        from = found.at.end;
+    }
+    pieces.push(text(&value[from..]));
+    pieces.retain(|piece| *piece != text(""));
+    pieces
+}
+
+struct Marked<'a> {
+    source: &'a str,
+    links: &'a [Link],
+    mark: char,
+}
+
+impl<'a> Marked<'a> {
+    fn new(source: &'a str, links: &'a [Link]) -> Marked<'a> {
+        let used: BTreeSet<char> = source.chars().collect();
+        let mark = ('\u{e000}'..='\u{f8ff}').find(|mark| !used.contains(mark)).unwrap_or('\u{e000}');
+        Marked { source, links, mark }
+    }
+
+    fn text(&self) -> String {
+        let mut marked = String::with_capacity(self.source.len());
+        let mut from = 0;
+        for (n, link) in self.links.iter().enumerate() {
+            marked.push_str(&self.source[from..link.at.start]);
+            marked.push_str(&format!("{0}{n}{0}", self.mark));
+            from = link.at.end;
+        }
+        marked.push_str(&self.source[from..]);
+        marked
+    }
+
+    fn told(&self, marked: &str, link: impl Fn(&Link) -> Piece) -> Vec<Piece> {
+        let mut told: Vec<Piece> = Vec::new();
+        for (at, part) in marked.split(self.mark).enumerate() {
+            let named = if at % 2 == 1 { part.parse().ok().and_then(|n: usize| self.links.get(n)) } else { None };
+            told.push(named.map_or_else(|| text(part), &link));
+        }
+        told.retain(|piece| *piece != text(""));
+        told
+    }
+
+    fn as_written(&self, marked: &str) -> String {
+        self.told(marked, |link| text(&self.source[link.at.clone()])).iter().map(words).collect()
+    }
+}
+
+fn words(piece: &Piece) -> &str {
+    match piece {
+        Piece::Text { text } => text,
+        _ => "",
+    }
+}
+
+struct Open<'a> {
+    tag: Option<Tag<'a>>,
+    done: Option<bool>,
+    holds: Vec<Piece>,
+}
+
+struct Builder<'a> {
+    marked: &'a Marked<'a>,
+    open: Vec<Open<'a>>,
+}
+
+fn is_link(tag: &Tag<'_>) -> bool {
+    matches!(tag, Tag::Link { .. } | Tag::Image { .. })
+}
+
+impl<'a> Builder<'a> {
+    fn within(&self, wanted: impl Fn(&Tag<'_>) -> bool) -> bool {
+        self.open.iter().filter_map(|open| open.tag.as_ref()).any(wanted)
+    }
+
+    fn add(&mut self, pieces: impl IntoIterator<Item = Piece>) {
+        if let Some(open) = self.open.last_mut() {
+            open.holds.extend(pieces);
+        }
+    }
+
+    fn say(&mut self, marked: &str) {
+        let told = if self.within(|tag| matches!(tag, Tag::CodeBlock(_))) {
+            vec![text(self.marked.as_written(marked))]
+        } else if self.within(is_link) {
+            self.marked.told(marked, |link| text(&*link.shown))
+        } else {
+            self.marked.told(marked, link)
+        };
+        self.add(told);
+    }
+
+    fn read(&mut self, event: Event<'a>) {
+        match event {
+            Event::Start(tag) => {
+                let tag = (self.open.len() <= DEEPEST).then_some(tag);
+                self.open.push(Open { tag, done: None, holds: Vec::new() });
+            }
+            Event::End(_) => self.close(),
+            Event::Text(said) | Event::InlineHtml(said) => self.say(&said),
+            Event::Html(said) => {
+                for line in said.lines() {
+                    self.say(line);
+                    self.add([Piece::Break]);
+                }
+            }
+            Event::Code(said) => self.add([Piece::Code { text: self.marked.as_written(&said) }]),
+            Event::SoftBreak => self.add([text(" ")]),
+            Event::HardBreak => self.add([Piece::Break]),
+            Event::Rule => self.add([Piece::Rule]),
+            Event::TaskListMarker(done) => {
+                let item = self.open.iter_mut().rev().find(|open| open.tag == Some(Tag::Item));
+                if let Some(item) = item {
+                    item.done = Some(done);
+                }
+            }
+            Event::FootnoteReference(_) | Event::InlineMath(_) | Event::DisplayMath(_) => {}
+        }
+    }
+
+    fn close(&mut self) {
+        let Some(Open { tag, done, mut holds }) = self.open.pop() else { return };
+        let made = match tag {
+            Some(Tag::Paragraph) => Piece::Paragraph { holds },
+            Some(Tag::HtmlBlock) => {
+                holds.pop_if(|piece| *piece == Piece::Break);
+                Piece::Paragraph { holds }
+            }
+            Some(Tag::Heading { level, .. }) => Piece::Heading { level: level as u8, holds },
+            Some(Tag::BlockQuote(_)) => Piece::Quote { holds },
+            Some(Tag::CodeBlock(_)) => {
+                let code: String = holds.iter().map(words).collect();
+                Piece::Block { text: code.strip_suffix('\n').unwrap_or(&code).to_owned() }
+            }
+            Some(Tag::List(start)) => Piece::List { start, holds },
+            Some(Tag::Item) => Piece::Item { done, holds },
+            Some(Tag::Table(_)) => Piece::Table { holds },
+            Some(Tag::TableHead | Tag::TableRow) => Piece::Row { holds },
+            Some(Tag::TableCell) => Piece::Cell { head: self.within(|tag| *tag == Tag::TableHead), holds },
+            Some(Tag::Emphasis) => Piece::Stress { holds },
+            Some(Tag::Strong) => Piece::Strong { holds },
+            Some(Tag::Strikethrough) => Piece::Struck { holds },
+            Some(Tag::Link { link_type, dest_url, .. }) => return self.goes(link_type, &dest_url, holds),
+            Some(Tag::Image { link_type, dest_url, .. }) => {
+                if holds.is_empty() {
+                    holds.push(text(self.marked.as_written(&dest_url)));
+                }
+                return self.goes(link_type, &dest_url, holds);
+            }
+            _ => return self.add(holds),
+        };
+        self.add([made]);
+    }
+
+    fn goes(&mut self, link_type: LinkType, to: &CowStr<'_>, mut holds: Vec<Piece>) {
+        let to = self.marked.as_written(to);
+        let to = if link_type == LinkType::Email { format!("mailto:{to}") } else { to };
+        if self.within(is_link) {
+            return self.add(holds);
+        }
+        if OUTSIDE.iter().any(|scheme| to.get(..scheme.len()).is_some_and(|start| start.eq_ignore_ascii_case(scheme))) {
+            return self.add([Piece::Outside { to, holds }]);
+        }
+        if !to.is_empty() && holds != [text(&*to)] {
+            holds.push(text(format!(" ({to})")));
+        }
+        self.add(holds);
+    }
+}
+
+pub fn laid_out(body: &str, links: &[Link]) -> Vec<Piece> {
+    let marked = Marked::new(body, links);
+    let source = marked.text();
+    let mut builder = Builder { marked: &marked, open: vec![Open { tag: None, done: None, holds: Vec::new() }] };
+    let read = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    for event in TextMergeStream::new(Parser::new_ext(&source, read)) {
+        builder.read(event);
+    }
+    builder.open.pop().map(|open| open.holds).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use pinax_kernel::relpath::RelPath;
+    use pinax_links::resolved::Files;
+
+    use super::*;
+
+    fn read(body: &str) -> Vec<Piece> {
+        let files = Files::of(&[RelPath::new("projects/a.md").expect("a path")]);
+        laid_out(body, &files.in_body(body))
+    }
+
+    fn page(shown: &str) -> Piece {
+        Piece::Page { path: "projects/a.md".to_owned(), text: shown.to_owned() }
+    }
+
+    fn paragraph(holds: Vec<Piece>) -> Piece {
+        Piece::Paragraph { holds }
+    }
+
+    #[test]
+    fn a_wikilink_is_whole_whatever_markdown_makes_of_its_characters() {
+        let cell = |head, piece| Piece::Cell { head, holds: vec![piece] };
+        let row = |holds| Piece::Row { holds };
+        assert_eq!(
+            read("| x |\n|-|\n| [[a|*A*]] |\n"),
+            [Piece::Table { holds: vec![row(vec![cell(true, text("x"))]), row(vec![cell(false, page("*A*"))])] }]
+        );
+        assert_eq!(read("*[[a|_b]]*"), [paragraph(vec![Piece::Stress { holds: vec![page("_b")] }])]);
+        assert_eq!(read("    [[a]]\n"), [Piece::Block { text: "[[a]]".to_owned() }]);
+        assert_eq!(read("``[[a]]``"), [paragraph(vec![Piece::Code { text: "[[a]]".to_owned() }])]);
+    }
+
+    #[test]
+    fn a_wikilink_inside_a_link_is_its_words_and_in_an_address_as_written() {
+        let outside = |to: &str, holds| Piece::Outside { to: to.to_owned(), holds };
+        assert_eq!(
+            read("[see [[a|A]] **[[a]]**](https://x/[[a]])"),
+            [paragraph(vec![outside(
+                "https://x/[[a]]",
+                vec![text("see "), text("A"), text(" "), Piece::Strong { holds: vec![text("a")] }]
+            )])]
+        );
+        assert_eq!(read("<me@x.org>"), [paragraph(vec![outside("mailto:me@x.org", vec![text("me@x.org")])])]);
+        assert_eq!(
+            read("[![b](i.png)](HTTPS://x)"),
+            [paragraph(vec![outside("HTTPS://x", vec![text("b")])])],
+            "an image inside a link is its words"
+        );
+        assert_eq!(read("![](i.png)"), [paragraph(vec![text("i.png")])]);
+    }
+
+    #[test]
+    fn a_mark_the_body_already_holds_is_not_taken_for_a_link() {
+        let body = "\u{e000}0\u{e000} [[a]]";
+        assert_eq!(read(body), [paragraph(vec![text("\u{e000}0\u{e000} "), page("a")])]);
+    }
+
+    #[test]
+    fn markup_is_text_line_by_line() {
+        assert_eq!(
+            read("<div>\n[[a]]\n</div>\n"),
+            [paragraph(vec![text("<div>"), Piece::Break, page("a"), Piece::Break, text("</div>")])]
+        );
+    }
+
+    #[test]
+    fn a_body_nests_no_deeper_than_a_screen_can_show() {
+        let mut held = &read(&format!("{}x\n", "> ".repeat(5_000)))[0];
+        let mut depth = 1;
+        while let Piece::Quote { holds } = held {
+            held = &holds[0];
+            depth += 1;
+        }
+        assert_eq!((depth, held), (DEEPEST + 1, &text("x")));
+    }
+
+    #[test]
+    fn a_value_is_its_text_with_its_links() {
+        let files = Files::of(&[RelPath::new("projects/a.md").expect("a path")]);
+        let value = "see [[a|A]], *[[gone]]*";
+        let gone = Piece::Nowhere { text: "gone".to_owned(), why: "no such page".to_owned() };
+        assert_eq!(linked(value, &files.in_text(value)), [text("see "), page("A"), text(", *"), gone, text("*")]);
+        assert_eq!(linked("", &[]), []);
+    }
+}

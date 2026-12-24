@@ -112,7 +112,7 @@ mod tests {
     }
 
     fn backlink(p: &str) -> Backlink {
-        Backlink { path: path(p), page: None }
+        Backlink { path: path(p), page: None, fields: Vec::new(), lines: Vec::new() }
     }
 
     #[test]

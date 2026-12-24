@@ -8,5 +8,6 @@ pub mod inherit;
 pub mod lint;
 pub mod region;
 pub mod relocate;
+pub mod resolved;
 pub mod verbatim;
 pub mod wikilink;

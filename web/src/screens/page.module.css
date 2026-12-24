@@ -1,0 +1,32 @@
+.Page {
+  overflow-wrap: anywhere;
+}
+
+.Fields {
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-muted);
+  display: grid;
+  gap: var(--base-size-4) var(--base-size-16);
+  grid-template-columns: max-content 1fr;
+  margin: 0 0 var(--base-size-24);
+  padding-bottom: var(--base-size-16);
+}
+
+.Value {
+  margin: 0;
+  min-width: 0;
+}
+
+.List {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.Listed {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+  padding: var(--base-size-8) 0;
+}
+
+.Muted {
+  color: var(--fgColor-muted);
+}

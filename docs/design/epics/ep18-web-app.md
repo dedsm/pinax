@@ -128,7 +128,7 @@ Every page of the store is read in the browser, with what links to it and how it
 - **Size**: M: one screen, the first to show a page whole; Links says where a link stands, and no rule of another
   context changes.
 - **Risk**: high: it renders text agents wrote, inside a page that later stories let act.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST125
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_page.rs` passes, then `scripts/dev check`

@@ -1,0 +1,69 @@
+.Paragraph {
+  margin: 0 0 var(--base-size-16);
+}
+
+.Heading {
+  margin: var(--base-size-24) 0 var(--base-size-8);
+}
+
+.Quote {
+  border-left: var(--borderWidth-thick) solid var(--borderColor-muted);
+  color: var(--fgColor-muted);
+  margin: 0 0 var(--base-size-16);
+  padding: 0 0 0 var(--base-size-16);
+}
+
+.List {
+  margin: 0 0 var(--base-size-16);
+  padding-left: var(--base-size-24);
+}
+
+.List .List {
+  margin: 0;
+}
+
+.Task {
+  list-style: none;
+}
+
+.Task .Tick {
+  display: inline-grid;
+  margin: 0 var(--base-size-8) 0 calc(-1 * var(--base-size-24));
+  vertical-align: middle;
+}
+
+.Rule {
+  border: 0;
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+  margin: var(--base-size-24) 0;
+}
+
+.Code {
+  background-color: var(--bgColor-muted);
+  border-radius: var(--borderRadius-small);
+  padding: 0 var(--base-size-4);
+}
+
+.Block {
+  background-color: var(--bgColor-muted);
+  border-radius: var(--borderRadius-medium);
+  margin: 0 0 var(--base-size-16);
+  padding: var(--base-size-12);
+  white-space: pre-wrap;
+}
+
+.Table {
+  border-spacing: 0;
+  margin: 0 0 var(--base-size-16);
+}
+
+.Cell {
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-muted);
+  padding: var(--base-size-4) var(--base-size-12);
+  text-align: left;
+  vertical-align: top;
+}
+
+.Muted {
+  color: var(--fgColor-muted);
+}

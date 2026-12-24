@@ -6,5 +6,6 @@ pub mod head;
 pub mod health;
 pub mod links;
 pub mod meet;
+pub mod page;
 pub mod perf;
 pub mod review;

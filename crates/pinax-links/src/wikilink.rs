@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::ops::Range;
 use std::sync::LazyLock;
 
 use pinax_pages::page::{Page, Value, strip};
@@ -16,6 +17,47 @@ static SCHEME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z][A-Za-z0
 
 pub fn wikilink_targets(text: &str) -> impl Iterator<Item = &str> {
     WIKILINK.captures_iter(text).filter_map(|c| c.get(1)).map(|m| strip(m.as_str())).filter(|t| !t.is_empty())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Written {
+    pub at: Range<usize>,
+    pub target: String,
+    pub named: Range<usize>,
+    pub label: Range<usize>,
+}
+
+impl Written {
+    pub fn shown<'t>(&self, text: &'t str) -> &'t str {
+        let label = strip(&text[self.label.clone()]);
+        if label.is_empty() { strip(&text[self.named.clone()]) } else { label }
+    }
+}
+
+pub(crate) fn written(text: &str) -> Vec<Written> {
+    let link = |at: Range<usize>, target: &str| {
+        let inner = at.start + 2..at.end - 2;
+        let bar = text[inner.clone()].find('|').map_or(inner.end, |bar| inner.start + bar);
+        Written { at, target: target.to_owned(), named: inner.start..bar, label: (bar + 1).min(inner.end)..inner.end }
+    };
+    let found = WIKILINK.captures_iter(text).filter_map(|c| Some((c.get(0)?.range(), strip(c.get(1)?.as_str()))));
+    found.filter(|(_, target)| !target.is_empty()).map(|(at, target)| link(at, target)).collect()
+}
+
+pub(crate) fn written_in_body(body: &str) -> Vec<Written> {
+    let blanked = lintable(body);
+    let ends = (blanked.len(), body.len());
+    let starts = blanked.char_indices().zip(body.char_indices()).map(|((b, _), (t, _))| (b, t));
+    let places: Vec<(usize, usize)> = starts.chain([ends]).collect();
+    let place = |at: usize| places[places.partition_point(|(b, _)| *b < at)].1;
+    let in_body = |at: Range<usize>| place(at.start)..place(at.end);
+    let placed = |Written { at, target, named, label }| Written {
+        at: in_body(at),
+        target,
+        named: in_body(named),
+        label: in_body(label),
+    };
+    written(&blanked).into_iter().map(placed).collect()
 }
 
 // D-031
@@ -52,28 +94,61 @@ fn ref_values(page: Option<&Page>, key: &str) -> Vec<String> {
     }
 }
 
-pub fn page_targets(page: Option<&Page>, body: &str) -> BTreeSet<String> {
-    let parent = field_text(page, "parent");
-    let parent = strip(&parent);
-    let links = match page.and_then(|p| p.get("links")) {
-        Some(Value::List(items)) => items.join("\n"),
-        Some(Value::Text(s)) => s.chars().map(String::from).collect::<Vec<_>>().join("\n"),
-        None => String::new(),
-    };
-    let text = [
-        parent.to_owned(),
-        field_text(page, "source"),
-        links,
-        ref_values(page, "with").join("\n"),
-        ref_values(page, "subject").join("\n"),
-        lintable(body),
-    ]
-    .join("\n");
-    let mut targets: BTreeSet<String> = wikilink_targets(&text).map(str::to_owned).collect();
-    if !parent.is_empty() && !parent.contains("[[") {
-        targets.insert(parent.to_owned());
+const LINK_FIELDS: [&str; 5] = ["parent", "source", "links", "with", "subject"];
+
+fn read_in_field(page: Option<&Page>, key: &str) -> String {
+    match key {
+        "parent" => strip(&field_text(page, key)).to_owned(),
+        "source" => field_text(page, key),
+        "links" => match page.and_then(|p| p.get(key)) {
+            Some(Value::List(items)) => items.join("\n"),
+            _ => String::new(),
+        },
+        _ => ref_values(page, key).join("\n"),
     }
-    targets
+}
+
+fn field_targets(page: Option<&Page>, key: &str) -> Vec<String> {
+    let text = read_in_field(page, key);
+    if is_bare_parent(key, &text) {
+        return vec![text];
+    }
+    wikilink_targets(&text).map(str::to_owned).collect()
+}
+
+pub(crate) fn is_bare_parent(key: &str, value: &str) -> bool {
+    key == "parent" && !value.is_empty() && !value.contains("[[")
+}
+
+pub fn page_targets(page: Option<&Page>, body: &str) -> BTreeSet<String> {
+    let fields = LINK_FIELDS.iter().flat_map(|key| field_targets(page, key));
+    fields.chain(wikilink_targets(&lintable(body)).map(str::to_owned)).collect()
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Places {
+    pub fields: Vec<String>,
+    pub lines: Vec<String>,
+}
+
+impl Places {
+    pub fn of(page: Option<&Page>, body: &str, names: &dyn Fn(&str) -> bool) -> Places {
+        let mut fields: Vec<String> = Vec::new();
+        for key in page.map(Page::order).unwrap_or_default() {
+            let links = LINK_FIELDS.contains(&key.as_str()) && field_targets(page, key).iter().any(|t| names(t));
+            if links && !fields.contains(key) {
+                fields.push(key.clone());
+            }
+        }
+        let blanked = lintable(body);
+        let lines = body.split('\n').zip(blanked.split('\n'));
+        let lines = lines.filter(|(_, read)| wikilink_targets(read).any(names));
+        Places { fields, lines: lines.map(|(line, _)| strip(line).to_owned()).collect() }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.fields.is_empty() && self.lines.is_empty()
+    }
 }
 
 #[cfg(test)]
@@ -126,5 +201,34 @@ mod tests {
     fn a_file_without_frontmatter_is_all_body() {
         let targets = page_targets(None, "parent: x\n[[a]]\n");
         assert_eq!(targets.into_iter().collect::<Vec<_>>(), ["a"]);
+    }
+
+    #[test]
+    fn a_link_is_told_where_it_stands_in_the_body_and_its_label_as_written() {
+        let body = "`é [[a]]` — [[b|the `é b` one]] [[ c#h ]] [[d| ]] [[e|`f`]]\n";
+        let found = written_in_body(body);
+        let told: Vec<(&str, &str, &str)> =
+            found.iter().map(|w| (&body[w.at.clone()], w.target.as_str(), w.shown(body))).collect();
+        assert_eq!(
+            told,
+            [
+                ("[[b|the `é b` one]]", "b", "the `é b` one"),
+                ("[[ c#h ]]", "c", "c#h"),
+                ("[[d| ]]", "d", "d"),
+                ("[[e|`f`]]", "e", "`f`"),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_places_of_a_link_are_the_fields_in_the_pages_order_then_the_lines() {
+        let page = parse(
+            "---\nwith:\n  - \"[[a]]\"\nparent: a\nsource: \"[[b]]\"\ntitle: \"[[a]]\"\n---\n - [[a]] `x`\n`[[a]]`\n[[b]]\n\n[[a|l]] [[a]]\n",
+        )
+        .expect("a page");
+        let places = Places::of(Some(&page), page.body(), &|target| target == "a");
+        assert_eq!(places.fields, ["with", "parent"]);
+        assert_eq!(places.lines, ["- [[a]] `x`", "[[a|l]] [[a]]"]);
+        assert!(Places::of(Some(&page), page.body(), &|target| target == "c").is_empty());
     }
 }

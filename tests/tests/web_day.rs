@@ -305,6 +305,16 @@ const GROUPS: [(&str, &str, &[&str]); 11] = [
     ),
 ];
 
+#[track_caller]
+fn reached(client: &mut Client, control: &str) {
+    let mut passed = Vec::new();
+    while client.eval("document.activeElement.textContent") != control {
+        assert!(passed.len() < 40, "Tab reaches {control:?}: {passed:?}");
+        client.press("Tab");
+        passed.push(client.eval("document.activeElement.textContent"));
+    }
+}
+
 #[test]
 fn ac125d_what_no_pick_shows_is_counted_once_by_group_and_each_group_opens_in_place() {
     let s = every_group();
@@ -318,8 +328,8 @@ fn ac125d_what_no_pick_shows_is_counted_once_by_group_and_each_group_opens_in_pl
     for (_, named, _) in GROUPS {
         assert_eq!(rows(&mut client, named), Vec::<String>::new(), "{named} is closed");
     }
-    for (_, named, items) in GROUPS {
-        client.press("Tab");
+    for (count, named, items) in GROUPS {
+        reached(&mut client, count);
         client.press("Enter");
         assert_eq!(rows(&mut client, named), items, "{named}, opened by keyboard");
     }

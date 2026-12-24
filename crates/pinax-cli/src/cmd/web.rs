@@ -1,14 +1,25 @@
 use std::io::{ErrorKind, Write};
 
+use pinax_capture::log::entries_for;
 use pinax_encryption::refusal::{CommandClass, refusal};
-use pinax_fs::store::store_key;
+use pinax_fs::store::{has_store, store_key};
 use pinax_kernel::relpath::RelPath;
+use pinax_kernel::store::ReadError;
+use pinax_links::graph::ancestors;
+use pinax_links::lint::backlinks;
+use pinax_links::resolved::Files;
 use pinax_meetings::meet::title;
-use pinax_pages::page::Page;
+use pinax_meetings::sensitive::{Outward, outward, set};
+use pinax_pages::discover;
+use pinax_pages::frontmatter::parse;
+use pinax_pages::page::{Page, stem};
+use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
 use pinax_views::day_text::{PageWords, Titles};
 use pinax_views::head::no_store;
+use pinax_views::page::fields;
 use pinax_web::door::Door;
+use pinax_web::page::{Beside, FieldShown, Linked, PageScreen, Titled, body, logged};
 use pinax_web::screen::{Screen, port_taken};
 use pinax_web::site::Site;
 use pinax_web_server::files::file;
@@ -16,7 +27,7 @@ use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
 
 use super::day::{Read, read};
-use super::{Context, Ran, Stop};
+use super::{Context, Ran, Stop, unreadable};
 use crate::args::WebArgs;
 
 pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
@@ -28,7 +39,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let door = Door::at(listening.port(), &SystemSecrets).map_err(Stop::Failed)?;
     writeln!(out, "{}", door.address())?;
     out.flush()?;
-    let mut site = Site { door, file: &file, day: &|| screen(cx) };
+    let mut site = Site { door, file: &file, day: &|| day(cx), page: &|path| page(cx, path) };
     let why = listening.serve(&mut |request| site.answer(request), interrupted);
     Err(Stop::Failed(format!("serving stopped ({why})")))
 }
@@ -45,23 +56,92 @@ fn titles(pages: &[(RelPath, Page)]) -> Titles {
     }
 }
 
-fn screen(cx: &Context<'_>) -> Screen {
+fn waited<T>(cx: &Context<'_>, shut: impl Fn(Screen) -> T, read: impl FnOnce(&Context<'_>) -> T) -> T {
     let repo = cx.git.remembering_nothing();
     let cx = &Context { universe: &repo, repo: &repo, revisions: &repo, git: &repo, ..*cx };
     if let Err(refused) = cx.unlock().await_in_progress(&mut std::io::stderr()) {
-        return Screen::locked(&refused);
+        return shut(Screen::locked(&refused));
     }
     repo.forget();
-    let Read { doc, tokens, pages, locked, .. } = read(cx, false);
-    if doc.store.is_none() {
-        return Screen::Absent(no_store(&store_key(cx.store)));
-    }
-    match refusal(CommandClass::PageReader, &cx.crypt_state()) {
-        Some(refused) => Screen::locked(&refused),
-        None if locked => screen(cx),
-        None => {
-            let words = PageWords::of(&doc, &tokens, &titles(&pages));
-            Screen::day(words)
+    read(cx)
+}
+
+fn day(cx: &Context<'_>) -> Screen {
+    waited(
+        cx,
+        |shut| shut,
+        |cx| {
+            let Read { doc, tokens, pages, locked, .. } = read(cx, false);
+            if doc.store.is_none() {
+                return Screen::Absent(no_store(&store_key(cx.store)));
+            }
+            match refusal(CommandClass::PageReader, &cx.crypt_state()) {
+                Some(refused) => Screen::locked(&refused),
+                None if locked => day(cx),
+                None => Screen::day(PageWords::of(&doc, &tokens, &titles(&pages))),
+            }
+        },
+    )
+}
+
+fn page(cx: &Context<'_>, named: &str) -> Option<Screen> {
+    waited(cx, Some, |cx| {
+        if !has_store(cx.store) {
+            return Some(Screen::Absent(no_store(&store_key(cx.store))));
         }
+        if let Some(refused) = refusal(CommandClass::PageReader, &cx.crypt_state()) {
+            return Some(Screen::locked(&refused));
+        }
+        let listed = cx.universe.files();
+        let path = discover::markdown(&listed).find(|path| path.as_str() == named)?;
+        match cx.files.read_text(path) {
+            Ok(text) => Some(Screen::page(shown(cx, path, &text, &listed))),
+            Err(ReadError::Missing) => None,
+            Err(ReadError::Locked) => Some(Screen::locked(&unreadable(path, ReadError::Locked))),
+            Err(why) => Some(Screen::Unreadable(unreadable(path, why).message().to_owned())),
+        }
+    })
+}
+
+fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> PageScreen {
+    let (files, held) = (Files::of(listed), parse(text));
+    let title = titled(path, held.as_ref()).title;
+    let body = body(held.as_ref().map_or(text, Page::body), &title, &files);
+    let pages = store_pages(listed, cx.files);
+    let tab = match outward(path, &set(&pages)) {
+        Outward::Title => Some(title.clone()),
+        Outward::Neutral(id) => Some(id.to_owned()),
+        Outward::Nameless => None,
+    };
+    if !discover::pages(listed).contains(path) {
+        return PageScreen { tab, title, fields: Vec::new(), body, beside: Beside::default() };
     }
+    let held = held.map(|page| fields(&page, &cx.extra_fields())).unwrap_or_default();
+    PageScreen {
+        tab,
+        title,
+        fields: held.into_iter().map(|field| FieldShown::new(field.name, &field.values, &files)).collect(),
+        body,
+        beside: Beside {
+            linked: backlinks(path, listed, cx.files)
+                .into_iter()
+                .map(|from| Linked {
+                    from: titled(&from.path, from.page.as_ref()),
+                    fields: from.fields,
+                    lines: from.lines,
+                })
+                .collect(),
+            above: above(path, &pages),
+            log: entries_for(path, listed, cx.files).iter().map(|line| logged(line, &files)).collect(),
+        },
+    }
+}
+
+fn titled(path: &RelPath, page: Option<&Page>) -> Titled {
+    Titled::new(path, page.map_or_else(|| stem(path.as_str()), |page| title(path, page)))
+}
+
+fn above(path: &RelPath, pages: &[(RelPath, Page)]) -> Vec<Titled> {
+    let Some(page) = pages.iter().find(|(at, _)| at == path) else { return Vec::new() };
+    ancestors(page, &RefIndex::of(pages)).into_iter().map(|(at, page)| titled(at, Some(page))).collect()
 }

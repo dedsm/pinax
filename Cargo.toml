@@ -34,6 +34,10 @@ jsonschema = { version = "0.66", default-features = false }
 # pinax-web-server: the content type of each file of the web app, by its extension.
 mime_guess = "2"
 path-clean = "1"
+# pinax-web: a page's body read as markdown (CommonMark, with GitHub's tables, task lists and strikethrough).
+pulldown-cmark = "0.13"
+# pinax-web: the path a page's address holds.
+percent-encoding = "2"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
 # pinax-links: wikilinks and markdown links; pinax-config: the registry's
