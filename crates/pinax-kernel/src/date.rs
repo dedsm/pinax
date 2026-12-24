@@ -121,6 +121,11 @@ impl fmt::Display for CadenceError {
     }
 }
 
+pub fn in_words(count: usize) -> String {
+    const IN_WORDS: [&str; 10] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    count.checked_sub(1).and_then(|at| IN_WORDS.get(at)).map_or_else(|| count.to_string(), |word| (*word).to_owned())
+}
+
 impl Cadence {
     pub fn worded(self) -> String {
         let (one, many) = match self.unit {
@@ -128,13 +133,9 @@ impl Cadence {
             CadenceUnit::Weeks => ("week", "weeks"),
             CadenceUnit::Months => ("month", "months"),
         };
-        const IN_WORDS: [&str; 9] = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
         match self.count {
             1 => format!("every {one}"),
-            count => match (count as usize).checked_sub(2).and_then(|at| IN_WORDS.get(at)) {
-                Some(word) => format!("every {word} {many}"),
-                None => format!("every {count} {many}"),
-            },
+            count => format!("every {} {many}", in_words(count as usize)),
         }
     }
 

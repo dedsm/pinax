@@ -147,8 +147,10 @@ const isUnlocking = (screen: Opened | null) => typeof screen === 'object' && scr
 const isShutStore = (screen: Opened) =>
   typeof screen === 'object' && ('locked' in screen || 'absent' in screen || 'unlocking' in screen)
 
-const pathsPicked = (screen: Opened | null) =>
-  isRead(screen) && 'day' in screen ? screen.day.picks.flatMap(({ path }) => path ?? []) : []
+const pathsShown = (screen: Opened | null) =>
+  isRead(screen) && 'day' in screen
+    ? [...screen.day.groups, ...screen.day.lists].flatMap(({ rows }) => rows.flatMap(({ path }) => path ?? []))
+    : []
 
 let asks = 0
 
@@ -171,7 +173,7 @@ async function follow(told: Pages | null): Promise<void> {
   }
   const isMoved = told !== null && current()?.was !== was
   if (mine !== asks || current()?.id !== open.id || isMoved) return told ? follow(told) : undefined
-  const left = pathsPicked(current()?.now ?? null).filter((path) => !pathsPicked(now).includes(path))
+  const left = pathsShown(current()?.now ?? null).filter((path) => !pathsShown(now).includes(path))
   revise(open.id, {
     now,
     marked,

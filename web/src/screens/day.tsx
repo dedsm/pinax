@@ -1,86 +1,264 @@
-import type { GroupWords, PageWords, RowWords } from '../generated'
-import { keysOf } from '../keys'
-import { Details, Heading, PageLayout, Stack, Text } from '../ui'
+import { type ReactNode, useState } from 'react'
+import type {
+  AboutWords,
+  CalendarWords,
+  CarryWords,
+  DateWords,
+  DayKind,
+  DayMark,
+  EntryWords,
+  GroupWords,
+  PageWords,
+  RowWords,
+} from '../generated'
+import { addressOf } from '../opening'
+import {
+  Blankslate,
+  Button,
+  ChecklistIcon,
+  CounterLabel,
+  Heading,
+  InfoIcon,
+  Label,
+  Link,
+  MilestoneIcon,
+  StopIcon,
+  PageLayout,
+  ProgressBar,
+  SunIcon,
+  Text,
+} from '../ui'
+import { At } from './at'
 import styles from './day.module.css'
-import { Changed } from './mark'
 import { Said } from './said'
-import { To } from './to'
+import { KINDS } from './side'
+import { follow } from './to'
 
-const Row = ({ why, overdue, days, title, path, line, isChanged }: RowWords & { isChanged?: boolean }) => (
-  <li className={styles.Row} data-marked={isChanged ? (path ?? title) : undefined}>
-    <Stack gap="none">
-      <Text weight="semibold" className={overdue ? styles.Overdue : undefined}>
-        {why}
+const ICONS: Record<DayKind, ReactNode> = { ...KINDS, task: <ChecklistIcon />, milestone: <MilestoneIcon /> }
+
+const Title = ({ path, title, size }: { path: string | null; title: string; size?: 'medium' }) =>
+  path === null ? (
+    <Text weight="semibold" size={size}>
+      {title}
+    </Text>
+  ) : (
+    <Link href={addressOf(path)} onClick={follow} className={styles.Link}>
+      <Text weight="semibold" size={size}>
+        {title}
       </Text>
-      {days && (
-        <Text size="small" className={styles.Muted}>
-          {days}
-        </Text>
-      )}
-      {isChanged && (
-        <span>
-          <Changed />
-        </span>
-      )}
-    </Stack>
-    <Stack gap="none" className={styles.Item}>
-      <Text weight="semibold">{path ? <To path={path}>{title}</To> : title}</Text>
-      {line && <Text className={styles.Muted}>{line}</Text>}
-    </Stack>
+    </Link>
+  )
+
+function Row({ row, mark }: { row: RowWords; mark?: DayMark }) {
+  const { kind, title, path, flags, line, at } = row
+  return (
+    <li
+      className={path === null ? styles.Row : `${styles.Row} ${styles.Opens}`}
+      data-marked={mark ? (path ?? title) : undefined}
+    >
+      <span className={styles.Tile}>{ICONS[kind]}</span>
+      <div className={styles.Said}>
+        <div className={styles.Line}>
+          <Title path={path} title={title} />
+          {mark && <Label variant="accent">{mark.new ? 'New' : 'Changed just now'}</Label>}
+        </div>
+        {(flags.length > 0 || line !== null) && (
+          <div className={styles.Line}>
+            {flags.map(({ said, blocked }) => (
+              <Text
+                key={said}
+                size="medium"
+                weight={blocked ? 'semibold' : 'normal'}
+                className={blocked ? styles.Blocked : styles.Muted}
+              >
+                {blocked && <StopIcon />} <span>{said}</span>
+              </Text>
+            ))}
+            {line !== null && (
+              <Text size="medium" className={styles.Muted}>
+                {line}
+              </Text>
+            )}
+          </div>
+        )}
+      </div>
+      {at !== null && <At {...at} />}
+    </li>
+  )
+}
+
+const More = ({ hidden, show }: { hidden: number; show: () => void }) =>
+  hidden > 0 && (
+    <div className={styles.More}>
+      <Button variant="invisible" onClick={show}>{`Show ${hidden} more`}</Button>
+    </div>
+  )
+
+function Group({ group, marks, sheet }: { group: GroupWords; marks: Map<string, DayMark>; sheet?: boolean }) {
+  const [all, setAll] = useState(false)
+  const { name, rows, shown } = group
+  const seen = all || rows.slice(shown).some(({ id }) => marks.has(id)) ? rows : rows.slice(0, shown)
+  return (
+    <section className={sheet ? styles.Part : styles.List}>
+      <div className={sheet ? styles.Band : styles.Head}>
+        <Heading as="h2" variant="small" className={sheet ? styles.Title : undefined}>
+          {name}
+        </Heading>
+        <CounterLabel>{rows.length}</CounterLabel>
+      </div>
+      <div className={sheet ? undefined : styles.Sheet}>
+        <ul aria-label={name} className={styles.Rows}>
+          {seen.map((row) => (
+            <Row row={row} mark={marks.get(row.id)} key={row.id} />
+          ))}
+        </ul>
+        <More hidden={rows.length - seen.length} show={() => setAll(true)} />
+      </div>
+    </section>
+  )
+}
+
+const Entry = ({ kind, title, path, line }: EntryWords) => (
+  <div className={styles.Entry}>
+    <Title path={path} title={title} size="medium" />
+    <Text size="small" className={styles.Muted}>
+      {ICONS[kind]} <span>{line}</span>
+    </Text>
+  </div>
+)
+
+const Day = ({ weekday, day, month, entries }: DateWords) => (
+  <li className={styles.Date}>
+    <div className={styles.Calendar}>
+      <Text size="small" className={styles.Muted}>
+        {weekday}
+      </Text>
+      <Text weight="semibold">{day}</Text>
+      <Text size="small" className={styles.Muted}>
+        {month}
+      </Text>
+    </div>
+    <div className={styles.Said}>
+      {entries.map((entry) => (
+        <Entry {...entry} key={entry.id} />
+      ))}
+    </div>
   </li>
 )
 
-const Group = ({ count, name, items }: GroupWords) => (
-  <Details className={styles.Group}>
-    <Details.Summary className={styles.Count}>{count}</Details.Summary>
+function Coming({ name, dates, shown }: CalendarWords) {
+  const [all, setAll] = useState(false)
+  const seen = all ? dates : dates.slice(0, shown)
+  const hidden = dates.slice(seen.length).reduce((sum, { entries }) => sum + entries.length, 0)
+  return (
+    <section>
+      <Heading as="h2" variant="small" className={`${styles.Title} ${styles.Muted}`}>
+        {name}
+      </Heading>
+      <ul aria-label={name} className={styles.Rows}>
+        {seen.map((date) => (
+          <Day {...date} key={`${date.day} ${date.month} ${date.entries[0]?.id}`} />
+        ))}
+      </ul>
+      <More hidden={hidden} show={() => setAll(true)} />
+    </section>
+  )
+}
+
+const Carry = ({ name, limits }: CarryWords) => (
+  <section>
+    <Heading as="h2" variant="small" className={`${styles.Title} ${styles.Muted}`}>
+      {name}
+    </Heading>
     <ul aria-label={name} className={styles.Rows}>
-      {items.map((item, at) => (
-        <Row {...item} key={at} />
+      {limits.map(({ name, said, over, count, max }) => (
+        <li key={name} className={styles.Limit}>
+          <div className={styles.Line}>
+            <Text weight="semibold" size="medium" className={styles.Name}>
+              {name}
+            </Text>
+            <Text size="medium" className={styles.Muted}>
+              {said}
+            </Text>
+            {over !== null && (
+              <Text size="medium" className={styles.Over}>
+                {over}
+              </Text>
+            )}
+          </div>
+          <ProgressBar
+            aria-label={name}
+            progress={Math.min(100, (100 * count) / max)}
+            barSize="small"
+            bg="accent.emphasis"
+          />
+        </li>
       ))}
     </ul>
-  </Details>
+  </section>
 )
 
-export function DayScreen({ words, marked }: { words: PageWords; marked: number[] }) {
-  const keys = keysOf(words.picks)
+const About = ({ name, said }: AboutWords) => (
+  <section className={styles.Muted}>
+    <Heading as="h2" variant="small" className={`${styles.Title} ${styles.Muted}`}>
+      {name}
+    </Heading>
+    {said.map((source) => (
+      <div key={source} className={styles.Source}>
+        <InfoIcon />
+        <Said text={source} />
+      </div>
+    ))}
+  </section>
+)
+
+export function DayScreen({ words, marked }: { words: PageWords; marked: DayMark[] }) {
+  const marks = new Map(marked.map((mark) => [mark.id, mark]))
+  const { date, said, nothing, groups, lists, coming, carry, about } = words
   return (
-    <PageLayout containerWidth="large">
+    <PageLayout containerWidth="xlarge">
       <PageLayout.Header>
-        <Heading as="h1">{words.date}</Heading>
-        <Stack gap="none">
-          <Text>{words.counts}</Text>
-          {words.limits.map((limit) => (
-            <Text key={limit}>{limit}</Text>
-          ))}
-          {words.balance && <Text className={styles.Muted}>{words.balance}</Text>}
-        </Stack>
+        <Heading as="h1">{date}</Heading>
+        <Text as="p" className={`${styles.Sentence} ${styles.Muted}`}>
+          {said}
+        </Text>
       </PageLayout.Header>
       <PageLayout.Content>
-        {words.picks.length > 0 ? (
-          <ol aria-label="Pick" className={styles.Rows}>
-            {words.picks.map((pick, at) => (
-              <Row {...pick} isChanged={marked.includes(at)} key={keys[at]} />
-            ))}
-          </ol>
-        ) : (
-          <Text as="p">{words.nothing}</Text>
+        {nothing && (
+          <div className={styles.Sheet}>
+            <Blankslate>
+              <Blankslate.Visual>
+                <SunIcon size="medium" />
+              </Blankslate.Visual>
+              <Blankslate.Heading as="h2">{nothing.title}</Blankslate.Heading>
+              {nothing.text !== null && <Blankslate.Description>{nothing.text}</Blankslate.Description>}
+            </Blankslate>
+          </div>
         )}
-        {words.groups.length > 0 && (
-          <Stack direction="horizontal" gap="condensed" wrap="wrap" align="baseline">
-            <Text>{words.left_out}</Text>
-            {words.groups.map((group) => (
-              <Group {...group} key={group.name} />
+        {groups.length > 0 && (
+          <div className={styles.Sheet}>
+            {groups.map((group) => (
+              <Group group={group} marks={marks} sheet key={group.name} />
             ))}
-          </Stack>
+          </div>
         )}
-        {words.sources.length > 0 && (
-          <footer className={styles.Foot}>
-            {words.sources.map((source) => (
-              <Said key={source} text={source} />
+        {lists.length > 0 && (
+          <div className={styles.Lists}>
+            {lists.map((group) => (
+              <Group group={group} marks={marks} key={group.name} />
             ))}
-          </footer>
+          </div>
         )}
       </PageLayout.Content>
+      {(coming || carry || about) && (
+        <PageLayout.Pane position="end" aria-label="Beside the day">
+          <div className={styles.Beside}>
+            {coming && <Coming {...coming} />}
+            {carry && <Carry {...carry} />}
+            {about && <About {...about} />}
+          </div>
+        </PageLayout.Pane>
+      )}
     </PageLayout>
   )
 }

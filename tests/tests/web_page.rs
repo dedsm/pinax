@@ -26,7 +26,7 @@ fn store() -> Sandbox {
 fn opened(s: &Sandbox, web: &Serving<'_>) -> Client {
     let mut client = s.client();
     client.open(web.address());
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     client
 }
 
@@ -527,27 +527,28 @@ fn ac121e_a_pick_opens_its_page_and_back_returns_to_the_day_where_it_was() {
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open_as(web.address(), "light", (1024, 300));
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     let place = "[scrollY, document.activeElement.textContent]";
 
     let left = left_by_keyboard(&mut client, "Late 7");
     client.shows("2026-12-07");
     assert_eq!((path_of(&mut client), client.eval("scrollY")), ("/projects/o7.md".to_owned(), json!(0)));
     client.back();
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     assert_eq!((path_of(&mut client), client.eval(place)), ("/".to_owned(), left));
 
-    client.click("8 under way");
+    client.shows("Show 4 more");
+    client.click("Show 4 more");
     let left = left_by_keyboard(&mut client, "Going 7");
     client.shows("started");
     assert_eq!((path_of(&mut client), client.eval("scrollY")), ("/projects/u7.md".to_owned(), json!(0)));
     client.follow("Day");
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     assert_eq!(path_of(&mut client), "/");
     client.back();
     client.shows("started");
     client.back();
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     assert_eq!((path_of(&mut client), client.eval(place)), ("/".to_owned(), left));
     client.follow("Going 7");
     client.shows("started");
@@ -569,15 +570,15 @@ fn ac121e_a_milestone_and_a_meeting_open_the_page_they_are_on_and_a_task_none() 
     let mut client = s.client();
     client.open(web.address());
     client.shows("Send the notes");
-    let picks = "[...document.querySelectorAll('ol li a')].map((at) => [at.textContent, at.pathname]).sort()";
+    let picks = "[...document.querySelectorAll('[aria-label=Soon] li a')].map((at) => [at.textContent, at.pathname]).sort()";
     assert_eq!(
         client.eval(picks),
         json!([
             ["Pat and me", "/resources/n-abc123/2026-12-09-n-abc123.md"],
-            ["Port sign-off, of Route planner", "/projects/route.md"]
+            ["Port sign-off", "/projects/route.md"]
         ])
     );
-    client.follow("Port sign-off, of Route planner");
+    client.follow("Port sign-off");
     client.shows("2026-12-09 — Port sign-off");
     assert_eq!(heading(&mut client), json!(["Route planner"]));
 }
@@ -594,7 +595,7 @@ fn ac121a_a_page_reads_in_light_and_dark_at_700_pixels() {
     for scheme in ["light", "dark"] {
         let web = s.serve(&[]);
         client.open_as(web.address(), scheme, (700, 800));
-        client.shows("Not in the list:");
+        client.shows("Wednesday 9 December");
         at(&mut client, &web, "projects/route.md", "Opening words");
         assert_eq!(client.items(LINKED).len(), 1);
         let audit = client.audit();

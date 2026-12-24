@@ -454,7 +454,8 @@ published = [
                               "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs",
                               "crates/pinax-meetings/src/meet.rs", "crates/pinax-meetings/src/items.rs",
                               "crates/pinax-meetings/src/prepare.rs", "crates/pinax-meetings/src/perf.rs",
-                              "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/successors.rs"] },
+                              "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/successors.rs",
+                              "crates/pinax-meetings/src/state.rs", "crates/pinax-meetings/src/cycles.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "store", "finding", "refusal", "py"] },
@@ -482,6 +483,7 @@ owns = [
   "which of a page's fields its screen shows, and in what order",
   "the lists of each kind of page and the side bar's tree: groups, order, dates and words (D-048, D-049)",
   "which pages the words typed find, those worked on last, their order and what a row says of them (D-049)",
+  "the day's page: its groups, lists and Coming up, their order, dates and words (D-051)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks)",
 ]
 published = [
@@ -552,6 +554,7 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/mark.tsx", "web/src/screens/news.tsx",
                                                     "web/src/screens/frame.tsx", "web/src/screens/side.tsx",
                                                     "web/src/screens/list.tsx", "web/src/screens/find.tsx",
+                                                    "web/src/screens/at.tsx",
                                                     "web/src/address.ts",
                                                     "web/src/app.tsx", "web/src/screens/sessions.tsx",
                                                     "web/src/sessions.ts"] }]

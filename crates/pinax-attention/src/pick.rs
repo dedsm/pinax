@@ -21,12 +21,29 @@ pub struct Candidate {
 
 pub type More = Vec<(Reason, usize)>;
 
-pub fn pick(candidates: Vec<Candidate>, pick_max: usize, reserve: usize) -> (Vec<Picked>, More) {
-    let mut sorted = candidates;
-    sorted.sort_by(|a, b| sort_key(a).cmp(&sort_key(b)));
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unpicked {
+    pub reason: Reason,
+    pub item: Item,
+}
+
+fn first_of_each(mut candidates: Vec<Candidate>) -> Vec<(Reason, Item)> {
+    candidates.sort_by(|a, b| sort_key(a).cmp(&sort_key(b)));
     let mut seen = BTreeSet::new();
-    let ranked: Vec<(Reason, Item)> =
-        sorted.into_iter().filter(|c| seen.insert(c.item.id.clone())).map(|c| (c.reason, c.item)).collect();
+    candidates.into_iter().filter(|c| seen.insert(c.item.id.clone())).map(|c| (c.reason, c.item)).collect()
+}
+
+pub fn unpicked(candidates: Vec<Candidate>, picked: &[Picked]) -> Vec<Unpicked> {
+    let taken: BTreeSet<&str> = picked.iter().map(|p| p.item.id.as_str()).collect();
+    first_of_each(candidates)
+        .into_iter()
+        .filter(|(_, item)| !taken.contains(item.id.as_str()))
+        .map(|(reason, item)| Unpicked { reason, item })
+        .collect()
+}
+
+pub fn pick(candidates: Vec<Candidate>, pick_max: usize, reserve: usize) -> (Vec<Picked>, More) {
+    let ranked = first_of_each(candidates);
     let focus: Vec<usize> = (0..ranked.len()).filter(|&i| ranked[i].0 == Reason::Focus).collect();
     let reserved: BTreeSet<usize> = focus.iter().take(reserve).copied().collect();
     let room = pick_max.saturating_sub(reserved.len());

@@ -31,6 +31,11 @@ function marked(visit: Visit, at: string, words: SideWords): ListName | 'today' 
   return opened.page.list
 }
 
+function holdsSheets(visit: Visit | undefined) {
+  const opened = visit?.now
+  return typeof opened === 'object' && opened !== null && ('day' in opened || 'list' in opened)
+}
+
 const TYPED_IN = 'input, textarea, select, [contenteditable]'
 
 const isTyped = ({ target }: KeyboardEvent) => target instanceof Element && target.closest(TYPED_IN) !== null
@@ -127,7 +132,7 @@ export function Frame({ visit, besideSession, children }: FrameProps) {
       </header>
       <div className={styles.Body}>
         {beside && side && <div className={styles.Side}>{side}</div>}
-        <div className={`${styles.Main} ${listAt(address) === null ? '' : styles.Ground}`}>{children}</div>
+        <div className={`${styles.Main} ${holdsSheets(visit) ? styles.Ground : ''}`}>{children}</div>
       </div>
       {over && side && (
         <Dialog title="Side bar" position={{ narrow: 'left', regular: 'left' }} onClose={() => setOpen(false)}>

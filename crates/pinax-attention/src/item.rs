@@ -131,6 +131,15 @@ pub(crate) fn truthy(page: &Page, key: &str) -> Option<String> {
     page.get(key).filter(|v| !v.is_falsy()).map(Value::to_python_str)
 }
 
+pub fn milestone_id(path: &RelPath, date: Date, text: &str) -> String {
+    let digest = sha1_smol::Sha1::from(text.as_bytes()).digest().to_string();
+    format!("{path}#m-{date}-{}", &digest[..8])
+}
+
+pub fn task_id(uuid: &str) -> String {
+    format!("dstask:{uuid}")
+}
+
 impl Item {
     pub fn page(path: &RelPath, page: &Page) -> Item {
         let slug = stem(path.as_str()).to_owned();
@@ -173,7 +182,7 @@ impl Item {
     pub fn task(task: &Task, people: Vec<String>, context: Context, today: Date) -> Item {
         Item {
             kind_of: ItemType::Task,
-            id: format!("dstask:{}", task.uuid),
+            id: task_id(&task.uuid),
             path: None,
             title: task.summary.clone(),
             kind: None,
@@ -198,10 +207,9 @@ impl Item {
     }
 
     pub fn milestone(path: &RelPath, page: &Page, date: Date, text: &str) -> Item {
-        let digest = sha1_smol::Sha1::from(text.as_bytes()).digest().to_string();
         Item {
             kind_of: ItemType::Milestone,
-            id: format!("{path}#m-{date}-{}", &digest[..8]),
+            id: milestone_id(path, date, text),
             title: text.to_owned(),
             next: None,
             ..Item::page(path, page)

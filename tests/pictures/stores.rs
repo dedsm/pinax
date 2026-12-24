@@ -99,11 +99,13 @@ fn busy() -> Sandbox {
 pub fn busy_day(draw: Draw<'_>) {
     let s = busy();
     let web = s.serve(&[]);
-    draw(&mut at(&s, web.address(), "Not in the list:"));
+    draw(&mut at(&s, web.address(), TODAY));
 }
 
 pub fn quiet_day(draw: Draw<'_>) {
     let s = store();
+    s.write("projects/hall.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[("next", "ask again")]));
+    s.write("projects/shed.md", &page("Build a shed", "project", "planned", "2026-12-01", &[]));
     let web = s.serve(&[]);
     draw(&mut at(&s, web.address(), "Nothing is late"));
 }
@@ -111,7 +113,7 @@ pub fn quiet_day(draw: Draw<'_>) {
 pub fn changed_day(draw: Draw<'_>) {
     let s = busy();
     let web = s.serve(&[]);
-    let mut client = at(&s, web.address(), "Not in the list:");
+    let mut client = at(&s, web.address(), TODAY);
     s.write("projects/lease.md", &project("Renew the lease", &[("due", "2026-12-04"), ("next", "sign it")]));
     client.shows("sign it");
     draw(&mut client);

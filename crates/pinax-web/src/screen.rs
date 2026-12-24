@@ -1,5 +1,7 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_views::day_text::PageWords;
+use std::collections::BTreeMap;
+
+use pinax_views::day_text::{PageWords, RowWords};
 use pinax_views::find::FoundWords;
 use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
@@ -32,12 +34,19 @@ pub struct Followed {
     pub marked: Option<Marked>,
 }
 
-/// What changed on a screen: on the day the picks, by their places in its list, and on a page each block.
+/// What changed on a screen: on the day the rows, each by its id, and on a page each block.
 #[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Marked {
-    Day(Vec<usize>),
+    Day(Vec<DayMark>),
     Page(Box<PageScreen>),
+}
+
+/// A row of the day that was not on the screen, or read differently there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct DayMark {
+    pub id: String,
+    pub new: bool,
 }
 
 /// What a key is exchanged for.
@@ -70,11 +79,8 @@ impl Followed {
     pub(crate) fn of(was: &Screen, now: Screen) -> Followed {
         let marked = match (was, &now) {
             (Screen::Day(was), Screen::Day(now)) => {
-                let mut shown = was.picks.clone();
-                let same = |pick| shown.iter().position(|was| was == pick).map(|at| shown.swap_remove(at)).is_some();
-                let kept: Vec<bool> = now.picks.iter().map(same).collect();
-                let differ: Vec<usize> = (0..kept.len()).filter(|&at| !kept[at]).collect();
-                (!differ.is_empty()).then_some(Marked::Day(differ))
+                let marked = marked_rows(was, now);
+                (!marked.is_empty()).then_some(Marked::Day(marked))
             }
             (Screen::Page(was), Screen::Page(now)) => {
                 let marked = now.since(was);
@@ -84,6 +90,18 @@ impl Followed {
         };
         Followed { now, marked }
     }
+}
+
+fn rows(words: &PageWords) -> impl Iterator<Item = &RowWords> {
+    words.groups.iter().chain(&words.lists).flat_map(|group| &group.rows)
+}
+
+fn marked_rows(was: &PageWords, now: &PageWords) -> Vec<DayMark> {
+    let shown: BTreeMap<&str, &RowWords> = rows(was).map(|row| (row.id.as_str(), row)).collect();
+    rows(now)
+        .filter(|row| shown.get(row.id.as_str()) != Some(row))
+        .map(|row| DayMark { id: row.id.clone(), new: !shown.contains_key(row.id.as_str()) })
+        .collect()
 }
 
 impl Screen {
@@ -117,39 +135,42 @@ pub fn port_taken(port: u16) -> Refusal {
 
 #[cfg(test)]
 mod tests {
-    use pinax_views::day_text::RowWords;
+    use pinax_views::day_text::{DayKind, GroupWords};
 
     use super::*;
 
     #[test]
-    fn a_pick_is_marked_when_no_row_read_so_before_wherever_it_stands() {
-        let row = |title: &str| RowWords {
-            why: "Focus".to_owned(),
-            overdue: false,
-            days: None,
-            title: title.to_owned(),
+    fn a_row_is_marked_new_or_changed_by_its_id_wherever_it_stands() {
+        let row = |id: &str, line: &str| RowWords {
+            id: id.to_owned(),
+            kind: DayKind::Project,
+            title: id.to_owned(),
             path: None,
-            line: None,
+            flags: Vec::new(),
+            line: Some(line.to_owned()),
+            at: None,
         };
-        let day = |titles: &[&str]| {
+        let day = |groups: &[(&str, &str)], lists: &[(&str, &str)]| {
+            let under = |rows: &[(&str, &str)]| {
+                let rows: Vec<RowWords> = rows.iter().map(|(id, line)| row(id, line)).collect();
+                vec![GroupWords { name: String::new(), shown: rows.len(), rows }]
+            };
             Screen::day(PageWords {
                 date: String::new(),
-                counts: String::new(),
-                limits: Vec::new(),
-                balance: None,
-                picks: titles.iter().map(|title| row(title)).collect(),
-                nothing: String::new(),
-                left_out: String::new(),
-                groups: Vec::new(),
-                sources: Vec::new(),
+                said: String::new(),
+                nothing: None,
+                groups: under(groups),
+                lists: under(lists),
+                coming: None,
+                carry: None,
+                about: None,
             })
         };
-        for (was, now, marked) in [
-            (&["a", "b"][..], &["b", "a"][..], None),
-            (&["a", "b"], &["b"], None),
-            (&["a", "b"], &["c", "a", "a"], Some(Marked::Day(vec![0, 2]))),
-        ] {
-            assert_eq!(Followed::of(&day(was), day(now)).marked, marked, "{was:?} to {now:?}");
-        }
+        let was = day(&[("a", "x"), ("b", "x")], &[("c", "x")]);
+        let now = day(&[("c", "x"), ("b", "y")], &[("d", "x")]);
+        let mark = |id: &str, new: bool| DayMark { id: id.to_owned(), new };
+        assert_eq!(Followed::of(&was, now).marked, Some(Marked::Day(vec![mark("b", false), mark("d", true)])));
+        let same = day(&[("b", "x"), ("a", "x")], &[]);
+        assert_eq!(Followed::of(&was, same).marked, None);
     }
 }

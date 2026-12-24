@@ -466,8 +466,8 @@ expression: actual
         "required": [
           "overdue",
           "owed_alert",
-          "due_lead",
           "meeting_today",
+          "due_lead",
           "focus",
           "owed",
           "due_soon",
@@ -529,8 +529,8 @@ expression: actual
             "enum": [
               "overdue",
               "owed_alert",
-              "due_lead",
               "meeting_today",
+              "due_lead",
               "focus",
               "owed",
               "due_soon",

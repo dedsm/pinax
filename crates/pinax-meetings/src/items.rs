@@ -10,7 +10,7 @@ use pinax_pages::page::stem;
 use pinax_pages::resolve::RefIndex;
 
 use crate::meet::title;
-use crate::state::{Node, SeriesState, grace, is_active, is_series};
+use crate::state::{Meeting, Node, SeriesState, grace, is_active, is_series, meeting_id};
 
 const LEAD_DAYS: &str = "meetings.lead_days";
 
@@ -56,8 +56,15 @@ impl<'a> Meetings<'a> {
             } else {
                 continue;
             };
-            let item = self.item(&st, node, next, days, flags);
-            if overdue { dated.overdue.push(item) } else { dated.meetings.push(item) }
+            let item = self.item(&st, node, next, st.next_planned(), flags);
+            if !overdue {
+                dated.meetings.push(item);
+                continue;
+            }
+            dated.overdue.push(item);
+            if let Some(today) = st.planned().find(|m| m.date == self.today && next < self.today) {
+                dated.meetings.push(self.item(&st, node, today.date, Some(today), vec![Flag::DueToday]));
+            }
         }
         for items in [&mut dated.overdue, &mut dated.meetings] {
             items.sort_by(|a, b| (a.date, &a.id).cmp(&(b.date, &b.id)));
@@ -65,8 +72,14 @@ impl<'a> Meetings<'a> {
         dated
     }
 
-    fn item(&self, st: &SeriesState<'_>, series: &Node, next: Date, days: i64, flags: Vec<Flag>) -> Item {
-        let planned = st.next_planned();
+    fn item(
+        &self,
+        st: &SeriesState<'_>,
+        series: &Node,
+        date: Date,
+        planned: Option<&Meeting<'_>>,
+        flags: Vec<Flag>,
+    ) -> Item {
         let (path, page) = planned.map_or((&series.0, &series.1), |m| (m.path, m.page));
         let mut item = Item::page(path, page);
         item.kind_of = ItemType::Meeting;
@@ -77,7 +90,7 @@ impl<'a> Meetings<'a> {
         for flag in flags {
             item.flag(flag);
         }
-        item.id = format!("{}@{next}", series.0);
+        item.id = meeting_id(&series.0, date);
         item.stem = planned.map(|m| stem(m.path.as_str()).to_owned());
         item.series = Some(SeriesRef {
             path: series.0.clone(),
@@ -86,8 +99,8 @@ impl<'a> Meetings<'a> {
         });
         item.title = title(&series.0, &series.1).to_owned();
         item.next = None;
-        item.date = Some(next);
-        item.days_until = Some(days);
+        item.date = Some(date);
+        item.days_until = Some(date.days_since(self.today));
         item.people = st.people_stems();
         item
     }

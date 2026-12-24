@@ -1,19 +1,9 @@
-import { type ReactNode, useId, useState } from 'react'
-import type { ListGroup, ListRow, ListWords, Presses } from '../generated'
+import { useId, useState } from 'react'
+import type { ListGroup, ListRow, ListWords } from '../generated'
 import { addressOf } from '../opening'
-import {
-  AlertIcon,
-  Button,
-  CalendarIcon,
-  CounterLabel,
-  Heading,
-  Link,
-  PageLayout,
-  SearchIcon,
-  Text,
-  TextInput,
-} from '../ui'
+import { Button, CounterLabel, Heading, Link, PageLayout, SearchIcon, Text, TextInput } from '../ui'
 import styles from './list.module.css'
+import { At } from './at'
 import { KINDS } from './side'
 import { follow } from './to'
 
@@ -24,12 +14,6 @@ const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').to
 function narrowed(rows: ListRow[], words: string) {
   const each = folded(words).split(/\s+/).filter(Boolean)
   return rows.filter(({ title }) => each.every((word) => folded(title).includes(word)))
-}
-
-const PRESSES: Record<Presses, { look: string | undefined; icon: ReactNode }> = {
-  late: { look: styles.Late, icon: <AlertIcon /> },
-  today: { look: styles.Today, icon: <CalendarIcon /> },
-  nothing: { look: styles.Muted, icon: null },
 }
 
 const Row = ({ title, path, kind, line, at }: ListRow) => (
@@ -44,15 +28,7 @@ const Row = ({ title, path, kind, line, at }: ListRow) => (
           </Text>
         )}
       </span>{' '}
-      {at !== null && (
-        <Text
-          size="medium"
-          weight={at.presses === 'nothing' ? 'normal' : 'semibold'}
-          className={`${styles.At} ${PRESSES[at.presses].look}`}
-        >
-          {PRESSES[at.presses].icon} {at.said}
-        </Text>
-      )}
+      {at !== null && <At {...at} />}
     </Link>
   </li>
 )

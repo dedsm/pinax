@@ -73,8 +73,8 @@ expression: actual
     "more": {
       "overdue": 0,
       "owed_alert": 0,
-      "due_lead": 0,
       "meeting_today": 0,
+      "due_lead": 0,
       "focus": 0,
       "owed": 0,
       "due_soon": 0,
