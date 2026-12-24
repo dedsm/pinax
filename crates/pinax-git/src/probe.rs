@@ -1,6 +1,3 @@
-//! What git says of the repository a folder is in (workspaces' DirProbe; brain.py `_git` calls in `workspace_of`,
-//! 13410–13450).
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -10,16 +7,13 @@ use pinax_workspaces::ports::DirProbe;
 use crate::cmd::Git;
 use crate::repo::Repo;
 
-// brain's `_git`: 5 s.
 const LIMIT: Duration = Duration::from_secs(5);
 
-/// git, run in one folder, which need be no store.
 pub struct Probe {
     git: Git,
 }
 
 impl Probe {
-    /// The probe of `dir`, git found as `tool` says.
     pub fn new(tool: Tool, dir: &Path) -> Probe {
         Probe { git: Git::new(tool, dir.to_path_buf()) }
     }
@@ -31,7 +25,6 @@ impl Probe {
 }
 
 impl Repo {
-    /// The probe of the folder `dir`, git found as the store's is.
     pub fn probe(&self, dir: &Path) -> Probe {
         Probe::new(self.git.tool().clone(), dir)
     }
@@ -42,8 +35,6 @@ impl DirProbe for Probe {
         if let Some(top) = self.said(&["rev-parse", "--show-toplevel"]).filter(|t| !t.is_empty()) {
             return Some(PathBuf::from(top));
         }
-        // A bare repository with its worktrees inside it has no top level, but it is still that repository: it is
-        // known by its git directory, so its remotes are read.
         let said = self.said(&["rev-parse", "--is-bare-repository", "--absolute-git-dir"])?;
         match said.split_once('\n') {
             Some(("true", dir)) if !dir.is_empty() => Some(PathBuf::from(dir)),

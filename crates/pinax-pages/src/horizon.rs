@@ -1,5 +1,3 @@
-//! Horizon nesting (brain.py 6800–6843, `_horizon_errors`).
-
 use pinax_kernel::finding::Finding;
 use pinax_kernel::relpath::RelPath;
 
@@ -12,9 +10,6 @@ fn is(page: &Page, kind: Kind) -> bool {
     page.text("kind") == Some(kind.name())
 }
 
-/// An error for every live goal among `pages` (the store's pages with frontmatter) whose parent is a goal that does
-/// not reach further than it, in the pages' order, with its remedy: the parent's next longer horizon than the
-/// child's, or re-parenting when there is none.
 pub fn findings(pages: &[(RelPath, Page)]) -> Vec<Finding> {
     let index = RefIndex::of(pages);
     let mut found = Vec::new();
@@ -47,9 +42,6 @@ pub fn findings(pages: &[(RelPath, Page)]) -> Vec<Finding> {
     found
 }
 
-/// The nesting errors saving the goal `page` at `path` would add to the store whose pages with frontmatter are
-/// `on_disk` (brain's `_horizon_findings`): the page takes the place of its copy there, or joins them, and what is
-/// already wrong does not block it.
 pub fn added(on_disk: &[(RelPath, Page)], path: &RelPath, page: &Page) -> Vec<Finding> {
     let before = findings(on_disk);
     let after: Vec<(RelPath, Page)> =

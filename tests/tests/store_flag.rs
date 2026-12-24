@@ -1,6 +1,3 @@
-//! The store a run reaches: `--store`, `PINAX_DIR`, `~/pinax`, and the real-store guard (brain.py `brain_dir`,
-//! `_apply_store_flag`, `_real_store_guard`; test_fast_store_flag).
-
 use pinax_spec::{Run, Sandbox};
 
 #[track_caller]
@@ -27,7 +24,6 @@ fn the_guard_refuses_the_default_store_under_the_fixed_clock() {
 
 #[test]
 fn an_empty_pinax_dir_is_the_default_store_and_refused() {
-    // brain's `os.environ.get("BRAIN_DIR") or default_store()`: an empty value names no store.
     let s = Sandbox::new().with_env("PINAX_DIR", "");
     let run = s.pinax(&["today"]);
     refused_on_the_default_store(&s, run);
@@ -177,8 +173,6 @@ fn flags_are_exact_never_abbreviated() {
 
 #[test]
 fn a_symlink_to_the_default_store_is_the_default_store() {
-    // brain's `_store_key` resolves symlinks before it compares, so a link to ~/pinax is ~/pinax and the guard
-    // refuses it, under PINAX_DIR as under --store.
     let s = Sandbox::new().without("PINAX_DIR");
     std::fs::create_dir_all(s.default_store()).expect("make the default store");
     let link = s.root().join("link-to-the-default-store");

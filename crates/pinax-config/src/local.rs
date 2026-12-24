@@ -1,5 +1,3 @@
-//! This machine's local.toml (brain.py `_config_from_texts` for the machine's file).
-
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -18,13 +16,11 @@ pub(crate) struct LocalLayer {
     pub leftovers: Vec<Leftover>,
 }
 
-/// What this store's table holds that only its owner can remove, as the file writes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Leftover {
     store: String,
     name: &'static str,
     under: Vec<String>,
-    /// Written under a `[stores."…".name]` header of its own, rather than dotted or inline.
     header: bool,
 }
 
@@ -44,7 +40,6 @@ impl fmt::Display for Leftover {
 }
 
 fn leftovers(text: &str, store: &str, table: &toml::Table) -> Vec<Leftover> {
-    // toml's table does not say how it was written; the document's does.
     let document = toml_edit::Document::parse(text).ok();
     let header = |name: &str| {
         let item = document.as_ref().and_then(|d| d.get("stores")?.get(store)?.get(name)?.as_table());
@@ -58,7 +53,6 @@ fn leftovers(text: &str, store: &str, table: &toml::Table) -> Vec<Leftover> {
     .collect()
 }
 
-/// local.toml has no table for this store, so its machine keys keep their defaults.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NoTable {
     store: String,
@@ -79,9 +73,6 @@ impl fmt::Display for NoTable {
     }
 }
 
-// Every table is validated, not only this store's, so a mistyped path or value is reported on every machine that reads
-// the file. Only a problem in this store's own table discards that table: a typo under another store's path must not
-// switch this one's machine settings back to the defaults.
 pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> LocalLayer {
     let mut layer = LocalLayer::default();
     let table = match validate::parse(LOCAL_NAME, text) {
@@ -130,7 +121,6 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
         let own = key.as_ref() == Some(&here);
         let place = if own { Place::local() } else { named };
         let before = layer.errors.len();
-        // A cleared name in another store's table is that machine's to be told of, when it reads its own.
         let warned = layer.warnings.len();
         let good = machine_values(inner, &place, &mut layer);
         if !own {
@@ -154,7 +144,6 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
     layer
 }
 
-// brain's `_validate_config_values` with `allowed=MACHINE_KEYS`.
 fn machine_values(table: &toml::Table, place: &Place, layer: &mut LocalLayer) -> StoreValues {
     let mut flat = Vec::new();
     flatten(table, "", place, registry::CLEARED_OF_MACHINE, &mut flat, &mut layer.errors, &mut layer.warnings);
@@ -164,7 +153,6 @@ fn machine_values(table: &toml::Table, place: &Place, layer: &mut LocalLayer) ->
             layer.errors.push(place.error(Problem::NotAMachineKey { key: key.key }));
             continue;
         }
-        // A store's table holds machine keys only, so no frontmatter field's name reaches this check.
         match check_value(key, raw, BuiltinFields::default()) {
             Ok(value) => {
                 good.insert(key.key, value);

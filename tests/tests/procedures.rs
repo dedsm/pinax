@@ -1,6 +1,3 @@
-//! The procedures the shipped manual gives an agent, run exactly as written from the store's own
-//! `.agents/rules/encryption.md` (brain's test_slow_procedures).
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -61,7 +58,6 @@ impl Two {
         s.git_in(s.root(), &["init", "-q", "--bare", path(&two.remote)]).set_up();
         s.git_in(&two.remote, &["symbolic-ref", "HEAD", &format!("refs/heads/{branch}")]).set_up();
         s.git(&["remote", "add", "origin", path(&two.remote)]).set_up();
-        // The remote's starting point: no pre-push gate (it has its own tests).
         s.git(&["push", "-q", "--no-verify", "-u", "origin", branch]).set_up();
         let key = s.export_key_at(&two.a, "a");
         s.pinax(&["clone", path(&two.remote), path(&two.b), "--key-file", path(&key)]).ok();
@@ -193,7 +189,6 @@ fn the_steps_as_written_resolve_two_machines_changes_and_push() {
     );
     assert_eq!(two.git(&two.b, &["symbolic-ref", "--short", "HEAD"]).ok().stdout, "trunk\n");
 
-    // An add-add conflict: both machines create the same log-archive file.
     two.git(&two.a, &["pull", "-q", "--rebase", "origin", "trunk"]).ok();
     for (store, line, day) in [(&two.a, "a-only", 1), (&two.b, "b-only", 2)] {
         std::fs::create_dir_all(store.join("log-archive")).expect("the archive's directory");
@@ -234,7 +229,7 @@ fn the_gate_refuses_a_marker_a_plaintext_stage_and_gits_own_message() {
     for p in &paths {
         two.sh_ok("sides", Some(p));
         if p == "projects/shared.md" {
-            two.block("text", Some(p)); // leaves markers; its exit status counts them
+            two.block("text", Some(p));
         } else {
             two.sh_ok("log", Some(p));
         }
@@ -256,8 +251,6 @@ fn the_gate_refuses_a_marker_a_plaintext_stage_and_gits_own_message() {
     std::fs::write(&shared, kept).expect("the page");
     two.git(&two.b, &["add", "projects/shared.md"]).ok();
 
-    // log.md staged in plaintext is refused by G2 (--renormalize: `stage` added this very file, which git would skip
-    // as unchanged).
     two.git(
         &two.b,
         &[
@@ -276,7 +269,6 @@ fn the_gate_refuses_a_marker_a_plaintext_stage_and_gits_own_message() {
     let run = two.git(&two.b, &["commit", "-q", "-C", "REBASE_HEAD"]).code(1);
     assert!(run.stderr.contains("log.md: staged in plaintext"), "{}", run.stderr);
 
-    // git's own message is refused by G6 (--renormalize: the file is byte for byte what the bypass staged).
     two.git(&two.b, &["add", "--renormalize", "log.md"]).ok();
     let run = two.git(&two.b, &["commit", "--no-edit"]).code(1);
     assert!(run.stderr.contains(G6), "{}", run.stderr);

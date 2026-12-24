@@ -48,7 +48,7 @@ const lines = [
   { type: 'assistant', timestamp: at, sessionId: session, message: { id: 'm-' + session, role: 'assistant', model, content: [{ type: 'text', text: 'Read.' }], usage } },
 ]
 fs.writeFileSync(path.join(project, session + '.jsonl'), lines.map((l) => JSON.stringify(l)).join('\\n') + '\\n')
-fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, end: new Date().toISOString(), env: { SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null } }) + '\\n')
+fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, end: new Date().toISOString(), env: { SKIP_PINAX_HOOK: process.env.SKIP_PINAX_HOOK || null, SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null } }) + '\\n')
 const result = { type: 'result', subtype: 'success', is_error: false, session_id: session, num_turns: 2, duration_ms: 10, total_cost_usd: 0.25, usage, modelUsage: { [model]: { inputTokens: 100, outputTokens: 20, costUSD: 0.25 } } }
 if (answer.fail) {
   process.stdout.write(JSON.stringify({ ...result, subtype: 'error_during_execution', is_error: true, result: answer.fail }) + '\\n')

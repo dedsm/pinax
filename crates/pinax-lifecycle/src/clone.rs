@@ -1,5 +1,3 @@
-//! A store brought to a new machine (brain.py's `cmd_clone`, 12899–12917).
-
 use std::path::Path;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -7,9 +5,6 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use crate::init::pinax_for;
 use crate::ports::{Place, RepoSetup};
 
-/// Clones `url` (a path read from the working directory `from`) into the place `setup` reaches at `dest`: refused,
-/// nothing touched, when something other than an empty directory is there; refused with git's words, whatever was
-/// made removed, when git fails.
 pub fn clone(dest: &Path, url: &str, from: &Path, setup: &dyn RepoSetup) -> Result<(), Refusal> {
     let place = setup.place();
     if place == Place::Taken {
@@ -20,8 +15,6 @@ pub fn clone(dest: &Path, url: &str, from: &Path, setup: &dyn RepoSetup) -> Resu
         .map_err(|why| Refusal::new(RefusalCode::NotARepository, format!("git clone failed: {}", why.trim())))
 }
 
-/// What clone prints when no key was given: the clone is locked, and the unlock is its next step, naming the clone
-/// unless it is `bare`, the store a bare `pinax` reaches.
 pub fn cloned(dest: &Path, bare: Option<&Path>) -> String {
     format!(
         "cloned {} (hooks installed; locked). Next: run `{} encrypt --unlock` (needs your GPG key)",

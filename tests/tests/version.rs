@@ -1,5 +1,3 @@
-//! `pinax version` (brain.py `cmd_version`, `store_version`, `_stamp_is_ciphertext`; the version cases of test_slow_encryption).
-
 use pinax_spec::{Run, Sandbox};
 
 const STAMP: &str = ".pinax-version";
@@ -54,6 +52,14 @@ fn a_store_without_a_stamp_is_unstamped() {
 }
 
 #[test]
+fn ac119a_a_store_whose_only_stamp_is_brain_version_is_unstamped() {
+    let s = Sandbox::new();
+    s.write(".brain-version", "23\n");
+    let run = s.pinax(&["version"]).code(1);
+    printed(&run, "cli v23, store unstamped");
+}
+
+#[test]
 fn no_store_at_all_is_unstamped_and_nothing_is_made() {
     let s = Sandbox::new();
     let run = s.pinax(&["version"]).code(1);
@@ -77,7 +83,6 @@ fn a_stamp_that_is_not_text_is_unstamped() {
 
 #[test]
 fn a_stamp_that_cannot_be_read_is_unstamped() {
-    // A directory where the stamp should be: brain's read fails (OSError) and the header test fails too.
     let s = Sandbox::new();
     s.write(&format!("{STAMP}/inside"), "23\n");
     let run = s.pinax(&["version"]).code(1);

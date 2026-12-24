@@ -1,5 +1,3 @@
-//! `pinax version` (brain.py's `cmd_version`): the CLI's store format beside the store's stamp; `--stamp` writes it.
-
 use std::io::Write;
 
 use pinax_lifecycle::stamp;

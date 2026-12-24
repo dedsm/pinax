@@ -1,6 +1,3 @@
-//! `pinax health` (brain.py 9654–9711, `cmd_health`); `--notify` reads the activity clock with no time budget (9670)
-//! and records what it sends in the notify ledger (9690–9696).
-
 use std::io::Write;
 
 use pinax_attention::health::{hook_text, of_class, pointer, status, store_lines};
@@ -20,7 +17,6 @@ pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     let now = cx.clock.now();
     let made = Made::at(now, cx.clock.utc_offset(now));
     if read.store.is_none() {
-        // no store on this machine: never nag, never fail
         if args.json {
             writeln!(out, "{}", json::dumps(&HealthDoc::new(made, &[], &read.briefing.sources, String::new())))?;
         }
@@ -33,8 +29,6 @@ pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     let text = if args.json {
         json::dumps(&HealthDoc::new(made, &tokens, &read.briefing.sources, hook))
     } else if args.notify {
-        // a locked store's configuration is ciphertext, so its repeat policy is unknown: "store locked" is sent once
-        // per change
         let repeat = if read.locked { Repeat::Change } else { schedule(cx).0.repeat };
         return match notification(cx.ledger, &ledger_key(cx), &tokens, repeat) {
             Ok(lines) if lines.is_empty() => Ok(0),

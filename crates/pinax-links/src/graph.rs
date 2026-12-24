@@ -1,6 +1,3 @@
-//! The reference graph (brain.py 2326–2373 and 6834–6858: `_ancestors`, `_parent_cycles`, `_cycle_errors`,
-//! `_parent_match` and `_descendants`).
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::finding::{Finding, Rule};
@@ -8,14 +5,10 @@ use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::{Page, Value, reference, stem};
 use pinax_pages::resolve::{RefIndex, ref_target};
 
-/// A loop in the `parent` graph.
 pub const PARENT_CYCLE: Rule = Rule::new("links.parent-cycle");
 
-/// A page of the graph: its path and its frontmatter.
 pub type Node = (RelPath, Page);
 
-/// The pages above `page` through `parent`, nearest first: the walk stops where it would come back to a page, and
-/// where a `parent` names no page.
 pub fn ancestors<'a>(page: &'a Node, index: &RefIndex<'a>) -> Vec<&'a Node> {
     let mut chain = Vec::new();
     let mut seen = BTreeSet::from([&page.0]);
@@ -30,8 +23,6 @@ pub fn ancestors<'a>(page: &'a Node, index: &RefIndex<'a>) -> Vec<&'a Node> {
     chain
 }
 
-/// The name `page`'s `parent` gives, its target's last part (`[[areas/x]]` → `x`), when it has one: what a goal's line
-/// shows of its parent.
 pub fn parent_name(page: &Page) -> Option<String> {
     let value = page.get("parent").filter(|v| !v.is_falsy())?.to_python_str();
     Some(ref_target(&value).rsplit('/').next().unwrap_or_default().to_owned())
@@ -47,8 +38,6 @@ fn parent_is(child: &Page, path: &RelPath) -> bool {
     target == stem(path.as_str())
 }
 
-/// Every page among `pages` whose `parent` chain reaches `root`, walked breadth first, each once, in the pages' order
-/// within a level.
 pub fn descendants<'a>(root: &'a Node, pages: &'a [Node]) -> Vec<&'a Node> {
     let mut seen = BTreeSet::from([&root.0]);
     let mut found = Vec::new();
@@ -63,8 +52,6 @@ pub fn descendants<'a>(root: &'a Node, pages: &'a [Node]) -> Vec<&'a Node> {
     found
 }
 
-/// Every loop in the `parent` graph of `pages`, each once, as its pages from the one with the smallest path, sorted
-/// by that path.
 pub fn parent_cycles(pages: &[Node]) -> Vec<Vec<&Node>> {
     let index = RefIndex::of(pages);
     let mut found: Vec<Vec<&Node>> = Vec::new();
@@ -90,7 +77,6 @@ pub fn parent_cycles(pages: &[Node]) -> Vec<Vec<&Node>> {
     found
 }
 
-/// An error for every loop in the `parent` graph of `pages`, from its first page, naming the loop round to it again.
 pub fn cycle_findings(pages: &[Node]) -> Vec<Finding> {
     parent_cycles(pages).iter().map(|cycle| cycle_finding(cycle)).collect()
 }
@@ -101,7 +87,6 @@ fn cycle_finding(cycle: &[&Node]) -> Finding {
     Finding::error(PARENT_CYCLE, &cycle[0].0, why)
 }
 
-/// The errors of `cycle_findings` for the loops through the page at `path`: what a writer saving that page asks.
 pub fn cycles_through(pages: &[Node], path: &RelPath) -> Vec<Finding> {
     parent_cycles(pages).iter().filter(|c| c.iter().any(|n| &n.0 == path)).map(|c| cycle_finding(c)).collect()
 }
@@ -122,7 +107,6 @@ mod tests {
         nodes.iter().map(|n| n.0.to_string()).collect()
     }
 
-    // brain's test_fast_fields, Ancestors.test_the_walk_up.
     #[test]
     fn the_walk_up() {
         let pages = [
@@ -176,7 +160,6 @@ mod tests {
         assert_eq!(paths(&descendants(&cyclic[0], &cyclic)), ["areas/y.md"], "the root is never its own descendant");
     }
 
-    // brain's test_fast_fields, Ancestors.test_cycles_are_found_once_each_and_check_reports_them.
     #[test]
     fn cycles_are_found_once_each() {
         let pages = [

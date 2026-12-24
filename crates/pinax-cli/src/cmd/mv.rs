@@ -1,5 +1,3 @@
-//! `pinax mv PAGE DEST [--event] [--parent P]` and `pinax mv PAGE --neutral` (brain.py's `cmd_mv`).
-
 use std::io::Write;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -29,7 +27,6 @@ pub fn run(args: &MvArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn W
     }
     let from = cx.page(&args.page)?;
     let listed = cx.universe.files();
-    // The contexts' hooks: Meetings' (while switched on) over the pages as they are before the move, then Promises'.
     let pages = if cx.meetings().is_ok() { store_pages(&listed, cx.files) } else { Vec::new() };
     let guard = Guard { pages: &pages, claims: &claims_one };
     let retag = Retag(cx);
@@ -102,7 +99,6 @@ fn retag(cx: &Context<'_>, page: &Page, old: &str, new: &str) -> Said {
     Said { out: said.out, err: said.err }
 }
 
-// Promises' part of a move: the retag lines a renamed person or series with no `dstask_tag` needs.
 struct Retag<'a, 'b>(&'a Context<'b>);
 
 impl RelocationHook for Retag<'_, '_> {

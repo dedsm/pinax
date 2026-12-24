@@ -1,6 +1,3 @@
-//! Relocation: `pinax mv PAGE DEST` (brain.py 5051–5190, `cmd_mv`, with 1808–1823 `_sub_outside_verbatim` and
-//! 4808–4818 `_rewritable_files`) and `rename` (4926–4943 `_link_rewriter`).
-
 use std::sync::LazyLock;
 
 use pinax_kernel::date::Date;
@@ -22,44 +19,30 @@ use crate::hooks::{Moving, RelocationHook, Said};
 use crate::lint::EXAMPLE_FILES;
 use crate::verbatim::spans;
 
-// brain lists the buckets' names sorted.
 static BUCKETS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
     let mut names = Bucket::NAMES.to_vec();
     names.sort_unstable();
     names
 });
 
-/// What `mv` is asked for.
 #[derive(Clone, Debug)]
 pub struct Request<'a> {
-    /// The page, resolved.
     pub from: RelPath,
-    /// The destination as given: `<bucket>/<slug>`, `.md` optional.
     pub dest: Option<&'a str>,
-    /// Whether a note leaves raw/ as an event page.
     pub event: bool,
-    /// With `event`: the page it serves.
     pub parent: Option<&'a str>,
 }
 
-/// A move, computed: what to write, what to remove, and what to say.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Relocation {
-    /// The old path, to remove once the writes are done.
     pub from: RelPath,
-    /// The new path.
     pub to: RelPath,
-    /// Each file to write and its text: the moved page first, then each file whose links were rewritten.
     pub writes: Vec<(RelPath, String)>,
-    /// The notes for stderr: a status or a kind that does not fit the bucket.
     pub notes: Vec<String>,
-    /// The line for stdout: what moved, and the links rewritten.
     pub said: String,
-    /// The hooks' lines, printed last.
     pub after: Said,
 }
 
-/// Why `mv` writes nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RelocateError {
     Refused(Refusal),
@@ -76,10 +59,6 @@ fn refuse(code: RefusalCode, why: String) -> RelocateError {
     RelocateError::Refused(Refusal::new(code, why))
 }
 
-/// The move `request` asks for, in `store` (its `listed` being the files git sees before the move), `hooks` being
-/// what other contexts add, today being `today`.
-// Everything is computed before anything is written, so a refusal leaves the store as it was (brain moved the file
-// first, and refused an invalid adoption after it).
 pub fn relocate(
     request: &Request<'_>,
     store: &Store<'_>,
@@ -193,25 +172,14 @@ pub fn relocate(
     Ok(Relocation { from: from.clone(), writes: writes.collect(), to, notes, said, after: after_lines })
 }
 
-/// Several pages renamed at once, computed: what to write and remove, and the links rewritten.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Renaming {
-    /// Each file to write and its text: each renamed page at its new path, in the order given, then each other file
-    /// whose links were rewritten, by path.
     pub writes: Vec<(RelPath, String)>,
-    /// The old paths, to remove once the writes are done.
     pub removes: Vec<RelPath>,
-    /// The files whose links were rewritten, by path, a renamed one by its new path.
     pub rewritten: Vec<RelPath>,
-    /// How many links were rewritten.
     pub total: usize,
 }
 
-/// The pages of `renames` (each an old path and its new one, nothing yet at the new) renamed in `store`, the first
-/// one's `updated` stamped `today`. Every link to one, in every rewritable file of the store as it is after the
-/// renames, is rewritten outside the verbatim spans and keeps its form (brain's `_link_rewriter`): the old path form
-/// becomes the new path form and the old bare stem the new stem, a padded `[[ x ]]` made tight. The caller has
-/// checked that the new paths are free and their stems unique.
 pub fn rename(renames: &[(RelPath, RelPath)], store: &Store<'_>, today: Date) -> Result<Renaming, RelocateError> {
     let unreadable = |path: &RelPath, error| RelocateError::Unreadable(Unreadable { path: path.clone(), error });
     let olds: Vec<&RelPath> = renames.iter().map(|(old, _)| old).collect();
@@ -284,7 +252,6 @@ fn destination(dest: &str, from: &RelPath) -> Result<(RelPath, Bucket), Relocate
     Ok((to, bucket))
 }
 
-// A bare `[[old]]` meant for another file would be taken by the rewrite.
 fn stems_stay_unique(listed: &[RelPath], from: &RelPath, old: &str, new: &str) -> Result<(), RelocateError> {
     let others = |wanted: &str| {
         let found: Vec<&str> =
@@ -312,7 +279,6 @@ fn link_to(target: &str) -> Regex {
     Regex::new(&format!(r"\[\[[ \t]*{}[ \t]*([\]|#])", regex::escape(target))).expect("a valid pattern")
 }
 
-// raw/ is immutable, and the root's AGENTS.md, CLAUDE.md and README.md carry example links, so they never change.
 fn rewritable(listed: &[RelPath]) -> Vec<&RelPath> {
     let mut files: Vec<&RelPath> =
         discover::markdown(listed).filter(|p| !EXAMPLE_FILES.contains(&p.as_str()) && !event::is_raw(p)).collect();
@@ -346,9 +312,9 @@ fn sub_outside_verbatim(pattern: &Regex, target: &str, text: &str) -> (String, u
 }
 
 fn misfiled(page: &Page, bucket: Bucket, reference: &str) -> Option<String> {
-    let python = |key: &str| page.get(key).map_or_else(|| "None".to_owned(), Value::to_python_str);
+    let shown = |key: &str| page.get(key).map_or_else(|| "None".to_owned(), Value::to_python_str);
     if bucket == Bucket::Archive {
-        let status = python("status");
+        let status = shown("status");
         let finished = [Status::Done, Status::Archived].iter().any(|s| s.name() == status);
         return (!finished).then(|| {
             format!("note: status is '{status}' — archive/ holds finished work; pinax set {reference} status archived")

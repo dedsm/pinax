@@ -1,5 +1,3 @@
-//! The field registry (brain.py 194–289, `Field` and `FIELDS`).
-
 use pinax_kernel::date::{CADENCE, Date};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -7,53 +5,31 @@ use crate::field_findings;
 use crate::page::{Page, PageRef, Value, strip};
 use crate::schema::{Attention, Horizon, Kind, ShapeTag, Status};
 
-/// What a field's value is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldType {
-    /// Free text.
     Text,
-    /// One of `choices`.
     Enum,
-    /// A whole number within `bounds`.
     Int,
-    /// A calendar date, YYYY-MM-DD.
     Date,
-    /// A list of text.
     List,
-    /// A reference to one page.
     Ref,
-    /// References to pages.
     Refs,
-    /// Text matching `pattern`.
     Pattern,
 }
 
-/// A frontmatter field the CLI knows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Field {
-    /// Its key.
     pub name: &'static str,
-    /// What its value is.
     pub ty: FieldType,
-    /// One of the v8 schema's fields, which validation checks by hand; the others are checked from their row.
     pub core: bool,
-    /// The page tags it may appear on (with `kinds`: on either); neither is anywhere.
     pub shapes: &'static [ShapeTag],
-    /// The kinds it may appear on.
     pub kinds: &'static [Kind],
-    /// A page without it takes its nearest ancestor's.
     pub inherits: bool,
-    /// `pinax set` may write it.
     pub settable: bool,
-    /// The bounds of an `Int`, both included.
     pub bounds: Option<(i64, i64)>,
-    /// The values of an `Enum`.
     pub choices: &'static [&'static str],
-    /// The pattern a `Pattern` value matches in full.
     pub pattern: Option<&'static str>,
-    /// The tag a page a `Ref` or `Refs` names must carry.
     pub refers_to: Option<ShapeTag>,
-    /// What it means, for the manual.
     pub doc: &'static str,
 }
 
@@ -85,19 +61,15 @@ impl Field {
 }
 
 impl Field {
-    /// Whether the field may appear on `page`: on one of its shapes or kinds, or anywhere when it names neither
-    /// (brain's `_field_allowed`).
     pub fn allowed_on(&self, page: &Page) -> bool {
         field_findings::allowed(self, page)
     }
 
-    /// Whether `value` is one the field takes (brain's `_bad_value` finding nothing).
     pub fn takes(&self, value: &Value) -> bool {
         field_findings::bad_value(self, value).is_none()
     }
 }
 
-/// Every field, in canonical serialisation order (brain's `FIELDS`).
 pub const FIELDS: &[Field] = &[
     Field::core("title", FieldType::Text, true),
     Field { choices: Kind::NAMES, ..Field::core("kind", FieldType::Enum, false) },
@@ -200,9 +172,6 @@ pub const FIELDS: &[Field] = &[
     Field::core("links", FieldType::List, false),
 ];
 
-/// The value a shape field takes from the command line's text (brain's `_coerce_field`): stripped; a list of
-/// references from a comma list, a reference wrapped in `[[ ]]` (`me` stays), a date `today` the clock's date; refused
-/// (BadValue) with the row's reason, `<name> <why>`.
 pub fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, Refusal> {
     let value = strip(value);
     let text = |v: &str| Value::Text(v.to_owned());
@@ -221,22 +190,18 @@ pub fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, Refusal> {
     }
 }
 
-/// The field named `name`.
 pub fn field(name: &str) -> Option<&'static Field> {
     FIELDS.iter().find(|f| f.name == name)
 }
 
-/// Whether `name` is a field the CLI knows: what `schema.extra_fields` may not name again.
 pub fn is_builtin(name: &str) -> bool {
     field(name).is_some()
 }
 
-/// Every field's name, in canonical order.
 pub fn names() -> impl Iterator<Item = &'static str> {
     FIELDS.iter().map(|f| f.name)
 }
 
-/// Where `name` comes in canonical order, when it is a field the CLI knows.
 pub fn position(name: &str) -> Option<usize> {
     FIELDS.iter().position(|f| f.name == name)
 }

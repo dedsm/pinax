@@ -1,10 +1,3 @@
-//! The build loop's epic reader, the one reader of the epics:
-//! `cargo run -q -p xtask -- epic <epic id | path | next> [--story <id>] [--at <rev>]`.
-//!
-//! Prints the epic and the story to build as JSON, or, with exit status 1, why nothing is ready; a story named by
-//! `--story` that is not ready is printed all the same, beside why. Epics live in docs/design/epics/*.md, as the tree
-//! has them or, with `--at`, as that commit holds them.
-
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -29,8 +22,6 @@ struct Story {
     open_decisions: String,
     done_when: String,
     done_commands: Vec<String>,
-    // The risk its done check names in a sentence of its own outside a code span, which raises the story's risk and
-    // never lowers it.
     spec_risk: Option<String>,
     contexts: Vec<String>,
     commands: Vec<String>,
@@ -42,9 +33,7 @@ struct Story {
     how_to: Vec<&'static str>,
 }
 
-// What an open story never holds (D-028): a crate's or a source file's path, the brain tests to port, the fixtures to
-// make.
-const HOW_TO: [&str; 4] = ["crates/", "src/", "Brain tests to cover", "Also: fixtures"];
+const HOW_TO: [&str; 3] = ["crates/", "src/", "Also: fixtures"];
 
 #[derive(Serialize, Clone, Copy, Debug, Default)]
 struct Section {
@@ -201,7 +190,6 @@ fn run() -> Result<ExitCode> {
             }
             reasons.extend(why);
             if story_id.is_none() && target != "next" {
-                // An epic builds its stories in order: the first open one that is not ready blocks the rest.
                 break;
             }
         }
@@ -237,7 +225,6 @@ fn blockers(story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
     if !matches!(story.open_decisions.to_lowercase().as_str(), "none" | "") {
         why.push(format!("waits on open decisions: {}", story.open_decisions));
     }
-    // A size is a judgement of what the story risks and holds (epics/index.md), so no count bounds it.
     if !matches!(story.size.as_str(), "XS" | "S" | "M") {
         why.push(format!("size must be XS, S or M, not {:?}: split it", story.size));
         return why;
@@ -259,7 +246,6 @@ fn load_all(source: &Source) -> Result<Vec<Epic>> {
     let names = context_names(source);
     let mut epics: Vec<Epic> =
         source.epics()?.into_iter().map(|p| Ok(parse(&source.read(&p)?, p, &names))).collect::<Result<_>>()?;
-    // Story ids are unique across every epic (index.md): a story id two epics hold is a problem of each.
     let held: Vec<(String, String)> =
         epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.clone(), s.id.clone()))).collect();
     for epic in &mut epics {
@@ -285,7 +271,6 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
         problems: Vec::new(),
     };
     let body = strip_frontmatter(text);
-    // The lines the front matter takes: a story's section is counted from the file's first line.
     let skipped = text[..text.len() - body.len()].lines().count();
     let all: Vec<&str> = body.lines().collect();
     let mut section = "";
@@ -321,8 +306,6 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
                 });
             }
         } else if line.starts_with("- **") {
-            // A field or a criterion, with its continuation lines: indented under it (the epics wrap by two
-            // spaces), never a nested list item.
             let mut item = line.to_string();
             while let Some((_, next)) = lines.peek() {
                 let t = next.trim_start();
@@ -342,8 +325,6 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
                 }
                 "stories" => {
                     let Some(story) = epic.stories.last_mut() else { continue };
-                    // A criterion under a story is that story's alone (D-028): given as the epic's are, its text
-                    // opening with the story's id.
                     if let Some(c) = criterion(&item).filter(|c| is_label(&c.label)) {
                         let text = format!("({}) {}", story.id, c.text);
                         epic.criteria.push(Criterion { text, ..c });
@@ -373,9 +354,6 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
                         "Contexts" => story.contexts = contexts(&value),
                         "Commands" => story.commands = commands(&value),
                         "Refactor" => story.refactor = Some(value).filter(|v| !v.is_empty()),
-                        // A done story's Read line is history, never read (D-024): which files to read is the
-                        // builder's to find. Its Files are history too: noted, never read (D-010). Their entries are
-                        // nested list items, which no field takes.
                         "Files" => story.has_files = true,
                         _ => {}
                     }
@@ -412,9 +390,8 @@ fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<String> {
     let mut out = Vec::new();
     if !e.how_to.is_empty() {
         out.push(format!(
-            "story {} says how to build it: its section holds {}: a story holds its outcome, its criteria, its \
-             departures from brain and the brain reference, never a crate or a source path, the brain tests to port \
-             or the fixtures to make (docs/design/epics/index.md, Stories; D-028)",
+            "story {} says how to build it: its section holds {}: a story holds its outcome and its criteria, \
+             never a crate or a source path or the fixtures to make (docs/design/epics/index.md, Stories; D-028)",
             e.id,
             e.how_to.iter().map(|w| format!("`{w}`")).collect::<Vec<_>>().join(", ")
         ));
@@ -485,8 +462,6 @@ fn done_commands(value: &str) -> Vec<String> {
         .collect()
 }
 
-// A span that quotes the rule (`Risk: high.`) rates nothing, and a span stands as a word, so a sentence that ends on
-// one still ends.
 fn spec_risk(value: &str) -> Option<String> {
     let prose: String = value
         .split('`')
@@ -505,8 +480,6 @@ fn spec_risk(value: &str) -> Option<String> {
     })
 }
 
-// CommonMark lets an ordered list interrupt a paragraph only when it starts at 1, so a wrapped line that opens with
-// another number (`642) and the reviewers' lenses`) goes on its field.
 fn list_item(t: &str) -> bool {
     let numbered = t.trim_start_matches(|c: char| c.is_ascii_digit());
     let number = &t[..t.len() - numbered.len()];

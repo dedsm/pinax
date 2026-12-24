@@ -1,6 +1,3 @@
-//! A new store's place and repository (lifecycle's RepoSetup; brain.py `cmd_init`, 12825–12870, and `cmd_clone`,
-//! 12899–12908; D-020).
-
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -15,20 +12,18 @@ impl RepoSetup for Repo {
         let dest = self.git.store();
         match fs::symlink_metadata(dest) {
             Err(e) if e.kind() == ErrorKind::NotFound => Place::Free,
-            // A link (to nothing, or to a directory init would fill and empty through it), something that is no
-            // directory, or a directory that cannot be listed, is taken: init never fills it.
             Ok(meta) if meta.is_dir() && empty(dest) => Place::Empty,
             _ => Place::Taken,
         }
     }
 
+    // D-042
     fn create(&self, place: Place) -> Result<(), String> {
-        // `-b main` whatever init.defaultBranch says: the manual and the tooling speak of `main`.
         self.made_in(place, &["init", "-q", "-b", "main"])
     }
 
+    // D-042
     fn clone(&self, url: &str, from: &Path, place: Place) -> Result<(), String> {
-        // `.`: git runs in the place itself; `--` so a URL can never be read as an option.
         let source = source(url, from);
         self.made_in(place, &["clone", "-q", "--", &source, "."])
     }
@@ -45,8 +40,6 @@ impl RepoSetup for Repo {
             let _ = fs::remove_dir_all(dest);
             return;
         }
-        // The place was an empty directory: what is in it now is init's alone. A link is removed, never followed, and
-        // a place that became a link is left alone.
         if !fs::symlink_metadata(dest).is_ok_and(|meta| meta.is_dir()) {
             return;
         }
@@ -70,8 +63,7 @@ impl Repo {
                 if let Some(parent) = dest.parent() {
                     fs::create_dir_all(parent).map_err(unmade)?;
                 }
-                // `create_dir`, not `create_dir_all`: a directory that appeared since the place was looked at is
-                // another's, and is refused here rather than filled and removed.
+                // D-042
                 fs::create_dir(dest).map_err(unmade)?;
             }
             Place::Empty => {
@@ -96,7 +88,6 @@ impl Repo {
     }
 }
 
-// git's own rule (`url_is_local_not_ssh`): a path has no `:`, or a `/` before its first one.
 fn source(url: &str, from: &Path) -> String {
     let local = match (url.find(':'), url.find('/')) {
         (None, _) => true,

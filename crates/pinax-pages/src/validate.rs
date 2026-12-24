@@ -1,6 +1,3 @@
-//! Page validation (brain.py 2560–2724 and 3109–3342: `validate_page`, `_ref_findings`, the bucket rule of
-//! `cmd_check`; 1665–1690 `_ref_target`, `_raw_file`; 1927 `_has_tracker_link`).
-
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -32,12 +29,8 @@ const TIMELINE_KINDS: [Kind; 3] = [Kind::Goal, Kind::Initiative, Kind::Project];
 
 const SUMMARY_MAX: usize = 200;
 
-/// The directory of captured inputs a digest compiles.
 pub const RAW_DIR: &str = "raw";
 
-/// Whether a `.gitkeep` that held `before` and holds `after` was filled: empty, then the `.gitkeep` text. A fill keeps
-/// a folder and holds nothing captured, so raw/'s rule passes it (an empty file cannot be stored encrypted; brain
-/// refuses it, brain.py 3248–3270).
 pub fn fills_gitkeep(before: &str, after: &str) -> bool {
     before.is_empty() && after == GITKEEP
 }
@@ -53,16 +46,12 @@ const ISSUE_KEY_ENTRY: &str = r"^[A-Z]{2,5}-\d{1,5}\b";
 
 const URL: &str = r#"https?://([^/\s"'>)]+)(/[^\s"'>)]*)?"#;
 
-/// Whether a check judges the file at `path`, and whether it must have frontmatter: `None` for a file outside the
-/// buckets, `Some(true)` for one directly in a required bucket, `Some(false)` for one judged only when it has
-/// frontmatter (in `resources/`, or nested deeper).
 pub fn judged(path: &RelPath) -> Option<bool> {
     let bucket = discover::bucket_of(path)?;
     let nested = path.as_str().matches('/').count() != 1;
     Some(bucket.required() && !nested)
 }
 
-/// The pages a check of the whole store judges, among the files git sees (`listed`), in discovery's order.
 pub fn pages(listed: &[RelPath]) -> Vec<RelPath> {
     discover::pages(listed)
 }
@@ -75,11 +64,8 @@ fn on_host(host: &str, known: &[&str]) -> bool {
     known.iter().any(|h| host == *h || host.strip_suffix(h).is_some_and(|rest| rest.ends_with('.')))
 }
 
-/// Whether the page's `links` name an issue tracker: a system of record for its standings (brain's
-/// `_has_tracker_link`).
 pub fn has_tracker_link(page: &Page) -> bool {
     let Some(Value::List(links)) = page.get("links") else { return false };
-    // Constant patterns: a bad one fails loudly.
     static PATTERNS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
         [ISSUE_KEY_ENTRY, URL, FORGE_ISSUE_PATH].map(|p| Regex::new(p).expect("a tracker pattern is a valid regex"))
     });
@@ -113,9 +99,6 @@ pub(crate) fn raw_file(source: &str, listed: &[RelPath]) -> Option<RelPath> {
     }
 }
 
-/// What the digests leave out and what changed under them (brain's `_undigested_raw`, the one rule for what counts
-/// as digested): the raw/ markdown files among `store.listed` outside the inbox that no digest's `source` names, by
-/// path; and each digest of `pages` with a `sha256` its raw file's bytes no longer have.
 pub fn digests<'a>(pages: impl IntoIterator<Item = (&'a RelPath, &'a Page)>, store: Store<'_>) -> Digests {
     let mut digested = BTreeSet::new();
     let mut drifted = Vec::new();
@@ -142,14 +125,11 @@ pub fn digests<'a>(pages: impl IntoIterator<Item = (&'a RelPath, &'a Page)>, sto
     Digests { undigested, drifted }
 }
 
-/// The date a raw file's name at `path` opens with (`YYYY-MM-DD-`, the slug's date prefix), when it opens with one
-/// that is a date: when it was captured, which a raw file undigested is aged by.
 pub fn named_date(path: &RelPath) -> Option<Date> {
     let name = path.as_str().rsplit('/').next()?;
     date_prefix(name).and_then(|_| name[..10].parse().ok())
 }
 
-/// The raw files no digest compiles, and the digests whose raw file changed.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Digests {
     pub undigested: Vec<RelPath>,
@@ -160,32 +140,24 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The store a page is validated in: its files, and those git sees (where a digest's raw file is looked up).
 #[derive(Clone, Copy)]
 pub struct Store<'a> {
     pub files: &'a dyn StoreFiles,
     pub listed: &'a [RelPath],
 }
 
-/// The lines a staged commit adds to a page, by their numbers in its text, from 1 (brain's `_staged_added_lines`).
 pub type Added = BTreeSet<usize>;
 
-/// The lines `text` adds to `head`, HEAD's text of the page (brain's `_staged_added_lines`), by their numbers from 1.
-/// Where git's indent heuristic would place a run of identical inserted lines elsewhere, a number may move by one.
 pub fn added_lines(head: Option<&str>, text: &str) -> Added {
     let Some(head) = head else {
         let lines = if text.is_empty() { 0 } else { text.split('\n').count() };
         return (1..=lines).collect();
     };
-    // Each line with its newline, as git compares them: a last line that gains its newline is changed.
     let old: Vec<&str> = head.split_inclusive('\n').collect();
     let new: Vec<&str> = text.split_inclusive('\n').collect();
     changes(&old, &new).into_iter().flat_map(|(_, inserted)| inserted).map(|i| i + 1).collect()
 }
 
-/// What the page at `path` breaks, `page` being its frontmatter (none when it has none), `required` whether it must
-/// have some, `extra` the fields the store declares, and `added` the lines a staged commit adds to it (none outside
-/// the gate: brain's `validate_page`). Errors and warnings come in one list, each kind in brain's order.
 pub fn validate_page(
     path: &RelPath,
     page: Option<&Page>,
@@ -250,8 +222,6 @@ fn schema_findings(path: &RelPath, page: &Page, found: &mut Vec<Finding>) {
         let why = format!("attention '{}' not in {}", text_of(page, "attention"), names(Attention::NAMES));
         found.push(Finding::error(rules::STATE_VALUE, path, why));
     }
-    // The v8 schema's date and list fields, from the registry (brain's `DATE_FIELDS`, `LIST_FIELDS`), in its order:
-    // brain's named `verified` last and `repos` after `tags` and `links`, which only orders two findings of one page.
     let core = |ty: FieldType| FIELDS.iter().filter(move |f| f.core && f.ty == ty).map(|f| f.name);
     for d in core(FieldType::Date).filter(|d| truthy(page, d)) {
         let value = text_of(page, d);
@@ -264,7 +234,7 @@ fn schema_findings(path: &RelPath, page: &Page, found: &mut Vec<Finding>) {
     }
     if truthy(page, "progress") && has_tracker_link(page) {
         let why = format!(
-            "'progress' on a tracker-linked page (v14) — the tracker holds the standings. Lift anything that is \
+            "'progress' on a tracker-linked page — the tracker holds the standings. Lift anything that is \
              judgment rather than a reading into the body or `next`, then `pinax unset {} progress`",
             stem(path.as_str())
         );
@@ -333,8 +303,6 @@ fn carries(page: &Page, tag: ShapeTag) -> bool {
     }
 }
 
-/// The errors for a `with` or `subject` that names a page without the tag its field refers to (a person), over
-/// `pages`, the store's pages with frontmatter in discovery's order (brain's `_ref_findings`).
 pub fn refers_to(pages: &[(RelPath, Page)]) -> Vec<Finding> {
     let index = RefIndex::of(pages);
     let mut found = Vec::new();

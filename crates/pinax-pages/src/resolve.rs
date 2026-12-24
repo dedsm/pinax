@@ -1,6 +1,3 @@
-//! A page named by slug or path (brain.py 1700–1721, `resolve_page`), and a reference resolved as the link lint
-//! resolves it (brain.py 2301–2324, `_RefIndex`).
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -16,9 +13,6 @@ fn is_file(files: &dyn StoreFiles, path: &RelPath) -> bool {
     files.read_prefix(path, 0).is_ok()
 }
 
-/// The page `named` names, in the store whose files are `files` and whose pages are among `universe`'s. `in_store`
-/// reads a name (from the store's root, or absolute) as the store path it names once its links are followed, or none
-/// when that is outside the store: the caller knows where the store is, and a link never leads a name out of it.
 pub fn resolve(
     named: &str,
     in_store: &dyn Fn(&str) -> Option<RelPath>,
@@ -46,17 +40,12 @@ pub fn resolve(
     }
 }
 
-/// The target of a reference field's value: `[[x]]`, `[[a/b|label]]`, `[[x#heading]]` or bare (brain's
-/// `_ref_target`).
 pub fn ref_target(value: &str) -> &str {
     let v = strip(strip(value).trim_matches(['[', ']']));
     let v = v.split('#').next().unwrap_or_default();
     strip(v.split('|').next().unwrap_or_default())
 }
 
-/// The stems more than one of the store's markdown files has, among `files` (what git sees): a file under a hidden
-/// directory or `tmp/` is none of them (brain's `_dup_stems` over `_store_md_files`). A link to a page with one of these
-/// stems names it by its path.
 pub fn shared_stems(files: &[RelPath]) -> BTreeSet<&str> {
     let markdown: BTreeSet<&RelPath> = discover::markdown(files).collect();
     let mut seen = BTreeSet::new();
@@ -70,16 +59,10 @@ pub fn shared_stems(files: &[RelPath]) -> BTreeSet<&str> {
     shared
 }
 
-/// The page at `path` as a link names it (brain's `page_ref` with `_dup_stems`), `shared` being the stems more than
-/// one markdown file has (`shared_stems`): its path without `.md` when its stem is one of them, else as `reference`
-/// names it.
 pub fn link_ref<'a>(path: &'a str, shared: &BTreeSet<&str>) -> &'a str {
     if shared.contains(stem(path)) { path.strip_suffix(".md").unwrap_or(path) } else { reference(path) }
 }
 
-/// The store's pages that have frontmatter, among `files`, in discovery's order, each read from the working tree
-/// (brain's `_pages_at("worktree")` less the pages with none): what a `RefIndex` is built over. A page that is not
-/// there, or cannot be read as text, is passed over; the check reports it where it judges pages.
 pub fn store_pages(files: &[RelPath], store: &dyn StoreFiles) -> Vec<(RelPath, Page)> {
     discover::pages(files)
         .into_iter()
@@ -90,14 +73,12 @@ pub fn store_pages(files: &[RelPath], store: &dyn StoreFiles) -> Vec<(RelPath, P
         .collect()
 }
 
-/// The pages a reference may name: a path form by its path, a bare one by a stem only one page has.
 pub struct RefIndex<'a> {
     by_path: BTreeMap<&'a str, &'a (RelPath, Page)>,
     by_stem: BTreeMap<&'a str, Vec<&'a (RelPath, Page)>>,
 }
 
 impl<'a> RefIndex<'a> {
-    /// The index of `pages`, the store's pages with frontmatter.
     pub fn of(pages: &'a [(RelPath, Page)]) -> RefIndex<'a> {
         let mut index = RefIndex { by_path: BTreeMap::new(), by_stem: BTreeMap::new() };
         for entry in pages {
@@ -108,7 +89,6 @@ impl<'a> RefIndex<'a> {
         index
     }
 
-    /// The page `reference` names, when exactly one does.
     pub fn resolve(&self, reference: &str) -> Option<&'a (RelPath, Page)> {
         let target = ref_target(reference);
         let target = target.strip_suffix(".md").unwrap_or(target);
@@ -124,7 +104,6 @@ impl<'a> RefIndex<'a> {
         }
     }
 
-    /// The page `page`'s `parent` names, when exactly one does.
     pub fn parent_of(&self, page: &Page) -> Option<&'a (RelPath, Page)> {
         self.resolve(&page.get("parent").map(Value::to_python_str).unwrap_or_default())
     }

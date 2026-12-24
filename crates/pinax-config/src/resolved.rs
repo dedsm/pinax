@@ -1,6 +1,3 @@
-//! The configuration in force for a store (brain.py `Config`, `_config_from_texts`, `_load_config`; the check's
-//! findings, brain.py 3150–3160).
-
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -19,7 +16,6 @@ pub use crate::layer::Layer;
 pub use crate::local::{Leftover, NoTable};
 pub use crate::registry::{DAYS, REPEATS};
 
-/// A key in force: its value and where it came from.
 #[derive(Clone, Debug)]
 pub struct Entry {
     pub key: &'static ConfigKey,
@@ -27,7 +23,6 @@ pub struct Entry {
     pub source: Layer,
 }
 
-// Equal when the same key (a registry entry, named once) holds the same value from the same layer.
 impl PartialEq for Entry {
     fn eq(&self, other: &Entry) -> bool {
         (self.key.key, &self.value, self.source) == (other.key.key, &other.value, other.source)
@@ -36,25 +31,17 @@ impl PartialEq for Entry {
 
 impl Eq for Entry {}
 
-/// The configuration in force, and what is wrong with its files.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Resolved {
-    /// Every key, in the registry's order.
     entries: Vec<Entry>,
-    /// pinax.toml's problems.
     errors: Vec<ConfigError>,
-    /// local.toml's problems.
     local_errors: Vec<ConfigError>,
-    /// The names either file is to be cleared of.
     warnings: Vec<ConfigWarning>,
-    /// What only `config` says.
     notes: Vec<NoTable>,
-    /// What this store's table in local.toml holds that its owner removes.
     leftovers: Vec<Leftover>,
 }
 
 impl Resolved {
-    /// Every key at its default: no file at all.
     pub fn defaults() -> Resolved {
         let entries = registry::keys()
             .iter()
@@ -70,9 +57,6 @@ impl Resolved {
         }
     }
 
-    /// The configuration of the store at `store` whose pinax.toml holds `store_text` and whose machine's local.toml
-    /// holds `local_text` (`None`: no such file), store paths matched as `machine` resolves them; `builtin` are the
-    /// frontmatter fields built into the CLI.
     pub fn resolve(
         store_text: Option<&str>,
         local_text: Option<&str>,
@@ -109,62 +93,50 @@ impl Resolved {
         }
     }
 
-    /// Every key in force, in the registry's order.
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
 
     fn entry(&self, key: &str) -> &Entry {
-        // Every caller names a key of the registry, which `defaults` gave an entry.
         self.entries.iter().find(|e| e.key.key == key).unwrap_or_else(|| panic!("{key} is not a configuration key"))
     }
 
-    /// The value of `key`, a key of the registry, in force.
     pub fn value(&self, key: &str) -> &Value {
         &self.entry(key).value
     }
 
-    /// The layer `key`'s value came from.
     pub fn source(&self, key: &str) -> Layer {
         self.entry(key).source
     }
 
-    /// pinax.toml's problems, in the order found.
     pub fn errors(&self) -> &[ConfigError] {
         &self.errors
     }
 
-    /// local.toml's problems, in the order found.
     pub fn local_errors(&self) -> &[ConfigError] {
         &self.local_errors
     }
 
-    /// Both files' problems: pinax.toml's, then local.toml's.
     pub fn problems(&self) -> impl Iterator<Item = &ConfigError> {
         self.errors.iter().chain(&self.local_errors)
     }
 
-    /// The names the files are to be cleared of.
     pub fn warnings(&self) -> &[ConfigWarning] {
         &self.warnings
     }
 
-    /// What this store's table in local.toml holds that only its owner can remove.
     pub fn leftovers(&self) -> &[Leftover] {
         &self.leftovers
     }
 
-    /// What `config` says besides: local.toml names no table for this store.
     pub fn notes(&self) -> &[NoTable] {
         &self.notes
     }
 
-    /// Whether neither file has a problem.
     pub fn ok(&self) -> bool {
         self.errors.is_empty() && self.local_errors.is_empty()
     }
 
-    /// The frontmatter fields the store declares beside the CLI's (`schema.extra_fields`).
     pub fn extra_fields(&self) -> BTreeSet<String> {
         match self.value("schema.extra_fields") {
             Value::List(items) => items.iter().cloned().collect(),
@@ -173,12 +145,9 @@ impl Resolved {
     }
 }
 
-/// The configuration's rule in a check: a problem of pinax.toml or local.toml, or a file of them that cannot be read.
 pub const CONFIG_RULE: Rule = Rule::new("config.file");
 
 impl FindingSource for Resolved {
-    /// pinax.toml's problems as errors, then local.toml's (this machine's file is never a commit's) and the names
-    /// to be cleared as warnings.
     fn findings(&self) -> Vec<Finding> {
         let found = |severity, text: String| Finding::bare(severity, CONFIG_RULE, text);
         let errors = self.errors.iter().map(|e| found(Severity::Error, e.to_string()));
@@ -189,15 +158,11 @@ impl FindingSource for Resolved {
 }
 
 impl FindingSource for Unavailable {
-    /// The file that cannot be read, an error.
     fn findings(&self) -> Vec<Finding> {
         vec![Finding::bare(Severity::Error, CONFIG_RULE, self.to_string())]
     }
 }
 
-/// The configuration of the store at `store`, whose files are `files`, on the machine `machine`, `builtin` being the
-/// frontmatter fields built into the CLI: pinax.toml read first, then local.toml; a file that cannot be read at all
-/// stops it.
 pub fn load(
     files: &dyn StoreFiles,
     machine: &dyn MachineConfig,

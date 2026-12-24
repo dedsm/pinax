@@ -1,20 +1,30 @@
 #!/usr/bin/env bash
 # check.d: reads documents
 # check.d: reads the loop's own files
-# check.d: beside the build
-# The prose rule (AGENTS.md rule 11): code comments (the Rust files of crates/, tests/, tools/ and xtask/) and the
-# living documents (AGENTS.md, the build loop's README, skills and agent, the glossary, the architecture notes, the
-# epic format and its template) carry no story, criterion or proposal id and no person's name. A decision record
-# (`D-0NN`) is the place a reason lives and may be cited. Epics, stories, decision records and the proposals list are
-# history and are not read. tests/fixtures/prose holds this check's own planted failures and is skipped.
-# A comment is what follows `//` (not a URL's `://`) or `/*` on a line; the rules match any case. A proposal id is read
+# The prose rule (AGENTS.md rule 11), in two parts. The Rust code (crates/, tests/, tools/ and xtask/) holds no comment
+# but a `///` a program prints or writes and a line that is only a decision record's number: archcheck reads each file's
+# tokens, so a `//` in a string is none (`archcheck --comments`, D-041). And neither what it may hold nor the living
+# documents (AGENTS.md, the build loop's README, skills and agent, the glossary, the architecture notes, the epic format
+# and its template) carry a story, criterion or proposal id or a person's name. A decision record (`D-0NN`) is the place
+# a reason lives and may be cited. Epics, stories, decision records and the proposals list are history and are not read.
+# tests/fixtures/ holds the checks' own planted failures and is skipped. The rules match any case; a proposal id is read
 # from two digits (P1 is the gate's pre-push rule). Files untracked but not ignored are read too.
 # The build loop reads the rows named "a person's name" from here, for the names it takes out of the records it publishes
 # (.claude/skills/pinax/loop/records.mjs, D-037): a row keeps that name, its pattern the names alone between `\b`.
-# Usage: scripts/check.d/prose [<root>]   (the checkout by default; the tree at <root> when given, as its tests do)
+# Usage: scripts/check.d/prose [--documents] [<root>]   (the checkout by default; the tree at <root> when given, as its
+# tests do). --documents reads the living documents alone, with nothing built: CI's check of a change that holds no Rust.
+# Run by `scripts/dev check`, which builds archcheck and names it in PINAX_ARCHCHECK.
 set -euo pipefail
 
-cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}"
+documents=0
+if [[ ${1-} == --documents ]]; then
+    documents=1
+    shift
+fi
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+archcheck=${PINAX_ARCHCHECK:-$here/target/debug/archcheck}
+[[ $archcheck == /* ]] || archcheck=$PWD/$archcheck
+cd "${1:-$here}"
 
 # One row per rule: the pattern, then what it names.
 rules=(
@@ -24,12 +34,24 @@ rules=(
     '\bDavid\b|a person'"'"'s name'
 )
 
-mapfile -d '' code < <(git ls-files -z --cached --others --exclude-standard -- 'crates/*.rs' 'tests/*.rs' 'tools/*.rs' 'xtask/*.rs' ':!tests/fixtures/prose')
+code=()
+((documents)) || mapfile -d '' code < <(git ls-files -z --cached --others --exclude-standard -- 'crates/*.rs' 'tests/*.rs' 'tools/*.rs' 'xtask/*.rs' ':!tests/fixtures')
 mapfile -d '' docs < <(git ls-files -z --cached --others --exclude-standard -- AGENTS.md .claude/skills/pinax/README.md '.claude/skills/pinax/skills/*/SKILL.md' \
     '.claude/agents/*.md' docs/design/architecture/glossary.md docs/design/architecture/notes.md \
     docs/design/epics/index.md docs/design/epics/_template.md)
 
 found=0
+if ((!documents)); then
+    # Exit 1 names each comment; any other failure is archcheck's own.
+    comments=$("$archcheck" --comments) || [[ $? == 1 ]] || {
+        echo "prose: archcheck could not read the Rust code's comments ($archcheck; scripts/dev check builds it)" >&2
+        exit 2
+    }
+    if [[ -n $comments ]]; then
+        sed 's/^/prose: a comment in Rust code: /' <<<"$comments"
+        found=1
+    fi
+fi
 for rule in "${rules[@]}"; do
     pattern=${rule%%|*}
     what=${rule#*|}
@@ -45,8 +67,8 @@ for rule in "${rules[@]}"; do
 done
 
 if ((found)); then
-    echo "prose: AGENTS.md rule 11: say what the code does today and only the reason it cannot show; history lives in" \
-        "the epics, the decision records and the proposals list, and a longer reason goes in a decision record, cited" \
-        "as D-0NN" >&2
+    echo "prose: AGENTS.md rule 11: Rust code holds no comment but a \`///\` a program prints or writes and a line that" \
+        "is only a decision record's number (// D-0NN): a reason lives in a name, a test or a decision record. No text" \
+        "carries a story, criterion or proposal id or a person's name" >&2
     exit 1
 fi

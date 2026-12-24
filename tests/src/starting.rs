@@ -1,7 +1,3 @@
-//! Starting stores: each kind the harness offers is built once a test run and copied into each test that asks for it,
-//! each test still in a sandbox of its own. Nextest runs each test in a process of its own, so the builds are kept on
-//! disk beside the test binary, one folder for each build of the binaries they depend on, built under a lock.
-
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -11,22 +7,15 @@ use bstr::ByteSlice;
 
 use crate::{Sandbox, SetUp, copy_tree};
 
-/// What a kind of starting store runs while it is built, which decides what of a sandbox it may depend on.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Runs {
-    /// git and git-crypt alone: the sandbox's clock and variables other than PATH's and git's change nothing.
     Git,
-    /// pinax too: it may read the clock, any variable and the home.
     Pinax,
 }
 
-// What the copy of a build replaces: the build's own sandbox, by both of its names.
 const PATHS: &str = "paths";
 
 impl Sandbox {
-    /// Makes this sandbox's starting store of `kind` (the store's path, and what beside it the kind holds) a copy of the
-    /// one build of it in this test run, built by `build` in a sandbox of its own the first time it is asked for; or
-    /// builds it here with `build` when this sandbox holds anything the build could depend on.
     #[track_caller]
     pub(crate) fn starting(&self, kind: &str, runs: Runs, build: fn(&Sandbox)) {
         if !self.takes_a_copy(runs) {
@@ -47,6 +36,7 @@ impl Sandbox {
         fresh && env
     }
 
+    // D-042
     #[track_caller]
     fn built(&self, kind: &str, runs: Runs, build: fn(&Sandbox)) -> PathBuf {
         let mut name = kind.replace(' ', "-");
@@ -128,8 +118,6 @@ impl Sandbox {
     }
 }
 
-// Where the builds of this test run's binaries are kept: beside the test binary, in a folder named for what they
-// depend on (the test binary, the pinax under test, git and git-crypt), so a rebuild of any starts afresh.
 fn builds() -> PathBuf {
     let exe = std::env::current_exe().set_up("the test binary");
     let identity = |p: &Path| {
@@ -143,10 +131,7 @@ fn builds() -> PathBuf {
     exe.parent().set_up("the test binary's folder").join("pinax-spec-starting").join(&digest[..16])
 }
 
-// The index of the copied checkout at `dir`, its entries' file system data made the copies' own, so git sees each file
-// clean as the build left it without cleaning it through git-crypt again. Each working file is first dated two
-// seconds back, so none is newer than the index written after it (git checks a racily clean file's content).
-// Our own code: D-031, "index stat refresh".
+// D-031
 #[track_caller]
 fn refresh_index(dir: &Path) {
     let path = dir.join(".git").join("index");

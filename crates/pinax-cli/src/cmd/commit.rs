@@ -1,9 +1,3 @@
-//! `pinax commit [-m MSG] [--log E] [paths] [--paths-from-stdin]` (brain.py's `cmd_commit`, `_store_relpath`).
-//!
-//! A bare relative path is the store's, whatever the working directory: an agent in another repository names
-//! `projects/x.md` and means the store's. Only `.`, `..`, `./…` and `../…` are read from the working directory, and
-//! every form must land inside the store, never on its root.
-
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -38,17 +32,13 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
             "pass the paths as arguments OR on stdin (--paths-from-stdin), not both",
         ));
     }
-    // Without its hooks, git would record the commit past the gate.
     require(cx.git)?;
-    // The store may be newer than this binary (another machine already synced): a binary that does not know its
-    // rules must not commit to it. HEAD, the staged stamp and the working one all count.
     let newer = skew::verdicts(&stamps(cx.git, cx), "").into_iter().find(|s| matches!(s, Skew::Newer(_)));
     if let Some(newer) = newer {
         return Err(Refusal::new(RefusalCode::VersionSkew, newer.to_string()));
     }
     let raw: Vec<PathBuf> = if args.paths_from_stdin { stdin_paths()? } else { args.paths.clone() };
     let paths = raw.iter().map(|p| store_path(p, cx)).collect::<Result<Vec<RelPath>, Refusal>>()?;
-    // The entry, dated by the clock; an empty `--log` is none (brain tests it for truth).
     let entry = match args.log.as_deref().filter(|l| !l.is_empty()) {
         Some(given) => Some(log::entry(cx.clock.today(), &log::Message::new(given)?)),
         None => None,
@@ -61,7 +51,6 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
     commit(&request, &store)
 }
 
-// NUL-separated, read whole once (D-011): names with spaces stay whole, and however many there are, one commit.
 fn stdin_paths() -> Result<Vec<PathBuf>, Refusal> {
     let mut text = String::new();
     io::stdin()
@@ -74,7 +63,6 @@ fn stdin_paths() -> Result<Vec<PathBuf>, Refusal> {
     Ok(paths)
 }
 
-// As brain's `resolve`: links followed as far as the path exists.
 fn store_path(raw: &Path, cx: &Context<'_>) -> Result<RelPath, Refusal> {
     let text = raw.to_string_lossy();
     let from_cwd = text == "." || text == ".." || text.starts_with("./") || text.starts_with("../");

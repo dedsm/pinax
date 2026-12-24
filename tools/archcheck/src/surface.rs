@@ -1,7 +1,3 @@
-//! A3: a crate imports another context's crate only through the modules that context lists in `surface`, and only the
-//! ones its own reads name. Every Rust file is parsed (syn); a macro's body stays tokens in syn, so its paths are read
-//! from them.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -20,7 +16,6 @@ pub fn check(root: &Path, declaration: &Declaration, ws: &Workspace, files: &[St
             crates.insert(lib, c.id.as_str());
         }
     }
-    // Directories that hold a package of their own (the fixture trees under tests/): not the enclosing crate's code.
     let packages: BTreeSet<&str> = files.iter().filter_map(|f| f.strip_suffix("/Cargo.toml")).collect();
     for package in &ws.packages {
         let Some(c) = package.context.as_deref().and_then(|id| declaration.context(id)) else { continue };
@@ -35,7 +30,6 @@ pub fn check(root: &Path, declaration: &Declaration, ws: &Workspace, files: &[St
         for file in sources(package, files, &packages) {
             let text = match std::fs::read_to_string(root.join(file)) {
                 Ok(text) => text,
-                // Tracked but deleted from the working tree: nothing to judge.
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(e) => {
                     report.cross(Rule::A3, format!("{file}: cannot be read ({e})"));
@@ -90,7 +84,6 @@ fn sources<'a>(package: &Package, files: &'a [String], packages: &BTreeSet<&str>
 
 fn imports(crates: &BTreeMap<String, &str>, file: &syn::File) -> BTreeSet<(String, String)> {
     let mut aliases = Aliases { crates, found: BTreeMap::new() };
-    // An alias may name another alias declared further down: collect until a pass finds nothing new.
     loop {
         let before = aliases.found.len();
         aliases.visit_file(file);
@@ -107,7 +100,6 @@ fn resolve(crates: &BTreeMap<String, &str>, aliases: &BTreeMap<String, String>, 
     if crates.contains_key(name) { Some(name.to_owned()) } else { aliases.get(name).cloned() }
 }
 
-// File-wide: an alias's scope is not tracked, which can only make more paths judged, never fewer.
 struct Aliases<'a> {
     crates: &'a BTreeMap<String, &'a str>,
     found: BTreeMap<String, String>,
@@ -173,7 +165,6 @@ impl Imports<'_> {
         resolve(self.crates, self.aliases, name)
     }
 
-    // Naming the crate alone (`use pinax_kernel;`, `use pinax_kernel as k;`) reaches no module.
     fn top(&mut self, tree: &UseTree) {
         match tree {
             UseTree::Path(p) => {

@@ -1,5 +1,3 @@
-//! Auto-unlock of a locked store (brain.py `_auto_unlock`, `_auto_unlock_wanted`, `_pinentry_can_ask`, `_state_refusal`).
-
 use std::path::{Path, PathBuf};
 
 use pinax_spec::{PAGE, Run, Sandbox, fm};

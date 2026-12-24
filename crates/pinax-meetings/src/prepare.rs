@@ -1,6 +1,3 @@
-//! What the day and health say of reviews (brain.py 8333–8359 `_prepare_items`, 8789–8795 the `review_missing`
-//! token), reaching Attention through its DatedSource and TokenSource ports.
-
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
@@ -17,8 +14,6 @@ use crate::meet::title;
 use crate::perf::{finished, is_review};
 use crate::state::Node;
 
-/// The reviews of a store: its pages with frontmatter, their references, its configuration, the sensitive pages, and
-/// today; the items computed once, for the day and for the token both.
 pub struct Reviews<'a> {
     pages: &'a [Node],
     index: &'a RefIndex<'a>,
@@ -29,8 +24,6 @@ pub struct Reviews<'a> {
 }
 
 impl<'a> Reviews<'a> {
-    /// The reviews of `pages` (`index` resolving their references) under `config`, `sensitive` the sensitive pages,
-    /// on `today`.
     pub fn new(
         pages: &'a [Node],
         index: &'a RefIndex<'a>,

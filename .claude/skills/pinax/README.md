@@ -90,8 +90,8 @@ naming a story are those whose text opens with its id.
 ## How a build session starts and reads
 
 A build session is started by `node loop/loop.mjs start <epic> <story>`, which prints its command line:
-`SKIP_BRAIN_HOOK=1 claude --model <model> --effort <effort> '/pinax:feat <epic> <story>'` (the variable silences
-the owner's own brain hook, whose session-start lines are never the build's), at the model and the effort the story's
+`SKIP_PINAX_HOOK=1 claude --model <model> --effort <effort> '/pinax:feat <epic> <story>'` (the variable silences
+the installed session hook, whose lines on the owner's own store are never the build's: D-040), at the model and the effort the story's
 brief sets the builder: outside a declared model trial, the configured model (Opus) at the builder's effort its
 declared risk and size set (`models.builder.effort`: medium at low and medium risk, and at high risk medium for an XS
 or S story and high for an M one); in a declared model trial (D-030), the trial's model at its effort for the story's
@@ -117,9 +117,8 @@ attribution lines (`git commit --trailer "Story: <id>" --trailer "Co-Authored-By
 own ahead of them). A commit whose `Story:` line sits elsewhere names no story, and every command that finds none for the
 branch (`red`, `next`, `gate`, `review`, `report`) says which commit holds the line and how to move it.
 
-How the builder prepares and builds is its own (D-024, D-028). The brief prints the story's section and brain's cited
-lines as a reference, never their text and never an instruction (`brain: lines … define the behaviour at the published
-language`); nothing in the brief, the skill or the story says how to build: which files to read, which seams, crates,
+How the builder prepares and builds is its own (D-024, D-028). The brief prints the story's section;
+nothing in the brief, the skill or the story says how to build: which files to read, which seams, crates,
 libraries or tools to use, which tests to port. Quality comes from what judges the change instead: the architecture's
 deterministic checks (archcheck, the generated clippy files), the criteria and red's proof that a test named for each
 failed, the tests reviewer before the code, and the reviewers after it. A story that changes the loop (its epic one of
@@ -142,9 +141,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   with their reasons as the epic reader gives them at `origin/main` (D-007), the risk never below what its diff already
   triggers or a spec's own `Risk: high.` (no list of paths predicts a trigger or calls a reviewer before the code: the
   diff's paths do, D-010), the contexts its Contexts line declares, the models (the builder's, at its risk's and
-  size's effort or a declared model trial's, and each reviewer's), and the story's own section of its epic with
-  brain's cited lines as a reference: the ranges its "Brain's behaviour (brain.py lines):" paragraph gives, wrapped
-  over as many lines as it takes, and nothing else of the section. It refuses a story declared below high whose Contexts name
+  size's effort or a declared model trial's, and each reviewer's), and the story's own section of its epic. It refuses a story declared below high whose Contexts name
   a context whose crate a high row of the risk table holds whole, held by the base or not, and a story declared low whose
   Contexts name a context whose crate the base does not hold: creating the crate generates files the risk table raises. An M story's
   size declared with no reason is a gap it names; an XS or S needs none. A flag (a done check long enough to prescribe
@@ -162,10 +159,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   a failing test is red as any story, and one with no tests commit skips red.
 - **Tests review**: every story with a red (D-028) has a reviewer read its tests commits before any code, on Opus,
   whatever its risk: each criterion proven by a test that failed for the right reason, a wrong implementation that
-  would pass named, the published language asserted and nothing behind it, brain's cases (its tests and goldens beside
-  brain.py) that the criteria reach and no test covers, and the text against brain's cited lines and the glossary. Its
-  brief gives each criterion with the tests named for it that failed at red, the tests already passing by name, brain's
-  reference and where its tests are. `next` names `build` only once every one of its findings is answered: a fix is a
+  would pass named, the published language asserted and nothing behind it, the glossary's cases that the
+  criteria reach and no test covers, and the text against the glossary. Its brief gives each criterion with the tests
+  named for it that failed at red, the tests already passing by name, and the glossary. `next` names `build` only once every one of its findings is answered: a fix is a
   tests-only commit, answered `--fixed`, which red proves again; a rejected critical or high finding stops for the
   owner. Code committed before the review skips nothing: the review of the tests commits stays due.
 - **Build**: a test fixed after red keeps the proof, and the gate lists it for the reviewer.
@@ -201,7 +197,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   (`--agents`), and none of the checkout's settings loaded (`--setting-sources ''`), its answer held to
   the JSON Schema `lib.mjs` generates from what `review record` checks (`--json-schema`: the severities, and the general
   reviewer's re-rating), its session named (`--session-id`) so its transcript is found, the builder's session variables
-  removed and the brain hook silenced; and records each from its structured output, numbering the findings (R1, R2, …),
+  removed and the installed session hook silenced; and records each from its structured output, numbering the findings (R1, R2, …),
   with its session, transcript and cost (dollars, turns, tokens), which the report counts under its role, every run's,
   a failed one's too, kept in the story's `reader-runs.jsonl`. A run that fails, ends without valid output or gives an
   answer the record refuses is started again once; twice, both reasons are printed and nothing of it is
@@ -336,9 +332,6 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `measure`: what the size counts: the lines of code and of tests a story adds, the loop's own scripts and tests
   among them, which the gate and the review brief report as one number. No line count refuses or flags a story: its
   size is what it risks and holds. `specs`: the done check's word cap.
-- `reference`: where brain.py is (`file`, `~/` under the home) and the pattern of the line a story's section cites
-  it on (`cited`, `Brain's behaviour (brain.py lines):`): the brief's `brain:` pointer names the cited ranges and
-  that file, and says so when it is not there (D-024). The brief prints no file's text: it names where to read.
 - `bounds`: what each reviewer's brief prints, in bytes: a file's diff whole up to `file` (32 KB), cut at a line's end
   past it with its line count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with
   its size and line count, so each stays one read; the whole is what is printed, the headings, the line numbers and

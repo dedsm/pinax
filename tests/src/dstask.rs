@@ -1,5 +1,3 @@
-//! A stand-in for dstask (brain's `tests/fake_dstask.py`): a script that answers as its mode says (`Sandbox::dstask_mode`).
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -24,8 +22,6 @@ case "$mode" in
 esac
 "#;
 
-/// One open dstask task as `dstask show-open --` prints it (brain's `task` in tests/workload.py): its uuid, its id,
-/// its tags and its project, pending, created on 2026-12-04, with no due date.
 pub fn task(uuid: &str, id: u32, tags: &[&str], project: &str) -> serde_json::Value {
     serde_json::json!({
         "uuid": uuid, "id": id, "status": "pending", "summary": "a task", "notes": "",
@@ -40,7 +36,6 @@ impl Sandbox {
         self.real().join("dstask-stub")
     }
 
-    /// The same sandbox, with the stub installed (in `json` mode, holding no task) and named in PINAX_DSTASK.
     #[track_caller]
     pub fn with_dstask(self) -> Sandbox {
         let stub = self.install_dstask();
@@ -48,8 +43,6 @@ impl Sandbox {
         self.with_env("PINAX_DSTASK", &program)
     }
 
-    /// The same sandbox, with the stub installed (in `json` mode, holding no task) as `dstask` on PATH, ahead of the
-    /// caller's PATH, and PINAX_DSTASK unset.
     #[track_caller]
     pub fn with_dstask_on_path(self) -> Sandbox {
         let stub = self.install_dstask();
@@ -76,25 +69,21 @@ impl Sandbox {
         stub
     }
 
-    /// The stub's tasks, as it prints them: `json`, any JSON (a list of tasks, or not).
     #[track_caller]
     pub fn tasks(&self, json: &serde_json::Value) {
         fs::write(self.dstask_dir().join("tasks.json"), json.to_string()).set_up("the dstask stub's tasks");
     }
 
-    /// The stub's resolved tasks, as `dstask show-resolved --` prints them: any JSON, as `tasks`.
     #[track_caller]
     pub fn resolved(&self, json: &serde_json::Value) {
         fs::write(self.dstask_dir().join("resolved.json"), json.to_string()).set_up("the dstask stub's resolved tasks");
     }
 
-    /// How the stub answers from now on: `json`, `exit1`, `badjson`, `timeout` or `context-empty`.
     #[track_caller]
     pub fn dstask_mode(&self, mode: &str) {
         fs::write(self.dstask_dir().join("mode"), mode).set_up("the dstask stub's mode");
     }
 
-    /// The stub's calls so far, each its arguments joined by spaces; none when it never ran.
     pub fn dstask_calls(&self) -> Vec<String> {
         fs::read_to_string(self.dstask_dir().join("argv"))
             .map(|log| log.lines().map(str::to_owned).collect())

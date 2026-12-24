@@ -1,6 +1,3 @@
-//! N1, N2 and the carry rule (brain.py 6043–6127, `_v20_findings`' N1, N2 and carry, with 5898–5922 `_n2_pairs` and
-//! `_n2_message`, 6019–6033 `_n1_message` and 6035–6040 `_carry_missing`).
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::finding::{Finding, Rule, Severity};
@@ -19,22 +16,13 @@ use crate::state::{OpenFold, SeriesState, is_series};
 use crate::successors::Carried;
 use crate::topics::{Topic, topics_of};
 
-/// A sensitive page away from its neutral path.
 pub const N1: Rule = Rule::new("meetings.n1");
-/// A sensitive page and a person it names staged in one commit.
 pub const N2: Rule = Rule::new("meetings.n2");
-/// A meeting page that does not carry an open topic of its series.
 pub const CARRY: Rule = Rule::new("meetings.carry");
-/// Two evidence pages for one subject.
 pub const ONE_PAGE: Rule = Rule::new("meetings.evidence-page");
-/// A line under `## Evidence` not of the evidence form.
 pub const EVIDENCE_FORM: Rule = Rule::new("meetings.evidence-form");
-/// A committed evidence line edited, removed or moved, or its page deleted or untagged.
 pub const PREPEND_ONLY: Rule = Rule::new("meetings.prepend-only");
 
-/// The evidence rules over `pages` (their texts in `files`), among those `judged` names (all when none does): two
-/// evidence pages for one subject, `lost` (the gate's errors of committed lines with no successor), the committed lines
-/// each page `carried` (the gate's; empty in `check`), and each other line of the evidence form.
 pub fn evidence(
     pages: &[(RelPath, Page)],
     files: &dyn StoreFiles,
@@ -72,7 +60,6 @@ pub fn evidence(
                 .checked_sub(old.len())
                 .is_some_and(|at| lines[at..].iter().map(|(_, l)| *l).eq(old.iter().map(String::as_str)));
             if kept {
-                // a line already committed cannot be fixed in place: only what the commit adds is judged for its form
                 checked.truncate(checked.len().saturating_sub(old.len()));
             } else {
                 let moved = if from == path { String::new() } else { format!(" (from {from})") };
@@ -97,9 +84,6 @@ pub fn evidence(
     found
 }
 
-/// The carry rule over `pages` (the store's pages with frontmatter): each meeting page among those `judged` names (all
-/// when none does) that lacks a topic still open after its series' meetings held before it; in the gate (`staged`)
-/// an error for a page dated after the latest other held meeting, else a warning. By series path, then meeting.
 pub fn carry(pages: &[(RelPath, Page)], judged: Option<&BTreeSet<RelPath>>, staged: bool) -> Vec<Finding> {
     let index = RefIndex::of(pages);
     let mut series: Vec<&(RelPath, Page)> = pages.iter().filter(|(_, p)| is_series(p)).collect();
@@ -108,8 +92,6 @@ pub fn carry(pages: &[(RelPath, Page)], judged: Option<&BTreeSet<RelPath>>, stag
     for node in series {
         let st = SeriesState::of(node, pages, &index);
         let sid = stem(node.0.as_str());
-        // each meeting's topics read once; the open topics folded over the held ones in date order, so a meeting
-        // is judged against the fold of those held before its date
         let topics: Vec<Vec<Topic>> =
             st.meetings.iter().map(|m| topics_of(m.page.body(), &m.date.to_string())).collect();
         let mut fold = OpenFold::default();
@@ -152,8 +134,6 @@ pub fn carry(pages: &[(RelPath, Page)], judged: Option<&BTreeSet<RelPath>>, stag
     found
 }
 
-/// N1 over `pages` (the store's pages with frontmatter): each sensitive page away from its neutral path, among those
-/// `judged` names (all when none does), by path.
 pub fn n1(pages: &[(RelPath, Page)], judged: Option<&BTreeSet<RelPath>>) -> Vec<Finding> {
     let index = RefIndex::of(pages);
     let mut found: Vec<Finding> = pages
@@ -169,7 +149,6 @@ pub fn n1(pages: &[(RelPath, Page)], judged: Option<&BTreeSet<RelPath>>) -> Vec<
     found
 }
 
-/// Why the page at `path` breaks N1, and its remedy.
 fn n1_message(path: &RelPath, page: &Page, index: &RefIndex<'_>) -> String {
     let head = "a sensitive page needs a neutral ID";
     let series = index.parent_of(page).filter(|(_, s)| !ShapeTag::Series.on(page) && ShapeTag::Series.on(s));
@@ -189,8 +168,6 @@ fn n1_message(path: &RelPath, page: &Page, index: &RefIndex<'_>) -> String {
     }
 }
 
-/// N2's pairs over `pages`: for each sensitive page in `touched`, each person page in `changed` it names (a meeting
-/// page, the people its series names), as {person page: {sensitive pages}}.
 pub fn pairs(
     pages: &[(RelPath, Page)],
     touched: &BTreeSet<RelPath>,
@@ -213,8 +190,6 @@ pub fn pairs(
     named
 }
 
-/// N2 over a commit: `pages` as it records them, the pages it writes (`touched`) and every path it changes
-/// (`changed`, deletions included), `head` whether there is a commit before it.
 pub fn n2(
     pages: &[(RelPath, Page)],
     touched: &BTreeSet<RelPath>,

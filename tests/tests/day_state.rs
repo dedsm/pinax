@@ -1,5 +1,3 @@
-//! What `pinax day` reads besides the pages (brain.py 8485–8513, 8554–8563, 8617–8664, 9583–9612, 9965–10113).
-
 use pinax_spec::Sandbox;
 use pinax_spec::workload::{page, project};
 use serde_json::{Value, json};
@@ -13,8 +11,6 @@ fn store() -> Sandbox {
     s
 }
 
-// The same store made a repository, everything committed on 2026-11-20, its clock given no time budget (a loaded
-// machine must not degrade it).
 fn repository() -> Sandbox {
     let s = store();
     s.git_init();
@@ -48,7 +44,6 @@ fn the_sources_of_a_store_that_is_no_repository() {
             "remote": remote_off(),
         })
     );
-    // a degraded clock dates each page by its `created`: no balance
     assert_eq!(doc["summary"]["balance"]["line"], Value::Null);
 }
 
@@ -97,7 +92,6 @@ fn a_git_slower_than_the_time_budget_degrades_the_clock_not_the_day() {
         doc["sources"]["clock"],
         json!({"state": "degraded", "kind": "activity", "detail": "time budget exceeded (1 s)"})
     );
-    // every page is dated by its `created`: q1 is quiet, though a commit touched it yesterday
     let quiet: Vec<&Value> = doc["sections"]["quiet"].as_array().expect("a list").iter().map(|i| &i["id"]).collect();
     assert_eq!(quiet, [&json!("projects/q1.md")]);
     let shown = text(&s, &[]);

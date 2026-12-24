@@ -33,7 +33,7 @@ test('AC114b: the settings the session is handed hold the keys the owner holds, 
     env: { A: '1' },
     idleCompaction: null,
     alwaysThinkingEnabled: false,
-    hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'brain hook' }] }] },
+    hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'their hook' }] }] },
     enabledPlugins: { 'easel@somewhere': true },
     theme: 'dark',
   }
@@ -45,6 +45,11 @@ test('AC114b: the settings the session is handed hold the keys the owner holds, 
   // The owner's own settings file is not a source the session loads: only the project's, which hold no hooks of theirs.
   const sources = session.argv[session.argv.indexOf('--setting-sources') + 1]
   assert.ok(sources && !sources.split(',').includes('user'), `the session loads settings from ${sources}`)
+})
+
+test('ac119d: the session drive/start opens has the installed session hook silenced', () => {
+  const session = driven(world('drive-skip'), { theme: 'dark' })
+  assert.deepEqual(session.skips, ['SKIP_PINAX_HOOK=1'], "the session's variables")
 })
 
 test('AC114b: owner settings without those keys pass none of them', () => {

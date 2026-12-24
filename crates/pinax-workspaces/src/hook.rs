@@ -1,12 +1,8 @@
-//! What a session that starts in a folder is told (brain.py 13595–13622 `_where_hook`, 9613–9639 `_store_hook_lines`).
-
 use std::path::Path;
 
 use crate::claims::{State, Where};
 use crate::file::SNOOZE_DAYS;
 
-/// The warning for a folder inside the store `other` (the nearest folder at or above it holding a stamp, its links
-/// resolved) while the run works in `here`: none when it is the same store, or no store.
 pub fn other_store(other: Option<&Path>, here: &Path) -> Option<String> {
     let other = other.filter(|other| *other != here)?;
     let shown = other.to_string_lossy();
@@ -18,8 +14,6 @@ pub fn other_store(other: Option<&Path>, here: &Path) -> Option<String> {
     ))
 }
 
-/// The advice for a session where `found` stands, `store` the store's path (its links resolved), `session` the
-/// harness's reference for it: none for the store itself or an ignored or snoozed workspace.
 pub fn advice(found: &Where, store: &Path, session: Option<&str>) -> Option<String> {
     let Where::Workspace(at) = found else { return None };
     let reference =

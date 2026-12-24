@@ -1,8 +1,9 @@
-# EP15: Sync, adopting a brain store, and the Nix module
+# EP15: Sync and the Nix module
 
 ## When it is done
 
-`pinax sync` keeps a store current and adopts a brain v22 store; the flake's Home Manager module installs Pinax as brain's module did, ready for nixos-config to switch to it.
+`pinax sync` keeps a store current; the flake's Home Manager module installs Pinax; and nothing in the repository leans
+on another program.
 
 ## Acceptance criteria
 
@@ -10,7 +11,7 @@ Each story holds its own criteria, under it (D-028).
 
 ## Reference
 
-Brain is the reference for behaviour (AGENTS.md, "The reference behaviour"): each story cites, on its `Brain's behaviour (brain.py lines):` line, the brain.py lines whose behaviour it matches at the published language (never code to translate). The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports), the published language `docs/design/architecture/glossary.md`, the hard parts and the brain practices not carried over `docs/design/architecture/notes.md`, the decisions `docs/design/decisions/`.
+What Pinax does is defined by the glossary (`docs/design/architecture/glossary.md`, the published language), the black-box tests (`tests/tests/`) and the decision records (`docs/design/decisions/`): AGENTS.md, "What defines Pinax". The finished stories below keep the words they were built from. The architecture is `docs/design/architecture/architecture.toml` (its contexts, surfaces and ports); the hard parts `docs/design/architecture/notes.md`.
 
 ## Stories
 
@@ -346,7 +347,7 @@ the others removed. The comments go whole, not brain's alone, since the same pas
   and the rules' account of the reference.
 - **Risk**: high: it edits comments in the gate, the encryption state, the commits and their adapters, whose floor is
   high whatever the edit, and what is left must still read stores that were adopted.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST118
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/version.rs tests/tests/health.rs tests/tests/push_rules.rs tests/tests/activity.rs tests/tests/channel.rs tests/tests/skill.rs tests/tests/manual.rs tests/tests/where.rs tests/tests/check.rs tests/tests/archcheck.rs tests/tests/prose.rs .claude/skills/pinax/test && scripts/dev check --nix`

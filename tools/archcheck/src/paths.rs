@@ -1,7 +1,3 @@
-//! A1: every path of the tree is in exactly one context's `paths`, each context's `published` parts name files of its
-//! own, and the glossary the declaration names is a file of the tree. The tree's paths are what git sees: tracked files
-//! and the untracked ones it does not ignore.
-
 use std::path::Path;
 use std::process::Command;
 
@@ -64,9 +60,7 @@ pub fn check(files: &[String], owners: &Owners, report: &mut Report) {
     }
 }
 
-// Our own code: D-031, "published glob containment".
-// Each glob also names a file of the tree, or a rename would silence the glossary gap. As D-004 treats a read, a glob
-// that names no file is a note while what it names is not written yet, and a crossing once it is.
+// D-031
 pub fn check_published(declaration: &Declaration, files: &[String], owners: &Owners, report: &mut Report) {
     for c in &declaration.contexts {
         for p in &c.published {

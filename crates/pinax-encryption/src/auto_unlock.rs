@@ -1,5 +1,3 @@
-//! The auto-unlock (brain.py `_auto_unlock`, `_auto_unlock_wanted`, `_pinentry_can_ask`).
-
 use std::io::Write;
 
 use pinax_kernel::refusal::Refusal;
@@ -7,41 +5,25 @@ use pinax_kernel::refusal::Refusal;
 use crate::state::{CryptState, UNLOCK_COMMAND};
 use crate::unlock::{Said, Unlock};
 
-/// Where gpg's pinentry could reach the person, as the environment says.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Pinentry {
-    /// stdin is a terminal (gpg hands its name to the agent).
     pub stdin_tty: bool,
-    /// GPG_TTY names a terminal for the agent's pinentry.
     pub gpg_tty: bool,
-    /// SSH_CONNECTION, SSH_CLIENT or SSH_TTY is set: the session is remote, its display not the person's.
     pub ssh: bool,
-    /// DISPLAY or WAYLAND_DISPLAY is set.
     pub display: bool,
-    /// The system is macOS, whose local sessions all have a display.
     pub macos: bool,
 }
 
 impl Pinentry {
-    /// Whether the pinentry can ask: a terminal (on stdin, or GPG_TTY's), or a graphical session that is not over
-    /// SSH: a display on Linux, any session on macOS.
     pub fn can_ask(&self) -> bool {
         self.stdin_tty || self.gpg_tty || (!self.ssh && (self.macos || self.display))
     }
 }
 
-/// Whether a writer or page reader in a store in `state` unlocks it first: locked for want of the key (a filter
-/// that cannot run is `--repoint`'s case, which no PIN fixes), the command not one that must never ask
-/// (`never_asks`: a `--json` read, which is polled, or the activity warm, which a hook starts), not run by git
-/// (`under_git`: a hook or an alias), and someone there to answer the prompt.
 pub fn wanted(state: &CryptState, never_asks: bool, under_git: bool, pinentry: &Pinentry) -> bool {
     state.needs_key() && !never_asks && !under_git && pinentry.can_ask()
 }
 
-/// Unlocks the store under the unlock lock and returns its state after, read again once the lock is held (another
-/// command may have unlocked meanwhile). The unlock's lines go to `notes` (stderr), so a reader's output stays its
-/// own. A refusal that leaves the store locked is said on `notes` and the locked state returned, for the caller to
-/// refuse; any other refusal stands.
 pub fn auto_unlock(
     unlock: &Unlock<'_>,
     install_hooks: &mut dyn FnMut() -> Result<(), Refusal>,

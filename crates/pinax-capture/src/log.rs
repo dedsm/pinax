@@ -1,12 +1,3 @@
-//! log.md, the store's activity log (brain.py 6576–6596, 9369–9414: `_recent_log`, `_archived_log`, `_log_insert`,
-//! `_append_log_entry` and `cmd_log`).
-//!
-//! An entry is `- YYYY-MM-DD — <message>`, dated by the clock, put above the first line that starts with `- `, so the
-//! log reads newest first; a log.md that is not there is written with its header. A page's slice of the log is every
-//! line of log.md starting with `- ` that links to the page by its stem or by its path, and every such line of the
-//! yearly archives (`log-archive/*.md`, what `rotate-log` moved out) that links to it by its stem, each once, newest
-//! (the greatest line) first. A log file that cannot be read adds nothing to a slice.
-
 use std::collections::BTreeSet;
 
 use pinax_kernel::date::Date;
@@ -19,15 +10,12 @@ use crate::rotate::is_entry;
 
 const HEADER: &str = "# Log\n\nAppend-only activity log. Newest first.\n";
 
-// brain's `_recent_log(10_000)`: the most `- ` lines of log.md a slice and the entries' dates read.
 const RECENT: usize = 10_000;
 
-/// What an entry says: not empty.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Message(String);
 
 impl Message {
-    /// `given`, refused when it is empty (brain tests the argument for truth).
     pub fn new(given: &str) -> Result<Message, Refusal> {
         if given.is_empty() {
             return Err(Refusal::new(
@@ -39,13 +27,10 @@ impl Message {
     }
 }
 
-/// The entry `message` makes on `today`.
 pub fn entry(today: Date, message: &Message) -> String {
     format!("- {today} — {}", message.0)
 }
 
-/// log.md's text `text` (none when there is no log.md) with `entry` put newest first: above the first line starting
-/// with `- `, or, when there is none, after the text less its trailing blank lines and one blank line.
 pub fn insert(text: Option<&str>, entry: &str) -> String {
     let Some(text) = text else { return format!("{HEADER}\n{entry}\n") };
     let mut lines: Vec<&str> = text.lines().collect();
@@ -61,8 +46,6 @@ pub fn insert(text: Option<&str>, entry: &str) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// The dates of log.md's recent entries, as `text` holds them, newest first: each line among its first 10,000 that
-/// start with `- ` which opens `- YYYY-MM-DD ` (brain's `_log_dates`).
 pub fn entry_dates(text: &str) -> Vec<Date> {
     text.lines()
         .filter(|l| l.starts_with("- "))
@@ -72,7 +55,6 @@ pub fn entry_dates(text: &str) -> Vec<Date> {
         .collect()
 }
 
-/// The page at `page`'s slice of the log, read from `store`, whose files are `files`: newest first, each line once.
 pub fn entries_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) -> Vec<String> {
     let slug = format!("[[{}]]", stem(page.as_str()));
     let by_path = format!("[[{}]]", page.as_str().strip_suffix(".md").unwrap_or(page.as_str()));
@@ -88,7 +70,6 @@ pub fn entries_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) ->
     hits.into_iter().rev().collect()
 }
 
-/// A log entry, `- <date> — <text>`, as `perf` reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Logged {
     pub date: Date,
@@ -105,8 +86,6 @@ impl Logged {
     }
 }
 
-/// Every entry of the log, as `perf` reads them: those of `log.md`, newest first as the file holds them, then each
-/// yearly archive's, the newest year first. A line that is no entry in that form is passed over.
 pub fn all_entries(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Logged> {
     let mut all = entries(store, &log_path());
     for archive in archives(files).into_iter().rev() {
@@ -115,7 +94,6 @@ pub fn all_entries(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Logged> {
     all.iter().filter_map(|line| Logged::of(line)).collect()
 }
 
-/// What `log --for` prints for the page at `page` when its slice is empty.
 pub fn no_entries(page: &RelPath) -> String {
     format!("(no log entries for {})", stem(page.as_str()))
 }
@@ -125,8 +103,6 @@ fn entries(store: &dyn StoreFiles, path: &RelPath) -> Vec<String> {
     text.lines().filter(|l| l.starts_with("- ")).map(str::to_owned).collect()
 }
 
-// brain's glob also found an archive git ignores; the store's file list is how the domain sees a folder, so such an
-// archive is passed over.
 fn archives(files: &[RelPath]) -> Vec<&RelPath> {
     crate::markdown_in(files, LOG_ARCHIVE_DIR)
 }

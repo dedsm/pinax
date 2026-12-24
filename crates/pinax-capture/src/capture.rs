@@ -1,6 +1,3 @@
-//! The files `capture` writes (brain.py 6660–6676, 9315–9358, 14752–14765, 14844–14898: `INBOX_*`, `_inbox_id`,
-//! `cmd_capture`, `_capture_body`, `_about_link`, `_capture_file`, `_inbox_render`, `_title_file`, `_TITLE_RE`).
-
 use std::fmt;
 
 use pinax_kernel::date::{Date, LocalDateTime};
@@ -11,25 +8,19 @@ use pinax_pages::frontmatter::scalar;
 use pinax_pages::page::{PageRef, stem, strip};
 use pinax_pages::resolve::shared_stems;
 
-/// The inbox: the folder of the one-file captures.
 pub const INBOX_DIR: &str = "raw/inbox";
 
-/// The frontmatter keys a capture may hold, in the order it writes them (brain's `INBOX_KEYS` less `module`, which
-/// Pinax does not have).
 pub const KEYS: [&str; 3] = ["captured", "about", "item"];
 
-/// An inbox capture's id: `e-` and the first eight hex digits of the SHA-1 of the file's whole content.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntryId(String);
 
 impl EntryId {
-    /// The id of a capture whose file holds `content`.
     pub fn of(content: &str) -> EntryId {
         let hex = sha1_smol::Sha1::from(content).digest().to_string();
         EntryId(format!("e-{}", &hex[..8]))
     }
 
-    /// The id as written.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -41,12 +32,10 @@ impl fmt::Display for EntryId {
     }
 }
 
-/// The text to capture, as given: not blank.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Text(String);
 
 impl Text {
-    /// `given`, refused when it is empty or whitespace alone.
     pub fn new(given: String) -> Result<Text, Refusal> {
         if strip(&given).is_empty() {
             return Err(Refusal::new(RefusalCode::MissingArgument, "nothing to capture (empty input)"));
@@ -63,12 +52,10 @@ impl Text {
     }
 }
 
-/// A named raw file's title: letters, digits, dots, dashes and underscores, starting with a letter or a digit.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Title(String);
 
 impl Title {
-    /// `given`, refused when it is empty or holds anything else.
     pub fn new(given: &str) -> Result<Title, Refusal> {
         let mut chars = given.chars();
         let Some(first) = chars.next() else {
@@ -86,15 +73,11 @@ impl Title {
 
 const ITEM_MAX: usize = 300;
 
-/// The item a capture is about (a path, `dstask:<uuid>`, …): one line of 1 to 300 characters, not starting or
-/// ending with whitespace (brain's `_INBOX_ITEM`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item(String);
 
 impl Item {
-    /// `given`, refused when it is not one.
     pub fn new(given: &str) -> Result<Item, Refusal> {
-        // Python's whitespace (`\S` in brain's pattern), the information separators included: none at either end.
         let ok = !given.is_empty()
             && strip(given) == given
             && given.chars().count() <= ITEM_MAX
@@ -105,14 +88,11 @@ impl Item {
         Ok(Item(given.to_owned()))
     }
 
-    /// The item as given.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
-/// The link a capture's `about` writes to the page at `page`, the store's files being `files`: `[[stem]]`, or
-/// `[[path]]` (without `.md`) when another markdown file shares its stem.
 pub fn about(page: &RelPath, files: &[RelPath]) -> PageRef {
     let p = page.as_str();
     let s = stem(p);
@@ -120,16 +100,12 @@ pub fn about(page: &RelPath, files: &[RelPath]) -> PageRef {
     PageRef::to(target)
 }
 
-/// A file `capture` writes: its path in the store and its content.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Capture {
-    /// A capture in the inbox, and its id.
     Inbox { path: RelPath, content: String, id: EntryId },
-    /// A named raw file.
     Named { path: RelPath, content: String },
 }
 
-/// The inbox capture of `text`, made at `when`, about the page `about` links to and the item `item`.
 pub fn inbox(when: LocalDateTime, text: &Text, about: Option<&PageRef>, item: Option<&Item>) -> Capture {
     let mut head = vec![format!("captured: {}", stamp(when))];
     if let Some(about) = about {
@@ -145,7 +121,6 @@ pub fn inbox(when: LocalDateTime, text: &Text, about: Option<&PageRef>, item: Op
     Capture::Inbox { path, content, id }
 }
 
-/// The named raw file `title` holding `text`, written on `today`, behind a link to the page `about` names.
 pub fn named(today: Date, text: &Text, about: Option<&PageRef>, title: &Title) -> Capture {
     let body = text.as_given();
     let content = match about {
@@ -161,22 +136,18 @@ fn stamp(when: LocalDateTime) -> String {
 }
 
 impl Capture {
-    /// Where it is written.
     pub fn path(&self) -> &RelPath {
         match self {
             Capture::Inbox { path, .. } | Capture::Named { path, .. } => path,
         }
     }
 
-    /// What it holds.
     pub fn content(&self) -> &str {
         match self {
             Capture::Inbox { content, .. } | Capture::Named { content, .. } => content,
         }
     }
 
-    /// The refusal when something is already at its path in `files` (a raw file is never overwritten); none when
-    /// nothing is.
     pub fn taken(&self, files: &dyn StoreFiles) -> Option<Refusal> {
         if let Err(ReadError::Missing) = files.read_prefix(self.path(), 0) {
             return None;

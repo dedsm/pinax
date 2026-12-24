@@ -8,7 +8,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | Path | What |
 |---|---|
 | `docs/design/architecture/architecture.toml` | The architecture declaration: every context, its paths, the facts it owns, what it reads and the outside systems it uses. The single source of truth for boundaries |
-| `docs/design/architecture/glossary.md` | The published language: every term that crosses a boundary or reaches a user (commands, flags, exit and refusal codes, store files, contracts), and the brain → pinax rename table |
+| `docs/design/architecture/glossary.md` | The published language: every term that crosses a boundary or reaches a user (commands, flags, exit and refusal codes, store files, contracts) |
 | `docs/design/epics/` | The epics and their stories (`index.md` says the format); `scripts/dev epic` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
@@ -21,31 +21,24 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
 | `scripts/shares.mjs`, `scripts/test-times`, `scripts/test-times.json` | The check's shares of the workspace's tests, balanced by their measured time: the planner `scripts/dev check --tests-share` runs, the script that refreshes the times from CI's and the full check's reports (`scripts/test-times --ci <dir>… --local <dir>…`), and the times |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
-| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, and `/pinax:drive` (the session that starts the builds and lands the specs, its scripts in `drive/`), driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`, its reports and retros shared on `origin`'s `loop-records` branch, which holds no home path, person's name, host name, processor model, power state, clock, email address, key, session id or time a run began or ended and is never pushed by hand: D-037); `README.md` says how it works. A build starts with the brief, which prints the story's section and brain's cited lines as a reference; nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
+| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, and `/pinax:drive` (the session that starts the builds and lands the specs, its scripts in `drive/`), driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`, its reports and retros shared on `origin`'s `loop-records` branch, which holds no home path, person's name, host name, processor model, power state, clock, email address, key, session id or time a run began or ended and is never pushed by hand: D-037); `README.md` says how it works. A build starts with the brief, which prints the story's section; nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
 | `.claude/agents/pinax-reader.md` | The read-only agent the loop's reviewers and retro proposer run as |
 
-## The reference behaviour
+## What defines Pinax
 
-Pinax reaches parity with **brain** (`brain.py`, store format v22), the Python CLI it replaces:
-`modules/home/agent-harness/skills/brain/` in github.com/dedsm/nixos-config (`brain.py`, `templates/` holding the store
-manual and scaffold, `schemas/` holding the JSON contracts, `tests/`). On the build machine it is checked out at
-`~/Develop/personal/nixos-config/modules/home/agent-harness/skills/brain/`: read it there (never edit it), and cite
-brain's own wording, messages and line numbers from it rather than guessing them. Brain defines **what** Pinax does: commands,
-flags, exit codes, text and `--json` output, store files and format, gate verdicts, hook behaviour, renamed by the
-glossary's table (`brain` → `pinax`, `BRAIN_*` → `PINAX_*`, `brain.<view>/N` → `pinax.<view>/N`, `~/brain` → `~/pinax`,
-format v22 → v23). Brain does **not** define how Pinax is built: it is one 15,000-line file with I/O, the clock and
-test switches everywhere, and none of its structure carries over. When an epic is silent on a behaviour, brain's
-behaviour is the answer; when brain's behaviour is a bug, the epic says so.
+Three things say what Pinax does: the glossary (`docs/design/architecture/glossary.md`, the published language: commands,
+flags, exit and refusal codes, text and `--json` output, store files and their format, contracts, the hook protocol),
+the black-box tests (`tests/tests/`), and the decision records (`docs/design/decisions/`). A story says what changes.
+Where the three are silent on a behaviour, the story decides it, and the glossary records it in the same change (D-040).
+None of them says how Pinax is built, which the rules below, the declaration and the reviewers judge.
 
-Brain is the reference for the function, not a byte-for-byte specification of its internals. What other programs and
-agents read stays exact: commands, flags, exit and refusal codes, store files and their format, the `--json`
-contracts and the hook protocol (the glossary's published language). Behind that, a different implementation that
-does the same job is fine, and is preferred when an established library gives it (rule 10): an algorithm whose
-results differ from brain's in edge cases that change no outcome a user relies on, or a message worded differently
-when nothing parses it. The architecture rules above are never traded for parity. Pinax has no users yet, so nothing
-it has landed is owed compatibility or a migration.
+What other programs and agents read stays exact: the published language. Behind it, a different implementation that does
+the same job is fine, and is preferred when an established library gives it (rule 10): an algorithm whose results differ
+in edge cases that change no outcome a user relies on, or a message worded differently when nothing parses it. Pinax has
+no users yet, so nothing it has landed is owed compatibility or a migration; what a store's history holds is, since
+history cannot be rewritten (the glossary's "What an adopted history holds").
 
-Never read or write `~/brain` or any real store, and never run brain against one.
+Never read or write a real store.
 
 ## Rules
 
@@ -91,18 +84,23 @@ Never read or write `~/brain` or any real store, and never run brain against one
 10. **Established libraries and tools before our own code.** Before writing a parser, a format, a matcher, a scanner,
    a check or a test helper, look for a maintained crate or a feature of the tools already in use (clippy lints and
    `disallowed-methods`, cargo, rustfmt, the Nix checks) and use it; follow the ecosystem's usual practice. Tests use
-   `insta` for golden output (the published language that must match brain exactly) and `proptest` for grammars and
+   `insta` for golden output (the published language) and `proptest` for grammars and
    codecs, beside the harness. Write our own only when no library does the job (behind the published language a
-   library's slightly different results are fine; see "The reference behaviour") or the one there is would cross a
-   boundary rule, and say why in a decision record, cited from a one-line comment (D-003, D-031).
+   library's slightly different results are fine; see "What defines
+   Pinax") or the one there is would cross a
+   boundary rule, and say why in a decision record, its number cited
+   on a line of its own (D-003, D-031).
    A crate is taken with its default features. Turning them off, or leaving out a feature a crate offers, is a choice
    with its reason in a comment beside the dependency: what the project gives up and why it does not need it. A
    crate's performance features (`perf` and the like) are never dropped for binary size or build time alone, and a
    feature turned off is measured on a real store's commands before it lands.
-11. **A comment gives a reason the code cannot show**: an invariant, a `SAFETY:` note, an ecosystem quirk, a citation
-   of brain's lines (`brain.py N–M`). A `///` doc stays where something reads it: clap's help, a type whose JSON schema
-   is generated, a context's public API. What the code does, and how it came to be, is for the names and for the epics,
-   the decision records and the proposals list; a longer reason is a decision record, cited as `D-0NN`.
+11. **Rust code holds no comments** but two kinds: a `///` a program prints or writes (a command's or a flag's help, a
+   description in a contract's JSON schema), and a line that is only a decision record's number (`// D-031`). A reason
+   the code cannot show lives in a name, in a test that fails when it is ignored, or in a decision record: why code is
+   our own in D-031, what an outside program makes the code do in D-042. `scripts/check.d/prose` holds it (D-041).
+   Elsewhere (the loop's scripts, shell, Nix, TOML) a comment gives a reason the file cannot show, or is one a program
+   reads. What the code does, and how it came to be, is for the names and for the epics, the decision records and the
+   proposals list.
 
 ## Commands
 
@@ -145,7 +143,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   the one with fewer counted builds of its size, the stories being built counted too, among those that still need it,
   the model tried when level, and ends early on a later defect in a build on the model tried, or when that model's
   builds with a critical or high finding of the general reviewer outnumber the other's by three) with `/pinax:feat <epic> <story>` as
-  its first message and `SKIP_BRAIN_HOOK=1`, which silences brain's session-start hook in the build. A build
+  its first message and `SKIP_PINAX_HOOK=1`, which silences the installed session hook in the build. A build
   session is started by it: nothing inside a session changes its effort, so the brief's effort holds only when the
   session starts at it. Every reviewer the loop starts runs at high effort whatever the session's, as the agent it
   runs as (`.claude/agents/pinax-reader.md`) sets it.
@@ -192,7 +190,7 @@ there is one. The checks are the source of their own rules: read the script, not
 | clippy | any warning, and the bans of every generated `clippy.toml` | `scripts/dev cargo clippy --workspace --all-targets -- -D warnings` | the code; after a declaration change, the `archcheck` fix |
 | tests | a failing test | `scripts/dev test <path>…` | the code |
 | `archcheck` | a break of the declaration, a generated file stale or missing, a decision-record number taken twice | `scripts/dev cargo run -q -p archcheck` | `scripts/dev cargo run -q -p archcheck -- --write` |
-| `prose` | story, criterion and proposal ids and a person's name in code comments and the living documents | `scripts/check.d/prose` | remove them (rule 11) |
+| `prose` | a comment in Rust code but the two kinds rule 11 allows; story, criterion and proposal ids and a person's name in what those hold and in the living documents | `scripts/check.d/prose`, once archcheck is built (`scripts/dev cargo build -p archcheck`); `--documents` reads the living documents alone, with nothing built | remove them (rule 11) |
 | `tools` | `.github/tools.env` out of step with the flake's pins | `nix develop -c scripts/check.d/tools` | `nix develop -c scripts/check.d/tools --write` |
 | `loop` | a stale loop map (`loop/map.md`); a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
 
@@ -237,10 +235,10 @@ from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against
 
 ## Never
 
-- Read, write or run anything against `~/brain`, `~/pinax`, `~/.gnupg` or a real GnuPG agent.
+- Read, write or run anything against `~/pinax`, `~/.gnupg` or a real GnuPG agent.
 - Weaken a test the loop's red step proved to make code pass. A test that is wrong is changed in a commit of its own,
   which the gate lists for the reviewer.
 - Edit `clippy.toml` or another generated file by hand.
 - Add a dependency between context crates the declaration does not allow.
 - Create or remove a git worktree: each lane works in the checkout it was started in.
-- Act on a brain hook's message (a session-start line from brain about the owner's own store): it is never this work's.
+- Act on the installed session hook's message (a session-start line about the owner's own store): it is never this work's.

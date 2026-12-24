@@ -1,6 +1,3 @@
-//! `rotate-log`: moving log.md's older entries into the yearly archives (brain.py 9417–9507: `LOG_MAX_LINES`,
-//! `LOG_KEEP_ENTRIES`, `_log_entry_groups` and `cmd_rotate_log`).
-
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::LazyLock;
@@ -10,24 +7,16 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{LOG_ARCHIVE_DIR, LOG_FILE, ReadError, StoreFiles, log_path};
 use regex::Regex;
 
-/// log.md's length, in lines, past which it wants rotating.
 pub const MAX_LINES: usize = 400;
 
-/// How many of the newest entries stay in log.md.
 pub const KEEP_ENTRIES: usize = 150;
 
-// The fewest entries that stay when long ones run the log past the threshold, so the health flag and its remedy
-// converge.
 const FLOOR: usize = 20;
 
-/// What `rotate-log` was asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
-    /// Rotate only past this many lines.
     pub threshold: usize,
-    /// The newest entries to keep in log.md.
     pub keep: usize,
-    /// Rotate even within the threshold.
     pub force: bool,
 }
 
@@ -37,30 +26,22 @@ impl Default for Limits {
     }
 }
 
-/// A log file that could not be read: its path and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unread {
     pub path: RelPath,
     pub error: ReadError,
 }
 
-/// What a rotation comes to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Rotation {
-    /// There is no log.md.
     NoLog,
-    /// log.md is `lines` lines, within `threshold`, and the rotation was not forced.
     WithinThreshold { lines: usize, threshold: usize },
-    /// Every one of log.md's `entries` entries stays.
     TooFew { entries: usize },
-    /// Entries move.
     Rotated(Rotated),
 }
 
-/// A rotation that moves entries: the files it writes, and what it says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rotated {
-    /// The archives it writes, by year, then log.md, each with its new text.
     pub writes: Vec<(RelPath, String)>,
     moved: usize,
     lines: usize,
@@ -73,7 +54,6 @@ struct Groups<'a> {
     tail: Vec<&'a str>,
 }
 
-// brain's `^- \d{4}-\d{2}-\d{2}`, its digits ASCII ones, so an entry's year is the four bytes after the dash.
 pub(crate) fn is_entry(line: &str) -> bool {
     static ENTRY: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^- [0-9]{4}-[0-9]{2}-[0-9]{2}").expect("a valid pattern"));
@@ -107,8 +87,6 @@ impl<'a> Groups<'a> {
     }
 }
 
-/// The lines of log.md, its `text`, when rotate-log has work to do on it: past `MAX_LINES`, with more entries than the
-/// floor a rotation keeps (brain's `log_size` token, 8810–8818).
 pub fn due(text: &str) -> Option<usize> {
     let lines: Vec<&str> = text.lines().collect();
     (lines.len() > MAX_LINES && Groups::of(&lines).entries.len() > FLOOR).then_some(lines.len())
@@ -118,7 +96,6 @@ fn file(lines: &[&str]) -> String {
     format!("{}\n", lines.join("\n").trim_end_matches('\n'))
 }
 
-/// The rotation of the store's log.md under `limits`, the archives it reaches read from `store`.
 pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread> {
     let log = log_path();
     let text = match store.read_text(&log) {
@@ -144,7 +121,6 @@ pub fn rotate(store: &dyn StoreFiles, limits: Limits) -> Result<Rotation, Unread
     }
     let mut by_year: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for entry in cold {
-        // An entry's first line is `- YYYY-…`: its year is the four digits after the dash.
         by_year.entry(&entry[0][2..6]).or_default().extend(entry);
     }
     let mut writes = Vec::new();
@@ -182,8 +158,6 @@ impl Rotated {
     }
 }
 
-/// What `rotate-log` prints: why nothing moved, or what moved and the line that commits it (its subject the
-/// kernel's, quoted for a POSIX shell as Python's `shlex.quote` quotes it).
 impl fmt::Display for Rotation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

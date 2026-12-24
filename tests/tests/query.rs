@@ -1,9 +1,5 @@
-//! `pinax q` (brain.py `cmd_query` and `page_json`, 3771–3904; the q cases of test_fast_dates, test_fast_readmodels and
-//! test_slow_encryption).
-
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm};
 
-// brain's workload day.
 const DAY: &str = "2026-12-09T09:00:00Z";
 
 const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
@@ -31,12 +27,10 @@ fn refs(s: &Sandbox, args: &[&str]) -> Vec<String> {
     rows.iter().map(|r| r["ref"].as_str().unwrap_or_else(|| panic!("a row without a ref: {r}")).to_owned()).collect()
 }
 
-// One text row as brain prints it: `f"{status:8} {due:14} {ref} — {summary}"`.
 fn row(status: &str, due: &str, reference: &str, summary: &str) -> String {
     format!("{status:8} {due:14} {reference} — {summary}\n")
 }
 
-// brain's DueWithinAndBefore store.
 fn dated() -> Sandbox {
     let s = store();
     s.write("projects/soon.md", &project("Soon", "active", "due: 2026-12-12\n"));
@@ -109,7 +103,6 @@ fn due_before_hides_done_and_archived_pages() {
 
 #[test]
 fn due_before_compares_as_text_and_an_empty_one_filters_nothing() {
-    // brain's `due < args.due_before`: the flag is any text, compared with a due date as strings.
     let s = dated();
     assert_eq!(refs(&s, &["--due-before", "2027"]), ["past", "stuck", "today", "soon", "later"]);
     assert_eq!(refs(&s, &["--due-before", "2026-12"]), Vec::<String>::new());
@@ -154,7 +147,6 @@ fn status_kind_tag_and_attention_each_filter_and_they_combine() {
 
 #[test]
 fn a_tag_is_an_item_of_a_tags_list_or_a_part_of_tags_written_as_text() {
-    // brain's `args.tag not in (f.get("tags") or [])`: membership in a list, a substring of text.
     let s = sorted();
     assert_eq!(refs(&s, &["--tag", "x"]), ["a", "b"]);
     assert_eq!(refs(&s, &["--tag", "ray"]), ["b"]);
@@ -241,7 +233,7 @@ fn the_text_is_one_row_a_page_soonest_first() {
 }
 
 #[test]
-fn json_is_brains_page_json_a_row() {
+fn json_is_the_page_document_a_row() {
     let s = shown();
     let run = q(&s, &["--status", "active", "--json"]).ok();
     let full = r#"  {

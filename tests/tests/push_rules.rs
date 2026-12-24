@@ -1,6 +1,3 @@
-//! P1, the pre-push check (brain.py 2953–3081: `_pre_push`, `_blob_findings`, `_message_findings`, `_introducing_commits`;
-//! test_slow_crypt_gate's PrePush, test_fast_encryption's BlobFindings and PrePushLines).
-
 use pinax_spec::{BRAIN_GITATTRIBUTES, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
 
 const ZERO: &str = "0000000000000000000000000000000000000000";
@@ -181,11 +178,11 @@ fn a_locked_or_plain_checkout_pushes_nothing() {
 #[test]
 fn a_fixed_file_leaves_only_in_a_released_form() {
     let s = pushed();
-    let brain = s.raw_blob(BRAIN_GITATTRIBUTES.as_bytes());
-    let side = s.plumb(&[(".gitattributes", &brain)], "HEAD", "projects: 1 file", "refs/heads/side");
+    let released = s.raw_blob(BRAIN_GITATTRIBUTES.as_bytes());
+    let side = s.plumb(&[(".gitattributes", &released)], "HEAD", "projects: 1 file", "refs/heads/side");
     let line = |sha: &str| format!("refs/heads/side {sha} refs/heads/side {ZERO}\n");
     let run = pre_push(&s, &line(&side)).ok();
-    assert_eq!(run.said(), Vec::<&str>::new(), "brain's released .gitattributes passes");
+    assert_eq!(run.said(), Vec::<&str>::new(), "the .gitattributes an adopted store's history holds passes");
     let other = s.raw_blob(b"* -filter\n");
     let bad = s.plumb(&[(".gitattributes", &other)], "HEAD", "projects: 1 file", "refs/heads/other");
     let run = pre_push(&s, &line(&bad)).code(1);
@@ -242,4 +239,14 @@ fn ac118g_a_modules_part_in_history_is_still_generated_to_a_push() {
     s.commit_past_hooks("modules: 2 files");
     s.commit_past_hooks("projects: 1 file; modules: 1 file, log");
     pre_push(&s, &head_line(&s)).ok();
+}
+
+#[test]
+fn ac119b_the_history_of_an_adopted_store_leaves_whole_and_is_clean() {
+    let s = Sandbox::new();
+    s.adopted_store();
+    let run = pre_push(&s, &main_line(&id(&s, "HEAD"), ZERO)).ok();
+    assert_eq!((run.stdout.as_str(), run.said()), ("", vec![]));
+    let run = s.pinax(&["encrypt", "--deep"]).ok();
+    assert_eq!(run.said(), Vec::<&str>::new(), "every commit, message and fixed file of it is accepted");
 }

@@ -130,7 +130,7 @@ jobs:
       # The loop's own files alone: prose, which reads them and needs only the runner's bash and git, in seconds.
       - name: prose, the loop's own files alone
         if: steps.what.outputs.what == 'loop' && matrix.share == '1/2'
-        run: scripts/check.d/prose
+        run: scripts/check.d/prose --documents
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         if: steps.what.outputs.run == 'true'
         with: &nix

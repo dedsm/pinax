@@ -1,7 +1,3 @@
-//! `pinax links --to P [--json]` (brain.py `resolve_page`, `_backlink_pages`, `cmd_links`, `_store_head`, `_ui_store`,
-//! `_doc_head`, `_links_doc`, `_link_ref`; test_fast_readmodels' links cases, test_fast_contracts' links document and golden,
-//! test_fast_fields' `with` and `subject` backlinks).
-
 use std::fs;
 
 use pinax_spec::{Run, Sandbox, golden};
@@ -63,7 +59,6 @@ fn a_page_is_not_its_own_backlink_and_index_and_personal_are_not_pages() {
 
 #[test]
 fn parent_with_and_subject_are_backlinks() {
-    // brain's test_with_and_subject_are_links_for_backlinks_and_mv, and a bare parent, which reindex nests by.
     let s = store(&[
         ("projects/child.md", "---\ntitle: Child\nkind: project\nparent: p\n---\n\nbody\n"),
         ("resources/n-0000a1.md", "---\ntitle: Series\nkind: resource\nwith:\n  - \"[[p]]\"\n---\n\nbody\n"),
@@ -108,7 +103,6 @@ fn an_absolute_path_without_md_is_its_file_before_its_stem() {
 
 #[test]
 fn a_name_never_leads_out_of_the_store_through_a_link() {
-    // projects/x.md links to a page outside the store: it is no store file, so its title is never read or published.
     let s = store(&[]);
     let outside = s.root().join("outside");
     fs::create_dir_all(&outside).expect("a directory");
@@ -155,7 +149,6 @@ fn a_page_not_found_prints_no_document() {
 
 #[test]
 fn the_document_matches_its_golden() {
-    // brain's tests/golden/links.json: project-x, which nothing links to, on the golden's date.
     let s = Sandbox::new().at("2026-12-09T09:00:00Z");
     s.write(".pinax-version", "23\n");
     s.write(
@@ -193,7 +186,6 @@ fn the_document_names_the_page_and_its_backlinks_sorted_by_path() {
 fn the_head_is_the_contract_the_date_the_time_and_the_store() {
     let s = store(&[]);
     let run = to(&s, "p", &["--json"]).ok();
-    // The keys in the order the document writes them: serde_json's Value sorts its keys, so they are read off the text.
     let keys: Vec<&str> =
         run.stdout.lines().filter_map(|l| l.strip_prefix("  \"")).filter_map(|l| l.split('"').next()).collect();
     assert_eq!(keys, ["schema", "date", "generated_at", "store", "to", "from"]);
@@ -234,7 +226,7 @@ fn an_unstamped_store_has_no_version() {
 }
 
 #[test]
-fn non_ascii_is_escaped_as_python_prints_it() {
+fn non_ascii_is_escaped_in_the_json() {
     let s = store(&[("areas/a.md", &page("Café — ünïcode", "[[p]]\n"))]);
     let run = to(&s, "p", &["--json"]).ok();
     assert!(run.stdout.contains("\"title\": \"Caf\\u00e9 \\u2014 \\u00fcn\\u00efcode\","), "{}", run.stdout);
@@ -299,7 +291,6 @@ fn no_store_is_state_off() {
             fs::create_dir_all(s.store()).expect("an empty store directory");
         }
         let doc = to(&s, "p", &["--json"]).ok().json();
-        // The path as far as it exists with its links resolved: the sandbox's root may be under a link (macOS's /var).
         let root = fs::canonicalize(s.root()).expect("the sandbox's root");
         let path = root.join("store").to_str().expect("UTF-8").to_owned();
         assert_eq!(

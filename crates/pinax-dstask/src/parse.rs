@@ -1,6 +1,3 @@
-//! Running dstask `show-open --` or `show-resolved --` and parsing what it prints into Promises' tasks (brain.py
-//! 6616–6647).
-
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -11,7 +8,6 @@ use pinax_promises::task::{Task, TaskId};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-/// dstask, as the composition root found it.
 #[derive(Clone, Debug)]
 pub struct Dstask {
     tool: Tool,
@@ -19,8 +15,6 @@ pub struct Dstask {
 }
 
 impl Dstask {
-    /// The dstask `tool` names, whose repository is `repo` (DSTASK_GIT_REPO, else `~/.dstask`; none with neither a
-    /// variable nor a home directory).
     pub fn new(tool: Tool, repo: Option<PathBuf>) -> Dstask {
         Dstask { tool, repo }
     }
@@ -59,10 +53,8 @@ impl Dstask {
     }
 }
 
-// brain's `_NO_DATE_PREFIX`: what dstask writes for a date it has not set (`0001-01-01T00:00:00Z`).
 const NO_DATE_PREFIX: &str = "0001-";
 
-// brain.py 6650–6656 `_task_date`: the date in the timestamp's own offset, none for dstask's unset date.
 fn date_of<D: std::str::FromStr>(timestamp: &str) -> Option<D> {
     if timestamp.starts_with(NO_DATE_PREFIX) {
         return None;
@@ -70,7 +62,6 @@ fn date_of<D: std::str::FromStr>(timestamp: &str) -> Option<D> {
     timestamp.get(..10)?.parse().ok()
 }
 
-/// The tasks in `stdout`, dstask's JSON list; unavailable when it is not one.
 pub fn tasks(stdout: &[u8]) -> Answer {
     let Ok(doc) = serde_json::from_slice::<Value>(stdout) else {
         return Answer::Unavailable("dstask output is not JSON".into());
@@ -78,8 +69,6 @@ pub fn tasks(stdout: &[u8]) -> Answer {
     let Value::Array(items) = doc else {
         return Answer::Unavailable("dstask output is not JSON (a list of tasks)".into());
     };
-    // Each element alone: an object is a task, anything else is passed over (a derived struct would also take an
-    // array, field by field).
     let task = |item: Value| match item {
         Value::Object(_) => serde_json::from_value::<Raw>(item).ok().map(Task::from),
         _ => None,
@@ -87,8 +76,6 @@ pub fn tasks(stdout: &[u8]) -> Answer {
     Answer::Tasks(items.into_iter().filter_map(task).collect())
 }
 
-// A task as dstask writes it, read as brain reads it (`str(t.get(…))`, absent fields empty); every field takes any
-// JSON, so every object is a task.
 #[derive(Deserialize)]
 struct Raw {
     #[serde(default, deserialize_with = "text")]
@@ -120,7 +107,6 @@ enum RawId {
     Other(Value),
 }
 
-// brain's `str(…)`: a string as it is, null as empty, anything else as its JSON text.
 fn text<'de, D: Deserializer<'de>>(field: D) -> Result<String, D::Error> {
     Ok(text_of(Value::deserialize(field)?))
 }
@@ -192,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn a_field_is_read_as_brain_s_str_reads_it_and_only_an_object_is_a_task() {
+    fn a_field_of_any_type_reads_as_text_and_only_an_object_is_a_task() {
         let out = br#"[{"id":"7","project":3,"summary":null,"tags":"x"}, {"id":1.5,"tags":["a",2]}, {"id":null},
             {"id":18446744073709551615}, ["u", 1], "u", null]"#;
         let Answer::Tasks(read) = tasks(out) else { panic!("tasks") };

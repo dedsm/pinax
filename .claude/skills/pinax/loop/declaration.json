@@ -145,7 +145,8 @@
             "crates/pinax-pages/src/set.rs",
             "crates/pinax-pages/src/done.rs",
             "crates/pinax-pages/src/tag.rs",
-            "crates/pinax-pages/src/event.rs"
+            "crates/pinax-pages/src/event.rs",
+            "crates/pinax-pages/src/resolve.rs"
           ]
         }
       ]
@@ -553,8 +554,7 @@
             "crates/pinax-lifecycle/src/clone.rs",
             "crates/pinax-lifecycle/src/sync_plan.rs",
             "crates/pinax-lifecycle/src/sync_apply.rs",
-            "crates/pinax-lifecycle/src/ports.rs",
-            "crates/pinax-lifecycle/src/adopt.rs"
+            "crates/pinax-lifecycle/src/ports.rs"
           ]
         },
         {

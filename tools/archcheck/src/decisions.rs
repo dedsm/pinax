@@ -1,5 +1,3 @@
-//! A1 for the decision records: each number is one record's, in the tree and against `origin/main`.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;

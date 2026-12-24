@@ -1,6 +1,3 @@
-//! `pinax day`'s text (brain.py 9977–10098: `_when`, `_item_line`, `_sources_line`, `_FULL_SECTIONS`, `_counts_line`,
-//! `_day_text`), rendered from pinax.day/2's document.
-
 use pinax_attention::briefing::{Reason, Section, SourceState, limit_segment};
 use pinax_attention::item::{Flag, ItemType};
 use pinax_kernel::date::Date;
@@ -124,7 +121,6 @@ fn counts_line(doc: &DayDoc, window: i64) -> Option<String> {
     (!segs.is_empty()).then(|| format!("+ {}", segs.join(" · ")))
 }
 
-/// The text of `doc`: short, or every section with `full`; `window` is `due.window_days`.
 pub fn text(doc: &DayDoc, full: bool, window: i64) -> String {
     let Some(store) = &doc.store else { return format!("{}\n", doc.summary.line) };
     let weekday = doc.date.parse::<Date>().map(|d| WEEKDAYS[usize::from(d.weekday())]).unwrap_or_default();

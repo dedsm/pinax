@@ -1,6 +1,3 @@
-//! `pinax hooks` and `pinax hook` (brain.py 12417–12731: `_hook_shim`, `_shim_target`, `_hooks_dir`, `_hooks_problems`,
-//! `_install_hooks`, `cmd_hooks`, `cmd_hook`; test_fast_hooks, test_slow_hooks' Install, Check and PreCommit).
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -99,7 +96,7 @@ fn install_again_changes_nothing_and_check_says_installed() {
     }
     let run = s.pinax(&["hooks", "--install", "--check"]).ok();
     assert!(run.stdout.starts_with("installed pre-commit, commit-msg, pre-push, post-commit in "), "{}", run.stdout);
-    assert_eq!(shims(&s), before, "both flags: install, then check, as brain's");
+    assert_eq!(shims(&s), before, "both flags: install, then check");
 }
 
 #[test]
@@ -112,7 +109,6 @@ fn a_broken_hook_blocks_pinax_commit_until_install_mends_it() {
     assert!(said.contains(&"  pre-commit: not executable".to_owned()), "{said:?}");
     assert!(said.contains(&"  pre-commit: no `# pinax-hook pre-commit v1` marker".to_owned()), "{said:?}");
 
-    // `pinax commit` refuses: the commit would skip its gate.
     s.pinax(&["new", "project", "p0", "--status", "active"]).ok();
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
     let run = s.pinax(&["commit", "projects/p0.md"]).code(1);
@@ -150,14 +146,14 @@ fn a_store_without_hooks_refuses_pinax_commit() {
 }
 
 #[test]
-fn brain_s_shims_are_replaced() {
+fn another_program_s_shims_are_replaced() {
     let s = Sandbox::new();
     s.opted_in_store();
     fs::create_dir_all(s.hooks_dir()).expect("the hooks directory");
     for name in HOOKS {
         let path = s.hooks_dir().join(name);
-        let text = format!("#!/bin/sh\n# brain-hook {name} v1\nexec /nix/store/x-brain/bin/brain hook {name} \"$@\"\n");
-        fs::write(&path, text).expect("brain's shim");
+        let text = format!("#!/bin/sh\n# other-hook {name} v1\nexec /nix/store/x-other/bin/other hook {name} \"$@\"\n");
+        fs::write(&path, text).expect("the other shim");
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("its mode");
     }
     let said = problems(&s);
@@ -281,7 +277,6 @@ fn pre_commit_judges_the_repository_it_runs_in() {
     fs::remove_file(s.store().join("projects/bad.md")).expect("removed");
 
     s.stage("projects/p1.md", &fm("P1", "project", "active", &[], ""));
-    // Another session's page, written and not staged: no part of this commit's catalog.
     s.write("projects/unstaged.md", &fm("Unstaged", "project", "active", &[], ""));
     let run = pre_commit(&s, &[]).ok();
     assert_eq!((run.stdout.as_str(), run.said()), ("", Vec::<&str>::new()), "the reindex is silent");
@@ -294,7 +289,6 @@ fn pre_commit_judges_the_repository_it_runs_in() {
 #[test]
 fn a_reindex_that_fails_is_not_the_gate_s_verdict() {
     let s = hooked();
-    // The reindex writes its blobs with `hash-object -w`; the gate never does.
     let git = s.failing_git("hash-object");
     let git = git.to_str().expect("UTF-8");
     s.stage("projects/bad.md", BAD_PAGE);

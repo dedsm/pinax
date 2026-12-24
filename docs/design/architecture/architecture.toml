@@ -7,9 +7,8 @@
 #      crate; a part may be split between contexts, an adapter's included; and `[project] glossary` is a file of the
 #      tree (D-005). A context holds only the keys archcheck knows: any other is refused
 #   A2 the crate dependencies in a Cargo.toml (normal, dev, build) equal the crates of the contexts in its `reads`
-#      (plus the toolkit for adapters that list `processes` in `uses`); nothing more, nothing less.
-#      Until `[project] parity` is true (the story that reaches parity sets it), only "nothing more": an unused declared
-#      read is a note (D-004, D-025)
+#      (plus the toolkit for adapters that list `processes` in `uses`); nothing more, nothing less
+#      (D-004, D-040).
 #      Crates of contexts without a `crate` key (tests, xtask, tools/*) get only "nothing more"
 #   A3 a crate imports from another crate only the modules that crate lists in `surface`
 #      and that the importer names in reads.surface ("past the public surface" is refused); read with syn
@@ -26,14 +25,11 @@
 name = "pinax"
 binary = "pinax"
 store_format = 23
-adopts = "brain store format v22"
 env_prefix = "PINAX_"
 contract_prefix = "pinax."
 default_store = "~/pinax"
 glossary = "docs/design/architecture/glossary.md"
 architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program; one composition root"
-# Whether the code has reached parity with brain: A2's "nothing less" holds from then (D-025).
-parity = false
 
 # ---------------------------------------------------------------- shared kernel
 [[context]]
@@ -52,10 +48,10 @@ owns = [
   "Clock port + StoppedClock (the in-memory clock domain tests hold)",
   "Finding {severity, rule, path, line, message} and FindingSource trait",
   "RefusalCode enum (the published refusal codes) and exit-status mapping",
-  "sequence similarity (ratio, opcodes) and close-match search, over a maintained crate (D-003; brain used CPython difflib)",
-  "commit message language: mechanical subjects, Pinax-Mechanical trailer, recognisers incl. brain-era forms",
+  "sequence similarity (ratio, opcodes) and close-match search, over a maintained crate (D-003)",
+  "commit message language: mechanical subjects, Pinax-Mechanical trailer, recognisers incl. the brain forms an adopted history holds",
   "ManualTable trait (contexts contribute generated tables to the manual)",
-  "Python's str as brain's text rests on it: isspace and repr, written once (D-003, D-022)",
+  "Python's str where store text rests on it: isspace and repr, written once (D-003, D-022)",
 ]
 published = [
   { part = "exit-statuses", paths = ["crates/pinax-kernel/src/refusal.rs"] },
@@ -80,7 +76,7 @@ surface = ["schema", "fields", "page", "frontmatter", "slug", "discover", "resol
 owns = [
   "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
   "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
-  "frontmatter codec (byte-exact with brain v22)",
+  "frontmatter codec (the store format's bytes)",
   "page discovery (what git sees, else a walk; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
   "reference resolution: a field's reference (parent included) to the one page it names, as a link resolves (RefIndex)",
   "page validation, field findings (near-miss names), with/subject must name person pages, PERSONAL.md rules",
@@ -99,7 +95,7 @@ published = [
                               "crates/pinax-pages/src/statelint.rs", "crates/pinax-pages/src/milestones.rs",
                               "crates/pinax-pages/src/horizon.rs", "crates/pinax-pages/src/set.rs",
                               "crates/pinax-pages/src/done.rs", "crates/pinax-pages/src/tag.rs",
-                              "crates/pinax-pages/src/event.rs"] },
+                              "crates/pinax-pages/src/event.rs", "crates/pinax-pages/src/resolve.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib", "py"] },
@@ -122,7 +118,7 @@ owns = [
   "blanking: a page's texts as the lints of what the author wrote read them, built from regions and spans (D-009)",
   "link lint (exempt files/dirs), backlinks",
   "reference graph over Pages' reference resolution: ancestors/descendants, parent cycles, field inheritance (resolve_field incl. quiet_days rule)",
-  "generated regions (pinax marker; brain marker recognised) and generated files index.md, people.md, orgs.md",
+  "generated regions and generated files index.md, people.md, orgs.md",
   "GeneratedFile provider point (Meetings adds meetings.md)",
   "relocation (mv): store-unique stem, link rewrite outside verbatim spans, RelocationHook (retag hints, neutral rename)",
 ]
@@ -182,7 +178,7 @@ paths = ["crates/pinax-encryption/**"]
 surface = ["state", "fixed", "refusal", "unlock", "lock", "repoint", "keys", "filters", "auto_unlock", "ports"]
 owns = [
   "crypt state Off/Plain/Locked/Unlocked with remedies; filter problems (absolute paths, required=true)",
-  "fixed files (.gitattributes, .gitignore, .git-crypt/.gitattributes): current bytes and released blob ids (brain's included)",
+  "fixed files (.gitattributes, .gitignore, .git-crypt/.gitattributes): current bytes and released blob ids (those an adopted history holds included)",
   "command-class refusal table (writers, page readers, contract reads) by crypt state",
   "unlock/lock/repoint/verify-key procedures, re-smudge, auto-unlock policy",
 ]
@@ -235,8 +231,8 @@ paths = ["crates/pinax-activity/**"]
 surface = ["clock", "effective", "ports"]
 owns = [
   "activity clock: last substantive change per page from history (fold, substance, net diff, rename pairing >= 0.5)",
-  "mechanical commits ignored (pinax and brain forms); uncommitted changes count today",
-  "effective activity (areas include descendants); cache v2 content; time budget and partial state",
+  "mechanical commits ignored (every form the kernel recognises); uncommitted changes count today",
+  "effective activity (areas include descendants); cache v2 content; time budget and degraded state",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-activity/src/clock.rs"] },
@@ -379,28 +375,26 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-lifecycle"
 paths = ["crates/pinax-lifecycle/**"]
-surface = ["version", "skew", "stamp", "manual", "init", "clone", "sync_plan", "sync_apply", "migrations", "adopt", "ports"]
+surface = ["version", "skew", "stamp", "manual", "init", "clone", "sync_plan", "sync_apply", "ports"]
 owns = [
   "store format version (23), the .pinax-version stamp, skew and stamp-drop rules",
   "the shipped manual and templates (generated tables from ManualTable contributors)",
-  "init and clone procedures; sync plan/apply; judgment migrations; brain v22 adoption",
+  "init and clone procedures; sync plan/apply; recognition of brain's untouched PERSONAL.md",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-lifecycle/**"] },
   { part = "output", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/skew.rs",
                               "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs",
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs",
-                              "crates/pinax-lifecycle/src/ports.rs", "crates/pinax-lifecycle/src/adopt.rs"] },
+                              "crates/pinax-lifecycle/src/ports.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/sync_apply.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "manual_table", "clock"] },
   { context = "config", surface = ["scaffold", "registry"] },
-  { context = "pages", surface = ["normalize", "schema", "fields"] },
-  { context = "links", surface = ["region", "index"] },
-  { context = "encryption", surface = ["state", "filters", "fixed", "keys"] },
-  { context = "commits", surface = ["hooks", "commit", "reindex_staged"] },
-  { context = "capture", surface = ["log", "inbox"] },
+  { context = "pages", surface = ["schema", "fields"] },
+  { context = "encryption", surface = ["state", "fixed"] },
+  { context = "capture", surface = ["log"] },
 ]
 uses = []
 ports = ["RepoSetup", "SyncRepo"]
@@ -446,7 +440,7 @@ surface = ["neutral", "sensitive", "series", "topics", "state", "meet", "items",
 owns = [
   "neutral ids (derived, n-xxxxxx) and the sensitive set",
   "series (with, cadence, grace), meetings, topics (date#sha1[:6]; carried/struck/ticked), meet procedures, meetings.md",
-  "N1/N2 rules and v20 findings; evidence lines (prepend-only successors); perf reviews (window, collect, region)",
+  "N1/N2 rules and the findings of a moved sensitive page; evidence lines (prepend-only successors); perf reviews (window, collect, region)",
   "review cycles; meeting and review dated items; review_missing token",
 ]
 published = [

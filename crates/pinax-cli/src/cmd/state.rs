@@ -1,6 +1,3 @@
-//! What `day` and `health` read (brain.py 8617–8664 `_state`'s reads, 6929–6992 `_collect`, 8521–8616): both compute
-//! the one briefing from it, so they cannot disagree.
-
 use std::collections::BTreeSet;
 use std::time::Duration;
 
@@ -58,7 +55,6 @@ pub struct Briefed {
     pub config: DayConfig,
     pub window: i64,
     pub locked: bool,
-    // PERSONAL.md's text, none when it is unread or still a template's
     pub personal: Option<String>,
     pub review: Option<ReviewView>,
     pub config_read: ConfigRead,
@@ -118,8 +114,6 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         }
     };
     if ask.review.is_some() && matches!(read_as, ConfigRead::Unavailable(_)) {
-        // the review stops on a configuration it cannot read, before it reads anything else (brain's
-        // `_config_or_defaults`)
         return Briefed {
             briefing: empty(),
             store: None,
@@ -148,7 +142,6 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         cx,
         UpkeepOf { crypt: &crypt, git: &git, config: read_as.clone(), listed, nodes: &nodes, unreadable, ask },
     );
-    // The meetings and reviews context, when it runs: its sensitive pages, and its meetings in the day and health.
     let meetings_on = pinax_meetings::sensitive::switched_on(config.switch(ContextSwitch::Meetings)).is_ok();
     let sensitive: BTreeSet<RelPath> =
         if meetings_on { pinax_meetings::sensitive::set(&nodes).into_keys().collect() } else { BTreeSet::new() };
@@ -240,8 +233,6 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         StoreVersion::Stamped(stamp) => stamp.to_i64(),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
-    // An unlocked store's encryption findings: the attribute sources G5 refuses, the fixed files moved, the files
-    // still ciphertext.
     let unlocked = *of.crypt == CryptState::Unlocked;
     let attribute_sources = if unlocked {
         attribute_sources(&StagedTree::attribute_sources(cx.git), cx.attr_source_set)

@@ -1,6 +1,3 @@
-//! The composition root: the environment, the store, the clock and the guards, then the verb (brain.py's `main`,
-//! `brain_dir`, `_apply_store_flag`, `_clock`, `_real_store_guard`, `_tool` and `_state_refusal`).
-
 use std::ffi::{OsStr, OsString};
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -38,24 +35,21 @@ const DEFAULT_STORE: &str = "pinax";
 
 const GIT_VAR: &str = "PINAX_GIT";
 const DSTASK_VAR: &str = "PINAX_DSTASK";
-// Without PINAX_DSTASK, no repository there means no dstask.
 const DSTASK_REPO_VAR: &str = "DSTASK_GIT_REPO";
 const DSTASK_REPO: &str = ".dstask";
 
 const GITCRYPT_VAR: &str = "PINAX_GITCRYPT";
 const GPG_VAR: &str = "PINAX_GPG";
 
-// Git sets it for everything it runs (a hook, an alias): such a run never waits on an unlock, nor asks for a PIN.
+// D-042
 const GIT_EXEC_PATH_VAR: &str = "GIT_EXEC_PATH";
 
 const INDEX_VAR: &str = "GIT_INDEX_FILE";
 
-// A push after a commit keeps it, else runs ssh in batch mode.
 const SSH_VAR: &str = "GIT_SSH_COMMAND";
 
 const ATTR_SOURCE_VAR: &str = "GIT_ATTR_SOURCE";
 
-// None in a dev build, which finds the tools on PATH.
 const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
 const BAKED_DSTASK: Option<&str> = option_env!("PINAX_BAKED_DSTASK");
 
@@ -78,7 +72,6 @@ struct Environment {
     path_var: Option<OsString>,
     under_git: bool,
     pinentry: Pinentry,
-    // The index a commit hook was given, which the staged reads keep when it is the store's own.
     index_var: Option<OsString>,
     attr_source_set: bool,
     ssh_command: Option<OsString>,
@@ -87,8 +80,6 @@ struct Environment {
     fetch_timeout: Option<String>,
     exe: Result<PathBuf, String>,
 }
-
-// The refusals brain's `die` gives at the root.
 
 fn empty_store_flag() -> Refusal {
     Refusal::new(RefusalCode::MissingArgument, "--store needs a path")
@@ -119,7 +110,6 @@ fn real_store_guard(verb: &str, store: &Path) -> Refusal {
     )
 }
 
-// brain's `_refuse_test_clock`.
 pub(crate) fn fixed_clock_commit() -> Refusal {
     Refusal::new(
         RefusalCode::FixedClockCommit,
@@ -149,8 +139,6 @@ struct Store {
 
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
-    // A hook works on the repository git runs it in, whatever --store or PINAX_DIR say (brain's `cmd_hook`); init
-    // and clone make their store at the directory they name, when they name one.
     let hook_store = match &cli.command {
         Command::Hook(_) => toplevel(&git_tool(&env), &env.cwd),
         Command::Init(InitArgs { dir, .. }) | Command::Clone(CloneArgs { dir, .. }) => {
@@ -182,7 +170,6 @@ fn prepare(
             if let Some(var) = env.store_var.as_deref()
                 && !same_path(&absolute(Path::new(var), &env.cwd), &path)
             {
-                // A note that cannot be written changes nothing about the run.
                 let _ = writeln!(
                     notes,
                     "warning: --store {} wins over {STORE_VAR}={}",
@@ -254,7 +241,6 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         keyring: &gpg,
         home: env.home.as_deref(),
         config_home: env.config_home.as_deref(),
-        state_home: env.state_home.as_deref(),
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
         exe: env.exe.as_deref().map_err(String::as_str),
@@ -263,19 +249,15 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         autopush: env.autopush.as_deref(),
         hook_push: env.hook_push.as_deref(),
     };
-    // Every command first waits for an unlock another command is finishing, unless git runs it (brain's
-    // `_await_unlock_in_progress`), or it makes the store, where none can be under way.
     if !env.under_git
         && !matches!(command, Command::Init(_) | Command::Clone(_))
         && let Err(refusal) = cx.unlock().await_in_progress(&mut io::stderr())
     {
         return refused(&refusal);
     }
-    // A commit refuses the fixed clock first, before the store's state is looked at (brain's `_state_refusal`).
     if command.commits() && fixed && !repo.fixed_clock_commits() {
         return refused(&fixed_clock_commit());
     }
-    // The table, before the verb reads anything: only a class it can refuse costs a look at the repository.
     let class = command.class();
     if class != CommandClass::Other
         && let Err(refusal) = admitted(command, class, &cx, env)
@@ -291,7 +273,6 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     }
 }
 
-// brain's `_state_refusal`.
 fn admitted(command: &Command, class: CommandClass, cx: &cmd::Context<'_>, env: &Environment) -> Result<(), Refusal> {
     let state = cx.crypt_state();
     if refusal(class, &state).is_none() {
@@ -315,7 +296,6 @@ impl Environment {
             home: std::env::home_dir().filter(|h| !h.as_os_str().is_empty()),
             config_home: nonempty(CONFIG_HOME_VAR).map(PathBuf::from),
             state_home: nonempty(STATE_HOME_VAR).map(PathBuf::from),
-            // With no working directory, a relative path is read from the root: it reaches no store by accident.
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
             git_var: nonempty(GIT_VAR),
             dstask_var: nonempty(DSTASK_VAR),
@@ -346,8 +326,7 @@ impl Environment {
     }
 }
 
-// PINAX_AUTOPUSH=1, so the hooks of the commits a rebase replays push nothing, and the caller's GIT_SSH_COMMAND, or
-// ssh in batch mode, so no prompt holds a hook up.
+// D-042
 fn remote_env(env: &Environment) -> Vec<(OsString, OsString)> {
     let ssh = env.ssh_command.clone().unwrap_or_else(|| BATCH_SSH.into());
     vec![(AUTOPUSH_VAR.into(), "1".into()), (SSH_VAR.into(), ssh)]
@@ -388,21 +367,15 @@ fn choose_clock(env: &Environment) -> Result<RunClock, Refusal> {
     }
 }
 
-// Python's `expanduser`, for the current user; `~user` is left as it is. The home directory is the one the
-// environment was read with, never looked up again.
 pub(crate) fn expand_user(path: &Path, home: Option<&Path>) -> PathBuf {
     shellexpand::path::tilde_with_context(path, || home).into_owned()
 }
 
-// Read lexically as Python's `os.path.abspath` reads it. `std::path::absolute` would keep the `..` and read the
-// process's working directory rather than the one the environment was read with.
+// D-031
 fn absolute(path: &Path, cwd: &Path) -> PathBuf {
     cwd.join(path).clean()
 }
 
-// As brain's `_store_key` compares them: symlinks resolved as far as the path exists (Python's non-strict
-// `Path.resolve`), so a link to the default store is the default store and the real-store guard refuses it. The
-// resolving is the fs adapter's: the cli reaches no file system itself.
 fn same_path(a: &Path, b: &Path) -> bool {
     store_key(a).components().eq(store_key(b).components())
 }

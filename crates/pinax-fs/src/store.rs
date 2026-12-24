@@ -1,5 +1,3 @@
-//! The store on disk: its identity (`store_key`) and its files (`DiskStore`, the disk StoreFiles).
-
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
@@ -7,8 +5,7 @@ use path_clean::PathClean;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, WriteError};
 
-/// `path` with every symlink resolved in its longest leading part that exists, the rest kept as written (brain.py:1134
-/// `_store_key`). Neither `std::fs::canonicalize` nor a crate we found resolves part of a path (D-003).
+// D-031
 pub fn store_key(path: &Path) -> PathBuf {
     for ancestor in path.ancestors() {
         if let Ok(real) = std::fs::canonicalize(ancestor) {
@@ -19,44 +16,28 @@ pub fn store_key(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
-/// Whether there is a store at `root`: a directory with anything in it (brain.py 8477 `_has_store`).
 pub fn has_store(root: &Path) -> bool {
     std::fs::read_dir(root).is_ok_and(|mut entries| entries.next().is_some())
 }
 
-/// Whether `path` is a regular file (through any link): a file of this machine a verb names.
-pub fn is_file(path: &Path) -> bool {
-    path.is_file()
-}
-
-/// Whether `path` is a directory (through any link): a folder a verb is given by name, the store's included.
 pub fn is_dir(path: &Path) -> bool {
     path.is_dir()
 }
 
-/// The nearest folder at or above `dir` (its links resolved) that holds a file named by one of `markers` (brain.py 9613
-/// `_enclosing_store`).
-pub fn enclosing(dir: &Path, markers: &[&str]) -> Option<PathBuf> {
-    store_key(dir)
-        .ancestors()
-        .find(|folder| markers.iter().any(|marker| folder.join(marker).is_file()))
-        .map(Path::to_path_buf)
+pub fn enclosing(dir: &Path, marker: &str) -> Option<PathBuf> {
+    store_key(dir).ancestors().find(|folder| folder.join(marker).is_file()).map(Path::to_path_buf)
 }
 
-/// The bytes of the file at `path`, a file a verb is given by name outside the store.
 pub fn read_named(path: &Path) -> std::io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
-/// The store's working tree on disk, at the root the composition root chose. The port reads ciphertext as
-/// `ReadError::Locked` (brain.py:7433 `_read_store`).
 #[derive(Clone, Debug)]
 pub struct DiskStore {
     root: PathBuf,
 }
 
 impl DiskStore {
-    /// The store whose root is `root`; nothing is read until a file is asked for.
     pub fn new(root: impl Into<PathBuf>) -> DiskStore {
         DiskStore { root: root.into() }
     }
@@ -67,8 +48,8 @@ impl StoreFiles for DiskStore {
         std::fs::read(self.root.join(path.as_str())).map_err(read_error)
     }
 
+    // D-042
     fn read_prefix(&self, path: &RelPath, len: usize) -> Result<Vec<u8>, ReadError> {
-        // Only a regular file (through any link): a FIFO would block the open and a device never end.
         let p = self.root.join(path.as_str());
         let meta = std::fs::metadata(&p).map_err(read_error)?;
         if !meta.is_file() {
@@ -85,8 +66,6 @@ impl StoreWriter for DiskStore {
     fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
         let full = self.root.join(path.as_str());
         let why = |e: std::io::Error| WriteError(e.to_string());
-        // A writer reaches only its store's files (D-006): no link, of a directory on the way or of the file itself,
-        // carries a write out of the store, and a dangling link is never written through.
         let dangling = std::fs::symlink_metadata(&full).is_ok_and(|m| m.is_symlink()) && !full.exists();
         if dangling || !store_key(&full).starts_with(store_key(&self.root)) {
             return Err(WriteError("a link leads it out of the store".to_owned()));
@@ -102,8 +81,6 @@ impl StoreWriter for DiskStore {
         use std::os::unix::fs::PermissionsExt;
         let full = self.root.join(path.as_str());
         let why = |e: std::io::Error| WriteError(e.to_string());
-        // The file must be one of the store's own, a regular file in a directory of the store's: no link, of a
-        // directory on the way or of the file itself, carries the write out of it (D-006).
         let meta = std::fs::symlink_metadata(&full).map_err(why)?;
         let dir = full.parent().ok_or_else(|| WriteError("no directory".to_owned()))?;
         if !meta.is_file() || !store_key(dir).starts_with(store_key(&self.root)) {
@@ -120,7 +97,6 @@ impl StoreWriter for DiskStore {
 
     fn remove(&self, path: &RelPath) -> Result<(), WriteError> {
         let full = self.root.join(path.as_str());
-        // The file's own directory must be the store's: a linked directory never carries a removal out of it.
         if !full.parent().is_some_and(|dir| store_key(dir).starts_with(store_key(&self.root))) {
             return Err(WriteError("a link leads it out of the store".to_owned()));
         }
@@ -141,8 +117,6 @@ impl StoreWriter for DiskStore {
     }
 }
 
-// brain's `exists()` is false for no file, a dangling link and a parent that is not a directory; anything else is
-// unreadable.
 fn read_error(e: std::io::Error) -> ReadError {
     match e.kind() {
         ErrorKind::NotFound | ErrorKind::NotADirectory => ReadError::Missing,

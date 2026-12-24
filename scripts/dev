@@ -353,7 +353,8 @@ tests_phase() {
 
 # Whether a crate may hold a doc example, which the doctests would run: a fence anywhere on a /// or //! comment's line
 # (a list item's, a blockquote's) or an indented code block in one, a block doc comment, or a doc attribute (which may
-# include a file), on one line or split by rustfmt, in any Rust file git lists (tracked, or untracked and not ignored);
+# include a file), on one line or split by rustfmt, in any Rust file git lists (tracked, or untracked and not ignored)
+# but the trees tests/fixtures plants, which no crate holds;
 # where git cannot tell, one may. Our own code: D-031, "doc example scan".
 doc_examples() {
     local status=0
@@ -362,7 +363,7 @@ doc_examples() {
         -e '^[[:space:]]*//[/!]([[:space:]]{4,}|[[:space:]]*'$'\t'')[^[:space:]]' \
         -e '^[[:space:]]*/\*[*!]' \
         -e '(^[[:space:]]*|,[[:space:]]*|#!?\[(.*[^[:alnum:]_])?)doc[[:space:]]*=' \
-        -- '*.rs' || status=$?
+        -- '*.rs' ':!tests/fixtures' || status=$?
     ((status != 1))
 }
 
@@ -448,7 +449,7 @@ sandboxed() {
     local v
     for v in SSH_AUTH_SOCK SSH_AGENT_PID SSH_ASKPASS SUDO_ASKPASS GIT_ASKPASS GPG_AGENT_INFO GNUPGHOME DISPLAY \
         WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME \
-        XDG_CACHE_HOME BRAIN_DIR PINAX_DIR GH_TOKEN GITHUB_TOKEN; do
+        XDG_CACHE_HOME PINAX_DIR GH_TOKEN GITHUB_TOKEN; do
         args+=(--unsetenv "$v")
     done
     bwrap "${args[@]}" "$here/scripts/dev" __inside "$@"

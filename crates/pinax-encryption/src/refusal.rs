@@ -1,24 +1,16 @@
-//! The command-class refusal table (brain.py §D7: `_state_refusal`, `_state_message`).
-
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 
 use crate::state::{CryptState, Remedy};
 
-/// What a command does with the store, as far as its crypt state goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommandClass {
-    /// It changes the store (a page, the log, a commit, a sync).
     Writer,
-    /// It reads pages.
     PageReader,
-    /// A `--json` read with a contract, which answers a locked store with its own document.
     ContractRead,
-    /// Anything else: it reads no page, or answers every state itself.
     Other,
 }
 
-/// The refusal `class` gets in a store in `state`, or `None` when the command runs.
 pub fn refusal(class: CommandClass, state: &CryptState) -> Option<Refusal> {
     let refused = matches!(
         (class, state),
@@ -28,14 +20,12 @@ pub fn refusal(class: CommandClass, state: &CryptState) -> Option<Refusal> {
     refused.then(|| state_refusal(state)).flatten()
 }
 
-/// The refusal of a command that met a file still ciphertext at `path` (brain's `main`, catching `StoreLocked`).
 pub fn still_ciphertext(path: &RelPath) -> Refusal {
     let unlock = Remedy::Unlock { hooks_first: false };
     let (command, note) = unlock.command().map_or(("pinax encrypt --unlock", ""), |(c, n, _)| (c, n));
     Refusal::new(RefusalCode::StoreLocked, format!("{path} is still ciphertext — run `{command}`{note}"))
 }
 
-// brain's `_state_message` (`CryptState::message`).
 fn state_refusal(state: &CryptState) -> Option<Refusal> {
     let code = match state {
         CryptState::Plain => RefusalCode::StorePlain,
@@ -65,7 +55,6 @@ mod tests {
         use CommandClass::*;
         let no_key = locked(Cause::NoKey, true);
         let states = [CryptState::Off, CryptState::Plain, no_key, CryptState::Unlocked];
-        // (class, refused in: off, plain, locked, unlocked)
         let table = [
             (Writer, [false, true, true, false]),
             (PageReader, [false, false, true, false]),

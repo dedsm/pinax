@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, porting, declaring, builtToGate, briefOf } from './harness.mjs'
+import { LOOP, EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, declaring, builtToGate, briefOf } from './harness.mjs'
 
 // ST63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
 // at on its line.

@@ -1,6 +1,3 @@
-//! The activity clock (brain.py 6993–7347, 7605–7926; `_warm` and `cmd_activity` 11985–12016): the date of each page's
-//! last substantive activity, the cache it keeps of what it folded, and the text and JSON `pinax activity` prints.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::Duration;
@@ -20,33 +17,22 @@ use crate::substance::{Substance, decode, log_net, log_targets, raw_body, stems,
 
 const CHUNK: usize = 200;
 
-/// The version of the clock's rules, which names its cache file: a cache of other rules is never read (brain's
-/// `ACTIVITY_ALGO`).
 pub const ALGO: u32 = 2;
 
-/// The remedy for a degraded clock (brain's `TOKEN_TABLE['clock']`).
 pub const REMEDY: &str = "run `pinax activity --warm` (a shallow clone: git fetch --unshallow)";
 
-/// Whether the clock read the history.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Ok,
-    /// It could not, and why: every date is the page's `created`.
     Degraded(Degraded),
 }
 
-/// Why the clock could not read the history.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Degraded {
-    /// The store is no git repository.
     NotARepository,
-    /// A shallow clone: its history is incomplete.
     Shallow,
-    /// git could not say what the repository holds (its words).
     GitFailed(String),
-    /// A read of the history failed (`git <verb>: <why>`, or a blob that does not decrypt).
     ReadFailed(String),
-    /// The read ran past its time budget, this one.
     Overrun(Duration),
 }
 
@@ -57,24 +43,17 @@ impl fmt::Display for Degraded {
             Degraded::Shallow => f.write_str("shallow clone: the history is incomplete"),
             Degraded::GitFailed(why) => write!(f, "git failed: {why}"),
             Degraded::ReadFailed(why) => f.write_str(why),
-            // Python's `{:g}` of the seconds: 2 s, 0.5 s.
             Degraded::Overrun(budget) => write!(f, "time budget exceeded ({} s)", budget.as_secs_f64()),
         }
     }
 }
 
-/// What dates a page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Evidence {
-    /// Its `created` date.
     Created,
-    /// A commit that changed its substance.
     Commit(String),
-    /// A log line naming it, added by a commit.
     LogEntry(String),
-    /// A substantive change not committed yet.
     Uncommitted,
-    /// For an area: a descendant's activity.
     Descendant(RelPath, Box<Evidence>),
 }
 
@@ -91,25 +70,20 @@ impl fmt::Display for Evidence {
     }
 }
 
-/// A page's activity: its date, and what dates it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dated {
     pub date: Date,
     pub evidence: Evidence,
 }
 
-/// What the clock found: its state, and each page's activity (a page with no date has none).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Activity {
     pub state: State,
     pub dates: BTreeMap<RelPath, Dated>,
 }
 
-/// A page the clock dates: its path, and its frontmatter when it has any.
 pub type Dating<'a> = (&'a RelPath, Option<&'a Page>);
 
-/// Where the clock reads from: the store's history, the cache it keeps of it, the clock that says today and how long
-/// the read has taken, and the read's time budget (none: no limit, the full build).
 #[derive(Clone, Copy)]
 pub struct Sources<'a> {
     pub history: &'a dyn History,
@@ -131,12 +105,10 @@ struct Folded {
     dates: BTreeMap<RelPath, Entry>,
 }
 
-/// Every path of the store the history read covers: the page buckets, log.md and the log's archives.
 pub fn clock_paths() -> Vec<&'static str> {
     Bucket::ALL.iter().map(|b| b.dir()).chain([LOG_FILE, LOG_ARCHIVE_DIR]).collect()
 }
 
-/// The name of the cache file of these rules.
 pub fn cache_name() -> String {
     format!("activity-v{ALGO}.json")
 }
@@ -150,8 +122,6 @@ fn is_page_path(p: &RelPath) -> bool {
     p.ends_with(".md") && p.split_once('/').is_some_and(|(top, _)| Bucket::of_dir(top).is_some())
 }
 
-// brain's `_is_log_path`, which reads deeper than the archives `rotate-log` writes: a line moved into any of them is
-// no new entry.
 fn is_log_path(p: &RelPath) -> bool {
     let p = p.as_str();
     p == LOG_FILE || (p.starts_with(&format!("{LOG_ARCHIVE_DIR}/")) && p.ends_with(".md"))
@@ -181,7 +151,6 @@ impl<'a> Timer<'a> {
         Timer { clock, until: budget.map(|b| clock.elapsed() + b) }
     }
 
-    // brain's `_remaining`.
     fn left(&self) -> Result<Option<Duration>, Overrun> {
         let Some(until) = self.until else { return Ok(None) };
         match until.checked_sub(self.clock.elapsed()) {
@@ -206,8 +175,6 @@ fn apply(
                 if !(page || log) {
                     continue;
                 }
-                // A deleted log file's lines count as removed (a move out of it); a deleted page is read when the
-                // commit adds one, which it may have moved to.
                 let old_wanted = match change.kind {
                     ChangeKind::Modified => true,
                     ChangeKind::Deleted => log || adds_a_page,
@@ -277,8 +244,6 @@ fn apply(
                 folded.pages.insert(a.clone(), new_id[a].clone());
                 let (old, old_body) = read(Some(old_id[d]))?;
                 let (new, new_body) = read(Some(new_id[a]))?;
-                // Not substantive, and the body byte for byte the same: the change was confined to the frontmatter
-                // (the status line is substance).
                 if old == new && old_body == new_body {
                     fm_only.insert(a.clone());
                 }
@@ -314,8 +279,6 @@ fn apply(
             let stems = stems(&pages);
             for line in log_net(&logs) {
                 for path in log_targets(&line, &pages, &stems) {
-                    // Not when the commit changed only the page's frontmatter: a review stamp with a "reviewed [[p]]"
-                    // entry is no work. A body link rewrite or a reflow with an entry still counts.
                     if fm_only.contains(path) {
                         continue;
                     }
@@ -354,7 +317,6 @@ fn uncommitted(history: &dyn History, timer: &Timer<'_>) -> Result<BTreeSet<RelP
     Ok(fresh)
 }
 
-// The cache file's document, brain's, its keys sorted; a history entry is `[date, "commit" | "log", commit id]`.
 #[derive(Debug, Serialize, Deserialize)]
 struct CacheDoc {
     algo: u32,
@@ -367,7 +329,6 @@ struct CacheDoc {
 const COMMIT: &str = "commit";
 const LOG_ENTRY: &str = "log";
 
-// brain's `_cache_read`.
 fn cache_read(cache: &dyn ActivityCache) -> Option<(String, Folded)> {
     let doc: CacheDoc = serde_json::from_slice(&cache.read(&cache_name())?).ok()?;
     if doc.algo != ALGO || doc.paths != clock_paths() {
@@ -406,8 +367,6 @@ fn cache_bytes(head: &str, folded: &Folded) -> Vec<u8> {
     serde_json::to_vec(&doc).expect("a map of strings serializes")
 }
 
-// brain's `_clock_history` and `_clock_uncommitted`. The cache is written once the history is read, before the working
-// tree is: a working-tree read that fails leaves a cache that is still right.
 fn history_read(sources: &Sources<'_>) -> Result<(BTreeMap<RelPath, Entry>, BTreeSet<RelPath>), Degraded> {
     let timer = Timer::start(sources.clock, sources.budget);
     let overrun = || Degraded::Overrun(sources.budget.unwrap_or_default());
@@ -445,7 +404,6 @@ fn history_read(sources: &Sources<'_>) -> Result<(BTreeMap<RelPath, Entry>, BTre
     }
 }
 
-/// Each page of `pages`' last activity, with the clock's state; today (the clock's) dates an uncommitted change.
 pub fn read(sources: &Sources<'_>, pages: &[Dating<'_>]) -> Activity {
     let today = sources.clock.today();
     let (state, hist, fresh) = match history_read(sources) {
@@ -474,7 +432,6 @@ pub fn read(sources: &Sources<'_>, pages: &[Dating<'_>]) -> Activity {
     Activity { state, dates }
 }
 
-/// The line a reader of quiet prints when the clock is degraded (none when it is ok): `q --stale` on stderr.
 pub fn warning(activity: &Activity) -> Option<String> {
     match &activity.state {
         State::Ok => None,
@@ -484,8 +441,6 @@ pub fn warning(activity: &Activity) -> Option<String> {
     }
 }
 
-/// `pinax activity`'s text: the degraded clock's note for stderr (none when it is ok), and one line per dated page
-/// for stdout, `<date>  <path>  (<evidence>)`, by path.
 pub fn text(activity: &Activity) -> (Option<String>, String) {
     let note = match &activity.state {
         State::Ok => None,
@@ -495,7 +450,6 @@ pub fn text(activity: &Activity) -> (Option<String>, String) {
     (note, lines)
 }
 
-/// The clock's state as the JSON outputs name it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ClockJson {
     pub state: &'static str,
@@ -503,21 +457,18 @@ pub struct ClockJson {
     pub detail: Option<String>,
 }
 
-/// One page's activity as `pinax activity --json` prints it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DatedJson {
     pub date: String,
     pub evidence: String,
 }
 
-/// `pinax activity --json`'s document (uncontracted, brain's shape): the clock, and each dated page by path.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ActivityJson {
     pub clock: ClockJson,
     pub pages: BTreeMap<String, DatedJson>,
 }
 
-/// The clock's state as JSON.
 pub fn clock_json(activity: &Activity) -> ClockJson {
     let (state, detail) = match &activity.state {
         State::Ok => ("ok", None),
@@ -526,7 +477,6 @@ pub fn clock_json(activity: &Activity) -> ClockJson {
     ClockJson { state, kind: "activity", detail }
 }
 
-/// `pinax activity --json`'s document.
 pub fn json(activity: &Activity) -> ActivityJson {
     let pages = activity
         .dates
@@ -675,7 +625,6 @@ mod tests {
     #[test]
     fn a_read_past_its_budget_is_degraded_and_writes_no_cache() {
         let (history, cache) = (history(), Kept::default());
-        // Each read of the elapsed time moves it on by a second: the two-second budget runs out mid-read.
         let clock = ticking(1000);
         let (state, px) = px_date(&history, &cache, &clock, Some(Duration::from_secs(2)));
         assert_eq!(state, State::Degraded(Degraded::Overrun(Duration::from_secs(2))));
@@ -698,7 +647,6 @@ mod tests {
         );
         assert!(limits.windows(2).all(|w| w[1] < w[0]), "the time left only shrinks: {limits:?}");
         let (history, cache) = (crate::clock::tests::history(), Kept::default());
-        // A clock that runs fast never overruns a read with no budget.
         let (state, _) = px_date(&history, &cache, &ticking(1_000_000), None);
         assert_eq!(state, State::Ok);
         assert!(history.limits.borrow().iter().all(Option::is_none));
@@ -710,15 +658,12 @@ mod tests {
         let (mut history, cache) = (history(), Kept::default());
         assert_eq!(px_date(&history, &cache, &clock, None).1, Some(date("2026-11-10")));
         assert_eq!(history.asked.take(), ["log -"]);
-        // the same head: nothing read
         assert_eq!(px_date(&history, &cache, &clock, None).1, Some(date("2026-11-10")));
         assert_eq!(history.asked.take(), Vec::<String>::new());
-        // a new commit: read from the cached head on
         history.commits.push(commit("c", "2026-12-01", vec![modified("projects/px.md", '2', '1')]));
         history.head = "c".repeat(40);
         assert_eq!(px_date(&history, &cache, &clock, None).1, Some(date("2026-12-01")));
         assert_eq!(history.asked.take(), [format!("ancestor {}", "b".repeat(40)), format!("log {}", "b".repeat(40))]);
-        // a head the cache's is no ancestor of (a reset): read whole
         history.commits.truncate(1);
         history.head = "a".repeat(40);
         assert_eq!(px_date(&history, &cache, &clock, None).1, Some(date("2026-11-01")));

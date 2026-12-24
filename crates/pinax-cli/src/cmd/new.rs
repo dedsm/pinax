@@ -1,5 +1,3 @@
-//! `pinax new KIND SLUG` (brain.py's `cmd_new`).
-
 use std::io::Write;
 
 use pinax_meetings::evidence::asked as evidence_asked;

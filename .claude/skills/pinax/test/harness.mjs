@@ -80,7 +80,7 @@ export const junit = (cases) =>
 // for there alone.
 const envOf = (dir, { copy = false } = {}) => {
   const env = { ...process.env }
-  for (const k of Object.keys(env)) if (/^(LOOP_|PINAX_|GIT_|CLAUDE_)/.test(k) || k === 'CLAUDECODE') delete env[k]
+  for (const k of Object.keys(env)) if (/^(LOOP_|PINAX_|GIT_|CLAUDE_|SKIP_)/.test(k) || k === 'CLAUDECODE') delete env[k]
   if (!copy) env.PINAX_LOOP = 'branch'
   return Object.assign(env, {
     FAKE_DIR: path.join(dir, 'fake'),
@@ -503,9 +503,10 @@ export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn n
   w.commit({ ...code, 'docs/design/epics/ep01-a.md': epic.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
 }
-// The planted epic with its story's line citing brain, and a Commands line naming `commands` when given.
-export const portingEpic = (ports = "Brain's behaviour (brain.py lines): 2–4, 7 (one line, `[1]` as D-001 has it), 8.5.", commands = []) =>
-  EPIC.replace('What the thing does.', `What the thing does.\n\n${ports}`).replace(
+// The planted epic with a paragraph of its own after the story's outcome (`more`), and a Commands line naming `commands`,
+// each when given.
+export const epicWith = ({ more = '', commands = [] } = {}) =>
+  EPIC.replace('What the thing does.', `What the thing does.${more && `\n\n${more}`}`).replace(
     /- \*\*Contexts\*\*: Kernel\n$/,
     `- **Contexts**: Kernel\n${commands.length ? `- **Commands**: ${commands.map((v) => `\`pinax ${v}\``).join(', ')}\n` : ''}`,
   )
@@ -516,12 +517,11 @@ export const atBase = (w, files, subject = 'chore: files the base holds') => {
   w.sh(['git', 'commit', '-q', '-m', subject])
   w.sh(['git', 'push', '-q', 'origin', 'main'])
 }
-// A world whose story cites brain.py lines, in the context Kernel, brain.py where the config's reference.file says
-// (`brain`, under the world's folder), its section where the epic reader says and its commands given; `texts`, given,
+// A world of `epicWith`'s epic, its story's section where the epic reader says and its commands given; `texts`, given,
 // are files origin/main holds.
-export const porting = (name, { brain = 'brain/brain.py', ports, commands = [], texts = {}, declaration } = {}) => {
-  const epic = portingEpic(ports, commands)
-  const w = world(name, { epic, declaration, config: (c) => { c.reference = { ...(c.reference || {}), file: path.join(BASE, name, brain) } } })
+export const storied = (name, { more, commands = [], texts = {}, declaration } = {}) => {
+  const epic = epicWith({ more, commands })
+  const w = world(name, { epic, declaration })
   if (Object.keys(texts).length) atBase(w, texts)
   const said = epicJson()
   said.story.commands = commands

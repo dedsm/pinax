@@ -1,6 +1,3 @@
-//! Milestones (brain.py 6689–6800, `_milestone_scan` and `_milestone_findings`): the checkbox lines under a page's
-//! `## Milestones` heading.
-
 use std::sync::LazyLock;
 
 use pinax_config::registry::WORK_KINDS;
@@ -14,7 +11,6 @@ use crate::py;
 use crate::rules;
 use crate::texts::PageTexts;
 
-/// The form a dated milestone takes.
 pub const MILESTONE_FORM: &str = "- [ ] YYYY-MM-DD — <text>";
 
 struct Patterns {
@@ -36,20 +32,14 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
     }
 });
 
-/// A checkbox line under `## Milestones`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Milestone {
-    /// Its line in the text, from 1.
     pub line: usize,
-    /// Whether it is ticked.
     pub ticked: bool,
-    /// Its date and its text, when it is a well-formed dated milestone.
     pub dated: Option<(Date, String)>,
-    /// The line as written, stripped, when it starts like a date but is not a well-formed dated milestone.
     pub near: Option<String>,
 }
 
-/// Every checkbox line under `## Milestones` in a whole page, or a body, whose texts are `texts`, in line order.
 pub fn scan(texts: &PageTexts) -> Vec<Milestone> {
     let (text, lintable) = (texts.blanked(), texts.lintable());
     let p = &*PATTERNS;
@@ -66,7 +56,6 @@ pub fn scan(texts: &PageTexts) -> Vec<Milestone> {
         }
         let Some(checkbox) = inside.then(|| p.checkbox.captures(line)).flatten() else { continue };
         let tick = checkbox.get(1).map_or("", |m| m.as_str());
-        // What follows the tick, as written: an inline code span in it is blanked in `line` alone.
         let rest = p.checkbox.captures(raw).unwrap_or(checkbox).get(2).map_or("", |m| m.as_str());
         let rest = py::rstrip(rest);
         let dated = p.dated.captures(rest).and_then(|c| {
@@ -79,17 +68,13 @@ pub fn scan(texts: &PageTexts) -> Vec<Milestone> {
     found
 }
 
-/// A milestone line that starts like a date but is not a well-formed dated milestone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NearMiss {
-    /// Its line in the page's text, from 1.
     pub line: usize,
-    /// The line as written, stripped.
     pub text: String,
 }
 
 impl NearMiss {
-    /// The finding of this near miss on the page at `path`, of `severity`.
     pub fn finding(&self, path: &RelPath, severity: Severity) -> Finding {
         let why = format!(
             "milestone line not understood: {} — a dated milestone reads `{MILESTONE_FORM}`: a real date, an em dash, \
@@ -100,9 +85,6 @@ impl NearMiss {
     }
 }
 
-/// The near misses of the page with frontmatter `page` whose texts are `texts`: each milestone line that starts like
-/// a date but is not a well-formed dated milestone, when the page holds work (a goal, an initiative, a project or an
-/// area); none on any other page.
 pub fn near_misses(page: &Page, texts: &PageTexts) -> Vec<NearMiss> {
     let works = page.text("kind").is_some_and(|k| WORK_KINDS.contains(&k));
     if !works {

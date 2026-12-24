@@ -1,5 +1,3 @@
-//! `pinax reindex [--check]` (brain.py's `cmd_reindex`, 3587–3612).
-
 use std::io::{self, Write};
 
 use pinax_kernel::refusal::Refusal;

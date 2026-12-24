@@ -1,6 +1,3 @@
-//! Effective activity and staleness (brain.py 7902–7913 `_effective_activity`, 7922–7924 `_live_children`, 7927–7950
-//! `_quiet`, 3791–3820 `_stale_paths`).
-
 use std::collections::BTreeSet;
 
 use pinax_kernel::date::Date;
@@ -15,7 +12,6 @@ fn is_kind(page: &Page, kind: Kind) -> bool {
     page.text("kind") == Some(kind.name())
 }
 
-/// `node`'s activity, or for an area the newest of its own and every descendant's among `pages`.
 pub fn effective(node: &Node, activity: &Activity, pages: &[Node]) -> Option<Dated> {
     let mut best = activity.dates.get(&node.0).cloned();
     if !is_kind(&node.1, Kind::Area) {
@@ -32,18 +28,14 @@ pub fn effective(node: &Node, activity: &Activity, pages: &[Node]) -> Option<Dat
     best
 }
 
-/// The live work among `pages` whose `parent` names `goal` (brain's `_live_children`).
 pub fn live_children<'a>(goal: &'a Node, pages: &'a [Node]) -> Vec<&'a Node> {
     pages
         .iter()
         .filter(|c| c.0 != goal.0 && is_live_work(&c.1))
-        // A child is a descendant of the goal among itself alone: its own `parent` names the goal.
         .filter(|c| !descendants(goal, std::slice::from_ref(*c)).is_empty())
         .collect()
 }
 
-/// The pages of `pages` quiet for more than `days` by `activity` on `today` (`q --stale`): live work, and with `all`
-/// every other page too.
 pub fn stale(pages: &[Node], activity: &Activity, today: Date, days: u64, all: bool) -> BTreeSet<RelPath> {
     let days_of = |node: &Node| effective(node, activity, pages).map(|d| today.days_since(d.date));
     let limit = i64::try_from(days).unwrap_or(i64::MAX);

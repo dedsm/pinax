@@ -1,6 +1,3 @@
-//! `pinax new KIND SLUG` (brain.py 3905–4362: the body skeletons and `cmd_new`; test_fast_fields, test_fast_dates,
-//! test_fast_horizon, test_fast_gate and the writer rows of test_slow_encryption).
-
 use pinax_spec::{Sandbox, fm};
 
 fn store() -> Sandbox {
@@ -285,7 +282,7 @@ tags: [person]
 
 ## Where we overlap
 
-<!-- Pages in this brain that involve them. -->
+<!-- Pages in this store that involve them. -->
 
 Part of [[people]].
 "###);
@@ -330,7 +327,6 @@ Part of [[orgs]].
 
 #[test]
 fn a_shape_tag_given_as_a_tag_still_gives_its_skeleton() {
-    // `--tags person` without the flag still gets the person shape (brain's pre-v16 behaviour).
     let s = store();
     let text = created(&s, &["resource", "sam-roe", "--tags", "person"], "resources/sam-roe.md");
     assert!(text.contains("\ntags: [person]\n"), "{text}");
@@ -383,7 +379,6 @@ fn a_parent_already_a_reference_is_kept() {
 
 #[test]
 fn done_stamps_finished() {
-    // test_fast_dates: `new --status done` stamps `finished` (the page reads as done everywhere).
     let s = store();
     let text = created(&s, &["project", "done", "--status", "done", "--due", "2026-12-10"], "projects/done.md");
     assert!(text.contains("\nstatus: done\n"), "{text}");
@@ -405,7 +400,6 @@ fn the_dates_are_the_clock_s() {
 fn the_title_is_the_slug_s_last_part_in_title_case() {
     let s = store();
     let text = created(&s, &["resource", "notes/v2x-it_s-ok"], "resources/notes/v2x-it_s-ok.md");
-    // Python's str.title(): every letter after a non-letter starts a word.
     assert!(text.starts_with("---\ntitle: V2X It_S Ok\n"), "{text}");
     let text = created(&s, &["resource", "2025-12-31-year-end"], "resources/2025-12-31-year-end.md");
     assert!(text.starts_with("---\ntitle: Year End\n"), "a date prefix is the file name's, not the title's: {text}");
@@ -453,7 +447,6 @@ fn a_value_outside_a_flag_s_choices_is_a_usage_error() {
 
 #[test]
 fn a_page_set_made_by_new_checks_clean() {
-    // test_fast_fields' UntouchedWithoutConfig.
     let s = store();
     created(&s, &["area", "example-area"], "areas/example-area.md");
     created(&s, &["goal", "example-goal", "--parent", "example-area"], "goals/example-goal.md");
@@ -688,7 +681,6 @@ fn a_goal_takes_a_horizon() {
 
 #[test]
 fn new_refuses_a_goal_that_does_not_reach_less_far_than_its_parent() {
-    // test_fast_horizon: test_new_takes_a_horizon_and_keeps_the_rule.
     let s = store();
     s.write("goals/g1.md", &fm("G1", "goal", "idea", &[], ""));
     assert_eq!(
@@ -758,7 +750,6 @@ fn a_link_out_of_the_store_is_never_written_through() {
 
 #[test]
 fn an_empty_digest_of_asks_for_no_shape() {
-    // brain tests the flag for truth.
     let s = store();
     let text = created(&s, &["resource", "plain", "--digest-of", ""], "resources/plain.md");
     assert!(!text.contains("tags:") && !text.contains("source:"), "{text}");

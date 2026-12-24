@@ -1,6 +1,3 @@
-//! The head every contract document starts with (brain.py 10293–10311 and 10400–10406: `_store_head`, `_ui_store`,
-//! `_doc_head`).
-
 use std::path::Path;
 
 use pinax_encryption::state::CryptState;
@@ -34,19 +31,13 @@ pub struct StoreHead {
     pub remedy: Option<String>,
 }
 
-/// What the StoreHead is computed from: the store, when there is one, its crypt state and its stamp.
 #[derive(Clone, Copy, Debug)]
 pub enum Store<'a> {
-    /// No directory, or an empty one.
     Absent,
-    Present {
-        state: &'a CryptState,
-        version: &'a StoreVersion,
-    },
+    Present { state: &'a CryptState, version: &'a StoreVersion },
 }
 
 impl StoreHead {
-    /// The head of the store at `path` (absolute, its links resolved).
     pub fn of(path: &Path, store: Store<'_>) -> StoreHead {
         let path = path.display().to_string();
         let head = |state, version, remedy| StoreHead {
@@ -74,7 +65,6 @@ impl StoreHead {
         }
     }
 
-    /// Whether the store's pages can be read: it is there and not locked.
     pub fn readable(&self) -> bool {
         matches!(self.state, HeadState::Unlocked | HeadState::Plain)
     }
@@ -87,7 +77,6 @@ fn number(version: &StoreVersion) -> Option<i64> {
     }
 }
 
-/// When a document was made: today's date and the local time with its offset (`isoformat(timespec="seconds")`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Made {
     pub date: String,
@@ -95,7 +84,6 @@ pub struct Made {
 }
 
 impl Made {
-    /// A document made at the local date-time `now`, `offset` from UTC.
     pub fn at(now: LocalDateTime, offset: UtcOffset) -> Made {
         Made { date: now.date().to_string(), generated_at: format!("{now}{offset}") }
     }

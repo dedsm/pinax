@@ -1,7 +1,3 @@
-//! The build loop's table of the declaration (A5), as JSON at `.claude/skills/pinax/loop/declaration.json`. The loop
-//! runs on the host's node with no packages, so it reads this table instead of the TOML and keeps no copy of its own
-//! (AGENTS.md rule 4, D-005).
-
 use serde::Serialize;
 use strum::VariantArray;
 

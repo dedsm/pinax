@@ -1,9 +1,5 @@
-//! The message `pinax commit` writes without `-m` (brain.py `_commit_message`; test_fast_commit_msg).
-
 use pinax_spec::{STAMP, Sandbox, fm};
 
-// A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
-// the message alone, whatever the files hold.
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.passing_hooks_store();

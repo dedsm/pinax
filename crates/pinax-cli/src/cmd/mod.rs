@@ -1,5 +1,3 @@
-//! The verbs: each a function over the values the root chose for it, returning the exit status or why it stopped.
-
 mod activity;
 mod capture;
 mod check;
@@ -76,7 +74,6 @@ pub fn meetings_in(config: &Result<Resolved, Unavailable>) -> Result<(), Refusal
 pub struct Context<'a> {
     pub clock: &'a dyn Clock,
     pub store: &'a Path,
-    // The store a bare `pinax` reaches, which init's first commit need not name.
     pub bare_store: Option<&'a Path>,
     pub cwd: &'a Path,
     pub files: &'a dyn StoreFiles,
@@ -91,9 +88,7 @@ pub struct Context<'a> {
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
     pub home: Option<&'a Path>,
-    // XDG_CONFIG_HOME and XDG_STATE_HOME, as the root read them: where brain kept this machine's files.
     pub config_home: Option<&'a Path>,
-    pub state_home: Option<&'a Path>,
     pub fixed_clock: bool,
     pub attr_source_set: bool,
     pub exe: Result<&'a Path, &'a str>,
@@ -149,7 +144,6 @@ impl Context<'_> {
         read(Settings::of(&config), false, self.tasks)
     }
 
-    // brain's `_crypt_state()`: a locked store whose hooks git would not run says to install them first.
     pub fn crypt_state(&self) -> CryptState {
         let state = self.crypt_state_without_hooks();
         match state {
@@ -170,7 +164,6 @@ impl Context<'_> {
         }
     }
 
-    // brain's `_crypt_state(hooks=False)`: what a hook itself asks.
     pub fn crypt_state_without_hooks(&self) -> CryptState {
         crypt_state(self.store, self.repo, self.revisions, self.files)
     }
@@ -182,13 +175,11 @@ fn rel_path(rel: &Path) -> Option<RelPath> {
 
 static MEETINGS_MOC: MeetingsMoc = MeetingsMoc;
 
-// The one list `reindex`, `reindex --staged` and `commit` read (whose generated files are never foreign).
 fn generated_files(cx: &Context<'_>) -> Vec<&'static dyn GeneratedFile> {
     let meetings = cx.meetings().is_ok().then_some(&MEETINGS_MOC as &dyn GeneratedFile);
     DIRECTORIES.iter().map(|d| d as &dyn GeneratedFile).chain(meetings).collect()
 }
 
-// brain's `_crypt_state(...) != "off"`.
 fn encrypted(state: &CryptState) -> impl Fn(&RelPath) -> bool + use<> {
     let repository = *state != CryptState::Off;
     move |path: &RelPath| repository && !is_plaintext_path(path)
@@ -204,7 +195,6 @@ fn unreadable(path: &RelPath, error: ReadError) -> Refusal {
 pub use hooks::install_hooks;
 
 #[derive(Debug)]
-// `run` says a Stop once, as `pinax: <why>`.
 pub enum Stop {
     Refused(Refusal),
     Failed(String),

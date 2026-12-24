@@ -1,18 +1,12 @@
-//! The note `check` gives when the store's stamp is not the CLI's format (brain.py's `cmd_check`, 3327–3335) and the
-//! stamp `version --stamp` writes (`cmd_version`, 3421–3428).
-
 use std::fmt;
 
 use pinax_kernel::store::{StoreWriter, WriteError};
 
 use crate::version::{CLI_VERSION, STAMP, Stamp, StoreVersion};
 
-/// What a store whose stamp is not the CLI's format is told to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Remedy {
-    /// The store is newer than this CLI: the machine has not been rebuilt.
     Rebuild,
-    /// The store is behind (or never stamped): `sync` brings it to the CLI's format.
     Sync,
 }
 
@@ -25,11 +19,9 @@ impl fmt::Display for Remedy {
     }
 }
 
-/// The note on a stamp that differs from the CLI's format. Its text is `store is <seen>, CLI expects v23 — <remedy>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StampNote {
     seen: String,
-    /// What to do about it.
     pub remedy: Remedy,
 }
 
@@ -39,9 +31,6 @@ impl fmt::Display for StampNote {
     }
 }
 
-/// The note `store` earns: none when it is at the CLI's format. A locked stamp is not drift, the version being
-/// unknown rather than different. It is a note, never an error: a rebuild ships a new CLI before `sync` runs, and the
-/// gate must not block in that window.
 pub fn note(store: &StoreVersion) -> Option<StampNote> {
     match store {
         StoreVersion::Locked => None,
@@ -54,17 +43,14 @@ pub fn note(store: &StoreVersion) -> Option<StampNote> {
     }
 }
 
-/// What `version --stamp` prints once the stamp is written: `stamped .pinax-version = v23`.
 pub fn stamped_line() -> String {
     format!("stamped {STAMP} = v{CLI_VERSION}")
 }
 
-/// The stamp's text: the CLI's format, a whole number and a newline.
 pub fn text() -> String {
     format!("{CLI_VERSION}\n")
 }
 
-/// Writes the stamp.
 pub fn write(writer: &dyn StoreWriter) -> Result<(), WriteError> {
     writer.write(&STAMP, text().as_bytes())
 }

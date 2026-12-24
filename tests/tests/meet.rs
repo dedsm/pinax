@@ -1,11 +1,6 @@
-//! `pinax meet` (brain.py 5332–5814: `_topic_id`, `_topics_of`, `_series_state`, `_resolve_series`, the Promises region,
-//! `_meeting_body`, `_refresh_meeting_text`, `_meet_prep`, `cmd_meet`, `_add_topic`, `_plan_meet`; 624–645, the cadence;
-//! test_fast_series' Topics, Meet and SeriesState, test_fast_plan's meet --topic).
-
 use pinax_spec::{Run, Sandbox, fm, meeting_with, task};
 use serde_json::json;
 
-// brain's workload day.
 const DAY: &str = "2026-12-09";
 
 const SID: &str = "n-0000a1";
@@ -180,8 +175,6 @@ fn switched_off_meetings_refuse_meet() {
 
 #[test]
 fn open_topics_carry_forward_by_identity() {
-    // brain's scenario over three meetings: what the second carries from the first, then what the third carries
-    // once the second is held with edits
     let s = store();
     meeting(&s, "2026-12-02", "done", &["still open", "covered", "~~dropped~~", "old words", "q"], &[]);
     let first = s.read(&path("2026-12-02"));
@@ -298,7 +291,6 @@ fn an_empty_promises_region_says_why() {
 #[test]
 fn a_topic_goes_on_the_next_meeting() {
     let s = store();
-    // created 2026-12-01, weekly, no meeting yet: the cadence's date (12-08) has passed, so the next one is today's
     let run = meet(&s, &["pat-doe", "--topic", "  agree   the date "]).ok();
     assert_eq!(run.stdout, format!("{}\n", path(DAY)));
     let text = s.read(&path(DAY));
@@ -382,7 +374,6 @@ fn series_lists_every_series_where_it_stands() {
         &fm("No cadence", "resource", "active", &["series"], "with:\n  - \"[[sam-roe]]\"\n"),
     );
     let run = meet(&s, &["--series"]).ok();
-    // by next meeting (none last), the archived last: the standup's next (12-08) has passed, so it is overdue
     assert_eq!(
         run.stdout,
         "n-0000b2  Standup  last — · next 2026-12-08 · overdue\nn-0000a1  1:1 with Pat  last 2026-12-02 · next \
@@ -403,7 +394,6 @@ fn carry_finding(date: &str) -> String {
 
 #[test]
 fn a_meeting_missing_an_open_topic_is_a_warning_in_check() {
-    // brain's CarryRule: outside the gate the carry is a warning, naming the topic and the remedy
     let s = store();
     meeting(&s, "2026-12-02", "done", &["carry me"], &[]);
     meeting(&s, "2026-12-09", "planned", &[], &[]);
@@ -429,10 +419,8 @@ fn drop_carry(s: &Sandbox, date: &str) {
 
 #[test]
 fn the_carry_rule_in_the_gate() {
-    // brain's Carry.test_the_carry_rule_in_the_gate: a meeting after the latest held one owes every open topic
     let s = Sandbox::new().at(DAY).with_dstask();
     s.hooked_store();
-    // the person, then the series and its held meeting: N2 keeps them out of one commit
     s.person("pat-doe");
     s.commit_all_past_the_gate("resources: 1 file");
     s.series(SID, "1:1 with Pat", &["pat-doe"]);
@@ -469,7 +457,6 @@ fn the_carry_rule_in_the_gate() {
 
 #[test]
 fn a_topic_goes_to_the_date_the_cadence_gives_when_it_is_still_ahead() {
-    // brain's test_a_topic_without_a_date_goes_to_the_next_meeting: held 12-07, weekly, so the next is 12-14
     let s = store();
     meeting(&s, "2026-12-07", "done", &[], &[]);
     let run = meet(&s, &["pat-doe", "--topic", "ask about the plan"]).ok();
@@ -480,7 +467,6 @@ fn a_topic_goes_to_the_date_the_cadence_gives_when_it_is_still_ahead() {
 
 #[test]
 fn grace_days_hold_off_overdue() {
-    // next 12-08 (created 12-01, weekly), today 12-09: overdue without grace, not with a day of it
     let s = store();
     let overdue = |s: &Sandbox| meet(s, &["--series"]).ok().stdout.contains("· overdue");
     assert!(overdue(&s), "no grace");

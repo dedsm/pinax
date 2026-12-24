@@ -1,6 +1,3 @@
-//! The state lint (brain.py 1946–2210, `_state_lint` and `_state_lint_page`): a page's body restating what a tracker
-//! holds.
-
 use std::sync::LazyLock;
 
 use pinax_kernel::finding::{Finding, Severity};
@@ -18,32 +15,23 @@ const EXEMPT_SECTIONS: [&str; 5] = ["decisions", "drift", "tracker", "execution 
 
 const STRIKETHROUGH: &str = "~~";
 
-/// The mark of a genuine citation the rules would misread.
 pub const ESCAPE: &str = "<!-- state-ok -->";
 
-/// A rule of the state lint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, EnumIter, IntoStaticStr)]
 #[strum(serialize_all = "kebab-case")]
 pub enum StateRule {
-    /// An issue key next to a tracker status.
     KeyNearStatus,
-    /// A PR number next to a PR state.
     PrLedger,
-    /// A count of issues by state.
     IssueTally,
-    /// A progress ratio.
     Ratio,
-    /// A project's tracker status.
     ProjectStatus,
 }
 
 impl StateRule {
-    /// Its name, as a finding prints it.
     pub fn name(self) -> &'static str {
         self.into()
     }
 
-    /// What a reading of it is.
     pub fn why(self) -> &'static str {
         match self {
             StateRule::KeyNearStatus => "an issue key next to a tracker status",
@@ -81,7 +69,6 @@ impl StateRule {
             Pattern::One(one) => return one.find(line).map(|m| py::strip(m.as_str()).to_owned()),
             Pattern::Near(left, right, gap) => (left, right, gap),
         };
-        // Python measures the gap in characters.
         let at = |byte: usize| line[..byte].chars().count();
         left.find_iter(line).find_map(|a| {
             right.find_iter(line).find_map(|b| {
@@ -99,19 +86,14 @@ enum Pattern {
     Near(Regex, Regex, usize),
 }
 
-/// A line of a page that reads like a tracker's standings.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reading {
-    /// Its line in the page's text, from 1.
     pub line: usize,
-    /// The rule it breaks.
     pub rule: StateRule,
-    /// What the rule matched.
     pub evidence: String,
 }
 
 impl Reading {
-    /// The finding of this reading on the page at `path`, of `severity`.
     pub fn finding(&self, path: &RelPath, severity: Severity) -> Finding {
         let message = format!(
             "state reading [{}] — {}: {}. The tracker holds the standings; this page holds the design. Cite the id \
@@ -148,8 +130,6 @@ fn body_start(text: &str) -> usize {
     }
 }
 
-/// Every state reading in the body of a whole page whose texts are `texts`, in line order and, on a line, in the
-/// rules' order: a rule matches the text as the lints read it, and the text as written holds a line's marks.
 pub fn readings(texts: &PageTexts) -> Vec<Reading> {
     let (text, lintable) = (texts.raw(), texts.lintable());
     let start = body_start(text);
@@ -222,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reading_s_finding_quotes_its_evidence_as_python_does() {
+    fn a_reading_s_finding_quotes_its_evidence() {
         let path = RelPath::new("projects/p.md").expect("a path");
         let reading = Reading { line: 3, rule: StateRule::Ratio, evidence: "it's 1/2 done".to_owned() };
         let finding = reading.finding(&path, Severity::Warning);

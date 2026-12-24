@@ -1,5 +1,5 @@
 # An agent's SessionStart hook: pinax's store health and the store page this workspace belongs to, given to the session
-# as the agent's hook protocol asks (brain.nix's claude and antigravity health hooks). Its one argument names the agent,
+# as the agent's hook protocol asks. Its one argument names the agent,
 # claude-code or antigravity; the agent's hook input is on stdin. It always exits 0, so a broken store never blocks a
 # session, and says a broken run rather than nothing. It acts on pinax's exit statuses alone, never on the words it
 # prints: health --hook exits 0 with nothing to report, 1 with tokens (their lines printed), 2 when it broke.

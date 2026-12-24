@@ -76,10 +76,10 @@ ended the previous match.
 ### doc example scan (`scripts/dev`, `doc_examples`)
 Whether the doctests would run any test is rustdoc's to say, but asking it is the build the scan saves: rustdoc compiles
 every library before it collects one example. `git grep` over the Rust files git lists (tracked, or untracked and not
-ignored) looks for what rustdoc may read as one: a fence anywhere on a `///` or `//!` comment's line (a list item's, a
+ignored) but the trees `tests/fixtures/` plants, which no crate holds, looks for what rustdoc may read as one: a fence anywhere on a `///` or `//!` comment's line (a list item's, a
 blockquote's) or an indented code block in one, a block doc comment, a doc attribute on one line or split by rustfmt
 (whose text, or included file, it cannot follow). It over-counts on purpose (a `text` fence, three backticks inside a
-line, a list continued four spaces deep, a fixture's Rust): an extra run costs the time saved, a missed example would go
+line, a list continued four spaces deep): an extra run costs the time saved, a missed example would go
 unrun. Where git cannot answer, the doctests run.
 
 ### published glob containment (`tools/archcheck`, `paths.rs`, `check_published`)
@@ -97,7 +97,32 @@ saves), and a test that took git-crypt away would fail where a store built in pl
 rewrites an entry's file-system data without hashing its content through the filter (`update-index --refresh` keeps an
 entry it finds unchanged as it was, and relaxing `core.checkStat` would change how pinax's own git calls judge a file in
 every test). gix-index does it, but its dependency tree is compiled by every check share for a dozen lines over the
-index's fixed entry layout (versions 2 and 3) and its SHA-1 trailer (sha1_smol, in the workspace already).
+index's fixed entry layout (versions 2 and 3) and its SHA-1 trailer (sha1_smol, in the workspace already). Each working
+file is first dated two seconds back: git reads the content of a file as new as its index.
+
+### a path resolved in part (`pinax-fs`, `store.rs`)
+A store's key resolves the links in the longest leading part of its path that exists and keeps the rest as written, so
+a link to the default store is the default store. `std::fs::canonicalize` fails on a path that does not exist, and no
+crate found resolves one in part.
+
+### paths as the root reads them (`pinax-cli`, `root.rs`)
+`~` is the home the environment was read with, and `..` is taken away from the text. `std::path::absolute` keeps the
+`..` and reads the process's working directory.
+
+### the unlock lock's wait (`pinax-gitcrypt`, `lock.rs`)
+The non-blocking lock is polled until a deadline: std offers no lock with a timeout, and no crate is worth the loop.
+
+### JSON escaped past ASCII (`pinax-views`, `contract.rs`)
+The contracts' text escapes every character past ASCII, which serde_json's formatter does not; its string writer alone
+is changed.
+
+### images among links (`pinax-links`, `wikilink.rs`)
+A link that a `!` comes before is an image. The regex crate has no lookbehind, so such a match is passed over and the
+search goes on from the next character.
+
+### git's similarity (`pinax-activity`, `renames.rs`)
+Pages are encrypted, so git's own rename detection would compare ciphertext. Deleted and added files are paired by
+their decrypted lines, equal blobs first.
 
 ## Rejected
 

@@ -1,7 +1,3 @@
-//! `pinax log` and `pinax rotate-log` (brain.py `cmd_log`, `_log_insert`, `_append_log_entry`, `_recent_log`, `_archived_log`,
-//! `_log_entry_groups`, `cmd_rotate_log`, `msg_rotate_log`; the log cases of test_fast_encryption and test_slow_encryption,
-//! the rotate cases of test_slow_activity and test_fast_commit_msg).
-
 use pinax_spec::{Run, Sandbox, fm};
 
 const NOW: &str = "2026-12-09T12:00:00Z";
@@ -225,7 +221,6 @@ fn past_the_threshold_it_keeps_the_newest_150_entries() {
     let all = entries(397, &[]);
     let lines: Vec<&str> = all.lines().collect();
     assert_eq!(s.read("log.md"), format!("{HEADER}{}\n", lines[..150].join("\n")));
-    // 2026-12-08 back 341 days is 2026-01-01: entries 0..=341 are 2026's
     assert_eq!(s.read("log-archive/2026.md"), format!("{}{}\n", archive_header("2026"), lines[150..342].join("\n")));
     assert_eq!(s.read("log-archive/2025.md"), format!("{}{}\n", archive_header("2025"), lines[342..].join("\n")));
 }
@@ -305,7 +300,6 @@ fn long_entries_shrink_what_stays_until_the_log_fits() {
     let s = store();
     let note: Vec<String> = (1..15).map(|i| format!("  line {i}")).collect();
     let note: Vec<&str> = note.iter().map(String::as_str).collect();
-    // 40 entries of 15 lines: keeping 26 makes 4 + 390 lines, within 400
     s.write("log.md", &format!("{HEADER}{}", entries(40, &note)));
     let run = rotate(&s, &[]).ok();
     assert!(
@@ -321,7 +315,6 @@ fn what_stays_never_shrinks_below_20_entries() {
     let s = store();
     let note: Vec<String> = (1..30).map(|i| format!("  line {i}")).collect();
     let note: Vec<&str> = note.iter().map(String::as_str).collect();
-    // 25 entries of 30 lines: even 20 of them run past 400 lines
     s.write("log.md", &format!("{HEADER}{}", entries(25, &note)));
     let run = rotate(&s, &[]).ok();
     assert!(

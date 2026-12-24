@@ -1,5 +1,3 @@
-//! Running an outside program, the one place a process starts (brain.py's `_run`).
-
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -9,7 +7,6 @@ use std::time::Duration;
 
 use wait_timeout::ChildExt;
 
-/// A program to run: its arguments, working directory, removed variables, stdin and timeout.
 #[derive(Clone, Debug)]
 pub struct Command {
     program: OsString,
@@ -21,43 +18,28 @@ pub struct Command {
     timeout: Option<Duration>,
 }
 
-/// What running a program came to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RunOutcome {
-    /// It ran and exited 0.
     Ok(Output),
-    /// It did not start, was killed by a signal, or exited non-zero.
     Unavailable(Failure),
-    /// It ran past its timeout and was killed.
-    TimedOut {
-        /// `<program>: timed out after <seconds>s`.
-        detail: String,
-    },
+    TimedOut { detail: String },
 }
 
-/// What a program that exited 0 printed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
     pub stdout: Vec<u8>,
-    /// Its stderr, decoded as UTF-8 with what is not replaced.
     pub stderr: String,
 }
 
-/// Why a program was unavailable.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
-    /// One line: `<program>: not found`, `<program>: <the system's reason>`, the first non-blank line of its stderr,
-    /// or `<program>: exit <status>`.
     pub detail: String,
-    /// Its exit status, when it exited; `None` when it never started or a signal ended it.
     pub exit: Option<i32>,
-    /// What it printed before it failed.
     pub stdout: Vec<u8>,
     pub stderr: String,
 }
 
 impl Failure {
-    /// Whether the program never ran to an exit of its own: it did not start, or a signal ended it.
     pub fn did_not_run(&self) -> bool {
         self.exit.is_none()
     }
@@ -68,7 +50,6 @@ impl Failure {
 }
 
 impl RunOutcome {
-    /// Whether the program did not run to an exit of its own: it did not start, a signal ended it, or it timed out.
     pub fn did_not_run(&self) -> bool {
         match self {
             RunOutcome::Ok(_) => false,
@@ -77,7 +58,6 @@ impl RunOutcome {
         }
     }
 
-    /// Its stdout when it exited 0.
     pub fn ok(self) -> Option<Vec<u8>> {
         match self {
             RunOutcome::Ok(out) => Some(out.stdout),
@@ -85,7 +65,6 @@ impl RunOutcome {
         }
     }
 
-    /// The one line that says why it did not exit 0, `None` when it did.
     pub fn detail(&self) -> Option<&str> {
         match self {
             RunOutcome::Ok(_) => None,
@@ -96,8 +75,6 @@ impl RunOutcome {
 }
 
 impl Command {
-    /// `program`, with no arguments, in this process's working directory, inheriting its environment, reading nothing,
-    /// with no timeout.
     pub fn new(program: impl Into<OsString>) -> Command {
         Command {
             program: program.into(),
@@ -110,7 +87,6 @@ impl Command {
         }
     }
 
-    /// The same command, with `args` after the ones it has.
     pub fn args<I, S>(mut self, args: I) -> Command
     where
         I: IntoIterator<Item = S>,
@@ -120,13 +96,11 @@ impl Command {
         self
     }
 
-    /// The same command, run in `dir`.
     pub fn current_dir(mut self, dir: impl Into<PathBuf>) -> Command {
         self.cwd = Some(dir.into());
         self
     }
 
-    /// The same command, without the variables `keys` names in its environment.
     pub fn env_remove<I, S>(mut self, keys: I) -> Command
     where
         I: IntoIterator<Item = S>,
@@ -136,25 +110,22 @@ impl Command {
         self
     }
 
-    /// The same command, with the variable `key` set to `value` in its environment (after any removal).
     pub fn env(mut self, key: impl Into<OsString>, value: impl Into<OsString>) -> Command {
         self.set.push((key.into(), value.into()));
         self
     }
 
-    /// The same command, reading `bytes` on stdin.
     pub fn stdin(mut self, bytes: impl Into<Vec<u8>>) -> Command {
         self.stdin = Some(bytes.into());
         self
     }
 
-    /// The same command, killed and reported as timed out once it has run for `limit`.
     pub fn timeout(mut self, limit: Duration) -> Command {
         self.timeout = Some(limit);
         self
     }
 
-    /// Runs it to its end (or its timeout), its stdout and stderr captured.
+    // D-042
     pub fn run(&self) -> RunOutcome {
         let name = Path::new(&self.program).display().to_string();
         let mut c = std::process::Command::new(&self.program);
@@ -175,11 +146,8 @@ impl Command {
             Ok(child) => child,
             Err(e) => return RunOutcome::Unavailable(Failure::without_output(spawn_detail(&name, &e))),
         };
-        // stdin is written and stdout and stderr are read on threads of their own, so no pipe fills while the
-        // others wait.
         let writer = self.stdin.clone().and_then(|bytes| {
             let mut pipe = child.stdin.take()?;
-            // A program that exits without reading all of its input closes the pipe: that is its business.
             Some(thread::spawn(move || drop(pipe.write_all(&bytes))))
         });
         let stdout = child.stdout.take().map(reader::<ChildStdout>);
@@ -187,7 +155,6 @@ impl Command {
         let status = match wait(&mut child, self.timeout) {
             Ok(Some(status)) => status,
             Ok(None) => {
-                // Killed: a program it started may still hold the pipes, so their readers are left, not joined.
                 let seconds = self.timeout.map(|t| t.as_secs_f64()).unwrap_or_default();
                 return RunOutcome::TimedOut { detail: format!("{name}: timed out after {seconds}s") };
             }
@@ -214,8 +181,6 @@ impl Command {
 }
 
 impl Command {
-    /// Starts it and leaves it running on its own: no input, output discarded, in a process group of its own, never
-    /// waited for; its timeout does not apply. Why it did not start, in one line, when it did not.
     pub fn detach(&self) -> Result<(), String> {
         use std::os::unix::process::CommandExt;
         let name = Path::new(&self.program).display().to_string();
@@ -230,12 +195,10 @@ impl Command {
         for (key, value) in &self.set {
             c.env(key, value);
         }
-        // Left running: the caller returns at once.
         c.spawn().map(drop).map_err(|e| spawn_detail(&name, &e))
     }
 }
 
-// brain's `not found` for a path that names no program (or passes through a file that is no directory).
 fn spawn_detail(name: &str, e: &io::Error) -> String {
     match e.kind() {
         io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => format!("{name}: not found"),
@@ -250,7 +213,6 @@ fn wait(child: &mut Child, limit: Option<Duration>) -> io::Result<Option<std::pr
     match child.wait_timeout(limit)? {
         Some(status) => Ok(Some(status)),
         None => {
-            // It may have ended between the wait and the kill: either way it is reaped below.
             let _ = child.kill();
             child.wait()?;
             Ok(None)
@@ -261,7 +223,6 @@ fn wait(child: &mut Child, limit: Option<Duration>) -> io::Result<Option<std::pr
 fn reader<R: Read + Send + 'static>(mut pipe: R) -> JoinHandle<Vec<u8>> {
     thread::spawn(move || {
         let mut bytes = Vec::new();
-        // A read that fails part way keeps what came before it.
         let _ = pipe.read_to_end(&mut bytes);
         bytes
     })
@@ -285,10 +246,8 @@ mod tests {
         let fifo = dir.path().join("fifo");
         let fifo_arg = fifo.to_str().expect("UTF-8");
         assert!(Command::new("mkfifo").args([fifo_arg]).run().ok().is_some(), "a FIFO");
-        // Its stdin is empty and its stdout no pipe of ours: it reads nothing and writes only where it is told.
         let script = "exec >\"$1\"; read -r line; printf '%s|%s' \"$0\" \"$line\"";
         sh(script).args(["warm", fifo_arg]).detach().expect("started");
-        // Reading the FIFO waits for the program to write it and close it: no sleep.
         assert_eq!(std::fs::read_to_string(&fifo).expect("its output"), "warm|");
         let missing = Command::new("/nonexistent/pinax").detach();
         assert_eq!(missing, Err("/nonexistent/pinax: not found".to_owned()));
@@ -330,7 +289,6 @@ mod tests {
 
     #[test]
     fn a_program_past_its_timeout_is_killed_and_timed_out() {
-        // A real process killed at a short timeout: the one case the binary cannot show.
         let out = sh("exec sleep 30").timeout(Duration::from_millis(50)).run();
         assert_eq!(out, RunOutcome::TimedOut { detail: "sh: timed out after 0.05s".to_owned() });
         assert!(out.did_not_run() && out.clone().ok().is_none());
@@ -343,7 +301,6 @@ mod tests {
 
     #[test]
     fn removed_variables_are_not_inherited_and_the_directory_is_its_own() {
-        // HOME is set wherever the tests run (scripts/dev's sandbox sets its own); PATH stays, to find sh.
         let out = sh("printf '%s|' \"${HOME:-unset}\"; pwd").env_remove(["HOME"]).current_dir("/").run().ok();
         assert_eq!(out, Some(b"unset|/\n".to_vec()));
     }

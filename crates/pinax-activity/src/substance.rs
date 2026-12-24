@@ -1,6 +1,3 @@
-//! What counts as a change (brain.py 7057–7166: `_fold`, `_decode`, `_substance`, `_raw_body`, `_log_diff`, `_log_net`,
-//! `_stem_index`, `_log_targets`).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -52,8 +49,6 @@ fn log_diff(old: Option<&str>, new: Option<&str>) -> (Vec<String>, Vec<(String, 
     (removed, added)
 }
 
-// Compared folded, so a reflow or a link rewrite adds nothing; the lines the commit removes from any of them are
-// pooled first, so a line moved within a file or between files (a rotation into log-archive/) is not new.
 pub(crate) fn log_net(changes: &[(Option<String>, Option<String>)]) -> Vec<String> {
     let diffs: Vec<_> = changes.iter().map(|(old, new)| log_diff(old.as_deref(), new.as_deref())).collect();
     let mut pool: BTreeMap<&str, usize> = BTreeMap::new();
@@ -82,7 +77,6 @@ pub(crate) fn stems(pages: &BTreeSet<RelPath>) -> BTreeMap<&str, Vec<&RelPath>> 
     found
 }
 
-// A path form must be a page, a bare stem must name exactly one, as the linter resolves them.
 pub(crate) fn log_targets<'p>(
     line: &str,
     pages: &'p BTreeSet<RelPath>,
@@ -114,19 +108,15 @@ mod tests {
     fn what_is_substantive() {
         let page = "---\ntitle: T\nstatus: active\nverified: 2026-11-01\n---\n\n# T\n\nwork\n";
         let base = substance(Some(page));
-        // a stamp is no substance; the status line is
         assert_eq!(substance(Some(&page.replace("2026-11-01", "2026-12-01"))), base);
         assert_ne!(substance(Some(&page.replace("active", "done"))), base);
-        // a reflow, a blank line, a link rewrite and CRLF are none; a word is
         assert_eq!(substance(Some(&page.replace("work", "  work  \n\n"))), base);
         assert_eq!(substance(Some(&decode(page.replace('\n', "\r\n").as_bytes()))), base);
         let linked = page.replace("work", "work on [[a]]");
         assert_eq!(substance(Some(&linked.replace("[[a]]", "[[b|x]]"))), substance(Some(&linked)));
         assert_ne!(substance(Some(&page.replace("work", "worked"))), base);
-        // a generated region is no substance
         let region = format!("{page}<!-- BEGIN generated: g -->\nPR #1 merged\n<!-- END generated -->\n");
         assert_eq!(substance(Some(&region)), base);
-        // a page without frontmatter is all body; an absent one has none
         assert_eq!(substance(Some("# x\n")), (None, vec!["#x".to_owned()]));
         assert_eq!(substance(None), (None, Vec::new()));
     }
@@ -135,14 +125,11 @@ mod tests {
     fn the_lines_a_commit_adds_to_the_log() {
         let old = "# Log\n\n- 2026-11-01 — a [[x]]\n";
         assert_eq!(log_net(&[(some(old), some(&format!("{old}- 2026-11-02 — b\n")))]), ["- 2026-11-02 — b"]);
-        // a reflow and a link rewrite add nothing
         assert!(log_net(&[(some(old), some(&old.replace("[[x]]", "[[y]]  ")))]).is_empty());
-        // a line moved between files is not new; a line beside it is
         let archive = "# Archive\n";
         let moved = (some(old), some("# Log\n\n- 2026-12-01 — c\n"));
         let into = (some(archive), some(&format!("{archive}- 2026-11-01 — a [[x]]\n")));
         assert_eq!(log_net(&[moved, into]), ["- 2026-12-01 — c"]);
-        // a deleted file's lines are removed
         assert!(log_net(&[(some(old), None), (None, some(old))]).is_empty());
     }
 

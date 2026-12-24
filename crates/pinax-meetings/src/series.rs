@@ -1,6 +1,3 @@
-//! The series shape of `new resource --series --with P [--cadence --grace-days --dstask-tag]` (brain.py 4216–4256,
-//! `cmd_new`'s series branch).
-
 use pinax_kernel::date::{Date, LocalDateTime};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_pages::fields::{coerce, field};
@@ -11,12 +8,9 @@ use pinax_pages::shapes::ShapeCreator;
 
 use crate::neutral::{derive, taken};
 
-/// The series flags of `new`, as given.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Flags<'a> {
-    /// `--series`.
     pub series: bool,
-    /// `--with`: a person, or a comma list of them.
     pub with: Option<&'a str>,
     pub cadence: Option<&'a str>,
     pub grace_days: Option<&'a str>,
@@ -27,9 +21,6 @@ fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-/// The series `flags` ask `new <kind>` for, created at `at` (today `today`), or none when `--series` is not given;
-/// refused, in brain's order, when it is asked of a kind but a resource, when a series flag comes without it, when
-/// it has no `--with`, and when a value is one its field refuses.
 pub fn asked(kind: Kind, flags: &Flags<'_>, at: LocalDateTime, today: Date) -> Result<Option<Series>, Refusal> {
     if flags.series && kind != Kind::Resource {
         return Err(bad("--series applies to `new resource`"));
@@ -64,7 +55,6 @@ pub fn asked(kind: Kind, flags: &Flags<'_>, at: LocalDateTime, today: Date) -> R
     Ok(Some(Series { fields, at }))
 }
 
-/// A series to create: its shape fields, coerced, and when it is created.
 #[derive(Clone, Debug)]
 pub struct Series {
     fields: Vec<(&'static str, Value)>,
@@ -117,7 +107,7 @@ mod tests {
     }
 
     #[test]
-    fn the_flags_in_brains_order() {
+    fn the_flags_in_order() {
         let series = Flags { series: true, with: Some("pat"), ..Flags::default() };
         assert_eq!(refused(Kind::Project, series), "--series applies to `new resource`");
         assert_eq!(

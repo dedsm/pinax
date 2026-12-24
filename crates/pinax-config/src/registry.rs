@@ -1,6 +1,3 @@
-//! The registry: every configuration key, declared once (brain.py `CONFIG_KEYS`, `LOCAL_ONLY_KEYS`,
-//! `ALL_CONFIG_KEYS`).
-
 use std::fmt;
 use std::sync::LazyLock;
 
@@ -12,83 +9,53 @@ use strum::{VariantArray, VariantNames};
 use crate::switches::{ContextSwitch, Switch};
 use crate::value::Value;
 
-/// One configuration key.
 #[derive(Debug)]
 pub struct ConfigKey {
-    /// Its dotted name: `quiet.focus`.
     pub key: &'static str,
-    /// What a value must be.
     pub rule: Rule,
-    /// The value in force when no file sets it.
     pub default: Value,
-    /// Which file may set it.
     pub scope: Scope,
-    /// What overrides it below a command-line flag, or empty (brain's `overridable_by`).
     pub overridable_by: &'static str,
-    /// One line on what it does.
     pub doc: &'static str,
-    /// What a value may be, in words, where the rule alone would not say it well (brain's `note`).
     pub note: Option<&'static str>,
 }
 
 impl ConfigKey {
-    /// The same key, with `note` saying what a value may be.
     fn noted(self, note: &'static str) -> ConfigKey {
         ConfigKey { note: Some(note), ..self }
     }
 }
 
-/// Which file may set a key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
-    /// pinax.toml: the store's own setting, the same on every machine.
     Store,
-    /// pinax.toml, and the store's table in a machine's local.toml (brain's `notify.*`, and Pinax's
-    /// `activity.budget_seconds` and `hooks.warm`).
     Machine,
-    /// A machine's local.toml alone: refused in pinax.toml (brain's `LOCAL_ONLY_KEYS`).
     LocalOnly,
 }
 
-/// What a key's value must be.
 #[derive(Debug)]
 pub enum Rule {
-    /// An integer from `lo` to `hi`, both included.
     Int { lo: i64, hi: i64 },
-    /// `true` or `false`.
     Bool,
-    /// A string, one of `choices`.
     Choice { choices: &'static [&'static str] },
-    /// A string matching `pattern` (the empty string too, when `allow_empty`).
     Text { pattern: Pattern, allow_empty: bool },
-    /// A TOML date, unquoted.
     Date,
-    /// An array of strings.
     List(ListRule),
 }
 
-/// What a list key's value must be.
 #[derive(Debug)]
 pub struct ListRule {
-    /// Whether it must hold at least one item.
     pub nonempty: bool,
-    /// What each item must be.
     pub items: Items,
 }
 
-/// What each item of a list must be.
 #[derive(Debug)]
 pub enum Items {
-    /// One of these.
     Subset(&'static [&'static str]),
-    /// A string matching this.
     Matching(Pattern),
-    /// A frontmatter field's name: a string matching this, and not a field built into the CLI (which the caller
-    /// names: the field registry is the Pages context's).
     FieldName(Pattern),
 }
 
-/// A regular expression a whole value must match (Python's `re.fullmatch`), shown in messages as written.
 #[derive(Debug)]
 pub struct Pattern {
     source: &'static str,
@@ -96,14 +63,11 @@ pub struct Pattern {
 }
 
 impl Pattern {
-    /// The pattern `source`, which must be a valid regular expression: the registry's own, so a typo fails its
-    /// first test.
     fn new(source: &'static str) -> Pattern {
         let whole = Regex::new(&format!(r"\A(?:{source})\z")).expect("a registry pattern is a valid regex");
         Pattern { source, whole }
     }
 
-    /// Whether all of `text` matches.
     pub fn matches(&self, text: &str) -> bool {
         self.whole.is_match(text)
     }
@@ -115,18 +79,14 @@ impl fmt::Display for Pattern {
     }
 }
 
-/// Every key, in brain's order.
 pub fn keys() -> &'static [ConfigKey] {
     &REGISTRY
 }
 
-/// The key named `name`, if the registry has it.
 pub fn key(name: &str) -> Option<&'static ConfigKey> {
     REGISTRY.iter().find(|k| k.key == name)
 }
 
-/// The names one level below `prefix` (every top-level name for an empty one), sorted: `limits` → `active`,
-/// `focus`, `tracking`.
 pub fn children(prefix: &str) -> Vec<&'static str> {
     below(prefix, REGISTRY.iter().map(|k| k.key))
 }
@@ -143,8 +103,6 @@ fn below(prefix: &str, names: impl Iterator<Item = &'static str>) -> Vec<&'stati
     names
 }
 
-/// The manual's table of the keys (`config`): each key in the registry's order, its default, and what it sets, with
-/// the file that may set it when that is not pinax.toml alone.
 pub struct KeysTable;
 
 impl ManualTable for KeysTable {
@@ -164,20 +122,15 @@ impl ManualTable for KeysTable {
     }
 }
 
-/// The kinds of page that hold work: what a work-kind key may name, and the pages whose milestones a check reads.
 pub const WORK_KINDS: &[&str] = &["goal", "initiative", "project", "area"];
-/// What `notify.repeat` may be: every slot with something to say, or only when it changed.
 pub const REPEATS: &[&str] = &["always", "change"];
-/// The weekdays a day-list key (`notify.days`) may name, Monday first.
 pub const DAYS: &[&str] = &["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const TAG: &str = r"[A-Za-z0-9_.-]+";
 const QUIET_OVER: &str = "page or ancestor `quiet_days`";
 const LOCAL: &str = "local.toml";
 const TAG_NOTE: &str = "letters, digits, _ . -";
 
-/// The names pinax.toml is cleared of: brain's interface's settings, which `pinax sync` removes (D-039).
 pub const CLEARED_OF_STORE: &[&str] = &["ui"];
-/// The names a store's table in local.toml is cleared of, which only its owner removes (D-039).
 pub const CLEARED_OF_MACHINE: &[&str] = &["ui", "session"];
 
 fn list(items: &[&str]) -> Value {
@@ -243,7 +196,6 @@ fn switch(context: ContextSwitch) -> ConfigKey {
     choice(context.key(), Switch::Auto.into(), Switch::VARIANTS, Scope::Store, "", context.doc())
 }
 
-// brain's `_limit_keys`: the keys' names are written out, so each is found by a search for it.
 fn limits(names: [&'static str; 5], kinds: &[&str], statuses: &[&str], attentions: &[&str]) -> [ConfigKey; 5] {
     let [max, kinds_key, statuses_key, attentions_key, owner] = names;
     [
@@ -421,7 +373,7 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
                 0,
                 600,
                 "",
-                "seconds the activity clock may spend on one read before it gives a partial result; 0 = no limit",
+                "seconds the activity clock may spend on one read before it dates every page by its created date; 0 = no limit",
             )
         },
         choice(
@@ -469,7 +421,7 @@ mod tests {
     }
 
     #[test]
-    fn the_local_only_keys_are_brains_and_the_machine_keys_brains_and_pinaxs() {
+    fn the_local_only_keys_and_the_machine_keys_are_these() {
         let of = |scope| keys().iter().filter(|k| k.scope == scope).map(|k| k.key).collect::<Vec<_>>();
         assert_eq!(of(Scope::LocalOnly), ["tasks.enabled"]);
         assert_eq!(

@@ -1,5 +1,3 @@
-//! `pinax today` and the clock the binary runs on (brain.py `_clock`, `cmd_today`; test_fast_clock).
-
 use pinax_spec::{Run, Sandbox};
 
 const EAST: &str = "<+14>-14";
@@ -44,7 +42,6 @@ fn today_prints_the_date_of_the_fixed_clock_and_announces_it() {
 
 #[test]
 fn the_harness_clock_is_the_default_instant() {
-    // DEFAULT_NOW ends in `Z`: brain's `fromisoformat` accepts it, and so does Pinax.
     let run = Sandbox::new().pinax(&["today"]).ok();
     assert_eq!(run.stdout, "2026-01-15\n");
     announced_once(&run);
@@ -52,7 +49,6 @@ fn the_harness_clock_is_the_default_instant() {
 
 #[test]
 fn a_date_alone_is_that_local_date_in_every_zone() {
-    // 12:00 local: never read as midnight or noon UTC, which would move the date in a zone far from UTC.
     for tz in ["UTC", EAST, WEST, CET] {
         let run = today("2030-01-02", tz);
         assert_eq!(run.stdout, "2030-01-02\n", "PINAX_NOW=2030-01-02 in TZ={tz}");
@@ -76,7 +72,6 @@ fn a_date_and_time_without_an_offset_is_local_time_as_given() {
 #[test]
 fn an_offset_is_converted_to_local_time() {
     let cases = [
-        // (PINAX_NOW, TZ, the local date)
         ("2030-01-02T23:30:00-05:00", "UTC", "2030-01-03"),
         ("2030-01-03T01:00+02:00", "UTC", "2030-01-02"),
         ("2030-01-02T23:30Z", EAST, "2030-01-03"),

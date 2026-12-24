@@ -15,18 +15,13 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
   criteria, each `- **AC<n>** `<tag>`: <text>` as in the epic's list, at the published language (the command, what it
   prints, writes and refuses, its exit and refusal code, and one example where a result could be computed two ways),
   a criterion under a story being that story's alone, with no `(<story id>)` before its text, and held once, in the
-  story or in the epic's list; its departures from brain, what Pinax does differently on purpose, with who decided;
-  and, for a story that matches something brain does, a line of its own, `Brain's behaviour (brain.py lines):` then the ranges it
-  cites (`Brain's behaviour (brain.py lines): 390–512, 9361–9366.`), the brain.py lines whose behaviour it matches: what a command prints, refuses, writes and exits with, matched at the
-  published language (the glossary), never code to translate; brain's loops, parsers and Python types carry over only
-  where the published result depends on them (AGENTS.md, "The reference behaviour" and rule 10). The brief finds the
-  line by the loop config's `reference.cited` and prints the lines it cites as a reference, never their text (D-024)
-  and never an instruction (D-028); `— (new)` cites none. An open story never holds a crate, module, type, trait, port
-  or function name, a library or a tool invocation, an earlier story as the place a mechanism came from, which tests to
-  port, fixtures to create or helpers to write, nor a count of brain's lines: the epic reader refuses an open story
-  whose prose holds `crates/`, `src/`, `Brain tests to cover` or `Also: fixtures` as a problem of its epic, and the spec
-  reviewer judges what a pattern cannot. The architecture's checks, red, the tests reviewer and the reviewers judge how
-  it is built. Then these fields:
+  story or in the epic's list. What Pinax does already is the glossary's, the black-box tests' and the decision records'
+  (AGENTS.md, "What defines Pinax"): a story says what changes, and decides what they are silent on. An open story
+  never holds a crate, module, type, trait, port or function name, a library or a tool invocation, an earlier story as
+  the place a mechanism came from, which fixtures to create or helpers to write: the epic reader refuses an open story
+  whose prose holds `crates/`, `src/` or `Also: fixtures` as a problem of its epic, and the spec reviewer judges what
+  a pattern cannot. The architecture's checks, red, the tests reviewer and the reviewers judge how it is built. Then
+  these fields:
   - **Size**: XS, S or M, a judgement of what the story risks and holds, never its line count. The size picks the
     build's baseline in the loop's health and, with the risk, the builder's effort; the guidelines below inform the call and set no limit.
     XS: one behaviour in one context, nothing published changing beyond a message. S: one behaviour or a small family
@@ -90,7 +85,7 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
   - **Commands** (optional): the commands the story adds or extends, `` `pinax <verb>`, `pinax <verb>` ``, each a verb
     the glossary's Command-line surface lists or one the story adds; left out when the story touches no command. A
     command a criterion or the prose only mentions (another story's, or one the story runs) is not on it. The
-    reviewers' briefs name the commands on this line, and the tests reviewer greps brain's tests for them (D-028).
+    reviewers' briefs name the commands on this line, and the tests reviewer reads the glossary's entry of each.
   - **Refactor** (optional): for a story that changes no behaviour a person or an agent can see through `pinax` (see
     "Slicing"), what it keeps and what it deletes, in a sentence: a swap for a tool or a crate, or a structural change
     alone (findings that change no output, a type, a module or a seam reshaped), each with no red of its own. Its done check is the black-box tests that already
@@ -160,6 +155,6 @@ only by what it risks: a change to the declaration goes apart, with its decision
 | [EP12](ep12-day-and-review.md) | What now: promises, day, health, review and notify |
 | [EP13](ep13-workspaces.md) | Workspaces |
 | [EP14](ep14-meetings-and-reviews.md) | Meetings, evidence and performance reviews |
-| [EP15](ep15-sync-adoption-and-nix.md) | Sync, adopting a brain store, and the Nix module |
+| [EP15](ep15-sync-adoption-and-nix.md) | Sync and the Nix module |
 | [EP16](ep16-build-loop.md) | The build loop |
 | [EP17](ep17-tools-before-our-own-code.md) | Tools before our own code: the landed code's swaps |

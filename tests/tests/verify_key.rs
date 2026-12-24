@@ -1,5 +1,3 @@
-//! `pinax encrypt --verify-key` (brain.py `_encrypt_verify_key`; brain's test_slow_encryption InitWithGpg case).
-
 use pinax_spec::{RECIPIENTS, Sandbox};
 
 fn gpg_store(s: &Sandbox) -> String {
@@ -63,7 +61,6 @@ fn a_recipient_that_is_no_regular_file_never_reaches_gpg() {
     let fpr = gpg_store(&s);
     let rel = format!("{RECIPIENTS}/{fpr}.gpg");
     std::fs::remove_file(s.store().join(&rel)).expect("setting up the test: the recipient file removed");
-    // A device that never ends: read whole, it would never reach gpg at all.
     std::os::unix::fs::symlink("/dev/zero", s.store().join(&rel)).expect("setting up the test: a link to a device");
     let run = s.pinax(&["encrypt", "--verify-key"]).code(1);
     assert_eq!(

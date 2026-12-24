@@ -1,6 +1,3 @@
-//! Claims and where a folder stands (brain.py 13465–13489, 13565–13592, 13625–13756, and `cmd_check`'s claim
-//! findings, 2616–2619 and 3312–3318).
-
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -19,15 +16,11 @@ use crate::file::File;
 use crate::identity::{Kind, Workspace};
 use crate::suggest::{areas, suggest};
 
-/// A `repos:` entry that is no workspace identity a shared store can use.
 pub const CLAIM: Rule = Rule::new("workspaces.claim");
-/// A workspace two live pages claim.
 pub const CLAIMED_TWICE: Rule = Rule::new("workspaces.claimed-twice");
 
-/// The field a page claims workspaces in.
 pub const FIELD: &str = "repos";
 
-/// The store's pages with frontmatter, by path, in discovery's order.
 pub type Pages = [(RelPath, Page)];
 
 static IDENTITY: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -37,8 +30,6 @@ static IDENTITY: LazyLock<Vec<Regex>> = LazyLock::new(|| {
         .collect()
 });
 
-/// Why `claim` (a `repos:` entry) is no identity a shared store can use, or none when it is one. An absolute path is
-/// refused because it names a place on one machine.
 pub fn claim_problem(claim: &str) -> Option<&'static str> {
     let c = strip(claim);
     if c.starts_with('/') {
@@ -60,7 +51,6 @@ fn repos(page: &Page) -> &[String] {
     }
 }
 
-/// The errors of the page at `path`: each `repos:` entry that is no identity.
 pub fn findings(path: &RelPath, page: &Page) -> Vec<Finding> {
     repos(page)
         .iter()
@@ -74,21 +64,16 @@ fn status_of(page: &Page) -> String {
     page.get("status").map_or_else(|| "None".to_owned(), Value::to_python_str)
 }
 
-/// Whether the page at `path` is finished: done, archived, or under `archive/`. A finished page claims nothing and
-/// is suggested for nothing.
 pub fn finished(path: &RelPath, page: &Page) -> bool {
     let finished = [Status::Done, Status::Archived].map(Status::name);
     page.text("status").is_some_and(|s| finished.contains(&s))
         || path.as_str().strip_prefix(Bucket::Archive.dir()).is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// Whether the page at `path` claims a workspace: a live page (not finished) with `repos` entries (brain.py 13478
-/// `_claims` of the one page).
 pub fn claims_one(path: &RelPath, page: &Page) -> bool {
     !finished(path, page) && !repos(page).is_empty()
 }
 
-/// Each claimed identity, a trailing `/` dropped, with the live pages that claim it in the store's order.
 pub fn claims(pages: &Pages) -> BTreeMap<String, Vec<&(RelPath, Page)>> {
     let mut out: BTreeMap<String, Vec<&(RelPath, Page)>> = BTreeMap::new();
     for entry in pages.iter().filter(|(path, page)| !finished(path, page)) {
@@ -103,7 +88,6 @@ fn named(owners: &[&(RelPath, Page)]) -> String {
     owners.iter().map(|(path, _)| reference(path.as_str())).collect::<Vec<_>>().join(", ")
 }
 
-/// An error for each workspace more than one live page claims: one live page per workspace.
 pub fn claimed_twice(pages: &Pages) -> Vec<Finding> {
     claims(pages)
         .into_iter()
@@ -119,15 +103,12 @@ pub fn claimed_twice(pages: &Pages) -> Vec<Finding> {
         .collect()
 }
 
-/// What `track` does with the page: it claims the workspace already, or adds the claim.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Track {
     Already,
     Adds,
 }
 
-/// Whether the page at `path` may claim `key` among `pages`: a finished page claims nothing, and a workspace another
-/// live page claims is refused (one page per workspace).
 pub fn track(path: &RelPath, page: &Page, key: &str, pages: &Pages) -> Result<Track, Refusal> {
     if finished(path, page) {
         let why = format!("{path} is {} — a finished page claims nothing", status_of(page));
@@ -145,7 +126,6 @@ pub fn track(path: &RelPath, page: &Page, key: &str, pages: &Pages) -> Result<Tr
     Ok(if repos(page).iter().any(|c| c == key) { Track::Already } else { Track::Adds })
 }
 
-/// Whether `ignore` may record `key`: a workspace a live page claims is that page's to release first.
 pub fn untracked(key: &str, pages: &Pages) -> Result<(), Refusal> {
     match claims(pages).get(key) {
         Some(owners) => Err(Refusal::new(
@@ -159,19 +139,13 @@ pub fn untracked(key: &str, pages: &Pages) -> Result<(), Refusal> {
     }
 }
 
-/// Where a folder stands: in the store itself, or in a workspace.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum Where {
-    /// The folder is the store, or inside it (`state` is always `store`).
-    Store {
-        state: &'static str,
-        dir: String,
-    },
+    Store { state: &'static str, dir: String },
     Workspace(Located),
 }
 
-/// A folder's workspace and its state.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Located {
     pub dir: String,
@@ -183,7 +157,6 @@ pub struct Located {
     pub state: State,
 }
 
-/// A workspace's state, `claim` the candidate that decided it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum State {
@@ -194,14 +167,10 @@ pub enum State {
 }
 
 impl Where {
-    /// The store itself, `dir` the folder.
     pub fn store(dir: &Path) -> Where {
         Where::Store { state: "store", dir: dir.display().to_string() }
     }
 
-    /// Where `dir` stands in `ws`, among the store's `pages`, workspaces.md read by `file` only when no page claims it,
-    /// on `today`: the live page that claims its most specific candidate, else the first candidate workspaces.md
-    /// ignores or snoozes past today, else undecided with the pages it looks like and the live areas.
     pub fn locate(
         dir: &Path,
         ws: &Workspace,
@@ -244,7 +213,6 @@ impl Where {
         Ok(located(State::Undecided { candidates: suggest(ws, pages), areas: areas(pages) }))
     }
 
-    /// `where`'s text, `store` the store's path as it is named (its links resolved).
     pub fn lines(&self, store: &Path) -> Vec<String> {
         let Where::Workspace(at) = self else {
             return vec![format!("inside the pinax store itself ({})", store.display())];
@@ -269,8 +237,6 @@ impl Where {
     }
 }
 
-/// `where --all`: every claim with the pages that make it, then every ignored and every snoozed workspace, each by
-/// its identity.
 pub fn all(pages: &Pages, file: &File) -> Vec<String> {
     let mut lines: Vec<String> =
         claims(pages).iter().map(|(key, owners)| format!("tracked   {key}  → {}", named(owners))).collect();

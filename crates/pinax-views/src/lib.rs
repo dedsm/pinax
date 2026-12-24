@@ -1,6 +1,3 @@
-//! Views: the published contracts (`pinax.<view>/<major>`), their head and their schemas, and the text renderings of
-//! the same computed views.
-
 pub mod contract;
 pub mod day;
 pub mod day_text;

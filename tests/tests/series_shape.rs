@@ -1,6 +1,3 @@
-//! `pinax new resource --series --with P` (brain.py 4206–4367, its series branch, and 5213–5266, the neutral ids and the
-//! sensitive set; test_fast_series' NeutralIds and NewShapes).
-
 use pinax_spec::{Run, Sandbox, fm, is_neutral, series_page};
 use serde_json::Value;
 

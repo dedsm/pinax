@@ -803,7 +803,7 @@ export const titleOf = (cfg, story, said, list) => {
 }
 
 // The story's outcome, from its section of its epic as HEAD holds it: the prose its heading opens with, up to its first
-// field, criterion or reference line; the first paragraph, and the list it opens when it ends with a colon.
+// field, criterion or the line an older story holds on what it matched; the first paragraph, and the list it opens when it ends with a colon.
 const outcomeOf = (root, said, tip) => {
   const id = said.story?.id
   const text = said.epic_path && id ? blobAt(root, tip, said.epic_path)?.toString('utf8') : null

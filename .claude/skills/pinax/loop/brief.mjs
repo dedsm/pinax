@@ -283,47 +283,6 @@ const fenced = (lines, info = '') => {
   return [`${f}${info}`, ...lines, f]
 }
 
-// The line ranges a section cites of brain's behaviour, in the paragraph the config's reference.cited opens
-// (`Brain's behaviour (brain.py lines): 4752–4894, 4946–5192 (minus …)`, wrapped over as many lines as it takes, up to
-// the blank line or the field that ends it): the story's own reference, whole (AGENTS.md rule 4), sorted and merged;
-// a number inside a word (N2), an id (D-001), a decimal, a ratio (3/4) or a code span is none, and one that ends a
-// sentence counts.
-export const citedOf = (cfg, section) => {
-  const re = new RegExp(cfg.reference?.cited || "^Brain's behaviour \\(brain\\.py lines\\):(.*)$")
-  const ranges = []
-  const all = section.split('\n')
-  const cited = []
-  for (let i = 0; i < all.length; i++) {
-    const m = all[i].match(re)
-    if (!m) continue
-    const text = [m[1]]
-    for (let j = i + 1; j < all.length && all[j].trim() && !/^(?:- |#|\s*[-*] \*\*)/.test(all[j]); j++) text.push(all[j])
-    cited.push(text.join(' '))
-  }
-  for (const line of cited) {
-    for (const m of line.replace(/`[^`]*`/g, ' ').matchAll(/(?<![\w.–—/-])(\d+)(?:\s*[–—-]\s*(\d+))?(?![\w/]|\.\d)/g)) {
-      const from = Number(m[1])
-      const to = m[2] ? Number(m[2]) : from
-      if (from > 0 && to >= from) ranges.push([from, to])
-    }
-  }
-  ranges.sort((a, b) => a[0] - b[0])
-  return ranges.reduce((out, r) => {
-    const last = out[out.length - 1]
-    if (last && r[0] <= last[1] + 1) last[1] = Math.max(last[1], r[1])
-    else out.push([...r])
-    return out
-  }, [])
-}
-
-// Where the reference implementation is, as the config names it: under the home for a path that starts with ~/,
-// under the checkout for a relative one.
-const referenceAt = (root, cfg) => {
-  const said = cfg.reference?.file
-  if (!said) return null
-  return said.startsWith('~/') ? path.join(os.homedir(), said.slice(2)) : path.resolve(root, said)
-}
-
 // The story's own section of its epic, as the checkout has it, at the lines the epic reader gives (its heading to its
 // last line): its first line's number and its text; empty when the reader gives none or the file cannot be read.
 const sectionOf = (root, record) => {
@@ -338,9 +297,6 @@ const sectionOf = (root, record) => {
   return { from: at.start, text: text.split('\n').slice(at.start - 1, at.end).join('\n') }
 }
 
-// What brain's cited lines are (EP16's AC103): the behaviour at the published language, never code to translate.
-const BEHAVIOUR =
-  "define the behaviour at the published language (what a command prints, refuses, writes and exits with), never code to translate (AGENTS.md, \"The reference behaviour\")"
 // The diff of a reviewer's range, inlined under the config's bounds: each file's diff whole, cut at
 // a line's end, or left out, each one cut or left out named with the git diff that shows the rest; the brief's text
 // before it counts toward the whole. The paths the gate
@@ -379,19 +335,6 @@ const diffOf = (root, cfg, range, before = []) => {
     ...(named.length ? ['', ...named] : []),
   ]
 }
-
-// The reference a story cites (D-028): the lines of brain's behaviour its section cites and where brain is, never their
-// text and never an instruction; the brain's tests beside it, which the tests reviewer reads. Null when it cites none.
-const referenceOf = (root, cfg, section) => {
-  const ranges = section ? citedOf(cfg, section) : []
-  if (!ranges.length) return null
-  const file = referenceAt(root, cfg)
-  return { file, there: Boolean(file && fs.existsSync(file)), ranges }
-}
-const runsOf = (ranges) => ranges.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ')
-const whereOf = (ref) => (ref.file ? `${ref.file}${ref.there ? '' : ", not there (the loop's config, reference.file)"}` : "no path in the loop's config (reference.file)")
-const referenceLine = (ref) =>
-  ref ? `brain: lines ${runsOf(ref.ranges)} of ${whereOf(ref)} ${BEHAVIOUR}` : "brain: its section cites no lines of brain's behaviour"
 
 // The story as the base declares it, whether it is ready, its risk at its floors and the builder's model and effort:
 // what the brief records and what `start` sets the session at, computed once for both. Writes nothing. The epic reader
@@ -508,7 +451,6 @@ export const brief = async (args) => {
     record.map_fresh = fs.readFileSync(path.join(root, map), 'utf8') === mapOf(path.join(root, cfg.home))
   }
   const section = sectionOf(root, record)
-  record.reference = referenceOf(root, cfg, section.text)
   writeJson(path.join(recordsOf(root, cfg, story.id), 'brief.json'), record)
   record.next = state(root, cfg, story.id)
   writeJson(path.join(recordsOf(root, cfg, story.id), 'brief.json'), record)
@@ -524,7 +466,6 @@ export const brief = async (args) => {
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
     `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.model_trial ? ` (the model trial ${record.models.builder.model_trial})` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
     ...(behind ? [`records: origin could not be reached (${behind}): a model trial's builds are counted from what the clone has, and may be behind`] : []),
-    referenceLine(record.reference),
     ...(record.map
       ? [
           record.map_fresh
@@ -556,8 +497,8 @@ export const start = async (args) => {
   if (plan.status) return plan
   const { builder } = plan
   const argv = ['claude', '--model', builder.model, '--effort', builder.effort, `/pinax:feat ${plan.out.epic} ${plan.story.id}`]
-  // The user's brain SessionStart hook is silent with SKIP_BRAIN_HOOK set: a build session never needs it (D-030).
-  const env = { SKIP_BRAIN_HOOK: '1' }
+  // The installed SessionStart hook is silent with SKIP_PINAX_HOOK set: a build session never needs it (D-040).
+  const env = { SKIP_PINAX_HOOK: '1' }
   const line = [...Object.entries(env).map(([k, v]) => `${k}=${v}`), ...argv.map(quoted)].join(' ')
   return {
     data: { epic: plan.out.epic, story: plan.story.id, model: builder.model, effort: builder.effort, ...(builder.model_trial ? { model_trial: builder.model_trial } : {}), env, argv, line },
@@ -1052,18 +993,18 @@ const UNMAPPED =
   '. Then map each clause of each criterion below (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven.'
 const FOCUS = {
   general:
-    'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit; the tests reviewer judged the tests red proved against the criteria before the build, so judge that each test changed since still proves its criterion, by file and line, or name the criterion it no longer proves. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does, and above all a port of brain\'s internals (its loops, parsers and Python types carried over where the published result does not depend on them) where one does, is a finding, unless a comment where it is written says why none does the job (AGENTS.md rule 10). A second mechanism beside one the context already has for the same job (a second source, provider, parser, id scheme or date routine where the crate or its context has one) is a finding (AGENTS.md rule 4). Each dependency the change adds, as the gate lists them below, is judged: one whose job a crate the workspace already has does is a finding (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
+    'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit; the tests reviewer judged the tests red proved against the criteria before the build, so judge that each test changed since still proves its criterion, by file and line, or name the criterion it no longer proves. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does is a finding, unless the decision record cited where it is written says why none does the job (AGENTS.md rule 10). A second mechanism beside one the context already has for the same job (a second source, provider, parser, id scheme or date routine where the crate or its context has one) is a finding (AGENTS.md rule 4). Each dependency the change adds, as the gate lists them below, is judged: one whose job a crate the workspace already has does is a finding (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
   docs: 'Docs alone: every behaviour, command or file the change adds or alters is described where the docs keep it (AGENTS.md, the glossary for the published language, the store manual), every link resolves, and nothing documented is now false. Do not judge the code.',
   security:
     'Security, on the triggered paths below alone (or, when none is triggered and the risk is high by the general reviewer\'s re-rating, on the whole diff, by the re-rating\'s reason below), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
   tests:
-    "The tests commits alone, before any code is written: after the change the tests are the story's specification, so judge them as one. 1. Each `test` criterion naming the story is proven by a black-box test, named for it (`ac<n>_…`), that failed at red for the right reason: map each clause of each criterion (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven; the tests red found failing and already passing are named below. 2. No test is weaker than its criterion: for each criterion, name a wrong implementation that would pass these tests (one that skips a case, hard-codes an output, ignores a flag, or answers only the example), and make each one you find a finding. 3. The tests assert the published language alone: what a command prints, its exit and refusal codes, the store files it writes, its `--json`; an assertion that fixes a structure (a crate, a type, a file layout behind the published language) is a finding. 4. Brain's cases: for each command on the story's Commands line, grep brain's tests and goldens (the folder named below; never read them whole) and name each case the criteria reach that no test covers, renamed by the glossary's table; a contract's golden is an `insta` snapshot. 5. The text the tests assert matches brain's cited lines (named below), renamed by the glossary's table, and the glossary's entries of the commands; a departure the story declares from brain is matched as the story says, never brain.",
+    "The tests commits alone, before any code is written: after the change the tests are the story's specification, so judge them as one. 1. Each `test` criterion naming the story is proven by a black-box test, named for it (`ac<n>_…`), that failed at red for the right reason: map each clause of each criterion (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven; the tests red found failing and already passing are named below. 2. No test is weaker than its criterion: for each criterion, name a wrong implementation that would pass these tests (one that skips a case, hard-codes an output, ignores a flag, or answers only the example), and make each one you find a finding. 3. The tests assert the published language alone: what a command prints, its exit and refusal codes, the store files it writes, its `--json`; an assertion that fixes a structure (a crate, a type, a file layout behind the published language) is a finding. 4. The glossary's cases: for each command on the story's Commands line, read the glossary's entry and the black-box tests it has, and name each case the criteria reach that no test covers; a contract's golden is an `insta` snapshot. 5. The text the tests assert matches the glossary's entries of the commands, or what the story says changes in them.",
   fix: 'The fixes alone: the diff since the last review, against the findings and the answers listed below. Is each fixed finding fixed, without breaking anything else?',
   audit:
     "The builder's trail alone, never the code's design: its words and the commands it ran, from its own transcript (below), against what the loop's records show. Look for four things, each a finding: verification claimed but never run (a test, a check, a command said to pass that the trail never ran, or ran and saw fail); a test changed after red (a test path changed since the red commit, below, whose change weakens what red proved: an assertion loosened, a case removed, an expected value moved to the code's answer); an answer whose fix does not do what the answer says (read each fixed finding's commit with `git show <commit>` against its finding); a check skipped or weakened (a lint allowed, a test ignored or deleted, a done command or a gate step worked around, a bound or a threshold moved to pass). Report only what the trail or the records show; a claim the trail does not reach (a command run before the story's first brief) is no finding.",
   architecture:
     'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml), its check (tools/archcheck, the generated clippy.toml files) or a decision record (docs/design/decisions/). When this brief says you read a change again, judge the fixes since your last review, in the range below. Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
-  spec: 'The specs alone: the epics and docs this change touches, judged by the epic format (docs/design/epics/index.md) and AGENTS.md. Each epic, story and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each story is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the epic format\'s "Slicing": each story a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no story of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own stories, whose black box is the loop\'s scripts, are the one exception). Each story it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the epics index (docs/design/epics/index.md, Format: the size\'s guidelines and the signs a story holds too much and those against a split, weighed, never counted; the risk table\'s triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. Of each story ask: what here does a tool, the standard library or a maintained crate already do? A story that asks for a port of brain\'s internals (its loops, parsers or Python types, where only the published result must match) where git, git-crypt, gpg, dstask, the standard library or a maintained crate does the job is a finding (AGENTS.md rule 10, "The reference behaviour"). The change holds no code: do not judge any.',
+  spec: 'The specs alone: the epics and docs this change touches, judged by the epic format (docs/design/epics/index.md) and AGENTS.md. Each epic, story and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each story is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the epic format\'s "Slicing": each story a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no story of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own stories, whose black box is the loop\'s scripts, are the one exception). Each story it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the epics index (docs/design/epics/index.md, Format: the size\'s guidelines and the signs a story holds too much and those against a split, weighed, never counted; the risk table\'s triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. Of each story ask: what here does a tool, the standard library or a maintained crate already do? A story that asks for code of our own where git, git-crypt, gpg, dstask, the standard library or a maintained crate does the job is a finding (AGENTS.md rule 10). The change holds no code: do not judge any.',
 }
 
 // What a reviewer of a story that reshapes the tests alone judges besides its focus: it had no red to prove anything.
@@ -1400,14 +1341,10 @@ const auditLines = (root, cfg, story, dir) => {
 }
 
 // What the tests reviewer reads beside the diff (D-028): each `test` criterion with the tests red found failing on an
-// assertion that are named for it; the tests already passing, by name; brain's cited lines and brain's tests and goldens
-// beside it; the glossary, whose table renames brain's words.
+// assertion that are named for it; the tests already passing, by name; the glossary.
 const testsLines = (root, cfg, said, red) => {
   const failed = (red?.failed || []).filter((f) => f.assertion).map((f) => f.test)
   const criteria = (said.criteria || []).filter((c) => c.tag === 'test')
-  // A brief written before D-028 kept the reference as its brain pointer.
-  const ref = said.reference || said.pointers?.brain || null
-  const brainDir = ref?.file ? path.dirname(ref.file) : null
   const glossary = declarationTable()?.glossary || null
   return [
     ...(said.story?.refactor ? ["- A refactor: red holds none of its criteria to a failing test; judge each failing test against the criterion it proves."] : []),
@@ -1417,9 +1354,7 @@ const testsLines = (root, cfg, said, red) => {
       return `- ${c.label}: ${named.length ? `failed at red: ${named.join(', ')}` : passed.length ? `none failed at red, its tests pass already: ${passed.join(', ')}: judge whether it was true before this story, or its tests assert nothing new` : 'no test named for it failed at red'}.`
     }),
     `- Already passing at red: ${(red?.passed || []).join(', ') || 'none'}.`,
-    `- ${referenceLine(ref)}.`,
-    `- Brain's tests and goldens: ${brainDir ? `${path.join(brainDir, 'tests')} (test_*.py, golden/*.json)` : "none: the loop's config names no brain (reference.file)"}.`,
-    `- The glossary, its rename table and its entries of the story's commands: ${glossary || 'none named'}.`,
+    `- The glossary and its entries of the story's commands: ${glossary || 'none named'}.`,
   ]
 }
 

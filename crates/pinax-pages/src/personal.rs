@@ -1,5 +1,3 @@
-//! PERSONAL.md's findings (brain.py 2666–2695, `_personal_findings`).
-
 use pinax_kernel::finding::Finding;
 use pinax_kernel::store::{ReadError, StoreFiles};
 

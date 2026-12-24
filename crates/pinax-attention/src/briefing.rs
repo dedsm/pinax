@@ -1,7 +1,3 @@
-//! The briefing (brain.py 7927–7953 `_quiet`, 6859–6880 `_goal_rollup`, 8237–8295 `_due_state` and `_date_items`,
-//! 8419–8444 `_balance`, 8485–8563 the sources, 8663–8706 dstask's tasks, 8617–8921 `_state`, 8932–8951 `_limit_segments`
-//! and `_summary_line`): one pass over the store's pages and tasks, giving what `day`, `health` and `review` show.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_activity::clock::{Activity, State};
@@ -25,7 +21,6 @@ use crate::limits::{Selected, groups};
 use crate::pick::{Candidate, More, Rank, pick};
 use crate::token::{Key, Token, TokenSource, sorted};
 
-/// A limit group, in the order the day lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum GroupKey {
@@ -40,7 +35,6 @@ impl GroupKey {
     }
 }
 
-/// A group: its key, its maximum (0: none) and the paths of the pages it counts, sorted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
     pub key: GroupKey,
@@ -49,13 +43,11 @@ pub struct Group {
 }
 
 impl Group {
-    /// Whether it has a maximum and counts more than it.
     pub fn over(&self) -> bool {
         self.max > 0 && self.items.len() > self.max
     }
 }
 
-/// Why an item is picked, in rank order (brain's `REASONS`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "snake_case")]
 pub enum Reason {
@@ -75,7 +67,6 @@ impl Reason {
     }
 }
 
-/// A place in the pick: its rank from 1, its reason and its item.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picked {
     pub rank: usize,
@@ -83,7 +74,6 @@ pub struct Picked {
     pub item: Item,
 }
 
-/// A source of the day, in the order the document lists them: the one list of their names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum SourceName {
@@ -100,40 +90,29 @@ impl SourceName {
     }
 }
 
-/// The store's repository, as far as the briefing reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Git {
     Repository,
     NotARepository,
-    /// git did not run, or could not say where the repository is: why.
     Failed(String),
 }
 
-/// Everything the briefing is computed from, read by the caller.
 pub struct Reading<'a> {
     pub today: Date,
-    /// The store's pages with frontmatter, each with its body's milestones.
     pub pages: &'a [Listed],
     pub activity: &'a Activity,
     pub config: &'a Resolved,
     pub tasks: &'a TaskRead,
-    /// The pages' mentions of tasks (Promises' `context::mentions`), read when there are tasks.
     pub mentions: &'a [Mention],
     pub git: Git,
     pub crypt: &'a CryptState,
-    /// The store's own state beside its pages, which the store tokens come from.
     pub upkeep: &'a Upkeep,
-    /// `health --stale N`: N over every page's quiet threshold.
     pub stale: Option<i64>,
-    /// The sensitive pages (the Meetings context's set): their items say so, and the summary counts them.
     pub sensitive: &'a BTreeSet<RelPath>,
-    /// The contexts' dated items (the meetings).
     pub dated: &'a [&'a dyn DatedSource],
-    /// The contexts' workload tokens (the `meetings` token).
     pub token_sources: &'a [&'a dyn TokenSource],
 }
 
-/// How a source the briefing read stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum SourceState {
@@ -153,8 +132,6 @@ impl SourceState {
         self.into()
     }
 
-    /// The state of the dstask source: the one named as Promises names the task read's state, so the day's
-    /// `sources.dstask.state` and meet's `tasks_state` are one word.
     pub fn of_tasks(read: ReadState) -> SourceState {
         *SourceState::VARIANTS
             .iter()
@@ -163,7 +140,6 @@ impl SourceState {
     }
 }
 
-/// A source: its state, and what it says of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Source {
     pub state: SourceState,
@@ -176,7 +152,6 @@ impl Source {
     }
 }
 
-/// The store's remote: how far it is ahead and behind, and when it last fetched.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Remote {
     pub source: Source,
@@ -185,14 +160,12 @@ pub struct Remote {
     pub ahead: Option<u64>,
 }
 
-/// The clock that dates the pages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum ClockKind {
     Activity,
 }
 
-/// What the briefing read, and how each stood.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sources {
     pub dstask: Source,
@@ -203,7 +176,6 @@ pub struct Sources {
     pub remote: Remote,
 }
 
-/// The depth line: deep on some counted pages while others are quiet or owed past their alert.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Balance {
     pub deep_on: Vec<RelPath>,
@@ -212,7 +184,6 @@ pub struct Balance {
     pub line: Option<String>,
 }
 
-/// The counts the summary line and a notification show.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Summary {
     pub overdue: usize,
@@ -230,12 +201,9 @@ pub struct Summary {
     pub first_pick: Option<String>,
     pub more: More,
     pub balance: Balance,
-    /// The ready-made summary line: it names no sensitive item, only counts.
     pub line: String,
 }
 
-/// A section of the day, in the order the document lists them: the one list of the sections, whose names the
-/// document's keys are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "snake_case")]
 pub enum Section {
@@ -258,7 +226,6 @@ impl Section {
     }
 }
 
-/// The sections' items.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sections {
     pub overdue: Vec<Item>,
@@ -275,7 +242,6 @@ pub struct Sections {
 }
 
 impl Sections {
-    /// The items of `section`.
     pub fn get(&self, section: Section) -> &[Item] {
         match section {
             Section::Overdue => &self.overdue,
@@ -293,8 +259,6 @@ impl Sections {
     }
 }
 
-/// A live goal of the quarter (brain's `_goal_rollup`): its live children, whether it stalled (it and every live child
-/// quiet past `quiet.goal_stall`) and whether it is orphaned (no live child).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GoalRollup {
     pub path: RelPath,
@@ -303,8 +267,6 @@ pub struct GoalRollup {
     pub orphaned: bool,
 }
 
-/// What the review reads beside the sections, from the same pass: each live work page's days since its effective
-/// activity, the live goals of the quarter, and the pages quiet past their threshold, quietest first.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Rollup {
     pub quiet_days: BTreeMap<RelPath, Option<i64>>,
@@ -312,8 +274,6 @@ pub struct Rollup {
     pub quiet: Vec<(RelPath, i64)>,
 }
 
-/// The briefing: the tokens, the limits with a maximum, the sources, the summary, the pick, the sections and the
-/// rollup.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Briefing {
     pub tokens: Vec<Token>,
@@ -417,7 +377,6 @@ impl Pass<'_> {
     }
 }
 
-/// The briefing of `reading`.
 pub fn briefing(reading: &Reading<'_>) -> Briefing {
     let (today, config, activity) = (reading.today, reading.config, reading.activity);
     let nodes: Vec<Node> = reading.pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
@@ -431,7 +390,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         let days = days_of(node);
         quiet_days.insert(node.0.clone(), days);
         if is_kind(node, Kind::Goal) {
-            continue; // a goal is stalled or orphaned, never quiet
+            continue;
         }
         let threshold = inheritance.resolve(node, PerPage::QuietDays, config);
         let threshold = match reading.stale {
@@ -496,7 +455,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         }
         if is_owed && let (Some(threshold), Some(age)) = (people.owed_alert(&item.people, item.age_days), item.age_days)
         {
-            // one item in both sections, as brain's: a waiting task I also owe shows the alert there too
             item.flag(Flag::OwedAlert);
             alerts.push((threshold, age));
         }
@@ -541,7 +499,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             add(pass.item(node), due, lead, planned);
         }
         for (date, text) in milestones {
-            // The page's identity and flags; a milestone has no quiet figures of its own.
             let mut item = Item::milestone(&node.0, &node.1, date, &text).with_flags_of(&pass.item(node));
             item.sensitive = pass.reading.sensitive.contains(&node.0);
             add(item, date, lead, planned);
@@ -822,7 +779,6 @@ fn balance(
     }
 }
 
-/// A limit's segment, as the summary line and the day's header show it: `<group> <count>/<max>`, ` ⚠` when over.
 pub fn limit_segment(key: GroupKey, count: usize, max: usize, over: bool) -> String {
     format!("{} {count}/{max}{}", key.name(), if over { " ⚠" } else { "" })
 }
@@ -913,8 +869,6 @@ fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
     tokens
 }
 
-/// The pages never verified (brain's `unverified`): live work with no `verified`, at least `verify.grace_days` old, or
-/// of no date; in the reading's order.
 pub fn unverified<'a>(reading: &Reading<'a>) -> Vec<&'a RelPath> {
     let grace = int(reading.config, "verify.grace_days");
     reading
@@ -950,7 +904,6 @@ fn summary_of_nothing(line: String) -> Summary {
     }
 }
 
-// brain's `_empty_state`'s shape.
 fn of_nothing(sources: Sources, tokens: Vec<Token>, line: String) -> Briefing {
     Briefing {
         tokens,
@@ -963,7 +916,6 @@ fn of_nothing(sources: Sources, tokens: Vec<Token>, line: String) -> Briefing {
     }
 }
 
-/// The briefing of no store at all (an empty or a missing directory), as brain's `_empty_state`.
 pub fn empty() -> Briefing {
     use SourceState as S;
     let off = || Source::new(S::Off, Some("no store".to_owned()));
@@ -978,8 +930,6 @@ pub fn empty() -> Briefing {
     of_nothing(sources, Vec::new(), "no pinax store".to_owned())
 }
 
-/// The briefing of a locked store, `crypt`, whose repository is `git` (brain's `_locked_state`): nothing read from the
-/// store, the `locked` token, and `hooks` first when git would not run the commit gate.
 pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
     use SourceState as S;
     let fix = crypt.remedy();
@@ -1039,7 +989,6 @@ mod tests {
         assert_eq!(due_state(d("2026-12-05"), today, 0, 14), Some((-4, vec![Flag::Overdue])));
         assert_eq!(due_state(d("2026-12-09"), today, 0, 14), Some((0, vec![Flag::DueToday, Flag::InWindow])));
         assert_eq!(due_state(d("2026-12-11"), today, 3, 14), Some((2, vec![Flag::InLead, Flag::InWindow])));
-        // past the window, the listing reaches as far as the lead
         assert_eq!(due_state(d("2026-12-29"), today, 30, 14), Some((20, vec![Flag::InLead])));
         assert_eq!(due_state(d("2026-12-24"), today, 0, 14), None);
     }

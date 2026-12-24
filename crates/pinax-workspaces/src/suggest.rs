@@ -1,6 +1,3 @@
-//! The pages an undecided workspace looks like, best first, and the live areas (brain.py 13534–13562 `_ws_suggest`,
-//! 13589–13591).
-
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::{Page, Value, reference, stem};
 use pinax_pages::schema::{Kind, LIVE_STATUSES, ShapeTag};
@@ -9,7 +6,7 @@ use regex::Regex;
 use crate::claims::{Pages, finished};
 use crate::identity::{Kind as WsKind, Workspace};
 
-// Our own code: D-031, "whole-word scan".
+// D-031
 struct Word(Regex);
 
 impl Word {
@@ -45,7 +42,6 @@ fn catalogued_elsewhere(page: &Page) -> bool {
     ShapeTag::ALL.iter().any(|tag| tag.catalogued_elsewhere() && tag.on(page))
 }
 
-/// The live pages that look like the workspace's home, best first: each as a link names it.
 pub fn suggest(ws: &Workspace, pages: &Pages) -> Vec<String> {
     let base = if ws.kind == WsKind::Git && ws.key.starts_with("git:") {
         ws.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
@@ -88,7 +84,6 @@ fn score(word: &Word, key: &str, path: &RelPath, page: &Page) -> usize {
     score + word.count(page.body()).min(4)
 }
 
-/// The live areas, each as a link names it, in the store's order.
 pub fn areas(pages: &Pages) -> Vec<String> {
     let live = LIVE_STATUSES.map(|s| s.name());
     pages
@@ -140,7 +135,6 @@ mod tests {
         ]);
         let git = ws("github.com/acme/widget", "/h/w", WsKind::Git);
         assert_eq!(suggest(&git, &pages), ["b", "widget", "c", "f", "d"]);
-        // a root-commit identity goes by its folder's name; a short one by nothing
         assert_eq!(suggest(&ws("git:0123456789ab", "/h/widget", WsKind::Git), &pages).len(), 5);
         assert_eq!(suggest(&ws("~/ab", "/h/ab", WsKind::Path), &pages), Vec::<String>::new());
         assert_eq!(areas(&pages), ["a2"]);

@@ -1,5 +1,3 @@
-//! The dstask read and its retag lines (brain.py 6604–6647 `_dstask_read`, 5193–5208 `_retag_hints`, 14829–14865).
-
 use pinax_spec::{Run, Sandbox, fm, task};
 use serde_json::json;
 
@@ -33,7 +31,6 @@ fn dstask_notes(run: &Run) -> Vec<&str> {
 
 #[test]
 fn renaming_a_person_prints_the_retag_line_of_each_open_task_tagged_with_its_old_stem() {
-    // test_fast_dstask: test_mv_prints_the_dstask_retag_lines, "renaming a person retags their tasks".
     let s = store();
     person(&s, "pat-doe", "");
     s.tasks(&json!([
@@ -55,8 +52,6 @@ fn renaming_a_person_prints_the_retag_line_of_each_open_task_tagged_with_its_old
 
 #[test]
 fn renaming_a_series_prints_the_retag_line_of_its_tasks() {
-    // test_fast_series: the dstask retag line for a task tagged with the old stem. A series is renamed only to its
-    // neutral id (`mv --neutral`), never by hand.
     let s = store();
     s.write("resources/sync-sam.md", &fm("Sync Sam", "resource", "active", &["series"], ""));
     s.tasks(&json!([task("u1", 4, &["owed", "sync-sam"], "")]));
@@ -69,7 +64,6 @@ fn renaming_a_series_prints_the_retag_line_of_its_tasks() {
 
 #[test]
 fn only_open_tasks_are_retagged() {
-    // brain's DSTASK_OPEN: pending, active and paused; a resolved task is not open.
     let s = store();
     person(&s, "pat-doe", "");
     let with = |uuid: &str, id: u32, status: &str| {
@@ -92,7 +86,6 @@ fn only_open_tasks_are_retagged() {
 
 #[test]
 fn a_page_with_a_dstask_tag_a_kept_stem_or_no_person_tag_prints_nothing_and_never_reads_dstask() {
-    // test_fast_dstask: test_mv_prints_the_dstask_retag_lines, its other cases.
     let s = store();
     person(&s, "sam-roe", "dstask_tag: lead\n");
     person(&s, "kim-poe", "");
@@ -116,7 +109,6 @@ fn a_page_with_a_dstask_tag_a_kept_stem_or_no_person_tag_prints_nothing_and_neve
 
 #[test]
 fn a_dstask_with_a_context_active_is_bypassed() {
-    // test_slow_day's dstask-context case: `show-open --` bypasses an active context.
     let s = store();
     person(&s, "pat-doe", "");
     s.dstask_mode("context-empty");
@@ -133,7 +125,6 @@ fn unreadable(detail: &str) -> String {
 
 #[test]
 fn an_unreadable_dstask_is_said_on_stderr_and_the_move_still_goes() {
-    // test_fast_dstask: "an unreadable dstask is said, not ignored", and the reader's unavailable states.
     for (mode, tasks, detail) in [
         ("exit1", json!([]), "dstask: simulated failure"),
         ("badjson", json!([]), "dstask output is not JSON"),
@@ -152,7 +143,6 @@ fn an_unreadable_dstask_is_said_on_stderr_and_the_move_still_goes() {
 
 #[test]
 fn a_dstask_past_its_timeout_is_unavailable() {
-    // test_fast_dstask: test_the_timeout_is_a_key_a_token_and_bounded (tasks.timeout_seconds, 1 the smallest).
     let s = store();
     person(&s, "pat-doe", "");
     s.write("pinax.toml", "[tasks]\ntimeout_seconds = 1\n");
@@ -166,7 +156,6 @@ fn a_dstask_past_its_timeout_is_unavailable() {
 
 #[test]
 fn an_absent_or_switched_off_dstask_says_nothing() {
-    // test_fast_dstask: a missing binary is absent; off in local.toml, never run.
     let s = store();
     person(&s, "pat-doe", "");
     s.tasks(&json!([task("u1", 4, &["pat-doe"], "")]));
@@ -181,7 +170,6 @@ fn an_absent_or_switched_off_dstask_says_nothing() {
     let run = s.pinax_with_env(&["mv", "pat-doe", "resources/pat-roe"], "PINAX_DSTASK", nowhere.to_str().unwrap()).ok();
     assert_eq!((retags(&run), dstask_notes(&run)), (vec![], vec![]), "a missing binary");
 
-    // With no PINAX_DSTASK, a missing repository is absent: the dstask on PATH is never run.
     let s = Sandbox::new().at(NOW).with_dstask_on_path().with_env("DSTASK_GIT_REPO", "/nonexistent/dstask");
     s.clean_store();
     s.write("now.md", "# Now\n");
@@ -194,8 +182,6 @@ fn an_absent_or_switched_off_dstask_says_nothing() {
 
 #[test]
 fn without_pinax_dstask_the_dstask_on_path_reads_the_repository_dstask_git_repo_names() {
-    // The lookup's last step: no PINAX_DSTASK (and no path baked into a dev build), so dstask is found on PATH, and
-    // the repository DSTASK_GIT_REPO names (the sandbox's own, which exists) lets it run.
     let s = Sandbox::new().at(NOW).with_dstask_on_path();
     s.clean_store();
     s.write("now.md", "# Now\n");
@@ -229,7 +215,6 @@ fn captured(s: &Sandbox, args: &[&str]) -> String {
 
 #[test]
 fn item_is_recorded_after_about() {
-    // test_fast_capture_line: test_the_plain_command_writes_the_file_the_inbox_document_reads.
     let s = capture_store();
     assert_eq!(
         captured(
@@ -243,7 +228,6 @@ fn item_is_recorded_after_about() {
 
 #[test]
 fn a_dstask_item_with_no_about_is_about_its_project_s_page() {
-    // test_fast_capture_line: the task's project page, and when there is none.
     let s = capture_store();
     s.write("projects/twin.md", &fm("Twin", "project", "active", &[], ""));
     s.write("areas/twin.md", &fm("Twin", "area", "active", &[], ""));
@@ -290,7 +274,6 @@ fn an_unreadable_dstask_leaves_the_capture_about_nothing() {
 
 #[test]
 fn item_refusals() {
-    // test_fast_capture_line: test_refusals_carry_their_code and test_argument_combinations_that_are_refused.
     let s = capture_store();
     let refused = |args: &[&str]| {
         let mut argv = vec!["capture"];

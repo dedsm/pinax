@@ -1,5 +1,3 @@
-//! `pinax check [paths] [--strict]` on the working tree (brain.py `cmd_check`, `_personal_findings`, `_config_tracking_warning`).
-
 use pinax_spec::{PAGE, Run, Sandbox, fm};
 
 fn count(n: usize) -> String {
@@ -275,7 +273,6 @@ fn scratch_under_tmp_is_not_a_page() {
 
 #[test]
 fn personal_md_is_judged() {
-    // (behaviour, its text or None for a deleted file, exit status, the line naming it or None for no mention)
     let rows: [(&str, Option<String>, i32, Option<&str>); 9] = [
         ("the stub is clean", Some(pinax_spec::PERSONAL.1.to_owned()), 0, None),
         (
@@ -346,7 +343,7 @@ fn personal_md_is_judged() {
 #[test]
 fn an_error_a_pending_migration_is_about_is_deferred_until_the_store_is_stamped() {
     let kind = "projects/k.md: kind 'adr' not in ['goal', 'initiative', 'project', 'area', 'resource', 'moc']";
-    let progress = "projects/t.md: 'progress' on a tracker-linked page (v14) — the tracker holds the standings. Lift \
+    let progress = "projects/t.md: 'progress' on a tracker-linked page — the tracker holds the standings. Lift \
                     anything that is judgment rather than a reading into the body or `next`, then `pinax unset t \
                     progress`";
     let s = store(&[
@@ -372,4 +369,15 @@ fn an_error_a_pending_migration_is_about_is_deferred_until_the_store_is_stamped(
     assert_eq!(run.warnings(), Vec::<&str>::new());
     assert_eq!(run.errors(), [kind, progress]);
     assert_eq!(run.said().last(), Some(&count(2).as_str()));
+}
+
+#[test]
+fn ac119a_a_store_stamped_by_brain_version_alone_is_checked_as_one_never_stamped() {
+    let s = store(&[("projects/l.md", &good("L"))]);
+    std::fs::remove_file(s.store().join(".pinax-version")).expect("the stamp deleted");
+    let never = check(&s, &[]);
+    s.write(".brain-version", "23\n");
+    let run = check(&s, &[]);
+    assert_eq!((run.code, run.said(), &run.stdout), (never.code, never.said(), &never.stdout));
+    assert!(run.stderr.contains("note: store is unstamped, CLI expects v23 — run `pinax sync`"), "{}", run.stderr);
 }

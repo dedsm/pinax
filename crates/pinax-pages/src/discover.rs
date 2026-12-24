@@ -1,6 +1,3 @@
-//! Page discovery (brain.py's `bucket_pages`, `all_pages`, `_not_a_page_dir`, `_store_md_files` and
-//! `_store_gitkeeps`).
-
 use pinax_kernel::relpath::RelPath;
 
 use crate::page::stem;
@@ -12,20 +9,15 @@ fn dirs(path: &RelPath) -> Vec<&str> {
     parts
 }
 
-/// Whether `path` is out of the store's pages and files: under a hidden directory or the scratch folder `tmp/`.
 pub fn is_out(path: &RelPath) -> bool {
     let dirs = dirs(path);
     dirs.first() == Some(&"tmp") || dirs.iter().any(|d| d.starts_with('.'))
 }
 
-/// The store's markdown files among `files`: each `.md` file that is not out, the files whose stems a bare `[[link]]`
-/// names (brain's `_store_md_files`).
 pub fn markdown(files: &[RelPath]) -> impl Iterator<Item = &RelPath> {
     files.iter().filter(|p| p.as_str().ends_with(".md") && !is_out(p))
 }
 
-/// The store's markdown files among `files` whose stem is `wanted`, by path and once each: the files a bare
-/// `[[wanted]]` could name, so a new or renamed page keeps every stem store-unique.
 pub fn with_stem<'f>(files: &'f [RelPath], wanted: &str) -> Vec<&'f RelPath> {
     let mut found: Vec<&RelPath> = markdown(files).filter(|p| stem(p.as_str()) == wanted).collect();
     found.sort_unstable();
@@ -33,7 +25,6 @@ pub fn with_stem<'f>(files: &'f [RelPath], wanted: &str) -> Vec<&'f RelPath> {
     found
 }
 
-/// The bucket `path` is under, when it is under one.
 pub fn bucket_of(path: &RelPath) -> Option<Bucket> {
     dirs(path).first().and_then(|d| Bucket::of_dir(d))
 }
@@ -42,7 +33,6 @@ fn parts(path: &RelPath) -> Vec<&str> {
     path.as_str().split('/').collect()
 }
 
-/// The pages among `files`: each `.md` file under a bucket and not out, once, bucket by bucket, then by path.
 pub fn pages(files: &[RelPath]) -> Vec<RelPath> {
     let mut found: Vec<(Bucket, &RelPath)> = files
         .iter()
@@ -54,7 +44,6 @@ pub fn pages(files: &[RelPath]) -> Vec<RelPath> {
     found.into_iter().map(|(_, p)| p.clone()).collect()
 }
 
-/// The `.gitkeep` files among `files` that are not out, once each, by path.
 pub fn gitkeeps(files: &[RelPath]) -> Vec<RelPath> {
     let mut found: Vec<&RelPath> = files.iter().filter(|p| is_gitkeep(p) && !is_out(p)).collect();
     found.sort_by(|a, b| parts(a).cmp(&parts(b)));

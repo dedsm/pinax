@@ -1,5 +1,3 @@
-// The black-box tests as one binary (spec.rs): each file under tests/tests a module of it, named by its file, listed
-// from the folder so a new file is never left out.
 use std::path::Path;
 
 fn main() {

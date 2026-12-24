@@ -1,5 +1,3 @@
-//! `pinax encrypt --lock` and `--repoint` (brain.py `_encrypt_lock`, `_encrypt_repoint`, `cmd_encrypt`).
-
 use std::path::{Path, PathBuf};
 
 use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, git_crypt};
@@ -98,7 +96,6 @@ fn only_an_unlocked_store_locks() {
 fn a_lock_git_crypt_refuses_says_why_and_leaves_the_store_unlocked() {
     let s = Sandbox::new();
     s.crypt_store();
-    // git-crypt locks only a clean working tree: a change would be lost to the ciphertext checkout.
     s.write(PAGE, "# changed\n");
     let run = s.pinax(&["encrypt", "--lock"]).code(1);
     assert_eq!(run.stdout, "");

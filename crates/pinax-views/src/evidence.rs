@@ -1,6 +1,3 @@
-//! `pinax evidence [<person>] --list`, as text and as pinax.evidence/1 (brain.py 10795–10838 `_evidence_lines_of`,
-//! `_evidence_body` and `_evidence_doc`; 6229–6233 `cmd_evidence`'s `--list`).
-
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::Listing;
 use pinax_meetings::meet::title;
@@ -53,13 +50,11 @@ impl Contract for EvidenceDoc {
     const MAJOR: u32 = 1;
 }
 
-/// `--list`: one subject's evidence, as text and as a document.
 pub struct EvidenceList<'a> {
     pub listing: Listing<'a>,
 }
 
 impl EvidenceList<'_> {
-    /// `<date>  <text>` per line, as stored (newest first), or `(no evidence)`.
     pub fn text(&self) -> String {
         if self.listing.lines.is_empty() {
             return "(no evidence)\n".to_owned();
@@ -67,7 +62,6 @@ impl EvidenceList<'_> {
         self.listing.lines.iter().map(|l| format!("{}  {}\n", l.date, l.text)).collect()
     }
 
-    /// The document, made as `made` says, of the store `store` says.
     pub fn document(view: Option<&Self>, made: Made, store: StoreHead, sensitive: Sensitive<'_>) -> EvidenceDoc {
         let listing = view.map(|v| &v.listing);
         EvidenceDoc {

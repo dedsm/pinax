@@ -179,7 +179,7 @@ pinax log "<what changed> — [[page]]"  # prepend a dated log.md entry (date fr
 pinax log --for <page>             # read that page's log entries (don't re-narrate them in the body)
 pinax rotate-log [--keep N]        # move log.md's older tail into log-archive/, verbatim
 pinax health [--json] [--no-fetch] # one-line vitals; SILENT + exit 0 when clean
-pinax sync [--dry-run]             # mechanical template refresh + stamp (/pinax --sync if judgment)
+pinax sync [--dry-run]             # mechanical template refresh, in one commit
 pinax version [--stamp]            # CLI vs store template version; --stamp writes .pinax-version
 pinax today                        # today's date from the system clock — never infer it
 pinax commit [--log "<entry>"] <paths…>

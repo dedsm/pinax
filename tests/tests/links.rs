@@ -1,6 +1,3 @@
-//! `pinax links [--strict] [--json]` (brain.py `_link_lint`, `_page_wiki_targets`, `_verbatim_spans`, `_link_universe`,
-//! `_link_problem`, `cmd_links`; the link cases of test_fast_gate and test_fast_fields).
-
 use std::fs;
 
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox};
@@ -44,7 +41,6 @@ fn a_store_whose_links_resolve_is_ok() {
 
 #[test]
 fn an_empty_to_lints() {
-    // brain tests `--to` for truth: an empty one is no page, so the lint runs, and `--json` is the lint's.
     let s = store("[[nope]]\n", &[]);
     let run = links(&s, &["--to", ""]).code(1);
     assert_eq!(
@@ -177,8 +173,6 @@ fn a_file_that_is_not_markdown_satisfies_no_link() {
 
 #[test]
 fn scratch_under_tmp_and_hidden_directories_is_not_a_page() {
-    // brain's test_scratch_under_tmp_is_not_a_page: tmp/ reserves no slug, satisfies no link, makes none ambiguous,
-    // and is not linted; a hidden directory (Obsidian's .trash) neither.
     let got = reported(
         "see [[how]] and [[gone]]\n",
         &[
@@ -272,7 +266,6 @@ fn an_unclosed_fence_runs_to_the_end() {
 
 #[test]
 fn four_spaces_make_no_fence_and_an_indented_code_block_is_linted() {
-    // brain's spans: a fence is indented by at most three spaces, and an indented code block is not verbatim.
     assert_eq!(reported("    ```\n    [[a]]\n    ```\n", &[]), [broken("projects/l.md", "a")]);
 }
 
@@ -328,7 +321,7 @@ fn warnings_come_before_errors() {
 }
 
 #[test]
-fn json_is_the_errors_and_the_warnings_as_python_prints_them() {
+fn json_is_the_errors_and_the_warnings_indented_by_two() {
     let s = store("[x](x.md) [[nope]] [[café]]\n", &[]);
     let run = links(&s, &["--json"]).code(1);
     assert_eq!(

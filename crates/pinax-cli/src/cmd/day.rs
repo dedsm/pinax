@@ -1,5 +1,3 @@
-//! `pinax day [--json] [--full] [--no-dstask]` (brain.py's `cmd_day`, 10097–10113): never writes, never fetches.
-
 use std::io::Write;
 
 use pinax_views::day::DayDoc;

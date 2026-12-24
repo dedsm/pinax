@@ -1,6 +1,3 @@
-//! `mocs/meetings.md`, the file reindex regenerates for the Meetings context through Links' GeneratedFile provider
-//! point (brain.py 3732–3770 `_meetings_render`).
-
 use pinax_kernel::relpath::RelPath;
 use pinax_links::generated::{Catalog, GeneratedFile, MEETINGS};
 use pinax_links::region::{BEGIN, END};
@@ -9,7 +6,6 @@ use pinax_pages::resolve::RefIndex;
 use crate::meet::title;
 use crate::state::{Node, SeriesState, is_series};
 
-/// The directory of series.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MeetingsMoc;
 
@@ -54,7 +50,6 @@ impl GeneratedFile for MeetingsMoc {
         MEETINGS
     }
 
-    /// Its text with its region holding a line per series; none when the file has no whole region.
     fn render(&self, catalog: &Catalog, old: &str) -> Option<String> {
         let start = old.find(BEGIN)?;
         let after = start + BEGIN.len();

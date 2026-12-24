@@ -1,6 +1,3 @@
-//! git-crypt's keys and the store's GPG recipients (brain.py `_key_file`, `_key_sample`, `_KEY_MAGIC`,
-//! `_recipient_key`, `_encrypt_verify_key`).
-
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -11,26 +8,20 @@ use pinax_kernel::store::{StoreFiles, is_ciphertext};
 use crate::fixed::is_plaintext_path;
 use crate::ports::{Entry, GitCrypt, Keyring, ObjectId, RepoProbe};
 
-/// What every git-crypt key file starts with.
 pub const KEY_MAGIC: &[u8] = b"\0GITCRYPTKEY";
 
-/// The directory of the store's GPG recipients: one file per key the store's key is encrypted to.
 pub const RECIPIENTS: &str = ".git-crypt/keys/default/0/";
 
 const SAMPLED: usize = 64;
 
-/// Where the checkout whose git directory is `git_dir` keeps git-crypt's key.
 pub fn key_path(git_dir: &Path) -> PathBuf {
     git_dir.join("git-crypt").join("keys").join("default")
 }
 
-/// Whether `data` is a git-crypt key file.
 pub fn is_key(data: &[u8]) -> bool {
     data.starts_with(KEY_MAGIC)
 }
 
-/// One ciphertext blob of the store, from HEAD's tree, else the index (the first of the files that are not
-/// plaintext by rule, among the first 64), to try a key on before it is installed: none when there is none.
 pub fn sample(repo: &dyn RepoProbe) -> Option<Vec<u8>> {
     let encrypted = |blobs: Vec<Entry>| -> Vec<ObjectId> {
         blobs.into_iter().filter(|e| !is_plaintext_path(&e.path)).map(|e| e.id).take(SAMPLED).collect()
@@ -59,11 +50,8 @@ fn key_unavailable(message: String) -> Refusal {
     Refusal::new(RefusalCode::KeyUnavailable, message)
 }
 
-// A git-crypt key encrypted to one GPG key is a few hundred bytes.
 const RECIPIENT_MAX: usize = 64 * 1024;
 
-// A regular file of at most `RECIPIENT_MAX` bytes: a link to a device or a FIFO, or a file past the bound, never
-// reaches gpg.
 fn decrypt(files: &dyn StoreFiles, keyring: &dyn Keyring, path: &RelPath, batch: bool) -> Result<Vec<u8>, String> {
     let bytes = files.read_prefix(path, RECIPIENT_MAX + 1).map_err(|e| format!("cannot be read ({e})"))?;
     if bytes.len() > RECIPIENT_MAX {
@@ -72,8 +60,6 @@ fn decrypt(files: &dyn StoreFiles, keyring: &dyn Keyring, path: &RelPath, batch:
     keyring.decrypt(&bytes, batch)
 }
 
-/// The store's key, decrypted by gpg from the first of its recipient files that a key of the person's opens (a PIN
-/// asked by their pinentry); the refusal when there is none, or none opens.
 pub fn recipient_key(repo: &dyn RepoProbe, files: &dyn StoreFiles, keyring: &dyn Keyring) -> Result<Vec<u8>, Refusal> {
     let recipients = recipients(repo);
     if recipients.is_empty() {
@@ -93,7 +79,6 @@ pub fn recipient_key(repo: &dyn RepoProbe, files: &dyn StoreFiles, keyring: &dyn
     )))
 }
 
-/// A recipient file that gives this checkout's key, which `--verify-key` names on stdout.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Verified(pub String);
 
@@ -103,9 +88,6 @@ impl fmt::Display for Verified {
     }
 }
 
-/// `pinax encrypt --verify-key`: each recipient file of the store, in order, decrypted by gpg and compared with the
-/// key the checkout holds, each that gives it `said`; the refusal at the first that does not, or when there is no
-/// recipient or no key here to compare with.
 pub fn verify_key(
     repo: &dyn RepoProbe,
     files: &dyn StoreFiles,

@@ -1,6 +1,3 @@
-//! The state lint in `pinax check` (brain.py 1946–2210, `_state_lint` and `_state_lint_page`; the state-lint case of
-//! test_fast_dates' generated regions).
-
 use pinax_spec::{Sandbox, fm};
 
 const REMEDY: &str = "The tracker holds the standings; this page holds the design. Cite the id without the status, \
@@ -93,7 +90,6 @@ fn a_key_and_a_status_are_read_in_either_order_within_sixty_characters() {
 
 #[test]
 fn a_pr_number_and_a_state_are_near_within_forty_characters() {
-    // A PR number's match holds the space before it, so `closed x… #8` is near by one character more than it reads.
     let at = |gap: usize| {
         let (between, after) = ("x".repeat(gap - 2), "x".repeat(gap - 1));
         warnings_on(&format!("\n#7 {between} merged\n\nclosed {after} #8\n")).len()
@@ -115,7 +111,7 @@ fn a_tracker_status_is_read_as_written_and_a_tally_in_any_case() {
             reading(p, n, "key-near-status", "an issue key next to a tracker status", "'STO-3 … Done'"),
             reading(p, n, "issue-tally", "a count of issues by state", "'3 Done'"),
         ],
-        "the key's number and the status read as a tally too, as brain reads them"
+        "the key's number and the status read as a tally too"
     );
 }
 

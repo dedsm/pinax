@@ -1,5 +1,3 @@
-//! `pinax hook NAME [args]` (brain.py 12560–12729: the four `_hook_*` and `cmd_hook`): what a hook shim runs.
-
 use std::ffi::OsStr;
 use std::io::{self, Write};
 
@@ -23,7 +21,6 @@ pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
         Hook::PreCommit => {
             let state = cx.crypt_state_without_hooks();
             if matches!(state, CryptState::Unlocked | CryptState::Off) {
-                // The gate below still judges the tree: a regeneration that fails is not its verdict.
                 let encrypted = encrypted(&state);
                 let _ = reindex_staged(&generated_files(cx), cx.git, cx.files, cx.writer, &encrypted);
             }
@@ -46,7 +43,6 @@ pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
                 return Ok(0);
             }
             if pushes(cx.autopush, cx.hook_push) {
-                // What the push says is shown; a message that cannot be written changes nothing about the commit.
                 push(cx.git, &mut |said| drop(writeln!(err, "{said}")));
             }
             warm(cx);
@@ -73,7 +69,6 @@ fn warm(cx: &Context<'_>) {
         _ => {
             if let Ok(exe) = cx.exe {
                 let store = [OsStr::new("--store"), cx.store.as_os_str()];
-                // A warm that cannot start leaves the cache to the next reader, which builds it.
                 let _ = Command::new(exe).args(store).args(["activity", "--warm"]).detach();
             }
         }

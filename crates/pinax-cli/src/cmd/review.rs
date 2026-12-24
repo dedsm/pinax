@@ -1,6 +1,3 @@
-//! `pinax review [--stale N] [--log N] [--json]` and `review --since N` (brain.py 9146–9308, `cmd_review` and
-//! `_review_window`).
-
 use std::io::Write;
 
 use pinax_attention::hygiene::ConfigRead;
@@ -36,7 +33,6 @@ pub fn run(args: &ReviewArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         ConfigRead::Ok => {}
     }
     let Some(view) = read.review else {
-        // no store, or a locked one: the page reader's guard refuses both before a run
         return Ok(0);
     };
     if args.json {

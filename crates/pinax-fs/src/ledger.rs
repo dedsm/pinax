@@ -1,8 +1,3 @@
-//! The notify ledger on disk (brain.py 9732–9796): `notify.json` under `$XDG_STATE_HOME/pinax/`, else
-//! `~/.local/state/pinax/`, changed under an exclusive lock on its sibling `notify.lock` (the ledger itself is
-//! replaced, so it cannot carry the lock; std's `File::lock`, D-003) and replaced whole.
-//! Written as brain's `json.dumps(indent=2, sort_keys=True)`; what is not that shape is refused, never repaired.
-
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -17,17 +12,14 @@ const LOCK: &str = "notify.lock";
 
 const SCHEMA: i64 = 1;
 
-/// The ledger on disk.
 #[derive(Clone, Debug)]
 pub struct DiskLedger {
     path: PathBuf,
 }
 
 impl DiskLedger {
-    /// The ledger of the machine whose state home is `state_home` (XDG_STATE_HOME, as the composition root read it; an
-    /// empty one is none) or else `.local/state` under `home` (or the working directory's, with neither).
     pub fn new(state_home: Option<&Path>, home: Option<&Path>) -> DiskLedger {
-        DiskLedger { path: notify_json(state_home, home, DIR) }
+        DiskLedger { path: notify_json(state_home, home) }
     }
 
     fn error(&self, kind: LedgerErrorKind) -> LedgerError {
@@ -60,7 +52,6 @@ impl DiskLedger {
     }
 }
 
-// brain's `_notify_read`.
 fn ledger_of(raw: &Value) -> Option<Ledger> {
     let stores = raw.as_object()?.get("stores")?.as_object()?;
     let mut ledger = Ledger::default();
@@ -76,14 +67,12 @@ fn ledger_of(raw: &Value) -> Option<Ledger> {
                 Some(sent.as_array()?.iter().map(|s| s.as_str().map(str::to_owned)).collect::<Option<Vec<_>>>()?)
             }
         };
-        // claimed_at is only shown; one that is not a date-time is kept as it is and shown as none
         let claimed_at = entry.get("claimed_at").and_then(Value::as_str).and_then(date_time);
         ledger.stores.insert(key.clone(), Entry { claimed_slot, claimed_at, sent });
     }
     Some(ledger)
 }
 
-// Parts Pinax does not hold (another key, at any level) are written back as they were.
 fn merge(raw: &mut Value, ledger: &Ledger) {
     let Some(stores) = raw.get_mut("stores").and_then(Value::as_object_mut) else { return };
     for (key, entry) in &ledger.stores {
@@ -122,20 +111,17 @@ impl NotifyLedger for DiskLedger {
             merge(&mut raw, &ledger);
             self.write_raw(&raw)?;
         }
-        // the lock is released when its file is closed
         drop(lock);
         Ok(())
     }
 }
 
-/// The notify state in the folder `dir` of the machine whose state home is `state_home` (an empty one is none) or else
-/// `.local/state` under `home` (or the working directory's, with neither).
-pub fn notify_json(state_home: Option<&Path>, home: Option<&Path>, dir: &str) -> PathBuf {
+fn notify_json(state_home: Option<&Path>, home: Option<&Path>) -> PathBuf {
     let base = state_home
         .filter(|p| !p.as_os_str().is_empty())
         .map(Path::to_path_buf)
         .unwrap_or_else(|| home.unwrap_or(Path::new("")).join(".local").join("state"));
-    base.join(dir).join(FILE)
+    base.join(DIR).join(FILE)
 }
 
 #[cfg(test)]
@@ -148,7 +134,6 @@ mod tests {
         assert_eq!(path(Some("/x"), Some("/h")), Path::new("/x/pinax/notify.json"));
         assert_eq!(path(Some(""), Some("/h")), Path::new("/h/.local/state/pinax/notify.json"));
         assert_eq!(path(None, Some("/h")), Path::new("/h/.local/state/pinax/notify.json"));
-        assert_eq!(notify_json(None, Some(Path::new("/h")), "brain"), Path::new("/h/.local/state/brain/notify.json"));
     }
 
     #[test]

@@ -1,6 +1,3 @@
-//! `pinax meet --json`: series, prep and meetings contracts (brain.py 10690–10794: `_series_entry`, `_series_list`,
-//! `_series_doc`, `_prep_doc`, `_meetings_doc`; test_fast_contracts' series, prep and meetings goldens).
-
 use std::fs;
 
 use pinax_spec::workload::page;
@@ -9,10 +6,8 @@ use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
 
-// brain's seed profile series.
 const SID: &str = "n-0000a1";
 
-// brain's `full` seed profile as far as the meetings read it.
 fn seeded() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_dstask();
     s.clean_store();
@@ -63,7 +58,6 @@ fn a_read_names_its_series_by_id_as_by_person() {
 
 #[test]
 fn the_entry_counts_the_series_promises() {
-    // brain's test_tasks_count_for_the_series_people: what I owe and what I am owed, for the series' people
     let s = seeded();
     s.write("pinax.toml", "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n");
     s.tasks(&json!([

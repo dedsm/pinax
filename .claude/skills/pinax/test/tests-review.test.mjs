@@ -2,9 +2,8 @@
 // dependencies (D-028): `scripts/dev test .claude/skills/pinax/test/tests-review.test.mjs`, and every file of the folder
 // in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
-import path from 'node:path'
 import { test } from 'node:test'
-import { RED, epicJson, junit, world, porting, atBase, builtToGate, reviewBy, nextOf, briefText } from './harness.mjs'
+import { RED, epicJson, junit, world, storied, atBase, builtToGate, reviewBy, nextOf, briefText } from './harness.mjs'
 
 const flat = (s) => s.replace(/\s+/g, ' ')
 const tested = (w) => {
@@ -15,8 +14,8 @@ const tested = (w) => {
   assert.equal(red.status, 0, red.out + red.err)
 }
 
-test("a story with a red has its tests read before the build at low risk too, on Opus, asked for a wrong implementation that passes and brain's cases", () => {
-  const w = porting('tests-review-brief', { commands: ['q'] })
+test("a story with a red has its tests read before the build at low risk too, on Opus, asked for a wrong implementation that passes and the glossary's cases", () => {
+  const w = storied('tests-review-brief', { commands: ['q'] })
   const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
   assert.equal(brief.risk.level, 'low')
   assert.ok(brief.models.reviewers.some((r) => r.kind === 'tests' && r.model === 'opus'), JSON.stringify(brief.models.reviewers))
@@ -30,12 +29,12 @@ test("a story with a red has its tests read before the build at low risk too, on
   assert.equal(made.model, 'opus')
   const text = flat(briefText(w.records, 'tests'))
   assert.match(text, /name a wrong implementation that would pass these tests/)
-  assert.match(text, /grep brain's tests and goldens/)
+  assert.match(text, /for each command on the story's Commands line, read the glossary's entry/)
   assert.match(text, /assert the published language alone/)
   assert.match(text, /- AC1: failed at red: pinax-spec::a::ac1_works\./, "each criterion with the tests named for it that failed")
   assert.match(text, /- Already passing at red: pinax-spec::a::kept\./, 'the passing tests by name')
-  assert.match(text, /- brain: lines 2–4, 7 of \S+brain\.py(?:, not there \([^)]*\))? define the behaviour/)
-  assert.match(text, new RegExp(`- Brain's tests and goldens: ${path.join(w.work, '..', 'brain', 'tests').replace(/[.]/g, '\\.')} `))
+  assert.match(text, /- The glossary and its entries of the story's commands: /)
+  assert.doesNotMatch(text, /brain/i)
   assert.doesNotMatch(text, /AC2:/, 'the criteria naming the story alone')
 })
 

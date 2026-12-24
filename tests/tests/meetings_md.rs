@@ -1,6 +1,3 @@
-//! `mocs/meetings.md`, kept by `pinax reindex` (brain.py 3732–3770, `_meetings_render`; test_fast_series' MeetingsMoc,
-//! test_slow_series' meet commit).
-
 use pinax_spec::{Sandbox, fm, meeting_page, series_page};
 
 const DAY: &str = "2026-12-09";
@@ -16,7 +13,6 @@ fn template() -> String {
 fn store() -> Sandbox {
     let s = Sandbox::new().at(DAY);
     s.clean_store();
-    // reindex links the index's focus line to [[now]]: the store has it, so check judges the directory alone
     s.write("now.md", "# Now\n");
     s.write("mocs/meetings.md", &template());
     s.series(SID, "1:1 with Pat", &["pat-doe"]);
@@ -102,8 +98,6 @@ fn switched_off_meetings_leave_the_directory_alone() {
 
 #[test]
 fn the_meet_commit_is_ordinary_and_the_hook_keeps_the_directory_current() {
-    // brain's test_the_meet_commit_is_ordinary_and_the_hook_keeps_the_directory_current: the people, then the series
-    // (N2), then the meeting `meet` writes, committed by its path alone
     let s = Sandbox::new().at(DAY);
     s.hooked_store();
     s.write("mocs/meetings.md", &template());

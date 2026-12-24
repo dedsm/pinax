@@ -1,5 +1,3 @@
-//! The kernel's dates and its Clock port, through the crate's public API.
-
 use pinax_kernel::clock::Clock;
 use pinax_kernel::date::{Cadence, Date, LocalDateTime};
 
@@ -150,7 +148,6 @@ fn the_days_since_a_date_are_negative_before_it() {
     assert_eq!(ymd("9999-12-31").days_since(ymd("0001-01-01")), 3_652_058);
 }
 
-// brain's test_cadence_arithmetic_clamps_to_the_month_end_and_refuses_a_bad_spec (test_fast_dates)
 #[test]
 fn cadence_arithmetic_clamps_to_the_month_end_and_refuses_a_bad_spec() {
     let date = |s: &str| s.parse::<Date>().expect("a date");
@@ -175,7 +172,6 @@ fn cadence_arithmetic_clamps_to_the_month_end_and_refuses_a_bad_spec() {
     assert_eq!(date("9999-12-01").add_cadence("1m".parse().expect("a cadence")), None);
 }
 
-// a review cycle's candidates, each counted from the anchor (brain's `_next_cycle_date`), never from the one before
 #[test]
 fn a_cadence_times_k_counts_from_its_start() {
     let date = |s: &str| s.parse::<Date>().expect("a date");

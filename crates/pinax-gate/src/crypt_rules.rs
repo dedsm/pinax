@@ -1,6 +1,3 @@
-//! The encryption rules (brain.py 2729–2924: `_gate_encryption`, `_decrypt_problems`, `_fixed_problems`,
-//! `_attribute_sources`, `_marker_findings`, `_staged_marker_errors`, `_worktree_marker_errors`).
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_encryption::fixed::{CRYPT_ATTRIBUTES, FIXED_FILES, current, is_key_file, is_plaintext_path};
@@ -10,19 +7,14 @@ use pinax_kernel::store::{StoreFiles, is_ciphertext};
 
 use crate::ports::{AttributeSources, Entry, ObjectId, StagedTree, Undecryptable};
 
-/// G2: a staged file that is not a regular file holding ciphertext.
 pub const PLAINTEXT: Rule = Rule::new("gate.plaintext");
 
-/// G3: an encrypted entry that does not decrypt to text.
 pub const DECRYPT: Rule = Rule::new("gate.decrypt");
 
-/// G4: a fixed file whose bytes are not the ones Pinax writes, or a stray file under `.git-crypt/`.
 pub const FIXED_BYTES: Rule = Rule::new("gate.fixed-bytes");
 
-/// G5: an attribute source that could switch encryption off.
 pub const ATTRIBUTE_SOURCES: Rule = Rule::new("gate.attribute-sources");
 
-/// G7: an unresolved conflict marker.
 pub const CONFLICT_MARKERS: Rule = Rule::new("gate.conflict-markers");
 
 const G2_PLAINTEXT: &str =
@@ -30,8 +22,6 @@ const G2_PLAINTEXT: &str =
 const G2_MODE: &str = "not a regular file (symlinks and submodules are not stored)";
 const G3_FAILS: &str = "does not decrypt (tampered, or written by a locked checkout)";
 const G3_TWICE: &str = "encrypted twice — run `pinax encrypt --unlock`, then add it again";
-// git takes a zero-byte working file whose blob is not the empty blob (an encrypted empty file is 22 bytes) as
-// changed on every look: `git stash create`, and with it every true `git merge`, then fails.
 const G3_EMPTY: &str = "empty — an encrypted empty file looks changed to git forever (and breaks `git merge`): give it \
                         a line (`pinax normalize` fills an empty `.gitkeep`)";
 const G4_FIXED: &str = "must equal the bytes pinax writes — run `pinax sync`";
@@ -61,8 +51,6 @@ pub(crate) fn is_openpgp(data: &[u8]) -> bool {
     data.first().is_some_and(|b| *b >= 0x80)
 }
 
-/// G2–G5 on the index `tree` reads, with the repository's attribute sources and whether GIT_ATTR_SOURCE is set: every
-/// finding, in brain's order (an empty list: every rule holds). A read that fails is a finding of its own.
 pub fn encryption(tree: &dyn StagedTree, sources: &AttributeSources, attr_source_set: bool) -> Vec<Finding> {
     let error = |message: String| Finding::bare(Severity::Error, PLAINTEXT, message);
     let entries = match tree.entries() {
@@ -114,7 +102,6 @@ pub fn encryption(tree: &dyn StagedTree, sources: &AttributeSources, attr_source
 fn fixed(entries: &BTreeMap<RelPath, Entry>, raw: &BTreeMap<ObjectId, Vec<u8>>) -> Vec<Finding> {
     let bytes = |entry: &Entry| raw.get(&entry.id).map(Vec::as_slice).unwrap_or_default();
     let mut found = Vec::new();
-    // The two at the root must be there; git-crypt's directory holds its attributes only once a user is added.
     for path in &FIXED_FILES {
         let held = entries.get(path).filter(|e| e.regular).map(bytes);
         if held != current(path).map(str::as_bytes) {
@@ -147,7 +134,6 @@ fn other_attributes(path: &str) -> bool {
     base.to_lowercase() == ATTRIBUTES_FILE && normal != FIXED_FILES[0].as_str() && normal != CRYPT_ATTRIBUTES.as_str()
 }
 
-/// G5 on the repository's `sources`, and GIT_ATTR_SOURCE when `attr_source_set`: each finding naming its source.
 pub fn attribute_sources(sources: &AttributeSources, attr_source_set: bool) -> Vec<Finding> {
     let error = |message: String| Finding::bare(Severity::Error, ATTRIBUTE_SOURCES, message);
     let named = |path: &str, place: &str| {
@@ -182,7 +168,6 @@ pub fn attribute_sources(sources: &AttributeSources, attr_source_set: bool) -> V
                     let l = l.trim();
                     !l.is_empty() && !l.starts_with('#')
                 }),
-                // A file that cannot be read may hold anything: it fails closed.
                 Err(_) => true,
             };
             if holds_a_line {
@@ -209,8 +194,6 @@ pub fn attribute_sources(sources: &AttributeSources, attr_source_set: bool) -> V
     found
 }
 
-/// Whether a line of `text` starts a conflict marker: any line, or only those numbered in `lines` (from 1). Split on
-/// `\n` alone, as git numbers lines.
 pub fn has_markers(text: &str, lines: Option<&BTreeSet<usize>>) -> bool {
     let split: Vec<&str> = text.split('\n').collect();
     let marked = |n: usize| n > 0 && split.get(n - 1).is_some_and(|l| MARKERS.iter().any(|m| l.starts_with(m)));
@@ -224,8 +207,6 @@ pub(crate) fn marker_finding(path: &RelPath) -> Finding {
     Finding::error(CONFLICT_MARKERS, path, G7_MARKERS)
 }
 
-/// G7 in the working tree: each markdown file of `markdown` (the store's, as a page check reads them) holding a
-/// conflict marker anywhere; one that cannot be read is passed over.
 pub fn worktree_markers<'a>(files: &dyn StoreFiles, markdown: impl IntoIterator<Item = &'a RelPath>) -> Vec<Finding> {
     markdown
         .into_iter()

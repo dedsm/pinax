@@ -1,8 +1,3 @@
-//! Neutral ids kept: `pinax mv P --neutral`, `mv`'s refusals of a sensitive page, and the N1 and N2 rules in `check`
-//! (brain.py 4785–4892, 4946–5048: `_refuse_neutral_again`, `_stem_is_neutral`, `_mv_n2_conflict`, `_print_mv_commit_plan`,
-//! `_mv_neutral`, `_meeting_path`, `_refuse_sensitive_move`, `cmd_mv`'s neutral branch; 5898–5935, 6019–6133: `_n2_pairs`,
-//! `_n2_message`, `_n1_message`, `_v20_findings`; test_fast_series' Rename and NeutralRuleN1, test_slow_series' N1, N2 and N2Renames).
-
 use pinax_spec::{Run, Sandbox, dated, fm, is_neutral, series_page, task};
 
 const DAY: &str = "2026-12-16";
@@ -410,7 +405,6 @@ fn mv_neutral_of_an_evidence_page_its_person_links_is_refused_with_three_commits
 
 #[test]
 fn mv_neutral_refuses_a_parent_a_dateless_meeting_two_meetings_on_one_day_and_a_taken_path() {
-    // brain.py 4946–5010 `_mv_neutral`: its refusals of what it cannot place.
     let s = store();
     s.series(SID, "1:1 with Pat", &["pat-doe"]);
     s.write(&format!("resources/{SID}/2026-12-09-{SID}.md"), &meeting(SID, "2026-12-09", "done"));
@@ -463,8 +457,6 @@ fn mv_neutral_of_a_meeting_page_its_person_links_is_refused_with_three_commits()
 
 #[test]
 fn renaming_a_live_workspace_claim_a_series_and_its_person_link_is_refused_and_a_done_one_is_not() {
-    // brain.py 4840–4845: a page that claims a workspace (`_claims`: live, a list of repos) cannot stand beside its
-    // copy; a done project claims nothing, so its rename gets the commit order.
     let s = git_store();
     let repos = "repos:\n  - github.com/example/tool\n";
     s.write("projects/tool.md", &fm("Tool", "project", "active", &[], repos));
@@ -489,7 +481,6 @@ fn git_id(s: &Sandbox, args: &[&str]) -> String {
 
 #[test]
 fn n1_judges_a_page_that_was_a_link_at_head() {
-    // brain.py 6054: the pages N1 judges are the commit's A, C, M and T changes, a type change among them.
     let s = git_store();
     let blob = git_id(&s, &["rev-parse", "HEAD:resources/pat-doe.md"]);
     s.git(&["update-index", "--add", "--cacheinfo", &format!("120000,{blob},resources/sync-pat.md")]).set_up();
@@ -503,7 +494,6 @@ fn n1_judges_a_page_that_was_a_link_at_head() {
 
 #[test]
 fn a_commit_after_an_empty_root_commit_is_judged_by_n2() {
-    // brain exempts a commit from N2 only when there is no HEAD; an empty root commit is a HEAD.
     let s = Sandbox::new().at(DAY);
     s.opted_in_store();
     s.git(&["update-ref", "-d", "HEAD"]).set_up();
@@ -520,7 +510,6 @@ fn a_commit_after_an_empty_root_commit_is_judged_by_n2() {
 
 #[test]
 fn a_neutral_id_in_a_folder_that_names_the_person_is_an_n1_error() {
-    // git-crypt leaves every folder name in plaintext: N1 judges a sensitive page's whole path under its bucket, never its stem alone.
     let s = store();
     s.write("resources/jane-doe/n-7k3q9x.md", &series_page("Sync", &["pat-doe"], ""));
     s.write("resources/sam-roe/n-7k3q9y.md", &report("R", "perf-review", "sam-roe"));

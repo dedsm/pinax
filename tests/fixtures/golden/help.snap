@@ -1,0 +1,527 @@
+---
+source: tests/src/contract.rs
+expression: actual
+---
+A local-first second brain that coding agents keep
+
+Usage: pinax [OPTIONS] <COMMAND>
+
+Commands:
+  today       Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store
+  version     The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal; with --stamp, writes the stamp
+  sync        Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit. --dry-run prints the plan
+  config      The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from
+  encrypt     The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy
+  normalize   Repair-on-drift in place: rewrite pages' frontmatter canonically (synonyms, sorted tags, owner, references, scaffold dates) and fill empty .gitkeep files
+  links       Lint the store's internal links (broken or ambiguous [[wikilinks]] are errors, relative markdown links warnings); with --to, list the pages that link to a page instead
+  check       Validate the store (the gate): its configuration, every page's frontmatter, its links and PERSONAL.md; a locked or plain store fails
+  reindex     Rebuild the generated files: index.md's generated region from the pages' frontmatter, and the "Where they appear" column of mocs/people.md and mocs/orgs.md; with --check, say what is stale instead; with --staged, rebuild them from the staged tree and stage them
+  q           Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then due), as text rows or --json
+  capture     Write one file under raw/inbox/ (or '-' from stdin); with --title, a named raw file instead
+  log         Prepend a dated entry to log.md (the date from the clock); with --for, list a page's entries instead
+  rotate-log  Move log.md's older entries into log-archive/<year>.md (mechanical), and print the commit line that commits them
+  new         Create a schema-perfect page: its kind's body skeleton (or its shape's), its path printed
+  set         Set one frontmatter field, coerced and validated: a page the write would break is refused
+  unset       Remove one optional frontmatter field
+  done        Mark a page done: its status, and its finished date unless it has one
+  tag         Add and remove tags: pinax tag PAGE +a -b
+  mv          Move or rename a page, rewriting the [[links]] to it store-wide; a note of raw/ leaves it only as an event page (--event)
+  commit      Commit only the given paths (and the --log entry), with a message that names no page
+  activity    The activity clock: each page's last substantive activity (a body or status change, a log entry naming it, an uncommitted change, else its created date) and its evidence
+  day         The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches)
+  health      Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error)
+  notify      The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
+  review      The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since, what moved in the last N days
+  hooks       The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or with --check) say whether git runs them, repairing nothing
+  hook        What a git hook's shim runs (pre-commit, commit-msg, pre-push, post-commit), on the repository git runs it in
+  init        Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
+  clone       Clone a store, install its hooks, then unlock it (--key-file) or say how
+  where       Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home) and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a session starting there is told
+  track       Claim this repository or folder for a page: its workspace added to the page's repos
+  ignore      Never ask about this repository or folder again (workspaces.md)
+  snooze      Ask about this repository or folder again later: in --days N days (30 by default; workspaces.md)
+  meet        A meeting of a 1:1 or group series: create or refresh its page (open topics carried, promises listed)
+  evidence    Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's evidence (pinax.evidence/1)
+  perf        Performance reviews: gather a review's evidence, list the reviews, create the next one
+  help        Print this message or the help of the given subcommand(s)
+
+Options:
+      --store <PATH>
+          The store for this run (before the verb), as PINAX_DIR sets it; wins over PINAX_DIR.
+          
+          Taken as given, an empty value included: an empty one is refused (`--store needs a path`, exit 1).
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+=== today ===
+Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store
+
+Usage: pinax today
+
+Options:
+  -h, --help  Print help
+
+=== version ===
+The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal; with --stamp, writes the stamp
+
+Usage: pinax version [OPTIONS]
+
+Options:
+      --stamp  Write the stamp: .pinax-version, at the format this CLI writes
+  -h, --help   Print help
+
+=== sync ===
+Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit. --dry-run prints the plan
+
+Usage: pinax sync [OPTIONS]
+
+Options:
+      --dry-run  Print the plan, change nothing
+  -h, --help     Print help
+
+=== config ===
+The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from
+
+Usage: pinax config [OPTIONS]
+
+Options:
+      --page <PAGE>  The resolution chain of one page's settings
+      --check        Validate pinax.toml and local.toml: every error on stderr, exit 1 on any
+      --json         The settings in force as JSON
+      --defaults     Print the scaffold: every store key and its default, commented out (a new store's pinax.toml)
+  -h, --help         Print help
+
+=== encrypt ===
+The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy
+
+Usage: pinax encrypt [OPTIONS] <--status|--unlock|--lock|--verify-key|--repoint|--deep>
+
+Options:
+      --status        Unlocked, locked or plain, why, and the remedy
+      --unlock        Install the key (from --key-file, the one here, a linked worktree's main checkout, or the store's GPG recipients through gpg) and decrypt the working files
+      --lock          Make the working tree ciphertext again and remove the key from this checkout
+      --verify-key    Check that each GPG recipient of the store decrypts to this checkout's key
+      --repoint       Point the git-crypt filter at git-crypt by its absolute path again, and require it
+      --deep          The state, then the gate's findings over every ref's history (P1) and the attribute sources (G5)
+      --json          With --status or --deep: as JSON
+      --key-file <F>  With --unlock: the git-crypt key file to unlock with
+  -h, --help          Print help
+
+=== normalize ===
+Repair-on-drift in place: rewrite pages' frontmatter canonically (synonyms, sorted tags, owner, references, scaffold dates) and fill empty .gitkeep files
+
+Usage: pinax normalize [PATHS]...
+
+Arguments:
+  [PATHS]...  The files to normalize, from the working directory; none: every page, and every empty .gitkeep
+
+Options:
+  -h, --help  Print help
+
+=== links ===
+Lint the store's internal links (broken or ambiguous [[wikilinks]] are errors, relative markdown links warnings); with --to, list the pages that link to a page instead
+
+Usage: pinax links [OPTIONS]
+
+Options:
+      --to <PAGE>  List the pages linking to PAGE (a slug or a path) instead of linting
+      --strict     Relative markdown links (warnings) fail the lint too
+      --json       The lint's errors and warnings as JSON; with --to, the pinax.links/1 document
+  -h, --help       Print help
+
+=== check ===
+Validate the store (the gate): its configuration, every page's frontmatter, its links and PERSONAL.md; a locked or plain store fails
+
+Usage: pinax check [OPTIONS] [PATHS]...
+
+Arguments:
+  [PATHS]...  The pages to check, from the working directory; none: every page, then the store's links and PERSONAL.md
+
+Options:
+      --staged                   Judge the staged tree, what the commit records: the commit gate
+      --strict                   Warnings fail the check too
+      --commit-msg <FILE>        G6 only: the commit message in FILE is a generated one (the commit-msg hook)
+      --pre-push <REMOTE> <URL>  P1: what git's pre-push lines on stdin would send to REMOTE (the pre-push hook)
+  -h, --help                     Print help
+
+=== reindex ===
+Rebuild the generated files: index.md's generated region from the pages' frontmatter, and the "Where they appear" column of mocs/people.md and mocs/orgs.md; with --check, say what is stale instead; with --staged, rebuild them from the staged tree and stage them
+
+Usage: pinax reindex [OPTIONS]
+
+Options:
+      --check   Write nothing: exit 1, naming the stale files, when reindex would change any
+      --staged  Regenerate from the staged tree and stage the result (the pre-commit hook's): other sessions' unsaved pages stay out
+  -h, --help    Print help
+
+=== q ===
+Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then due), as text rows or --json
+
+Usage: pinax q [OPTIONS]
+
+Options:
+      --status <STATUS>          [possible values: idea, planned, active, blocked, done, archived]
+      --kind <KIND>              [possible values: goal, initiative, project, area, resource, moc]
+      --tag <TAG>                An item of `tags` (a part of `tags` written as text)
+      --overdue                  Due before today and not done
+      --due-before <YYYY-MM-DD>  Due before DATE and not done (compared as text: `2027` is before `2027-01-01`)
+      --due-within <DAYS>        Dated today through DAYS from now (a due date or an unticked dated milestone), soonest first; overdue and done are left out
+      --attention <ATTENTION>    [possible values: focus, tracking]
+      --unverified [<DAYS>]      Live work not verified within DAYS (default: ever)
+      --stale <DAYS>             Live work with no activity for more than DAYS (the activity clock: body, status and log, not stamps; add --all for every kind)
+      --all                      With --stale, don't restrict to live work
+      --under <PAGE>             Only pages whose parent chain reaches PAGE (an area's goals, their projects, and those projects' children)
+      --json                     The rows as JSON: a list, one object a page (its reference, its slug and the frontmatter fields a list shows)
+  -h, --help                     Print help
+
+=== capture ===
+Write one file under raw/inbox/ (or '-' from stdin); with --title, a named raw file instead
+
+Usage: pinax capture [OPTIONS] [TEXT]
+
+Arguments:
+  [TEXT]  The capture, or '-' to read stdin
+
+Options:
+      --text <TEXT>   The capture as an option (for a caller that cannot use stdin)
+      --title <SLUG>  Write raw/YYYY-MM-DD-SLUG.md instead of an inbox capture (a source file a digest may pin; --about is its only other option)
+      --about <REF>   The page the capture is about: written as `about: [[<page>]]`
+      --item <ITEM>   The item it is about (a path, dstask:<uuid>, …); a dstask task's project page is what it is about when --about is not given
+  -h, --help          Print help
+
+=== log ===
+Prepend a dated entry to log.md (the date from the clock); with --for, list a page's entries instead
+
+Usage: pinax log [OPTIONS] [MESSAGE]
+
+Arguments:
+  [MESSAGE]  The entry: `- <today> — MESSAGE`
+
+Options:
+      --for <PAGE>  List the entries of log.md and its archives that link to PAGE (a slug or a path) instead of writing one
+  -h, --help        Print help
+
+=== rotate-log ===
+Move log.md's older entries into log-archive/<year>.md (mechanical), and print the commit line that commits them
+
+Usage: pinax rotate-log [OPTIONS]
+
+Options:
+      --threshold <LINES>  Rotate only when log.md is longer than LINES [default: 400]
+      --keep <N>           The newest entries to keep in log.md [default: 150]
+      --force              Rotate even within the threshold
+  -h, --help               Print help
+
+=== new ===
+Create a schema-perfect page: its kind's body skeleton (or its shape's), its path printed
+
+Usage: pinax new [OPTIONS] <KIND> [SLUG]
+
+Arguments:
+  <KIND>  [possible values: goal, initiative, project, area, resource, moc]
+  [SLUG]  The page's slug; it may carry directories (scripts/deploy)
+
+Options:
+      --title <TITLE>          
+      --status <STATUS>        [possible values: idea, planned, active, blocked, done, archived]
+      --attention <ATTENTION>  [possible values: focus, tracking]
+      --summary <SUMMARY>      
+      --next <NEXT>            The single next concrete move
+      --due <DUE>              
+      --horizon <HORIZON>      Goals only: how far ahead the goal reaches (default quarter) [possible values: quarter, half, year]
+      --parent <PARENT>        
+      --tags <TAGS>            Comma-separated
+      --person                 A person page (resource + tags:[person], person skeleton)
+      --org                    An organisation page (resource + tags:[org]; mocs/orgs.md)
+      --event                  A dated note you wrote for yourself (resource + tags:[event]; the file name gets today's date; default status done)
+      --digest-of <RAW_FILE>   The compiled reading of a raw/ file (resource + tags:[digest], source + sha256 pinned)
+      --series                 A recurring 1:1 or group meeting (resource + tags:[series], a neutral ID for its name; needs --with)
+      --with <P>               With --series: the person, or a comma list of people, it is with
+      --cadence <CADENCE>      With --series: how often it meets, Nd, Nw or Nm
+      --grace-days <N>         With --series: days it may run past its next meeting before it is overdue
+      --dstask-tag <TAG>       With --series: the dstask tag whose tasks belong to it
+      --evidence               The dated lines collected about you, or with --subject a person (resource + tags:[evidence]; a neutral ID for a person's)
+      --subject <P>            With --evidence or --perf-review: who it is about, a person page or me (the default)
+      --perf-review            A performance review (resource + tags:[perf-review], one per review date: needs --due; a neutral ID for a person's, with --subject)
+  -h, --help                   Print help
+
+=== set ===
+Set one frontmatter field, coerced and validated: a page the write would break is refused
+
+Usage: pinax set <PAGE> <FIELD> <VALUE>
+
+Arguments:
+  <PAGE>   The page: a slug, or a path from the store's root
+  <FIELD>  A settable field of the registry
+  <VALUE>  Its value (it may start with a dash); `today` for a date field
+
+Options:
+  -h, --help  Print help
+
+=== unset ===
+Remove one optional frontmatter field
+
+Usage: pinax unset <PAGE> <FIELD>
+
+Arguments:
+  <PAGE>   The page: a slug, or a path from the store's root
+  <FIELD>  The field to remove: any but a required one
+
+Options:
+  -h, --help  Print help
+
+=== done ===
+Mark a page done: its status, and its finished date unless it has one
+
+Usage: pinax done <PAGE>
+
+Arguments:
+  <PAGE>  The page: a slug, or a path from the store's root
+
+Options:
+  -h, --help  Print help
+
+=== tag ===
+Add and remove tags: pinax tag PAGE +a -b
+
+Usage: pinax tag <PAGE> [CHANGES]...
+
+Arguments:
+  <PAGE>        The page: a slug, or a path from the store's root
+  [CHANGES]...  The changes: +tag to add, -tag to remove
+
+Options:
+  -h, --help  Print help
+
+=== mv ===
+Move or rename a page, rewriting the [[links]] to it store-wide; a note of raw/ leaves it only as an event page (--event)
+
+Usage: pinax mv [OPTIONS] <PAGE> [DEST]
+
+Arguments:
+  <PAGE>  The page: a slug, or a path from the store's root
+  [DEST]  Where it goes: <bucket>/<slug> (e.g. archive/foo); .md optional
+
+Options:
+      --event       Adopt a note you wrote for yourself, mis-filed in raw/, as an event page
+      --parent <P>  With --event: the page it serves
+      --neutral     Give a readable sensitive page (a series, its meetings, a review or evidence about a person) its neutral ID
+  -h, --help        Print help
+
+=== commit ===
+Commit only the given paths (and the --log entry), with a message that names no page
+
+Usage: pinax commit [OPTIONS] [PATHS]...
+
+Arguments:
+  [PATHS]...  The files this session wrote or moved (both sides of a move)
+
+Options:
+  -m, --message <MESSAGE>  The commit message; without it one is generated from the staged paths (`projects: 2 files, log`), naming no page
+      --log <ENTRY>        This session's log.md entry (dated from the clock), committed without anyone else's uncommitted entries
+      --paths-from-stdin   Read NUL-separated store paths from stdin and make one commit of them
+  -h, --help               Print help
+
+=== activity ===
+The activity clock: each page's last substantive activity (a body or status change, a log entry naming it, an uncommitted change, else its created date) and its evidence
+
+Usage: pinax activity [OPTIONS]
+
+Options:
+      --warm  Build the activity cache in full (no time budget)
+      --json  The clock's state and each page's date and evidence as JSON
+  -h, --help  Print help
+
+=== day ===
+The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches)
+
+Usage: pinax day [OPTIONS]
+
+Options:
+      --json       The pinax.day/2 document
+      --full       Every section, not just the pick list
+      --no-dstask  Do not read dstask
+  -h, --help       Print help
+
+=== health ===
+Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error)
+
+Usage: pinax health [OPTIONS]
+
+Options:
+      --stale <DAYS>   Gone-quiet threshold for every page, overriding pinax.toml and the pages' own `quiet_days` (default: each page's own)
+      --no-fetch       Skip the remote ahead/behind check's fetch
+      --json           The pinax.health/1 document
+      --class <CLASS>  Only tokens of this class [possible values: store, workload]
+      --hook           The SessionStart text: store lines, one Workload line, the PERSONAL.md pointer
+      --notify         Every token, workload first, for a notification (with notify.repeat = change: only when a token or a count changed, new ones marked `new:`)
+  -h, --help           Print help
+
+=== notify ===
+The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
+
+Usage: pinax notify <--claim|--status>
+
+Options:
+      --claim   Exit 0 and claim the slot when one is due, 3 when none is
+      --status  The schedule, the last claimed slot and the next one
+  -h, --help    Print help
+
+=== review ===
+The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since, what moved in the last N days
+
+Usage: pinax review [OPTIONS]
+
+Options:
+      --since <DAYS>  Window mode: what moved in the last DAYS (at most a century)
+      --stale <DAYS>  Gone-quiet threshold for every page, overriding pinax.toml and the pages' own `quiet_days` (default: each page's own)
+      --log <N>       How many log entries to show [default: 5]
+      --json          
+  -h, --help          Print help
+
+=== hooks ===
+The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or with --check) say whether git runs them, repairing nothing
+
+Usage: pinax hooks [OPTIONS]
+
+Options:
+      --install  Write each hook's shim and pin this store's core.hooksPath to the hooks directory, then check them
+      --check    Say whether git runs the hooks, naming every problem; repair nothing
+  -h, --help     Print help
+
+=== hook ===
+What a git hook's shim runs (pre-commit, commit-msg, pre-push, post-commit), on the repository git runs it in
+
+Usage: pinax hook <NAME> [REST]...
+
+Arguments:
+  <NAME>     pre-commit, commit-msg, pre-push or post-commit
+  [REST]...  git's arguments to the hook (commit-msg: the message file; pre-push: the remote and its URL)
+
+Options:
+  -h, --help  Print help
+
+=== init ===
+Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
+
+Usage: pinax init [OPTIONS] [DIR]
+
+Arguments:
+  [DIR]  Where to make the store (absent: the store this run names); nothing may be there but an empty directory
+
+Options:
+      --gpg-key <K>  The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it, git's user.signingkey
+      --no-gpg       No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key)
+  -h, --help         Print help
+
+=== clone ===
+Clone a store, install its hooks, then unlock it (--key-file) or say how
+
+Usage: pinax clone [OPTIONS] <URL> [DIR]
+
+Arguments:
+  <URL>  The store's repository, as git clone takes it (a path is read from the working directory)
+  [DIR]  Where to clone it (absent: the store this run names); nothing may be there but an empty directory
+
+Options:
+      --key-file <F>  Unlock the clone with this exported git-crypt key; without it, the clone stays locked and the next step is printed
+  -h, --help          Print help
+
+=== where ===
+Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home) and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a session starting there is told
+
+Usage: pinax where [OPTIONS]
+
+Options:
+      --dir <D>               The folder to resolve (default: the working directory)
+      --json                  The workspace and its state as JSON
+      --hook                  What a session here should be told, or nothing (for a harness's session-start wrapper; never fails)
+      --session <HARNESS:ID>  With --hook: the session's reference, for filing it later
+      --all                   Every tracked, ignored and snoozed workspace
+  -h, --help                  Print help
+
+=== track ===
+Claim this repository or folder for a page: its workspace added to the page's repos
+
+Usage: pinax track [OPTIONS] <PAGE>
+
+Arguments:
+  <PAGE>  The page that claims the workspace
+
+Options:
+      --dir <D>  The folder (default: the working directory)
+      --subdir   Only this subfolder of the repository (repo//path)
+  -h, --help     Print help
+
+=== ignore ===
+Never ask about this repository or folder again (workspaces.md)
+
+Usage: pinax ignore [OPTIONS]
+
+Options:
+      --dir <D>  The folder (default: the working directory)
+      --subdir   Only this subfolder of the repository (repo//path)
+  -h, --help     Print help
+
+=== snooze ===
+Ask about this repository or folder again later: in --days N days (30 by default; workspaces.md)
+
+Usage: pinax snooze [OPTIONS]
+
+Options:
+      --dir <D>   The folder (default: the working directory)
+      --subdir    Only this subfolder of the repository (repo//path)
+      --days <N>  How many days until a session asks again [default: 30]
+  -h, --help      Print help
+
+=== meet ===
+A meeting of a 1:1 or group series: create or refresh its page (open topics carried, promises listed)
+
+Usage: pinax meet [OPTIONS] [REFERENCE]
+
+Arguments:
+  [REFERENCE]  A series ID, or the person a 1:1 series is with
+
+Options:
+      --date <YYYY-MM-DD|today>  The meeting's date (default: today; with --topic, the next meeting)
+      --topic <TEXT>             Add a topic to the series' next meeting (the earliest planned page, else the date its cadence gives; created when it does not exist)
+      --prep                     Read only: last and next, open topics, promises, last decisions
+      --list                     Read only: the series' meetings, newest first
+      --series                   Read only: every series, with where each stands
+      --json                     With --series, --prep or --list: the document (pinax.series/2, pinax.prep/2, pinax.meetings/1)
+  -h, --help                     Print help
+
+=== evidence ===
+Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's evidence (pinax.evidence/1)
+
+Usage: pinax evidence [OPTIONS] [WORDS]...
+
+Arguments:
+  [WORDS]...  [<person>] "<what happened, impact>": a first word naming a person page is the subject, else it is you
+
+Options:
+      --page <REF>               A page the line points at
+      --from <PERSON>            The person it came from
+      --date <YYYY-MM-DD|today>  The line's date (default: today)
+      --list                     Read only: the subject's evidence lines, newest first
+      --json                     With --list: the document (pinax.evidence/1)
+  -h, --help                     Print help
+
+=== perf ===
+Performance reviews: gather a review's evidence, list the reviews, create the next one
+
+Usage: pinax perf [OPTIONS] [PAGE]
+
+Arguments:
+  [PAGE]  The review page to gather for; with --new, the person it is for (none: you)
+
+Options:
+      --write  Keep the generated Evidence region in the review page
+      --json   The document (pinax.perf/1, or with --list pinax.reviews/2)
+      --list   Read every subject's reviews
+      --new    Create the page the declared cycle calls for
+  -h, --help   Print help

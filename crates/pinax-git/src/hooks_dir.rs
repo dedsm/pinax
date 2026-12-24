@@ -1,6 +1,3 @@
-//! The store's hooks directory (the Commits context's HooksDir; brain.py 12470–12538: `_hooks_dir`,
-//! `_hooks_problems`' reads and `_install_hooks`).
-
 use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -64,7 +61,6 @@ impl HooksDir for Repo {
     }
 }
 
-// As Python's non-strict `os.path.realpath`: links resolved as far as the path exists.
 fn resolved(path: &Path) -> PathBuf {
     let mut rest = Vec::new();
     let mut head = path;
@@ -104,7 +100,6 @@ mod tests {
         repo.write("pre-commit", "#!/bin/sh\n", 0o755).expect("written again");
         assert!(matches!(repo.read("pre-commit"), HookFile::Present { executable: true, .. }), "made executable");
         git(dir.path(), &["config", "--local", "core.hooksPath", "/nonexistent-hooks"]);
-        // Another program's write: pinax asks again once told the repository moved.
         repo.forget();
         assert_eq!(repo.git_runs_from(), Ok(PathBuf::from("/nonexistent-hooks")));
         repo.pin().expect("pinned");

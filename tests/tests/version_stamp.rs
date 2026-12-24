@@ -1,6 +1,3 @@
-//! The store's stamp in `check` and `pinax version --stamp` (brain.py `cmd_check` note, 3327–3335, and `cmd_version`,
-//! 3421–3428; the `version --stamp` refusals of test_fast_encryption and test_slow_encryption).
-
 use pinax_spec::{Run, Sandbox, fm};
 
 const STAMP: &str = ".pinax-version";

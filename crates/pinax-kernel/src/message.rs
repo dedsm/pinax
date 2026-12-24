@@ -1,6 +1,3 @@
-//! The commit message language (brain.py 12183–12293: `MECHANICAL_TRAILER`, `MESSAGE_BUCKETS`, the `MSG_*` formats,
-//! `_commit_message`, `GENERATED_MESSAGES`, `is_generated_message`, `is_mechanical_message`).
-
 use std::fmt;
 use std::sync::LazyLock;
 
@@ -8,90 +5,62 @@ use regex::Regex;
 
 use crate::store::LOG_ARCHIVE_DIR;
 
-/// The trailer that marks a mechanical commit.
 pub const MECHANICAL_TRAILER: &str = "Pinax-Mechanical: true";
 
 const BRAIN_TRAILER: &str = "Brain-Mechanical: true";
 
-/// The directories whose files count under their own name in a generated message, in the order the parts appear;
-/// every other path counts under `STORE_BUCKET`.
 pub const MESSAGE_BUCKETS: [&str; 8] =
     ["goals", "projects", "areas", "resources", "mocs", "archive", "raw", LOG_ARCHIVE_DIR];
 
-// Parts no message is written with any more, still recognised in history's.
 const OLD_BUCKETS: [&str; 1] = ["modules"];
 
-/// The part every path outside `MESSAGE_BUCKETS` counts under.
 pub const STORE_BUCKET: &str = "store";
 
-// The forms, each written once; `{prog}` is `pinax` or `brain`, whose messages are both recognised.
 const MSG_PART: &str = "{bucket}: {n} file{s}";
 const MSG_PART_SEP: &str = "; ";
 const MSG_LOG_SUFFIX: &str = ", log";
 const MSG_LOG_ONLY: &str = "log";
 const MSG_STAMP: &str = "{prog} sync: stamp v{version}";
-// brain's `MECHANICAL_SUBJECT`.
 const MSG_SYNC: &str = "{prog} sync:";
 const MSG_REFRESH: &str = "{prog} sync: mechanical refresh (v{old} → v{new})";
 const MSG_ROTATE: &str = "{prog} rotate-log: {n} entries";
-// Only Pinax writes it: brain never adopted a store.
 const MSG_ADOPT: &str = "{prog} sync: adopt brain v{old} (v{old} → v{new})";
 
 const PROGRAM: &str = "pinax";
 
 const PROGRAMS: &str = "pinax|brain";
 
-/// A mechanical commit's subject (the glossary's "mechanical commit").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mechanical {
-    /// `sync` stamped the store at `version`.
-    SyncStamp { version: i64 },
-    /// `sync` refreshed a store from `old` (unknown when it was unstamped) to `new`.
     SyncRefresh { old: Option<i64>, new: i64 },
-    /// `rotate-log` moved `entries` entries out of log.md into the yearly archives.
     RotateLog { entries: usize },
-    /// `sync` adopted a brain store at `old` as a Pinax store at `new`, the stamp in the same commit.
-    SyncAdopt { old: i64, new: i64 },
 }
 
 impl fmt::Display for Mechanical {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
-            Mechanical::SyncStamp { version } => {
-                fill(MSG_STAMP, &[("prog", PROGRAM), ("version", &version.to_string())])
-            }
             Mechanical::SyncRefresh { old, new } => {
                 let old = old.map_or_else(|| "?".to_owned(), |v| v.to_string());
                 fill(MSG_REFRESH, &[("prog", PROGRAM), ("old", &old), ("new", &new.to_string())])
             }
             Mechanical::RotateLog { entries } => fill(MSG_ROTATE, &[("prog", PROGRAM), ("n", &entries.to_string())]),
-            Mechanical::SyncAdopt { old, new } => {
-                fill(MSG_ADOPT, &[("prog", PROGRAM), ("old", &old.to_string()), ("new", &new.to_string())])
-            }
         };
         f.write_str(&text)
     }
 }
 
-/// `message` with the trailer that marks a mechanical commit.
 pub fn mechanical(message: &str) -> String {
     format!("{message}\n\n{MECHANICAL_TRAILER}")
 }
 
-/// The keys of the mechanical trailers, Pinax's then brain's (`Pinax-Mechanical`, `Brain-Mechanical`): what a reader of
-/// history asks git for.
 pub fn mechanical_trailer_keys() -> [&'static str; 2] {
     [MECHANICAL_TRAILER, BRAIN_TRAILER].map(|t| t.split_once(':').map_or(t, |(key, _)| key))
 }
 
-/// Whether a commit whose subject is `subject` and whose mechanical trailers (`mechanical_trailer_keys`) hold the
-/// values `trailers` is mechanical, which the activity clock passes over: a `sync` subject (Pinax's or brain's,
-/// whatever follows), another mechanical subject, or a trailer whose value is exactly `true`, case aside.
 pub fn is_mechanical_commit(subject: &str, trailers: &[String]) -> bool {
     SYNC.is_match(subject) || is_mechanical(subject) || trailers.iter().any(|v| v.trim().eq_ignore_ascii_case("true"))
 }
 
-/// Whether `message` carries a mechanical trailer, Pinax's or brain's, anywhere in it.
 pub fn has_mechanical_trailer(message: &str) -> bool {
     message.contains(MECHANICAL_TRAILER) || message.contains(BRAIN_TRAILER)
 }
@@ -101,9 +70,6 @@ fn bucket_of(path: &str) -> &'static str {
     top.and_then(|top| MESSAGE_BUCKETS.iter().find(|b| **b == top).copied()).unwrap_or(STORE_BUCKET)
 }
 
-/// The generated message for a commit of `paths` (store paths), `with_log` when it adds a log entry: one part per
-/// bucket in the fixed order, then `, log`. The log itself is the caller's to set apart: it is the log part, never a
-/// path here. None when there is nothing to describe (brain's `_commit_message` raising).
 pub fn generated<'a>(paths: impl IntoIterator<Item = &'a str>, with_log: bool) -> Option<String> {
     let mut counts: Vec<(&str, usize)> = MESSAGE_BUCKETS.iter().chain([&STORE_BUCKET]).map(|b| (*b, 0)).collect();
     for path in paths {
@@ -138,7 +104,6 @@ static MECHANICAL_FORMS: LazyLock<Vec<String>> = LazyLock::new(|| {
     ]
 });
 
-// Append-only: history keeps every older form.
 static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
     let part = pattern(
         MSG_PART,
@@ -173,13 +138,10 @@ static MECHANICAL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!("^(?:{})\n*$", MECHANICAL_FORMS.join("|"))).expect("the mechanical forms are a valid pattern")
 });
 
-/// Whether `text` is, whole, a message Pinax or brain writes: it names nothing of the store's content.
 pub fn is_generated(text: &str) -> bool {
     GENERATED.is_match(text)
 }
 
-/// Whether `text`, its surrounding whitespace aside, is a mechanical subject (no trailer): what `pinax commit -m`
-/// marks mechanical (brain's `is_mechanical_message`).
 pub fn is_mechanical(text: &str) -> bool {
     MECHANICAL.is_match(text.trim())
 }
@@ -207,7 +169,6 @@ enum Piece<'a> {
     Field(&'a str),
 }
 
-// The templates are this module's constants, each `{` closed.
 fn each_piece<'a>(template: &'a str, mut each: impl FnMut(Piece<'a>)) {
     let mut rest = template;
     while let Some((before, after)) = rest.split_once('{') {
@@ -249,7 +210,6 @@ mod tests {
     fn the_mechanical_subjects() {
         assert_eq!(Mechanical::RotateLog { entries: 150 }.to_string(), "pinax rotate-log: 150 entries");
         assert_eq!(Mechanical::RotateLog { entries: 1 }.to_string(), "pinax rotate-log: 1 entries");
-        assert_eq!(Mechanical::SyncStamp { version: 23 }.to_string(), "pinax sync: stamp v23");
         assert_eq!(
             Mechanical::SyncRefresh { old: Some(22), new: 23 }.to_string(),
             "pinax sync: mechanical refresh (v22 → v23)"
@@ -258,7 +218,6 @@ mod tests {
             Mechanical::SyncRefresh { old: None, new: 23 }.to_string(),
             "pinax sync: mechanical refresh (v? → v23)"
         );
-        assert_eq!(Mechanical::SyncAdopt { old: 22, new: 23 }.to_string(), "pinax sync: adopt brain v22 (v22 → v23)");
         assert_eq!(mechanical("pinax sync: stamp v23"), format!("pinax sync: stamp v23{TRAILER}"));
     }
 
@@ -303,11 +262,11 @@ mod tests {
             assert!(is_generated(text), "{text}");
         }
         let forms = [
-            Mechanical::SyncStamp { version: 20 }.to_string(),
+            "pinax sync: stamp v20".to_owned(),
             Mechanical::SyncRefresh { old: Some(19), new: 20 }.to_string(),
             Mechanical::SyncRefresh { old: None, new: 20 }.to_string(),
             Mechanical::RotateLog { entries: 150 }.to_string(),
-            Mechanical::SyncAdopt { old: 22, new: 23 }.to_string(),
+            "pinax sync: adopt brain v22 (v22 → v23)".to_owned(),
             "brain sync: stamp v20".to_owned(),
             "brain sync: mechanical refresh (v19 → v20)".to_owned(),
             "brain sync: mechanical refresh (v? → v20)".to_owned(),

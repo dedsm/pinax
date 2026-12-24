@@ -1,5 +1,3 @@
-//! `pinax today` (brain.py's `cmd_today`): today's date on the run's clock; it reads no store.
-
 use std::io::{self, Write};
 
 use pinax_kernel::clock::Clock;

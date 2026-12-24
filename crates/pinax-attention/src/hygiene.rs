@@ -1,6 +1,3 @@
-//! The store's upkeep (brain.py 8617–8664, 8784–8860 `_state`'s store tokens, 6566–6612, 6678–6687, 6893–6926,
-//! 8521–8557, 8955–9050): the store tokens and what they are raised from.
-
 use pinax_capture::inbox::{captured_on, captures};
 use pinax_capture::log::entry_dates;
 use pinax_commits::remote::RemoteState;
@@ -11,84 +8,57 @@ use pinax_lifecycle::version::CLI_VERSION;
 
 use crate::token::{Key, Token};
 
-// brain's `HEALTH_INBOX_AGE_DAYS`.
 const INBOX_AGE_DAYS: i64 = 3;
 
-// brain's `HEALTH_LOG_QUIET_DAYS`.
 const LOG_QUIET_DAYS: i64 = 7;
 
-// brain's `HEALTH_DIGEST_AGE_DAYS`: a fresh capture gets a week.
 const DIGEST_AGE_DAYS: i64 = 7;
 
-/// A raw file this heavy wants a digest (brain's `DIGEST_MIN_BYTES`).
 pub const DIGEST_MIN_BYTES: u64 = 16 * 1024;
 
-// brain's `NOW_MAX_LINES`.
 const NOW_MAX_LINES: usize = 60;
 
-// brain's `NOW_STALE_DAYS`.
 const NOW_STALE_DAYS: i64 = 14;
 
-/// How the store's configuration read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum ConfigRead {
-    /// Valid.
     #[default]
     Ok,
-    /// Its problems: how many, and whether pinax.toml has any (else they are all local.toml's).
-    Invalid { count: usize, in_store: bool },
-    /// It could not be read at all: why. The run uses the defaults.
+    Invalid {
+        count: usize,
+        in_store: bool,
+    },
     Unavailable(String),
 }
 
-/// The `now` page, which now_rot judges.
 pub const NOW_PAGE: RelPath = RelPath::from_static("mocs/now.md");
 
-/// mocs/now.md, as the caller read it: its body after the frontmatter, and its `updated` date when it has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NowPage {
     pub body: String,
     pub updated: Option<Date>,
 }
 
-/// The store's own state beside its pages, read by the caller: what the store tokens are raised from.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Upkeep {
-    /// The stamp's format; none when the store is unstamped.
     pub version: Option<i64>,
-    /// An unlocked store's attribute sources the gate refuses (G5), each its finding's message.
     pub attribute_sources: Vec<String>,
-    /// An unlocked store's fixed files that are not the bytes Pinax writes (Encryption's `fixed::moved`).
     pub fixed_moved: Vec<RelPath>,
-    /// An unlocked store's working files still ciphertext (Encryption's `fixed::still_ciphertext`).
     pub ciphertext: Vec<RelPath>,
-    /// A repository whose commit gate git would not run.
     pub hooks_missing: bool,
     pub config: ConfigRead,
-    /// The store's files, among which the inbox's captures are.
     pub files: Vec<RelPath>,
-    /// log.md's text, when it can be read.
     pub log: Option<String>,
-    /// log.md's lines, when rotate-log has work to do on it (Capture's `rotate::due`).
     pub log_to_rotate: Option<usize>,
-    /// Each raw file no digest compiles: its path, its size in bytes, and the date its name opens with (Pages'
-    /// `named_date`).
     pub undigested: Vec<(RelPath, u64, Option<Date>)>,
-    /// The digests whose sources changed since they were digested.
     pub drifted: Vec<RelPath>,
-    /// The pages that cannot be read, by path.
     pub unreadable: Vec<RelPath>,
-    /// How many links the lint finds broken or ambiguous.
     pub broken_links: usize,
-    /// mocs/now.md, when there is one that can be read.
     pub now: Option<NowPage>,
-    /// How the store stands against its remote; none with no repository or remote to read it from.
     pub remote: Option<RemoteState>,
-    /// The store as a remedy names it: its path, links resolved, quoted for a shell.
     pub store_arg: String,
 }
 
-// brain's `_now_content_lines`.
 fn content_lines(body: &str) -> usize {
     let mut said = String::new();
     let mut rest = body;
@@ -106,7 +76,6 @@ fn content_lines(body: &str) -> usize {
     said.lines().filter(|l| !l.trim().is_empty()).count()
 }
 
-// brain's `_now_faults`.
 struct NowFaults {
     lines: usize,
     behind: Option<i64>,
@@ -125,8 +94,6 @@ fn now_faults(now: &NowPage, newest_log: Option<Date>) -> Option<NowFaults> {
     (oversized || stale).then_some(NowFaults { lines, behind, oversized, stale })
 }
 
-/// `review`'s block on the `now` page, when something is wrong with it (brain's `_now_warning`): what is wrong, then
-/// what to do about each fault. `newest_log` is the newest log entry's date.
 pub fn now_warning(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
     let NowFaults { lines, behind, oversized, stale } = now_faults(now, newest_log)?;
     let mut head = format!("now.md — {lines} lines of content");
@@ -151,7 +118,6 @@ pub fn now_warning(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
     Some(out.join("\n"))
 }
 
-// brain's `_now_health`.
 fn now_fault(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
     let NowFaults { oversized, stale, behind, .. } = now_faults(now, newest_log)?;
     let behind = behind.unwrap_or_default();
@@ -163,20 +129,16 @@ fn now_fault(now: &NowPage, newest_log: Option<Date>) -> Option<String> {
     }
 }
 
-/// The token of a repository whose commit gate git would not run.
 pub fn hooks_token() -> Token {
     Token::new(Key::Hooks, 1, "commit gate not installed — run pinax hooks --install".to_owned())
 }
 
 const PLAIN: &str = "store is not encrypted (plain)";
 
-/// The `encryption` token of a plain store as the session hook words it (brain's `where --hook`, brain.py 13661–13663):
-/// the detail alone, with the token's own remedy.
 pub fn plain_token() -> Token {
     Token::new(Key::Encryption, 1, PLAIN.to_owned())
 }
 
-// brain's `_encryption_findings`.
 fn encryption_findings(upkeep: &Upkeep) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = upkeep
         .attribute_sources
@@ -194,7 +156,6 @@ fn encryption_findings(upkeep: &Upkeep) -> Vec<(String, String)> {
     found
 }
 
-/// The store tokens `upkeep` raises in a store in `crypt` on `today`, the clock, the tasks and the pages' own aside.
 pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
     let mut tokens = Vec::new();
     let encryption = if *crypt == CryptState::Plain {
@@ -215,7 +176,6 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
         token.remedy = remedies.join("; ");
         tokens.push(token);
     }
-    // A plain store's only remedy is the move (the `encryption` token says so): sync refuses it.
     if upkeep.version != Some(CLI_VERSION) && *crypt != CryptState::Plain {
         let seen = upkeep.version.map_or_else(|| "unstamped".to_owned(), |v| format!("v{v}"));
         tokens.push(Token::new(Key::VersionDrift, 1, format!("store {seen} < cli v{CLI_VERSION} — run pinax sync")));
@@ -235,7 +195,6 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
 
     let pending = captures(&upkeep.files);
     let oldest = pending.iter().filter_map(|p| captured_on(p)).map(|d| today.days_since(d)).max();
-    // An undated capture (added by hand) cannot age: it is flagged rather than left to hide.
     if !pending.is_empty() && oldest.is_none_or(|d| d >= INBOX_AGE_DAYS) {
         let age = oldest.map_or_else(|| "age unknown".to_owned(), |d| format!("oldest {d}d"));
         tokens.push(Token::new(Key::Inbox, pending.len(), format!("inbox {} pending ({age})", pending.len())));
@@ -251,7 +210,6 @@ pub fn tokens(upkeep: &Upkeep, crypt: &CryptState, today: Date) -> Vec<Token> {
         .undigested
         .iter()
         .filter(|(_, size, _)| *size >= DIGEST_MIN_BYTES)
-        // an undated raw file cannot age: it is flagged rather than left to hide
         .filter(|(_, _, dated)| dated.is_none_or(|d| today.days_since(d) > DIGEST_AGE_DAYS))
         .count();
     if old_raw > 0 {

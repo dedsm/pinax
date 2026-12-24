@@ -1,8 +1,3 @@
-//! The contracts: versioned JSON documents other programs read (`pinax.<view>/<major>`, brain.py 130–142's `CONTRACTS`,
-//! renamed), each a Rust type whose JSON schema is derived from it (D-001 §11); and JSON as brain prints it.
-//! `dumps` is serde_json's formatter with the string writer changed, which escapes past ASCII as Python's `ensure_ascii`
-//! does (D-003).
-
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::io::{self, Write};
@@ -22,20 +17,15 @@ use crate::links::LinksDoc;
 use crate::meet::{MeetingsDoc, PrepDoc, SeriesDoc};
 use crate::perf::{PerfDoc, ReviewsDoc};
 
-/// A contract: a document type, its published name and its major version.
 pub trait Contract: Serialize + JsonSchema {
-    /// `pinax.<view>`.
     const NAME: &'static str;
-    /// Its major version: a change a consumer cannot ignore bumps it.
     const MAJOR: u32;
 
-    /// `pinax.<view>/<major>`: the value of the document's `schema` key.
     fn id() -> String {
         format!("{}/{}", Self::NAME, Self::MAJOR)
     }
 }
 
-/// The `schema` key of contract `C`'s document: written, and described in its schema, as `C::id()`.
 pub struct SchemaName<C>(PhantomData<C>);
 
 impl<C> Default for SchemaName<C> {
@@ -64,13 +54,10 @@ impl<C: Contract> JsonSchema for SchemaName<C> {
     }
 }
 
-// brain's schemas: "Every key is always present"; schemars leaves an `Option` field out of `required`, so each
-// object's properties are all made required.
 fn every_key_required(schema: &mut Schema) {
     let Some(object) = schema.as_object_mut() else { return };
     let Some(Value::Object(properties)) = object.get("properties") else { return };
     let keys: Vec<Value> = properties.keys().cloned().map(Value::String).collect();
-    // `required` is a set: what it lacks is added after what it holds.
     let mut required = match object.remove("required") {
         Some(Value::Array(required)) => required,
         _ => Vec::new(),
@@ -90,7 +77,6 @@ fn schema_of<C: Contract>() -> Value {
     schema.to_value()
 }
 
-/// Every contract's schema, by its id (`pinax.links/1`): the one list of the contracts.
 pub fn schemas() -> BTreeMap<String, Value> {
     BTreeMap::from([
         (DayDoc::id(), schema_of::<DayDoc>()),
@@ -105,35 +91,29 @@ pub fn schemas() -> BTreeMap<String, Value> {
     ])
 }
 
-/// What becomes of the characters past ASCII in strings: Python's `ensure_ascii`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NonAscii {
-    /// `\uXXXX`, a surrogate pair past the Basic Multilingual Plane: `json.dumps`'s default.
     Escape,
-    /// As they are: `ensure_ascii=False`.
     Keep,
 }
 
-/// `value` as Python's `json.dumps(value, indent=2)` writes it (`ensure_ascii` as `non_ascii` says), with no newline
-/// after it.
+// D-031
 pub fn dumps<T: Serialize + ?Sized>(value: &T, non_ascii: NonAscii) -> String {
     let mut out = Vec::new();
-    let formatter = Python { pretty: PrettyFormatter::with_indent(b"  "), non_ascii };
+    let formatter = Written { pretty: PrettyFormatter::with_indent(b"  "), non_ascii };
     let mut ser = serde_json::Serializer::with_formatter(&mut out, formatter);
-    // Serialising into memory a value whose keys are strings cannot fail.
     if let Err(e) = value.serialize(&mut ser) {
         unreachable!("JSON written to memory: {e}");
     }
-    // The formatter writes UTF-8: serde_json's own bytes, and the strings it was given.
     String::from_utf8(out).unwrap_or_else(|e| unreachable!("JSON is UTF-8: {e}"))
 }
 
-struct Python<'a> {
+struct Written<'a> {
     pretty: PrettyFormatter<'a>,
     non_ascii: NonAscii,
 }
 
-impl Formatter for Python<'_> {
+impl Formatter for Written<'_> {
     fn write_string_fragment<W: ?Sized + Write>(&mut self, writer: &mut W, fragment: &str) -> io::Result<()> {
         if self.non_ascii == NonAscii::Keep {
             return writer.write_all(fragment.as_bytes());
@@ -197,7 +177,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn it_is_pythons_indent_2_and_ascii() {
+    fn it_indents_by_two_and_escapes_past_ascii() {
         let value = json!({"a": [1, "x"], "b": [], "c": {}, "d": "— é 𝄞 \"q\"\n", "e": null});
         assert_eq!(
             dumps(&value, NonAscii::Escape),

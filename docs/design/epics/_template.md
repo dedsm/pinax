@@ -13,9 +13,8 @@
 
 ## Reference
 
-<Which part of brain this matches (command, section of brain.py, contract, manual file), and anything brain does that
-pinax deliberately does differently, with why. Each story cites, on its `Brain's behaviour (brain.py lines):` line, the
-brain.py lines whose behaviour it matches at the published language, never code to translate.>
+<What defines Pinax's behaviour here: the glossary (its entries this touches), the black-box tests and the decision
+records (AGENTS.md, "What defines Pinax"); and what this epic rests on beside them.>
 
 ## Stories
 
@@ -25,10 +24,6 @@ brain.py lines whose behaviour it matches at the published language, never code 
 
 - **AC<n>** `test`: <the command, what it prints, writes and refuses, its exit and refusal code; an example where a
   result could be computed two ways>
-
-Departures from brain: <what Pinax does differently on purpose, and who decided> (or leave the line out)
-
-Brain's behaviour (brain.py lines): <the ranges whose behaviour it matches, labelled, e.g. 390–512 (its output)> (or `— (new)`)
 
 - **Size**: XS | S | M: <why, in a sentence, when it shows a sign of holding too much> (index.md: what it risks and holds, not lines)
 - **Risk**: low | medium | high: <why, in a sentence, the risk table's triggers weighed>

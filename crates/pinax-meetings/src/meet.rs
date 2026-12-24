@@ -1,6 +1,3 @@
-//! `pinax meet` (brain.py 5448–5814: `_resolve_series`, `_series_task_tags`, `_promise_lines`, `_promises_region`,
-//! `_meeting_body`, `_refresh_meeting_text`, `_prep_notes`, `_add_topic`, `_plan_meet`).
-
 use std::sync::LazyLock;
 
 use pinax_config::resolved::Resolved;
@@ -21,8 +18,6 @@ use crate::sensitive::meeting_path;
 use crate::state::{Meeting, Node, OpenTopic, SeriesState, grace, is_active, is_series, open_topics};
 use crate::topics::{TOPICS_COMMENT, clean, collapsed, decisions_of, heading_range, topic_problem, topics_of};
 
-/// The store `meet` reads: its pages with frontmatter, their references, its files, its configuration and its open
-/// tasks, on `today`.
 #[derive(Clone, Copy)]
 pub struct World<'a> {
     pub pages: &'a [Node],
@@ -47,8 +42,6 @@ fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-/// The series `named` (resolved to `path`) means: the series itself, or a person page, meaning the one active series
-/// whose `with` is exactly that person.
 pub fn series_named<'a>(named: &str, path: &RelPath, world: &World<'a>) -> Result<&'a Node, Refusal> {
     let Some(node) = world.pages.iter().find(|(p, _)| p == path) else {
         return Err(bad(format!("'{named}' is not a page with frontmatter")));
@@ -83,18 +76,15 @@ pub fn series_named<'a>(named: &str, path: &RelPath, world: &World<'a>) -> Resul
     }
 }
 
-/// A page's title, else its stem.
 pub fn title<'p>(path: &'p RelPath, page: &'p Page) -> &'p str {
     page.text("title").filter(|t| !t.is_empty()).unwrap_or_else(|| stem(path.as_str()))
 }
 
 impl<'a> World<'a> {
-    /// The state of `series`.
     pub fn state(&self, series: &'a Node) -> SeriesState<'a> {
         SeriesState::of(series, self.pages, self.index)
     }
 
-    /// Whether `state`'s series is overdue today, by its grace days.
     pub fn overdue(&self, state: &SeriesState<'a>) -> bool {
         let node = self.pages.iter().find(|(p, _)| p == state.path).expect("a series of the store");
         state.overdue(self.today, grace(node, self.config, self.index))
@@ -105,7 +95,6 @@ impl<'a> World<'a> {
         self.tasks.tasks().iter().filter(|t| t.tags.iter().any(|x| tags.contains(x))).collect()
     }
 
-    /// The promises of `series`: what I owe and what is owed to me, or why they cannot be said.
     pub fn promises(&self, series: &SeriesState<'a>) -> Promises<'a> {
         let tags = Tags::of(self.config);
         if !matches!(self.tasks, TaskRead::Ok(_)) {
@@ -120,8 +109,6 @@ impl<'a> World<'a> {
         Promises::Listed { owe, owed }
     }
 
-    /// The tasks of `series` as the contracts split them: those I owe, then those owed to me and not by me, each
-    /// sorted; none unless dstask answered.
     pub fn split_tasks(&self, series: &SeriesState<'a>) -> (Vec<&'a Task>, Vec<&'a Task>) {
         let tags = Tags::of(self.config);
         let mine = self.series_tasks(series);
@@ -130,12 +117,10 @@ impl<'a> World<'a> {
         (owe, owed)
     }
 
-    /// The stems of the people `task` is with, as the person tags and the series' own tags name them.
     pub fn task_people(&self, task: &Task) -> Vec<String> {
         People::of(self.pages, self.config).of_task(task)
     }
 
-    /// The Promises region of a meeting of `series`.
     pub fn promises_region(&self, series: &SeriesState<'a>) -> String {
         let begin = format!("{REGION_OPENS} — open dstask tasks for this series on {} -->", self.today);
         let body = match self.promises(series) {
@@ -153,14 +138,10 @@ impl<'a> World<'a> {
     }
 }
 
-/// What a series' promises come to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Promises<'a> {
-    /// dstask did not answer: why.
     Unread(String),
-    /// Neither `tasks.owed_tag` nor `tasks.waiting_tag` is set.
     NoTags,
-    /// What I owe and what they owe, each sorted.
     Listed { owe: Vec<&'a Task>, owed: Vec<&'a Task> },
 }
 
@@ -294,8 +275,6 @@ fn add_topic(body: &str, date: &str, topic: &str) -> Result<String, Refusal> {
     Ok(lines.join("\n"))
 }
 
-/// What `meet` does: the file it writes and its text (none when nothing changes), the lines it prints on stdout, and
-/// those on stderr.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Meet {
     pub write: Option<(RelPath, String)>,
@@ -315,9 +294,6 @@ fn named_date(given: &str, today: Date) -> Result<Date, Refusal> {
     given.parse().map_err(|_| bad(format!("--date '{given}' is not YYYY-MM-DD (or 'today')")))
 }
 
-/// `pinax meet <series>`: the meeting page of `date` (today without one) created or refreshed, or with `topic`, that
-/// topic added to the series' next meeting (its earliest planned page, else the date its cadence gives or today when
-/// that has passed, created when it does not exist yet).
 pub fn plan(world: &World<'_>, series: &Node, date: Option<&str>, topic: Option<&str>) -> Result<Meet, Refusal> {
     let (path, page) = series;
     let st = world.state(series);
@@ -429,21 +405,17 @@ fn new_meeting(title: &str, sid: &str, date: Date, today: Date, body: &str) -> S
     serialize(&page)
 }
 
-/// A task as the contracts list it, in Meetings' own values: its parts and the people it is with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Promised {
     pub uuid: String,
-    /// Its id as dstask printed it: a number, else its text, else none.
     pub number: Option<i64>,
     pub text_id: Option<String>,
     pub summary: String,
     pub tags: Vec<String>,
     pub project: String,
     pub priority: String,
-    /// The date it was created.
     pub since: Option<Date>,
     pub due: Option<Date>,
-    /// The stems of the people it is with, sorted.
     pub people: Vec<String>,
 }
 
@@ -464,37 +436,27 @@ impl Promised {
     }
 }
 
-/// A series where it stands, as `--series` and `--prep` show it.
 #[derive(Clone, Debug)]
 pub struct Entry<'a> {
     pub state: SeriesState<'a>,
     pub overdue: bool,
-    /// Its planned meeting on its next date.
     pub planned: Option<&'a Node>,
     pub open_topics: Vec<OpenTopic>,
-    /// What I owe and what is owed to me (and not by me), sorted; empty unless dstask answered.
     pub owe: Vec<Promised>,
     pub owed: Vec<Promised>,
-    /// How reading dstask went, as Promises names it.
     pub tasks_state: &'static str,
 }
 
-/// `--prep`: a series' entry, its open topics, its promises, the decisions of its latest held meeting, and notes on
-/// the pages read.
 #[derive(Clone, Debug)]
 pub struct Prep<'a> {
     pub entry: Entry<'a>,
-    /// The lines of its Promises region, its markers left out.
     pub promises: Vec<String>,
-    /// Why dstask gave no tasks; none when it answered.
     pub detail: Option<String>,
-    /// The latest held meeting and the lines of its Decisions section.
     pub decisions: Option<(Meeting<'a>, Vec<String>)>,
     pub notes: Vec<String>,
 }
 
 impl<'a> World<'a> {
-    /// `series` where it stands.
     pub fn entry(&self, series: &'a Node) -> Entry<'a> {
         let state = self.state(series);
         let overdue = self.overdue(&state);
@@ -508,8 +470,6 @@ impl<'a> World<'a> {
         Entry { state, overdue, planned, open_topics, owe, owed, tasks_state: self.tasks.state().name() }
     }
 
-    /// Every series where it stands: the active and planned first, the ended last; by next meeting (none last), then
-    /// path.
     pub fn entries(&self) -> Vec<Entry<'a>> {
         let mut all: Vec<Entry<'a>> = self.pages.iter().filter(|(_, p)| is_series(p)).map(|s| self.entry(s)).collect();
         all.sort_by_key(|e| {
@@ -523,7 +483,6 @@ impl<'a> World<'a> {
         all
     }
 
-    /// `--prep` of `series`.
     pub fn prep(&self, series: &'a Node) -> Prep<'a> {
         let entry = self.entry(series);
         let region = self.promises_region(&entry.state);
@@ -536,7 +495,6 @@ impl<'a> World<'a> {
     }
 }
 
-/// The meetings of `st`, newest first.
 pub fn newest_first<'s, 'a>(st: &'s SeriesState<'a>) -> impl Iterator<Item = &'s Meeting<'a>> {
     st.meetings.iter().rev()
 }

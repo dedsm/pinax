@@ -1,6 +1,3 @@
-//! pinax.day/2 (brain.py 9583–9584 `_public_token`, 9965–9975 `_day_doc`; brain's `schemas/brain.day.v1.json`): the
-//! document `pinax day --json` prints.
-
 use std::borrow::Cow;
 
 use pinax_attention::briefing::{
@@ -20,7 +17,6 @@ use crate::contract::{Contract, SchemaName};
 use crate::head::Made;
 use crate::links::PageRef;
 
-/// A value of one of Attention's enums, written as the enum names it; its schema lists every name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Named<T>(pub T);
 
@@ -88,7 +84,6 @@ pub struct RemoteJson {
     pub ahead: Option<u64>,
 }
 
-/// The sources, keyed by the Attention context's `SourceName`, in its order.
 #[derive(Clone, Debug)]
 pub struct SourcesJson {
     pub dstask: SourceJson,
@@ -99,7 +94,6 @@ pub struct SourcesJson {
 }
 
 impl SourcesJson {
-    /// The sources the briefing read.
     pub fn of(src: &Sources) -> SourcesJson {
         SourcesJson {
             dstask: SourceJson::of(&src.dstask),
@@ -120,7 +114,6 @@ impl SourcesJson {
         }
     }
 
-    /// The state and the detail of the source `name`.
     pub fn get(&self, name: SourceName) -> (SourceState, Option<&str>) {
         let SourceJson { state, detail } = match name {
             SourceName::Dstask => &self.dstask,
@@ -194,7 +187,6 @@ impl LimitJson {
     }
 }
 
-/// What did not fit in the pick, by reason, every reason a key in rank order.
 #[derive(Clone, Debug)]
 pub struct MoreJson(pub Vec<(Reason, usize)>);
 
@@ -410,12 +402,10 @@ pub struct PickJson {
     pub item: ItemJson,
 }
 
-/// The sections' items, every section a key in order, as the Attention context's `Section` names them.
 #[derive(Clone, Debug)]
 pub struct SectionsJson(Vec<(Section, Vec<ItemJson>)>);
 
 impl SectionsJson {
-    /// The items of `section`.
     pub fn get(&self, section: Section) -> &[ItemJson] {
         self.0.iter().find(|(s, _)| *s == section).map(|(_, items)| items.as_slice()).unwrap_or_default()
     }
@@ -490,7 +480,6 @@ impl Contract for DayDoc {
 }
 
 impl DayDoc {
-    /// The document of `briefing`, made at `made`, of the store `store` whose configuration is `config`.
     pub fn new(made: Made, store: Option<DayStore>, config: DayConfig, briefing: &Briefing) -> DayDoc {
         let items = |items: &[Item]| items.iter().map(ItemJson::of).collect::<Vec<_>>();
         DayDoc {
@@ -518,7 +507,6 @@ impl DayDoc {
         }
     }
 
-    /// The sources in order: name, state and detail.
     pub fn sources(&self) -> impl Iterator<Item = (SourceName, SourceState, Option<&str>)> {
         SourceName::VARIANTS.iter().map(|&name| {
             let (state, detail) = self.sources.get(name);

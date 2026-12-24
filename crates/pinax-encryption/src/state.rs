@@ -1,6 +1,3 @@
-//! The store's crypt state (brain.py `_crypt_state`, `_filter_problem`, `_head_signs_encryption`,
-//! `_names_the_filter`, `_ciphertext_files`).
-
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -11,71 +8,43 @@ use pinax_kernel::store::{CRYPT_HEADER, Revision, Revisions, StoreFiles, is_ciph
 use crate::fixed::{CRYPT_DIR, is_plaintext_path};
 use crate::ports::{Checkout, RepoProbe};
 
-/// The store's encryption state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CryptState {
-    /// Not a git repository at all.
     Off,
-    /// A repository with no sign of encryption: read, never written.
     Plain,
-    /// Encrypted, and not readable or writable here, for the reason it holds.
     Locked(Locked),
-    /// The key is here and the filter can run.
     Unlocked,
 }
 
-/// Why a store is locked, and whether its hooks check passed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Locked {
     pub cause: Cause,
-    /// Whether the hooks check passes (only judged when locked): the remedy installs them first when it does not.
     pub hooks: bool,
 }
 
-/// What a locked state rests on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cause {
-    /// No key on this checkout: an unlock (with the GPG key) fixes it.
     NoKey,
-    /// The key is here but the filter cannot run: re-pointing it fixes it.
     Filter(FilterProblem),
-    /// git ran and could not say where the repository is.
-    NoGitDir {
-        /// The store, which the remedy names.
-        store: PathBuf,
-    },
-    /// git did not run.
+    NoGitDir { store: PathBuf },
     GitDoesNotRun { detail: String, remedy: String },
 }
 
-/// Why the git-crypt filter cannot run (brain's `_filter_problem`): each of the three keys must name an existing
-/// executable by absolute path with git-crypt's verb, and git must read `filter.git-crypt.required` as true.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FilterProblem {
-    /// The key is not set (or set to nothing).
     NotSet { key: &'static str },
-    /// The value cannot be split into words (an unbalanced quote).
     Unreadable { key: &'static str, value: String },
-    /// The value is not `<absolute path> <verb>`.
     NotGitCrypt { key: &'static str, verb: &'static str, value: String },
-    /// The program it names is not an executable file.
     MissingProgram { key: &'static str, program: String },
-    /// git does not read `filter.git-crypt.required` as true: unset, false, or no boolean.
     NotRequired,
 }
 
-/// What fixes a state, when something does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Remedy {
-    /// A plain store: start an encrypted one and move the content.
     Init,
-    /// `pinax encrypt --unlock`, after installing the hooks when `hooks_first`.
     Unlock { hooks_first: bool },
-    /// `pinax encrypt --repoint`, after installing the hooks when `hooks_first`.
     Repoint { hooks_first: bool },
-    /// Look at the repository with git itself.
     CheckRepository { store: PathBuf },
-    /// Get a git that runs: the text says how, from where git was found.
     Git(String),
 }
 
@@ -86,8 +55,6 @@ pub(crate) const REQUIRED_KEY: &str = "filter.git-crypt.required";
 
 const GITATTRIBUTES: RelPath = RelPath::from_static(".gitattributes");
 
-/// The state of the store at `store`, from its repository (`probe`), its HEAD (`revisions`) and its working files
-/// (`files`). The hooks check is not judged here: `Locked::hooks` is true until its owner sets it (`with_hooks`).
 pub fn crypt_state(
     store: &Path,
     probe: &dyn RepoProbe,
@@ -132,11 +99,9 @@ fn filter_problem(probe: &dyn RepoProbe) -> Option<FilterProblem> {
             return Some(FilterProblem::MissingProgram { key, program: program.clone() });
         }
     }
-    // git reads the boolean (true, yes, on, 1, a key set with no value…), never a match of its text here.
     if probe.is_true(REQUIRED_KEY) { None } else { Some(FilterProblem::NotRequired) }
 }
 
-// Whatever cannot be read is no sign.
 fn signs_of_encryption(probe: &dyn RepoProbe, revisions: &dyn Revisions, files: &dyn StoreFiles) -> bool {
     let working = files.read_bytes(&GITATTRIBUTES).is_ok_and(|b| names_the_filter(&String::from_utf8_lossy(&b)));
     working || head_signs_encryption(revisions) || has_ciphertext_file(probe, files)
@@ -163,7 +128,6 @@ fn has_ciphertext_file(probe: &dyn RepoProbe, files: &dyn StoreFiles) -> bool {
 }
 
 impl CryptState {
-    /// Its published name: `off`, `plain`, `locked` or `unlocked`.
     pub fn name(&self) -> &'static str {
         match self {
             CryptState::Off => "off",
@@ -173,7 +137,6 @@ impl CryptState {
         }
     }
 
-    /// What it rests on: the name itself for plain and unlocked, the reason otherwise.
     pub fn detail(&self) -> String {
         match self {
             CryptState::Off => "not a git repository".to_owned(),
@@ -187,7 +150,6 @@ impl CryptState {
         }
     }
 
-    /// What fixes it, when it needs fixing (plain and locked).
     pub fn remedy(&self) -> Option<Remedy> {
         match self {
             CryptState::Off | CryptState::Unlocked => None,
@@ -201,8 +163,6 @@ impl CryptState {
         }
     }
 
-    /// What a locked or plain store says when it refuses a command, naming its remedy (brain's `_state_message`); the
-    /// contracts' StoreHead gives a plain store's as its remedy.
     pub fn message(&self) -> Option<String> {
         let remedy = self.remedy()?;
         match self {
@@ -218,7 +178,6 @@ impl CryptState {
         }
     }
 
-    /// Whether the hooks check passes: false only for a locked store whose check failed.
     pub fn hooks(&self) -> bool {
         match self {
             CryptState::Locked(l) => l.hooks,
@@ -226,13 +185,10 @@ impl CryptState {
         }
     }
 
-    /// Locked for want of the key, not a broken filter: what an unlock fixes.
     pub fn needs_key(&self) -> bool {
         matches!(self, CryptState::Locked(Locked { cause: Cause::NoKey, .. }))
     }
 
-    /// The same state, its hooks check as `hooks` says (judged by the hooks' owner; a locked store's remedy then
-    /// installs them first).
     pub fn with_hooks(self, hooks: bool) -> CryptState {
         match self {
             CryptState::Locked(l) => CryptState::Locked(Locked { hooks, ..l }),
@@ -242,8 +198,6 @@ impl CryptState {
 }
 
 impl Remedy {
-    /// What to run, as a locked store's message names it after `run `: the hooks' install first when it must come
-    /// first, then the command, each quoted, then its note. None for a remedy that runs no command of Pinax's.
     pub fn run(&self) -> Option<String> {
         let (command, note, hooks_first) = self.command()?;
         let first = if hooks_first { format!("`{HOOKS_INSTALL}` first, then ") } else { String::new() };
@@ -259,10 +213,8 @@ impl Remedy {
     }
 }
 
-/// The command that unlocks a store: what a file still ciphertext names (the gate's findings, its refusals).
 pub const UNLOCK_COMMAND: &str = "pinax encrypt --unlock";
 
-/// The command that points a store's filters back at Pinax: what a locked store whose filters moved names.
 pub const REPOINT_COMMAND: &str = "pinax encrypt --repoint";
 
 pub(crate) const HOOKS_INSTALL: &str = "pinax hooks --install";

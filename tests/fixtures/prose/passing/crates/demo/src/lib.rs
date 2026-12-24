@@ -1,8 +1,8 @@
-//! The demo crate (brain.py 10–20).
-
-/// Ids and a name outside a comment are data.
 pub const NOTE: &str = "ST12 AC3 P41 David";
 pub const URL: &str = "https://example.com/ST99";
+pub const LINE: &str = "a // comment to no compiler";
+pub const RAW: &str = r#"/* nor "this" */ // nor this"#;
+pub const LIFETIMES: fn(&'static str) -> char = |_| '/';
 
-// A reason the code cannot show, with its record: D-031.
+// D-031
 pub fn demo() {}

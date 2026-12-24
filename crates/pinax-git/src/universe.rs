@@ -1,6 +1,3 @@
-//! The store's files a page may be among (pages' PageUniverse; brain.py `_store_md_files`; D-006).
-//! The walk is `walkdir`'s (D-003).
-
 use std::path::Path;
 
 use pinax_kernel::relpath::RelPath;
@@ -27,7 +24,6 @@ impl PageUniverse for Repo {
     }
 }
 
-// A link to a file outside the store is no file of the store, so no writer reaches out of the store through one.
 fn in_store(root: &Path, path: &Path) -> bool {
     path.is_file() && path.canonicalize().is_ok_and(|real| real.starts_with(root))
 }

@@ -1,5 +1,3 @@
-//! The shapes `new` can give a page (brain.py 4315–4339, `cmd_new`'s shape branches).
-
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use crate::new::{NewError, Store};
@@ -10,49 +8,38 @@ use crate::validate::{raw_file, sha256_hex};
 
 pub(crate) const INBOX_DIR: &str = "raw/inbox/";
 
-/// What a shape adds to the page `new` creates.
 pub trait ShapeCreator {
-    /// The tag the page carries.
     fn tag(&self) -> ShapeTag;
 
-    /// The flag that asks for the shape, as a refusal names it.
     fn flag(&self) -> String {
         format!("--{}", self.tag().name())
     }
 
-    /// The status the page gets when none is given.
     fn default_status(&self) -> Option<Status> {
         None
     }
 
-    /// Whether the page's file name carries today's date.
     fn dated(&self) -> bool {
         false
     }
 
-    /// The fields the shape pins on the page, read from the store, or why it cannot.
     fn fields(&self, _store: &Store<'_>) -> Result<Vec<(&'static str, Value)>, NewError> {
         Ok(Vec::new())
     }
 
-    /// The slug the shape names the page by in place of one given (`given`, empty when none was), or why it refuses
-    /// the one given; none takes the given slug. A page whose name would say who it is about takes a neutral id.
     fn slug(&self, _given: &str, _store: &Store<'_>) -> Result<Option<String>, NewError> {
         Ok(None)
     }
 
-    /// The title the page gets when none is given, in place of the slug's; none takes the slug's.
     fn title(&self) -> Option<&'static str> {
         None
     }
 
-    /// Whether an active page gets `started` today: a shape that is no work in flight (a series) does not.
     fn starts(&self) -> bool {
         true
     }
 }
 
-/// Someone: a resource tagged `person`, catalogued by the people MOC.
 pub struct Person;
 
 impl ShapeCreator for Person {
@@ -61,7 +48,6 @@ impl ShapeCreator for Person {
     }
 }
 
-/// An organisation: a resource tagged `org`, catalogued by mocs/orgs.md.
 pub struct Org;
 
 impl ShapeCreator for Org {
@@ -70,8 +56,6 @@ impl ShapeCreator for Org {
     }
 }
 
-/// A dated note written for oneself about one occasion: usually about one that already happened, so `done` unless
-/// a status is given (`planned` for one ahead).
 pub struct Event;
 
 impl ShapeCreator for Event {
@@ -88,8 +72,6 @@ impl ShapeCreator for Event {
     }
 }
 
-/// The compiled reading of the raw/ markdown file it names (a path under raw/, or a stem one raw/ file has), pinned to
-/// it by `source` and `sha256`.
 pub struct DigestOf(pub String);
 
 impl ShapeCreator for DigestOf {

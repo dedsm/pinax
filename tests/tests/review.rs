@@ -1,12 +1,7 @@
-//! `pinax review` (brain.py 8922–9312 `cmd_review`, `_review_window`, 6929–6992 `_collect`; test_fast_horizon's rollup and bad
-//! pair, test_fast_dates' overdue and dstask, test_fast_activity's quiet from activity, test_fast_config's thresholds and invalid
-//! config, test_slow_activity's degraded clock). The full text and the window have no brain case: pinned from its code.
-
 use pinax_spec::workload::{page, project};
 use pinax_spec::{Sandbox, fm, task};
 use serde_json::{Value, json};
 
-// brain's workload day.
 const NOW: &str = "2026-12-09T09:00:00Z";
 
 const NO_REPOSITORY: &str = "activity clock degraded (not a git repository): quiet is judged on `created` only — run \
@@ -110,7 +105,6 @@ fn the_document_s_keys_and_the_focus_pointer() {
     );
     assert_eq!(values(&d["tracking"], "ref"), [&json!("t1")]);
     assert_eq!(values(&d["blocked"], "ref"), [&json!("b1")]);
-    // blocked work is live: with no attention, it is working too, as brain lists it
     assert_eq!(values(&d["working"], "ref"), [&json!("b1")]);
     assert_eq!(d["clock"], json!({"state": "degraded", "detail": "not a git repository"}));
     assert_eq!(d["dstask"], json!({"state": "ok", "detail": null}));
@@ -163,8 +157,6 @@ fn the_review_does_not_choke_on_a_bad_pair() {
 
 #[test]
 fn the_review_briefing_counts_the_same_overdue() {
-    // A page `due`, an unticked dated milestone and a task `due`: review reads the same state as health and day, so
-    // it counts all three.
     let s = store();
     s.write("projects/p1.md", &project("P1", &[("due", "2026-12-01")]));
     s.write(
@@ -270,7 +262,6 @@ fn the_goal_stall_and_verify_grace_thresholds() {
         "---\ntitle: New\nkind: project\nstatus: active\nowner: me\ncreated: 2026-12-07\nupdated: 2026-12-07\n\
          started: 2026-12-07\n---\n\n# New\n",
     );
-    // grace 0: at once; 2 days old with a grace of 2: counts; 3: still within it
     for (config, want) in
         [("", vec!["p-new"]), ("[verify]\ngrace_days = 2\n", vec!["p-new"]), ("[verify]\ngrace_days = 3\n", vec![])]
     {
@@ -293,7 +284,6 @@ fn an_invalid_pinax_toml_is_warned_of_and_the_defaults_used() {
         run.warnings(),
         ["pinax.toml: quiet.focus: expected integer, got boolean — that file is ignored (see `pinax config --check`)"]
     );
-    // the default of 21 days: the page, 15 days old, is not quiet
     assert!(run.stdout.contains("Gone quiet (0)"), "{}", run.stdout);
 }
 

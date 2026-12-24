@@ -8,7 +8,8 @@ description: >
   "store this in my brain"), QUERY state ("what's the state of X", "what's in my brain about X",
   "what am I tracking", "status of <project>", "what did I work on this quarter"), say what
   to do NOW ("what should I pick up", "what's overdue or owed", `pinax day`), UPDATE a status,
-  REORGANIZE / lint the store, or run `--sync` to migrate the store to the latest conventions.
+  REORGANIZE / lint the store, or run `--sync` to bring the store to the latest
+  conventions.
   Also handles a personal task lifecycle via dstask, a people directory, 1:1 meetings, evidence and
   performance reviews, and a recurring REVIEW pass ("what's the state of things", "what have I
   not touched", "what's blocked") driven by the read-only `pinax review` briefing. For work that belongs in an external issue tracker, link to it rather than duplicating
@@ -207,7 +208,7 @@ code contradicting what happened), **treat it as a bug** — stop, report exactl
 (command, input, expected vs actual), and propose the fix as a change to pinax. Never silently
 hand-repair a writer's mistake without flagging it.
 
-## Sync / migration (`/pinax --sync`)
+## Sync (`/pinax --sync`)
 
 Run when invoked with `--sync` (or `sync`) — brings this machine's existing store up to the
 latest conventions after a rebuild shipped a new CLI.
@@ -220,14 +221,10 @@ latest conventions after a rebuild shipped a new CLI.
    missing bucket dirs / scaffold files (**never overwriting an existing one**: `pinax.toml`,
    `PERSONAL.md`, `mocs/meetings.md` among them; `.gitattributes` and `.gitignore` are fixed bytes
    the CLI rewrites, a store's own ignore lines moving to `.git/info/exclude`), `normalize`,
-   `reindex`, untrack newly-ignored files — as one mechanical commit, then stamps
-   `.pinax-version`. It refuses a dirty tree (commit first), a plain store, and a store below v22.
-2. **A brain store** (`.brain-version` 22 and `brain.toml`) is adopted by the same `pinax sync`:
-   it renames the configuration and the stamp, replaces the manual, reinstalls the hooks and
-   re-points the git-crypt filter in one commit, and names the machine configuration to move
-   (each with its exact remedy): do what it names. A brain store below v22 needs `brain sync`
-   first.
-3. **Check and report.** `pinax hooks --check` (the rebuild, `pinax init`, `pinax clone` and
+   `reindex`, untrack newly-ignored files — as one mechanical commit. It never
+   writes the stamp: a store with none is told to run `pinax check`, then `pinax version --stamp`. It
+   refuses a dirty tree (commit first), a plain store, and a store below v23.
+2. **Check and report.** `pinax hooks --check` (the rebuild, `pinax init`, `pinax clone` and
    `pinax encrypt --unlock` install them), then report a summary and append it to `log.md`. The
    store auto-pushes, so rollback of a bad step undoes one commit, never a force-push:
    `git -C <store> revert --no-commit <sha>`, then `pinax commit <the paths it changed>`. A plain

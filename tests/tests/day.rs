@@ -1,5 +1,3 @@
-//! `pinax day [--json] [--full] [--no-dstask]`, the workload briefing (brain.py 7927–8003, 8155–8297, 8360–8484, 8617–8921, 9583–10113).
-
 use pinax_spec::Sandbox;
 use pinax_spec::workload::{DAY, page, project};
 use serde_json::{Value, json};
@@ -69,7 +67,6 @@ fn text(s: &Sandbox, args: &[&str]) -> String {
     s.pinax(&argv).ok().stdout
 }
 
-// The pages of test_fast_day's Limits: one per selector each group has.
 fn limit_pages(s: &Sandbox) {
     s.write("projects/f1.md", &project("F1", &[("attention", "focus"), ("next", "go")]));
     s.write("projects/w1.md", &project("W1", &[]));
@@ -182,7 +179,7 @@ fn focus_picks_rank_by_due_date_undated_last() {
     s.write("projects/aa.md", &project("AA", &[("attention", "focus"), ("next", "a")]));
     s.write("projects/zb.md", &project("ZB", &[("attention", "focus"), ("next", "b"), ("due", "2027-03-01")]));
     s.write("projects/za.md", &project("ZA", &[("attention", "focus"), ("next", "c"), ("due", "2026-12-20")]));
-    s.write("projects/f0.md", &project("F0", &[("attention", "focus")])); // no `next`: not a pick
+    s.write("projects/f0.md", &project("F0", &[("attention", "focus")]));
     let doc = s.day(&[]);
     assert_eq!(picked(&doc), ["projects/za.md", "projects/zb.md", "projects/aa.md"]);
     assert_eq!(pick_values(&doc, "reason"), vec![json!("focus"); 3]);
@@ -200,13 +197,13 @@ fn quiet_work_and_goals() {
     s.write("projects/q1.md", &quiet("Q1", "2026-10-01", &[]));
     s.write("projects/q2.md", &quiet("Q2", "2026-10-01", &[("quiet_days", "5")]));
     s.write("projects/q3.md", &quiet("Q3", "2026-10-01", &[("quiet_days", "0")]));
-    s.write("projects/q21.md", &quiet("Q21", "2026-11-18", &[])); // 21 days
-    s.write("projects/q22.md", &quiet("Q22", "2026-11-17", &[])); // 22
+    s.write("projects/q21.md", &quiet("Q21", "2026-11-18", &[]));
+    s.write("projects/q22.md", &quiet("Q22", "2026-11-17", &[]));
     s.write("projects/ok.md", &quiet("OK", "2026-12-01", &[]));
-    s.write("goals/g1.md", &page("G1", "goal", "active", "2026-10-01", &[])); // no children
+    s.write("goals/g1.md", &page("G1", "goal", "active", "2026-10-01", &[]));
     s.write("goals/g2.md", &page("G2", "goal", "active", "2026-10-01", &[]));
     s.write("projects/c2.md", &quiet("C2", "2026-11-01", &[("parent", "[[g2]]"), ("quiet_days", "0")]));
-    s.write("goals/g3.md", &page("G3", "goal", "active", "2026-12-05", &[])); // fresh
+    s.write("goals/g3.md", &page("G3", "goal", "active", "2026-12-05", &[]));
     let doc = s.day(&[]);
     let work: Vec<String> = ids(&doc["sections"]["quiet"]).into_iter().filter(|i| i.starts_with("projects/")).collect();
     assert_eq!(work, ["projects/q1.md", "projects/q2.md", "projects/q22.md"]);
@@ -226,7 +223,7 @@ fn quiet_work_and_goals() {
     for g in ["goals/g1.md", "goals/g2.md", "goals/g3.md"] {
         assert!(!flags(&item(&doc, "quiet", g)).contains(&"over_threshold"), "{g}");
     }
-    assert_eq!(token(&doc, "quiet")["count"], 3); // the goals not among them
+    assert_eq!(token(&doc, "quiet")["count"], 3);
     assert_eq!(token(&doc, "quiet")["detail"], "3 gone quiet");
     assert_eq!(token(&doc, "goals")["class"], "workload");
     assert_eq!(
@@ -263,7 +260,6 @@ fn in_flight_blocked_and_unscheduled() {
     assert_eq!(ids(&doc["sections"]["unscheduled"]), ["projects/p1.md"]);
     assert!(flags(&doc["sections"]["unscheduled"][0]).contains(&"unscheduled"));
     assert_eq!((&doc["summary"]["blocked"], &doc["summary"]["unscheduled"]), (&json!(1), &json!(1)));
-    // planned pages never push: the one token is the store's own (it is no git repository, so the clock degrades)
     assert_eq!(keys(&doc), ["clock"]);
 }
 
@@ -449,7 +445,6 @@ fn the_day_document() {
         (&json!("page"), &json!("o1"), &json!("O1"), &json!("project"), &json!("active"))
     );
     assert_eq!(flags(&page_item), ["overdue", "focus", "over_limit"]);
-    // the sections in brain's order, in the bytes printed (a parsed object keeps no order)
     let printed = &printed.stdout;
     let sections = &printed[printed.find("\n  \"sections\": {").expect("the sections")..];
     let at = |key: &str| sections.find(&format!("\n    \"{key}\": [")).unwrap_or_else(|| panic!("no section {key}"));
@@ -486,10 +481,9 @@ fn an_invalid_config_is_reported_and_the_run_uses_the_defaults() {
 
 #[test]
 fn the_counts_line_names_the_reach_it_counted() {
-    // A lead longer than the window lists an item beyond the window; the count must not call it "due within" the window.
     let s = store();
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-01")]));
-    s.write("projects/s1.md", &project("S1", &[("due", "2026-12-29")])); // 20 days out
+    s.write("projects/s1.md", &project("S1", &[("due", "2026-12-29")]));
     config(&s, "[due]\nlead_days = 30\n[day]\npick_max = 1\nfocus_reserve = 0\n");
     let short = text(&s, &[]);
     assert!(short.contains("1 due within 20d"), "{short}");

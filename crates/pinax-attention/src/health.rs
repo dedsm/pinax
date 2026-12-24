@@ -1,32 +1,24 @@
-//! What `pinax health` prints and its exit status (brain.py 9573–9711).
-
 use std::path::Path;
 
 use crate::token::{Class, Token};
 
-/// The status of a health run that found `tokens`: 1 when something needs attention, else 0.
 pub fn status(tokens: &[Token]) -> u8 {
     u8::from(!tokens.is_empty())
 }
 
-/// `tokens` of `class` alone, or every one.
 pub fn of_class(tokens: &[Token], class: Option<Class>) -> Vec<Token> {
     tokens.iter().filter(|t| class.is_none_or(|c| t.class() == c)).cloned().collect()
 }
 
-/// A store token as a line: its detail, with its remedy unless the detail carries one already.
 pub fn store_line(token: &Token) -> String {
     if token.detail.contains(" — ") { token.detail.clone() } else { format!("{} — {}", token.detail, token.remedy) }
 }
 
-/// The one Workload line: each workload token's line, joined; none without a workload token.
 pub fn workload_line(tokens: &[Token]) -> Option<String> {
     let segments: Vec<&str> = tokens.iter().filter(|t| t.class() == Class::Workload).map(|t| t.line.as_str()).collect();
     (!segments.is_empty()).then(|| format!("Workload: {} — run pinax day", segments.join(" · ")))
 }
 
-/// The line that tells a session where the owner's standing instructions are (`store` as the run names it), when
-/// PERSONAL.md, its `text`, says something.
 pub fn pointer(store: &Path, text: Option<&str>) -> Option<String> {
     let said = text.is_some_and(|t| !t.trim().is_empty());
     said.then(|| {
@@ -34,7 +26,6 @@ pub fn pointer(store: &Path, text: Option<&str>) -> Option<String> {
     })
 }
 
-/// The hook's text of `tokens`: the store lines, then the Workload line, then `pointer`.
 pub fn hook_text(tokens: &[Token], pointer: Option<&str>) -> String {
     let mut lines: Vec<String> = tokens.iter().filter(|t| t.class() == Class::Store).map(store_line).collect();
     lines.extend(workload_line(tokens));
@@ -42,8 +33,6 @@ pub fn hook_text(tokens: &[Token], pointer: Option<&str>) -> String {
     lines.join("\n")
 }
 
-/// What the session hook says of the store itself: `store: <path>` (its links resolved) when it is not the default
-/// store.
 pub fn store_lines(is_default: bool, resolved: &Path) -> Vec<String> {
     if is_default { Vec::new() } else { vec![format!("store: {}", resolved.display())] }
 }

@@ -1,6 +1,3 @@
-//! Milestone findings in `pinax check` (brain.py 6689–6800, `_blank_generated`, `_milestone_scan`, `_milestone_findings`;
-//! test_fast_dates' Milestones and NearMisses).
-
 use pinax_spec::{Sandbox, fm};
 
 const FORM: &str = "- [ ] YYYY-MM-DD — <text>";

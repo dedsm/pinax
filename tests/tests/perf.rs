@@ -1,7 +1,3 @@
-//! `pinax perf` and `pinax new resource --perf-review` (brain.py 4206–4367 `cmd_new`'s perf-review branch, 6307–6552 the
-//! window, the gathered evidence, its generated region and `cmd_perf`, 10868–10960 pinax.perf/1; test_fast_reviews' Perf and
-//! Cycles, test_fast_series' new shapes, test_fast_contracts' perf golden).
-
 use std::fs;
 
 use pinax_spec::{Run, Sandbox, evidence_page, fm, golden, is_neutral, meeting_page, review_page, task};
@@ -17,10 +13,8 @@ const PAT: &str = "resources/n-0000e1.md";
 
 const SID: &str = "n-0000a1";
 
-// The sections brain's skeleton has.
 const BODY: &str = "\n## What is judged\n\n## Assessment\n\n## Evidence\n\n## Outcome\n\n";
 
-// The tags as brain's tests declare them.
 const OWED: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
 fn store() -> Sandbox {
@@ -115,7 +109,6 @@ fn ac5a_new_perf_review_about_a_person_takes_a_neutral_id() {
     s.pinax(&["check"]).ok();
     let links = s.pinax(&["links", "--to", stem, "--json"]).ok().json();
     assert_eq!(links["to"]["sensitive"], true, "a review about a person is sensitive: {links}");
-    // `me` is you: a readable slug, no subject
     let own = printed(&new(&s, &["my-review", "--perf-review", "--subject", "me", "--due", "2027-02-01"]).ok());
     assert_eq!(own, "resources/my-review.md");
     assert!(!s.read(&own).contains("subject:"));
@@ -196,7 +189,6 @@ fn ac5b_the_window_runs_from_the_evidence_page_the_previous_review_or_the_review
         Some(vec![json!("2026-12-20")]),
         "a line before the window is out"
     );
-    // the previous review of the same subject, exclusive; another subject's review is no previous one
     s.write("resources/review-prev.md", &review_page("2026-12-10", "done", None, "2026-12-01", BODY));
     s.write("resources/n-0000b1.md", &review_page("2026-11-20", "planned", Some("pat-doe"), "2026-11-01", BODY));
     assert_eq!(
@@ -204,7 +196,6 @@ fn ac5b_the_window_runs_from_the_evidence_page_the_previous_review_or_the_review
         json!({"from": "2026-12-10", "from_exclusive": true, "to": "2027-01-08"}),
         "from the previous review of the same subject, exclusive"
     );
-    // a review dated after this one is no previous one
     s.write("resources/review-next.md", &review_page("2027-06-08", "planned", None, "2026-12-01", BODY));
     assert_eq!(window(&s)["from"], "2026-12-10");
     fs::remove_file(s.store().join("resources/review-prev.md")).expect("removable");
@@ -237,7 +228,6 @@ fn ac5b_the_window_bounds_are_the_day_after_an_exclusive_start_and_the_due_day()
     let dates: Vec<Value> =
         doc(&s, "review-example")["evidence"].as_array().expect("a list").iter().map(|l| l["date"].clone()).collect();
     assert_eq!(dates, [json!("2027-01-08"), json!("2026-12-11")], "as stored, the previous review's day out");
-    // an inclusive start takes its own day
     fs::remove_file(s.store().join("resources/review-prev.md")).expect("removable");
     s.write(OWN, &evidence_page(None, &["- 2026-12-01 — on the first day", "- 2026-11-30 — the day before"]));
     let dates: Vec<Value> =
@@ -561,7 +551,6 @@ fn ac5d_new_creates_a_person_s_review_under_a_neutral_id() {
     }
     s.pinax(&["check"]).ok();
     assert_eq!(refused(&s, &["perf", "--new", "sam-roe"]), "pinax: the review due 2027-01-05 already has a page");
-    // your own cycle's review is still asked for: a report's review does not cover it
     assert_eq!(printed(&perf(&s, &["--new"]).ok()), "resources/review-2027-01-05.md");
 }
 
@@ -594,14 +583,11 @@ fn ac5d_new_takes_no_write_or_json() {
 
 #[test]
 fn ac5d_new_creates_the_page_whatever_the_lead_and_refuses_a_cycle_a_review_covers() {
-    // 27 days out, outside the lead: the page is still made
     let s = cycle_store("2026-12-09");
     assert_eq!(printed(&perf(&s, &["--new"]).ok()), "resources/review-2027-01-05.md");
-    // a review due within half a cycle of the date covers it, though not on its date
     let s = cycle_store("2026-12-25");
     s.write(REVIEW, &review_page("2027-01-08", "planned", None, "2026-12-03", BODY));
     assert_eq!(refused(&s, &["perf", "--new"]), "pinax: the review due 2027-01-05 already has a page");
-    // one further than half a cycle does not
     s.write(REVIEW, &review_page("2026-09-30", "planned", None, "2026-12-03", BODY));
     assert_eq!(printed(&perf(&s, &["--new"]).ok()), "resources/review-2027-01-05.md");
 }

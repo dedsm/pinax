@@ -1,28 +1,20 @@
-//! The manual and the scaffold a store is made from (brain's `templates/`, renamed), embedded in the binary
-//! (`include_dir`, D-003).
-
 use include_dir::{Dir, include_dir};
 use pinax_kernel::manual_table::{ManualTable, Table};
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::fields::{FIELDS, Field, FieldType};
 use pinax_pages::schema::PERSONAL_FILE;
 
-use crate::adopt::BRAIN_PERSONAL;
 use crate::version::CLI_VERSION;
 
 static TEMPLATES: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/templates");
 
-// A template marks a table's place with a line `<!-- pinax:table <name> -->`.
 const TABLE_MARK: (&str, &str) = ("<!-- pinax:table ", " -->");
 
 const VERSION_MARK: &str = "{{cli_version}}";
 
-/// A template marks a table no contributor gives.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MissingTable {
-    /// The template.
     pub file: String,
-    /// The table's name.
     pub name: String,
 }
 
@@ -32,20 +24,16 @@ impl std::fmt::Display for MissingTable {
     }
 }
 
-/// The text of the scaffold's file at `path` as the template holds it, its marks not filled: none when the scaffold
-/// has no such file, or it is no text.
 pub fn template(path: &RelPath) -> Option<&'static str> {
     TEMPLATES.get_file(path.as_str()).and_then(|file| file.contents_utf8())
 }
 
-/// Whether PERSONAL.md's `text` is a template's, untouched: Pinax's, or brain's v22 one an adopted store keeps
-/// (brain.py 9598–9610 compares with its one template).
+const RELEASED_PERSONAL_SHA1: &str = "11d134622e9ed3e736ebec0c9c5660f552c0c477";
+
 pub fn untouched_personal(text: &str) -> bool {
-    template(&PERSONAL_FILE) == Some(text) || text == BRAIN_PERSONAL
+    template(&PERSONAL_FILE) == Some(text) || sha1_smol::Sha1::from(text).digest().to_string() == RELEASED_PERSONAL_SHA1
 }
 
-/// Every file of the scaffold, by its path in a store, the manual's tables in place: those `contributed` and this
-/// context's own. A table a template marks and nobody gives is `MissingTable`.
 pub fn render(contributed: &[&dyn ManualTable]) -> Result<Vec<(RelPath, Vec<u8>)>, MissingTable> {
     let own: [&dyn ManualTable; 2] = [&StatusesTable, &FieldsTable];
     let tables: Vec<&dyn ManualTable> = own.into_iter().chain(contributed.iter().copied()).collect();
@@ -85,7 +73,6 @@ fn fill(file: &str, text: &str, tables: &[&dyn ManualTable]) -> Result<String, M
     Ok(out)
 }
 
-/// The values of each choice field (`statuses`): `kind`, `status`, `attention`, `horizon`, in the registry's order.
 pub struct StatusesTable;
 
 impl ManualTable for StatusesTable {
@@ -100,8 +87,6 @@ impl ManualTable for StatusesTable {
     }
 }
 
-/// The fields beyond the frontmatter block (`fields`): each that is not one of the schema's core fields, where it may
-/// appear, what it takes and what it means.
 pub struct FieldsTable;
 
 impl ManualTable for FieldsTable {
@@ -176,9 +161,9 @@ mod tests {
     }
 
     #[test]
-    fn personal_md_is_untouched_as_either_template_left_it_and_no_other_way() {
+    fn personal_md_is_untouched_as_the_template_left_it_and_no_other_way() {
         let ours = template(&PERSONAL_FILE).expect("the scaffold's PERSONAL.md");
-        assert!(untouched_personal(ours) && untouched_personal(BRAIN_PERSONAL));
+        assert!(untouched_personal(ours));
         assert!(!untouched_personal(&format!("{ours}\nRead the index first.\n")));
         assert!(!untouched_personal("# Mine\n") && !untouched_personal(""));
     }
@@ -192,13 +177,13 @@ mod tests {
     }
 
     #[test]
-    fn the_scaffold_holds_the_manual_and_its_buckets_never_brain_s_own_files() {
+    fn the_scaffold_holds_the_manual_and_its_buckets_never_the_files_init_makes_itself() {
         let files = render(&[&Named("config"), &Named("verbs")]).expect("rendered");
         let paths: Vec<&str> = files.iter().map(|(p, _)| p.as_str()).collect();
         for path in ["AGENTS.md", "CLAUDE.md", ".agents/rules/schema.md", "goals/.gitkeep", "mocs/now.md", "log.md"] {
             assert!(paths.contains(&path), "{path}");
         }
-        for path in ["brain.toml", "pinax.toml", ".gitignore", ".gitattributes"] {
+        for path in ["pinax.toml", ".gitignore", ".gitattributes"] {
             assert!(!paths.contains(&path), "{path}");
         }
         assert!(!paths.iter().any(|p| p.starts_with("examples/")));

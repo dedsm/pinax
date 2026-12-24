@@ -1,7 +1,3 @@
-//! `pinax notify --claim|--status` (brain.py 9832–9902): exit 0 when a slot is due and claimed, 3 when none is (or
-//! notifications are disabled), 1 on an error, which names the ledger. The schedule comes from the layered
-//! configuration `config` shows and `health --notify` reads, so they never disagree.
-
 use std::io::Write;
 
 use pinax_attention::notify::{Schedule, claim, status_lines};

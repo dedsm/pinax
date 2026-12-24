@@ -1,6 +1,3 @@
-//! A page's backlinks, as text (`pinax links --to P`) and as pinax.links/1 (brain.py 2266–2275, `cmd_links`; 10637–10662,
-//! `_links_doc` and `_link_ref`; 1635–1644, `page_ref`).
-
 use pinax_kernel::relpath::RelPath;
 use pinax_links::lint::Backlink;
 use pinax_pages::page::{Page, reference, stem};
@@ -10,7 +7,6 @@ use serde::Serialize;
 use crate::contract::{Contract, SchemaName};
 use crate::head::{Made, StoreHead};
 
-/// A page the view names: its path, the title its frontmatter gives, when it gives one, and whether it is sensitive.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named {
     pub path: RelPath,
@@ -19,8 +15,6 @@ pub struct Named {
 }
 
 impl Named {
-    /// The page at `path`, its frontmatter `page` when it has some, `sensitive` when its name would say who it is
-    /// about (the Meetings context's sensitive set).
     pub fn new(path: &RelPath, page: Option<&Page>, sensitive: bool) -> Named {
         let title = page.and_then(|p| p.get("title")).filter(|v| !v.is_falsy()).map(|v| v.to_python_str());
         Named { path: path.clone(), title, sensitive }
@@ -44,7 +38,6 @@ impl Named {
     }
 }
 
-/// A page's backlinks: the page, and the pages that link to it, sorted by path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Backlinks {
     pub to: Named,
@@ -52,8 +45,6 @@ pub struct Backlinks {
 }
 
 impl Backlinks {
-    /// The backlinks of the page at `to` (its frontmatter `page`), `from` as the lint found them, `sensitive` saying
-    /// which pages are.
     pub fn new(
         to: &RelPath,
         page: Option<&Page>,
@@ -66,7 +57,6 @@ impl Backlinks {
         Backlinks { to: Named::new(to, page, sensitive(to)), from }
     }
 
-    /// The text form: each page's reference on a line of its own, sorted, or the line that says there is none.
     pub fn text(&self) -> String {
         if self.from.is_empty() {
             return format!("(no pages link to {})\n", self.to.stem());
@@ -76,7 +66,6 @@ impl Backlinks {
         refs.iter().map(|r| format!("{r}\n")).collect()
     }
 
-    /// The document, made as `made` says from the store `store` says.
     pub fn document(view: Option<&Backlinks>, made: Made, store: StoreHead) -> LinksDoc {
         LinksDoc {
             schema: SchemaName::default(),

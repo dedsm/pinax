@@ -1,10 +1,6 @@
-//! `pinax reindex [--check]` (brain.py `cmd_reindex`, `_reindex_render`, `_directory_render`, 3455–3731; the reindex cases of
-//! test_fast_horizon, test_fast_dates and the refusals of test_slow_encryption).
-
 use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm};
 
 const MARK: &str = "<!-- BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->";
-const BRAIN_MARK: &str = "<!-- BEGIN generated: run `brain reindex` — hand edits here are overwritten -->";
 const END: &str = "<!-- END generated -->";
 
 const HEAD: &str = "# Index — Pinax Store\n\nMaster catalog. One line per page.\n\n**▶ Current focus:** [[now]]\n\n";
@@ -36,7 +32,6 @@ fn page(title: &str, kind: &str, status: &str, extra: &str) -> String {
     fm(title, kind, status, &[], extra)
 }
 
-// brain's `goal`.
 fn goal(title: &str, horizon: Option<&str>, status: &str, parent: Option<&str>, summary: &str) -> String {
     let mut extra = format!("summary: {summary}\n");
     if let Some(h) = horizon {
@@ -62,7 +57,6 @@ fn check(s: &Sandbox) -> Run {
     s.pinax(&["reindex", "--check"])
 }
 
-// As brain's IndexSection.section reads them.
 fn section<'a>(text: &'a str, title: &str) -> Vec<&'a str> {
     let start = text.find(&format!("## {title}\n")).unwrap_or_else(|| panic!("no section {title} in {text}"));
     let rest = &text[start + title.len() + 4..];
@@ -209,19 +203,6 @@ fn the_region_is_rewritten_in_place_and_the_rest_is_kept() {
     assert_eq!(s.read("index.md"), format!("{before}{want}\n\n{after}"));
     let run = check(&s).ok();
     assert_eq!(run.stdout, UP_TO_DATE);
-}
-
-#[test]
-fn brains_marker_is_recognised_and_rewritten_as_pinaxs() {
-    let s = store();
-    let current = region(&[]);
-    let brains = current.replacen(MARK, BRAIN_MARK, 1);
-    s.write("index.md", &format!("# Mine\n\n{brains}\n\nkept\n"));
-    let run = check(&s).code(1);
-    assert_eq!(run.said(), ["pinax reindex --check: index.md stale (run `pinax reindex`)"]);
-    reindex(&s);
-    assert_eq!(s.read("index.md"), format!("# Mine\n\n{current}\n\nkept\n"));
-    check(&s).ok();
 }
 
 #[test]

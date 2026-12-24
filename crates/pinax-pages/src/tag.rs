@@ -1,5 +1,3 @@
-//! `pinax tag PAGE (+tag|-tag)…` (brain.py 4536–4594: `_inbound_ref_breaks`, `cmd_tag`).
-
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 
@@ -26,7 +24,6 @@ fn tags_of(page: &Page) -> Vec<String> {
     }
 }
 
-/// The plan that applies `changes` to the tags of the page at `path` in `store`, today being `today`.
 pub fn tag(path: &RelPath, changes: &[String], store: &Store<'_>, today: Date) -> Result<Plan, EditError> {
     let mut page = read(store.files, path)?;
     if changes.is_empty() {
@@ -68,7 +65,6 @@ pub fn tag(path: &RelPath, changes: &[String], store: &Store<'_>, today: Date) -
         page.set("tags", Value::List(tags.clone()));
     }
     page.set("updated", Value::Text(today.to_string()));
-    // A shape may be tagged before it has the fields it needs: `check` says what is missing.
     let errors: Vec<_> = errors(path, &page, store).into_iter().filter(|f| f.rule != rules::SHAPE_INCOMPLETE).collect();
     if !errors.is_empty() {
         return Err(invalid(INVALID, &errors));

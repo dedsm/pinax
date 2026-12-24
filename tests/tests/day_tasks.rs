@@ -1,5 +1,3 @@
-//! The tasks in `pinax day` (brain.py 6650–6656, 8256–8295, 8384–8416, 8663–8706, 14774–14826).
-
 use pinax_spec::workload::{DAY, page, project};
 use pinax_spec::{Sandbox, evidence_page, fm, meeting_page, review_page, task};
 use serde_json::{Value, json};
@@ -72,7 +70,6 @@ fn picked(doc: &Value) -> Vec<String> {
 
 #[test]
 fn a_task_item_is_keyed_by_uuid_and_shows_dstask_s_id() {
-    // test_fast_dstask: Reader.test_a_task_item.
     let s = tagged();
     let mut first = task("u-77", 7, &["owed", "pat-doe"], "project-x");
     first["summary"] = json!("port guarantees");
@@ -106,9 +103,6 @@ fn a_task_item_is_keyed_by_uuid_and_shows_dstask_s_id() {
 
 #[test]
 fn the_owed_alert_threshold() {
-    // test_fast_dstask: Owed.test_the_alert_threshold. An owed task alerts when its age (calendar days from its
-    // creation date as written) passes the smallest non-zero `owed_alert_days` of its people (a person without one
-    // takes the store's; 0 = never).
     let at = |date: &str| if date.contains('T') { date.to_owned() } else { format!("{date}T10:00:00+01:00") };
     let t = |uuid: &str, people: &[&str], created: &str| {
         let mut tags = vec!["owed"];
@@ -121,15 +115,14 @@ fn the_owed_alert_threshold() {
             "",
             "2026-12-08",
             vec![
-                (t("a1", &["pat-doe"], "2026-12-04"), true, 4),  // the store's 3, passed
-                (t("a2", &["pat-doe"], "2026-12-05"), false, 3), // at it: silent
-                (t("a3", &["sam-roe"], "2026-12-01"), false, 7), // a person's 10
+                (t("a1", &["pat-doe"], "2026-12-04"), true, 4),
+                (t("a2", &["pat-doe"], "2026-12-05"), false, 3),
+                (t("a3", &["sam-roe"], "2026-12-01"), false, 7),
                 (t("a4", &["sam-roe"], "2026-11-27"), true, 11),
-                (t("a5", &["kim-poe"], "2026-11-01"), false, 37), // a person's 0: never
-                (t("a6", &["lee-moe", "pat-doe"], "2026-12-04"), true, 4), // smallest: 3
-                (t("a7", &["kim-poe", "lee-moe"], "2026-12-02"), false, 6), // 0 skipped: 6
+                (t("a5", &["kim-poe"], "2026-11-01"), false, 37),
+                (t("a6", &["lee-moe", "pat-doe"], "2026-12-04"), true, 4),
+                (t("a7", &["kim-poe", "lee-moe"], "2026-12-02"), false, 6),
                 (t("a8", &["kim-poe", "lee-moe"], "2026-12-01"), true, 7),
-                // 23:59 in a far-west zone is already the 5th in UTC; the user saw the 4th
                 (t("a9", &["pat-doe"], "2026-12-04T23:59:00-05:00"), true, 4),
                 (t("a10", &["pat-doe"], "2026-12-08T00:01:00+01:00"), false, 0),
             ],
@@ -145,8 +138,8 @@ fn the_owed_alert_threshold() {
             "owed_alert_days = 0\n",
             "2026-12-09",
             vec![
-                (t("c1", &["pat-doe"], "2026-01-01"), false, 342), // the store's 0: never
-                (t("c2", &["joe-poe"], "2026-12-06"), true, 3),    // but a person's value
+                (t("c1", &["pat-doe"], "2026-01-01"), false, 342),
+                (t("c2", &["joe-poe"], "2026-12-06"), true, 3),
                 (t("c3", &["joe-poe"], "2026-12-07"), false, 2),
             ],
             1,
@@ -187,7 +180,6 @@ fn the_owed_alert_threshold() {
 
 #[test]
 fn owed_and_waiting_sections() {
-    // test_fast_dstask: Owed.test_owed_and_waiting_sections. Oldest first; a task with both tags is in both.
     let s = tagged();
     s.tasks(&json!([
         made("u1", &["owed", "pat-doe"], "2026-12-06T10:00:00+01:00"),
@@ -236,7 +228,6 @@ fn no_tags_and_no_dstask_show_no_tasks() {
 
 #[test]
 fn a_task_matches_a_person_or_a_series_by_tag() {
-    // test_fast_dstask: People.test_a_task_matches_a_person_or_a_series_by_tag, its items.
     let s = tagged();
     person(&s, "sam-roe", "dstask_tag: lead\n");
     s.write(
@@ -254,18 +245,17 @@ fn a_task_matches_a_person_or_a_series_by_tag() {
     ]));
     let doc = s.day(&[]);
     let people = |section: &str, id: &str| item(&doc, section, id)["people"].clone();
-    assert_eq!(people("owed", "dstask:x1"), json!([])); // only the marker
-    assert_eq!(people("owed", "dstask:x2"), json!(["pat-doe"])); // a person's stem
+    assert_eq!(people("owed", "dstask:x1"), json!([]));
+    assert_eq!(people("owed", "dstask:x2"), json!(["pat-doe"]));
     assert_eq!(people("waiting", "dstask:x3"), json!(["pat-doe"]));
-    assert_eq!(people("owed", "dstask:x4"), json!(["sam-roe"])); // a person's dstask_tag
-    assert_eq!(people("owed", "dstask:x5"), json!([])); // the old stem, replaced by the tag
-    assert_eq!(people("waiting", "dstask:x6"), json!(["pat-doe"])); // a series' tag: the people it is with
-    assert_eq!(people("owed", "dstask:x7"), json!(["pat-doe", "sam-roe"])); // sorted
+    assert_eq!(people("owed", "dstask:x4"), json!(["sam-roe"]));
+    assert_eq!(people("owed", "dstask:x5"), json!([]));
+    assert_eq!(people("waiting", "dstask:x6"), json!(["pat-doe"]));
+    assert_eq!(people("owed", "dstask:x7"), json!(["pat-doe", "sam-roe"]));
 }
 
 #[test]
 fn tasks_rank_in_the_pick() {
-    // test_fast_day: Pick.test_the_ranking_rules_in_order, with the owed reasons.
     let s = tagged();
     config(&s, &format!("{OWED}[due]\nlead_days = 3\n[day]\npick_max = 8\n"));
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
@@ -299,7 +289,6 @@ fn tasks_rank_in_the_pick() {
 
 #[test]
 fn the_summary_counts_the_tasks() {
-    // test_fast_day: Summary.test_the_summary, the prompt line and the counts.
     let s = tagged();
     config(&s, &format!("{OWED}[limits.active]\nmax = 1\n"));
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05"), ("next", "agree scope")]));
@@ -322,7 +311,6 @@ fn the_summary_counts_the_tasks() {
 
 #[test]
 fn an_owed_task_past_its_alert_weighs_in_the_balance() {
-    // test_fast_day: Summary.test_the_balance, "owed past the alert counts too": the clock needs a repository.
     let s = tagged();
     s.git_init();
     s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 0\n", s.store().display()));
@@ -344,7 +332,6 @@ fn an_owed_task_past_its_alert_weighs_in_the_balance() {
 
 #[test]
 fn tasks_with_due_dates_join_the_dated_items() {
-    // brain's `_date_items`: a task's `due` (its date as written, dstask's 0001-01-01 unset) at the store's lead.
     let s = tagged();
     config(&s, &format!("{OWED}[due]\nlead_days = 3\n"));
     let due = |uuid: &str, tags: &[&str], due: &str| {
@@ -374,14 +361,12 @@ fn tasks_with_due_dates_join_the_dated_items() {
         .flat_map(|n| section(&doc, n))
         .map(|i| i["id"].as_str().expect("an id").to_owned())
         .collect();
-    assert_eq!(dated, ["dstask:d1", "dstask:d2"]); // past the window and unset: not dated
+    assert_eq!(dated, ["dstask:d1", "dstask:d2"]);
     assert_eq!(token(&doc, "due_soon").map(|t| t["count"].clone()), Some(json!(1)));
 }
 
 #[test]
 fn a_task_carries_its_project_page_its_sources_and_its_creation_date() {
-    // test_fast_day: Documents.test_a_task_carries_its_project_page_its_sources_and_its_creation_date; the meeting
-    // page's sensitivity is the next tests'.
     let s = tagged();
     let uuid = "4f2a9c1e-0000-4000-8000-000000000001";
     let short = &uuid[..8];
@@ -395,7 +380,6 @@ fn a_task_carries_its_project_page_its_sources_and_its_creation_date() {
         s.write(&path, &format!("{text}\n## Topics\n\n## Notes\n\n## Decisions\n{body}"));
     };
     meeting("2026-12-02", &format!("- [ ] Pat asked for the options audit by Friday (dstask:{short})\n"));
-    // a meeting's generated Promises region is no source
     meeting(
         "2026-11-25",
         &format!(
@@ -447,7 +431,6 @@ fn a_task_carries_its_project_page_its_sources_and_its_creation_date() {
 
 #[test]
 fn the_text_shows_the_tasks() {
-    // brain's `_item_line` and `_counts_line`: a task's people and age, the owed alert named; waiting counted.
     let s = tagged();
     let mut owed = made("u1", &["owed", "pat-doe"], "2026-12-01T10:00:00+01:00");
     owed["summary"] = json!("send the audit");
@@ -475,8 +458,6 @@ fn a_project_two_pages_carry_names_no_page() {
     assert_eq!(item(&doc, "owed", "dstask:u2")["context"]["project"]["path"], "projects/single.md");
 }
 
-/// A store where the task `uuid` is mentioned in a meeting of a 1:1 series, in evidence about Pat, in a project page and
-/// in a plain resource; the other tasks' `project:` names the series, a review of Pat and Pat's own page.
 fn sensitive_context(uuid: &str) -> Sandbox {
     let s = tagged();
     s.series("n-0000a1", "1:1 with Pat", &["pat-doe"]);
@@ -518,7 +499,6 @@ fn sensitive_context(uuid: &str) -> Sandbox {
 
 #[test]
 fn ac92a_a_task_s_context_pages_carry_their_sensitivity() {
-    // brain.py 14800–14826 `_task_context`: each PageRef's `sensitive` is the page's place in the sensitive set.
     let uuid = "4f2a9c1e-0000-4000-8000-000000000001";
     let doc = sensitive_context(uuid).day(&[]);
     let ctx = item(&doc, "owed", &format!("dstask:{uuid}"))["context"].clone();
@@ -558,8 +538,6 @@ fn ac92a_a_task_s_context_pages_carry_their_sensitivity() {
 
 #[test]
 fn ac92b_the_text_is_unchanged_by_the_flag() {
-    // The flag is in the JSON (the change happened), and the text is as brain's `_item_line` (brain.py 9984–10006)
-    // shows a task, its summary, its people, its age and its alert, naming no context page.
     let uuid = "4f2a9c1e-0000-4000-8000-000000000001";
     let s = sensitive_context(uuid);
     let doc = s.day(&[]);

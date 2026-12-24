@@ -73,6 +73,8 @@ library's fast engines. Every black-box test passes unchanged, except those the 
 
 ## Reference
 
+What Pinax does is defined by the glossary (`docs/design/architecture/glossary.md`, the published language), the black-box tests (`tests/tests/`) and the decision records (`docs/design/decisions/`): AGENTS.md, "What defines Pinax". The finished stories below keep the words they were built from.
+
 The audits of 2026-12-19, by area (adapters, content, workflow, tooling), and David's decisions on them that day: the
 gate's diff swap (ST84) is accepted with its glossary change. Each story is a refactor (index.md, the Refactor field and
 "Slicing"), built through the loop once ST78 gives it a path, except ST84, which changes the published language, and
@@ -80,7 +82,7 @@ the fixes the swaps themselves make (ST81's year-0 date, ST83's valueless boolea
 and kept, each with the reason a tool cannot meet: the frontmatter codec, Python's whitespace and `repr`, strict dates,
 `UtcOffset`'s display, the wikilink and verbatim rules, directory cells, `PINAX_NOW`'s grammar, `cat-file --batch
 --filters` for decrypts (it would run git-crypt serially and lose each blob's verdict), gix or git2 in place of git,
-and the hook shims (the hook protocol). Brain's lines are cited only where its behaviour decides a swap.
+and the hook shims (the hook protocol).
 
 ## Stories
 

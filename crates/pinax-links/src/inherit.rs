@@ -1,6 +1,3 @@
-//! Field inheritance (brain.py 2374–2444: `Resolved`, `_FIELD_CONFIG_KEY`, `_quiet_config_key`, `_own_field`,
-//! `_resolve_field`).
-
 use std::fmt;
 
 use pinax_config::resolved::{Layer, Resolved};
@@ -14,7 +11,6 @@ use strum::IntoStaticStr;
 
 use crate::graph::{Node, ancestors};
 
-/// A setting a page takes, a field of the registry whose default is a configuration key, named as the field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
 pub enum PerPage {
@@ -32,12 +28,9 @@ impl PerPage {
     }
 
     fn field(self) -> &'static Field {
-        // Each name is a field of the registry; the tests resolve every one.
         field(self.name()).unwrap_or_else(|| panic!("{} is not a field of the registry", self.name()))
     }
 
-    /// The settings `page` takes, in brain's order (`_config_page`): `quiet_days` and `lead_days` for a work kind,
-    /// `lead_days` for another page with a `due`; the person's three; the series' grace days.
     pub fn of(page: &Page) -> Vec<PerPage> {
         let mut found = Vec::new();
         if is_work(page) {
@@ -55,20 +48,14 @@ impl PerPage {
     }
 }
 
-/// A layer that could set a value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Source {
-    /// A configuration key, at the layer of the configuration its value comes from.
     Config { layer: Layer, key: &'static str },
-    /// An ancestor of the page that sets the field.
     Ancestor(RelPath),
-    /// The page itself.
     Page,
-    /// A command's flag, which overrides every other layer (`health --stale N`).
     Flag,
 }
 
-/// As brain names a layer: `<layer> <key>`, `ancestor <path>`, `page`.
 impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -80,42 +67,33 @@ impl fmt::Display for Source {
     }
 }
 
-/// A setting in force: every layer that sets it, lowest first; the last applies.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Setting {
-    // Never empty: `resolve` always gives the configuration's layer.
     chain: Vec<(Source, Value)>,
 }
 
 impl Setting {
-    /// Every layer that sets it and its value, lowest first.
     pub fn chain(&self) -> &[(Source, Value)] {
         &self.chain
     }
 
     fn applied(&self) -> &(Source, Value) {
-        // `resolve` always gives the configuration's layer.
         self.chain.last().unwrap_or_else(|| unreachable!("a setting has its configuration's layer"))
     }
 
-    /// The value in force.
     pub fn value(&self) -> &Value {
         &self.applied().1
     }
 
-    /// Where the value in force comes from.
     pub fn source(&self) -> &Source {
         &self.applied().0
     }
 
-    /// The same setting with a flag's whole number `value` over every layer (brain's `_resolve_field` given its
-    /// `flag`): the flags that override a setting (`health --stale`) give a number of days.
     pub fn with_flag(mut self, value: i64) -> Setting {
         self.chain.push((Source::Flag, Value::Int(value)));
         self
     }
 
-    /// Whether the value is 0, which a page or the configuration means as never (brain's `Resolved.never`).
     pub fn never(&self) -> bool {
         self.value() == &Value::Int(0)
     }
@@ -139,16 +117,12 @@ fn own(page: &Page, f: &Field) -> Option<Value> {
         return None;
     }
     Some(match f.ty {
-        // An int field takes digits alone, within its bounds.
         FieldType::Int => Value::Int(text.parse().ok()?),
-        // A date field takes a real ISO date alone, held as a date key holds one.
         FieldType::Date => Value::Date(Some(text.parse().ok()?)),
         _ => Value::Str(text.clone()),
     })
 }
 
-/// The value in force for `setting` on `page`, by `config` and the reference graph `index` (brain's
-/// `_resolve_field`; a command's flag is laid over it with `Setting::with_flag`).
 pub fn resolve(page: &Node, setting: PerPage, config: &Resolved, index: &RefIndex<'_>) -> Setting {
     let f = setting.field();
     let (key, overridable, inherit) = match setting {
@@ -180,19 +154,15 @@ pub fn resolve(page: &Node, setting: PerPage, config: &Resolved, index: &RefInde
     Setting { chain }
 }
 
-/// The settings of the pages among a store's, their reference graph built once: for a reader that resolves a
-/// setting on many pages.
 pub struct Inheritance<'a> {
     index: RefIndex<'a>,
 }
 
 impl<'a> Inheritance<'a> {
-    /// The inheritance among `pages` (the store's pages with frontmatter).
     pub fn of(pages: &'a [Node]) -> Inheritance<'a> {
         Inheritance { index: RefIndex::of(pages) }
     }
 
-    /// The value in force for `setting` on `page`, one of the pages, by `config` (`resolve`).
     pub fn resolve(&self, page: &Node, setting: PerPage, config: &Resolved) -> Setting {
         resolve(page, setting, config, &self.index)
     }
@@ -232,7 +202,6 @@ mod tests {
         }
     }
 
-    // brain's test_fast_config, `PageChain.test_worked_table`'s rows on an ancestor and an attention.
     #[test]
     fn an_ancestors_quiet_days_reaches_only_a_page_with_no_attention() {
         let config = Resolved::defaults();

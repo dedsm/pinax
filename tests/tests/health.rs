@@ -1,9 +1,7 @@
-//! `pinax health` and the store tokens (brain.py 6893–6992, 8485–8616, 8617–8921, 9512–9711).
-
 use std::fs;
 
 use pinax_spec::workload::{DAY, clean_store, page, project};
-use pinax_spec::{CRYPT_HEADER, Run, Sandbox, fm, golden, task};
+use pinax_spec::{BRAIN_PERSONAL, CRYPT_HEADER, Run, Sandbox, fm, golden, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -14,8 +12,6 @@ fn clean() -> Sandbox {
     clean_store(NOW)
 }
 
-// The hook's first line: the store, its links resolved. A run under the fixed clock never reaches the default store
-// (the real-store guard), so the hook names every store a test reaches.
 fn named(s: &Sandbox) -> String {
     format!("store: {}", resolved(s))
 }
@@ -72,13 +68,11 @@ fn a_clean_store_prints_nothing_and_exits_0() {
 
 #[test]
 fn the_hook_lines() {
-    // brain's test_the_hook_lines: one store taken through each state the hook reports
     let s = clean();
     let hook = |s: &Sandbox| health(s, &["--no-fetch", "--hook"]);
     let named = named(&s);
     let pointer = s.instructions_line();
 
-    // the owner's pointer appears once PERSONAL.md says something; it is no token
     s.write("PERSONAL.md", "# Mine\n\nRead the index first.\n");
     let run = hook(&s).ok();
     assert_eq!(run.stdout.lines().collect::<Vec<_>>(), [named.as_str(), pointer.as_str()]);
@@ -126,7 +120,6 @@ fn plain_health_prints_the_store_lines_then_the_workload_line() {
 
 #[test]
 fn class_filters() {
-    // brain's test_class_filters
     let s = clean();
     s.write(".pinax-version", "22\n");
     overdue(&s);
@@ -151,8 +144,6 @@ fn hook_and_notify_go_alone() {
 
 #[test]
 fn notify_carries_every_token_workload_first() {
-    // brain's test_notify_carries_every_token_workload_first_and_names_no_sensitive_title (the sensitive titles are
-    // the Meetings context's); notify.repeat is `always` by default, so every token's detail is sent each time
     let s = clean();
     s.write(".pinax-version", "22\n");
     overdue(&s);
@@ -171,7 +162,6 @@ fn stale_overrides_every_quiet_threshold_and_says_so() {
     let s = clean();
     s.write("projects/q1.md", &page("Q1", "project", "active", "2026-12-01", &[]));
     s.commit_on("2026-12-04", "q1");
-    // five days quiet: inside the default threshold, past `--stale 3`
     assert_eq!(token(&doc(&s, &[]), "quiet"), None);
     let d = doc(&s, &["--stale", "3"]);
     assert_eq!(detail(&d, "quiet"), "1 gone quiet >3d");
@@ -181,7 +171,6 @@ fn stale_overrides_every_quiet_threshold_and_says_so() {
 
 #[test]
 fn notify_reads_the_clock_with_no_time_budget() {
-    // brain.py 9670: the notification run is the full build; every other run gives the clock its budget
     let s = clean();
     s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 1\n", s.store().display()));
     let git = s.slow_git("log", 2);
@@ -197,7 +186,6 @@ fn notify_reads_the_clock_with_no_time_budget() {
 
 #[test]
 fn the_no_store_documents() {
-    // brain's test_the_no_store_document: an empty directory, and a missing one, are no store
     let s = Sandbox::new().at(NOW).with_dstask();
     let empty = s.root().join("nostore");
     fs::create_dir_all(&empty).expect("setting up the test: an empty directory");
@@ -233,7 +221,6 @@ fn the_no_store_documents() {
 
 #[test]
 fn the_locked_documents() {
-    // brain's `_locked_state`: nothing read from the store, the `locked` token, the summary naming the unlock
     let s = Sandbox::new().at(NOW).with_dstask();
     s.locked_store();
     let day = s.day(&[]);
@@ -259,7 +246,6 @@ fn the_locked_documents() {
     );
     let h = doc(&s, &[]);
     assert_eq!((&h["ok"], &h["tokens"], &h["sources"]), (&json!(false), &day["tokens"], &day["sources"]));
-    // the hook names the store's line, and never points at PERSONAL.md, which is ciphertext here
     let run = health(&s, &["--no-fetch"]).code(1);
     assert_eq!(run.stdout, format!("{}\n", locked["detail"].as_str().expect("a detail")));
     fs::remove_dir_all(s.hooks_dir()).expect("setting up the test: the hooks removed");
@@ -287,10 +273,6 @@ fn day_and_health_report_the_same_tokens_and_sources() {
     assert_eq!(health["issues"], json!(issues));
 }
 
-// brain's slow-tier golden store (test_slow_day's `rich`): the task tags, the due lead, a limit of one active page and
-// a grace of 90 days before a page is unverified; a person, an overdue focus project, one due soon, one long quiet,
-// one blocked, one planned with no date, a year's goal with a milestone and a quarter's goal with no live child, all
-// written and none committed; three tasks (one owed past its alert, one waited on, one owed with no person).
 fn rich() -> Sandbox {
     let s = clean();
     s.write(
@@ -343,7 +325,6 @@ fn rich() -> Sandbox {
 
 #[test]
 fn the_health_document_matches_its_golden() {
-    // brain's tests/golden/health.json, of its Documents store
     let s = rich();
     let run = health(&s, &["--no-fetch", "--json"]).code(1);
     golden("health", &run.stdout);
@@ -364,8 +345,6 @@ fn the_day_document_of_the_same_store_matches_its_golden() {
 
 #[test]
 fn the_day_document_of_a_plain_store_matches_its_golden() {
-    // brain's test_day_of_a_plain_store: a never-encrypted store's document, with its `encryption` token, an old
-    // stamp raising no drift, and no hooks installed
     let s = Sandbox::new().at(NOW).with_dstask();
     s.git_init();
     s.write(".pinax-version", "19\n");
@@ -467,7 +446,6 @@ fn an_invalid_configuration_is_a_config_token() {
         (&t["count"], &t["detail"]),
         (&json!(1), &json!("pinax.toml invalid (1 error(s)) — run pinax config --check"))
     );
-    // a file that is no TOML is invalid too; one that cannot be read at all is unavailable, the run on the defaults
     s.write("pinax.toml", "[due\n");
     assert_eq!(detail(&doc(&s, &[]), "config"), "pinax.toml invalid (1 error(s)) — run pinax config --check");
     s.write_bytes("pinax.toml", b"[due]\nwindow_days = \xff\n");
@@ -510,7 +488,6 @@ fn a_log_quiet_a_week_is_a_token() {
 #[test]
 fn a_long_log_with_enough_entries_to_rotate_is_a_token() {
     let s = clean();
-    // 401 lines in 21 entries: rotate-log can act
     let mut lines = vec!["# Log".to_owned()];
     for i in 0..21 {
         lines.push(format!("- 2026-12-08 entry {i}"));
@@ -520,7 +497,6 @@ fn a_long_log_with_enough_entries_to_rotate_is_a_token() {
     assert_eq!(lines.len(), 401);
     s.write("log.md", &(lines.join("\n") + "\n"));
     assert_eq!(detail(&doc(&s, &[]), "log_size"), "log.md 401 lines — run pinax rotate-log");
-    // as long, in 20 entries: nothing to rotate
     let mut lines = vec!["# Log".to_owned()];
     for i in 0..20 {
         lines.push(format!("- 2026-12-08 entry {i}"));
@@ -608,7 +584,6 @@ fn a_now_page_too_long_or_behind_the_log_is_a_token() {
 
 #[test]
 fn dstask_unreadable_while_tagged_is_a_token() {
-    // test_fast_dstask's source states: the token only once a tag is configured
     let s = clean().with_env("PINAX_DSTASK", "/nowhere/dstask");
     let d = doc(&s, &[]);
     assert_eq!(token(&d, "dstask"), None);
@@ -625,7 +600,6 @@ fn dstask_unreadable_while_tagged_is_a_token() {
 
 #[test]
 fn an_open_task_of_no_person_is_a_token() {
-    // test_fast_dstask's unmatched task
     let s = clean();
     s.write("pinax.toml", OWED);
     let mut t = task("u3", 3, &["owed"], "");
@@ -644,7 +618,6 @@ fn an_open_task_of_no_person_is_a_token() {
 
 #[test]
 fn a_degraded_clock_is_a_store_token_the_hook_shows() {
-    // brain's hook lines: a store that is no repository has no clock
     let s = Sandbox::new().at(NOW).with_dstask();
     s.clean_store();
     s.write("PERSONAL.md", "");
@@ -705,7 +678,6 @@ fn health_fetches_and_names_the_commits_behind_but_no_fetch_does_not() {
     assert_eq!((&remote["state"], &remote["behind"], &remote["ahead"]), (&json!("ok"), &json!(1), &json!(0)));
     let fetched = remote["fetched_at"].as_str().expect("when it fetched");
     assert!(is_local_seconds(fetched), "{fetched}");
-    // the day reads what the fetch left, and fetches nothing itself
     let day = s.day(&[]);
     assert_eq!(day["sources"]["remote"], d["sources"]["remote"]);
     let shown = s.pinax(&["day"]).ok().stdout;
@@ -725,8 +697,6 @@ fn a_fetch_past_its_timeout_falls_back_to_the_last_fetched_state() {
 
 #[test]
 fn the_fetch_is_bounded_by_pinax_fetch_timeout() {
-    // a fetch that takes a second: past a bound of none it is stopped, the store never fetched; within one of three
-    // (shorter than the default four, so the variable is what bounds it), it brings the other machine's commit
     let s = with_origin();
     let clone = s.other_machine();
     s.push_from(&clone, "index.md", "# Index\n\nfrom the other machine\n", "theirs");
@@ -744,7 +714,6 @@ fn the_fetch_is_bounded_by_pinax_fetch_timeout() {
 
 #[test]
 fn the_fetch_runs_with_batch_mode_ssh_unless_one_is_set() {
-    // a git that writes down, on a fetch, the ssh command it was given
     let s = with_origin();
     let seen = s.root().join("ssh-seen");
     let git = s.root().join("git-recording");
@@ -765,7 +734,6 @@ fn the_fetch_runs_with_batch_mode_ssh_unless_one_is_set() {
 
 #[test]
 fn a_store_that_is_a_linked_worktree_knows_when_it_fetched() {
-    // departing from brain, which reads .git/FETCH_HEAD and so finds a linked worktree never fetched
     let s = Sandbox::new().at(NOW).with_dstask();
     let main = s.root().join("main");
     s.git_init_at(&main);
@@ -817,4 +785,28 @@ fn ac93c_the_template_with_the_owner_s_own_text_gives_the_line() {
     s.write("PERSONAL.md", &format!("{template}\nRead the index first.\n"));
     let lines = s.hook_lines();
     assert_eq!(lines.last(), Some(&s.instructions_line()), "{lines:?}");
+}
+
+fn personal_line(s: &Sandbox) -> Option<String> {
+    s.hook_lines().into_iter().find(|l| l.contains("owner's instructions"))
+}
+
+#[test]
+fn ac119b_brain_s_untouched_personal_md_gives_no_owner_s_instructions_line() {
+    let s = Sandbox::new().at(NOW);
+    s.adopted_store();
+    assert_eq!(s.read("PERSONAL.md"), BRAIN_PERSONAL);
+    assert_eq!(personal_line(&s), None);
+    s.write("PERSONAL.md", &format!("{BRAIN_PERSONAL}\nRead the index first.\n"));
+    assert_eq!(personal_line(&s), Some(s.instructions_line()), "the owner's own text beside the template");
+    s.write("PERSONAL.md", &BRAIN_PERSONAL.replace("Keep it short", "Keep it brief"));
+    assert_eq!(personal_line(&s), Some(s.instructions_line()), "a template the owner edited is the owner's");
+}
+
+#[test]
+fn ac119a_a_store_stamped_by_brain_version_alone_drifts_as_one_never_stamped() {
+    let s = clean();
+    fs::remove_file(s.store().join(".pinax-version")).expect("the stamp deleted");
+    s.write(".brain-version", "23\n");
+    assert_eq!(detail(&doc(&s, &[]), "version_drift"), "store unstamped < cli v23 — run pinax sync");
 }

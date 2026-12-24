@@ -1,5 +1,3 @@
-//! `pinax config --check` (brain.py `CONFIG_KEYS`, `_check_value`, `_validate_config_values`, `cmd_config --check`).
-
 use pinax_spec::{Run, Sandbox};
 
 const CONFIG: &str = "pinax.toml";
@@ -131,8 +129,6 @@ fn an_unknown_nested_table_suggests_the_closest_one() {
 
 #[test]
 fn a_name_two_thirds_alike_is_close_enough() {
-    // `dew` and `due` share two of their three characters, in order: a ratio of 0.67, over the cutoff of 0.6 (and
-    // under 0.8, the fields' cutoff).
     refused("[dew]\nwindow_days = 1\n", &["pinax.toml: dew: unknown table — did you mean 'due'?"]);
 }
 
@@ -272,8 +268,6 @@ fn a_date_time_is_not_a_date() {
 
 #[test]
 fn a_date_in_year_0_is_no_date() {
-    // TOML reads year 0; Python's `date` cannot hold it, so brain's tomllib refuses the file at the value, as a
-    // syntax error: one error, whatever else the file holds.
     refused(
         "[reviews]\ncycle = \"6m\"\nanchor = 0000-01-05\nbogus = 1\n",
         &["pinax.toml:3:10: Invalid date or datetime"],
@@ -316,7 +310,6 @@ fn an_extra_field_is_a_lowercase_name() {
     );
 }
 
-// Every frontmatter field built into the CLI (brain.py's `FIELDS`), in its order.
 const BUILT_IN_FIELDS: [&str; 31] = [
     "title",
     "kind",
@@ -475,7 +468,6 @@ fn a_syntax_error_is_one_line_with_a_message() {
 
 #[test]
 fn a_column_counts_characters_not_bytes() {
-    // `é` is two bytes in UTF-8 and one character: the error after `"é" ` is at column 9.
     refused_at("a = \"é\" b\n", "pinax.toml:1:9: ");
 }
 
@@ -520,7 +512,6 @@ fn the_store_flag_names_the_store_checked() {
     std::fs::create_dir_all(&other).expect("the other store");
     std::fs::write(other.join(CONFIG), "[quiet]\nfocus = 5\n").expect("its config");
     let flag = other.display().to_string();
-    // The root's warning that --store wins over PINAX_DIR is on stderr: only the verdict is this test's.
     let run = s.pinax(&["--store", &flag, "config", "--check"]).ok();
     assert_eq!(run.stdout, "config ok\n", "stderr:\n{}", run.stderr);
     assert!(!run.stderr.contains("error:"), "stderr:\n{}", run.stderr);

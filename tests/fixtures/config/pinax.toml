@@ -107,13 +107,13 @@
 # focus_reserve = 2
 
 # [contexts]
-# the meetings and reviews commands: auto = on when the store has series, perf or evidence pages; off = hidden (one of auto, on, off)
+# the meetings and reviews commands: auto = on; off = hidden (one of auto, on, off)
 # meetings = "auto"
 # the workspace commands (where, track, ignore, snooze): auto = on when the store has workspaces.md; off = hidden (one of auto, on, off)
 # workspaces = "auto"
 
 # [activity]
-# seconds the activity clock may spend on one read before it gives a partial result; 0 = no limit (0–600)
+# seconds the activity clock may spend on one read before it dates every page by its created date; 0 = no limit (0–600)
 # budget_seconds = 2
 
 # [hooks]

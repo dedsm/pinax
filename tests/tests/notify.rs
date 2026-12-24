@@ -1,6 +1,3 @@
-//! `pinax notify --claim|--status` and the repeat policy of `pinax health --notify` (brain.py 9712–9959; test_fast_notify's
-//! Claim and HealthNotify).
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -45,14 +42,13 @@ fn said(run: &Run) -> Vec<&str> {
 
 #[test]
 fn the_claim_follows_the_slot_rule() {
-    // the built-in schedule: Mondays at 10:00 (2026-12-07 is a Monday)
     let s = bare();
     for (now, code) in [
-        ("2026-12-01T11:00", 3), // a first run on a day not in the list
-        ("2026-12-07T09:59", 3), // before `at`
+        ("2026-12-01T11:00", 3),
+        ("2026-12-07T09:59", 3),
         ("2026-12-07T10:05", 0),
-        ("2026-12-07T10:20", 3), // twice in one slot
-        ("2026-12-15T08:00", 0), // a missed slot fires once
+        ("2026-12-07T10:20", 3),
+        ("2026-12-15T08:00", 0),
         ("2026-12-15T08:15", 3),
     ] {
         let run = claim(&s, now);
@@ -71,9 +67,6 @@ fn a_first_run_fires_todays_slot_alone() {
 
 #[test]
 fn dst_spring_forward() {
-    // The instants are in UTC, so the local wall-clock reading comes from TZ: in Central European Time 01:00Z on
-    // 2027-03-28 is 03:00 CEST, the first reading after the skipped 02:30; in UTC it is 01:00, before the slot. The
-    // same three instants, two answers.
     let s = bare().in_zone("CET-1CEST,M3.5.0,M10.5.0/3");
     s.write_local(&format!("[stores.\"{}\".notify]\ndays = [\"sun\"]\nat = \"02:30\"\n", s.store().display()));
     let instants = ["2027-03-28T00:59Z", "2027-03-28T01:00Z", "2027-03-28T01:15Z"];
@@ -102,10 +95,10 @@ fn the_claim_takes_its_schedule_from_the_config() {
         }
     };
     fresh(Some("[notify]\ndays = [\"tue\"]\nat = \"09:30\"\n"), None);
-    claim(&s, "2026-12-07T10:05").code(3); // Monday: not a day
-    claim(&s, "2026-12-08T09:31").code(0); // Tuesday
+    claim(&s, "2026-12-07T10:05").code(3);
+    claim(&s, "2026-12-08T09:31").code(0);
     s.write_local(&format!("{mine}days = [\"wed\"]\n"));
-    claim(&s, "2026-12-09T09:31").code(0); // local.toml wins
+    claim(&s, "2026-12-09T09:31").code(0);
 
     fresh(None, Some(&format!("{mine}enabled = false\n")));
     claim(&s, "2026-12-07T10:05").code(3);
@@ -113,9 +106,9 @@ fn the_claim_takes_its_schedule_from_the_config() {
     claim(&s, "2026-12-07T10:05").code(3);
 
     fresh(Some("[notify]\ndays = [\"tue\"]\nbogus = 1\n"), None);
-    claim(&s, "2026-12-01T09:31").code(3); // Tuesday: the built-in is Monday
+    claim(&s, "2026-12-01T09:31").code(3);
     claim(&s, "2026-12-07T10:05").code(0);
-    claim(&s, "2026-12-07T10:06").code(3); // and it did claim
+    claim(&s, "2026-12-07T10:06").code(3);
 
     fresh(
         Some("[notify]\ndays = [\"tue\"]\nat = \"09:30\"\n"),
@@ -176,7 +169,6 @@ fn the_ledger_keeps_what_it_does_not_know() {
          \"sent\": [\n        \"ab\"\n      ]\n    }},\n    \"~other\": {{}}\n  }}\n}}\n",
         key(&s)
     );
-    // `~other` sorts after every absolute path, wherever the sandbox is
     assert_eq!(text, want);
 }
 
@@ -261,7 +253,6 @@ fn a_bad_ledger_is_an_error_and_stays() {
         }
         assert_eq!(fs::read_to_string(ledger(&s)).expect("the ledger"), text, "not overwritten");
     }
-    // an unreadable ledger: a directory in its place
     fs::remove_file(ledger(&s)).expect("the ledger");
     fs::create_dir(ledger(&s)).expect("a directory in its place");
     for run in [claim(&s, "2026-12-07T10:05"), status(&s, "2026-12-08T12:00")] {
@@ -300,14 +291,12 @@ fn the_repeat_policy_over_a_sequence_of_runs() {
     let first = sent(&s, "2026-12-09T09:30");
     assert_eq!(first, (1, vec!["1 overdue".to_owned()]));
     assert_eq!(sent(&s, "2026-12-09T09:31"), first);
-    // what those runs sent is remembered too: start the change policy afresh
     fs::remove_file(ledger(&s)).expect("always remembers what it sent");
     s.write("pinax.toml", "[notify]\nrepeat = \"change\"\n");
     assert_eq!(sent(&s, "2026-12-09T09:32"), (1, vec!["new: 1 overdue".to_owned()]));
     let text = fs::read_to_string(ledger(&s)).expect("the ledger");
     assert!(!text.contains("overdue"), "the ledger holds no token text: {text}");
     let doc: serde_json::Value = serde_json::from_str(&text).expect("the ledger is JSON");
-    // the token's id: the first 16 hex digits of sha256("overdue\01")
     assert_eq!(doc["stores"][key(&s)]["sent"], serde_json::json!(["de89374cf43907e2"]));
     assert!(text.contains(&format!("\"{}\"", key(&s))), "{text}");
     assert_eq!(sent(&s, "2026-12-09T09:33"), (0, vec![]));
@@ -328,8 +317,6 @@ fn the_repeat_policy_over_a_sequence_of_runs() {
 
 #[test]
 fn an_age_that_moves_is_not_a_change() {
-    // one inbox capture and nothing else changing: the inbox token's text carries its age ("oldest 8d", then "9d"),
-    // which must not make every day's notification new again
     let s = clean_store("2026-12-09T09:00:00Z");
     s.write("pinax.toml", "[notify]\nrepeat = \"change\"\n");
     capture(&s);
@@ -341,8 +328,6 @@ fn an_age_that_moves_is_not_a_change() {
 
 #[test]
 fn a_bad_ledger_under_change_is_healths_internal_error() {
-    // health --notify reads and writes the ledger then: one it cannot use is health's internal error (nothing on
-    // stdout), which the notifier reports in place of a silent or partial message
     let s = clean_store("2026-12-09T09:00:00Z");
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
     s.write("pinax.toml", "[notify]\nrepeat = \"change\"\n");
@@ -353,7 +338,6 @@ fn a_bad_ledger_under_change_is_healths_internal_error() {
     assert!(lines.len() == 1 && lines[0].starts_with("pinax health: internal error: "), "{lines:?}");
     assert!(lines[0].contains("notify.json: not valid JSON"), "{lines:?}");
     assert_eq!(fs::read_to_string(ledger(&s)).expect("the ledger"), "{");
-    // under always remembering is best effort: the notification goes out, the ledger stays as it was
     s.write("pinax.toml", "");
     assert_eq!(sent(&s, "2026-12-09T09:31"), (1, vec!["1 overdue".to_owned()]));
     assert_eq!(fs::read_to_string(ledger(&s)).expect("the ledger"), "{");
@@ -361,8 +345,6 @@ fn a_bad_ledger_under_change_is_healths_internal_error() {
 
 #[test]
 fn a_locked_store_is_sent_once_per_change() {
-    // a locked store's configuration is ciphertext, so its repeat policy is unknown: its notification goes as under
-    // `change`, whatever the default
     let s = Sandbox::new().at("2026-12-09T09:00:00Z").with_dstask();
     s.locked_store();
     let locked =

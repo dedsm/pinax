@@ -1,5 +1,3 @@
-//! P1, the pre-push check (brain.py 2953–3081: `GATE_MARK`, `_blob_findings`, `_message_findings`, `_pre_push`).
-
 use std::collections::BTreeMap;
 
 use pinax_encryption::fixed::{is_key_file, is_released, released};
@@ -11,11 +9,8 @@ use crate::crypt_rules::{g3_short, is_openpgp};
 use crate::message_rules::generated;
 use crate::ports::{ObjectId, PushLine, PushRange, PushRangeError, Range};
 
-/// The mark every refusal of the pre-push check starts with.
 pub const MARK: &str = "pinax-gate:";
 
-/// The refusals of a push from a store in `state` to `remote` of what git's pre-push `lines` name, each a line
-/// starting with the mark, read through `history`; none when the push may go.
 pub fn pre_push(state: &CryptState, remote: &str, lines: &[PushLine], history: &dyn PushRange) -> Vec<String> {
     match state {
         CryptState::Unlocked => {}
@@ -29,7 +24,7 @@ pub fn pre_push(state: &CryptState, remote: &str, lines: &[PushLine], history: &
     let mut out = Vec::new();
     for line in lines {
         let (remote_ref, sent) = match line {
-            PushLine::Delete => continue, // a deletion sends nothing
+            PushLine::Delete => continue,
             PushLine::Send { remote_ref, local, remote: known } => (remote_ref, Ok((local, known))),
             PushLine::Unreadable { remote_ref, local } => (remote_ref, Err(local)),
         };
@@ -88,7 +83,6 @@ pub(crate) fn blob_findings(range: &Range, history: &dyn PushRange) -> Result<Ve
         .collect())
 }
 
-/// The commits of `range` whose message is not generated, each `<commit>: …`.
 pub(crate) fn message_findings(range: &Range, history: &dyn PushRange) -> Result<Vec<String>, PushRangeError> {
     Ok(history
         .messages(range)?
@@ -100,7 +94,6 @@ pub(crate) fn message_findings(range: &Range, history: &dyn PushRange) -> Result
 
 #[cfg(test)]
 mod tests {
-
     use pinax_encryption::state::{Cause, Locked};
 
     use super::*;

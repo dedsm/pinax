@@ -1,5 +1,3 @@
-//! The slug a new page is named by (brain.py 4257–4275, 4289–4293).
-
 use std::fmt;
 
 use pinax_kernel::date::Date;
@@ -7,7 +5,6 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use crate::page::is_slug_part as allowed;
 
-/// A valid slug: one part or more, each in the whitelist.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slug {
     parts: Vec<String>,
@@ -32,7 +29,6 @@ pub(crate) fn title_case(text: &str) -> String {
 }
 
 impl Slug {
-    /// The slug `text` names, or InvalidSlug, `text` quoted as given.
     pub fn parse(text: &str) -> Result<Slug, Refusal> {
         let invalid = || Refusal::new(RefusalCode::InvalidSlug, format!("invalid slug '{text}'"));
         if text.starts_with('/') {
@@ -45,18 +41,14 @@ impl Slug {
         Ok(Slug { parts })
     }
 
-    /// Its parts, in order: directories, then the stem.
     pub fn parts(&self) -> &[String] {
         &self.parts
     }
 
-    /// Its last part: the page's file name less `.md`, its stem.
     pub fn stem(&self) -> &str {
         self.parts.last().map_or("", String::as_str)
     }
 
-    /// The same slug, its last part dated `today` unless it is dated already: an event is a point in time, so its
-    /// file name carries the date, where a living page's must not.
     pub fn dated(mut self, today: Date) -> Slug {
         if let Some(last) = self.parts.last_mut()
             && date_prefix(last).is_none()
@@ -66,8 +58,6 @@ impl Slug {
         self
     }
 
-    /// The title a page named by it gets when none is given: its stem less a date prefix, dashes made spaces, in
-    /// title case (the date is the file name's job, not the title's).
     pub fn title(&self) -> String {
         let stem = self.stem();
         let stem = &stem[date_prefix(stem).unwrap_or(0)..];
@@ -115,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn the_title_is_python_s_title_case_of_the_stem() {
+    fn the_title_is_the_stem_in_title_case() {
         let title = |text: &str| Slug::parse(text).expect("a slug").title();
         assert_eq!(title("project-x"), "Project X");
         assert_eq!(title("a/v2x-it_s-OK"), "V2X It_S Ok");

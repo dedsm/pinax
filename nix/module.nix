@@ -1,5 +1,4 @@
-# The Home Manager module: Pinax installed as brain's module installed brain (brain.nix and agent-harness's default.nix
-# in nixos-config), so a home switches from one to the other in one step. It installs the CLI, the patched git-crypt and
+# The Home Manager module. It installs the CLI, the patched git-crypt and
 # the dstask it bakes in (so the agents' `dstask` and Pinax's are one build), refreshes the store's commit hooks and
 # git-crypt filter on every switch, runs the health notifier on a timer, and gives Claude Code and Antigravity the
 # skill and the SessionStart hook. The store itself is never seeded here (`pinax

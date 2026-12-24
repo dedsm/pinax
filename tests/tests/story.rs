@@ -1,5 +1,3 @@
-//! The build loop's epic reader: `scripts/dev epic` reads the epics under `docs/design/epics/` of the tree it runs in.
-
 use pinax_spec::{Run, Sandbox};
 
 const EPICS: &str = "docs/design/epics";
@@ -319,7 +317,6 @@ fn a_story_gives_its_risk_with_its_reason_its_done_commands_and_its_status() {
         "the reason after the first colon, its wrapped line joined"
     );
     assert_eq!(read["story"]["status"], "open");
-    // The story's section of its epic, by its lines: from its heading (the planted epic's 13th line) to its last.
     assert_eq!(read["story"]["section"], serde_json::json!({ "start": 13, "end": 25 }), "{read:#}");
     assert_eq!(
         strings(&read, "done_commands"),
@@ -392,8 +389,6 @@ fn at_a_revision_the_reader_reads_the_epics_as_that_commit_holds_them() {
 
 #[test]
 fn a_wrapped_line_that_opens_with_a_number_and_a_parenthesis_is_part_of_its_field() {
-    // A field wrapped onto `642) and the reviewers' lenses`: a number other than 1 never starts a list that interrupts the lines it
-    // wraps (CommonMark), so the field is read whole.
     let fields = format!(
         "{READY}{ONE_CONTEXT}- **Refactor**: keeps the reader (lines 600–\n  642) and the reviewers' \
          lenses; deletes the\n  1. format\n"
@@ -435,7 +430,6 @@ fn an_open_story_that_says_how_to_build_it_is_a_problem_of_its_epic_and_a_done_o
     for (how, word) in [
         ("Neutral ids live in crates/pinax-meetings.", "`crates/`"),
         ("The parser goes in src/parse.rs.", "`src/`"),
-        ("Brain tests to cover: test_fast_series.", "`Brain tests to cover`"),
         ("Also: fixtures: tests/fixtures/golden/series", "`Also: fixtures`"),
     ] {
         let text = planted("- **AC1** `test`: (ST1) It works.\n", &format!("{how}\n\n{READY}{ONE_CONTEXT}"));

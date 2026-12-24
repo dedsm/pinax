@@ -1,9 +1,3 @@
-//! `pinax init [DIR] [--gpg-key K|--no-gpg]` (brain.py's `cmd_init`, 12808–12880).
-//!
-//! The key is passed to `git-crypt add-gpg-user` as given (`--gpg-key`, else git's user.signingkey): Pinax resolves
-//! and checks no key of its own. Without `--gpg-key`, the signing key is read once the repository exists, so a store
-//! with no key to encrypt to is made and removed again.
-
 use std::io::Write;
 
 use pinax_commits::hooks::problems;
@@ -29,7 +23,6 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         add_gpg_user: &|key| cx.gitcrypt.add_gpg_user(key),
         filter: &|| set_filter(cx.repo, &found()?),
         normalize: &|| {
-            // The scaffold's sentinel dates restamped from the clock, said nowhere.
             let set = normalize(&Target::Store, cx.universe, cx.files, cx.clock.today())
                 .map_err(|e| unreadable(&e.path, e.error))?;
             set.writes().iter().try_for_each(|write| {

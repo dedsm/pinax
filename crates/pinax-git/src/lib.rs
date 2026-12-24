@@ -1,6 +1,3 @@
-//! The git adapter: the one place git runs. It implements, over git's output parsed here once, the ports of the
-//! contexts that read a repository.
-
 pub mod activity_cache;
 pub mod history;
 pub mod hooks_dir;

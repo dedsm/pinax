@@ -1,6 +1,3 @@
-//! `pinax encrypt --unlock [--key-file F]` (brain.py `_encrypt_unlock`, `_resmudge`, `_set_filter`, `_key_opens`,
-//! `_unlock_lock`, `_await_unlock_in_progress`).
-
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Write;
@@ -17,23 +14,16 @@ use crate::keys::{is_key, key_path, recipient_key, sample};
 use crate::ports::{Entry, GitCrypt, Held, Keyring, RepoProbe};
 use crate::state::{CryptState, UNLOCK_COMMAND, crypt_state};
 
-/// How long a command waits on another command's unlock (its PIN prompt, or the decryption after it) before it
-/// refuses.
 pub const UNLOCK_WAIT: Duration = Duration::from_secs(120);
 
-/// What an unlock says as it goes: on stdout but a key replaced, which is on stderr.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Said {
-    /// A linked worktree took its main checkout's key (the main checkout's path).
     UsingKeyOf(PathBuf),
-    /// The key here did not decrypt the store, and the one given replaces it.
     Replacing(PathBuf),
-    /// A working file was decrypted.
     Decrypted(RelPath),
 }
 
 impl Said {
-    /// Whether it goes to stderr.
     pub fn on_stderr(&self) -> bool {
         matches!(self, Said::Replacing(_))
     }
@@ -49,16 +39,13 @@ impl fmt::Display for Said {
     }
 }
 
-/// An unlock of the store at `store`, through its repository, its files and git-crypt.
 pub struct Unlock<'a> {
     pub store: &'a Path,
     pub repo: &'a dyn RepoProbe,
     pub revisions: &'a dyn Revisions,
     pub files: &'a dyn StoreFiles,
-    /// The working files' writer, which replaces each decrypted file (D-006: never through a link out of the store).
     pub writer: &'a dyn StoreWriter,
     pub gitcrypt: &'a dyn GitCrypt,
-    /// gpg, which decrypts the store's key from its GPG recipients when no key is to be had here.
     pub keyring: &'a dyn Keyring,
 }
 
@@ -75,13 +62,10 @@ fn note(notes: &mut dyn Write, text: &str) {
 }
 
 impl Unlock<'_> {
-    /// The store's crypt state, its hooks not judged.
     pub fn state(&self) -> CryptState {
         crypt_state(self.store, self.repo, self.revisions, self.files)
     }
 
-    /// The unlock lock, for this command's unlock: taken at once, or after another command's (said on `notes`);
-    /// refused when that one holds it past `UNLOCK_WAIT`.
     pub fn take_turn(&self, notes: &mut dyn Write) -> Result<Held, Refusal> {
         let Some(dir) = self.repo.lock_dir() else {
             return Ok(Held::new(false, None));
@@ -99,10 +83,6 @@ impl Unlock<'_> {
         })
     }
 
-    /// Before a command reads the store: waits for another command's unlock that is past its PIN step (the key in,
-    /// so the state may say unlocked while files are still being decrypted), said on `notes`, at most `UNLOCK_WAIT`.
-    /// While that unlock is still asking for the key (locked for want of it), nothing waits here. Free when nobody
-    /// holds the lock; the state is read only when someone does.
     pub fn await_in_progress(&self, notes: &mut dyn Write) -> Result<(), Refusal> {
         let Some(dir) = self.repo.lock_dir() else {
             return Ok(());
@@ -120,9 +100,6 @@ impl Unlock<'_> {
         })
     }
 
-    /// Unlocks the store (the caller holds the lock): `key_file`'s key, else the one here, else the main
-    /// checkout's, else the store's key from its GPG recipients through gpg; `install_hooks` installs the commit
-    /// gate's hooks once git-crypt is found; each step `said`. The refusal that stops it, with what it left as it was.
     pub fn run(
         &self,
         key_file: Option<&Path>,
@@ -154,7 +131,6 @@ impl Unlock<'_> {
         };
         self.install(&key, data, said)?;
         set_filter(self.repo, &program)?;
-        // A linked worktree made with --no-checkout has an empty index: check it out now that it can decrypt.
         if self.repo.has_head() && self.repo.tracked_files().is_empty() {
             self.repo.check_out_head().map_err(|why| locked(format!("checkout failed: {why}")))?;
         }
@@ -180,8 +156,7 @@ impl Unlock<'_> {
         recipient_key(self.repo, self.files, self.keyring)
     }
 
-    // Each key is tried on one of the store's encrypted blobs first, so a key that decrypts nothing never leaves the
-    // checkout "unlocked".
+    // D-042
     fn install(&self, key: &Path, data: Option<Vec<u8>>, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
         let sample = sample(self.repo);
         let opens = |key: &Path, sample: &[u8]| {
@@ -238,11 +213,7 @@ impl Unlock<'_> {
         staged.install(key).map_err(|why| locked(format!("cannot install the key at {shown}: {why}")))
     }
 
-    // Decrypts each file from its own bytes: `git-crypt unlock` refuses a tree with changes and replaces a working
-    // file whose ciphertext is not HEAD's. Git then checks out again each file whose ciphertext was its index entry's
-    // blob, writing it from that blob through its own smudge so the entry keeps its id (`--refresh` would not do: git
-    // takes a size change as a change without reading the file). The refresh runs even when a file fails, and takes
-    // the plaintext files an interrupted unlock decrypted, so running the unlock again heals the checkout.
+    // D-042
     fn resmudge(&self, said: &mut dyn FnMut(Said)) -> Result<(), Refusal> {
         let index: BTreeMap<RelPath, Entry> =
             self.repo.blobs_in_index().into_iter().map(|e| (e.path.clone(), e)).collect();
@@ -288,8 +259,6 @@ impl Unlock<'_> {
         }
     }
 
-    // What an unlock that stopped midway decrypted without refreshing the index entries; `diff-files` lists only
-    // stat-dirty entries, so this is cheap when there are none.
     fn stale_plaintext(&self, index: &BTreeMap<RelPath, Entry>) -> Vec<RelPath> {
         let plain: Vec<RelPath> = self
             .repo

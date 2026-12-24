@@ -1,5 +1,3 @@
-//! The black-box harness: every test drives the pinax binary (`PINAX_BIN`) in a `Sandbox` of its own.
-
 mod contract;
 mod crypt;
 mod dstask;
@@ -15,15 +13,17 @@ mod store;
 pub mod workload;
 mod workspace;
 
-pub use contract::{golden, schema};
+pub use contract::{dated_by_a_version_before_23, golden, schema, schemas};
 pub use crypt::{
-    BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt, on_path,
+    BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt,
+    on_path,
 };
 pub use dstask::task;
 pub use gpg::RECIPIENTS;
 pub use hooks::HOOKS;
 pub use pages::{BRAIN_PERSONAL, GITKEEP, PERSONAL, STAMP, bucket, fm};
 pub use series::{dated, evidence_page, is_neutral, meeting_page, meeting_with, review_page, series_page};
+pub use store::ADOPTED_PAGES;
 pub use workspace::{WORKSPACES, resolved};
 
 use std::fs;
@@ -31,8 +31,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-/// The words a failure of a test's setup begins with: the build loop's red step counts such a failure as the setup's,
-/// never as red (its config's `red.setup`).
 pub const SETUP: &str = "setting up the test: ";
 
 pub(crate) trait SetUp<T> {
@@ -53,10 +51,8 @@ impl<T> SetUp<T> for Option<T> {
     }
 }
 
-/// The instant every run sees unless the test chooses another.
 pub const DEFAULT_NOW: &str = "2026-01-15T09:00:00Z";
 
-/// One test's world.
 pub struct Sandbox {
     _dir: tempfile::TempDir,
     link: PathBuf,
@@ -73,7 +69,6 @@ impl Drop for Sandbox {
     }
 }
 
-/// What one command did.
 #[derive(Debug)]
 pub struct Run {
     pub code: i32,
@@ -90,15 +85,12 @@ impl Run {
         }
     }
 
-    /// The run, which must have exited 0; otherwise the test fails with everything it printed.
     #[track_caller]
     pub fn ok(self) -> Run {
         assert_eq!(self.code, 0, "expected exit 0\nstdout:\n{}\nstderr:\n{}", self.stdout, self.stderr);
         self
     }
 
-    /// The run, a step of the test's setup, which must have exited 0; otherwise the test fails in its setup (`SETUP`),
-    /// with everything it printed: never red, since the code under test was not what failed.
     #[track_caller]
     pub fn set_up(self) -> Run {
         if self.code != 0 {
@@ -107,14 +99,12 @@ impl Run {
         self
     }
 
-    /// The run, which must have exited with `code`.
     #[track_caller]
     pub fn code(self, code: i32) -> Run {
         assert_eq!(self.code, code, "expected exit {code}\nstdout:\n{}\nstderr:\n{}", self.stdout, self.stderr);
         self
     }
 
-    /// stdout parsed as JSON; the test fails when it is not, and when it names a contract it is not valid against.
     #[track_caller]
     pub fn json(&self) -> serde_json::Value {
         let doc = serde_json::from_str(&self.stdout)
@@ -124,7 +114,6 @@ impl Run {
     }
 }
 
-/// A pinax run left running (`Sandbox::start`): its stderr read line by line as it comes.
 pub struct Running {
     child: std::process::Child,
     lines: std::sync::mpsc::Receiver<String>,
@@ -134,8 +123,6 @@ pub struct Running {
 const LINE_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl Running {
-    /// Reads its stderr until a line holds `needle`; the test fails with what it said when the run ends first or
-    /// says nothing for a minute.
     #[track_caller]
     pub fn until(&mut self, needle: &str) {
         loop {
@@ -155,7 +142,6 @@ impl Running {
         }
     }
 
-    /// Waits for it to end: what it did, its stderr whole (the lines `until` read included).
     pub fn finish(mut self) -> Run {
         use std::io::Read;
         let mut stdout = Vec::new();
@@ -179,7 +165,6 @@ impl Drop for Running {
     }
 }
 
-/// The pinax binary under test.
 pub fn bin() -> PathBuf {
     match std::env::var_os("PINAX_BIN") {
         Some(p) => PathBuf::from(p),
@@ -187,7 +172,6 @@ pub fn bin() -> PathBuf {
     }
 }
 
-/// The archcheck binary under test (tools/archcheck: `PINAX_ARCHCHECK`, set by `scripts/dev`), which must be built.
 #[track_caller]
 pub fn archcheck() -> PathBuf {
     let path = match std::env::var_os("PINAX_ARCHCHECK") {
@@ -198,10 +182,8 @@ pub fn archcheck() -> PathBuf {
     path
 }
 
-/// The epic reader under test (xtask: `PINAX_XTASK`, set by `scripts/dev`, which builds it first).
 #[track_caller]
 pub fn xtask() -> PathBuf {
-    // No fallback to target/debug, as the other binaries have: one found there may predate the checkout's source.
     let path = PathBuf::from(
         std::env::var_os("PINAX_XTASK")
             .expect("expected PINAX_XTASK, the epic reader scripts/dev builds: run through it"),
@@ -210,13 +192,11 @@ pub fn xtask() -> PathBuf {
     path
 }
 
-/// The checkout's root: the directory above the tests crate.
 pub fn checkout() -> PathBuf {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR"));
     tests.parent().expect("the tests crate is inside the checkout").to_path_buf()
 }
 
-/// The fixture at `rel` under `tests/fixtures`.
 pub fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(rel)
 }
@@ -242,12 +222,6 @@ impl Default for Sandbox {
 impl Sandbox {
     pub fn new() -> Sandbox {
         let dir = tempfile::Builder::new().prefix("pinax-spec-").tempdir().expect("a temporary directory");
-        // The sandbox is reached through a symbolic link, as macOS reaches temporary directories through /var ->
-        // /private/var, so code that resolves links names another path on Linux too.
-        // Short names: gpg's sockets live in GNUPGHOME, under the link, and a socket's path has a length limit (about
-        // 107 bytes on Linux, 104 on macOS, whose temporary directory is long already).
-        // `real` is canonical: the temporary directory itself may sit behind a link (macOS's /var), so it holds there
-        // as on Linux.
         let canonical = fs::canonicalize(dir.path()).expect("a temporary directory");
         let (real, link) = (canonical.join("real"), dir.path().join("l"));
         for d in ["home", "gnupg", "dstask"] {
@@ -275,25 +249,20 @@ impl Sandbox {
         }
     }
 
-    /// The same sandbox, with the clock at `now` (RFC 3339) for every later run.
     pub fn at(mut self, now: &str) -> Sandbox {
         self.now = now.into();
         self
     }
 
-    /// The same sandbox, with one more variable set for every later run.
     pub fn with_env(mut self, key: &str, value: &str) -> Sandbox {
         self.extra.push((key.into(), Some(value.into())));
         self
     }
 
-    /// The sandbox as every run names it: the link (see the module's doc). The store, the home and every path a test
-    /// builds from it are under the link.
     pub fn root(&self) -> &Path {
         &self.link
     }
 
-    /// The directory the link names, canonical: what a path under `root` resolves to, on macOS as on Linux.
     pub fn real(&self) -> &Path {
         &self.real
     }
@@ -319,9 +288,6 @@ impl Sandbox {
             .env("TZ", "UTC")
             .env("LANG", "C.UTF-8")
             .env("TMPDIR", real)
-            // Nobody at the desk: no terminal on stdin, no display, and a session over SSH, so no pinentry can ask and
-            // a locked store never unlocks by itself (on macOS, where any local session could ask, too). A test of the
-            // auto-unlock removes it and sets a display or GPG_TTY.
             .env("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22");
         for (k, v) in &self.extra {
             match v {
@@ -332,33 +298,26 @@ impl Sandbox {
         c
     }
 
-    /// A run of `program` in the sandbox, from its root with its environment: what every runner here is built on.
     pub fn runner(&self, program: impl Into<PathBuf>) -> Runner<'_> {
         Runner { sandbox: self, program: program.into(), cwd: self.root().to_path_buf(), env: Vec::new(), input: None }
     }
 
-    /// `pinax <args>`, from the sandbox's root.
     pub fn pinax(&self, args: &[&str]) -> Run {
         self.runner(bin()).run(args)
     }
 
-    /// `pinax <args>`, from `cwd`.
     pub fn pinax_in(&self, cwd: &Path, args: &[&str]) -> Run {
         self.runner(bin()).cwd(cwd).run(args)
     }
 
-    /// `pinax <args>`, from the sandbox's root, with `key` set to `value` for this run alone.
     pub fn pinax_with_env(&self, args: &[&str], key: &str, value: &str) -> Run {
         self.runner(bin()).env(&[(key, value)]).run(args)
     }
 
-    /// `pinax <args>`, from the sandbox's root, with `env` set beside the sandbox's environment for this run alone.
     pub fn pinax_env(&self, env: &[(&str, &str)], args: &[&str]) -> Run {
         self.runner(bin()).env(env).run(args)
     }
 
-    /// `pinax <args>`, from the sandbox's root, with `env` set beside the sandbox's environment, started and left
-    /// running: a run the test watches (`Running::until`) while it holds what the run waits on.
     pub fn start(&self, env: &[(&str, &str)], args: &[&str]) -> Running {
         let runner = self.runner(bin()).env(env);
         let mut child = runner
@@ -382,12 +341,10 @@ impl Sandbox {
         Running { child, lines, seen: Vec::new() }
     }
 
-    /// `pinax <args>`, from the sandbox's root, with `input` on its stdin.
     pub fn pinax_with_input(&self, args: &[&str], input: &str) -> Run {
         self.runner(bin()).input(input.as_bytes()).run(args)
     }
 
-    /// Copies the fixture tree at `rel` (under `tests/fixtures`) to the store's path, which must not exist yet.
     #[track_caller]
     pub fn plant(&self, rel: &str) {
         let from = fixture(rel);
@@ -400,8 +357,6 @@ impl Sandbox {
         copy_tree(&from, &self.store());
     }
 
-    /// `sh -c <script>` from the sandbox's root, with the sandbox's environment, the `pinax` under test first on PATH
-    /// and `env` set beside it: a procedure the shipped manual gives, run exactly as written.
     pub fn shell(&self, script: &str, env: &[(&str, &str)]) -> Run {
         let mut c = self.command(Path::new("sh"), self.root());
         let dir = bin().parent().map(Path::to_path_buf).unwrap_or_default();
@@ -414,9 +369,6 @@ impl Sandbox {
         Run::from(c.args(["-c", script]).output().expect("sh runs"))
     }
 
-    /// `program <args>` from `cwd`, with the sandbox's environment and what the Rust toolchain needs besides: cargo's
-    /// home (where the crates were fetched; `~/.cargo` of the caller unless CARGO_HOME names another) and rustup's,
-    /// a target directory of the sandbox's own (beside the store, never inside it), and no network.
     pub fn tool_in(&self, program: &Path, cwd: &Path, args: &[&str]) -> Run {
         let mut c = self.command(program, cwd);
         let caller_home = std::env::var_os("HOME").map(PathBuf::from);
@@ -436,19 +388,15 @@ impl Sandbox {
         Run::from(out)
     }
 
-    /// `git <args>` in the store, with the sandbox's environment.
     pub fn git(&self, args: &[&str]) -> Run {
         self.runner("git").cwd(&self.store()).run(args)
     }
 
-    /// Writes `text` at `rel` under the store, making its directories.
     #[track_caller]
     pub fn write(&self, rel: &str, text: &str) {
         self.write_bytes(rel, text.as_bytes());
     }
 
-    /// Writes `bytes` at `rel` under the store, making its directories: a file that is not text (git-crypt's
-    /// ciphertext, bytes that are not UTF-8).
     #[track_caller]
     pub fn write_bytes(&self, rel: &str, bytes: &[u8]) {
         let p = self.store().join(rel);
@@ -456,7 +404,6 @@ impl Sandbox {
         fs::write(p, bytes).set_up(&format!("{rel} written"));
     }
 
-    /// The file at `rel` under the store.
     #[track_caller]
     pub fn read(&self, rel: &str) -> String {
         fs::read_to_string(self.store().join(rel)).unwrap_or_else(|e| panic!("reading {rel}: {e}"))
@@ -464,8 +411,6 @@ impl Sandbox {
 }
 
 impl Sandbox {
-    /// Every file under the store but those in `.git`, by its path from the store's root, with its bytes: what a test
-    /// compares before and after a run to see exactly which files it wrote. A store that does not exist holds none.
     pub fn tree(&self) -> std::collections::BTreeMap<String, Vec<u8>> {
         let store = self.store();
         if !store.is_dir() {
@@ -486,8 +431,6 @@ impl Sandbox {
     }
 }
 
-/// A run of a program in the sandbox (`Sandbox::runner`): from the sandbox's root unless `cwd` names another
-/// directory, with the sandbox's environment and what `env` sets beside it, and `input` on its stdin when given.
 pub struct Runner<'s> {
     sandbox: &'s Sandbox,
     program: PathBuf,
@@ -497,19 +440,16 @@ pub struct Runner<'s> {
 }
 
 impl Runner<'_> {
-    /// The same run, from `cwd`.
     pub fn cwd(mut self, cwd: &Path) -> Self {
         self.cwd = cwd.to_path_buf();
         self
     }
 
-    /// The same run, with `env` set beside the sandbox's environment.
     pub fn env(mut self, env: &[(&str, &str)]) -> Self {
         self.env.extend(env.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
         self
     }
 
-    /// The same run, with `input` on its stdin.
     pub fn input(mut self, input: &[u8]) -> Self {
         self.input = Some(input.to_vec());
         self
@@ -532,7 +472,6 @@ impl Runner<'_> {
         }
     }
 
-    /// What it did with `args`, its output's bytes as written.
     pub fn output(self, args: &[&str]) -> Output {
         let mut c = self.command(args);
         let Some(input) = &self.input else {
@@ -545,13 +484,11 @@ impl Runner<'_> {
             .spawn()
             .unwrap_or_else(|e| panic!("{}: {e}", self.runs()));
         let mut stdin = child.stdin.take().expect("its stdin");
-        // A run that exits without reading its input closes the pipe: that is its answer, never the test's failure.
         let _ = stdin.write_all(input);
         drop(stdin);
         child.wait_with_output().expect("it finishes")
     }
 
-    /// What it did with `args`.
     pub fn run(self, args: &[&str]) -> Run {
         Run::from(self.output(args))
     }

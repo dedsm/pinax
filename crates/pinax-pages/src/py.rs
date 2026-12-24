@@ -1,4 +1,4 @@
-//! Our own code: D-031, "Python string semantics".
+// D-031
 
 pub(crate) use pinax_kernel::py::{is_space, repr};
 

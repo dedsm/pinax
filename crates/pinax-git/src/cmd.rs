@@ -1,6 +1,3 @@
-//! Running git on the store (brain.py `_git_store`, `GIT_COMMIT_VERBS`, `_run` 404–405 and 580–581), each question
-//! asked once a run while nothing pinax did could change its answer.
-
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -12,17 +9,12 @@ use pinax_exec::tool::Tool;
 
 use crate::repo::{COMMIT_VERBS, FIXED_CLOCK_COMMITS};
 
-// brain's `_git_verb`.
 const VALUED_OPTIONS: [&str; 6] = ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"];
 
-// The options of `ls-files` that read the index alone; any other (`--others`, `--ignored`, `--modified`…) reads the
-// working tree.
 const INDEX_ONLY: [&str; 6] = ["-s", "--stage", "-z", "-c", "--cached", "--error-unmatch"];
 
 const CONFIG_READS: [&str; 5] = ["--get", "--get-all", "--get-regexp", "-l", "--list"];
 
-// The verbs that change nothing a kept answer rests on: they read the working tree, or write objects alone, which no
-// answer about an existing object, ref or entry moves.
 const PASSING_VERBS: [&str; 13] = [
     "status",
     "diff-files",
@@ -39,9 +31,6 @@ const PASSING_VERBS: [&str; 13] = [
     "for-each-ref",
 ];
 
-// Where the repository keeps what pinax reads beside the store's files, and the commit HEAD names, asked as one
-// question: git answers a line each, in this order, HEAD's last; with no HEAD it says the rest and exits 1. The paths
-// `--git-path` names are relative to the store, where git runs, unless absolute.
 pub(crate) const LAYOUT: [&str; 17] = [
     "--no-optional-locks",
     "rev-parse",
@@ -65,26 +54,17 @@ pub(crate) const LAYOUT: [&str; 17] = [
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Refused(pub(crate) String);
 
-// The index a question reads (a hook's GIT_INDEX_FILE, or none for the repository's own) and its words.
 type Question = (Option<PathBuf>, Vec<OsString>);
 
-// The answers are forgotten by any of git's writes, and everything by every run of git-crypt or a wait for another
-// command's unlock, so an answer is never older than the last change pinax made or waited for. A blob's bytes and a
-// staged page's text (by its blob and path) are kept beside them: the blob's, no write of git's changes them, and a
-// page read twice in a run is read from git once.
 #[derive(Default)]
 pub(crate) struct Answers {
-    // The repository's setup (its configuration, where it keeps things) and refs, which staging leaves as they were.
     setup: HashMap<Question, RunOutcome>,
     asked: HashMap<Question, RunOutcome>,
     pub(crate) blobs: HashMap<String, Vec<u8>>,
-    // By blob and path: what the blob decrypts to there, and what the staged read gave (its working file when that
-    // is the blob's, else the blob decrypted), kept apart since a working file may differ in its line endings.
     pub(crate) decrypted: HashMap<(String, String), Vec<u8>>,
     pub(crate) staged: HashMap<(String, String), Vec<u8>>,
 }
 
-// What it holds is counted, never shown: a page's decrypted text must not reach a log or a panic's message.
 impl std::fmt::Debug for Answers {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Answers")
@@ -99,24 +79,15 @@ impl std::fmt::Debug for Answers {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Bearing {
-    // A question of the repository's setup (its configuration, where it keeps things) or of its refs: kept, and
-    // forgotten by a write that may change them, which staging never does.
     Setup,
-    // A question of the index or of objects: kept, and forgotten by any write of git's.
     Kept,
-    // Never kept, and it changes nothing kept: pinax's own writes move what it reads (the working tree).
     Passes,
-    // It changes the index and the working tree, never the setup (`add`, `update-index`…): every answer but the setup's
-    // is forgotten before it runs and again after.
     Stages,
-    // It may change anything: every answer is forgotten before it runs and again after.
     Writes,
 }
 
 const STAGING_VERBS: [&str; 5] = ["add", "update-index", "rm", "mv", "checkout-index"];
 
-// `rev-parse` reads the setup, refs and objects, none of which staging moves, unless it names an index entry
-// (`:path`, `:0:path`).
 fn of_setup(rest: &[OsString]) -> bool {
     !rest.iter().any(|word| word.to_str().is_none_or(|w| w.starts_with(':')))
 }
@@ -144,7 +115,6 @@ pub(crate) struct Git {
     store: PathBuf,
     local_vars: OnceLock<Vec<OsString>>,
     fixed_clock: Option<String>,
-    // Shared by every copy: a staging step's fresh view of the index asks through the same answers.
     answers: Arc<Mutex<Answers>>,
 }
 
@@ -168,7 +138,6 @@ impl Prepared<'_> {
         self
     }
 
-    // What git reads on stdin is no part of the question: a run given any is never kept.
     pub(crate) fn stdin(mut self, input: impl Into<Vec<u8>>) -> Self {
         self.command = self.command.stdin(input);
         self.input = true;
@@ -194,7 +163,6 @@ impl Prepared<'_> {
         let out = self.command.run();
         self.git.changed(self.bearing);
         if kept && !matches!(out, RunOutcome::TimedOut { .. }) {
-            // A run cut short says nothing of the answer: the next asks again.
             let mut answers = self.git.answers();
             let held = if setup { &mut answers.setup } else { &mut answers.asked };
             held.insert(self.question, out.clone());
@@ -214,7 +182,6 @@ impl Git {
     }
 
     pub(crate) fn answers(&self) -> MutexGuard<'_, Answers> {
-        // Each entry goes in whole, so a worker that panicked holding the lock left nothing half written.
         self.answers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -235,12 +202,10 @@ impl Git {
     }
 
     pub(crate) fn fixed_clock_commits(&self) -> bool {
-        // `--local`: the store's own config, never a global one.
         let out = self.run(["config", "--local", "--type=bool", "--get", FIXED_CLOCK_COMMITS]);
         out.ok().is_some_and(|value| value.trim_ascii() == b"true")
     }
 
-    // brain's `GIT_COMMIT_VERBS`: every git verb that records a commit passes here, so none slips past the fixed clock.
     fn refusal(&self, args: &[OsString]) -> Option<Refused> {
         let text = self.fixed_clock.as_ref()?;
         let verb = verb(args)?;
@@ -288,9 +253,6 @@ impl Git {
         }
     }
 
-    // `--no-replace-objects`: the objects as the repository holds them, which is what a push sends; a replace ref would
-    // hide a plaintext commit or blob from every read. The caller's GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and the like
-    // would win over `-C`, so they are removed (the list is git's own: `rev-parse --local-env-vars`).
     pub(crate) fn command<I, S>(&self, args: I) -> Result<Prepared<'_>, Refused>
     where
         I: IntoIterator<Item = S>,
@@ -304,6 +266,7 @@ impl Git {
         Ok(Prepared { git: self, command, bearing: bearing(&args), question: (None, args), input: false })
     }
 
+    // D-042
     fn on_store(&self) -> Command {
         Command::new(self.tool.program()).args([
             OsStr::new("--literal-pathspecs"),
@@ -317,9 +280,7 @@ impl Git {
         self.local_vars.get_or_init(|| self.ask_local_vars())
     }
 
-    // git's list is asked with the store's layout, in one run: when none of the variables it names is set here,
-    // removing them changes nothing, so the layout git gave is the one a run without them gets, and is kept. Outside a
-    // repository the layout fails, and the list is asked alone.
+    // D-042
     fn ask_local_vars(&self) -> Vec<OsString> {
         let words = [&LAYOUT[..2], &["--local-env-vars"], &LAYOUT[2..]].concat();
         let together = self.on_store().args(words).run();
@@ -368,7 +329,6 @@ fn verb(args: &[OsString]) -> Option<&str> {
     split_verb(args).map(|(verb, _)| verb)
 }
 
-// A variable's name as git lists it (`GIT_DIR`): no path or answer of the layout's is one.
 fn is_variable(line: &[u8]) -> bool {
     !line.is_empty() && line.iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_')
 }
