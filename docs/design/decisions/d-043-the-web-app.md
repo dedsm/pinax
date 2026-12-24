@@ -19,8 +19,10 @@ The declaration gains each context, port and read in the story that first needs 
   adapter** (reads Web, and the built app, which it holds; implements Secrets from the system's random source) and **Web
   app (the browser's side)** (`web/`, no crate; reads the types of Web's answers);
 - the page's story: Links gives, for a link to a page, the line of the body that holds it or the field that does, and a
-  body's links resolved; Capture gives the log's lines for a page, as it does now. The composition root hands both to
-  Web, which reads Links' public surface for their types and never looks for a link itself;
+  body's links resolved; Capture gives the log's lines for a page, as it does now; Views gives the fields a page's kind
+  has, which Pages declares, with their values; Meetings gives the name of a page that may leave the store, its neutral
+  id. The composition root hands them to Web, which reads Links' public surface to ask it for a text's links and never
+  looks for one itself;
 - the live changes' story: Web's port StoreChanges, which the file system adapter implements, so it reads Web's ports;
 - the sessions' story: Web's port Sessions, and **hc adapter** (reads Web's ports and the process toolkit), which
   implements it. The page a session was started from is one of the store lines `pinax where --hook` prints: Attention
@@ -32,10 +34,11 @@ The declaration gains each context, port and read in the story that first needs 
    there alone. **The hc adapter** starts and streams sessions. The file system adapter watches the store.
 3. The app is TypeScript and React in `web/`, built into the binary. It computes nothing Pinax could: no rank, no date,
    no wording of a refusal. The clock, storage and the network are each used in one file of it. An answer is a contract
-   Views has already, or a type of Web's own for what no contract holds, so Views' published row is unchanged; the
-   TypeScript types are generated from both. Neither Web's types nor the app's addresses are published language: both
-   sides are one binary, and an address holds a port and a key that end with the run. The command, its flags, what it
-   prints, its config keys, `PINAX_HC`, `PINAX_PAGE` and the label `pinax.store` are.
+   Views has already, or a type of Web's own for what no contract holds, whose words Views gives for the day, and Web
+   and the app for the rest, each naming the files that hold them in its published output; the TypeScript types are
+   generated from both. Neither Web's types nor the app's addresses are published language: both sides are one binary,
+   and an address holds a port and a key that end with the run. The command, its flags, what it prints, its config keys,
+   `PINAX_HC`, `PINAX_PAGE` and the label `pinax.store` are.
 4. **Security.** Loopback only. A key that works once, carried after the address's `#` so it is in no request or log, is
    exchanged for a token that ends with the run, which the page keeps for its tab's life and sends itself; never a cookie,
    since a browser sends one to every server on the same machine whatever its port. `Host` and `Origin` are checked on every
@@ -56,6 +59,11 @@ The declaration gains each context, port and read in the story that first needs 
    loses sessions.
 9. xterm.js draws a session's screen: the bytes are the terminal's, and nothing in Pinax reads them.
 10. D-041 holds for the TypeScript too.
+11. A body's markdown is read by pulldown-cmark in Web, into pieces the app lays out with its own components; no HTML is
+    made of it on either side. Links says which wikilinks a text holds (its verbatim spans are not CommonMark's, D-031), so
+    each is put into the text as a mark markdown reads as a word, and taken out of what the parser gives.
+12. Whether an address names a page is told only to a request with the token: a page's address itself
+    answers the app, whatever it names.
 
 ## Rejected
 
@@ -66,6 +74,13 @@ The declaration gains each context, port and read in the story that first needs 
 - **tmux** for the sessions. It keeps a terminal alive as well, but it draws its own screen, so a browser would show tmux's
   rendering or parse its control mode, and it cannot tell whether an agent works or waits.
 - **A terminal process of Pinax's own.** The session would end with `pinax web`.
+- **react-markdown** for a page's body. It reads markdown as well, for a tree of packages more in the browser's side,
+  and would still need the wikilinks' marks.
+- **A router (React Router, TanStack Router, Wouter).** Each takes a screen it leaves off the page and restores at most the
+  scroll. Back must find the day as it was left, its groups open and the keyboard where it stood, with nothing read
+  again, so each screen left stays mounted in React's own `Activity`; what a router would add is a table of two addresses.
+  The history is reached in one file, `web/src/opening.ts`. A third kind of address, or one with parameters, is when to
+  look again.
 - **The server runs `pinax` and parses its output.** One source of behaviour, at a process a click and a second parser of
   Pinax's own text.
 - **Agent answers built into the app.** A session is the whole agent, already allowed what the person allows it.

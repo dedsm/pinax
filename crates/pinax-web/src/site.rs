@@ -1,25 +1,33 @@
+use percent_encoding::percent_decode_str;
+
 use crate::answer::{Answer, File, Request, Status};
 use crate::door::Door;
 use crate::screen::{Screen, Token};
+
+const APP: &str = "index.html";
 
 pub struct Site<'a> {
     pub door: Door,
     pub file: &'a dyn Fn(&str) -> Option<File>,
     pub day: &'a dyn Fn() -> Screen,
+    pub page: &'a dyn Fn(&str) -> Option<Screen>,
 }
 
 enum Asked<'r> {
     Token,
     Day,
+    Page(Option<String>),
     File(&'r str),
 }
 
 impl Asked<'_> {
-    fn of(path: &str) -> Asked<'_> {
-        match path {
+    fn of(request: &Request) -> Asked<'_> {
+        match request.path.as_str() {
             "/api/token" => Asked::Token,
             "/api/day" => Asked::Day,
-            "/" => Asked::File("index.html"),
+            "/api/page" => Asked::Page(request.query.as_deref().and_then(named)),
+            "/" => Asked::File(APP),
+            path if path.ends_with(".md") => Asked::File(APP),
             path => Asked::File(path.trim_start_matches('/')),
         }
     }
@@ -27,9 +35,14 @@ impl Asked<'_> {
     fn method(&self) -> &'static str {
         match self {
             Asked::Token => "POST",
-            Asked::Day | Asked::File(_) => "GET",
+            Asked::Day | Asked::Page(_) | Asked::File(_) => "GET",
         }
     }
+}
+
+fn named(query: &str) -> Option<String> {
+    let path = percent_decode_str(query.strip_prefix("path=")?).decode_utf8().ok()?;
+    Some(path.into_owned())
 }
 
 impl Site<'_> {
@@ -37,7 +50,7 @@ impl Site<'_> {
         if !self.door.is_ours(request) {
             return Answer::no(Status::Refused);
         }
-        let asked = Asked::of(&request.path);
+        let asked = Asked::of(request);
         if request.method != asked.method() {
             return Answer::no(Status::WrongMethod);
         }
@@ -47,7 +60,11 @@ impl Site<'_> {
                 None => Answer::no(Status::Refused),
             },
             Asked::Day if self.door.admits(request) => Answer::json(&(self.day)()),
-            Asked::Day => Answer::no(Status::Refused),
+            Asked::Page(path) if self.door.admits(request) => {
+                let screen = path.and_then(|path| (self.page)(&path));
+                screen.map_or(Answer::no(Status::NotFound), |screen| Answer::json(&screen))
+            }
+            Asked::Day | Asked::Page(_) => Answer::no(Status::Refused),
             Asked::File(path) => (self.file)(path).map_or(Answer::no(Status::NotFound), Answer::file),
         }
     }
@@ -68,6 +85,7 @@ mod tests {
         Request {
             method: method.to_owned(),
             path: path.to_owned(),
+            query: None,
             host: Some(HERE.to_owned()),
             origin: None,
             authorization: secret.map(|secret| format!("Bearer {secret}")),
@@ -87,7 +105,11 @@ mod tests {
         let door = Door::at(4000, &CountedSecrets::default()).expect("a door");
         let address = door.address();
         let key = address.strip_prefix("http://127.0.0.1:4000/#").expect("the served address");
-        check(&mut Site { door, file: &index, day: &day }, key, &read);
+        let page = |path: &str| {
+            read.set(read.get() + 1);
+            (path == "raw/a & b.md").then(|| Screen::Absent(path.to_owned()))
+        };
+        check(&mut Site { door, file: &index, day: &day, page: &page }, key, &read);
     }
 
     fn token(answer: &Answer) -> String {
@@ -149,7 +171,7 @@ mod tests {
     fn at_the_port_a_browser_leaves_out_the_host_is_the_one_it_sends() {
         let door = Door::at(80, &CountedSecrets::default()).expect("a door");
         assert!(door.address().starts_with("http://127.0.0.1:80/#"));
-        let mut site = Site { door, file: &index, day: &|| Screen::Absent(String::new()) };
+        let mut site = Site { door, file: &index, day: &|| Screen::Absent(String::new()), page: &|_| None };
         for (host, origin, status) in [
             ("127.0.0.1", Some("http://127.0.0.1"), Status::Ok),
             ("127.0.0.1", None, Status::Ok),
@@ -160,6 +182,32 @@ mod tests {
                 Request { host: Some(host.to_owned()), origin: origin.map(str::to_owned), ..request("GET", "/", None) };
             assert_eq!(site.answer(&asked).status, status, "{host} {origin:?}");
         }
+    }
+
+    #[test]
+    fn a_page_is_answered_by_its_path_and_only_with_the_token() {
+        with_site(|site, key, read| {
+            let asking = |query: Option<&str>, secret: Option<&str>| Request {
+                query: query.map(str::to_owned),
+                ..request("GET", "/api/page", secret)
+            };
+            let there = Some("path=raw/a%20%26%20b.md");
+            for wrong in [None, Some(""), Some(key)] {
+                assert_eq!(site.answer(&asking(there, wrong)).status, Status::Refused);
+            }
+            assert_eq!(read.get(), 0);
+            let token = token(&site.answer(&request("POST", "/api/token", Some(key))));
+            let answer = site.answer(&asking(there, Some(&token)));
+            let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
+            assert_eq!((answer.status, &said["absent"]), (Status::Ok, &serde_json::json!("raw/a & b.md")));
+            for none in [None, Some(""), Some("path="), Some("raw/a & b.md"), Some("path=%ff.md"), Some("path=x.md")] {
+                assert_eq!(site.answer(&asking(none, Some(&token))), Answer::no(Status::NotFound), "{none:?}");
+            }
+            for address in ["/raw/a%20b.md", "/x.md", "/..%2Fx.md"] {
+                let shell = site.answer(&request("GET", address, None));
+                assert_eq!((shell.status, shell.body.as_ref()), (Status::Ok, &b"<html>"[..]), "{address}");
+            }
+        });
     }
 
     #[test]

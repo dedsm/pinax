@@ -72,7 +72,7 @@ From then on, talk to your agent. The commands it uses are yours too:
 | Command | What it does |
 |---|---|
 | `pinax day` | What to pick up today |
-| `pinax web` | The same day in your browser, served to this machine alone |
+| `pinax web` | The same day in your browser, and every page, served to this machine alone |
 | `pinax review` | The wider briefing: goals, focus, blocked, overdue, quiet |
 | `pinax q` | Find pages by their fields |
 | `pinax capture` | Put something in the inbox |

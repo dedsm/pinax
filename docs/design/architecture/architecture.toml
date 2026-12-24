@@ -112,11 +112,11 @@ pattern = "hexagon"
 crate = "crates/pinax-links"
 paths = ["crates/pinax-links/**"]
 surface = ["wikilink", "verbatim", "blanking", "lint", "graph", "inherit", "region", "index", "directory",
-           "generated", "relocate", "hooks"]
+           "generated", "relocate", "resolved", "hooks"]
 owns = [
   "wikilinks and markdown links; verbatim spans (CommonMark fences, HTML comments, inline code)",
   "blanking: a page's texts as the lints of what the author wrote read them, built from regions and spans (D-009)",
-  "link lint (exempt files/dirs), backlinks",
+  "link lint (exempt files/dirs), backlinks and where in a page each stands; a text's wikilinks and the file each names",
   "reference graph over Pages' reference resolution: ancestors/descendants, parent cycles, field inheritance (resolve_field incl. quiet_days rule)",
   "generated regions and generated files index.md, people.md, orgs.md",
   "GeneratedFile provider point (Meetings adds meetings.md)",
@@ -438,7 +438,7 @@ paths = ["crates/pinax-meetings/**"]
 surface = ["neutral", "sensitive", "series", "topics", "state", "meet", "items", "rules", "generated",
            "relocate", "evidence", "successors", "cycles", "perf", "prepare"]
 owns = [
-  "neutral ids (derived, n-xxxxxx) and the sensitive set",
+  "neutral ids (derived, n-xxxxxx), the sensitive set and the name of a page that may leave the store",
   "series (with, cadence, grace), meetings, topics (date#sha1[:6]; carried/struck/ticked), meet procedures, meetings.md",
   "N1/N2 rules and the findings of a moved sensitive page; evidence lines (prepend-only successors); perf reviews (window, collect, region)",
   "review cycles; meeting and review dated items; review_missing token",
@@ -471,23 +471,24 @@ kind = "interface"
 pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
-surface = ["contract", "head", "links", "day", "day_text", "health", "review", "meet", "evidence", "perf"]
+surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf"]
 owns = [
   "contract names/versions pinax.day/2 health/1 links/1 series/2 prep/2 meetings/1 evidence/1 perf/1 reviews/2",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
+  "which of a page's fields its screen shows, and in what order",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf)",
 ]
 published = [
   { part = "contracts", paths = ["crates/pinax-views/**"] },
   { part = "output", paths = ["crates/pinax-views/src/review.rs", "crates/pinax-views/src/day_text.rs",
                              "crates/pinax-views/src/day_text/page.rs",
-                             "crates/pinax-views/src/meet.rs"] },
+                             "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath"] },
   { context = "encryption", surface = ["state"] },
   { context = "lifecycle", surface = ["version"] },
-  { context = "pages", surface = ["page", "query"] },
+  { context = "pages", surface = ["page", "query", "fields"] },
   { context = "links", surface = ["graph", "lint"] },
   { context = "attention", surface = ["briefing", "item", "token", "health", "review"] },
   { context = "meetings", surface = ["series", "state", "meet", "evidence", "perf", "cycles"] },
@@ -501,16 +502,19 @@ kind = "interface"
 pattern = "pure core of the web app's server (D-043)"
 crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
-surface = ["answer", "door", "ports", "screen", "site"]
+surface = ["answer", "door", "page", "ports", "screen", "site"]
 owns = [
   "Secrets port: an unguessable value",
   "who may ask: the key that works once, the token that ends with the run, the Host and the Origin",
   "which request is which view, and the headers of every answer, the content policy among them",
+  "a body read as markdown, into pieces that are text and never markup",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
 ]
-published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates/pinax-web/src/screen.rs"] }]
+published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates/pinax-web/src/screen.rs",
+                                                    "crates/pinax-web/src/page.rs", "crates/pinax-web/src/body.rs"] }]
 reads = [
-  { context = "kernel", surface = ["refusal"] },
+  { context = "kernel", surface = ["refusal", "relpath"] },
+  { context = "links", surface = ["resolved"] },
   { context = "views", surface = ["contract", "day", "day_text"] },
 ]
 uses = []
@@ -526,7 +530,9 @@ owns = [
   "how a view is laid out and used in the browser: no rank, date or wording of Pinax's",
   "web/src/ui/: the one place the design system is imported",
 ]
-published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/screens/shut.tsx"] }]
+published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/screens/page.tsx",
+                                                    "web/src/screens/pieces.tsx", "web/src/screens/shut.tsx",
+                                                    "web/src/app.tsx"] }]
 reads = [{ context = "web", surface = ["screen"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
         "the page's address (web/src/opening.ts)"]

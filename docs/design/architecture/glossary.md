@@ -1008,12 +1008,12 @@ task's `<age>d old`, `quiet <n>d > <threshold>d` when over it, stalled, orphaned
 milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next>`.
 
 ### Web
-`pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day to a
-browser of this machine, never writes and never fetches. It listens on 127.0.0.1 alone, at `--port` (1 to 65535;
-anything else, 0 included, is a usage error), else at a free port the system gives. It prints one line, the address to
-open, `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a
-load under way or not. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax
-web` and run it again. Reloading an open page keeps it open until the run ends.
+`pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
+page of it, to a browser of this machine, never writes and never fetches. It listens on 127.0.0.1 alone, at `--port` (1
+to 65535; anything else, 0 included, is a usage error), else at a free port the system gives. It prints one line, the
+address to open, `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0
+at once, a load under way or not. The address works once: opened again, in any tab or browser, the page says so and to
+stop `pinax web` and run it again. Reloading an open page keeps it open until the run ends.
 
 The page says the day of `pinax day --json` in words of its own. Its heading is the date
 (`Thursday 24 December`; any other date shown is `5 January`, with its year when it is not the day's). Under it, the
@@ -1036,8 +1036,30 @@ place to a list named as the group with a capital, its rows as a pick's: the fir
 late`, `today` or `<n> days left`, else a task's age (`<n> days`), else `<n> days quiet` (`<n> days` under `Gone
 quiet`); a blocked group's row does not say `Blocked.` again. With no such item the line is not there.
 
+A row's title opens the page of its item (a milestone's, the page it is on); a task's and a review's still to schedule,
+which have no page, open nothing.
+
 At the foot, the day's tokens about a source, and no other: `dstask`, `dstask_unmatched`, `hooks`, `behind`, `ahead`,
 `encryption` and `clock`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
+
+A page's address is its store path (`http://127.0.0.1:<port>/projects/x.md`), of any markdown file of the store (what a
+wikilink can name; see Links). Its heading is the title (the frontmatter's, else the stem), as is the tab's, but the
+tab's is the neutral id when the path holds one, and `Pinax` for a page of the sensitive set whose path holds none,
+whatever `contexts.meetings` says. Then the fields the registry gives its kind and shapes, but the title, that hold a
+value, in the registry's order, then those `schema.extra_fields` adds, a list's values joined by `, `. Then its body as
+markdown (CommonMark, with tables, task lists and strikethrough), a first line that is `# <title>` left out; HTML in it,
+a comment included, is text, and a task's box is told as `Done` or `Not done`. In the body, a field and a log line, a
+wikilink shows its label, else what it names, and opens its file, never at a heading; one that names none is followed by
+`(no such page)`, or `(more than one page)`, and opens nothing. A markdown link opens an `http`, `https` or `mailto`
+address; any other is its text, then `(<target>)`. An image is a link of its text, never loaded. Beside the body, each
+list left out when empty: `Above`, the pages up the `parent` chain, the nearest first; `Linked from`, the pages `pinax
+links --to P --json` gives, in its order, each with the names of the fields that hold the link, in the page's order,
+then the lines of its body that do, as written; `Log`, the lines `pinax log --for P` prints. A markdown file that is no
+page (`log.md`, one in raw/) has its title and its body alone. `Day` goes back to the day. An address that names no
+markdown file of the store is `Nothing here`, the page's request for it answered 404 (the address too, unless it ends in
+`.md`: such an address is answered with the app whatever it names, so nothing tells a request without the token which
+pages there are); one that cannot be read shows that refusal's message. Back returns to a screen as it was left, unread
+again, where it was.
 
 Each load reads the store again, as `pinax day` does at that moment, so an unlock or a lock shows
 on the next. A load waits for an unlock under way as a command does (Encryption state), the note on standard error, and

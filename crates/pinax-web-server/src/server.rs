@@ -64,6 +64,7 @@ async fn ask(State(asks): State<Sender<Asked>>, method: Method, uri: Uri, header
     let request = Request {
         method: method.to_string(),
         path: uri.path().to_owned(),
+        query: uri.query().map(str::to_owned),
         host: given(&headers, header::HOST),
         origin: given(&headers, header::ORIGIN),
         authorization: given(&headers, header::AUTHORIZATION),

@@ -10,6 +10,13 @@ use pinax_pages::schema::ShapeTag;
 
 use crate::neutral::is_neutral;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outward<'p> {
+    Title,
+    Neutral(&'p str),
+    Nameless,
+}
+
 pub fn switched_on(setting: Switch) -> Result<(), Refusal> {
     match setting {
         Switch::Off => Err(Refusal::new(
@@ -48,6 +55,14 @@ pub fn kind(page: &Page, index: &RefIndex<'_>) -> Option<Sensitive> {
 pub fn set(pages: &[(RelPath, Page)]) -> BTreeMap<RelPath, Sensitive> {
     let index = RefIndex::of(pages);
     pages.iter().filter_map(|(path, page)| Some((path.clone(), kind(page, &index)?))).collect()
+}
+
+pub fn outward<'p>(path: &'p RelPath, sensitive: &BTreeMap<RelPath, Sensitive>) -> Outward<'p> {
+    match path.as_str().split('/').map(stem).find(|name| is_neutral(name)) {
+        Some(id) => Outward::Neutral(id),
+        None if sensitive.contains_key(path) => Outward::Nameless,
+        None => Outward::Title,
+    }
 }
 
 pub fn meeting_date(path: &RelPath) -> Option<Date> {
@@ -114,6 +129,19 @@ mod tests {
         let index = RefIndex::of(&pages);
         assert!(at_neutral_path(&pages[1].0, &pages[1].1, Sensitive::Meeting, &index));
         assert!(!at_neutral_path(&pages[2].0, &pages[2].1, Sensitive::Report, &index));
+    }
+
+    #[test]
+    fn what_may_leave_the_store_of_a_page_is_its_neutral_id_when_its_path_holds_one() {
+        let sensitive = BTreeMap::from([(path("resources/kept.md"), Sensitive::Report)]);
+        for (at, name) in [
+            ("resources/n-0000a1.md", Outward::Neutral("n-0000a1")),
+            ("resources/n-0000a1/2026-12-09-n-0000a1.md", Outward::Neutral("n-0000a1")),
+            ("resources/kept.md", Outward::Nameless),
+            ("projects/p.md", Outward::Title),
+        ] {
+            assert_eq!(outward(&path(at), &sensitive), name, "{at}");
+        }
     }
 
     #[test]

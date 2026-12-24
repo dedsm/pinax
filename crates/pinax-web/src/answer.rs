@@ -7,6 +7,7 @@ use serde::Serialize;
 pub struct Request {
     pub method: String,
     pub path: String,
+    pub query: Option<String>,
     pub host: Option<String>,
     pub origin: Option<String>,
     pub authorization: Option<String>,

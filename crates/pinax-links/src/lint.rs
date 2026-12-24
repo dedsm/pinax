@@ -10,7 +10,7 @@ use pinax_pages::page::{Page, stem};
 use pinax_pages::schema::PERSONAL_FILE;
 
 use crate::verbatim::lintable;
-use crate::wikilink::{is_external, markdown_targets, page_targets};
+use crate::wikilink::{Places, is_external, markdown_targets, page_targets};
 
 pub const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), PERSONAL_FILE];
 
@@ -40,13 +40,13 @@ pub struct Report {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StillCiphertext(pub RelPath);
 
-struct Universe {
+pub(crate) struct Universe {
     stems: BTreeMap<String, Vec<String>>,
     paths: BTreeSet<String>,
 }
 
 impl Universe {
-    fn of(files: &[RelPath]) -> Universe {
+    pub(crate) fn of(files: &[RelPath]) -> Universe {
         let mut universe = Universe { stems: BTreeMap::new(), paths: BTreeSet::new() };
         for file in files.iter().filter(|f| !discover::is_out(f)) {
             let Some(path) = file.as_str().strip_suffix(".md") else { continue };
@@ -58,16 +58,21 @@ impl Universe {
     }
 
     fn problem(&self, target: &str) -> Option<Problem> {
+        self.file(target).err()
+    }
+
+    pub(crate) fn file(&self, target: &str) -> Result<String, Problem> {
+        let broken = || Problem::Broken { target: target.to_owned() };
         if target.contains('/') {
-            return (!self.paths.contains(target)).then(|| Problem::Broken { target: target.to_owned() });
+            return self.paths.get(target).map(|path| format!("{path}.md")).ok_or_else(broken);
         }
         match self.stems.get(target).map(Vec::as_slice) {
-            None | Some([]) => Some(Problem::Broken { target: target.to_owned() }),
-            Some([_]) => None,
+            None | Some([]) => Err(broken()),
+            Some([only]) => Ok(only.clone()),
             Some(hits) => {
                 let mut matches = hits.to_vec();
                 matches.sort();
-                Some(Problem::Ambiguous { target: target.to_owned(), matches })
+                Err(Problem::Ambiguous { target: target.to_owned(), matches })
             }
         }
     }
@@ -140,6 +145,8 @@ pub fn lint(listed: &[RelPath], files: &dyn StoreFiles) -> Result<Report, StillC
 pub struct Backlink {
     pub path: RelPath,
     pub page: Option<Page>,
+    pub fields: Vec<String>,
+    pub lines: Vec<String>,
 }
 
 pub fn backlinks(to: &RelPath, listed: &[RelPath], files: &dyn StoreFiles) -> Vec<Backlink> {
@@ -148,11 +155,12 @@ pub fn backlinks(to: &RelPath, listed: &[RelPath], files: &dyn StoreFiles) -> Ve
     let mut hits: Vec<Backlink> = readable_pages(listed, files)
         .into_iter()
         .filter(|s| &s.path != to)
-        .filter(|s| {
-            let targets = s.targets();
-            targets.contains(by_stem) || targets.contains(by_path)
+        .filter_map(|s| {
+            let names = |target: &str| target == by_stem || target == by_path;
+            let places = Places::of(s.page.as_ref(), s.body(), &names);
+            let Places { fields, lines } = Some(places).filter(|places| !places.is_empty())?;
+            Some(Backlink { path: s.path, page: s.page, fields, lines })
         })
-        .map(|s| Backlink { path: s.path, page: s.page })
         .collect();
     hits.sort_by(|a, b| a.path.cmp(&b.path));
     hits

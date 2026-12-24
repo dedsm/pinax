@@ -668,7 +668,8 @@
             "crates/pinax-views/src/review.rs",
             "crates/pinax-views/src/day_text.rs",
             "crates/pinax-views/src/day_text/page.rs",
-            "crates/pinax-views/src/meet.rs"
+            "crates/pinax-views/src/meet.rs",
+            "crates/pinax-views/src/page.rs"
           ]
         }
       ]
@@ -692,7 +693,9 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-web/src/door.rs",
-            "crates/pinax-web/src/screen.rs"
+            "crates/pinax-web/src/screen.rs",
+            "crates/pinax-web/src/page.rs",
+            "crates/pinax-web/src/body.rs"
           ]
         }
       ]
@@ -711,7 +714,10 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "web/src/screens/day.tsx",
-            "web/src/screens/shut.tsx"
+            "web/src/screens/page.tsx",
+            "web/src/screens/pieces.tsx",
+            "web/src/screens/shut.tsx",
+            "web/src/app.tsx"
           ]
         }
       ]
