@@ -28,6 +28,7 @@ mod review;
 mod rotate_log;
 mod state;
 mod sync;
+mod task;
 mod today;
 mod version;
 mod web;
@@ -240,6 +241,7 @@ fn pages_set(set: &pinax_pages::plan::WriteSet) -> impl Iterator<Item = (&RelPat
 
 pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     let ran = match command {
+        Command::Task(args) => task::run(args, cx, out),
         Command::Today => today::run(cx.clock, out).map(|()| 0).map_err(Stop::from),
         Command::Version(args) => version::run(args, cx, out),
         Command::Sync(args) => sync::run(args, cx, out, err),

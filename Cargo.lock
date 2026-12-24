@@ -1250,6 +1250,7 @@ dependencies = [
 name = "pinax-dstask"
 version = "0.1.0"
 dependencies = [
+ "anstream",
  "pinax-exec",
  "pinax-promises",
  "serde",
@@ -1445,6 +1446,7 @@ dependencies = [
  "pinax-links",
  "pinax-meetings",
  "pinax-pages",
+ "pinax-promises",
  "schemars",
  "serde",
  "serde_json",

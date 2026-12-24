@@ -348,11 +348,12 @@ kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-promises"
 paths = ["crates/pinax-promises/**"]
-surface = ["task", "read", "people", "context", "retag", "ports"]
+surface = ["task", "read", "people", "context", "retag", "ports", "change", "edit", "list"]
 owns = [
   "the task read: Ok/Unavailable/Off/Skipped/Absent; task dates and age",
   "owed and waiting classification; person tags (dstask_tag); owed alert thresholds",
   "task mentions and context; retag hints on mv; a capture item's project page",
+  "the task's id as a person names it; adding, changing, finishing and reopening one, and what a change asked for has reached; the open tasks filtered and ordered",
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath"] },
@@ -361,9 +362,10 @@ reads = [
   { context = "config", surface = ["resolved"] },
 ]
 published = [
-  { part = "output", paths = ["crates/pinax-promises/src/retag.rs"] },
+  { part = "output", paths = ["crates/pinax-promises/src/retag.rs", "crates/pinax-promises/src/change.rs",
+                              "crates/pinax-promises/src/edit.rs"] },
   { part = "contracts", paths = ["crates/pinax-promises/src/task.rs", "crates/pinax-promises/src/people.rs",
-                                 "crates/pinax-promises/src/context.rs"] },
+                                 "crates/pinax-promises/src/context.rs", "crates/pinax-promises/src/list.rs"] },
 ]
 uses = []
 ports = ["Tasks"]
@@ -471,18 +473,19 @@ kind = "interface"
 pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
-surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf"]
+surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks"]
 owns = [
-  "contract names/versions pinax.day/2 health/1 links/1 series/2 prep/2 meetings/1 evidence/1 perf/1 reviews/2",
+  "contract names/versions pinax.day/2 health/1 links/1 series/2 prep/2 meetings/1 evidence/1 perf/1 reviews/2 tasks/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, and in what order",
-  "text renderings of the same computed views (day, health, review, meet, evidence, perf)",
+  "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks)",
 ]
 published = [
   { part = "contracts", paths = ["crates/pinax-views/**"] },
   { part = "output", paths = ["crates/pinax-views/src/review.rs", "crates/pinax-views/src/day_text.rs",
                              "crates/pinax-views/src/day_text/page.rs",
-                             "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs"] },
+                             "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs",
+                             "crates/pinax-views/src/tasks.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath"] },
@@ -492,6 +495,7 @@ reads = [
   { context = "links", surface = ["graph", "lint"] },
   { context = "attention", surface = ["briefing", "item", "token", "health", "review"] },
   { context = "meetings", surface = ["series", "state", "meet", "evidence", "perf", "cycles"] },
+  { context = "promises", surface = ["task", "context", "list"] },
 ]
 uses = []
 
@@ -628,7 +632,8 @@ implements = ["promises::Tasks"]
 published = [{ part = "output", paths = ["crates/pinax-dstask/src/parse.rs"] }]
 reads = [{ context = "promises", surface = ["ports", "task"] }, { context = "exec", surface = ["run", "tool"] }]
 uses = ["dstask", "processes", "DSTASK_GIT_REPO",
-        "file system (whether dstask's repository is a directory, before dstask runs without PINAX_DSTASK, D-016)"]
+        "file system (whether dstask's repository is a directory, before dstask runs without PINAX_DSTASK, D-016)",
+        "cp (which dstask runs as its editor, to clear a task's due date from a file the adapter writes in the temporary directory, D-046)"]
 
 [[context]]
 id = "clock"
@@ -733,7 +738,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "hc", "temp dirs", "node", "headless Chromium"]
+uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "dstask (the real program, in the sandbox's own repository)", "hc", "temp dirs", "node", "headless Chromium"]
 
 [[context]]
 id = "docs"

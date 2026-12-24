@@ -16,6 +16,7 @@ use pinax_meetings::series::Flags;
 use pinax_pages::new::Request;
 use pinax_pages::schema::{Attention, Horizon, Kind, Status};
 use pinax_pages::shapes::{DigestOf, Event, Org, Person, ShapeCreator};
+use pinax_promises::edit::Mark;
 use pinax_workspaces::file::SNOOZE_DAYS;
 
 /// A local-first second brain that coding agents keep.
@@ -129,6 +130,8 @@ pub enum Command {
     Evidence(EvidenceArgs),
     /// Performance reviews: gather a review's evidence, list the reviews, create the next one.
     Perf(PerfArgs),
+    /// Your tasks: add, list, change, finish or reopen.
+    Task(TaskArgs),
 }
 
 impl Command {
@@ -152,6 +155,7 @@ impl Command {
             Command::Activity(args) => args.json || args.warm,
             Command::Config(args) => args.json,
             Command::Where(args) => args.json || args.hook,
+            Command::Task(args) => matches!(&args.command, TaskCommand::List(list) if list.json),
             _ => false,
         }
     }
@@ -163,7 +167,7 @@ impl Command {
             Command::Init(_) => CommandClass::Other,
             Command::Clone(_) => CommandClass::Other,
             Command::Where(args) if args.hook => CommandClass::Other,
-            Command::Where(_) => CommandClass::PageReader,
+            Command::Where(_) | Command::Task(_) => CommandClass::PageReader,
             Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,
             Command::Day(_) | Command::Web(_) => CommandClass::Other,
             Command::Health(_) => CommandClass::Other,
@@ -309,6 +313,132 @@ impl MeetArgs {
     pub fn named(&self) -> Option<&str> {
         self.reference.as_deref().filter(|r| !r.is_empty())
     }
+}
+
+#[derive(Debug, clap::Args)]
+pub struct TaskArgs {
+    #[command(subcommand)]
+    pub command: TaskCommand,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum TaskCommand {
+    /// Add one task; its text is kept as given.
+    Add(AddTaskArgs),
+    /// The open tasks, oldest first; every filter given must keep a task.
+    List(ListArgs),
+    /// Finish a task.
+    Done(TaskIdArgs),
+    /// Start a task.
+    Start(TaskIdArgs),
+    /// Stop a started task.
+    Stop(TaskIdArgs),
+    /// Make a finished task open again, as it was before it was finished.
+    Reopen(TaskIdArgs),
+    /// Change a task's marks, person, page, due date or tags.
+    Set(SetTaskArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct TaskIdArgs {
+    /// The task: its permanent id or a start of it of eight characters or more, with task: before it or not.
+    pub id: String,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Marks {
+    /// You owe it to the person: the tag tasks.owed_tag names.
+    #[arg(long, conflicts_with = "waiting")]
+    pub owed: bool,
+    /// The person owes it to you: the tag tasks.waiting_tag names.
+    #[arg(long)]
+    pub waiting: bool,
+}
+
+impl Marks {
+    pub fn mark(&self) -> Option<Mark> {
+        match (self.owed, self.waiting) {
+            (true, _) => Some(Mark::Owed),
+            (_, true) => Some(Mark::Waiting),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, clap::Args)]
+pub struct AddTaskArgs {
+    /// What is to be done, on one line.
+    pub text: String,
+    #[command(flatten)]
+    pub marks: Marks,
+    /// The person it is with: their tag is put.
+    #[arg(long, value_name = "PERSON")]
+    pub with: Option<String>,
+    /// The page it is tied to.
+    #[arg(long, value_name = "P")]
+    pub page: Option<String>,
+    /// When it is due.
+    #[arg(long, value_name = "YYYY-MM-DD|today")]
+    pub due: Option<String>,
+    /// A tag to put (repeatable).
+    #[arg(long, value_name = "T")]
+    pub tag: Vec<String>,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct SetTaskArgs {
+    /// The task, as `task done` takes it.
+    pub id: String,
+    #[command(flatten)]
+    pub marks: Marks,
+    /// The person it is with, in place of who it was; none: nobody.
+    #[arg(long, value_name = "PERSON|none")]
+    pub with: Option<String>,
+    /// The page it is tied to; none: no page.
+    #[arg(long, value_name = "P|none")]
+    pub page: Option<String>,
+    /// When it is due; none: no date.
+    #[arg(long, value_name = "YYYY-MM-DD|today|none")]
+    pub due: Option<String>,
+    /// A tag to put (repeatable).
+    #[arg(long, value_name = "T")]
+    pub tag: Vec<String>,
+    /// A tag to take off (repeatable).
+    #[arg(long, value_name = "T")]
+    pub untag: Vec<String>,
+}
+
+impl SetTaskArgs {
+    pub fn any(&self) -> bool {
+        self.marks.mark().is_some()
+            || self.with.is_some()
+            || self.page.is_some()
+            || self.due.is_some()
+            || !self.tag.is_empty()
+            || !self.untag.is_empty()
+    }
+}
+
+#[derive(Debug, clap::Args)]
+pub struct ListArgs {
+    /// Only the tasks you owe.
+    #[arg(long)]
+    pub owed: bool,
+    /// Only the tasks owed to you.
+    #[arg(long)]
+    pub waiting: bool,
+    /// Only the tasks with this person.
+    #[arg(long, value_name = "PERSON")]
+    pub with: Option<String>,
+    /// Only the tasks tied to this page.
+    #[arg(long, value_name = "P")]
+    pub page: Option<String>,
+    /// Only the tasks with this tag.
+    #[arg(long, value_name = "T")]
+    pub tag: Option<String>,
+    /// The document (pinax.tasks/1).
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, clap::Args)]

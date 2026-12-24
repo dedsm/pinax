@@ -44,6 +44,10 @@ impl Date {
         civil::Date::new(y, m, d).map(Date).map_err(|_| no_such_day())
     }
 
+    pub fn given(text: &str, today: Date) -> Result<Date, DateError> {
+        if text == "today" { Ok(today) } else { text.parse() }
+    }
+
     pub fn year(self) -> i32 {
         i32::from(self.0.year())
     }

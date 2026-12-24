@@ -44,6 +44,7 @@ Commands:
   meet        A meeting of a 1:1 or group series: create or refresh its page (open topics carried, promises listed)
   evidence    Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's evidence (pinax.evidence/1)
   perf        Performance reviews: gather a review's evidence, list the reviews, create the next one
+  task        Your tasks: add, list, change, finish or reopen
   help        Print this message or the help of the given subcommand(s)
 
 Options:
@@ -535,3 +536,21 @@ Options:
       --list   Read every subject's reviews
       --new    Create the page the declared cycle calls for
   -h, --help   Print help
+
+=== task ===
+Your tasks: add, list, change, finish or reopen
+
+Usage: pinax task <COMMAND>
+
+Commands:
+  add     Add one task; its text is kept as given
+  list    The open tasks, oldest first; every filter given must keep a task
+  done    Finish a task
+  start   Start a task
+  stop    Stop a started task
+  reopen  Make a finished task open again, as it was before it was finished
+  set     Change a task's marks, person, page, due date or tags
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help

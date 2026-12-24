@@ -83,8 +83,10 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   by the fs adapter]
 - **context switch** — contexts.meetings / contexts.workspaces = auto|on|off; auto has meetings on, and workspaces on
   when the store has workspaces.md. [Configuration]
-- **promise / task / owed / waiting / person tag** — dstask tasks Pinax reads; owed = you owe, waiting = owed to you;
-  person tag links a task to a person page. [Promises]
+- **promise / task / owed / waiting / person tag** — the person's tasks, kept by dstask (D-045); owed = you owe, waiting
+  = owed to you; person tag links a task to a person page. A tag is matched in any case wherever a task is read
+  (`tasks.owed_tag`, `tasks.waiting_tag`, `dstask_tag`, a page's stem), dstask keeping tags in lower case. A task's **permanent id** is its UUID, written `task:` and its
+  first eight characters. [Promises]
 - **workspace / claim / snooze** — a directory identity; a page claiming it; a suppressed suggestion. Clash: `track`
   (claim) vs attention value tracking. [Workspaces]
 - **series / meeting / topic** — recurring meeting, one occurrence, an agenda line (carried/struck/ticked). [Meetings]
@@ -128,7 +130,9 @@ P FIELD VALUE · unset P FIELD · done P · tag P (+t|-t)… · normalize [paths
 health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--status · activity [--warm] [--json] ·
 config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence
 [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version
-[--stamp] · today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME
+[--stamp] · task add TEXT [--owed|--waiting] [--with PERSON] [--page P] [--due DATE] [--tag T] · task list [--owed
+--waiting --with PERSON --page P --tag T --json] · task done|start|stop|reopen ID · task set ID [add's flags, --untag T] ·
+today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME
 [args] · web [--port N] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
 [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
 [--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global
@@ -622,6 +626,46 @@ pinax.links/1 instead. P is resolved as every command that names a page resolves
 the store's root, or absolute inside the store), then that path with `.md`, then the one page whose stem is P's; `pinax:
 no page matching 'P'` (NotFound) or `pinax: ambiguous ref 'P': <paths, in the pages' order>` (Ambiguous), exit 1,
 nothing on stdout. An absolute path outside the store is resolved by its stem, never read.
+
+### Task
+`pinax task` is a page reader (a locked store or none refuses it as any) and writes nothing in the store. An ID is the
+task's permanent id or a start of it of eight characters or more, `task:` before it or not, looked up among the open and
+the finished tasks; printed, it is `task:` and the first eight. A refusal is `pinax: <message>` on stderr, exit 1: `no
+task <ID>` (NotFound), `ambiguous task <ID>: <whole ids>` (Ambiguous), `tasks off: local.toml — set tasks.enabled =
+true in local.toml` (ContextOff), `tasks absent|unavailable: <why> — check dstask and DSTASK_GIT_REPO` (BadValue). Every other refusal here is BadValue
+unless it says otherwise. dstask runs without the variables `git rev-parse --local-env-vars` lists, as git does.
+
+`add TEXT` prints `added task:<id> <text>` and keeps the text as given (no tag, priority, project or context of the
+program's). `--owed` and `--waiting` (one of them) put `tasks.owed_tag` or `tasks.waiting_tag` and need `--with`
+(`<flag> needs --with <person>`, MissingArgument); an empty setting is `<key> is not set in pinax.toml: name the tag it
+puts` (BadValue), in `list` and `set` too. `--with PERSON` puts the person page's `dstask_tag`, else its stem, in lower
+case (another page: `<path> is not a person page (tag person)`). `--page P` ties the task to the page by its stem, or its
+path without `.md` when the stem is not one page's (`<path>: a task cannot be tied to a page whose name has capitals`).
+`--due` takes `YYYY-MM-DD` or `today` (`'<x>' is not YYYY-MM-DD (or 'today')`); `--tag` one word not starting `project:`,
+put in lower case (`'<t>' is not a tag: one word, not starting with project:`). An empty text or one of several lines: `a task's
+text is one line, and not empty`.
+
+`list` gives the open tasks every filter keeps, oldest first by creation date, then by id: `task:<id>  <text>`, then
+` · ` before each it has of `owed to <names>`, `waiting on <names>` or `with <names>` (neither owed nor waiting), `due
+<date>` and `<page's title>`; `no open tasks` when none. `--json` is pinax.tasks/1: the head and `tasks`, each `{id,
+text, state: open|started|stopped, owed, waiting, with, page, tags, due, created, age_days}`: `owed`, `waiting` and
+`with` lists of PageRefs (`with` everyone it is with; `owed` and `waiting` the same people when it carries that tag),
+`page` a PageRef or null.
+
+`done`, `start` and `stop` print `done|started|stopped task:<id> <text>`; one already so is `task:<id> is done already`,
+`is started already` or `is not started`, exit 0. `start`, `stop` and `set` of a finished one are `task:<id> is done:
+reopen it first`. A change is checked: a task changed in place of the one named (another program moved its number) is
+put back and the right one changed, or `task:<other> was changed instead of task:<id>, and could not be put back
+(<why>)`. `reopen` makes a finished task what it was before it was finished, keeping every other change, and prints
+`reopened task:<id> <text>`; an open one is `task:<id> is open already`; one changed since is `task:<id> changed since it
+was finished`, one the program recorded finished without its ever being open `task:<id> was recorded finished and was
+never open`.
+
+`set ID` takes `add`'s flags and `--untag T`, `none` clearing `--due`, `--page` or `--with`; `--with` replaces everyone
+it was with, `--owed` and `--waiting` each other (neither needs `--with`), `--untag` wins over a tag put; it prints
+`changed task:<id> <text>`. No flag is `set needs a flag saying what to change: --owed, --waiting, --with, --page, --due, --tag or --untag`
+(MissingArgument). The text cannot be
+changed (D-045).
 
 ### Meet
 `pinax meet REF [--date YYYY-MM-DD|today] [--topic TEXT]` (a writer) creates or refreshes the meeting page of a series
@@ -1508,7 +1552,7 @@ caller's repository never moves the store; the index a commit hook on the store 
 commit -a` or `git commit <paths>`) is kept for the gate's staged reads when the directory pinax runs in is in the
 store's own repository. GIT_ATTR_SOURCE is read only to refuse it (G5).
 
-Pinax reads dstask and never writes to it. The task read runs `<dstask> show-open --` (the `--` bypasses an active
+Pinax reads dstask, and writes to it only for `pinax task` (under Task). The task read runs `<dstask> show-open --` (the `--` bypasses an active
 dstask context) within `tasks.timeout_seconds` and keeps the open tasks (status pending, active or paused). `pinax perf`
 runs `<dstask> show-resolved --` as well, in the same way and with the same states, and keeps each task's `resolved`
 date (every status). Its state: off when this machine's local.toml sets `tasks.enabled = false` (dstask never runs);
@@ -1521,7 +1565,7 @@ it (`day --no-dstask`); ok otherwise.
 
 ### Contracts
 pinax.day/2, pinax.health/1, pinax.links/1, pinax.series/2, pinax.prep/2, pinax.meetings/1, pinax.evidence/1,
-pinax.perf/1, pinax.reviews/2. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
+pinax.perf/1, pinax.reviews/2, pinax.tasks/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
 what its keys hold is said with the command that prints it. The other --json outputs (q, links lint, review, where,
 encrypt --status, config, activity) are uncontracted: their command's entry says their shape. Every --json output is
 indented by two spaces, a space after each colon, and every character past ASCII is escaped as `\uXXXX`, a surrogate

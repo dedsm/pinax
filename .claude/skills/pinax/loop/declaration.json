@@ -505,7 +505,9 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-promises/src/retag.rs"
+            "crates/pinax-promises/src/retag.rs",
+            "crates/pinax-promises/src/change.rs",
+            "crates/pinax-promises/src/edit.rs"
           ]
         },
         {
@@ -514,7 +516,8 @@
           "paths": [
             "crates/pinax-promises/src/task.rs",
             "crates/pinax-promises/src/people.rs",
-            "crates/pinax-promises/src/context.rs"
+            "crates/pinax-promises/src/context.rs",
+            "crates/pinax-promises/src/list.rs"
           ]
         }
       ]
@@ -669,7 +672,8 @@
             "crates/pinax-views/src/day_text.rs",
             "crates/pinax-views/src/day_text/page.rs",
             "crates/pinax-views/src/meet.rs",
-            "crates/pinax-views/src/page.rs"
+            "crates/pinax-views/src/page.rs",
+            "crates/pinax-views/src/tasks.rs"
           ]
         }
       ]

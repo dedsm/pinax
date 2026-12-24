@@ -90,3 +90,49 @@ impl Sandbox {
             .unwrap_or_default()
     }
 }
+
+const BETWEEN: &str = r#"#!/bin/sh
+d=$(dirname "$0")
+for arg in "$@"; do
+  if [ "$arg" = "$(cat "$d/verb" 2>/dev/null)" ] && [ -f "$d/script" ]; then
+    mv "$d/script" "$d/ran"
+    sh "$d/ran" >&2 || exit 1
+    break
+  fi
+done
+case "$1 $*" in "git "*" restore "*) [ -f "$d/no-restore" ] && { echo "restore: simulated failure" >&2; exit 1; } ;; esac
+exec dstask "$@"
+"#;
+
+impl Sandbox {
+    #[track_caller]
+    pub fn with_dstask_between(self) -> Sandbox {
+        let dir = self.real().join("dstask-between");
+        fs::create_dir_all(&dir).set_up("the wrapper's directory");
+        let wrapper = dir.join("dstask-between");
+        fs::write(&wrapper, BETWEEN).set_up("the wrapper");
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).set_up("the wrapper's mode");
+        }
+        let program = wrapper.to_str().set_up("the wrapper's path is UTF-8").to_owned();
+        self.with_env("PINAX_DSTASK", &program)
+    }
+
+    #[track_caller]
+    pub fn before_the_next(&self, verb: &str, script: &str) {
+        let dir = self.real().join("dstask-between");
+        fs::write(dir.join("verb"), verb).set_up("the verb to wait for");
+        fs::write(dir.join("script"), script).set_up("the other program's script");
+    }
+
+    #[track_caller]
+    pub fn refuse_restores(&self) {
+        fs::write(self.real().join("dstask-between").join("no-restore"), "").set_up("the wrapper's flag");
+    }
+
+    #[track_caller]
+    pub fn dstask(&self, args: &[&str]) -> String {
+        self.runner("dstask").run(args).set_up().stdout
+    }
+}

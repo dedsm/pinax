@@ -12,7 +12,7 @@ use pinax_pages::page::{Page, Value, stem, strip};
 use pinax_pages::resolve::{RefIndex, ref_target};
 use pinax_pages::schema::{Kind, ShapeTag, Status, is_work};
 use pinax_pages::shapes::ShapeCreator;
-use pinax_promises::people::{People, Tags};
+use pinax_promises::people::{People, Tags, carries, tag_of};
 use pinax_promises::task::{ReadState, Task, TaskId, TaskRead};
 use regex::{NoExpand, Regex};
 
@@ -404,10 +404,8 @@ fn promises(person: Option<&Node>, win: &Window, world: &World<'_>) -> Promises 
     }
     let tags = Tags::of(world.config);
     let people = People::of(world.pages, world.config);
-    let own = person.map(|(path, page)| {
-        page.text("dstask_tag").filter(|t| !t.is_empty()).map_or_else(|| stem(path.as_str()).to_owned(), str::to_owned)
-    });
-    let mine = |task: &Task| own.as_ref().is_none_or(|tag| task.tags.contains(tag));
+    let own = person.map(|(path, page)| tag_of(path.as_str(), page));
+    let mine = |task: &Task| own.as_ref().is_none_or(|tag| carries(&task.tags, tag));
     let mut open: Vec<&Task> = world.open.tasks().iter().filter(|t| mine(t)).collect();
     open.sort_by(|a, b| (a.created, &a.uuid).cmp(&(b.created, &b.uuid)));
     for task in open {

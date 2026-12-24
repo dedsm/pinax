@@ -154,6 +154,23 @@ mod tests {
         fn show_resolved(&self, _: u64) -> pinax_promises::ports::Answer {
             pinax_promises::ports::Answer::Absent("none".into())
         }
+
+        fn add(&self, _: &pinax_promises::ports::NewTask, _: u64) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn change(
+            &self,
+            _: &str,
+            _: &pinax_promises::ports::Change,
+            _: u64,
+        ) -> Result<(), pinax_promises::ports::ChangeError> {
+            Ok(())
+        }
+
+        fn reopen(&self, _: &str, _: u64) -> Result<pinax_promises::ports::Reopening, String> {
+            Ok(pinax_promises::ports::Reopening::Reopened)
+        }
     }
 
     impl MachineConfig for NoMachine {

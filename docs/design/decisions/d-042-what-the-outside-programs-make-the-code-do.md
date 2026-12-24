@@ -193,6 +193,21 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
   sandbox's own, stopped with it; every other sandbox names an hc that is not there. Its login profile gives the
   sandbox's PATH, since an hc that takes the login environment would find the person's own `claude` first.
 
+### dstask
+
+- dstask reads the words of a new task as syntax: a text starting with `+`, `-`, `project:`, `due:`, `due.` or
+  `template:`, or being a priority, `--` or `/`, would become a tag, a date or a note. Such a text is added with one space
+  before it, which dstask keeps and the adapter takes off again wherever it reads a task. A `--` before the text makes
+  dstask ignore the context set in it.
+- dstask cannot clear a due date but in its editor, so the adapter names `cp` of a file holding an empty `due:` as the
+  editor: dstask reads it over the task, keeping every other field (D-046).
+- dstask gives a finished task's number to the next one added, so a number looked up may name another task when the
+  change runs: the adapter reads the tasks again, and undoes a change its own commit made to another.
+- `dstask git` runs git in the task repository, so it runs without the variables `git rev-parse --local-env-vars` lists,
+  as Pinax's own git does: a caller's repository would otherwise take the commit.
+- A finishing commit holds whatever else was uncommitted, and git takes a status folder it emptied for a renamed one, so
+  only the task's own files are restored from before it, never the commit reverted.
+
 ### Order that matters
 
 - A commit writes and checks the log's blob before it stages a path or writes `log.md`, so a refusal leaves HEAD, the

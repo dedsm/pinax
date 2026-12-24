@@ -34,7 +34,7 @@ pub fn read(settings: Settings, skip: bool, tasks: &dyn Tasks) -> TaskRead {
 }
 
 pub fn read_resolved(settings: Settings, skip: bool, tasks: &dyn Tasks) -> TaskRead {
-    read_with(settings, skip, |timeout| tasks.show_resolved(timeout), |t| t.status == "resolved")
+    read_with(settings, skip, |timeout| tasks.show_resolved(timeout), Task::is_done)
 }
 
 fn read_with(settings: Settings, skip: bool, ask: impl FnOnce(u64) -> Answer, keep: fn(&Task) -> bool) -> TaskRead {
@@ -71,6 +71,7 @@ mod tests {
     use std::cell::Cell;
 
     use super::*;
+    use crate::ports::{Change, ChangeError, NewTask, Reopening};
     use crate::task::Task;
 
     struct Stub {
@@ -95,6 +96,18 @@ mod tests {
         fn show_resolved(&self, timeout_seconds: u64) -> Answer {
             self.timeout.set(timeout_seconds);
             self.answer.clone()
+        }
+
+        fn add(&self, _: &NewTask, _: u64) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn change(&self, _: &str, _: &Change, _: u64) -> Result<(), ChangeError> {
+            Ok(())
+        }
+
+        fn reopen(&self, _: &str, _: u64) -> Result<Reopening, String> {
+            Ok(Reopening::Reopened)
         }
     }
 

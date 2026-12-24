@@ -47,7 +47,7 @@ tasks off, no task repository, or a program that fails, `tasks <state>: <why>` a
 - **Size**: M: a declared bundle, the life of one task: adding, finding, finishing, reopening and changing one, bound by the one outside program and the one
   look-up by permanent id they all stand on. Any of them could be reverted alone; none is worth a build alone.
 - **Risk**: medium: it changes the person's tasks, outside the store, each change one that can be reverted.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/task.rs` passes, then `scripts/dev check`

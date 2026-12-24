@@ -1,6 +1,7 @@
 use pinax_pages::page::Page;
 use pinax_pages::schema::ShapeTag;
 
+use crate::people::carries;
 use crate::task::TaskRead;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -26,7 +27,7 @@ pub fn hints(page: &Page, old: &str, new: &str, read: impl FnOnce() -> TaskRead)
             out: read
                 .tasks()
                 .iter()
-                .filter(|t| t.tags.iter().any(|tag| tag == old))
+                .filter(|t| carries(&t.tags, old))
                 .map(|t| format!("dstask {} modify -{old} +{new}", t.id))
                 .collect(),
             err: vec![],

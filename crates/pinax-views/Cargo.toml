@@ -14,6 +14,7 @@ pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
 pinax-meetings = { path = "../pinax-meetings" }
 pinax-pages = { path = "../pinax-pages" }
+pinax-promises = { path = "../pinax-promises" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
