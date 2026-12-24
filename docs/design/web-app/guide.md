@@ -1,6 +1,6 @@
 # How the web app looks and speaks
 
-Hold a screen against this. The pictures beside this file show each screen: `<screen>-<light|dark>-<wide|narrow>.png`, wide being 1440 px and narrow 760. Every person, place and project in them is invented. Most are drawn as tall as the page; `session`, `find`, `capture` and `day-step-done` as tall as a window.
+Hold a screen against this. The pictures beside this file show each screen: `<screen>-<light|dark>-<wide|narrow>.png`, wide being 1440 px and narrow 760. Every person, place and project in them is invented. Most are drawn as tall as the page; `session`, `review-session`, `find`, `capture` and `day-step-done` as tall as a window.
 
 `Blankslate`, below, is experimental in Primer: the first story that uses it writes the decision record D-043 asks for, and so for a component named as ours (`Row`, `Lead`, the calendar tile).
 
@@ -17,15 +17,17 @@ Hold a screen against this. The pictures beside this file show each screen: `<sc
 ## The frame
 
 - **Top bar**, 48 px, sticks: a button that shows or hides the side bar, `Pinax`, `Find a page`, the sessions, `Capture`. With no session their menu is absent; a waiting one is amber.
-- **Side bar**, 272 px, scrolls by itself: Today, What changed, Inbox; the six kinds with a count; then **Your work**.
-- Kinds are a `NavList`. Your work is a `TreeView` of goals, initiatives and projects, open work only, so it stays short in a store of 300 pages. Goals that hold something in focus, and the way to the current page, are unfolded. Current page: marked in the tree. A person, a meeting or another page marks its kind.
+- **Side bar**, 272 px, scrolls by itself: Today, What changed, Inbox; the seven kinds with a count (beside Reviews, those to come); then **Your work**.
+- Kinds are a `NavList`. Your work is a `TreeView` of goals, initiatives and projects, open work only, so it stays short in a store of 300 pages. Goals that hold something in focus, and the way to the current page, are unfolded. Current page: marked in the tree. A person, a meeting, a review or another page marks its kind; evidence marks Reviews.
 - From 1280 px the side bar stands beside the page. Under that, and beside an open session at any width, it is tucked away and opens over the page (`Dialog`, left).
 - **Find** (`find`): titles and names only. Empty, it shows what was worked on lately. Open pages before finished ones. Nothing found: it says what it looked at, and offers to capture the words. Under 768 px the pane falls below the main column. There is never sideways scrolling.
 - Text sizes: page title 32 (24 past 60 characters), section 20, row title and body 16, secondary 14, captions 12. Prose stops at 80 characters.
 
 ## Lists of a kind
 
-`projects`, `goals`, `areas`, `people`, `meetings`, `other`: title, one box to narrow down, at most 384 px wide. Rows as on the day, grouped: projects In focus, Active, Blocked, Not started; goals by quarter, half, year; people You meet regularly, Everyone else; meetings Coming, Regular. Twenty rows in a group, then `Show n more`.
+`projects`, `goals`, `areas`, `people`, `meetings`, `reviews`, `other`: title, one box to narrow down, at most 384 px wide. Rows as on the day, grouped: projects In focus, Active, Blocked, Not started; goals by quarter, half, year; people You meet regularly, Everyone else; meetings Coming, Regular. Twenty rows in a group, then `Show n more`.
+
+Reviews: **Coming**, by date, yours among them as `Your review`; one with no page yet says so and leads to the person, where the page is made. Then **Past**, the latest first. A row says whose, the time it covers and the date, never what was judged.
 
 ## Changing something
 
@@ -46,7 +48,7 @@ Hold a screen against this. The pictures beside this file show each screen: `<sc
 | Pane | **How much you carry**: each limit as a bar; over it in amber, with how much over | `ProgressBar` |
 | Pane, last | **About your store**: only when something is wrong, with its command | `InfoIcon` and text |
 
-A row: the icon says what kind of thing it is, bold title, grey second line, date at the right edge. The whole row is the link. A row with no page has no hover and no pointer. A quiet day keeps the lists below and says `Nothing needs you today` in a `Blankslate`.
+A row: the icon says what kind of thing it is, bold title, grey second line, date at the right edge. The whole row is the link. A row with no page has no hover and no pointer. A review due within seven days is under **Soon**, one past its date under **Late**; one with no page yet is in **Coming up** and says so. A quiet day keeps the lists below and says `Nothing needs you today` in a `Blankslate`.
 
 ## A page
 
@@ -57,17 +59,35 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 | Under the title | Status, date and focus, each a button that changes it; when it was worked on | `ActionMenu`, `Button` |
 | Under that | The page's sections, to jump to; the one being read is underlined | `UnderlineNav` |
 | Top of the sheet | One blue band: the thing to know first | our `Lead` |
-| Sheet | The summary in 20 px, then the sections as written; an empty one is not shown, but for a meeting's `What you decided`, which says `Nothing decided yet.` beside its button | `Heading`, text |
+| Sheet | The summary in 20 px, then the sections as written; an empty one is not shown, but for a meeting's `What you decided`, which says `Nothing decided yet.` beside its button, and a review's parts, which say what is still to be written | `Heading`, text |
 | Decisions | Newest first, reason under each, date at the right edge; a replaced one struck through and dated | `Timeline` |
 | History | The log's lines, five, then `Show n more` | `Timeline`, condensed |
 | Pane | **Details**, **People**, **Mentioned in** with the sentence that names it | list, `ActionList` |
 
 - **Project** (`project`, `project-long`): the band is the next step, with `Step done`. With none it says so and offers to set one.
 - **Goal** (`goal`): milestones on a `Timeline` with a bar, then the work under it as rows. **Area** (`area`): open work first, then the line held.
-- **Person** (`person`): the band is the next meeting. **Between you** comes first: what you owe and what they owe you, side by side.
+- **Person** (`person`): all of them on one page, below.
+- **Regular meeting** (`series`): the band is the next one. Under it every one held: the date, what was decided, the topics; twelve, then `Show n more`.
 - **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field; `Add a decision`; `Close the meeting` is the one green button. **Still to come** (`meeting-ahead`): the topics and a box to add one, then what you owe each other and what you decided; no notes and no green button yet.
 - **Meeting held** (`meeting-held`): the band is when you meet again. Then what was decided, what was talked about, the notes.
 - **Any other page** (`plain`) is plain text on the same sheet. That must look good too.
+
+## A person (`person`, `person-evidence`, `person-review-missing`)
+
+- **Band**: the next meeting, in how many days, and its first four topics, then how many more.
+- **Main column**: the summary; **Between you**, what you owe and what they owe you, side by side; **1:1s**, with how often you meet, the last three held (the date leads there, decisions in bold, topics in grey) and `All n held`; then the sections as written, and the history.
+- **Pane**: **Performance**. The next review and in how many days, or `no page yet` with `Make its page`; the earlier reviews; how much evidence was saved since the last one, and when the last line was. Then **Mentioned in**. With no review planned and nothing saved there is no Performance.
+- Performance is in the pane because it is looked up, not read each time. On a narrow screen it falls below the page.
+- **They may be looking.** Of performance only dates and counts are in view. `Show evidence` opens the lines in place, the newest first, and they are closed again on the next visit. The assessment is on the review's page alone.
+
+## A review (`review`, `review-begun`, `review-yours`, `review-finished`, `review-session`, `evidence`)
+
+- **Open**: `Open` and the time it covers under the title. The band says when it is due and whether the assessment has begun. Then **What is judged**, **Evidence**, **Your assessment**, **Outcome**. Once something is written in it, **Your assessment** stands above **Evidence**. The section bar follows the page.
+- **Evidence** comes in Pinax's groups, each with a count, five rows (eight of what you saved, fifteen 1:1 dates), then `Show n more`. For a person: what you saved, 1:1s held, promises you kept, what they owe you, what you owe them. For yourself: what you saved, work started or finished, the history of that work, promises you kept, promises that are late.
+- **Finished**: **Outcome** first, then the assessment, what was judged, the evidence. It says that it no longer changes. No band, no session.
+- It is read here and written with an agent: `Start a session`. Nothing on it is edited. The pane has the other reviews of the same person.
+- **Everything saved about someone** (`evidence`): every line, the newest first. A line is never changed.
+- **Nowhere else**: a meeting's page never mentions a review or evidence, held or not. `Mentioned in` leaves both out. `Find a page` shows a review's title and none of its text. `What changed` says `The assessment was drafted`, never the words. A review or evidence page about another person has a neutral id, so the address, the tab and what the browser keeps show that id and never the name.
 
 ## The Inbox (`inbox`, `capture`)
 
@@ -89,7 +109,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 
 - **Loading** (`loading`): `SkeletonBox` in the shape of the screen, only after 300 ms. Never a lone spinner.
 - **Pinax stopped** (`stopped`): a yellow `Banner` over the screen as it was, with the time and what to run. The text stays readable.
-- **No page, locked, address used** (`missing`, `locked`, `address-used`): one `Blankslate`: an icon, what is so, what to do. A button only when it helps.
+- **No page, locked, address used** (`missing`, `locked`, `address-used`): one `Blankslate`: an icon, what is so, what to do. A button only when it helps. A store another command is unlocking has the locked screen, with nothing to type.
 
 ## Words
 
@@ -113,6 +133,7 @@ Short, plain, said as to a colleague. It says task or promise, never the name of
 9. Is anything cut off or overlapping at this width, or any grey text hard to read in this mode?
 10. If the screen has no items, very many, a title of 90 characters or only plain text: does it still look meant?
 11. Beside its picture here: is anything missing, added, or less cared for?
+12. If the person this page is about sat beside me now, is there a line I would want to hide?
 
 ## Not visible in a picture
 
