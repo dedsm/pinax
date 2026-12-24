@@ -22,8 +22,9 @@ use strum::VariantArray;
 
 use crate::day::{DayDoc, ItemJson, LimitJson};
 use crate::links::PageRef;
+use crate::words::capital;
 use crate::words::{counted, dated, days_to};
-use crate::work::others::{capital, topics};
+use crate::work::others::topics;
 use crate::work::{AtRight, PageKind, Presses};
 
 type Node = (RelPath, Page);
@@ -75,7 +76,7 @@ impl From<PageKind> for DayKind {
             PageKind::Meeting => DayKind::Meeting,
             PageKind::Organisation => DayKind::Organisation,
             PageKind::Review => DayKind::Review,
-            PageKind::Page => DayKind::Page,
+            PageKind::Event | PageKind::Map | PageKind::Page => DayKind::Page,
         }
     }
 }

@@ -1,6 +1,9 @@
+import { useContext } from 'react'
 import type { Piece } from '../generated'
 import { keysOf } from '../keys'
 import { Checkbox, Heading, Link, Text } from '../ui'
+import { More, Within, useCut } from './cut'
+import { Decisions, Steps } from './known'
 import markStyles from './mark.module.css'
 import { Marked } from './mark'
 import styles from './pieces.module.css'
@@ -15,6 +18,37 @@ function isTicked(piece: Piece): boolean {
   if (piece.is === 'marked' && piece.mark.how === 'gone') return false
   const first = 'holds' in piece ? piece.holds[0] : undefined
   return first !== undefined && first.is !== 'list' && isTicked(first)
+}
+
+export const isMarked = (piece: Piece): boolean =>
+  piece.is === 'marked' || ('holds' in piece && piece.holds.some(isMarked))
+
+export const designed = styles.Designed
+
+export const textOf = (pieces: Piece[]): string =>
+  pieces
+    .map((piece) =>
+      'holds' in piece ? textOf(piece.holds) : 'text' in piece ? piece.text : piece.is === 'break' ? ' ' : '',
+    )
+    .join('')
+
+function List({ start, holds }: Extract<Piece, { is: 'list' }>) {
+  const { first } = useContext(Within)
+  const { shown, ...more } = useCut(holds, first, isMarked)
+  return (
+    <>
+      {start === null ? (
+        <ul className={styles.List}>
+          <Pieces of={shown} />
+        </ul>
+      ) : (
+        <ol className={styles.List} start={start}>
+          <Pieces of={shown} />
+        </ol>
+      )}
+      <More {...more} />
+    </>
+  )
 }
 
 function Shown(piece: Piece) {
@@ -54,15 +88,13 @@ function Shown(piece: Piece) {
         </blockquote>
       )
     case 'list':
-      return piece.start === null ? (
-        <ul className={styles.List}>
-          <Pieces of={piece.holds} />
-        </ul>
-      ) : (
-        <ol className={styles.List} start={piece.start}>
-          <Pieces of={piece.holds} />
-        </ol>
-      )
+      return <List {...piece} />
+    case 'steps':
+      return <Steps {...piece} />
+    case 'step':
+      return <Pieces of={piece.holds} />
+    case 'decision':
+      return <Decisions of={[piece]} />
     case 'item':
       return (
         <li className={isTicked(piece) ? styles.Task : undefined}>
@@ -109,12 +141,16 @@ function Shown(piece: Piece) {
       )
     case 'cell':
       return piece.head ? (
-        <th scope="col" className={styles.Cell}>
-          <Pieces of={piece.holds} />
+        <th scope="col" className={`${styles.Cell} ${styles.Named}`}>
+          <div className={styles.Words}>
+            <Pieces of={piece.holds} />
+          </div>
         </th>
       ) : (
         <td className={styles.Cell}>
-          <Pieces of={piece.holds} />
+          <div className={styles.Words}>
+            <Pieces of={piece.holds} />
+          </div>
         </td>
       )
     case 'stress':
@@ -156,7 +192,7 @@ function Shown(piece: Piece) {
   }
 }
 
-const KEPT = ['list', 'table', 'quote']
+const KEPT = ['list', 'steps', 'table', 'quote']
 
 const nameOf = (piece: Piece) => (KEPT.includes(piece.is) ? piece.is : JSON.stringify(piece))
 

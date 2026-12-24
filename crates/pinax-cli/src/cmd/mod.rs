@@ -26,6 +26,7 @@ mod q;
 mod reindex;
 mod review;
 mod rotate_log;
+mod sheet;
 mod state;
 mod sync;
 mod task;

@@ -1,15 +1,17 @@
 import { type MouseEvent, type ReactNode, useState } from 'react'
 import { listAddress } from '../address'
-import type { Branch, ListName, PageKind, SideWords } from '../generated'
+import type { Branch, DayKind, ListName, PageKind, SideWords } from '../generated'
 import { addressOf, go } from '../opening'
 import { keep, keepUnfolded } from '../side'
 import {
+  ChecklistIcon,
   CommentDiscussionIcon,
   FileIcon,
   GoalIcon,
   Heading,
   IterationsIcon,
   LogIcon,
+  MilestoneIcon,
   NavList,
   OrganizationIcon,
   PersonIcon,
@@ -32,16 +34,25 @@ const ICONS: Record<ListName, ReactNode> = {
   other: <FileIcon />,
 }
 
-export const KINDS: Record<PageKind, ReactNode> = {
-  goal: <GoalIcon />,
-  initiative: <RocketIcon />,
-  project: <ProjectIcon />,
-  area: <IterationsIcon />,
-  person: <PersonIcon />,
-  meeting: <CommentDiscussionIcon />,
-  organisation: <OrganizationIcon />,
-  review: <LogIcon />,
-  page: <FileIcon />,
+const KINDS: Record<PageKind | DayKind, typeof FileIcon> = {
+  goal: GoalIcon,
+  initiative: RocketIcon,
+  project: ProjectIcon,
+  area: IterationsIcon,
+  person: PersonIcon,
+  meeting: CommentDiscussionIcon,
+  organisation: OrganizationIcon,
+  event: FileIcon,
+  map: FileIcon,
+  review: LogIcon,
+  page: FileIcon,
+  task: ChecklistIcon,
+  milestone: MilestoneIcon,
+}
+
+export function KindIcon({ kind, ...shown }: { kind: PageKind | DayKind; size?: number; 'aria-label'?: string }) {
+  const Icon = KINDS[kind]
+  return <Icon {...shown} />
 }
 
 const holds = ({ page, under }: Branch, at: string): boolean => page?.path === at || under.some((one) => holds(one, at))
@@ -81,7 +92,7 @@ function Work({ work, at, unfolded, leave }: TreeProps) {
         onExpandedChange={fold}
         onSelect={path === null ? undefined : () => select(path)}
       >
-        <TreeView.LeadingVisual>{one.page ? KINDS[one.page.kind] : <StackIcon />}</TreeView.LeadingVisual>
+        <TreeView.LeadingVisual>{one.page ? <KindIcon kind={one.page.kind} /> : <StackIcon />}</TreeView.LeadingVisual>
         {one.title}
         {one.under.length > 0 && <TreeView.SubTree>{one.under.map(branch)}</TreeView.SubTree>}
       </TreeView.Item>

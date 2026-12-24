@@ -1,4 +1,4 @@
-use include_dir::{Dir, include_dir};
+use include_dir::{Dir, File, include_dir};
 use pinax_kernel::manual_table::{ManualTable, Table};
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::fields::{FIELDS, Field, FieldType};
@@ -28,6 +28,20 @@ pub fn template(path: &RelPath) -> Option<&'static str> {
     TEMPLATES.get_file(path.as_str()).and_then(|file| file.contents_utf8())
 }
 
+fn files() -> Vec<&'static File<'static>> {
+    let mut found = Vec::new();
+    let mut dirs = vec![&TEMPLATES];
+    while let Some(dir) = dirs.pop() {
+        dirs.extend(dir.dirs());
+        found.extend(dir.files());
+    }
+    found
+}
+
+pub fn templates() -> impl Iterator<Item = &'static str> {
+    files().into_iter().filter_map(File::contents_utf8)
+}
+
 const RELEASED_PERSONAL_SHA1: &str = "11d134622e9ed3e736ebec0c9c5660f552c0c477";
 
 pub fn untouched_personal(text: &str) -> bool {
@@ -38,18 +52,14 @@ pub fn render(contributed: &[&dyn ManualTable]) -> Result<Vec<(RelPath, Vec<u8>)
     let own: [&dyn ManualTable; 2] = [&StatusesTable, &FieldsTable];
     let tables: Vec<&dyn ManualTable> = own.into_iter().chain(contributed.iter().copied()).collect();
     let mut files = Vec::new();
-    let mut dirs = vec![&TEMPLATES];
-    while let Some(dir) = dirs.pop() {
-        dirs.extend(dir.dirs());
-        for file in dir.files() {
-            let rel = file.path().to_string_lossy().into_owned();
-            let path = RelPath::new(&rel).unwrap_or_else(|_| unreachable!("a template's path is a store path: {rel}"));
-            let bytes = match file.contents_utf8() {
-                Some(text) => fill(&rel, text, &tables)?.into_bytes(),
-                None => file.contents().to_vec(),
-            };
-            files.push((path, bytes));
-        }
+    for file in self::files() {
+        let rel = file.path().to_string_lossy().into_owned();
+        let path = RelPath::new(&rel).unwrap_or_else(|_| unreachable!("a template's path is a store path: {rel}"));
+        let bytes = match file.contents_utf8() {
+            Some(text) => fill(&rel, text, &tables)?.into_bytes(),
+            None => file.contents().to_vec(),
+        };
+        files.push((path, bytes));
     }
     files.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(files)

@@ -9,6 +9,7 @@ use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
 use crate::neutral::is_neutral;
+use crate::state::is_under_a_series;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outward<'p> {
@@ -49,7 +50,7 @@ pub fn kind(page: &Page, index: &RefIndex<'_>) -> Option<Sensitive> {
     if (ShapeTag::PerfReview.on(page) || ShapeTag::Evidence.on(page)) && person_subject(page) {
         return Some(Sensitive::Report);
     }
-    index.parent_of(page).filter(|(_, parent)| ShapeTag::Series.on(parent)).map(|_| Sensitive::Meeting)
+    is_under_a_series(page, index).then_some(Sensitive::Meeting)
 }
 
 pub fn set(pages: &[(RelPath, Page)]) -> BTreeMap<RelPath, Sensitive> {

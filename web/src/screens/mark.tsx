@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Mark } from '../generated'
 import { Details, Label } from '../ui'
+import { Within } from './cut'
 import styles from './mark.module.css'
 import { Pieces } from './pieces'
 
@@ -10,7 +11,9 @@ const Was = ({ says, was }: { says: ReactNode; was: Extract<Mark, { was: unknown
   <Details>
     <Details.Summary className={styles.Says}>{says}</Details.Summary>
     <div className={styles.Was}>
-      <Pieces of={was} />
+      <Within value={{ first: Infinity }}>
+        <Pieces of={was} />
+      </Within>
     </div>
   </Details>
 )

@@ -1,0 +1,350 @@
+use pinax_kernel::relpath::RelPath;
+use pinax_views::page::{DECISIONS, Dates, MILESTONES, Reached, STATE};
+use unicode_segmentation::UnicodeSegmentation;
+
+use crate::body::{Caption, Part, Piece, spaced};
+use crate::marks::{said, within};
+
+const SECTION: u8 = 2;
+
+const DECISION: u8 = 3;
+
+pub(crate) fn words(pieces: &[Piece]) -> String {
+    let mut text = String::new();
+    said(pieces, &mut text);
+    text
+}
+
+fn opens(piece: &Piece) -> bool {
+    matches!(piece, Piece::Heading { level, .. } if *level <= SECTION)
+}
+
+fn is_named(piece: &Piece, name: &str) -> bool {
+    matches!(piece, Piece::Heading { level: SECTION, holds, .. } if words(holds).trim() == name)
+}
+
+fn sections(pieces: Vec<Piece>) -> Vec<Vec<Piece>> {
+    let mut found = vec![Vec::new()];
+    for piece in pieces {
+        if opens(&piece) {
+            found.push(Vec::new());
+        }
+        if let Some(section) = found.last_mut() {
+            section.push(piece);
+        }
+    }
+    found
+}
+
+fn level(section: &[Piece]) -> u8 {
+    match section.first() {
+        Some(Piece::Heading { level, .. }) if *level <= SECTION => *level,
+        _ => 0,
+    }
+}
+
+fn filled(sections: Vec<Vec<Piece>>) -> Vec<Vec<Piece>> {
+    let mut kept: Vec<Vec<Piece>> = Vec::new();
+    for section in sections.into_iter().rev() {
+        let holds = section.len() > usize::from(level(&section) > 0);
+        if holds || level(&section) > 0 && kept.last().is_some_and(|below| level(below) > level(&section)) {
+            kept.push(section);
+        }
+    }
+    kept.reverse();
+    kept
+}
+
+pub(crate) fn known(
+    pieces: Vec<Piece>,
+    dates: Dates,
+    checked: Option<String>,
+    reached: Option<&Reached>,
+) -> Vec<Piece> {
+    let mut sections = filled(sections(pieces));
+    for section in &mut sections {
+        let Some((heading, rest)) = section.split_first_mut() else { continue };
+        if is_named(heading, MILESTONES) {
+            let Some(reached) = reached else { continue };
+            stepped(rest, dates);
+            captioned(heading, Some(captions(reached)));
+        } else if is_named(heading, STATE) {
+            captioned(heading, checked.clone().map(|said| Caption { said, part: None }));
+        } else if is_named(heading, DECISIONS) {
+            let blocks = section.split_off(1);
+            section.extend(decided(blocks, dates));
+        }
+    }
+    let mut known = sections.concat();
+    if let Some(reached) = reached {
+        next(&mut known, reached, dates);
+    }
+    known
+}
+
+fn captioned(heading: &mut Piece, said: Option<Caption>) {
+    if let Piece::Heading { caption, .. } = heading {
+        *caption = said;
+    }
+}
+
+pub(crate) fn says_checked(pieces: &[Piece]) -> bool {
+    pieces.iter().any(|piece| matches!(piece, Piece::Heading { caption: Some(Caption { part: None, .. }), .. }))
+}
+
+fn captions(reached: &Reached) -> Caption {
+    let (done, of) = (reached.done, reached.of);
+    Caption { said: format!("{done} of {of} reached"), part: Some(Part { done, of }) }
+}
+
+fn tick_of(item: &Piece) -> Option<bool> {
+    match item.inner().first()?.inner().first()? {
+        Piece::Tick { done } => Some(*done),
+        _ => None,
+    }
+}
+
+fn stepped(pieces: &mut [Piece], dates: Dates) {
+    for piece in pieces {
+        if let Piece::List { start: None, holds } = piece
+            && holds.iter().any(|item| tick_of(item).is_some())
+        {
+            let steps = std::mem::take(holds).into_iter().map(|item| step(item, dates));
+            *piece = Piece::Steps { holds: steps.collect() };
+        }
+    }
+}
+
+fn step(item: Piece, dates: Dates) -> Piece {
+    let reached = tick_of(&item);
+    let mut holds = item.inner().to_vec();
+    let mut at = None;
+    if reached.is_some()
+        && let Some(first) = holds.first_mut()
+    {
+        let rest = &first.inner()[1..];
+        let text = words(rest);
+        let opening = dates.opening(&text);
+        let from = opening.as_ref().map_or(0, |(_, from)| *from);
+        *first = first.holding(within(rest, &mut 0, &(from..text.len())));
+        at = opening.map(|(day, _)| day);
+    }
+    Piece::Step { reached, next: false, at, holds }
+}
+
+fn awaits(piece: &Piece, reached: &Reached, dates: Dates) -> bool {
+    let is_next = |said: &str| dates.opening(said).is_some_and(|(day, _)| reached.is_next(&day));
+    let is_here = match piece {
+        Piece::Step { reached: Some(false), at: Some(day), .. } => reached.is_next(day),
+        Piece::Item { holds } => {
+            let first = holds.first().map(Piece::inner).unwrap_or_default();
+            tick_of(piece) == Some(false) && is_next(&words(first.get(1..).unwrap_or_default()))
+        }
+        _ => false,
+    };
+    is_here || piece.inner().iter().any(|held| awaits(held, reached, dates))
+}
+
+fn next(pieces: &mut [Piece], reached: &Reached, dates: Dates) {
+    let steps = pieces.iter_mut().filter_map(|piece| match piece {
+        Piece::Steps { holds } => Some(holds),
+        _ => None,
+    });
+    if let Some(Piece::Step { next, .. }) = steps.flatten().find(|step| awaits(step, reached, dates)) {
+        *next = true;
+    }
+}
+
+fn decided(pieces: Vec<Piece>, dates: Dates) -> Vec<Piece> {
+    let mut blocks: Vec<Vec<Piece>> = vec![Vec::new()];
+    for piece in pieces {
+        if matches!(piece, Piece::Heading { level: DECISION, .. }) {
+            blocks.push(Vec::new());
+        }
+        if let Some(block) = blocks.last_mut() {
+            block.push(piece);
+        }
+    }
+    let read: Vec<Option<Piece>> = blocks.iter().map(|block| decision(block, dates)).collect();
+    let mut decisions: Vec<Piece> = read.iter().flatten().cloned().collect();
+    decisions.sort_by_key(|decision| match decision {
+        Piece::Decision { struck, at, .. } => (*struck, std::cmp::Reverse(at.on.clone())),
+        _ => (true, std::cmp::Reverse(String::new())),
+    });
+    let mut decisions = decisions.into_iter();
+    let placed = blocks.into_iter().zip(read).map(|(block, read)| match read {
+        Some(_) => decisions.next().into_iter().collect(),
+        None => block,
+    });
+    placed.collect::<Vec<_>>().concat()
+}
+
+fn decision(block: &[Piece], dates: Dates) -> Option<Piece> {
+    let (Piece::Heading { level: DECISION, holds, .. }, reason) = block.split_first()? else { return None };
+    let (at, end) = dates.closing(&words(holds))?;
+    let mut title = within(holds, &mut 0, &(0..end));
+    let struck = matches!(title.as_slice(), [Piece::Struck { .. }]);
+    if struck {
+        title = title.iter().flat_map(Piece::inner).cloned().collect();
+    }
+    let title = Piece::Heading { level: DECISION, caption: None, holds: title };
+    Some(Piece::Decision { struck, at, holds: [&[title], reason].concat() })
+}
+
+fn blocks<'p>(pieces: &'p [Piece], found: &mut Vec<&'p Piece>) {
+    for piece in pieces {
+        match piece {
+            Piece::Paragraph { .. } | Piece::Line { .. } | Piece::Heading { .. } | Piece::Cell { .. } => {
+                found.push(piece)
+            }
+            _ => blocks(piece.inner(), found),
+        }
+    }
+}
+
+fn goes(pieces: &[Piece], path: &str, at: &mut usize) -> Option<std::ops::Range<usize>> {
+    for piece in pieces {
+        let from = *at;
+        if !piece.inner().is_empty() {
+            if let Some(found) = goes(piece.inner(), path, at) {
+                return Some(found);
+            }
+            continue;
+        }
+        *at += words(std::slice::from_ref(piece)).len();
+        if matches!(piece, Piece::Page { path: to, .. } if to == path) {
+            return Some(from..*at);
+        }
+    }
+    None
+}
+
+pub(crate) fn mention(pieces: &[Piece], path: &RelPath) -> Option<String> {
+    let mut read = Vec::new();
+    blocks(pieces, &mut read);
+    read.into_iter().find_map(|block| {
+        let holds: Vec<Piece> =
+            block.inner().iter().filter(|piece| !matches!(piece, Piece::Tick { .. })).cloned().collect();
+        let link = goes(&holds, path.as_str(), &mut 0)?;
+        let text = words(&holds);
+        let sentences = text.split_sentence_bound_indices();
+        let around = sentences.filter(|(from, said)| *from < link.end && from + said.len() > link.start);
+        let sentence: String = around.map(|(_, said)| said).collect();
+        Some(spaced(&sentence))
+    })
+}
+
+pub(crate) fn opens_with(pieces: &[Piece], summary: &str) -> bool {
+    let Some(Piece::Paragraph { holds }) = pieces.first() else { return false };
+    let (text, summary) = (spaced(&words(holds)), spaced(summary));
+    text.strip_prefix(&summary).is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+}
+
+pub(crate) fn work_stands(pieces: &[Piece], first: bool) -> usize {
+    let through = |piece: &Piece| match piece {
+        Piece::Marked { holds, .. } => holds.first().cloned(),
+        _ => Some(piece.clone()),
+    };
+    let heads: Vec<(usize, Piece)> =
+        pieces.iter().enumerate().filter_map(|(at, piece)| Some((at, through(piece).filter(opens)?))).collect();
+    let steps = heads.iter().position(|(_, heading)| is_named(heading, MILESTONES)).filter(|_| !first);
+    heads.get(steps.map_or(0, |at| at + 1)).map_or(pieces.len(), |(at, _)| *at)
+}
+
+#[cfg(test)]
+mod tests {
+    use pinax_links::resolved::Files;
+
+    use super::*;
+    use crate::body::{Templates, laid_out};
+
+    fn dates() -> Dates {
+        Dates::new("2026-12-09".parse().expect("a date"))
+    }
+
+    fn read(body: &str) -> Vec<Piece> {
+        laid_out(body, &Files::of(&[RelPath::new("projects/a.md").expect("a path")]), &Templates::default())
+    }
+
+    fn told(pieces: &[Piece]) -> Vec<String> {
+        let one = |piece: &Piece| match piece {
+            Piece::Heading { caption: Some(caption), holds, .. } => format!("{} ({})", words(holds), caption.said),
+            Piece::Decision { struck, at, holds } => {
+                format!(
+                    "{}{} [{}]",
+                    if *struck { "~" } else { "" },
+                    holds.iter().map(|held| words(held.inner())).collect::<Vec<_>>().join("/"),
+                    at.on
+                )
+            }
+            _ => words(std::slice::from_ref(piece)),
+        };
+        pieces.iter().map(one).collect()
+    }
+
+    #[test]
+    fn a_section_that_holds_nothing_is_left_out_and_text_before_the_first_stays() {
+        let body = "a\n\n## B\n\n## C\n\n### D\n\n# E\n\n## F\nf\n";
+        assert_eq!(told(&known(read(body), dates(), None, None)), ["a", "C", "D", "E", "F", "f"]);
+        assert_eq!(told(&known(read("# A\n\n## B\n\n# C\n\n# D\nd\n"), dates(), None, None)), ["D", "d"]);
+        assert_eq!(known(Vec::new(), dates(), None, None), []);
+    }
+
+    #[test]
+    fn the_steps_of_every_list_of_milestones_have_one_next() {
+        let body = "## Milestones\n\n- [ ] 2026-12-20 — a\n- [x] 2026-12-01 — b\n  - [ ] c\n\nand\n\n- [ ] 2026-12-13 — d\n  - [ ] 2026-12-12 — e\n\n1. [ ] f\n";
+        let next = Some(("2026-12-12".parse().expect("a date"), "e".to_owned()));
+        let reached = Reached { done: 1, of: 5, next };
+        let known = known(read(body), dates(), None, Some(&reached));
+        assert_eq!(told(&known)[0], "Milestones (1 of 5 reached)");
+        assert_eq!(told(&known).last().map(String::as_str), Some("☐f"), "a numbered list stays one");
+        let none = super::known(read("## Milestones\n\n1. [ ] a\n"), dates(), None, None);
+        assert_eq!(told(&none), ["Milestones", "☐a"]);
+        let steps = known.iter().filter(|piece| matches!(piece, Piece::Steps { .. })).flat_map(Piece::inner);
+        let is: Vec<(Option<bool>, bool, String)> = steps
+            .map(|step| match step {
+                Piece::Step { reached, next, holds, .. } => (*reached, *next, words(&holds[..1])),
+                _ => panic!("a step, not {step:?}"),
+            })
+            .collect();
+        assert_eq!(
+            is,
+            [
+                (Some(false), false, "a".to_owned()),
+                (Some(true), false, "b".to_owned()),
+                (Some(false), true, "d".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn a_decision_is_read_from_its_heading_and_what_is_none_keeps_its_place() {
+        let body = "## Decisions\n\nx\n\n### ~~a~~ — 2026-12-08\n\nr\n\n#### s\n\n### b\n\n### **c** d — 2026-12-01\n\n### ~~e — 2026-12-09~~\n\n### — 2026-12-01\n\n### f — 2026-13-01\n\n### ~~g~~ h — 2026-12-02\n";
+        assert_eq!(
+            told(&known(read(body), dates(), None, None))[1..],
+            [
+                "x",
+                "g h [2026-12-02]",
+                "b",
+                "c d [2026-12-01]",
+                "~e [2026-12-09]",
+                "— 2026-12-01",
+                "f — 2026-13-01",
+                "~a/r/s [2026-12-08]"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_mention_is_the_sentence_that_holds_the_link() {
+        let path = RelPath::new("projects/a.md").expect("a path");
+        for (body, sentence) in [
+            ("One. Two [[a|St. Ann]] here. Three.", Some("Two St. Ann here.")),
+            ("- [x] **see [[a]]** now", Some("see a now")),
+            ("| x |\n|-|\n| of [[a]] |\n", Some("of a")),
+            ("`[[a]]`", None),
+        ] {
+            assert_eq!(mention(&read(body), &path).as_deref(), sentence, "{body:?}");
+        }
+    }
+}

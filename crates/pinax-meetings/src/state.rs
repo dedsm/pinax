@@ -30,6 +30,10 @@ impl Meeting<'_> {
     }
 }
 
+pub fn is_under_a_series(page: &Page, index: &RefIndex<'_>) -> bool {
+    index.parent_of(page).is_some_and(|(_, parent)| is_series(parent))
+}
+
 pub fn meeting_of<'a>((path, page): &'a Node, index: &RefIndex<'a>) -> Option<(Meeting<'a>, &'a Node)> {
     let series = index.parent_of(page).filter(|(at, parent)| at != path && is_series(parent))?;
     Some((Meeting { date: meeting_date(path)?, path, page }, series))

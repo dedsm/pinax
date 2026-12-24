@@ -50,6 +50,23 @@
   min-width: 0;
 }
 
+.Line {
+  max-width: var(--prose-width, none);
+}
+
+.Under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--base-size-8);
+}
+
+.Blocked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--base-size-4);
+  color: var(--fgColor-danger);
+}
+
 .Tile {
   display: inline-flex;
   padding: var(--base-size-8);

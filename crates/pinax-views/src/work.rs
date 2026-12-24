@@ -1,22 +1,24 @@
 pub(crate) mod others;
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::{ancestors, descendants};
-use pinax_meetings::evidence::about;
+use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::meet::title;
 use pinax_meetings::state::{is_series, meeting_of};
 use pinax_pages::page::{Page, Value};
 use pinax_pages::query::{Listed, is_finished};
 use pinax_pages::resolve::RefIndex;
-use pinax_pages::schema::{Attention, Horizon, Kind, ShapeTag, Status};
+use pinax_pages::schema::{Horizon, Kind, ShapeTag};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::{IntoStaticStr, VariantArray};
 
-use crate::words::{counted, dated, days_to};
+use crate::page::{FactOf, Reached, is_in_focus, kind_of, status_of, summary};
+use crate::words::{counted, dated, due};
 
 type Node = (RelPath, Page);
 
@@ -49,7 +51,12 @@ impl ListName {
             PageKind::Area => Some(ListName::Areas),
             PageKind::Person => Some(ListName::People),
             PageKind::Meeting => Some(ListName::Meetings),
-            PageKind::Initiative | PageKind::Project | PageKind::Organisation | PageKind::Page => Some(ListName::Other),
+            PageKind::Initiative
+            | PageKind::Project
+            | PageKind::Organisation
+            | PageKind::Event
+            | PageKind::Map
+            | PageKind::Page => Some(ListName::Other),
             PageKind::Review => None,
         }
     }
@@ -93,7 +100,7 @@ pub struct BranchPage {
 }
 
 /// The kind of a piece of work, which its icon says.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum WorkKind {
     Goal,
@@ -103,7 +110,7 @@ pub enum WorkKind {
 }
 
 /// What a page is, which its icon says: a review is evidence too, and a page is any other.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum PageKind {
     Goal,
@@ -113,6 +120,8 @@ pub enum PageKind {
     Person,
     Meeting,
     Organisation,
+    Event,
+    Map,
     Review,
     Page,
 }
@@ -129,9 +138,9 @@ impl From<WorkKind> for PageKind {
 }
 
 impl PageKind {
-    pub(crate) fn of(node: &Node, index: &RefIndex<'_>) -> PageKind {
+    pub fn of(node: &Node, index: &RefIndex<'_>) -> PageKind {
         let page = &node.1;
-        if about(page, index).is_some() {
+        if is_review_or_evidence(page) {
             return PageKind::Review;
         }
         if ShapeTag::Person.on(page) {
@@ -143,7 +152,25 @@ impl PageKind {
         match work_kind(page) {
             Some(kind) => kind.into(),
             None if ShapeTag::Org.on(page) => PageKind::Organisation,
+            None if ShapeTag::Event.on(page) => PageKind::Event,
+            None if kind_of(page) == Some(Kind::Moc) => PageKind::Map,
             None => PageKind::Page,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            PageKind::Goal => "Goal",
+            PageKind::Initiative => "Initiative",
+            PageKind::Project => "Project",
+            PageKind::Area => "Area",
+            PageKind::Person => "Person",
+            PageKind::Meeting => "Meeting",
+            PageKind::Organisation => "Organisation",
+            PageKind::Event => "Event",
+            PageKind::Map => "Map",
+            PageKind::Review => "Review",
+            PageKind::Page => "Reference",
         }
     }
 }
@@ -158,23 +185,34 @@ pub struct SideWords {
 }
 
 /// A row of a list: what is said under its title, and at its right.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct ListRow {
     pub title: String,
     pub path: String,
     pub kind: PageKind,
+    pub blocked: Option<String>,
     pub line: Option<String>,
     pub at: Option<AtRight>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+/// The work under a goal or an area: the open rows, then the finished. An area's stand before its sections, a goal's
+/// after its milestones.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+pub struct Under {
+    pub name: String,
+    pub first: bool,
+    pub rows: Vec<ListRow>,
+    pub finished: Vec<ListRow>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct AtRight {
     pub said: String,
     pub presses: Presses,
 }
 
 /// How what is said at a row's right presses, which its colour says.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Presses {
     Late,
@@ -228,21 +266,9 @@ impl Placed {
     }
 }
 
-fn kind_of(page: &Page) -> Option<Kind> {
-    page.text("kind").and_then(|kind| kind.parse().ok())
-}
-
-fn status_of(page: &Page) -> Option<Status> {
-    page.text("status").and_then(|status| status.parse().ok())
-}
-
-fn is_focus(page: &Page) -> bool {
-    page.text("attention") == Some(Attention::Focus.name())
-}
-
-fn is_tree_work(page: &Page, index: &RefIndex<'_>) -> bool {
+fn is_tree_work(page: &Page) -> bool {
     !is_finished(page)
-        && about(page, index).is_none()
+        && !is_review_or_evidence(page)
         && matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project))
 }
 
@@ -266,18 +292,27 @@ fn placed(today: Date, path: &RelPath, page: &Page) -> Placed {
 }
 
 fn project_group(page: &Page) -> Option<usize> {
-    match status_of(page) {
-        _ if is_focus(page) => Some(0),
-        Some(Status::Active) => Some(1),
-        Some(Status::Blocked) => Some(2),
-        Some(Status::Planned | Status::Idea) => Some(3),
+    match status_of(page).map(|(of, _)| of) {
+        _ if is_in_focus(page) => Some(0),
+        Some(FactOf::Active) => Some(1),
+        Some(FactOf::Blocked) => Some(2),
+        Some(FactOf::Waiting) => Some(3),
         _ => None,
     }
 }
 
+fn is_finished_work(page: &Page) -> bool {
+    is_finished(page)
+        && !is_review_or_evidence(page)
+        && matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project))
+}
+
+fn node_above<'a>(page: &Page, index: &RefIndex<'a>) -> Option<&'a Node> {
+    index.parent_of(page).filter(|(_, parent)| !is_review_or_evidence(parent))
+}
+
 pub(crate) fn above<'a>(page: &Page, index: &RefIndex<'a>) -> Option<&'a str> {
-    let (path, parent) = index.parent_of(page).filter(|(_, parent)| about(parent, index).is_none())?;
-    Some(title(path, parent))
+    node_above(page, index).map(|(path, parent)| title(path, parent))
 }
 
 fn is_counted(list: ListName, node: &Node, index: &RefIndex<'_>) -> bool {
@@ -300,12 +335,8 @@ impl<'a> Work<'a> {
     }
 
     fn when(&self, placed: &Placed) -> Option<AtRight> {
-        let due = placed.due?;
-        Some(if placed.late {
-            AtRight { said: days_to(due.days_since(self.today)), presses: Presses::Late }
-        } else {
-            AtRight::plain(format!("Due {}", dated(due, Some(self.today.year()))))
-        })
+        let said = due(placed.due?, self.today);
+        Some(AtRight { said, presses: if placed.late { Presses::Late } else { Presses::Nothing } })
     }
 
     fn open_of(&self, list: ListName) -> Vec<(&Listed, Placed)> {
@@ -355,17 +386,12 @@ impl<'a> Work<'a> {
     }
 
     fn goal(&self, listed: &Listed, placed: &Placed) -> ListRow {
-        let milestones = &listed.milestones;
-        let line = if milestones.is_empty() {
-            said_of(&listed.page, "summary")
-        } else {
-            let reached = milestones.iter().filter(|milestone| milestone.ticked).count();
-            let next = milestones.iter().filter(|m| !m.ticked).filter_map(|m| m.dated.as_ref()).min_by_key(|d| d.0);
-            let mut line = format!("{reached} of {} milestones reached", milestones.len());
-            if let Some((_, text)) = next {
-                line.push_str(&format!(". Next: {text}"));
+        let line = match Reached::of(&listed.milestones) {
+            None => summary(&listed.page),
+            Some(Reached { done, of, next }) => {
+                let next = next.map(|(_, text)| format!(". Next: {text}")).unwrap_or_default();
+                Some(format!("{done} of {of} milestones reached{next}"))
             }
-            Some(line)
         };
         row(&listed.path, placed, PageKind::Goal, line, self.when(placed))
     }
@@ -377,32 +403,89 @@ impl<'a> Work<'a> {
         for (listed, placed) in self.open_of(ListName::Projects) {
             let Some(at) = project_group(&listed.page) else { continue };
             let Some(kind) = work_kind(&listed.page) else { continue };
-            let line = said_of(&listed.page, "next")
-                .map(|next| format!("Next: {next}"))
-                .or_else(|| Some(format!("Under {}", above(&listed.page, &index)?)));
-            let quiet = || {
-                let days = self.quiet.get(&listed.path)?;
-                Some(AtRight::plain(format!("Quiet for {}", counted(*days))))
-            };
-            let right = self.when(&placed).or_else(quiet);
-            groups[at].1.push(row(&listed.path, &placed, kind.into(), line, right));
+            groups[at].1.push(self.project(listed, &placed, kind, &index, None));
         }
         groups
     }
 
-    fn areas(&self) -> Vec<(&'static str, Vec<ListRow>)> {
+    fn project(
+        &self,
+        listed: &Listed,
+        placed: &Placed,
+        kind: WorkKind,
+        index: &RefIndex<'_>,
+        on: Option<&RelPath>,
+    ) -> ListRow {
+        let line = said_of(&listed.page, "next").map(|next| format!("Next: {next}")).or_else(|| {
+            let (path, parent) = node_above(&listed.page, index).filter(|(path, _)| Some(path) != on)?;
+            Some(format!("Under {}", title(path, parent)))
+        });
+        let quiet = || {
+            let days = self.quiet.get(&listed.path)?;
+            Some(AtRight::plain(format!("Quiet for {}", counted(*days))))
+        };
+        row(&listed.path, placed, kind.into(), line, self.when(placed).or_else(quiet))
+    }
+
+    pub fn under(&self, path: &RelPath) -> Option<Under> {
+        let node = self.nodes.iter().find(|(at, _)| at == path)?;
+        let (name, is_area) = match kind_of(&node.1)? {
+            Kind::Goal => ("The work under it", false),
+            Kind::Area => ("Open work", true),
+            _ => return None,
+        };
         let index = RefIndex::of(&self.nodes);
+        let below: BTreeMap<&RelPath, &Node> =
+            descendants(node, &self.nodes).into_iter().map(|node| (&node.0, node)).collect();
+        let held = held_by(&below, &index, Some(&node.0), |page| {
+            is_tree_work(page) && matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative))
+        });
+        let mut open: Vec<(&Listed, Placed)> = Vec::new();
+        let mut finished: Vec<(&Listed, Placed)> = Vec::new();
+        for listed in self.pages.iter().filter(|listed| below.contains_key(&listed.path)) {
+            let placed = placed(self.today, &listed.path, &listed.page);
+            if is_tree_work(&listed.page) {
+                if !held.contains_key(&listed.path) {
+                    open.push((listed, placed));
+                }
+            } else if is_area && is_finished_work(&listed.page) {
+                finished.push((listed, placed));
+            }
+        }
+        open.sort_by_key(|(listed, placed)| (placed.order(), listed.path.clone()));
+        finished.sort_by_key(|(listed, placed)| {
+            (Reverse(finished_on(&listed.page)), placed.title.to_lowercase(), listed.path.clone())
+        });
+        let rows = open.iter().filter_map(|(listed, placed)| {
+            let row = match work_kind(&listed.page)? {
+                WorkKind::Goal => self.goal(listed, placed),
+                kind => self.project(listed, placed, kind, &index, Some(&node.0)),
+            };
+            let blocked = status_of(&listed.page).filter(|(of, _)| *of == FactOf::Blocked);
+            Some(ListRow { blocked: blocked.map(|(_, said)| said.to_owned()), ..row })
+        });
+        let finished = finished.iter().filter_map(|(listed, placed)| {
+            let (of, status) = status_of(&listed.page)?;
+            let on = finished_on(&listed.page).filter(|_| of == FactOf::Done);
+            let on = on.map(|on| format!(" {}", dated(on, Some(self.today.year())))).unwrap_or_default();
+            let said = format!("{status}{on}");
+            Some(row(&listed.path, placed, work_kind(&listed.page)?.into(), None, Some(AtRight::plain(said))))
+        });
+        Some(Under { name: name.to_owned(), first: is_area, rows: rows.collect(), finished: finished.collect() })
+            .filter(|under| !under.rows.is_empty() || !under.finished.is_empty())
+    }
+
+    fn areas(&self) -> Vec<(&'static str, Vec<ListRow>)> {
         let mut areas = self.open_of(ListName::Areas);
         areas.sort_by_key(|(listed, placed)| (placed.title.to_lowercase(), listed.path.clone()));
         let rows = areas.iter().map(|(listed, placed)| {
             let node = (listed.path.clone(), listed.page.clone());
-            let open =
-                descendants(&node, &self.nodes).into_iter().filter(|(_, page)| is_tree_work(page, &index)).count();
+            let open = descendants(&node, &self.nodes).into_iter().filter(|(_, page)| is_tree_work(page)).count();
             row(
                 &listed.path,
                 placed,
                 PageKind::Area,
-                said_of(&listed.page, "summary"),
+                summary(&listed.page),
                 Some(AtRight::plain(format!("{open} open"))),
             )
         });
@@ -411,33 +494,48 @@ impl<'a> Work<'a> {
 }
 
 fn row(path: &RelPath, placed: &Placed, kind: PageKind, line: Option<String>, at: Option<AtRight>) -> ListRow {
-    ListRow { title: placed.title.clone(), path: path.to_string(), kind, line, at }
+    ListRow { title: placed.title.clone(), path: path.to_string(), kind, blocked: None, line, at }
+}
+
+fn finished_on(page: &Page) -> Option<Date> {
+    page.text("finished").and_then(|date| date.parse().ok())
+}
+
+fn held_by<'a>(
+    work: &BTreeMap<&'a RelPath, &'a Node>,
+    index: &RefIndex<'a>,
+    root: Option<&RelPath>,
+    holds: impl Fn(&Page) -> bool,
+) -> BTreeMap<&'a RelPath, &'a RelPath> {
+    let mut up: BTreeMap<&RelPath, &RelPath> = work
+        .values()
+        .filter_map(|&node| {
+            let mut above = ancestors(node, index).into_iter().take_while(|(path, _)| Some(path) != root);
+            let above = above.find(|(path, page)| work.contains_key(path) && holds(page))?;
+            Some((&node.0, &above.0))
+        })
+        .collect();
+    for &path in work.keys() {
+        let mut chain = vec![path];
+        while let Some(&above) = chain.last().and_then(|at| up.get(at)) {
+            if let Some(from) = chain.iter().position(|&at| at == above) {
+                if let Some(&first) = chain[from..].iter().min() {
+                    up.remove(first);
+                }
+                break;
+            }
+            chain.push(above);
+        }
+    }
+    up
 }
 
 impl Tree<'_> {
     fn branches(&self, id: &dyn Fn(&RelPath) -> String) -> Vec<Branch> {
         let index = RefIndex::of(self.nodes);
         let work: BTreeMap<&RelPath, &Node> =
-            self.nodes.iter().filter(|(_, page)| is_tree_work(page, &index)).map(|node| (&node.0, node)).collect();
-        let mut up: BTreeMap<&RelPath, &RelPath> = work
-            .values()
-            .filter_map(|node| {
-                let above = ancestors(node, &index).into_iter().find(|(path, _)| work.contains_key(path))?;
-                Some((&node.0, &above.0))
-            })
-            .collect();
-        for &path in work.keys() {
-            let mut chain = vec![path];
-            while let Some(&above) = chain.last().and_then(|at| up.get(at)) {
-                if let Some(from) = chain.iter().position(|&at| at == above) {
-                    if let Some(&first) = chain[from..].iter().min() {
-                        up.remove(first);
-                    }
-                    break;
-                }
-                chain.push(above);
-            }
-        }
+            self.nodes.iter().filter(|(_, page)| is_tree_work(page)).map(|node| (&node.0, node)).collect();
+        let up = held_by(&work, &index, None, |_| true);
         let mut below: BTreeMap<Option<&RelPath>, Vec<&Node>> = BTreeMap::new();
         for (path, node) in &work {
             below.entry(up.get(path).copied()).or_default().push(node);
@@ -483,7 +581,7 @@ impl Tree<'_> {
             unfolded: holds,
             under,
         };
-        (branch, holds || is_focus(page))
+        (branch, holds || is_in_focus(page))
     }
 }
 
@@ -544,5 +642,43 @@ mod tests {
             shown(&tree),
             "Under no goal(projects/a.md(projects/c.md(projects/b.md projects/d.md)) projects/e.md)"
         );
+    }
+
+    #[test]
+    fn work_under_a_page_that_loops_or_hangs_from_a_finished_one_is_in_its_list_once() {
+        let done = |listed: Listed| {
+            let mut page = listed.page;
+            page.set("status", Value::Text("done".to_owned()));
+            Listed { page, ..listed }
+        };
+        let pages = [
+            listed("goals/g.md", "goal", "i"),
+            listed("projects/i.md", "initiative", "g"),
+            listed("projects/held.md", "project", "p"),
+            listed("projects/p.md", "project", "i"),
+            done(listed("projects/old.md", "initiative", "g")),
+            listed("projects/of-old.md", "project", "old"),
+            listed("areas/a.md", "area", "g"),
+        ];
+        let quiet = BTreeMap::new();
+        let work = Work::new(&pages, "2026-12-09".parse().expect("a date"), &quiet);
+        let under = |path: &str| work.under(&RelPath::new(path).expect("a path"));
+        let mut review = listed("resources/n-1.md", "resource", "g");
+        review.page.set("tags", Value::List(vec!["perf-review".to_owned()]));
+        review.page.set("title", Value::Text("Private".to_owned()));
+        let under_review = [listed("goals/g.md", "goal", "none"), review, listed("projects/x.md", "project", "n-1")];
+        let work_of = Work::new(&under_review, "2026-12-09".parse().expect("a date"), &quiet);
+        let line = |rows: &[ListRow]| rows[0].line.clone();
+        let goal = work_of.under(&RelPath::new("goals/g.md").expect("a path")).expect("work");
+        assert_eq!((goal.rows.len(), line(&goal.rows)), (1, None), "a review is not named above a page");
+        assert_eq!(line(&work_of.list(ListName::Projects).groups[0].rows), None);
+        let titles = |rows: &[ListRow]| rows.iter().map(|row| row.path.clone()).collect::<Vec<_>>();
+        let goal = under("goals/g.md").expect("work");
+        assert_eq!(
+            (titles(&goal.rows), titles(&goal.finished)),
+            (vec!["projects/i.md".to_owned(), "projects/of-old.md".to_owned()], vec![])
+        );
+        assert_eq!(under("areas/a.md"), None);
+        assert_eq!(under("projects/i.md"), None, "an initiative has no such list");
     }
 }

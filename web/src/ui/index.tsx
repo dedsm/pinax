@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 
 export {
   ActionList,
+  Breadcrumbs,
   Button,
   Checkbox,
   CounterLabel,
@@ -23,24 +24,35 @@ export {
   Stack,
   Text,
   TextInput,
+  Timeline,
   TreeView,
+  UnderlineNav,
 } from '@primer/react'
 // D-050
 export { Blankslate } from '@primer/react/experimental'
 export {
   AlertIcon,
+  ArchiveIcon,
+  ArrowRightIcon,
   CalendarIcon,
+  CheckCircleIcon,
+  CheckIcon,
   ChecklistIcon,
   CommentDiscussionIcon,
+  DotFillIcon,
   FileIcon,
+  GitCommitIcon,
   GoalIcon,
+  HistoryIcon,
   InfoIcon,
+  IssueDraftIcon,
   IterationsIcon,
   LogIcon,
   MilestoneIcon,
   OrganizationIcon,
   PersonIcon,
   ProjectIcon,
+  PulseIcon,
   RocketIcon,
   SearchIcon,
   SidebarCollapseIcon,
@@ -48,6 +60,7 @@ export {
   StackIcon,
   StopIcon,
   SunIcon,
+  TelescopeIcon,
 } from '@primer/octicons-react'
 
 export const Ground = ({ children }: { children: ReactNode }) => (

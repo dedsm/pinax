@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
-use pinax_links::resolved::{Link, To};
+use pinax_links::resolved::{Files, Link, To};
+use pinax_views::page::Day;
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TextMergeStream};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -9,10 +10,30 @@ use crate::marks::Mark;
 
 const DEEPEST: usize = 16;
 
+const OPENS: &str = "<!--";
+
+const CLOSES: &str = "-->";
+
 const OUTSIDE: [&str; 3] = ["http://", "https://", "mailto:"];
 
+/// What a section says beside its heading: how many of its milestones are reached, and of how many, or when its page
+/// was last checked.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+pub struct Caption {
+    pub said: String,
+    pub part: Option<Part>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+pub struct Part {
+    pub done: usize,
+    pub of: usize,
+}
+
 /// A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
-/// `marked` one a block that changed, and a `fresh` one what of it differs.
+/// `marked` one a block that changed, and a `fresh` one what of it differs. The `steps` are a list of milestones, in
+/// which a step that is no milestone is `reached` neither way, and a `decision` holds its title, a heading, then its
+/// reason.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "is", rename_all = "lowercase")]
 pub enum Piece {
@@ -24,10 +45,13 @@ pub enum Piece {
     Block { holds: Vec<Piece> },
     Line { holds: Vec<Piece> },
     Paragraph { holds: Vec<Piece> },
-    Heading { level: u8, holds: Vec<Piece> },
+    Heading { level: u8, caption: Option<Caption>, holds: Vec<Piece> },
     Quote { holds: Vec<Piece> },
     List { start: Option<u64>, holds: Vec<Piece> },
     Item { holds: Vec<Piece> },
+    Steps { holds: Vec<Piece> },
+    Step { reached: Option<bool>, next: bool, at: Option<Day>, holds: Vec<Piece> },
+    Decision { struck: bool, at: Day, holds: Vec<Piece> },
     Table { holds: Vec<Piece> },
     Row { holds: Vec<Piece> },
     Cell { head: bool, holds: Vec<Piece> },
@@ -39,6 +63,46 @@ pub enum Piece {
     Nowhere { text: String, why: String },
     Marked { mark: Mark, holds: Vec<Piece> },
     Fresh { holds: Vec<Piece> },
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Templates(BTreeSet<String>);
+
+pub(crate) fn spaced(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+// D-052
+fn comment(text: &str) -> Option<std::ops::Range<usize>> {
+    let from = text.find(OPENS)?;
+    let to = text[from..].find(CLOSES)?;
+    Some(from..from + to + CLOSES.len())
+}
+
+impl Templates {
+    pub fn of<'t>(texts: impl IntoIterator<Item = &'t str>) -> Templates {
+        let mut found = BTreeSet::new();
+        for mut text in texts {
+            while let Some(at) = comment(text) {
+                found.insert(spaced(&text[at.clone()]));
+                text = &text[at.end..];
+            }
+        }
+        Templates(found)
+    }
+
+    fn cut(&self, marked: &str, as_written: impl Fn(&str) -> String) -> String {
+        let mut kept = String::new();
+        let mut rest = marked;
+        while let Some(at) = comment(rest) {
+            kept.push_str(&rest[..at.start]);
+            if !self.0.contains(&spaced(&as_written(&rest[at.clone()]))) {
+                kept.push_str(&rest[at.clone()]);
+            }
+            rest = &rest[at.end..];
+        }
+        kept + rest
+    }
 }
 
 pub(crate) fn text(text: impl Into<String>) -> Piece {
@@ -119,7 +183,7 @@ struct Open<'a> {
     holds: Vec<Piece>,
 }
 
-fn is_inline(piece: &Piece) -> bool {
+pub(crate) fn is_inline(piece: &Piece) -> bool {
     use Piece::{Break, Code, Nowhere, Outside, Page, Stress, Strong, Struck, Text, Tick};
     matches!(
         piece,
@@ -150,7 +214,17 @@ fn in_lines(holds: Vec<Piece>) -> Vec<Piece> {
 
 struct Builder<'a> {
     marked: &'a Marked<'a>,
+    templates: &'a Templates,
     open: Vec<Open<'a>>,
+    markup: String,
+}
+
+fn says_nothing(piece: &Piece) -> bool {
+    match piece {
+        Piece::Text { text } => text.trim().is_empty(),
+        Piece::Break => true,
+        _ => false,
+    }
 }
 
 fn is_link(tag: &Tag<'_>) -> bool {
@@ -186,13 +260,12 @@ impl<'a> Builder<'a> {
                 self.open.push(Open { tag, holds: Vec::new() });
             }
             Event::End(_) => self.close(),
-            Event::Text(said) | Event::InlineHtml(said) => self.say(&said),
-            Event::Html(said) => {
-                for line in said.lines() {
-                    self.say(line);
-                    self.add([Piece::Break]);
-                }
+            Event::Text(said) => self.say(&said),
+            Event::InlineHtml(said) => {
+                let kept = self.kept(&said);
+                self.say(&kept);
             }
+            Event::Html(said) => self.markup.push_str(&said),
             Event::Code(said) => self.add([Piece::Code { text: self.marked.as_written(&said) }]),
             Event::SoftBreak => self.add([text(" ")]),
             Event::HardBreak => self.add([Piece::Break]),
@@ -202,15 +275,34 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn close(&mut self) {
-        let Some(Open { tag, mut holds }) = self.open.pop() else { return };
-        let made = match tag {
-            Some(Tag::Paragraph) => Piece::Paragraph { holds },
-            Some(Tag::HtmlBlock) => {
-                holds.pop_if(|piece| *piece == Piece::Break);
-                Piece::Paragraph { holds }
+    fn kept(&self, marked: &str) -> String {
+        self.templates.cut(marked, |written| self.marked.as_written(written))
+    }
+
+    fn say_markup(&mut self) {
+        let markup = std::mem::take(&mut self.markup);
+        let kept = self.kept(&markup);
+        for (n, line) in kept.trim().lines().enumerate() {
+            if n > 0 {
+                self.add([Piece::Break]);
             }
-            Some(Tag::Heading { level, .. }) => Piece::Heading { level: level as u8, holds },
+            self.say(line);
+        }
+    }
+
+    fn close(&mut self) {
+        self.say_markup();
+        let Some(Open { tag, mut holds }) = self.open.pop() else { return };
+        let is_block = matches!(
+            tag,
+            Some(Tag::Paragraph | Tag::HtmlBlock | Tag::Heading { .. } | Tag::BlockQuote(_) | Tag::List(_) | Tag::Item)
+        );
+        if is_block && holds.iter().all(says_nothing) {
+            return;
+        }
+        let made = match tag {
+            Some(Tag::Paragraph | Tag::HtmlBlock) => Piece::Paragraph { holds },
+            Some(Tag::Heading { level, .. }) => Piece::Heading { level: level as u8, caption: None, holds },
             Some(Tag::BlockQuote(_)) => Piece::Quote { holds },
             Some(Tag::CodeBlock(_)) => {
                 let code: String = holds.iter().map(words).collect();
@@ -252,10 +344,12 @@ impl<'a> Builder<'a> {
     }
 }
 
-pub fn laid_out(body: &str, links: &[Link]) -> Vec<Piece> {
-    let marked = Marked::new(body, links);
+pub fn laid_out(body: &str, files: &Files, templates: &Templates) -> Vec<Piece> {
+    let links = files.in_body(body);
+    let marked = Marked::new(body, &links);
     let source = marked.text();
-    let mut builder = Builder { marked: &marked, open: vec![Open { tag: None, holds: Vec::new() }] };
+    let open = vec![Open { tag: None, holds: Vec::new() }];
+    let mut builder = Builder { marked: &marked, templates, open, markup: String::new() };
     let read = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     for event in TextMergeStream::new(Parser::new_ext(&source, read)) {
         builder.read(event);
@@ -272,7 +366,7 @@ mod tests {
 
     fn read(body: &str) -> Vec<Piece> {
         let files = Files::of(&[RelPath::new("projects/a.md").expect("a path")]);
-        laid_out(body, &files.in_body(body))
+        laid_out(body, &files, &Templates::default())
     }
 
     fn page(shown: &str) -> Piece {
@@ -327,6 +421,26 @@ mod tests {
             read("<div>\n[[a]]\n</div>\n"),
             [paragraph(vec![text("<div>"), Piece::Break, page("a"), Piece::Break, text("</div>")])]
         );
+    }
+
+    #[test]
+    fn a_template_s_comment_is_left_out_with_what_held_it_alone_and_no_other() {
+        let files = Files::of(&[RelPath::new("projects/a.md").expect("a path")]);
+        let templates = Templates::of(["\n<!-- One [[a]]\n     line. -->\n<!-- Two -->\n"]);
+        let read = |body: &str| laid_out(body, &files, &templates);
+        for gone in [
+            "<!-- One [[a]] line. -->\n",
+            "<!--  Two  -->",
+            "- <!-- Two -->\n",
+            "> <!-- One [[a]]\n> line. -->\n",
+            "<!-- Two --> <!-- Two -->\n",
+        ] {
+            assert_eq!(read(gone), [], "{gone:?}");
+        }
+        assert_eq!(read("a <!-- Two -->b"), [paragraph(vec![text("a "), text("b")])]);
+        assert_eq!(read("<!-- Two. -->"), [paragraph(vec![text("<!-- Two. -->")])]);
+        assert_eq!(read("<!-- Two -->\n<!-- Three"), [paragraph(vec![text("<!-- Three")])]);
+        assert_eq!(read("`<!-- Two -->`"), [paragraph(vec![Piece::Code { text: "<!-- Two -->".to_owned() }])]);
     }
 
     #[test]

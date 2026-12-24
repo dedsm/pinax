@@ -116,7 +116,7 @@ fn ac122a_a_change_by_an_editor_another_pinax_or_git_reaches_the_open_page() {
     client.shows("Call the harbour");
     std::fs::create_dir_all(s.store().join("goals/deep")).expect("a folder");
     s.write("goals/deep/far.md", &(page("Sail far", "goal", "active", "2026-12-01", &[]) + "\nBy way of [[route]].\n"));
-    client.shows("By way of [[route]].");
+    client.shows("By way of Route planner.");
     std::fs::remove_file(s.store().join(ROUTE)).expect("a page removed");
     client.shows("Nothing here");
     s.write(ROUTE, &route("Written again.\n"));
@@ -270,7 +270,7 @@ fn ac122b_what_stands_around_the_body_is_marked_too_and_a_mark_outlives_the_next
     client.shows("Call the harbour");
     assert_eq!(highlighted(&mut client), json!(["Call the harbour"]));
     s.write("projects/child.md", &project("Child", &[("parent", "[[route]]")]));
-    client.shows("Linked from");
+    client.shows("Mentioned in");
     assert_eq!(blocks(&mut client, CHANGED).len(), 2, "{}", client.text());
     client.click("Mark as read");
     client.gone(CHANGED);
@@ -280,6 +280,77 @@ const NEW: &str = "New";
 
 fn rows(client: &mut Client, named: &str) -> Vec<String> {
     client.items(named).iter().map(|leaves| leaves.join(" | ")).collect()
+}
+
+const KNOWN: &str = "
+## Milestones
+
+- [ ] 2026-12-20 — Off we go
+- [ ] 2026-12-30 — Back again
+
+## Decisions
+
+### Go by sea — 2026-12-02
+
+It is near.
+
+### ~~Go by land~~ — 2026-11-11
+
+It was far.
+
+## All of it
+
+";
+
+#[test]
+fn ac138i_what_a_page_is_read_as_is_marked_where_it_stands() {
+    let s = store();
+    let list: String = (1..=15).map(|n| format!("- Item {n}\n")).collect();
+    let mut page = project("Route planner", &[("tags", "[sea]"), ("due", "2026-12-20")]) + KNOWN + &list;
+    s.write(ROUTE, &page);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web, ROUTE, "0 of 2 reached");
+    for (from, to, block, fresh) in [
+        ("- [ ] 2026-12-20 — Off", "- [x] 2026-12-20 — Off", "Off we go 20 December", None),
+        ("Back again", "Home again", "Home again 30 December", Some("Home again")),
+        ("It is near.", "It is near. It is calm.", "Go by sea 2 December It is near. It is calm.", Some("It is calm.")),
+        ("### Go by sea — 2026-12-02", "### Go by sea — 2026-12-03", "Go by sea 3 December It is near. It is calm.", None),
+        ("### Go by sea", "### Take Sam — 2026-12-08\n\nSam knows.\n\n### Go by sea", "Take Sam 8 December Sam knows.", None),
+        ("status: active", "status: blocked", "Blocked", Some("Blocked")),
+        ("due: 2026-12-20", "due: 2026-12-04", "5 days late", Some("5 days late")),
+        ("tags: [sea]", "tags: [sea, land]", "sea, land", None),
+        ("- Item 14\n", "- The last but one\n", "The last but one", Some("The last but one")),
+    ] {
+        assert!(page.contains(from), "{from:?}");
+        page = page.replacen(from, to, 1);
+        s.write(ROUTE, &page);
+        client.shows(CHANGED);
+        assert_eq!(blocks(&mut client, CHANGED), [block], "{from:?} to {to:?}");
+        if let Some(fresh) = fresh {
+            assert_eq!(highlighted(&mut client), json!([fresh]), "{from:?} to {to:?}");
+        }
+        assert!(!client.text().contains(REMOVED), "{}", client.text());
+        marked_as_read(&mut client);
+    }
+    client.shows("1 of 2 reached");
+    s.write(ROUTE, &page.replace("### Take Sam — 2026-12-08\n\nSam knows.\n\n", ""));
+    client.shows(REMOVED);
+    assert_eq!(blocks(&mut client, CHANGED), Vec::<String>::new());
+    open(&mut client, REMOVED, 0);
+    client.shows("Sam knows.");
+    marked_as_read(&mut client);
+    s.write("log.md", "# Log\n\n- 2026-12-08 — sailed [[route]]\n");
+    client.shows("sailed");
+    assert_eq!(blocks(&mut client, CHANGED), ["8 December sailed Route planner"]);
+    never_reloaded(&mut client);
+
+    let older: String = (1..=7).map(|n| format!("\n### Choice {n} — 2026-11-0{n}\n")).collect();
+    let page = page.replace("## Decisions\n", &format!("## Decisions\n{older}"));
+    s.write(ROUTE, &page);
+    client.goto(&format!("{}/{ROUTE}", web.origin()));
+    client.shows("Show 5 more");
+    s.write(ROUTE, &page.replace("\n### Choice 1 — 2026-11-01\n", ""));
+    client.shows(REMOVED);
 }
 
 fn picks(client: &mut Client) -> Vec<String> {

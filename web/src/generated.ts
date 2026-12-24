@@ -11,6 +11,16 @@ export type Marked =
       page: PageScreen;
     };
 /**
+ * How a page is laid out: as its fields, its body and what is beside it, or as a sheet.
+ */
+export type Laid =
+  | {
+      plain: Plain;
+    }
+  | {
+      sheet: Sheet;
+    };
+/**
  * How a block reads against what the screen showed before: `was` is the whole block as it was.
  */
 export type Mark =
@@ -27,7 +37,9 @@ export type Mark =
     };
 /**
  * A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
- * `marked` one a block that changed, and a `fresh` one what of it differs.
+ * `marked` one a block that changed, and a `fresh` one what of it differs. The `steps` are a list of milestones, in
+ * which a step that is no milestone is `reached` neither way, and a `decision` holds its title, a heading, then its
+ * reason.
  */
 export type Piece =
   | {
@@ -61,6 +73,7 @@ export type Piece =
       is: "paragraph";
     }
   | {
+      caption: Caption | null;
       holds: Piece[];
       is: "heading";
       level: number;
@@ -77,6 +90,23 @@ export type Piece =
   | {
       holds: Piece[];
       is: "item";
+    }
+  | {
+      holds: Piece[];
+      is: "steps";
+    }
+  | {
+      at: Day | null;
+      holds: Piece[];
+      is: "step";
+      next: boolean;
+      reached: boolean | null;
+    }
+  | {
+      at: Day;
+      holds: Piece[];
+      is: "decision";
+      struck: boolean;
     }
   | {
       holds: Piece[];
@@ -128,6 +158,30 @@ export type Piece =
       is: "fresh";
     };
 /**
+ * What a page says of itself under its title, which its icon says too.
+ */
+export type FactOf =
+  "active" | "blocked" | "waiting" | "done" | "aside" | "due" | "late" | "focus" | "reference" | "worked";
+/**
+ * What a page is, which its icon says: a review is evidence too, and a page is any other.
+ */
+export type PageKind =
+  | "goal"
+  | "initiative"
+  | "project"
+  | "area"
+  | "person"
+  | "meeting"
+  | "organisation"
+  | "event"
+  | "map"
+  | "review"
+  | "page";
+/**
+ * How what is said at a row's right presses, which its colour says.
+ */
+export type Presses = "late" | "soon" | "nothing";
+/**
  * A list of the side bar, by the word of its address.
  */
 export type ListName = "goals" | "projects" | "areas" | "people" | "meetings" | "other";
@@ -173,15 +227,6 @@ export type DayKind =
   | "page"
   | "task"
   | "milestone";
-/**
- * How what is said at a row's right presses, which its colour says.
- */
-export type Presses = "late" | "soon" | "nothing";
-/**
- * What a page is, which its icon says: a review is evidence too, and a page is any other.
- */
-export type PageKind =
-  "goal" | "initiative" | "project" | "area" | "person" | "meeting" | "organisation" | "review" | "page";
 /**
  * What `/api/sessions` says, again at each change: the store's sessions, or what is missing for one.
  */
@@ -257,16 +302,19 @@ export interface DayMark {
 }
 /**
  * A markdown file of the store as its screen shows it: `tab` is all the browser keeps of it beside its address, the
- * app's name when there is none, and a file that is no page has nothing `beside` it.
+ * app's name when there is none.
  */
 export interface PageScreen {
-  beside: Beside;
-  body: Piece[];
-  fields: FieldShown[];
+  laid: Laid;
   list: ListName | null;
   retitled: Mark | null;
   tab: string | null;
   title: string;
+}
+export interface Plain {
+  beside: Beside;
+  body: Piece[];
+  fields: FieldShown[];
 }
 /**
  * What stands beside a page: the pages that link to it, those above it, the nearest first, and its log.
@@ -282,6 +330,25 @@ export interface Beside {
 export interface Above {
   mark: Mark | null;
   page: Titled;
+}
+/**
+ * What a section says beside its heading: how many of its milestones are reached, and of how many, or when its page
+ * was last checked.
+ */
+export interface Caption {
+  part: Part | null;
+  said: string;
+}
+export interface Part {
+  done: number;
+  of: number;
+}
+/**
+ * A day, as a page writes it and in words.
+ */
+export interface Day {
+  on: string;
+  said: string;
 }
 /**
  * A page by its title.
@@ -313,6 +380,94 @@ export interface FieldShown {
   mark: Mark | null;
   name: string;
   value: Piece[];
+}
+/**
+ * A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
+ * sections, a heading and what follows it, and the work under it stands `at` a place among them.
+ */
+export interface Sheet {
+  above: Crumbs;
+  body: Piece[];
+  details: FieldShown[];
+  facts: FactShown[];
+  history: LogLine[];
+  kind: PageKind;
+  mentions: Neighbour[];
+  named: string;
+  next: Band | null;
+  people: Neighbour[];
+  summary: Summary | null;
+  work: WorkUnder | null;
+}
+/**
+ * The pages above a page, the furthest first.
+ */
+export interface Crumbs {
+  mark: Mark | null;
+  pages: Titled[];
+}
+/**
+ * What stands under a page's title.
+ */
+export interface FactShown {
+  mark: Mark | null;
+  of: FactOf;
+  said: Piece[];
+}
+/**
+ * A line of the log that names the page, and its day when it has one.
+ */
+export interface LogLine {
+  at: Day | null;
+  line: Piece[];
+  mark: Mark | null;
+}
+/**
+ * A page beside this one: a person it links to, with their summary, or a page that links to it, with how it does.
+ */
+export interface Neighbour {
+  kind: PageKind;
+  mark: Mark | null;
+  page: Titled;
+  said: string | null;
+}
+/**
+ * The next step, or that none `is_set`.
+ */
+export interface Band {
+  is_set: boolean;
+  mark: Mark | null;
+  said: Piece[];
+}
+export interface Summary {
+  mark: Mark | null;
+  said: Piece[];
+}
+export interface WorkUnder {
+  at: number;
+  finished: WorkRow[];
+  first: boolean;
+  name: string;
+  rows: WorkRow[];
+}
+export interface WorkRow {
+  mark: Mark | null;
+  row: ListRow;
+}
+/**
+ * A row of a list: what is said under its title, and at its right.
+ */
+export interface ListRow {
+  at: AtRight | null;
+  blocked: string | null;
+  kind: PageKind;
+  line: string | null;
+  path: string;
+  title: string;
+}
+export interface AtRight {
+  presses: Presses;
+  said: string;
 }
 /**
  * The day as its page says it, part by part: the sheet's `groups`, the `lists` under it and what stands beside them.
@@ -386,10 +541,6 @@ export interface RowWords {
   path: string | null;
   title: string;
 }
-export interface AtRight {
-  presses: Presses;
-  said: string;
-}
 /**
  * What holds of a row, said before its line.
  */
@@ -417,16 +568,6 @@ export interface ListWords {
 export interface ListGroup {
   name: string;
   rows: ListRow[];
-}
-/**
- * A row of a list: what is said under its title, and at its right.
- */
-export interface ListRow {
-  at: AtRight | null;
-  kind: PageKind;
-  line: string | null;
-  path: string;
-  title: string;
 }
 /**
  * The pages found, at most twenty: what stands over them, and what is said under them, that there are more, that

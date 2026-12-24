@@ -20,7 +20,7 @@ The harbour closes at **six** in winter, so the last boat leaves at five. The ti
 1. Ask the harbour master for the winter hours
 2. Draw the route on the chart
    - North side first, it is the sheltered one
-3. Sail it once with Sam Roe
+3. Sail it once with [[sam-roe]]
 
 > A route nobody has sailed is a drawing.
 
@@ -34,6 +34,22 @@ The harbour closes at **six** in winter, so the last boat leaves at five. The ti
 - [x] 2026-12-01 — winter hours agreed
 - [ ] 2026-12-20 — route sailed once
 - [ ] 2027-01-15 — timetable printed
+
+## Current state
+
+The north side is drawn. The south side waits for the tide tables.
+
+## Decisions
+
+### Leave the south port for spring — 2026-12-04
+
+The tables come in March, and a timetable without tides is wrong. [[crew]] knows.
+
+### ~~Print the timetable first~~ — 2026-11-20
+
+It would have been out of date by January.
+
+### Sail by day only — 2026-11-28
 ";
 
 fn store() -> Sandbox {
@@ -128,12 +144,28 @@ fn sailing(body: &str) -> Sandbox {
         ("tags", "[sea, boats]"),
         ("summary", "A winter timetable the crew can keep"),
         ("parent", "[[far]]"),
+        ("verified", "2026-12-02"),
     ];
     s.write(ROUTE, &(project("Route planner", &fields) + body));
-    s.write("goals/far.md", &page("Sail far", "goal", "active", "2026-12-01", &[("horizon", "year")]));
+    s.write("areas/sailing.md", &page("Sailing", "area", "active", "2026-12-01", &[]));
+    let year = [("horizon", "year"), ("parent", "[[sailing]]")];
+    s.write("goals/far.md", &page("Sail far", "goal", "active", "2026-12-01", &year));
+    let sam = "summary: Harbour master, north side\n";
+    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], sam));
     s.write("resources/winter-hours.md", &fm("Winter hours", "resource", "active", &["reference"], ""));
     s.write("projects/crew.md", &(project("Find a crew", &[]) + "\nNobody signs on before [[route]] is drawn.\n"));
-    s.write("log.md", "# Log\n\n- 2026-12-04 — [[route]] winter hours agreed with the harbour\n");
+    let lines: String = [
+        ("2026-12-04", "winter hours agreed with the harbour"),
+        ("2026-12-02", "the north side drawn"),
+        ("2026-11-28", "by day only"),
+        ("2026-11-24", "the first chart thrown away"),
+        ("2026-11-20", "the timetable waits for the route"),
+        ("2026-11-02", "begun with [[sam-roe]]"),
+    ]
+    .iter()
+    .map(|(day, said)| format!("- {day} — [[route]]: {said}\n"))
+    .collect();
+    s.write("log.md", &format!("# Log\n\n{lines}"));
     s
 }
 
@@ -155,9 +187,12 @@ pub fn changed_page(draw: Draw<'_>) {
 pub fn long_page(draw: Draw<'_>) {
     let s = store();
     let many: String = (1..=40).map(|day| format!("- Berth {day}: asked, answered and written down\n")).collect();
-    s.write(ROUTE, &format!("{}\n## Berths\n\n{many}", project(LONG, &[("due", "2026-12-05")])));
+    let chapters: String = ["What the harbour master asked for", "Fuel dock", "What the winter crew can do", "Costs"]
+        .map(|name| format!("\n## {name}\n\nStill to be told in full.\n"))
+        .concat();
+    s.write(ROUTE, &format!("{}\n## Berths\n\n{many}{chapters}", project(LONG, &[("due", "2026-12-05")])));
     let web = s.serve(&[]);
-    draw(&mut on_page(&s, &web, ROUTE, "Berth 40"));
+    draw(&mut on_page(&s, &web, ROUTE, "Berth 12"));
 }
 
 pub fn plain_page(draw: Draw<'_>) {
@@ -165,6 +200,24 @@ pub fn plain_page(draw: Draw<'_>) {
     s.write("projects/bare.md", "# Plain\n\nNo fields at all, and one line of text.\n");
     let web = s.serve(&[]);
     draw(&mut on_page(&s, &web, "projects/bare.md", "No fields at all"));
+}
+
+pub fn person_page(draw: Draw<'_>) {
+    let s = sailing(PLAN);
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "resources/sam-roe.md", "Linked from"));
+}
+
+pub fn goal_page(draw: Draw<'_>) {
+    let s = worked();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "goals/port.md", "The work under it"));
+}
+
+pub fn area_page(draw: Draw<'_>) {
+    let s = worked();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "areas/house.md", "Open work"));
 }
 
 pub fn absent(draw: Draw<'_>) {
@@ -222,6 +275,8 @@ pub fn session(draw: Draw<'_>) {
     let s = store();
     s.write(ROUTE, &(project("Route planner", &[("due", "2026-12-20")]) + PLAN));
     s.write("resources/winter-hours.md", &fm("Winter hours", "resource", "active", &["reference"], ""));
+    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], ""));
+    s.write("projects/crew.md", &project("Find a crew", &[]));
     let web = s.serve(&[]);
     let mut client = on_page(&s, &web, ROUTE, "Sail it once");
     client.shows("Start a session here");
@@ -234,16 +289,27 @@ fn worked() -> Sandbox {
     let s = busy();
     s.write(
         "areas/house.md",
-        &page("House", "area", "active", "2026-12-01", &[("summary", "The house through the year")]),
+        &(page("House", "area", "active", "2026-12-01", &[("summary", "The house through the year")])
+            + "\n## The line I hold\n\nNothing big is begun in winter.\n\n- One room at a time\n- Whoever is cold may say so\n"),
     );
+    for n in 1..=9 {
+        let fields = [("parent", "[[house]]"), ("next", "measure it")];
+        s.write(&format!("projects/shelf-{n}.md"), &project(&format!("Shelf {n} of the workshop"), &fields));
+    }
+    let roof = [("parent", "[[house]]"), ("finished", "2026-11-14")];
+    s.write("projects/roof.md", &page("Mend the roof", "project", "done", "2026-11-01", &roof));
     s.write(
         "areas/sailing.md",
         &page("Sailing", "area", "active", "2026-12-01", &[("summary", "Keep the boats sound")]),
     );
-    let port = page("Cut port delays by a third", "goal", "active", "2026-12-01", &[("due", "2027-01-29")]);
+    let aims = [("due", "2027-01-29"), ("summary", "Ships waited 31 hours. By the end of January they wait 20.")];
+    let port = page("Cut port delays by a third", "goal", "active", "2026-12-01", &aims);
     s.write(
         "goals/port.md",
-        &format!("{port}\n## Milestones\n\n- [x] 2026-12-01 — one port\n- [ ] 2026-12-20 — a full week planned\n"),
+        &format!(
+            "{port}\n## Why this goal\n\nWaiting ships are the first thing every customer brings up.\n\n## Milestones\n\n\
+             - [x] 2026-12-01 — one port\n- [ ] 2026-12-20 — a full week planned\n- [ ] 2027-01-15 — two ports live\n"
+        ),
     );
     s.write(
         "goals/warm.md",
@@ -259,6 +325,11 @@ fn worked() -> Sandbox {
         "projects/plan.md",
         &page("One way to plan every port", "initiative", "active", "2026-12-01", &[("parent", "[[port]]")]),
     );
+    let customs = [("parent", "[[port]]"), ("due", "2026-12-04"), ("next", "get the data agreement signed")];
+    s.write("projects/customs.md", &project("Customs pre-clearance pilot", &customs));
+    let feed = [("parent", "[[port]]"), ("next", "ask the port for test credentials")];
+    s.write("projects/feed.md", &page("Tide feed", "project", "blocked", "2026-12-01", &feed));
+    s.write("projects/hours.md", &project(LONG, &[("parent", "[[port]]"), ("due", "2027-01-08")]));
     s.write(
         "projects/route.md",
         &project(

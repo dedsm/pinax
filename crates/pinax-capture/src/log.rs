@@ -70,6 +70,14 @@ pub fn entries_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) ->
     hits.into_iter().rev().collect()
 }
 
+pub fn lines_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) -> Vec<(Option<Date>, String)> {
+    let read = |line: &String| match Logged::of(line) {
+        Some(Logged { date, text }) => (Some(date), text),
+        None => (None, line.strip_prefix("- ").unwrap_or(line).to_owned()),
+    };
+    entries_for(page, files, store).iter().map(read).collect()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Logged {
     pub date: Date,
@@ -120,6 +128,16 @@ mod tests {
         for line in ["- 2026-12-08 did it", "- 2026-12-08", "- 2026-13-08 — x", "- yesterday — x"] {
             assert_eq!(Logged::of(line), None, "{line}");
         }
+    }
+
+    #[test]
+    fn a_line_with_no_date_keeps_its_words() {
+        let store = MemoryStore::new().with(log_path(), "- 2026-12-08 — a [[p]]\n- 2026-13-08 — b [[p]]\n");
+        let date = "2026-12-08".parse().expect("a date");
+        assert_eq!(
+            lines_for(&path("projects/p.md"), &[], &store),
+            [(None, "2026-13-08 — b [[p]]".to_owned()), (Some(date), "a [[p]]".to_owned())]
+        );
     }
 
     fn path(text: &str) -> RelPath {

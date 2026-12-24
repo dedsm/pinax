@@ -1,4 +1,4 @@
-use pinax_spec::workload::project;
+use pinax_spec::workload::{page as written, project};
 use pinax_spec::{Client, Heard, Sandbox, Serving, resolved};
 use serde_json::json;
 
@@ -98,7 +98,7 @@ fn ac123a_a_session_started_from_a_page_runs_the_agent_in_the_store_beside_it_an
     assert_eq!(saw[..4], ["ran claude with 0", &format!("in {store}"), "page projects/x.md", "skip unset"]);
     assert_eq!(saw[4..], [format!("store: {store}"), STARTED_FROM.to_owned()]);
     typed(&mut client, "hello");
-    client.follow("Day");
+    client.follow("Pinax");
     client.shows("Nothing is late");
     client.shows("did hello");
     assert_eq!(client.complaints(), Vec::<String>::new());
@@ -320,6 +320,60 @@ fn ac123a_what_is_said_of_a_change_covers_no_row_of_the_session_s_screen() {
     typed(&mut client, "after");
 }
 
+const BESIDE: &str = "(() => {
+    const box = (name) => [...document.querySelectorAll('main h2')].find((at) => at.textContent === name)
+        ?.getBoundingClientRect();
+    const [text, details] = [box('Why'), box('Details')];
+    return text && details && (details.left > text.right ? 'beside' : details.top > text.bottom ? 'below' : 'over');
+})()";
+
+#[test]
+fn ac138i_with_a_session_beside_a_page_what_was_beside_it_stands_below_it() {
+    let s = store();
+    s.write("projects/x.md", &(project("Route planner", &[]) + "\n## Why\n\nSo that boats arrive.\n"));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    page(&mut client, &web, "projects/x.md", "So that boats arrive.");
+    assert_eq!(client.eval(BESIDE), "beside");
+    client.click(START);
+    client.shows("ready");
+    assert_eq!(client.eval(BESIDE), "below");
+    client.click("Hide");
+    client.until(&format!("({BESIDE}) === 'beside'"));
+}
+
+#[test]
+fn ac138i_with_a_session_beside_a_page_on_a_wide_screen_no_line_holds_more_than_eighty_characters() {
+    let s = store();
+    let zeros = "0".repeat(400);
+    let body = format!(
+        "\nq{zeros}\n\n# r{zeros}\n\n> s{zeros}\n\n## t{zeros}\n\n- u{zeros}\n  - v{zeros}\n\n1. [ ] w{zeros}\n\n\
+         ### x{zeros}\n\n**y{zeros}**\n\n#### z{zeros}\n\n| b{zeros} | - |\n| - | - |\n| c{zeros} | - |\n\n```\nd{zeros}\n```\n\n\
+         ## Milestones\n\n- [x] 2026-12-01 — 1{zeros}\n- [ ] 2026-12-20 — 2{zeros}\n\n\
+         ## Decisions\n\n### 3{zeros} — 2026-12-02\n\n4{zeros}\n"
+    );
+    let fields = [("next", &*format!("5{zeros}")), ("summary", &*format!("6{zeros}"))];
+    s.write("goals/g.md", &(written(&format!("7{zeros}"), "goal", "active", "2026-12-01", &fields) + &body));
+    s.write("projects/below.md", &project("Below", &[("parent", "[[g]]"), ("next", &format!("8{zeros}"))]));
+    s.write("projects/other.md", &(project("Other", &[]) + &format!("\n9{zeros} [[g|it]]\n")));
+    s.write("log.md", &format!("# Log\n\n- 2026-12-08 — a{zeros} [[g]]\n"));
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open_as(web.address(), "light", (2560, 900));
+    client.shows("Wednesday 9 December");
+    page(&mut client, &web, "goals/g.md", "Milestones");
+    client.click(START);
+    client.shows("ready");
+    let lines = client.long_lines();
+    let mut texts: Vec<&str> = lines.iter().map(|(text, _)| text.as_str()).collect();
+    texts.sort();
+    texts.dedup();
+    let all = ["1", "2", "3", "4", "5", "6", "7", "9", "Next: 8", "a", "b", "c", "d"].into_iter();
+    assert_eq!(texts, all.chain(["q", "r", "s", "t", "u", "v", "w", "x", "y", "z"]).collect::<Vec<_>>());
+    let off: Vec<_> = lines.iter().filter(|(_, widest)| !(40..=80).contains(widest)).collect();
+    assert!(off.is_empty(), "{off:?}");
+}
+
 #[test]
 fn ac123b_an_output_past_any_window_is_shown_to_its_end() {
     let s = store();
@@ -487,7 +541,7 @@ fn ac123e_with_no_hc_or_another_generation_the_app_works_and_says_what_is_missin
         client.shows(why);
         assert!(client.text().contains(remedy), "{}", client.text());
         assert!(!client.text().contains(START), "{}", client.text());
-        client.follow("Day");
+        client.follow("Pinax");
         client.shows("Nothing is late");
         assert_eq!(client.complaints(), Vec::<String>::new());
     }

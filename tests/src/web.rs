@@ -129,6 +129,24 @@ pub struct Heard {
     pub body: String,
 }
 
+const LONG_LINES: &str = "(() => {
+    const widest = (text) => {
+        const lines = new Map();
+        for (let at = 0; at < text.length; at++) {
+            const range = document.createRange();
+            range.setStart(text, at);
+            range.setEnd(text, at + 1);
+            const box = range.getBoundingClientRect();
+            lines.set(box.top, (lines.get(box.top) ?? 0) + 1);
+        }
+        return Math.max(...lines.values());
+    };
+    const walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walk.nextNode()) if (walk.currentNode.length > 80) texts.push(walk.currentNode);
+    return texts.map((text) => [text.data.replace(/0{9,}.*$/s, ''), widest(text)]);
+})()";
+
 impl Client {
     #[track_caller]
     fn start(sandbox: &Sandbox) -> Client {
@@ -320,6 +338,11 @@ impl Client {
                 || !rule["at"].as_array().expect("a list").iter().all(named_by_its_label)
         });
         held.cloned().collect()
+    }
+
+    #[track_caller]
+    pub fn long_lines(&mut self) -> Vec<(String, u64)> {
+        serde_json::from_value(self.eval(LONG_LINES)).expect("texts and their widths")
     }
 
     #[track_caller]
