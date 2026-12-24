@@ -34,14 +34,14 @@ the brief of a story, the one next step from the branch's state, and each review
 the gate, once per commit, and what a pull request and a landing ask of it.
 
 - `gate` 65–236
-- `dependenciesAdded` 252–257
-- `lastGated` 368–387
-- `ready` 586–622
-- `push` 636–762
-- `titleOf` 784–803
-- `describe` 842–869
-- `land` 893–965
-- `ci` 1078–1290
+- `dependenciesAdded` 263–274
+- `lastGated` 385–404
+- `ready` 603–639
+- `push` 653–779
+- `titleOf` 801–820
+- `describe` 859–886
+- `land` 910–982
+- `ci` 1095–1307
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).

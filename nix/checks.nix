@@ -172,7 +172,32 @@ in
       grep -qF "$tool" ${pinax}/bin/.pinax-wrapped 2>/dev/null && fail "the binary is wrapped"
       grep -qF "$tool" ${pinax}/bin/pinax || fail "$tool is not compiled into the binary"
     done
-    ! grep -i neovim ${pkgs.closureInfo { rootPaths = [ pinax ]; }}/store-paths || fail "the package carries Neovim"
+    ! grep -i neovim ${
+      pkgs.closureInfo { rootPaths = [ pinax ]; }
+    }/store-paths || fail "the package carries Neovim"
+    touch $out
+  '';
+
+  # The web app is in the binary: a lone copy of it, no file beside it, serves the page, and every file the page asks for,
+  # as they were built. The sandbox has no network, so nothing is fetched.
+  web = pkgs.runCommand "pinax-web" { nativeBuildInputs = [ pkgs.curl ]; } ''
+    fail() { echo "pinax web: $*" >&2; exit 1; }
+    install -D ${pinax}/bin/pinax alone/pinax
+    export HOME=$PWD/home
+    ./alone/pinax --store "$PWD/store" web > address &
+    served=$!
+    for _ in $(seq 100); do [ ! -s address ] || break; sleep 0.1; done
+    origin=$(sed 's|/#.*||' address)
+    curl -fsS "$origin/" > index.html || fail "no page at $origin"
+    cmp index.html ${pinax.app}/index.html || fail "the page is not the app's"
+    asked=$(grep -oE '(src|href)="[^"]+"' index.html | cut -d'"' -f2)
+    [ "$(echo "$asked" | wc -l)" -ge 2 ] || fail "the page asks for no script and style: $asked"
+    for file in $asked; do
+      case $file in /assets/*) ;; *) fail "the page asks for $file, not one of its own" ;; esac
+      curl -fsS "$origin$file" | cmp - "${pinax.app}$file" || fail "$file is not served as it was built"
+    done
+    kill -INT $served
+    wait $served || fail "it exited $? when interrupted"
     touch $out
   '';
 

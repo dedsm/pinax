@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# check.d: beside the build
+# The web app's own checks (web/, D-043). Primer's lint of its components and of styles, with nothing switched off, and
+# in web/eslint.config.js and web/stylelint.config.js what the app adds to them: no plain control or inline style, no value
+# outside the design system's tokens, no deprecated component, an experimental one only under the decision record that
+# names it, the design system imported in web/src/ui/ alone, the clock, storage and the network each used in its one file,
+# and no comment but a decision record's number (AGENTS.md rule 11). A finding names its file and line, and nothing in a
+# file switches a rule off. Then the types (tsc) and the formatting (prettier).
+# Usage: scripts/check.d/web [--write | <root>]   (--write formats instead; the checkout by default; the lints alone over the web/ of the tree at <root> when
+# given, as its test does). Run by `scripts/dev check`, which installs web/node_modules first.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+web=$here/web
+bin=$web/node_modules/.bin
+if [[ ! -d $bin ]]; then
+    echo "web: no web/node_modules: run through scripts/dev, which installs it" >&2
+    exit 2
+fi
+if [[ ${1-} == --write ]]; then
+    cd "$web"
+    exec "$bin/prettier" --write --log-level warn .
+fi
+cd "${1:-$here}/web"
+
+# Side by side, each a process of its own that shares nothing with the others.
+"$bin/eslint" --config "$web/eslint.config.js" --format "$web/node_modules/eslint-formatter-unix/index.js" \
+    --max-warnings 0 src &
+running=($!)
+"$bin/stylelint" --config "$web/stylelint.config.js" --formatter unix --max-warnings 0 'src/**/*.css' &
+running+=($!)
+if (($# == 0)); then
+    "$bin/tsc" &
+    running+=($!)
+    "$bin/prettier" --check --log-level warn . &
+    running+=($!)
+fi
+failed=0
+for check in "${running[@]}"; do wait "$check" || failed=1; done
+exit "$failed"

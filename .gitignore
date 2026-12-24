@@ -3,3 +3,5 @@
 .direnv/
 /tmp/
 .claude/settings.local.json
+/web/dist/
+/web/node_modules/

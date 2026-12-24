@@ -673,6 +673,49 @@
       ]
     },
     {
+      "id": "web",
+      "name": "Web",
+      "crate": "crates/pinax-web",
+      "paths": [
+        "crates/pinax-web/**"
+      ],
+      "ports": [
+        {
+          "name": "Secrets",
+          "defined_in": "web"
+        }
+      ],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-web/src/door.rs",
+            "crates/pinax-web/src/screen.rs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "webapp",
+      "name": "Web app (the browser's side)",
+      "crate": null,
+      "paths": [
+        "web/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "web/src/screens/day.tsx",
+            "web/src/screens/shut.tsx"
+          ]
+        }
+      ]
+    },
+    {
       "id": "fs",
       "name": "File system adapter",
       "crate": "crates/pinax-fs",
@@ -813,6 +856,24 @@
           "what": "environment variables",
           "paths": [
             "crates/pinax-exec/src/tool.rs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "webserver",
+      "name": "Web server adapter",
+      "crate": "crates/pinax-web-server",
+      "paths": [
+        "crates/pinax-web-server/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-web-server/src/secrets.rs"
           ]
         }
       ]

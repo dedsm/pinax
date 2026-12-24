@@ -1,0 +1,4 @@
+.day {
+  padding: var(--base-size-16);
+  color: var(--fgColor-default);
+}

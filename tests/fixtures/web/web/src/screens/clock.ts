@@ -1,0 +1,5 @@
+export const now = Date.now()
+export const today = new Date()
+export const since = performance.now()
+export const later = setTimeout(() => {}, 10)
+export const again = window.setInterval(() => {}, 10)

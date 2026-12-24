@@ -42,6 +42,12 @@ and change what the lint reports. A line of three or more backticks or tildes, i
 fence; it closes on a line of the same character, at least as long, with only whitespace after; an unclosed fence runs
 to the end; then each HTML comment and inline code not starting inside an earlier span.
 
+### web app lint rules (`web/eslint.config.js`)
+Two rules no lint has. `comment` refuses every comment but a line that is only a decision record's number: ESLint's
+`no-warning-comments` finds words, and none refuses a comment for being one. `recorded` lets a component Primer calls
+experimental be imported right under the number of a record that names it: Primer's lint and `no-restricted-imports` refuse
+one or allow one, and read no record. Every other rule of the app is Primer's, ESLint's or Stylelint's, configured.
+
 ### worker pool (`pinax-git`, `pool.rs`)
 std's scoped threads do it; rayon is not worth a dependency for the pool's two callers.
 

@@ -37,11 +37,14 @@ pub enum Store<'a> {
     Present { state: &'a CryptState, version: &'a StoreVersion },
 }
 
+pub fn no_store(path: &Path) -> String {
+    format!("no pinax store at {}: `pinax init` or `pinax clone <url>`", path.display())
+}
+
 impl StoreHead {
     pub fn of(path: &Path, store: Store<'_>) -> StoreHead {
-        let path = path.display().to_string();
         let head = |state, version, remedy| StoreHead {
-            path: path.clone(),
+            path: path.display().to_string(),
             version,
             cli_version: CLI_VERSION,
             state,
@@ -49,10 +52,7 @@ impl StoreHead {
             remedy,
         };
         match store {
-            Store::Absent => {
-                let remedy = format!("no pinax store at {path}: `pinax init` or `pinax clone <url>`");
-                head(HeadState::Off, None, Some(remedy))
-            }
+            Store::Absent => head(HeadState::Off, None, Some(no_store(path))),
             Store::Present { state: state @ CryptState::Locked(_), .. } => {
                 head(HeadState::Locked, None, state.remedy().map(|r| r.to_string()))
             }

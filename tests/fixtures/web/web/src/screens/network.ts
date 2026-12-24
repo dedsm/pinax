@@ -1,0 +1,5 @@
+export const asked = fetch('/day')
+export const old = new XMLHttpRequest()
+export const socket = new WebSocket('ws://127.0.0.1')
+export const stream = new window.EventSource('/day')
+export const beacon = navigator.sendBeacon('/day')

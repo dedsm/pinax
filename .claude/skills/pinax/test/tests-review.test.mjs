@@ -108,14 +108,15 @@ test('red refuses a test criterion that no failing test is named for, naming it;
 
 test("the gate lists each dependency the change adds from outside the workspace, and the general reviewer's brief judges it", () => {
   const lock = (pkgs) => `version = 4\n\n${pkgs.map(([name, version, source]) => `[[package]]\nname = "${name}"\nversion = "${version}"\n${source ? 'source = "registry+https://github.com/rust-lang/crates.io-index"\n' : ''}`).join('\n')}`
+  const npm = (asked, held) => JSON.stringify({ packages: { '': { devDependencies: asked }, ...Object.fromEntries(Object.entries(held).map(([at, version]) => [`node_modules/${at}`, { version }])) } })
   const w = world('dependencies-added')
-  atBase(w, { 'Cargo.lock': lock([['jiff', '0.2.0', true], ['pinax-kernel', '0.1.0', false]]) })
-  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'Cargo.lock': lock([['jiff', '0.2.1', true], ['pinax-kernel', '0.1.0', false], ['pinax-new', '0.1.0', false], ['sha1_smol', '1.0.1', true]]) })
+  atBase(w, { 'Cargo.lock': lock([['jiff', '0.2.0', true], ['pinax-kernel', '0.1.0', false]]), 'web/package-lock.json': npm({ react: '1' }, { react: '1.0.0', 'loose-envify': '1.0.0' }) })
+  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'Cargo.lock': lock([['jiff', '0.2.1', true], ['pinax-kernel', '0.1.0', false], ['pinax-new', '0.1.0', false], ['sha1_smol', '1.0.1', true]]), 'web/package-lock.json': npm({ react: '1', '@primer/react': '3' }, { react: '1.1.0', clsx: '2.0.0', 'clsx/node_modules/@primer/react': '2.0.0', '@primer/react': '3.0.0', 'loose-envify': '1.0.0', '@primer/react/node_modules/react': '1.0.0' }) })
   const gate = w.loop('gate', '--json')
-  assert.deepEqual(JSON.parse(gate.out).dependencies_added, ['sha1_smol 1.0.1'], 'a version bump and a workspace crate are none')
-  assert.match(gate.err, /^ {2}dependencies added: sha1_smol 1\.0\.1: a fact for the general reviewer/m)
+  assert.deepEqual(JSON.parse(gate.out).dependencies_added, ['sha1_smol 1.0.1', 'npm @primer/react 3.0.0', '1 other npm packages (web/package-lock.json)'], 'a version bump and a workspace crate are none')
+  assert.match(gate.err, /^ {2}dependencies added: sha1_smol 1\.0\.1, npm @primer\/react 3\.0\.0, 1 other npm packages \(web\/package-lock\.json\): a fact for the general reviewer/m)
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  assert.match(briefText(w.records, 'general'), /^- Dependencies the change adds \(the lock file's packages from outside the workspace, new since the base\): sha1_smol 1\.0\.1\.$/m)
+  assert.match(briefText(w.records, 'general'), /^- Dependencies the change adds \(the lock file's packages from outside the workspace, new since the base\): sha1_smol 1\.0\.1, npm @primer\/react 3\.0\.0, 1 other npm packages \(web\/package-lock\.json\)\.$/m)
   // The tests reviewer read the tests red proved: the general reviewer maps no clause again.
   assert.match(flat(briefText(w.records, 'general')), /the tests reviewer judged the tests red proved against the criteria before the build/)
   assert.doesNotMatch(briefText(w.records, 'general'), /Then map each clause/)

@@ -1,0 +1,8 @@
+.day {
+  color: #ff0000;
+  background-color: rgb(255 0 0);
+  padding: 13px;
+  font-size: 15px;
+  border-radius: 7px;
+  margin-top: var(--base-size-16);
+}

@@ -30,6 +30,7 @@ pub enum RefusalCode {
     RealStoreGuard,
     GateFailed,
     MissingArgument,
+    PortTaken,
 }
 
 impl RefusalCode {

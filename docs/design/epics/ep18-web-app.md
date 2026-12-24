@@ -58,7 +58,7 @@ and the browser's side, in a change to the specs that lands before the next buil
 - **Size**: M: one command with one screen, but it brings the app's toolchain, its checks and its packaging, which no
   screen can do without and none of which can be seen alone.
 - **Risk**: high: it opens a port onto a decrypted store, and it adds contexts to the declaration.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST119
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_day.rs` passes, then `scripts/dev check --nix`

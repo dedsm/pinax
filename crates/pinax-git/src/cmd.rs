@@ -201,6 +201,10 @@ impl Git {
         *self.answers() = Answers::default();
     }
 
+    pub(crate) fn remembering_nothing(&self) -> Git {
+        Git { answers: Arc::default(), ..self.clone() }
+    }
+
     pub(crate) fn fixed_clock_commits(&self) -> bool {
         let out = self.run(["config", "--local", "--type=bool", "--get", FIXED_CLOCK_COMMITS]);
         out.ok().is_some_and(|value| value.trim_ascii() == b"true")

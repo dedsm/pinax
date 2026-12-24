@@ -1,0 +1,27 @@
+.Picks {
+  list-style: none;
+  margin: var(--base-size-16) 0;
+  padding: 0;
+}
+
+.Pick {
+  align-items: baseline;
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+  display: grid;
+  gap: var(--base-size-16);
+  grid-template-columns: 2ch 14ch 1fr;
+  padding: var(--base-size-12) 0;
+}
+
+.Item {
+  overflow-wrap: anywhere;
+}
+
+.Muted,
+.Line {
+  color: var(--fgColor-muted);
+}
+
+.Line {
+  margin: var(--base-size-8) 0 0;
+}

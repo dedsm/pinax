@@ -1,0 +1,6 @@
+@import url('@primer/primitives/dist/css/primitives.css');
+
+/* Why the day is wide. */
+.day {
+  color: var(--fgColor-default);
+}

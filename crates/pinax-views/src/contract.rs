@@ -70,11 +70,15 @@ fn every_key_required(schema: &mut Schema) {
     object.insert("required".to_owned(), Value::Array(required));
 }
 
-fn schema_of<C: Contract>() -> Value {
+pub fn schema_with_every_key<T: JsonSchema>() -> Value {
     let settings = SchemaSettings::draft2020_12().with_transform(RecursiveTransform(every_key_required));
-    let mut schema = settings.into_generator().into_root_schema_for::<C>();
-    schema.insert("title".to_owned(), Value::String(C::id()));
-    schema.to_value()
+    settings.into_generator().into_root_schema_for::<T>().to_value()
+}
+
+fn schema_of<C: Contract>() -> Value {
+    let mut schema = schema_with_every_key::<C>();
+    schema["title"] = Value::String(C::id());
+    schema
 }
 
 pub fn schemas() -> BTreeMap<String, Value> {
