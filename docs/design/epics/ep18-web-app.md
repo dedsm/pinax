@@ -64,6 +64,48 @@ ones a story adds, D-043 says; its `web/` side has no crate, and every story her
 - **Contexts**: Kernel; Views; Command line (composition root); Build and verification
 - **Commands**: `pinax web`
 
+### ST125: The day reads like a page, not like a terminal
+
+The web app's day says in plain words what `pinax day` says in short ones: the same picks in the same order, each read at a
+glance. Tried in the browser on 2026-12-24, the first version repeated the terminal's text, so a row said `overdue` twice
+and `due 2026-12-22 (2d ago)`. This replaces what AC120b and the glossary's Web entry say of the words, flags and sections the
+page shows, and the tests that hold them; that nothing is ranked or worded in the browser stays.
+
+- **AC125a** `test`: the heading is the day's date in words, `Thursday 24 December`; any date shown names its year when it is not
+  the day's (`5 January 2027`). Under it one line counts, from the day's `summary`, what is not none: `overdue`, `owed_alert`,
+  `due_lead` and `meetings_today`, as `1 overdue, 1 owed too long, 2 due soon, 1 meeting today.`, or `Nothing is late or due soon.`
+  Then each limit passed (`5 active, your limit is 4.`) and the balance line when there is one.
+- **AC125b** `test`: a pick's first column says why it is there, by its reason: `Overdue` / `2 days late`; `Owed too long` / `7 days`;
+  `Due today`, `Due tomorrow` or `Due in 4 days` (due_lead, due_soon); `Meeting` / `today`; `Focus`; `Owed` / `2 days`;
+  `Quiet` / `24 days`. A number the item has not leaves its line out. Overdue is told apart by its word as well as by colour.
+- **AC125c** `test`: the second column is the title, a milestone's followed by its page (`Port sign-off, of Route planner rewrite`),
+  then one line of what the first column has not said, in this order and only what is there: `Blocked.`; `Stalled.`; `No live
+  work serves it.` (orphaned); `Over your limit.`; a task's people (`With Ines.`); its date (`Due 5 January 2027.`); its
+  next milestone (`Then 14 January: port sign-off.`); `Next: <next>`. No other flag is shown and nothing is said twice.
+  Example: a blocked focus project with no date reads `Focus`, its title, `Blocked. Next: Send the revised offer`.
+- **AC125d** `test`: under the list, `Not in the list:` counts the items of the day's sections that no pick shows, each once, in the
+  first of these groups whose section holds it: `overdue`, `owed`, `due later` (due_soon), `meetings`, `to prepare`, `blocked`,
+  `waiting on others`, `gone quiet`, `under way` (in_flight), `with no date` (unscheduled), `further ahead` (horizon). A group opens in
+  place, by mouse or keyboard, to its items in the section's order, as rows like a pick's whose first column is the group's
+  name with a capital, and the days late, owed, quiet or left when the item has them. Example: a blocked project under way and
+  due in 11 days that no pick shows is counted once, as `1 due later`. With no such item the line is not there.
+- **AC125e** `test`: a source (the task store, git, the remote, encryption, the clock) is mentioned only when the day raises a token for it,
+  by that token's detail and remedy, at the foot. Example: no task store and no task tag set says nothing; a tag set and no
+  `dstask` found says so with its remedy.
+- **AC125f** `test`: the picks and their order are those of `pinax day --json` at the same clock, and `pinax day`'s own text is
+  unchanged. In a browser the day, a group open and closed, has no accessibility violation of the WCAG 2 A and AA rules,
+  light and dark, and no sideways scrolling at 700 pixels wide.
+- **AC125g** `person`: over a morning's use, nothing on the day needs explaining.
+
+- **Size**: S: one screen's words and layout, over data it already receives.
+- **Risk**: low: it changes how one new screen reads, no rule, no write and nothing of what is refused.
+- **Status**: open
+- **Depends on**: ST120
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_day.rs` passes, then `scripts/dev check`
+- **Contexts**: Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
+
 ### ST121: Any page in the browser
 
 Every page of the store is read in the browser, with what links to it and how it came to be, each a click from the next.
@@ -86,7 +128,7 @@ Every page of the store is read in the browser, with what links to it and how it
   context changes.
 - **Risk**: high: it renders text agents wrote, inside a page that later stories let act.
 - **Status**: open
-- **Depends on**: ST120
+- **Depends on**: ST125
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_page.rs` passes, then `scripts/dev check`
 - **Contexts**: Links; Views; Web; Web server adapter; Command line (composition root)
