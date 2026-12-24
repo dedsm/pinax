@@ -134,7 +134,9 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   saying what it left out and why, and the gate takes that as its full check too. Any other change, or one of both
   classes' files, runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
   compile cache's key is new).
-  `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
+  `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files) and
+  `scripts/mac-paths` (CI does not: a tree that differs by an epic alone gives the Mac package the same store path, one
+  that differs by a crate's source, `flake.lock` or git-crypt's patch another).
 - `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that
   commit holds them); `scripts/dev epic problems [--at <rev>]`: every epic's problems, which the gate asks of a change
   to the specs alone; it fetches the crates first, as `test` does, so it runs on a cargo home that never fetched them.
@@ -242,8 +244,12 @@ in the first share only when its compile cache's key is new, so the cache it sav
 and the loop's tests in a job of their own on Linux alone (D-038), which runs them only when the pull request or the push touches the loop's paths (`loopPaths`) and is no merge whose tree is its pull request head's, and otherwise ends in seconds, saying so, and the flake's checks in a package job per
 platform); a red run is fixed before the story merges. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
 which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
-which a machine that installs Pinax may read too (macOS's package is built by `.github/workflows/mac-package.yml` after each merge, which nothing waits for): Nix trusts only the public key the workflow pins, only a push to `main` (a merge) writes
-it, never a pull request's run (the package jobs, naming the environment `cachix`, which only `main` may deploy to), and a cache that is down or cold costs a build, never a failed job.
+which a machine that installs Pinax may read too. Nix trusts only the public key the workflow pins; only a run on `main`
+writes it, after a merge or at the hour, never a pull request's run (the package jobs and the Mac's job, naming the
+environment `cachix`, which only `main` may deploy to), and a cache that is down or cold costs a build, never a failed
+job. macOS's package is built by `.github/workflows/mac-package.yml`, which nothing waits for: after each merge and once
+an hour a Linux job asks Nix for its store path at `main`'s tip (`scripts/mac-wanted.mjs`), and a Mac is asked for only
+when the cache does not hold that path or gives no clear answer.
 CI's jobs without Nix download node's release archive from nodejs.org and, on macOS, hc's from releases.herdr.dev and
 GNU bash's release and its patches from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against the
 SHA-256 `.github/tools.env` pins (the flake's, from `nix/ci-downloads.nix`) and refused on a mismatch, never against a

@@ -1190,8 +1190,10 @@ export const ci = async () => {
     if (done.status === null || done.status === 126 || done.status === 127) fault(`gh ${args[0]} ${args[1]} could not run: ${(done.error || done.stderr).trim()}`)
     return done
   }
+  // CI's runs alone (ci.workflow), asked of GitHub so: a commit of the base also carries the Mac package's, which
+  // nothing waits for and none reruns, more of them each hour it stays the tip.
   const list = (commit = checked) => {
-    const done = gh(['run', 'list', '--commit', commit, '--json', 'databaseId,name,status,conclusion,url,attempt,createdAt,startedAt,updatedAt', '--limit', '50'], call * 1000)
+    const done = gh(['run', 'list', '--commit', commit, '--workflow', cfg.ci.workflow, '--json', 'databaseId,name,status,conclusion,url,attempt,createdAt,startedAt,updatedAt', '--limit', '50'], call * 1000)
     if (done.status !== 0) fault(`gh run list failed: ${done.stderr.trim()}`)
     return JSON.parse(done.stdout || '[]')
   }

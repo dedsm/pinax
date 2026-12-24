@@ -7,31 +7,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { changeTree, envOf, GIT_ENV } from './harness-check.mjs'
-import { CHECKOUT } from './harness.mjs'
+import { code, jobsOf, scriptOf, stepsOf as stepsIn, workflowText } from './harness-workflow.mjs'
 
-const workflow = () => fs.readFileSync(path.join(CHECKOUT, '.github/workflows/ci.yml'), 'utf8')
-// A job's lines, from its key under `jobs:` to the next one's.
-const jobsOf = (text) => {
-  const body = text.slice(text.indexOf('\njobs:\n') + '\njobs:\n'.length)
-  return Object.fromEntries(body.split(/^(?=  [\w-]+:$)/m).filter((b) => /^  [\w-]+:\n/.test(b)).map((b) => [b.slice(2, b.indexOf(':')), b]))
-}
-const code = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')
-// A job's steps, each its lines; an alias (`- *name`) stands for the step anchored `&name`.
-const stepsOf = (job) => {
-  const all = code(workflow())
-  const split = (block) => block.slice(block.indexOf('\n    steps:\n') + '\n    steps:\n'.length).split(/^(?=      - )/m).filter((s) => s.startsWith('      - '))
-  const anchored = Object.values(jobsOf(all)).filter((b) => b.includes('\n    steps:\n')).flatMap(split)
-  return split(code(job)).map((s) => {
-    const alias = s.match(/^      - \*([\w-]+)\s*$/m)
-    return alias ? anchored.find((a) => a.startsWith(`      - &${alias[1]}\n`)) : s
-  })
-}
-// A step's script, its `run: |` block.
-const scriptOf = (step) => {
-  const at = step.indexOf('        run: |\n')
-  assert.ok(at >= 0, `the step has a script: ${step}`)
-  return step.slice(at + '        run: |\n'.length).split('\n').map((l) => l.slice(10)).join('\n')
-}
+const workflow = () => workflowText('ci.yml')
 // The environment a job and its step declare, each expression answered as GitHub would for the event.
 const envFor = (job, step, event) => {
   const values = {
@@ -49,6 +27,7 @@ const envFor = (job, step, event) => {
   }
   return env
 }
+const stepsOf = (job) => stepsIn(workflow(), job)
 // How deep the job's checkout fetches for the event.
 const depthOf = (job, event) => {
   const checkout = stepsOf(job).find((s) => s.includes('actions/checkout@'))

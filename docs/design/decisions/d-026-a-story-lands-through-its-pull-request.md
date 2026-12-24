@@ -44,8 +44,9 @@ request merged with a merge commit.
    commits, read from the land record, never from `main`; the tally reads reports from before as it did.
 
 CI runs on each pull request into `main` and each push to `main`, one run per ref at a time (a pull request's older run
-cancelled). Cachix is written only by a push to `main` (the package jobs naming the `cachix` environment, whose branch
-policy admits `main` alone). A ruleset on `main` (no bypass actors) asks for a pull request, every CI check passing on
+cancelled). Cachix is written only by a run on `main`, after a merge or at the hour, never by a pull request's (the
+package jobs naming the `cachix` environment, whose branch policy admits `main` alone; `mac-package.yml`, at both, asks
+for a Mac only when the cache does not hold the Mac package's store path at `main`'s tip, or gives no clear answer). A ruleset on `main` (no bypass actors) asks for a pull request, every CI check passing on
 a branch up to date with `main` (strict), no force-push and no deletion. This change itself landed the old way, by a
 direct push (its CI run 50591997302 passed), before the ruleset existed. The ruleset is
 `main: stories land through pull requests (D-026)` (id 30027602, created 2026-12-20), its required checks the jobs as

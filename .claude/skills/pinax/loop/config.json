@@ -88,6 +88,8 @@
     "scripts/check.d/loop",
     "scripts/check.d/prose",
     ".github/workflows/ci.yml",
+    ".github/workflows/mac-package.yml",
+    "scripts/mac-wanted.mjs",
     ".github/actions/**",
     ".github/tools.env",
     "AGENTS.md",
@@ -253,7 +255,8 @@
     "poll": 15,
     "update": 120,
     "cacheStep": "^compile cache: (warm|partial|cold)$",
-    "loopJob": "^loop tests\\b"
+    "loopJob": "^loop tests\\b",
+    "workflow": "ci.yml"
   },
   "testSteps": {
     "about": "The ceiling of the steps the loop's tests run, summed over the suite when scripts/check.d/loop runs it whole, the steps that build each snapshot it starts at counted once whether they ran in this run or an earlier one: 2,124 before ST105 (measured on origin/main at 7c60f98; 1,599 when the story was written), 1,626 after it, which set it more than 350 below the count before.",

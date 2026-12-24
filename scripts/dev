@@ -57,7 +57,8 @@
 #       tree its pull request already passed, when its compile cache's key is new, so the cache it saves holds what
 #       pull requests then restore.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
-#       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks.
+#       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks,
+#       and scripts/mac-paths (what gives the Mac package another store path).
 #
 # test, check, draw, cargo and conform fetch the crates and the web app's npm packages first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
 # /etc and the system profile read-only, the checkout and the cargo home writable, a fresh empty home and /tmp, no
@@ -541,6 +542,7 @@ case $1 in
             # -L streams the build logs, so a long build shows progress and is never mistaken for a hung one.
             git ls-files -z --others --exclude-standard | xargs -0 -r git add --intent-to-add --
             nix flake check -L --option warn-dirty false
+            scripts/mac-paths
         fi
         ;;
     cargo)

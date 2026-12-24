@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# What makes Nix give the Mac package another store path, which is what decides whether the macOS package's workflow asks
+# for a Mac (scripts/mac-wanted.mjs): copies of this tree, each changed in one place, each asked its path. An epic leaves
+# it; a crate's source, flake.lock and git-crypt's patch each change it. `scripts/dev check --nix` runs it, since it asks
+# Nix, which the check's sandbox does not reach.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$PWD/tmp/mac-paths
+rm -rf "$work"
+mkdir -p "$work"
+
+# The tree Nix reads: every tracked file, as the working tree has it.
+copy() {
+    mkdir -p "$work/$1"
+    git ls-files -z | while IFS= read -r -d '' file; do
+        if [[ -e $file || -L $file ]]; then printf '%s\0' "$file"; fi
+    done | tar --null --files-from=- --create --file=- | tar --extract --file=- --directory="$work/$1"
+}
+path_of() {
+    nix eval --raw --no-write-lock-file "path:$work/$1#packages.aarch64-darwin.default.outPath"
+}
+
+copy base
+base=$(path_of base)
+failed=0
+# expect <same|another> <name> <what differs>
+expect() {
+    local got how=another
+    got=$(path_of "$2")
+    [[ $got != "$base" ]] || how=same
+    if [[ $how == "$1" ]]; then
+        echo "mac package: a tree that differs by $3 gives $how path"
+    else
+        echo "mac package: a tree that differs by $3 gives $how path, not $1: $got" >&2
+        failed=1
+    fi
+}
+# replaces <name> <file> <sed program>: the change, which must change the file.
+replaces() {
+    copy "$1"
+    sed "$3" "$work/$1/$2" >"$work/changed"
+    if cmp -s "$work/changed" "$work/$1/$2"; then
+        echo "mac package: $3 changed nothing in $2" >&2
+        exit 1
+    fi
+    cp "$work/changed" "$work/$1/$2"
+}
+
+replaces epic docs/design/epics/ep16-build-loop.md '1s/$/ (changed)/'
+expect same epic "an epic"
+replaces crate crates/pinax-cli/src/main.rs '1s/^/\n/'
+expect another crate "a crate's source"
+replaces patch nix/git-crypt-short-files.patch '1s/^/A changed patch.\n/'
+expect another patch "git-crypt's patch"
+# crane locked at its v0.20.0 in place of the revision flake.lock holds.
+replaces lock flake.lock '/"crane": {/,/"original"/ {
+    s|"lastModified": [0-9]*|"lastModified": 1734808813|
+    s|"narHash": "[^"]*"|"narHash": "sha256-3aH/0Y6ajIlfy7j52FGZ+s4icVX0oHhqBzRdlOeztqg="|
+    s|"rev": "[^"]*"|"rev": "72e2d02dbac80c8c86bf6bf3e785536acf8ee926"|
+}'
+expect another lock "flake.lock"
+
+rm -rf "$work"
+exit "$failed"

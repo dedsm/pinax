@@ -122,3 +122,28 @@ test('a change to the specs alone pushed by hand still gets its CI verdict and i
   assert.match(report.out, /^specs spec-[0-9a-f]{12} landed/m)
   assert.equal(nextOf(w).step, 'done')
 })
+
+// A commit of main carries the macOS package's runs beside CI's, which nothing waits for and none reruns: here a red
+// one, one waiting for a Mac and one that never got a runner.
+test('ac151c: ci on a commit of main neither waits on, fails on nor reruns a run of the Mac package', () => {
+  const w = world('hand-push-mac', { at: 'ready' })
+  w.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
+  const mac = (databaseId, status, conclusion) => ({ databaseId, name: 'mac package', status, conclusion, url: `https://ci/${databaseId}`, attempt: 1 })
+  // The hourly runs pile up on main's tip while it stays the tip: more of them than one listing holds, newer than CI's.
+  const hourly = Array.from({ length: 60 }, (_, i) => mac(100 + i, 'completed', 'success'))
+  w.answers({
+    'runs.json': [
+      ...hourly,
+      { databaseId: 1, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/1' },
+      mac(2, 'completed', 'failure'),
+      mac(3, 'queued', ''),
+      mac(4, 'completed', 'cancelled'),
+    ],
+    'jobs-4.json': { jobs: [{ name: 'package (macos, cache)', status: 'completed', conclusion: 'cancelled', steps: [] }] },
+  })
+  const ci = w.loop('ci')
+  assert.equal(ci.status, 0, ci.out + ci.err)
+  assert.match(ci.out, /passed/)
+  assert.doesNotMatch(fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8'), /^run rerun/m, 'no run is rerun')
+  assert.equal(nextOf(w).step, 'report')
+})

@@ -51,7 +51,7 @@ the gate, once per commit, and what a pull request and a landing ask of it.
 - `titleOf` 831–850
 - `describe` 889–916
 - `land` 941–1025
-- `ci` 1138–1350
+- `ci` 1138–1352
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).

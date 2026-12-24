@@ -39,7 +39,9 @@ test("a red run whose failing jobs failed at the head it was stacked on, another
   w.land({ 'crates/pinax-kernel/src/again.rs': 'fixed by ST09\n' }, 'fix(kernel): ST09 is green again')
   w.sh(['git', 'fetch', '-q', 'origin'])
   const fixed = w.sh(['git', 'rev-parse', 'origin/main'])
-  w.answers({ [`runs-${fixed}.json`]: runOf(7, 'success') })
+  // The macOS package's runs on that commit, which nothing waits for and none reruns: red, or waiting for a Mac.
+  const mac = (id, conclusion, status = 'completed') => ({ ...runOf(id, conclusion)[0], name: 'mac package', status })
+  w.answers({ [`runs-${fixed}.json`]: [...runOf(7, 'success'), mac(9, 'failure'), mac(10, '', 'queued')] })
   const again = w.loop('ci')
   assert.equal(again.status, 0, again.out + again.err)
   assert.match(again.out, /passed since at .*run land, which has GitHub rebase pull request #5 onto it/)

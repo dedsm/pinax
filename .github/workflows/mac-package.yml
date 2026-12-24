@@ -1,19 +1,19 @@
 name: mac package
 
-# The macOS package in the binary cache, built after each merge, so a Mac that installs Pinax downloads it. A workflow of
-# its own: nothing requires it or waits for it (the loop follows a pull request's head, which this never runs on), so a
-# macOS runner that never comes costs a Mac its own build and holds no change.
+# The macOS package in the binary cache, so a Mac that installs Pinax downloads it. A workflow of its own: nothing
+# requires it or waits for it (the loop follows a pull request's head, which this never runs on), so a macOS runner that
+# never comes costs a Mac its own build and holds no change. It runs after each merge and once an hour, each time for
+# main's tip then: a Linux job asks Nix for the Mac package's store path and the cache whether it holds it
+# (scripts/mac-wanted.mjs), and a Mac is asked for only when it does not, or gives no clear answer. So a package no Mac
+# took is asked for again by the next hour's run, and nothing is rerun by hand.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 * * * *'
 
 permissions:
   contents: read
-
-# The newest merge is the one worth building: it takes the place of an older one, waiting for a runner or building.
-concurrency:
-  group: mac-package
-  cancel-in-progress: true
 
 # The cache and its key are ci.yml's, which says who writes it and how it is trusted.
 env:
@@ -21,13 +21,39 @@ env:
   CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=
 
 jobs:
+  wanted:
+    name: does the cache hold the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      wanted: ${{ steps.ask.outputs.wanted }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = false
+      - id: ask
+        run: node scripts/mac-wanted.mjs "https://${{ env.CACHIX }}.cachix.org"
+
   package:
     name: package (macos, cache)
+    needs: wanted
+    if: needs.wanted.outputs.wanted == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
     environment: cachix
+    # One Mac at a time. A build in progress is never cancelled; of the runs waiting for it GitHub keeps the last, and
+    # whichever it keeps builds main's tip as it is when a Mac takes it.
+    concurrency:
+      group: mac-package
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
           extra_nix_config: |
@@ -42,4 +68,5 @@ jobs:
           name: ${{ env.CACHIX }}
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipAddingSubstituter: true
+      # A package the cache has come to hold since the question is downloaded, not built.
       - run: nix build .#default --no-link --print-build-logs

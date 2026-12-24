@@ -80,7 +80,8 @@ finds it in the base by its patches. A red run whose failing jobs failed the sam
 another story's commit, is that run's: `ci` records it (`inherited`) with no verdict against this one, and passes once
 the base's CI passes at a commit that holds this head, for a pull request one past the head it was stacked on
 (`passed_at`), the record still following this head; `land` then finds the branch behind and has GitHub rebase it, its
-checks followed again.
+checks followed again. `ci` follows, judges and reruns the runs of the one workflow the config's `ci.workflow` names, never
+the Mac package's, which nothing waits for and a commit of the base carries beside CI's.
 
 `ci` follows GitHub's runs for a story's head, returning within its bound with a run still going reported as still
 running; red reads nextest's JUnit report (`scripts/dev test --junit`), and node's for the loop's own tests, so the
@@ -320,7 +321,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   whole (`ceiling`), each snapshot's own steps counted once, and how it was set (`about`).
 - `base`, `launcher`, `records`, `recordsBranch`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check, test and draw argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
-  checks of its own) and, in `nix`, the flag that adds the flake's checks to the check.
+  checks of its own) and, in `nix`, the flag that adds the flake's checks to the check (and, after them,
+  `scripts/mac-paths`, which asks Nix what gives the Mac package another store path).
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
   The gate runs the full check once and counts a done command equal to it from that run; a done check that names
   `scripts/dev check --nix` makes that one run the check with the flake's checks, counts the command from it, recorded as
@@ -809,9 +811,11 @@ one waits; the flake's checks run in a package job per platform. Compiled depend
 their own, the Cachix cache `dedsm-pinax`, which a machine that installs Pinax may read too (the flake names no
 cache): it holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, built in a
 derivation of their own by crane in `nix/package.nix`, and the package). Nix takes from it only paths signed by the
-public key the workflow pins; only the package jobs write it (macOS's in a workflow of its own, `mac-package.yml`,
-which nothing waits for), on a push to `main` alone, naming the environment
-`cachix` that only `main` may deploy to, the token given to their push step alone. A cache that is down or slow fails no
+public key the workflow pins; only the package jobs write it, on a run on `main` alone, after a merge or at the hour,
+never a pull request's, naming the environment `cachix` that only `main` may deploy to, the token given to their push
+step alone. macOS's is in a workflow of its own, `mac-package.yml`, which nothing waits for and which runs after each
+merge and once an hour: its Linux job asks Nix for the Mac package's store path at `main`'s tip and the cache whether it
+holds it (`scripts/mac-wanted.mjs`), and a Mac is asked for only when it does not, or gives no clear answer. A cache that is down or slow fails no
 job: Nix builds what it cannot fetch, giving up on a cache it cannot reach after 5 s and on a download that stalls
 after its own timeout, and a failed push is not the job's failure. A cold cache (empty, or after a change to
 `flake.lock`, `flake.nix`, `nix/package.nix`, the lockfile or a manifest; the loop never names a package job cold, as
