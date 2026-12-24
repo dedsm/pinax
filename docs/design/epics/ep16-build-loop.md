@@ -2612,3 +2612,54 @@ for, until the product's next stories are planned; none is written for its sake.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST124: Loop XLVIII: reviewers cost less and wait less, and a spec that breaks its epic never lands
+
+Six changes of the loop, accepted on 2026-12-24: the retro's P71 to P74, and two met that day. The first four keep each
+reviewer a change is due and each form a test covers. ST119's spec landed with text the epic reader refuses, which stopped
+every story of its epic until a build corrected it. And EP18's spec was read by the architecture reviewer three times more
+after the only findings left were low ones about single sentences.
+
+- **AC124a** `test`: (P71) each session the loop starts for a reviewer or for the retro's proposer has
+  `FORCE_PROMPT_CACHING_5M=1` in its environment and no variable that asks for the hour, whatever the environment the
+  loop runs in holds. The builder's own session, and a person's, keep what they had.
+- **AC124b** `test`: (P72) reviewers already due start in one `review run`: the security reviewer beside the general one
+  when the declared risk or a floor the diff's paths set is high before any re-rating, its brief giving that as the
+  reason, and the reviewer of the fixes beside a reviewer called again by the same fixes. Where only the general
+  reviewer's re-rating makes the story high, security still comes after it; the audit stays last. Each reviewer due
+  before this change is due after it.
+- **AC124c** `test`: (P73) the span of a change to the specs alone starts no earlier than the first edit made since the last
+  commit, other than the run's own, that touched the same path in the base the change started from. Example: an epic edited on
+  Monday for a change landed on Tuesday, then edited on Thursday for another, starts the second at Thursday, reported
+  before or after its own merge, and with another lane's landing on that epic in between. A build's span is as it was.
+- **AC124d** `test`: (P73) the reports of spec-88f3729d56bc, spec-2dc9ff9ef9ee, spec-8bda9925a775 and spec-109de865f7c4 stay as
+  they were written, and the tally leaves them out of what writing and reviewing stories costs, naming each and why.
+- **AC124e** `check`: (P74) every form of a doc example tested before is tested after, committed and not, as are the check with
+  no example at all and one with a failing example, and the loop's suite starts at least 20 whole runs of the check fewer.
+- **AC124f** `test`: the gate refuses a change to the specs alone that gives any epic, one it does not touch included, a problem
+  the epic reader did not have with the base, naming the epic and the problem. Examples: an open story whose text names a
+  source path is refused before any review, and so is a new story whose id another epic holds; a change to an unrelated
+  epic lands while a problem already on the base stands, which the gate names and does not refuse.
+- **AC124g** `test`: in a change to the specs alone, a reviewer its paths call is not called again by fixes that answer low
+  findings alone. It is called again, as now, by a fix of a medium or higher finding, whoever made it, by a commit that
+  answers no finding, and by any change to the declaration. Example: two low findings on a decision record, fixed in one
+  commit, leave the change ready once gated. A story's build keeps its rule.
+- **AC124h** `check`: a review of this build, run by the loop as the story leaves it, wrote nothing to its cache at the hour's
+  rate, by its own record.
+- **AC124i** `doc`: D-035, amended, says which cache a reviewer writes and what that review recorded. The loop's README, and the
+  skills where they say it, tell the order reviewers start in, when a change to the specs alone starts being counted, which reports
+  the tally leaves out, what the gate asks of the epics and when a reviewer of specs is called again. D-031 says where the
+  scan of doc examples is.
+
+Expectations: about $1.40 less on an M story at medium risk, $0.90 on an S and $0.40 on an XS (P71); 2 minutes less on an M
+(P72); about 30 CPU seconds less in the loop's suite (P74); EP18's spec would have had three architecture reads fewer.
+
+- **Size**: M: six small changes of the loop in one story, since each alone would pay a build's fixed cost for little; each is
+  named, tested and could be reverted by its own commits.
+- **Risk**: high: AC124b and AC124g change when a review is due, and the guarantee of a review must hold for all but the
+  case AC124g names; `.claude/**` alone would be medium.
+- **Status**: open
+- **Depends on**: ST119
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
