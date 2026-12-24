@@ -19,6 +19,7 @@ can reach it.
 
 - **AC1** `check`: The types the app reads are generated from Pinax's own, and a stale one fails the check.
 - **AC2** `person`: Over a working day, the day and the pages are read in the browser rather than in files.
+- **AC3** `person`: A request typed in a session beside a page changes that page before the person's eyes, marked.
 
 ## Reference
 
@@ -136,7 +137,8 @@ Every page of the store is read in the browser, with what links to it and how it
 
 ### ST122: What changed shows itself, marked
 
-A change to the store, whoever makes it, appears on the open screen within a moment, marked where it stands.
+A change to the store, whoever makes it, appears on the open screen within a moment, marked where it stands. Two small corrections of the
+day, met in the browser on 2026-12-24, ride with it, since it changes that screen: its count and its heading.
 
 - **AC122a** `test`: a page changed by another `pinax`, an editor or git, committed or not, reaches an open browser with no
   reload and nothing done in it. The message to the browser names what changed and holds none of its text. A write that
@@ -150,6 +152,11 @@ A change to the store, whoever makes it, appears on the open screen within a mom
 - **AC122d** `test`: a change to nothing the open screen shows, or to a part of it scrolled out of view, moves nothing: a line names the
   page and offers to show it.
 - **AC122f** `person`: a change made in a terminal beside the browser is seen as it is made, with no wait worth noticing.
+- **AC122g** `test`: the day's count leaves out no row that says it is due: `due soon` counts each item inside its lead, picked or
+  not, as AC125a has it, and each other pick whose first column says it is due today, tomorrow or in some days, once.
+  Examples: with a lead of 3, picks overdue and `Due in 4 days` read `1 overdue, 1 due soon.`; with one pick at most, an
+  item overdue and one due tomorrow that the list has no room for read the same. The list has no visible heading; it
+  keeps its name for a screen reader.
 - **AC122e** `test`: a store locked while the browser is open replaces every screen with the locked page.
 
 - **Size**: M: one behaviour across every screen, its rules in one place.
@@ -157,7 +164,7 @@ A change to the store, whoever makes it, appears on the open screen within a mom
 - **Status**: open
 - **Depends on**: ST121
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_day.rs` passes, then `scripts/dev check`
 - **Contexts**: Views; Web; File system adapter; Web server adapter; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -181,12 +188,12 @@ A Claude Code session started from a page runs beside it, and outlives the brows
   `tasks.enabled` is there.
 - **AC123e** `test`: with no hc (`PINAX_HC`, then the PATH), or one of another protocol generation than 1, the app works and says in the
   session's place what is missing. With `SKIP_PINAX_HOOK` unset, the session gets the store's own start hook, as any.
-- **AC123f** `person`: a request typed in the session changes the open page, and the change is seen beside it, marked.
+- **AC123f** `person`: a session is worked in beside a page as in a terminal, and a request typed in it changes the page's file.
 
 - **Size**: M: one capability over one new outside program.
 - **Risk**: high: the browser can type into a program that acts as the person.
 - **Status**: open
-- **Depends on**: ST122
+- **Depends on**: ST121
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Configuration; Web; Web server adapter; Command line (composition root)
