@@ -229,3 +229,27 @@ program whole, as a paste; a page's name reaches the agent as a name; and who fi
 - **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/where.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Web; Command line (composition root)
 - **Commands**: `pinax web`, `pinax where`
+
+### ST133: The app opens while the store is being unlocked
+
+A page of the app opens, and says what it waits for, while a request waits on another command that is unlocking the store. Found on
+2026-12-24 by a test that timed out: requests are answered one at a time, so a screen that waits for the unlock held back the app's
+own files, and a reload stayed blank until the unlock ended.
+
+- **AC133a** `test`: while an unlock is held and an open screen waits for it, the app's files, its address and the key's exchange are answered
+  at once, in that browser and in another. Example: the store's lock is held, a change makes the open screen ask again, and a reload then loads the app, not a blank page.
+- **AC133b** `test`: while another command is unlocking the store, the screen is today's locked one, `Locked store`, whose text says `Another command is
+  unlocking the store. This page opens when it is done.` and gives no command. When the unlock ends with the store readable, the page
+  shows with no reload. When it ends with the store still locked, or the wait passes the bound the glossary gives a load, the screen is
+  what it is now in that case: the locked store with its message and its command. How the screen looks is not changed here.
+- **AC133c** `test`: with one browser waiting and then closed, another browser's page opens as soon as the unlock ends. An interrupt
+  while a request waits ends the run at once, as now. No answer shows a store half unlocked.
+
+- **Size**: S: one behaviour of the server, and one more text of a screen the app has.
+- **Risk**: high: it changes when the store is read beside an unlock, and what a request without the token is answered meanwhile.
+- **Status**: open
+- **Depends on**: ST128
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Contexts**: Web; Web server adapter; Command line (composition root)
+- **Commands**: `pinax web`
