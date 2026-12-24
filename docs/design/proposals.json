@@ -3920,6 +3920,306 @@
       },
       "prices": "2026-12-21",
       "state": "open"
+    },
+    {
+      "id": "P71",
+      "retro": "2026-12-24T09:45:23.662Z",
+      "kind": "reviewer runner",
+      "title": "The reviewers and the retro's proposer that the loop starts itself write their cache at the 5-minute rate: readerOnce sets it in their own process's environment, and the builder and a person's own sessions keep the 1-hour cache",
+      "why": "Before D-035 a reviewer was a subagent, whose cache writes went at the 5-minute rate. Since D-035 it is a `claude -p` session of its own, and the tally's figures say most reviewer writes are now billed at the 1-hour rate, 1.6 times as much. A reviewer runs start to end with no one to wait for, so it has little use for an hour's cache. Reviewers are now 45% of the counted dollars, and two thirds of that is cache writes. This is not P18, dropped because a 5-minute cache would reach a person's own conversations in the checkout: the variable is set only on the child process, and config.cache stays as it is. To check first: from memory, Claude Code's variable is FORCE_PROMPT_CACHING_5M (with ENABLE_PROMPT_CACHING_1H removed from the child's environment). I could not test it here. One real run's transcript should show ephemeral_1h_input_tokens at 0 before it lands. D-035 names a rise in a reviewer's cost per review as a ground to reverse it; this removes that cause.",
+      "arithmetic": "Roles over 20 builds: $270.12 in all, reviewers $122.41 (45.3%), their cache writes $79.82 (65.2% of that). Write tokens per role = its tokens less its reads, output and input, each derived from its dollars at the config's rates. Dollars per million written, against 5.00 (5-minute) and 8.00 (1-hour) on Opus, 2.50 and 4.00 on Sonnet: architecture 2.38M tokens at $7.47, security 0.78M at $7.61, general 2.74M at $6.88, tests 1.82M at $6.77, audit 3.05M at $3.55, fix 2.51M at $3.58, docs 1.53M at $3.39. So about 60 to 87% of each role's writes were at the hour's rate, the window mixing subagent and `claude -p` runs. All at 5 minutes would have cost: architecture -$5.88, general -$5.15, tests -$3.22, audit -$3.19, fix -$2.70, security -$2.03, docs -$1.36, about -$23.5 over the 20 builds. For a build whose reviewers all run through `claude -p`: 0.453 x 0.652 x 0.375 (1 - 5/8) = 11% of its dollars. On health's medians: M medium $12.66 gives -$1.4, M high $22.47 gives -$2.5, S medium $7.67 and S high $11.17 give -$0.85 to -$1.24, XS medium $3.67 gives -$0.4. The risk is a gap over 5 minutes between two requests of one reviewer: it rewrites about 80k to 100k tokens, $0.40 to $0.50 on Opus. The tally does not record those gaps. It adds no agent.",
+      "files": [
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/test/reader-runs.test.mjs",
+        ".claude/skills/pinax/README.md",
+        "docs/design/decisions/d-035-the-loop-starts-its-own-reviewers.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/reader-runs.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-035-the-loop-starts-its-own-reviewers.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -1.5
+        },
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": -1.4
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.9
+        },
+        {
+          "size": "XS",
+          "measure": "dollars",
+          "change": -0.4
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It changes only the environment of the child process, not what a reviewer reads, may run or answers; lib.mjs enforces red, land, the done check and the risk floor, none of which this code path touches. One real run must confirm the variable first."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P72",
+      "retro": "2026-12-24T09:45:23.662Z",
+      "kind": "step order",
+      "title": "Reviewers that are already due start in one round: security beside the general review when the risk is high before it, and the reviewer of the fixes beside the architecture reviewer called again",
+      "why": "brief.mjs's state() names these one after another. Security waits for the general review even when the declared risk or the diff's floors already make the story high, although a re-rating never takes the risk below them. An architecture re-read is returned alone, and the reviewer of the fixes is named only after it, although the same fixes owe both. Each extra round is a wait, a set of findings, a commit, a gate and builder requests at its largest context. `review run` already starts several kinds side by side. Security would still wait where only the general re-rating can make the story high, and the audit stays last. The cost: when the architecture re-read finds something, the reviewer of the fixes reads once more than today.",
+      "arithmetic": "Runs, counted from each role's StructuredOutput and SubagentHandback calls (failed runs may be among them): architecture 31 in 10 builds, so up to 21 re-reads; fix 50 in 20 builds, 2.5 a build; security 4 in 4 builds. The builder's M steps over 7 builds: `review run` 165 requests for $17.03, $0.103 each at a mean context of 255k; gate 118 requests for $8.38, $0.071 each at 258k, 16.9 a build. A round saved, taken as 3 review-run and 2 gate requests (my assumption), is about $0.45. At high risk, security's findings fixed in the general review's round also save up to one fix read ($13.14 / 50 = $0.26), about $0.7 on such a build. Against that, an extra fix read of $0.26 where the architecture re-read finds something, so the architecture half is near zero in dollars and is there for the wait. Only some M builds have either case, so the M median is set at -$0.2. Minutes: the tally does not record a reviewer's or a round's wall, so -2 is my estimate of one reviewer's wait and one gate saved, set against M medians of 46.6 (medium) and 60.4 (high) build minutes. It adds no agent or kind; cache writes change only by the fix reads above, about 50k tokens each (2.51M / 50).",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/skills/review/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/review-architecture.test.mjs",
+        ".claude/skills/pinax/test/review-fixes.test.mjs",
+        ".claude/skills/pinax/test/review-rerating.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/review/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-architecture.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-fixes.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-rerating.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -2
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.2
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "Every reviewer due today stays due, but it reorders the review guarantee's state machine in brief.mjs, and the security brief's reason must come from the declared risk or the floors when no re-rating exists yet."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P73",
+      "retro": "2026-12-24T09:45:23.662Z",
+      "kind": "measure",
+      "title": "A change to the specs alone is charged from the first edit that belongs to it: an edit of the same path made before the last commit to that path that is not the run's own, in the base the change started from, is an earlier change's, never this run's start",
+      "why": "`spec_runs` serves one decision, what writing and reviewing stories costs, and one run measured by today's code makes its total unreadable. In a long driving session, span.mjs's firstWrite takes the session's first edit of any path the change touches. An epic or the proposals list edited days earlier for a change that already landed therefore starts the span, and whatever the session did since outside another reported run is charged to the spec change, retros and other agents included. The code allows this and spec-109de865f7c4 fits it; its transcript was not read to confirm it. Three older reports (spec-88f3729d56bc, spec-2dc9ff9ef9ee, spec-8bda9925a775) are as wrong from another cause, which P10 fixed after they were written: they need correcting or leaving out, which this rule does not do. An earlier report of the same run would still never be made to start later.",
+      "arithmetic": "The tally's 59 spec runs sum to $708.14. spec-109de865f7c4, the one long run measured by today's code, is $418.40 in 15,729.6 min (builder $222.51, agent $144.08, retro $40.68), 59% of the total. The three older reports P10 names add $134.07 (spec-88f3729d56bc $95.55 in 1,902.8 min, spec-2dc9ff9ef9ee $28.75 in 1,161.6 min, spec-8bda9925a775 $9.77 in 1,396.1 min), 19%. The other 55 sum to $155.67, $2.83 each on average. The median of all 59 is $1.87, so only the total and the split by role mislead. Spec runs are never in health, so no build's figure moves: expected change 0.",
+      "files": [
+        ".claude/skills/pinax/loop/span.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/test/report.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/span.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "span.mjs and report.mjs enforce the judge, and a build's span must not move with this. A run is reported after its own squash is on main, and another lane may land on the same path meanwhile, so the bound is the base the change started from; how that base is known after a rebase needs settling, and so does whether the four kept reports are corrected or left out."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P74",
+      "retro": "2026-12-24T09:45:23.662Z",
+      "kind": "test speed",
+      "title": "The doc example scan is a script of its own that scripts/dev calls, and dev-check.test.mjs asks it for its verdict on each form instead of running a whole stand-in check twice a form",
+      "why": "dev-check.test.mjs is the loop suite's critical path and its costliest file, locally and on both CI runner kinds. Most of it is one test, ac99b, which runs the whole of `scripts/dev check` on a planted tree twice for each of 14 ways to write a doc example, though what varies is only the answer of doc_examples, one git grep in scripts/dev. The same file's ac97b already works the cheaper way: a few whole checks show that scripts/dev acts on the verdict, and the other edges ask for the verdict itself. Every form stays tested, committed and not; one form keeps both whole runs, and the failing example keeps its own.",
+      "arithmetic": "Whole stand-in checks the file starts, counted from its code: 51 (the shares test 3, the phases test 2, ac97a 5 and 2, ac97b 3, ac99a 2, ac99b 34), of which 28 are ac99b's 14 forms run twice. Keeping 2 of the 28 removes 26 of 51. The file took 59.8 CPU s in ST119 (67.2 in the costliest list). At an even cost per run, my assumption, that is 1.17 CPU s each, so about -30 CPU s a run of the loop's suite on machine-a84dafd2649ac852, 2.7% of its 1,109.0. The suite's local critical path would become loop-class.test.mjs at 45.4 CPU s. On CI the file's wall would fall from 21.3 s to about 11 s on Linux x64, and from 39.7 s to about 20 s on macOS arm64 if those jobs return. The loop job's wall gains less, since files run side by side. Only builds that touch the loop's paths run this suite, and build minutes move by seconds, so the expectation is 0.",
+      "files": [
+        "scripts/dev",
+        "scripts/doc-examples",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/test/dev-check.test.mjs",
+        ".claude/skills/pinax/test/harness-check.mjs",
+        "docs/design/decisions/d-031-own-code-is-explained-in-a-record.md"
+      ],
+      "facts": [
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "scripts/doc-examples",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/dev-check.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/harness-check.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-031-own-code-is-explained-in-a-record.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "The scan moves unchanged and every form keeps a test. config.json changes only to add the new script to loopPaths, which the risk floor reads, so a change to it still runs the loop's tests."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }
