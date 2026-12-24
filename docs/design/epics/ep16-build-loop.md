@@ -2711,3 +2711,45 @@ fewer stories that only correct how an earlier one looks (ST125 cost $10.36 and 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST150: Loop L: a change is called reviewed only when it was, and a failure says what failed
+
+Seven faults met on 2026-12-24 while the web app's stories were written and built. The first let two whole stories, ST145 and
+ST146, land with no reviewer having read them: they were committed onto a change whose review was over, and `next` called
+it gated and reviewed. A review of them afterwards found three high findings.
+
+- **AC150a** `test`: in a change to the specs alone, the spec reviewer is due again when a commit made after its last brief answers no
+  finding, adds or removes a story, or changes the text of a story that none of the findings it answers is about; `next`, `ready`
+  and `push` each refuse until it ran. That second brief is those commits alone, with the stories they touch. The re-read a fixed
+  critical or high finding owes stays as it is, its brief included, and where both are due one run of the whole change is both.
+  Examples: two stories added after every finding was answered are read before the change can land; a commit that fixes a low
+  finding of one story and rewrites a criterion of another calls the reviewer; one that fixes two medium findings in the
+  stories they are about calls nobody.
+- **AC150b** `test`: `docs/design/web-app/**` is of the config's `documents`: a change of the specs that adds a picture runs, in the
+  gate and on CI, the checks a change of documents runs, and no test. A build whose change holds code runs all of them.
+- **AC150c** `test`: a gate that fails names each check and each test that failed, in its record and in what it prints. A test whose
+  output holds a conformance check's own line of failure has that line beside its name. Example: `prose::ac119i_the_checkout_passes`
+  fails since `prose` refused a comment in `work.rs`: the gate prints the test's name and the line of `prose` that names the file.
+- **AC150d** `test`: after a push refused because `main` moved, `next` names the rebase and the gate, not the push.
+- **AC150e** `test`: `drive/spec-land` waits while a story's pull request is open, saying which, for 40 minutes or the time it is given;
+  when that runs out it lands nothing and ends with 1. It ends 0 only when the change is merged, and its last line says `landed`,
+  or what stopped it. A step that refuses ends it there.
+- **AC150f** `test`: `drive/start` prints why the loop refused a start, and `drive/watch` ends with 1 for a session that is not there or
+  that ended with no report.
+- **AC150g** `test`: the workflow that builds the Mac package cancels no run in progress: its group, without `cancel-in-progress`, lets
+  the one running finish and keeps only the last of those waiting, as GitHub does for a group.
+- **AC150h** `doc`: the loop's README and the drive skill say when a spec is read again, what a picture's change runs and how the
+  driving scripts end; AGENTS.md and the workflow's comments list the pictures and the guide among the documents, and say
+  that the Mac package is built after a merge, the last of several that wait.
+
+Expectations: no story lands unread; a spec with pictures takes minutes less on CI; two CI runs fewer for each build that lands
+beside a spec.
+
+- **Size**: M: a declared bundle of seven small changes of the loop, bound by the fixed cost of a build, which each alone would pay;
+  each is reverted by its own commits.
+- **Risk**: high: AC150a changes when a review is due and AC150b which checks a change skips.
+- **Status**: open
+- **Depends on**: ST127
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
