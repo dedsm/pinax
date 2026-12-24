@@ -37,8 +37,8 @@ loop last knew (`push.json`'s `pr_head`), or on GitHub's own rebase of that head
 request's checks, the runs of the head it holds now. `land` merges it once they passed (`gh pr merge --merge`, the
 merge's subject the squashed commit's title and the pull request's number, its body the short description and the
 trailers) and resets the checkout to `origin/main`, writing `land.json`. A branch GitHub refuses as behind `main` is
-rebased by GitHub (`gh pr update-branch --rebase`, no local rebase and no new gate: CI's full check on both platforms
-is the proof), its new head recorded and its checks followed again; a rebase GitHub cannot make sends the build to
+rebased by GitHub (`gh pr update-branch --rebase`, no local rebase and no new gate: CI's full check is the proof, on
+both platforms while the macOS jobs are on, the loop's tests on Linux alone (D-038)), its new head recorded and its checks followed again; a rebase GitHub cannot make sends the build to
 rebase, gate and push again. The report reads the story's own commits from `land.json`, never from `main`, which holds
 one commit of them, and records its pull request (`pull_request`: number, URL, branch), the squashed commit, the merge
 and those commits. The story's own commits stay in the clone under `refs/pinax/landed/<id>` (a local ref, never
@@ -356,7 +356,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   (`architecture`, on the declaration, its check and the decision records, which as docs raise no risk), and call
   again on a fix after its review that touches them, on the fixes since; `loopPaths`: the loop's own paths, one list
   (its scripts, skills, tests and agent, the dev and check scripts its tests drive, CI's workflow and actions, and the
-  docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read
+  docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop job read
   (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's
   paths; `documents`: the files whose change no build, test, flake or loop test reads (the specs' epics, the decision
   records, the architecture notes, the README), save any of the loop's paths, which a document never is
@@ -435,6 +435,12 @@ Everything that is Pinax's own is in `loop/config.json`:
   compile cache restored (`cacheStep`, a pattern whose group is `warm`, `partial` or `cold`); and the jobs that run the
   loop's tests (`loopJob`, a pattern of their names).
 
+## On macOS
+
+Developing Pinax on macOS is supported, its loop included. The loop is tested on Linux alone (D-038), so on macOS it may
+fail where Linux does not. An agent that meets such a failure fixes the loop rather than working around it, in a way
+that works on both platforms, not in a branch for macOS alone, the loop's tests still passing on Linux.
+
 ## CI and check time
 
 CI and check time are measures every change answers to, as its dollars and minutes are: the loop waits for CI before
@@ -465,7 +471,7 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
 - The tally sets beside each build its run's wall, its longest job, each job's wall and the check's wall per phase;
   `health` flags the latest build when its run passes the CI baseline by `health.ci.threshold`, a warm job is past its own median
   (its last `health.ci.last` warm runs) by the same threshold, or a loop share runs longer than every other job (add a
-  share, within GitHub's macOS runners, or make the tests cheaper); a job with fewer warm runs than that is set against
+  Linux share, or make the tests cheaper); a job with fewer warm runs than that is set against
   none, and named. It prints the `ceiling` once a run as the target, with the longest job's gap to it. A run with a cold job (not a partial one), about 110 s more once, is named, and left out of the
   baseline and the flags. The latest run is set only against runs of its class: its baseline and its jobs' medians
   among them, so a run of the loop's own files alone, whose check jobs end in seconds, is never set against a run of
@@ -757,18 +763,18 @@ time per pull request, its older run cancelled by its newer one, and each push t
 two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, balanced by the tests' measured time: the build in each,
 formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the
 last; on Linux a job of the name the
-ruleset on `main` requires, `check (linux, nix)`, passes when both shares did), and the loop's tests in jobs of
-their own beside it: one on Linux, two shares on macOS, each of which first fetches the pull request's or the push's
-base and asks `loop/touches.mjs` whether the push touches the loop's paths, and when it does not ends there, in
-seconds, in a step that says so. Each check job's first step decides what it runs and says so, before anything is
+ruleset on `main` requires, `check (linux, nix)`, passes when both shares did), and the loop's tests in a job of
+their own beside it, on Linux alone (D-038), which first asks `loop/touches.mjs` whether the push is a merge whose tree
+is its pull request head's, then fetches the pull request's or the push's base and asks whether the push touches the
+loop's paths, and when it is such a merge, or touches none, ends there, in seconds, in a step that says so. Each check job's first step decides what it runs and says so, before anything is
 installed: a pull request of documents alone runs their checks in share 1 and skips every other step (share 2 all of
 them), each job still a success for the ruleset; a pull request of the loop's own files alone skips every step of both
-shares but prose on Linux's share 1, ending in seconds, while the loop jobs run its tests (archcheck, which needs a
+shares but prose on Linux's share 1, ending in seconds, while the loop job runs its tests (archcheck, which needs a
 build, runs in the gate's full check); a push to `main` whose tree is its merged pull request head's, which
 passed on that tree, runs no tests, and in share 1 compiles (`scripts/dev check --no-run`: formatting, clippy, the build
 and the tests' build) only when its compile cache's key is new, so the cache it saves holds what pull requests then
-restore; any other pull request or push runs every check. With the macOS check's two shares and the macOS package job, a run holds five macOS
-jobs, as many as the runners a free account holds at once, so the `ci` step's record of each job's start shows whether
+restore; any other pull request or push runs every check. While the macOS jobs are on (off for now), a run holds three of
+them, the check's two shares and the package job, of the five runners a free account holds at once, so the `ci` step's record of each job's start shows whether
 one waits; the flake's checks run in a package job per platform. Compiled dependencies are cached by
 `Swatinem/rust-cache`, keyed by the lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of
 their own, the Cachix cache `dedsm-pinax`, and nothing outside CI uses it (no developer's machine; the flake names no

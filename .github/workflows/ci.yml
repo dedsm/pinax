@@ -48,15 +48,16 @@ env:
 # every other step, share 2 all of them, each job still a success for the ruleset; a pull request of the loop's own
 # files alone (the loop config's `loopOwn`: .claude/, AGENTS.md, the epics' index, the loop's epic and the decision
 # records the loop reads, none of which a Rust phase reads) skips every step of both shares but prose on Linux's share
-# 1, ending in seconds, while the loop jobs run its tests; a push to main (a merge) whose tree
+# 1, ending in seconds, while the loop job runs its tests; a push to main (a merge) whose tree
 # is its pull request head's, which passed on that same tree, runs no tests, and in share 1 compiles (clippy, the build
 # and the tests' build, `--no-run`) only when its compile cache's key is new, so the cache it saves holds what pull
-# requests then restore; any other pull request or push runs every check. The build loop's own tests run in jobs of
-# their own, which need only node and git: on macOS in two shares (scripts/check.d/loop --shard), so every test still
-# runs on both platforms, and only when the push touches the loop's paths (the loop config's loopPaths): each loop
-# job's first step asks, and otherwise ends it. A run then holds five macOS jobs, as many as the runners a free account
-# may hold at once; when five ran before (three loop shares then), the package job waited 79 s for one, so the ci
-# step's record of each job's start shows whether one waits. Linux runs the check in the flake's dev shell and builds
+# requests then restore; any other pull request or push runs every check. The build loop's own tests run in a job of
+# their own, which needs only node and git, on Linux alone (D-038: macOS is where developing Pinax is supported, its
+# loop best effort), and only when the push touches the loop's paths (the loop config's loopPaths) and is no merge
+# whose tree is its pull request head's: the loop job's first step asks, and otherwise ends it. While the macOS
+# jobs are on (off for now, below), a run holds three of them, two check shares and the package job, of the five a free
+# account may hold at once; the ci step's record
+# of each job's start shows whether one waits. Linux runs the check in the flake's dev shell and builds
 # the package in a job of its own. macOS runs the check with the tools the flake pins installed without Nix
 # (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this job too),
 # since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
@@ -68,7 +69,7 @@ env:
 # What the jobs without Nix download, each file checked against the SHA-256 .github/tools.env pins and refused on a
 # mismatch, never against a sum fetched beside it (the pins are the flake's: nix/ci-downloads.nix, written into tools.env
 # by scripts/check.d/tools --write): node's release archive for the runner's platform from nodejs.org
-# (.github/actions/node, NODE_SHA256_DARWIN_ARM64 and NODE_SHA256_LINUX_X64), in every loop job and the macOS check; and
+# (.github/actions/node, NODE_SHA256_DARWIN_ARM64 and NODE_SHA256_LINUX_X64), in the loop job and the macOS check; and
 # on macOS, whose bash is 3.2, GNU bash's release and its patches from ftp.gnu.org (.github/actions/bash,
 # GNU_BASH_SHA256 and GNU_BASH_PATCHES_SHA256, nixpkgs' own pins), built once and kept in GitHub's cache under its
 # version and source sum (the sums guard that build; a bash restored from the cache is not checked again). git-crypt is cloned at its tag and dstask fetched from its GitHub release, as before.
@@ -95,7 +96,7 @@ jobs:
       # .claude/skills/pinax/loop/touches.mjs --class answers for the range since its base, fetched here), whose
       # checks (prose, archcheck) run in share 1, the steps the Rust phases need skipped; `loop`, a pull request of the
       # loop's own files alone (the loop config's loopOwn), which no Rust phase reads, every step skipped but prose on
-      # Linux's share 1, the loop's tests running in the loop jobs; or `merge`, a push to main
+      # Linux's share 1, the loop's tests running in the loop job; or `merge`, a push to main
       # whose tree is its second parent's, the pull request head whose run passed on that same tree, which runs no
       # tests and compiles only when its compile cache's key is new, in share 1, so the cache it saves holds what pull
       # requests then restore. `run` is whether this share runs any step after this one; a skipped step is the job's
@@ -114,15 +115,14 @@ jobs:
             said=$(node .claude/skills/pinax/loop/touches.mjs --class --since "$BASE" 2>&1) || said="all: what the pull request touches could not be read: $said"
             echo "$said"
             case ${said%%:*} in documents | loop) what=${said%%:*} ;; esac
-          else
-            merged=$(git rev-parse -q --verify 'HEAD^2^{tree}' || true)
-            if [[ -n $merged && $merged == "$(git rev-parse 'HEAD^{tree}')" ]]; then what=merge; fi
+          elif [[ $(node .claude/skills/pinax/loop/touches.mjs --merge) == merge:* ]]; then
+            what=merge
           fi
           run=true
           case $what/${SHARE%/*} in
             documents/1) echo "Documents alone: this share runs the checks that read them (prose, archcheck); formatting, clippy, the build, the tests and the doctests are left out, and the steps only they need are skipped." ;;
             documents/*) run=false; echo "Documents alone: their checks run in share 1; this share's other steps are skipped." ;;
-            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests run in the loop jobs, prose in check (linux, 1/2), and archcheck, which needs a build, in the gate's full check (scripts/dev check)." ;;
+            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests run in the loop job, prose in check (linux, 1/2), and archcheck, which needs a build, in the gate's full check (scripts/dev check)." ;;
             merge/1) echo "A merge whose tree is its pull request head's, which passed: no tests run; clippy, the build and the tests' build run only when the compile cache's key is new, so the cache saved holds what pull requests restore." ;;
             merge/*) run=false; echo "A merge whose tree is its pull request head's, which passed: no tests run, and share 1 keeps the compile cache; this share's other steps are skipped." ;;
           esac
@@ -342,7 +342,7 @@ jobs:
         env:
           JOB: check (macos, ${{ matrix.share }})
         run: echo "name=junit-$(printf '%s' "$JOB" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
-      - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop jobs
+      - name: scripts/dev check --tests-share ${{ matrix.share }}, its loop tests in the loop job
         if: steps.what.outputs.run == 'true' && (steps.what.outputs.what != 'merge' || steps.cache.outputs.cache-hit != 'true')
         env:
           WHAT: ${{ steps.what.outputs.what }}
@@ -360,13 +360,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The build loop's own tests (scripts/check.d/loop), every share of them on each platform: node at the version the
-  # flake pins (.github/actions/node), the runner's git, and on macOS the flake's bash (.github/actions/bash), as the
-  # check job has them. Only when the push touches the loop's paths (the loop config's loopPaths), as the loop's own
-  # script answers (.claude/skills/pinax/loop/touches.mjs, run with the runner's node before anything is installed):
-  # the step fetches the push's base, which the checkout does not hold, and compares the range; a push that touches
-  # none ends the job there, in seconds, saying so, and one it cannot tell (a first push, a base it cannot fetch) runs
-  # them all. The jobs keep their names and run on every push, so a run's record lists them.
+  # The build loop's own tests (scripts/check.d/loop), every share of them, on Linux alone (D-038): node at the version
+  # the flake pins (.github/actions/node) and the runner's git. Only when the push touches the loop's paths (the loop
+  # config's loopPaths) and is no merge whose tree is its pull request head's, whose run passed on that same tree, as the
+  # loop's own script answers (.claude/skills/pinax/loop/touches.mjs, run with the runner's node before anything is
+  # installed): the step fetches the push's base, which the checkout does not hold, and compares the range; a push that
+  # touches none, or such a merge, ends the job there, in seconds, saying so, and one it cannot tell (a first push, a
+  # base it cannot fetch) runs them all. The job keeps its name and runs on every push, so a run's record lists it.
   loop:
     name: loop tests (${{ matrix.platform }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
@@ -376,16 +376,20 @@ jobs:
       matrix:
         include:
           - { platform: linux, os: ubuntu-latest, shard: 1/1 }
-          # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks.
-          # - { platform: macos, os: macos-latest, shard: 1/2 }
-          # - { platform: macos, os: macos-latest, shard: 2/2 }
     env:
       SINCE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
       - id: touches
         name: whether the push touches the loop's paths
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
+          if [[ $EVENT == push && $(node .claude/skills/pinax/loop/touches.mjs --merge) == merge:* ]]; then
+            echo "The loop's tests skipped: a merge whose tree is its pull request head's, which passed on that same tree."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ -z $SINCE ]]; then
             said="run: no base to compare with"
           else
@@ -405,9 +409,6 @@ jobs:
       - name: node at the version the flake pins
         if: steps.touches.outputs.run == 'true'
         uses: ./.github/actions/node
-      - name: bash at the version the flake pins (macOS ships 3.2)
-        if: steps.touches.outputs.run == 'true' && runner.os == 'macOS'
-        uses: ./.github/actions/bash
       - id: junit
         name: the artifact of this job's reports
         if: steps.touches.outputs.run == 'true'

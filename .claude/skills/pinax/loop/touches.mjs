@@ -1,5 +1,5 @@
 // touches.mjs: whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row
-// reads too), so scripts/check.d/loop and CI's loop jobs run the loop's tests only then (ST78); and, with --class, the
+// reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the
 // change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's
 // loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run
 // those alone, or all, every check. Run as the checkout has it, with node alone (CI's jobs run it before they install
@@ -9,6 +9,10 @@
 //                                              it, tracked or not: what the full check sees
 //   node touches.mjs [--class] --since <rev>   the range <rev>..HEAD: a push's, as CI sees it (with --class, the
 //                                              working tree's changes too)
+//   node touches.mjs --merge                   whether HEAD is a merge whose tree is its second parent's, the pull
+//                                              request head whose run passed on that same tree, which CI's jobs run no
+//                                              tests again for: `merge: <why>` or `other: <why>`, exit 0 (the checkout
+//                                              needs both parents)
 // Its first line is `run: <why>` or `skip: <why>`, with --class `documents: <why>`, `loop: <why>` or `all: <why>`, then
 // the paths that decided it, one a line: the loop paths the change touches (run the loop's tests), or with --class the
 // files outside both classes (all, or every file when it holds both kinds) or the change's files (documents, loop); it
@@ -19,10 +23,16 @@
 import { CLASS_WORDS, classOf, config, git, isDocument, isLoopOwn, matches } from './lib.mjs'
 
 const args = process.argv.slice(2)
+if (args.length === 1 && args[0] === '--merge') {
+  const tree = (rev) => git(['rev-parse', '-q', '--verify', `${rev}^{tree}`], { allow: true })
+  const head = tree('HEAD^2')
+  console.log(head && head === tree('HEAD') ? "merge: a merge whose tree is its pull request head's" : "other: not a merge whose tree is its pull request head's")
+  process.exit(0)
+}
 const classed = args[0] === '--class'
 const rest = classed ? args.slice(1) : args
 if (!(rest.length === 0 || (rest.length === 2 && rest[0] === '--since' && rest[1]))) {
-  console.error('usage: touches.mjs [--class] [--since <rev>]')
+  console.error('usage: touches.mjs [--class] [--since <rev>] | --merge')
   process.exit(2)
 }
 const since = rest[1] || null
