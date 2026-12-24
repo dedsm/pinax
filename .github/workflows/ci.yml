@@ -2,7 +2,7 @@ name: ci
 
 # A story reaches main as one squashed commit through a pull request, merged with a merge commit (D-026): CI runs on each
 # pull request into main, whose checks the ruleset on main requires to pass on a branch up to date with it, and on each
-# push to main (a merge), whose package jobs alone write the binary cache.
+# push to main (a merge), whose package jobs write the binary cache.
 on:
   push:
     branches: [main]
@@ -20,11 +20,11 @@ concurrency:
   group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# CI's Nix binary cache, the Cachix cache dedsm-pinax, used by CI alone: nothing configures it on a developer's machine,
-# and the flake names no cache (every Nix job sets accept-flake-config = false). It holds what the package jobs built on
+# CI's Nix binary cache, the Cachix cache dedsm-pinax, which a machine that installs Pinax may read too, by its own Nix
+# settings: the flake names no cache (every Nix job sets accept-flake-config = false). It holds what the package jobs built on
 # main: the patched git-crypt, the crates' dependencies (a derivation of their own, nix/package.nix) and the package.
 # Every Nix job reads it, trusting only this public key (CACHIX_KEY, pinned here, never fetched): Nix takes no path
-# from it that the key did not sign. Only the package jobs write it, and only on a push to main: there they name the
+# from it that the key did not sign. Only the package jobs, here and in mac-package.yml, write it, and only on a push to main: there they name the
 # environment `cachix`, which only main may deploy to, their push step alone is given the token (CACHIX_AUTH_TOKEN;
 # Cachix signs what it receives with the cache's key, which it keeps), and every action they run is pinned by its
 # commit. A pull request's jobs only read. A cache that is down or slow fails no job: Nix builds what it cannot fetch
@@ -215,7 +215,7 @@ jobs:
           echo "The Linux check's shares: $RESULT."
           [[ $RESULT == success ]]
 
-  # The flake's checks on each platform (the package builds and runs), and the cache's only writers: on a push to main
+  # The flake's checks on each platform (the package builds and runs), and, with mac-package.yml, the cache's only writers: on a push to main
   # each names the environment `cachix` and pushes what it built; elsewhere it names none and only reads.
   package:
     name: package (${{ matrix.platform }}, nix)
