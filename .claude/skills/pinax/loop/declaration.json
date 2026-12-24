@@ -449,7 +449,8 @@
           "paths": [
             "crates/pinax-config/src/validate.rs",
             "crates/pinax-config/src/value.rs",
-            "crates/pinax-config/src/toml_error.rs"
+            "crates/pinax-config/src/toml_error.rs",
+            "crates/pinax-config/src/local.rs"
           ]
         }
       ]

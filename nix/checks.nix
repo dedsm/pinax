@@ -161,17 +161,18 @@ in
   package-contents = pkgs.runCommand "pinax-package-contents" { nativeBuildInputs = [ pkgs.jq ]; } ''
     fail() { echo "package: $*" >&2; exit 1; }
     schemas=${pinax}/share/pinax/schemas
-    [ -f "$schemas/pinax.day.v1.json" ] || fail "no pinax.day.v1.json under share/pinax/schemas"
+    [ -f "$schemas/pinax.day.v2.json" ] || fail "no pinax.day.v2.json under share/pinax/schemas"
     for f in "$schemas"/*.json; do
       jq -e '."$schema" and .title' "$f" >/dev/null || fail "$f is no JSON schema"
     done
     [ ! -e ${pinax}/bin/pinax-schemas ] || fail "pinax-schemas is installed"
     # dstask twice: the package's own, which the module installs, is the channel's.
     for tool in ${pinax.git-crypt}/bin/git-crypt ${pkgs.git}/bin/git ${pinax.dstask}/bin/dstask \
-      ${pkgs.dstask}/bin/dstask ${pkgs.gnupg}/bin/gpg ${pinax.nvim}/bin/nvim; do
+      ${pkgs.dstask}/bin/dstask ${pkgs.gnupg}/bin/gpg; do
       grep -qF "$tool" ${pinax}/bin/.pinax-wrapped 2>/dev/null && fail "the binary is wrapped"
       grep -qF "$tool" ${pinax}/bin/pinax || fail "$tool is not compiled into the binary"
     done
+    ! grep -i neovim ${pkgs.closureInfo { rootPaths = [ pinax ]; }}/store-paths || fail "the package carries Neovim"
     touch $out
   '';
 
@@ -280,7 +281,7 @@ in
     let
       recorder = pkgs.writeShellScriptBin "pinax" ''printf '%s %s\n' "$*" "$PINAX_DIR" >> "$CALLS"'';
       recording = recorder // {
-        inherit (pinax) git-crypt dstask nvim;
+        inherit (pinax) git-crypt dstask;
       };
       step = (home { package = recording; }).home.activation.pinax.data;
     in

@@ -1,4 +1,4 @@
-//! `pinax perf`'s documents, pinax.perf/1 and pinax.reviews/1 (brain.py 6354–6475 `_perf_collect`'s document, 6542–6546
+//! `pinax perf`'s documents, pinax.perf/1 and pinax.reviews/2 (brain.py 6354–6475 `_perf_collect`'s document, 6542–6546
 //! `cmd_perf`'s `--json`; 10868–10960 `_reviews_doc` and `_reviews_text`).
 
 use pinax_kernel::date::Date;
@@ -237,7 +237,7 @@ pub struct CycleJson {
     pub missing: bool,
 }
 
-/// One subject of pinax.reviews/1. `actions` is always `[]`.
+/// One subject of pinax.reviews/2.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct SubjectJson {
     /// The person; null for you.
@@ -247,10 +247,9 @@ pub struct SubjectJson {
     pub reviews: Vec<ReviewJson>,
     pub next: Option<NextJson>,
     pub cycle: Option<CycleJson>,
-    pub actions: Vec<crate::day::Never>,
 }
 
-/// pinax.reviews/1: every subject's reviews, evidence and cycle. Every key is always present; consumers ignore unknown
+/// pinax.reviews/2: every subject's reviews, evidence and cycle. Every key is always present; consumers ignore unknown
 /// keys.
 #[derive(Serialize, JsonSchema)]
 pub struct ReviewsDoc {
@@ -263,7 +262,7 @@ pub struct ReviewsDoc {
 
 impl Contract for ReviewsDoc {
     const NAME: &'static str = "pinax.reviews";
-    const MAJOR: u32 = 1;
+    const MAJOR: u32 = 2;
 }
 
 /// `perf --list`: every subject, as text and as a document.
@@ -336,7 +335,6 @@ impl ReviewsList<'_> {
                         reviews: s.reviews.iter().map(|r| review_json(r, sensitive)).collect(),
                         next: s.next.as_ref().map(|n| next_json(n, sensitive)),
                         cycle: s.cycle.map(|(date, missing)| CycleJson { next_date: date.to_string(), missing }),
-                        actions: Vec::new(),
                     })
                     .collect()
             })

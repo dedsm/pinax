@@ -302,7 +302,7 @@ crate = "crates/pinax-config"
 paths = ["crates/pinax-config/**"]
 surface = ["registry", "value", "validate", "resolved", "scaffold", "switches", "ports"]
 owns = [
-  "the config key registry (declared once: type, default, bounds, local-only, machine, retired)",
+  "the config key registry (declared once: type, default, bounds, local-only, machine), and the names a store or machine file is cleared of",
   "validation, cross-key rules, near-miss (0.6), TOML error positions",
   "layers: default < pinax.toml < local.toml [stores.\"<abs path>\"] (< page fields < flags, applied by readers)",
   "scaffold text (config --defaults and the store's pinax.toml are both rendered from the registry)",
@@ -312,7 +312,7 @@ published = [
   { part = "files", paths = ["crates/pinax-config/src/registry.rs", "crates/pinax-config/src/scaffold.rs",
                              "crates/pinax-config/src/local.rs", "crates/pinax-config/src/switches.rs"] },
   { part = "output", paths = ["crates/pinax-config/src/validate.rs", "crates/pinax-config/src/value.rs",
-                              "crates/pinax-config/src/toml_error.rs"] },
+                              "crates/pinax-config/src/toml_error.rs", "crates/pinax-config/src/local.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["relpath", "store", "finding", "difflib", "manual_table", "date"] }]
 uses = []
@@ -327,7 +327,7 @@ crate = "crates/pinax-capture"
 paths = ["crates/pinax-capture/**"]
 surface = ["capture", "inbox", "log", "rotate", "findings"]
 owns = [
-  "capture files raw/inbox/<date>-<HHMM>-<id>.md (keys captured/about/item/from; id e-<sha1[:8]>), --title raw files",
+  "capture files raw/inbox/<date>-<HHMM>-<id>.md (keys captured/about/item; id e-<sha1[:8]>), --title raw files",
   "inbox findings for the gate; pending count and age",
   "log.md: newest-first insert, append, --for slices incl. archives",
   "rotate-log: limits, per-year archives, the commit line it prints",
@@ -479,7 +479,7 @@ crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
 surface = ["contract", "head", "links", "day", "day_text", "health", "review", "meet", "evidence", "perf"]
 owns = [
-  "contract names/versions pinax.day/1 health/1 links/1 series/1 prep/1 meetings/1 evidence/1 perf/1 reviews/1",
+  "contract names/versions pinax.day/2 health/1 links/1 series/2 prep/2 meetings/1 evidence/1 perf/1 reviews/2",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf)",
 ]
@@ -761,10 +761,6 @@ name = "Notifier"
 defined_in = "outside the binary"
 adapters = ["Nix wrapper: notify-send / osascript on macOS, or the module's notify.sender"]
 status = "not in the binary: pinax prints the text and exit status, the wrapper sends"
-[[port]]
-name = "Editor"
-defined_in = "none"
-status = "not built: no in-scope command opens an editor (edit is UI scope)"
 
 # Domain tests: each context crate keeps an in-memory implementation of its own ports
 # under #[cfg(any(test, feature = "testing"))]; shared ports' in-memory versions live in kernel.

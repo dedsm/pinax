@@ -235,3 +235,11 @@ fn a_range_that_cannot_be_read_is_refused() {
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].starts_with("pinax-gate: refs/heads/main: cannot check what would be pushed: "), "{said:?}");
 }
+
+#[test]
+fn ac118g_a_modules_part_in_history_is_still_generated_to_a_push() {
+    let s = pushed();
+    s.commit_past_hooks("modules: 2 files");
+    s.commit_past_hooks("projects: 1 file; modules: 1 file, log");
+    pre_push(&s, &head_line(&s)).ok();
+}

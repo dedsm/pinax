@@ -283,7 +283,7 @@ own is being designed; what it needs is specified with it, not kept from the old
 - **Size**: M: one outcome in small removals over several contexts, whose only new behaviour is sync's step; split, each
   part would pay a build's fixed cost for a few deleted lines.
 - **Risk**: medium: sync edits the owner's own `pinax.toml`, which it never did, and four contracts change version.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST35, ST37
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/capture.rs tests/tests/day.rs tests/tests/meet_day.rs tests/tests/meet_contracts.rs tests/tests/reviews.rs tests/tests/config.rs tests/tests/config_check.rs tests/tests/sync.rs tests/tests/adopt.rs tests/tests/commit_messages.rs tests/tests/manual.rs && scripts/dev check --nix`
@@ -332,8 +332,8 @@ the others removed. The comments go whole, not brain's alone, since the same pas
   text depends on one (D-022). A test is named for what it shows and asserts what it did. The full check passes on the
   result, and the general reviewer searches the tree for each of these and names every file left.
 
-- **AC119i** `test`: `scripts/check.d/prose` refuses a comment in the Rust code (`crates/`, `tests/`, `tools/`,
-  `xtask/`), naming the file and the line, but for two: a `///` that a program prints or writes (a command's or a flag's
+- **AC119i** `test`: `scripts/check.d/prose` refuses a comment in any of the repository's Rust code (the
+  workspace's, its tests, tools and xtask included), naming the file and the line, but for two: a `///` that a program prints or writes (a command's or a flag's
   help, a description in a contract's JSON schema), and a line that is only the number of a decision record (`//
   D-031`). A `//` inside a string is no comment. `tests/fixtures/` holds a planted failure of each kind and is skipped.
   The checkout passes, its help and its JSON schemas unchanged but for what AC119c and AC119h change.

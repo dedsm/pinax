@@ -3,7 +3,7 @@ source: tests/tests/reviews.rs
 expression: doc
 ---
 {
-  "schema": "pinax.reviews/1",
+  "schema": "pinax.reviews/2",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {
@@ -57,8 +57,7 @@ expression: doc
         },
         "in_window": 0
       },
-      "cycle": null,
-      "actions": []
+      "cycle": null
     }
   ]
 }

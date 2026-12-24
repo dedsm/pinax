@@ -16,7 +16,7 @@ use crate::validate::{
 use crate::value::Value;
 
 pub use crate::layer::Layer;
-pub use crate::local::NoTable;
+pub use crate::local::{Leftover, NoTable};
 pub use crate::registry::{DAYS, REPEATS};
 
 /// A key in force: its value and where it came from.
@@ -45,10 +45,12 @@ pub struct Resolved {
     errors: Vec<ConfigError>,
     /// local.toml's problems.
     local_errors: Vec<ConfigError>,
-    /// The retired keys either file holds.
+    /// The names either file is to be cleared of.
     warnings: Vec<ConfigWarning>,
     /// What only `config` says.
     notes: Vec<NoTable>,
+    /// What this store's table in local.toml holds that its owner removes.
+    leftovers: Vec<Leftover>,
 }
 
 impl Resolved {
@@ -58,7 +60,14 @@ impl Resolved {
             .iter()
             .map(|key| Entry { key, value: key.default.clone(), source: Layer::Default })
             .collect();
-        Resolved { entries, errors: Vec::new(), local_errors: Vec::new(), warnings: Vec::new(), notes: Vec::new() }
+        Resolved {
+            entries,
+            errors: Vec::new(),
+            local_errors: Vec::new(),
+            warnings: Vec::new(),
+            notes: Vec::new(),
+            leftovers: Vec::new(),
+        }
     }
 
     /// The configuration of the store at `store` whose pinax.toml holds `store_text` and whose machine's local.toml
@@ -86,6 +95,7 @@ impl Resolved {
             resolved.local_errors = layer.errors;
             resolved.warnings.extend(layer.warnings);
             resolved.notes = layer.notes;
+            resolved.leftovers = layer.leftovers;
         }
         resolved
     }
@@ -134,9 +144,14 @@ impl Resolved {
         self.errors.iter().chain(&self.local_errors)
     }
 
-    /// The retired keys the files hold.
+    /// The names the files are to be cleared of.
     pub fn warnings(&self) -> &[ConfigWarning] {
         &self.warnings
+    }
+
+    /// What this store's table in local.toml holds that only its owner can remove.
+    pub fn leftovers(&self) -> &[Leftover] {
+        &self.leftovers
     }
 
     /// What `config` says besides: local.toml names no table for this store.
@@ -162,14 +177,14 @@ impl Resolved {
 pub const CONFIG_RULE: Rule = Rule::new("config.file");
 
 impl FindingSource for Resolved {
-    /// pinax.toml's problems as errors, then local.toml's (this machine's file is never a commit's) and the retired
-    /// keys as warnings.
+    /// pinax.toml's problems as errors, then local.toml's (this machine's file is never a commit's) and the names
+    /// to be cleared as warnings.
     fn findings(&self) -> Vec<Finding> {
         let found = |severity, text: String| Finding::bare(severity, CONFIG_RULE, text);
         let errors = self.errors.iter().map(|e| found(Severity::Error, e.to_string()));
         let local = self.local_errors.iter().map(|e| found(Severity::Warning, e.to_string()));
-        let retired = self.warnings.iter().map(|w| found(Severity::Warning, w.to_string()));
-        errors.chain(local).chain(retired).collect()
+        let cleared = self.warnings.iter().map(|w| found(Severity::Warning, w.to_string()));
+        errors.chain(local).chain(cleared).collect()
     }
 }
 

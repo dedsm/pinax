@@ -49,6 +49,7 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     let plan = Plan::make(gap, template, cx.files, &present, &is_dir, adoption);
     if args.dry_run {
         write!(out, "{}", plan.dry_run())?;
+        by_hand(cx, out)?;
         return Ok(0);
     }
     let encrypted = encrypted(&cx.crypt_state());
@@ -70,10 +71,25 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     };
     let store = Store { files: cx.files, writer: cx.writer, clock: cx.clock, is_dir: &is_dir };
     match sync(&plan, &store, cx.git, &owners, out, err) {
-        Ok(synced) => Ok(synced.exit_status()),
+        Ok(synced) => {
+            by_hand(cx, out)?;
+            Ok(synced.exit_status())
+        }
         Err(Stopped::Refused(refusal)) => Err(Stop::Refused(refusal)),
         Err(Stopped::Output(error)) => Err(Stop::Output(error)),
     }
+}
+
+// What this machine's local.toml still holds that no sync writes: named for its owner to delete.
+fn by_hand(cx: &Context<'_>, out: &mut dyn Write) -> std::io::Result<()> {
+    let Some(path) = local_toml(cx.config_home, cx.home, DIR) else { return Ok(()) };
+    let Ok(bytes) = read_named(&path) else { return Ok(()) };
+    let text = String::from_utf8_lossy(&bytes);
+    let local = Resolved::resolve(None, Some(&text), cx.store, cx.machine, BuiltinFields(&[]));
+    for leftover in local.leftovers() {
+        writeln!(out, "delete by hand: {}: {leftover}", path.display())?;
+    }
+    Ok(())
 }
 
 // What brain kept on this machine that Pinax keeps elsewhere: its local.toml when it holds a table for this store,

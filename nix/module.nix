@@ -40,17 +40,10 @@ in
   options.programs.pinax = {
     enable = lib.mkEnableOption "Pinax, the second brain that coding agents keep";
 
-    nvim = lib.mkOption {
-      type = lib.types.nullOr lib.types.package;
-      default = null;
-      example = lib.literalExpression "config.programs.neovim.finalPackage";
-      description = "The Neovim the package bakes in (unused until an edit command exists); null keeps the flake's own.";
-    };
-
     package = lib.mkOption {
       type = lib.types.package;
-      default = if cfg.nvim == null then flakePinax else flakePinax.override { inherit (cfg) nvim; };
-      defaultText = lib.literalMD "the flake's `pinax`, built with `nvim` when one is given";
+      default = flakePinax;
+      defaultText = lib.literalMD "the flake's `pinax`";
       description = "The pinax package; the git-crypt and the dstask it bakes in (its `git-crypt` and `dstask` attributes) are installed beside it.";
     };
 

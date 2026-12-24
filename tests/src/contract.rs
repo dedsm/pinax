@@ -28,7 +28,7 @@ pub(crate) fn validate(doc: &Value) {
     assert!(errors.is_empty(), "the document is not a valid {id}:\n{}", errors.join("\n"));
 }
 
-/// The schema of contract `id` (`pinax.day/1`), as `pinax-schemas` printed it.
+/// The schema of contract `id` (`pinax.day/2`), as `pinax-schemas` printed it.
 #[track_caller]
 pub fn schema(id: &str) -> Value {
     schemas().get(id).cloned().unwrap_or_else(|| panic!("{id} is no contract pinax-schemas prints"))

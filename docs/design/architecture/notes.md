@@ -116,7 +116,7 @@ Machine state that moves:
 | Subprocess output parsed in many places (porcelain, diff, log --raw, gpg colons, dstask JSON) | 1196, 2163, 7613, 12790, 6620 | One adapter per program parses its output once into types. |
 | Domain functions doing IO (parse_page reads files; `_state` runs git/dstask/fetch; validate reads the store) | passim | Pure domain over snapshots and ports. IO happens only in adapters. Domain tests use in-memory adapters. |
 | Contexts reaching into each other (`validate_page`→`_claim_problem`; `check`→modules/inbox/v20; `mv`→`_retag_hints`; reindex→meetings.md; `_state`→everything) | see code-map tangles | Public surfaces only, enforced by archcheck, with hook/contributor traits for plug-ins. |
-| UI concerns inside domain documents (`_actions_enabled`, actions, handoffs, `_ui_store` in read models) | 8004–8154, 10116–10374 | Dropped. StoreHead comes from Encryption and Lifecycle. `actions: []`. |
+| UI concerns inside domain documents (`_actions_enabled`, actions, handoffs, `_ui_store` in read models) | 8004–8154, 10116–10374 | Dropped, `actions` with them (D-039). StoreHead comes from Encryption and Lifecycle. |
 | Module-level caches keyed by stat (`_snapshot`) | 1196 | An explicit snapshot value per command. |
 | Placeholder substitution in source (`@git@`, `@dstask@`, `@nvim@`, `@self@`) | brain.nix, 14994 | Tool paths compiled in through build-time env vars set by nix/package.nix; PINAX_* env overrides at runtime. |
 | argparse prefix abbreviation, and special handling of `--store` abbreviations | 15094 | clap without abbreviation (open decision 4.2). |
@@ -144,13 +144,13 @@ Everything else is plain functions over types.
 - Ids are derived: capture `e-`+sha1[:8], topic date#sha1[:6], notify token sha256[:16], neutral ids as above.
 
 ## 4. Open decisions for the owner
-1. **`actions` in day/series/prep/reviews:** always `[]`. Their argv run through the out-of-scope `do`. Alternative: drop the key and bump to /2.
+1. **`actions` in day/series/prep/reviews:** dropped, the four contracts at /2: their argv ran through the out-of-scope `do` (D-039).
 2. **Flag abbreviation:** brain accepts unique prefixes (argparse default). Pinax takes exact flags only. This is a visible surface change.
 3. **PINAX_NOW only**, with no PINAX_TODAY; a date-only value means 12:00 local, as brain's TEST_TIME_OF_DAY.
 4. **`capture --json`:** brain's emits the out-of-scope brain.write/1, so Pinax drops it with --commit/--drop/--module.
-5. **ui.\* keys:** retired (accepted with a warning) rather than errors, so brain v22 stores validate after adoption.
+5. **ui.\* keys:** no settings; `pinax sync` removes them, an adoption included, and until then they are a warning (D-039).
 6. **Context switches:** default `auto` reproduces brain's detection (series/perf/evidence pages; workspaces.md). `off` hides the commands (ContextOff) and their tokens, findings and generated files.
-7. **Editor adapter:** not built. The Nix module still bakes in Neovim; it is unused until an edit command exists.
+7. **Editor adapter:** not built, and the package carries no editor (D-039).
 8. **Notifications:** sent by the Nix wrapper (notify-send / the macOS notifier), as brain does, not by the binary.
 9. **Fixed-clock commits:** a store-local opt-in (`git config pinax.fixedClockCommits true`) replaces BRAIN_TEST_ALLOW_COMMIT.
 10. **Adoption and machine files:** sync reports the moves of ~/.config/brain/local.toml and ~/.local/state/brain/notify.json rather than performing them (one-time `mv` remedies printed). The alternative is to copy them.

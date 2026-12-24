@@ -60,6 +60,9 @@ shlex = "2"
 similar = "2"
 tempfile = "3"
 toml = "1"
+# What `pinax sync` clears from pinax.toml: the spans of each table and key, which say header from dotted. Its own
+# `remove` would take the comment above a removed table's header with it, which the owner keeps.
+toml_edit = "0.25"
 # pinax-exec (D-003): waiting for a child process with a timeout, which std::process::Child cannot do.
 wait-timeout = "0.2"
 # pinax-git (D-003): the walk of the store when git cannot say which files it sees.

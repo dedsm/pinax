@@ -62,7 +62,7 @@ fn an_overdue_series_everywhere_it_is_reported() {
             "quiet_threshold": null, "threshold_source": null, "next_milestone": null, "task": null,
             "sensitive": true, "flags": ["overdue", "sensitive"], "stem": null,
             "series": {"path": "resources/n-0000a1.md", "stem": "n-0000a1", "title": "1:1 with Pat", "sensitive": true},
-            "actions": [], "context": null
+            "context": null
         })]
     );
     let types: Vec<&str> =

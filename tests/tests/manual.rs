@@ -273,6 +273,11 @@ fn what_each_file_says(s: &Sandbox) {
     let manual = whole_manual(s);
     for never in [
         "pinax ui",
+        "session.agent",
+        "Claude Code pane",
+        "<VIEW>",
+        "capture --from",
+        "`item`, `from`",
         "pinax do ",
         "pinax tick",
         "pinax edit",

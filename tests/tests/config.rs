@@ -9,7 +9,7 @@ const CONFIG: &str = "pinax.toml";
 
 const CRYPT_HEADER: &[u8] = b"\0GITCRYPT\0";
 
-const MACHINE_KEYS: &str = "tasks.enabled, session.agent, notify.*, activity.budget_seconds and hooks.warm";
+const MACHINE_KEYS: &str = "tasks.enabled, notify.*, activity.budget_seconds and hooks.warm";
 
 fn sandbox(pinax: Option<&str>, local: Option<&str>) -> Sandbox {
     let s = Sandbox::new();
@@ -97,7 +97,6 @@ fn no_file_is_every_default() {
     assert_eq!(e.get("quiet.focus"), (json!(21), "default".into()));
     assert_eq!(e.get("reviews.anchor"), (Value::Null, "default".into()));
     assert_eq!(e.get("limits.focus.kinds").0, json!(["goal", "initiative", "project"]));
-    assert_eq!(e.get("session.agent").0, json!(["claude"]));
 }
 
 #[test]
@@ -158,8 +157,6 @@ fn a_machine_key_in_local_toml_wins_and_is_attributed() {
 fn a_local_only_key_comes_from_local_toml() {
     let e = clean(None, Some("[stores.\"{store}\".tasks]\nenabled = false\n"));
     assert_eq!(e.get("tasks.enabled"), (json!(false), "local.toml".into()));
-    let e = clean(None, Some("[stores.\"{store}\".session]\nagent = [\"codex\", \"--quiet\"]\n"));
-    assert_eq!(e.get("session.agent"), (json!(["codex", "--quiet"]), "local.toml".into()));
 }
 
 #[test]
@@ -448,28 +445,62 @@ fn the_context_switches_are_auto_on_or_off() {
     );
 }
 
+const UI_IN_STORE: &str = "warning: pinax.toml: ui: no setting, ignored — `pinax sync` removes it";
+const UI_LOCAL: &str = "warning: local.toml: ui: no setting, ignored — delete it";
+const SESSION_LOCAL: &str = "warning: local.toml: session: no setting, ignored — delete it";
+
 #[test]
-fn the_retired_view_keys_are_accepted_with_a_warning_and_set_nothing() {
-    let s = sandbox(Some("[ui]\norder = [\"today\"]\nshow = []\nhide = [\"module:x\", 3]\n[quiet]\nfocus = 5\n"), None);
-    let warned = [
-        "warning: pinax.toml: ui.order: retired, ignored — brain's views are not part of Pinax; delete it",
-        "warning: pinax.toml: ui.show: retired, ignored — brain's views are not part of Pinax; delete it",
-        "warning: pinax.toml: ui.hide: retired, ignored — brain's views are not part of Pinax; delete it",
-    ];
-    let run = s.pinax(&["config", "--check"]).ok();
-    assert_eq!(run.stdout, "config ok\n");
-    assert_eq!(run.said(), warned);
-    let e = effective(&s);
-    assert_eq!((e.run.code, e.errors()), (0, vec![]));
-    assert_eq!(e.run.said(), warned);
-    assert_eq!(e.get("quiet.focus"), (json!(5), "pinax.toml".into()));
-    assert!(e.keys.keys().all(|k| !k.starts_with("ui.")), "{:?}", e.keys.keys());
+fn ac118c_the_discarded_settings_are_listed_no_longer() {
+    let e = clean(None, None);
+    assert!(e.keys.keys().all(|k| !k.starts_with("ui.") && !k.starts_with("session.")), "{:?}", e.keys.keys());
+    let text = sandbox(None, None).pinax(&["config"]).ok().stdout;
+    assert!(!text.contains("session.agent") && !text.contains("ui."), "{text}");
 }
 
 #[test]
-fn a_name_under_the_retired_table_that_was_never_a_key_is_unknown() {
-    let e = faulted(Some("[ui]\nbogus = 1\n"), None, &["pinax.toml: ui.bogus: unknown key"]);
-    assert_eq!(e.run.said().iter().filter(|l| l.starts_with("warning:")).count(), 0);
+fn ac118c_a_file_that_holds_them_gets_one_warning_for_each_whatever_is_under_it() {
+    for held in [
+        "[ui]\norder = [\"today\"]\nshow = []\nhide = [\"module:x\", 3]\n",
+        "[ui]\nbogus = 1\n[ui.deep]\nx = 2\n",
+        "ui = 3\n",
+    ] {
+        let s = sandbox(Some(&format!("{held}[quiet]\nfocus = 5\n")), None);
+        let run = s.pinax(&["config", "--check"]).ok();
+        assert_eq!(run.stdout, "config ok\n", "{held}");
+        assert_eq!(run.said(), [UI_IN_STORE], "{held}");
+        let e = effective(&s);
+        assert_eq!((e.run.code, e.errors()), (0, vec![]), "{held}");
+        assert_eq!(e.get("quiet.focus"), (json!(5), "pinax.toml".into()), "{held}");
+    }
+}
+
+#[test]
+fn ac118c_this_store_s_table_of_local_toml_keeps_its_other_settings() {
+    let local = "[stores.\"{store}\"]\nui.order = [\"today\"]\nui.hide = []\n[stores.\"{store}\".session]\nagent = [\"codex\"]\n\
+                 [stores.\"{store}\".notify]\nenabled = false\n";
+    let s = sandbox(None, Some(local));
+    let run = s.pinax(&["config", "--check"]).ok();
+    let mut said = run.said();
+    said.sort_unstable();
+    assert_eq!(said, [SESSION_LOCAL, UI_LOCAL]);
+    let e = effective(&s);
+    assert_eq!((e.run.code, e.errors()), (0, vec![]));
+    assert_eq!(e.get("notify.enabled"), (json!(false), "local.toml".into()));
+}
+
+#[test]
+fn ac118c_no_commit_is_refused_for_them() {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write(CONFIG, "[ui]\norder = [\"today\"]\n");
+    let run = s.pinax(&["commit", CONFIG]).ok();
+    assert!(run.stderr.contains("pinax.toml: ui: no setting"), "{}", run.stderr);
+}
+
+#[test]
+fn ac118c_session_in_pinax_toml_is_an_unknown_name() {
+    let e = faulted(Some("[session]\nagent = [\"claude\"]\n"), None, &["pinax.toml: session: unknown table"]);
+    assert!(e.run.said().iter().all(|l| !l.starts_with("warning:")), "{:?}", e.run.said());
 }
 
 fn shown(value: &Value) -> String {

@@ -1,4 +1,4 @@
-//! `pinax meet`'s reads, as text and as pinax.series/1, pinax.prep/1 and pinax.meetings/1 (brain.py 10690–10794:
+//! `pinax meet`'s reads, as text and as pinax.series/2, pinax.prep/2 and pinax.meetings/1 (brain.py 10690–10794:
 //! `_series_entry`, `_series_list`, `_series_doc`, `_series_text`, `_prep_doc`, `_meetings_doc`; 5592–5641 `_meet_prep`;
 //! `cmd_meet`'s `--list`).
 
@@ -11,7 +11,6 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::contract::{Contract, SchemaName};
-use crate::day::Never;
 use crate::head::{Made, StoreHead};
 use crate::links::PageRef;
 
@@ -44,7 +43,7 @@ fn standing(st: &SeriesState<'_>, overdue: bool) -> String {
     format!("last {} · next {}{}", dash(st.last), dash(st.next), if overdue { " · overdue" } else { "" })
 }
 
-/// A series where it stands, as pinax.series/1 and pinax.prep/1 list it.
+/// A series where it stands, as pinax.series/2 and pinax.prep/2 list it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct SeriesJson {
     pub path: String,
@@ -73,7 +72,6 @@ pub struct SeriesJson {
     pub owed: usize,
     /// How reading dstask went, as Promises' task read names it.
     pub tasks_state: String,
-    pub actions: Vec<Never>,
 }
 
 impl SeriesJson {
@@ -102,12 +100,11 @@ impl SeriesJson {
             owe: entry.owe.len(),
             owed: entry.owed.len(),
             tasks_state: entry.tasks_state.to_owned(),
-            actions: Vec::new(),
         }
     }
 }
 
-/// pinax.series/1: every series where it stands. Every key is always present; consumers ignore unknown keys.
+/// pinax.series/2: every series where it stands. Every key is always present; consumers ignore unknown keys.
 #[derive(Serialize, JsonSchema)]
 pub struct SeriesDoc {
     pub schema: SchemaName<SeriesDoc>,
@@ -119,7 +116,7 @@ pub struct SeriesDoc {
 
 impl Contract for SeriesDoc {
     const NAME: &'static str = "pinax.series";
-    const MAJOR: u32 = 1;
+    const MAJOR: u32 = 2;
 }
 
 /// `--series`: every series, as text and as a document.
@@ -163,7 +160,7 @@ impl SeriesList<'_> {
     }
 }
 
-/// A topic still open, as pinax.prep/1 lists it.
+/// A topic still open, as pinax.prep/2 lists it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TopicJson {
     /// `<origin>#<hash>`.
@@ -229,7 +226,7 @@ pub struct DecisionsJson {
     pub lines: Vec<String>,
 }
 
-/// pinax.prep/1: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.
+/// pinax.prep/2: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.
 #[derive(Serialize, JsonSchema)]
 pub struct PrepDoc {
     pub schema: SchemaName<PrepDoc>,
@@ -241,12 +238,11 @@ pub struct PrepDoc {
     pub promises: PromisesJson,
     pub last_decisions: Option<DecisionsJson>,
     pub notes: Vec<String>,
-    pub actions: Vec<Never>,
 }
 
 impl Contract for PrepDoc {
     const NAME: &'static str = "pinax.prep";
-    const MAJOR: u32 = 1;
+    const MAJOR: u32 = 2;
 }
 
 /// `--prep`: one series, as text and as a document.
@@ -303,7 +299,6 @@ impl PrepView<'_> {
             promises: off,
             last_decisions: None,
             notes: Vec::new(),
-            actions: Vec::new(),
         };
         let Some(view) = view else { return doc };
         let p = &view.prep;

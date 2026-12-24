@@ -3,7 +3,7 @@ source: tests/tests/health.rs
 expression: actual
 ---
 {
-  "schema": "pinax.day/1",
+  "schema": "pinax.day/2",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {
@@ -89,7 +89,6 @@ expression: actual
       "owed_alert": 1,
       "line": "deep on o1, s1 (active 8d ago) \u00b7 1 other counted page quiet \u00b7 1 owed past 3d"
     },
-    "badge": "2",
     "line": "active 3/1 \u26a0 \u00b7 1 overdue \u00b7 2 owed \u26a0 \u00b7 1 due soon \u00b7 1 quiet \u00b7 next: agree scope"
   },
   "pick": [
@@ -122,7 +121,6 @@ expression: actual
         ],
         "stem": "o1",
         "series": null,
-        "actions": [],
         "context": null
       }
     },
@@ -164,7 +162,6 @@ expression: actual
         ],
         "stem": null,
         "series": null,
-        "actions": [],
         "context": {
           "project": null,
           "sources": [],
@@ -201,7 +198,6 @@ expression: actual
         ],
         "stem": "s1",
         "series": null,
-        "actions": [],
         "context": null
       }
     },
@@ -238,7 +234,6 @@ expression: actual
         "flags": [],
         "stem": null,
         "series": null,
-        "actions": [],
         "context": {
           "project": null,
           "sources": [],
@@ -274,7 +269,6 @@ expression: actual
         ],
         "stem": "q1",
         "series": null,
-        "actions": [],
         "context": null
       }
     }
@@ -307,7 +301,6 @@ expression: actual
         ],
         "stem": "o1",
         "series": null,
-        "actions": [],
         "context": null
       }
     ],
@@ -347,7 +340,6 @@ expression: actual
         ],
         "stem": null,
         "series": null,
-        "actions": [],
         "context": {
           "project": null,
           "sources": [],
@@ -384,7 +376,6 @@ expression: actual
         "flags": [],
         "stem": null,
         "series": null,
-        "actions": [],
         "context": {
           "project": null,
           "sources": [],
@@ -419,7 +410,6 @@ expression: actual
         ],
         "stem": "s1",
         "series": null,
-        "actions": [],
         "context": null
       }
     ],
@@ -451,7 +441,6 @@ expression: actual
         ],
         "stem": "o1",
         "series": null,
-        "actions": [],
         "context": null
       },
       {
@@ -478,7 +467,6 @@ expression: actual
         ],
         "stem": "q1",
         "series": null,
-        "actions": [],
         "context": null
       },
       {
@@ -505,7 +493,6 @@ expression: actual
         ],
         "stem": "s1",
         "series": null,
-        "actions": [],
         "context": null
       }
     ],
@@ -535,7 +522,6 @@ expression: actual
         ],
         "stem": "q1",
         "series": null,
-        "actions": [],
         "context": null
       },
       {
@@ -562,7 +548,6 @@ expression: actual
         ],
         "stem": "q1",
         "series": null,
-        "actions": [],
         "context": null
       }
     ],
@@ -600,7 +585,6 @@ expression: actual
         "flags": [],
         "stem": null,
         "series": null,
-        "actions": [],
         "context": {
           "project": null,
           "sources": [],
@@ -633,7 +617,6 @@ expression: actual
         ],
         "stem": "w1",
         "series": null,
-        "actions": [],
         "context": null
       }
     ],
@@ -663,7 +646,6 @@ expression: actual
         "flags": [],
         "stem": "y1",
         "series": null,
-        "actions": [],
         "context": null
       }
     ],
@@ -692,7 +674,6 @@ expression: actual
         ],
         "stem": "u1",
         "series": null,
-        "actions": [],
         "context": null
       }
     ]

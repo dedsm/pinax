@@ -12,6 +12,7 @@ regex.workspace = true
 strum.workspace = true
 # The document's order is the order its errors are reported in, as brain's dicts keep it.
 toml = { workspace = true, features = ["preserve_order"] }
+toml_edit = { workspace = true }
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

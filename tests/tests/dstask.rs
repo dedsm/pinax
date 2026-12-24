@@ -228,15 +228,15 @@ fn captured(s: &Sandbox, args: &[&str]) -> String {
 }
 
 #[test]
-fn item_is_recorded_after_about_and_before_from() {
+fn item_is_recorded_after_about() {
     // test_fast_capture_line: test_the_plain_command_writes_the_file_the_inbox_document_reads.
     let s = capture_store();
     assert_eq!(
         captured(
             &s,
-            &["--about", "project-x", "--item", "projects/project-x.md", "--from", "browse", "ask when it is due"]
+            &["--about", "project-x", "--item", "projects/project-x.md", "ask when it is due"]
         ),
-        "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-x]]\"\nitem: projects/project-x.md\nfrom: browse\n---\nask when it is due\n"
+        "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-x]]\"\nitem: projects/project-x.md\n---\nask when it is due\n"
     );
     assert_eq!(s.dstask_calls(), Vec::<String>::new(), "an item that is not a dstask task reads no dstask");
 }
@@ -254,8 +254,8 @@ fn a_dstask_item_with_no_about_is_about_its_project_s_page() {
         task("u-4", 4, &[], "twin"),
     ]));
     assert_eq!(
-        captured(&s, &["--item", "dstask:u-1", "--from", "today", "call them"]),
-        "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-x]]\"\nitem: \"dstask:u-1\"\nfrom: today\n---\ncall them\n"
+        captured(&s, &["--item", "dstask:u-1", "call them"]),
+        "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-x]]\"\nitem: \"dstask:u-1\"\n---\ncall them\n"
     );
     assert_eq!(s.dstask_calls(), ["show-open --"]);
     for uuid in ["u-2", "u-3", "u-4", "gone"] {
@@ -302,15 +302,10 @@ fn item_refusals() {
     };
     assert_eq!(
         refused(&["--title", "t2", "--item", "x", "x"]),
-        "pinax: --item and --from go with an inbox capture, not a named raw file"
+        "pinax: --item goes with an inbox capture, not a named raw file"
     );
     for item in [" padded ", "two\nlines", ""] {
         assert_eq!(refused(&["--item", item, "x"]), format!("pinax: --item '{item}' is not a valid value"), "{item:?}");
     }
-    assert_eq!(
-        refused(&["--item", " padded ", "--from", "a b", "x"]),
-        "pinax: --item ' padded ' is not a valid value",
-        "--item is checked before --from"
-    );
     assert_eq!(s.dstask_calls(), Vec::<String>::new());
 }

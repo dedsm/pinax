@@ -4,7 +4,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::ports::MachineConfig;
-use crate::registry::Scope;
+use crate::registry::{self, Scope};
 use crate::validate::{
     self, BuiltinFields, ConfigError, ConfigWarning, LOCAL_NAME, Place, Problem, StoreValues, check_value, flatten,
 };
@@ -15,6 +15,47 @@ pub(crate) struct LocalLayer {
     pub errors: Vec<ConfigError>,
     pub warnings: Vec<ConfigWarning>,
     pub notes: Vec<NoTable>,
+    pub leftovers: Vec<Leftover>,
+}
+
+/// What this store's table holds that only its owner can remove, as the file writes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Leftover {
+    store: String,
+    name: &'static str,
+    under: Vec<String>,
+    /// Written under a `[stores."…".name]` header of its own, rather than dotted or inline.
+    header: bool,
+}
+
+impl fmt::Display for Leftover {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Leftover { store, name, under, header } = self;
+        let under: Vec<String> = under.iter().map(|k| format!("`{k}`")).collect();
+        let under = match under.is_empty() {
+            true => String::new(),
+            false => format!(" and the {} under it", under.join(", ")),
+        };
+        match header {
+            true => write!(f, "delete [stores.\"{store}\".{name}]{under}"),
+            false => write!(f, "delete `{name}`{under} from [stores.\"{store}\"]"),
+        }
+    }
+}
+
+fn leftovers(text: &str, store: &str, table: &toml::Table) -> Vec<Leftover> {
+    // toml's table does not say how it was written; the document's does.
+    let document = toml_edit::Document::parse(text).ok();
+    let header = |name: &str| {
+        let item = document.as_ref().and_then(|d| d.get("stores")?.get(store)?.get(name)?.as_table());
+        item.is_some_and(|t| t.span().is_some() && !t.is_dotted() && !t.is_implicit())
+    };
+    let held = registry::CLEARED_OF_MACHINE.iter().filter_map(|&name| Some((name, table.get(name)?)));
+    held.map(|(name, value)| {
+        let under = value.as_table().map(|t| t.keys().cloned().collect()).unwrap_or_default();
+        Leftover { store: store.to_owned(), name, under, header: header(name) }
+    })
+    .collect()
 }
 
 /// local.toml has no table for this store, so its machine keys keep their defaults.
@@ -89,8 +130,14 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
         let own = key.as_ref() == Some(&here);
         let place = if own { Place::local() } else { named };
         let before = layer.errors.len();
+        // A cleared name in another store's table is that machine's to be told of, when it reads its own.
+        let warned = layer.warnings.len();
         let good = machine_values(inner, &place, &mut layer);
+        if !own {
+            layer.warnings.truncate(warned);
+        }
         if own {
+            layer.leftovers = leftovers(text, path, inner);
             mine = Some(good);
             own_errors = own_errors || layer.errors.len() > before;
         }
@@ -110,7 +157,7 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
 // brain's `_validate_config_values` with `allowed=MACHINE_KEYS`.
 fn machine_values(table: &toml::Table, place: &Place, layer: &mut LocalLayer) -> StoreValues {
     let mut flat = Vec::new();
-    flatten(table, "", place, &mut flat, &mut layer.errors, &mut layer.warnings);
+    flatten(table, "", place, registry::CLEARED_OF_MACHINE, &mut flat, &mut layer.errors, &mut layer.warnings);
     let mut good = StoreValues::new();
     for (key, raw) in flat {
         if key.scope == Scope::Store {

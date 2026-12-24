@@ -94,7 +94,8 @@ fn a_locked_store_answers_with_the_head_alone_and_the_text_forms_refuse() {
         let mut argv = vec!["meet"];
         argv.extend_from_slice(args);
         let doc = s.pinax(&[argv.clone(), vec!["--json"]].concat()).ok().json();
-        assert_eq!(doc["schema"], format!("pinax.{name}/1"));
+        let version = if name == "meetings" { 1 } else { 2 };
+        assert_eq!(doc["schema"], format!("pinax.{name}/{version}"));
         assert_eq!((&doc["store"]["state"], &doc["store"]["version"]), (&json!("locked"), &Value::Null), "{name}");
         assert_eq!(doc["store"]["remedy"], "pinax encrypt --unlock (needs your GPG key)");
         for (key, value) in doc.as_object().expect("an object") {
@@ -140,4 +141,15 @@ fn no_store_is_state_off() {
         assert_eq!(doc["store"]["state"], "off", "{name}");
         assert_eq!(doc["store"]["remedy"], format!("no pinax store at {path}: `pinax init` or `pinax clone <url>`"));
     }
+}
+
+#[test]
+fn ac118b_series_and_prep_are_version_2_with_no_actions() {
+    let s = seeded();
+    for (name, args) in [("series", &["--series"][..]), ("prep", &["pat-doe", "--prep"][..])] {
+        let doc = normalised(&s, args);
+        assert!(doc.contains(&format!("\"schema\": \"pinax.{name}/2\"")), "{doc}");
+        assert!(!doc.contains("\"actions\""), "{doc}");
+    }
+    assert!(normalised(&s, &["pat-doe", "--list"]).contains("\"schema\": \"pinax.meetings/1\""));
 }

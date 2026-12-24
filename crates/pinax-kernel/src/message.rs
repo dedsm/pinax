@@ -15,8 +15,11 @@ const BRAIN_TRAILER: &str = "Brain-Mechanical: true";
 
 /// The directories whose files count under their own name in a generated message, in the order the parts appear;
 /// every other path counts under `STORE_BUCKET`.
-pub const MESSAGE_BUCKETS: [&str; 9] =
-    ["goals", "projects", "areas", "resources", "mocs", "archive", "raw", LOG_ARCHIVE_DIR, "modules"];
+pub const MESSAGE_BUCKETS: [&str; 8] =
+    ["goals", "projects", "areas", "resources", "mocs", "archive", "raw", LOG_ARCHIVE_DIR];
+
+// Parts no message is written with any more, still recognised in history's.
+const OLD_BUCKETS: [&str; 1] = ["modules"];
 
 /// The part every path outside `MESSAGE_BUCKETS` counts under.
 pub const STORE_BUCKET: &str = "store";
@@ -142,7 +145,13 @@ static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
         &[
             (
                 "bucket",
-                &MESSAGE_BUCKETS.iter().chain([&STORE_BUCKET]).map(|b| regex::escape(b)).collect::<Vec<_>>().join("|"),
+                &MESSAGE_BUCKETS
+                    .iter()
+                    .chain(&OLD_BUCKETS)
+                    .chain([&STORE_BUCKET])
+                    .map(|b| regex::escape(b))
+                    .collect::<Vec<_>>()
+                    .join("|"),
             ),
             ("n", r"\d+"),
             ("s", "s?"),
@@ -265,9 +274,9 @@ mod tests {
             ),
             (&["resources/a.md", "resources/b.md"], true, "resources: 2 files, log"),
             (&[], true, "log"),
-            (&["modules/a.toml", "modules/b.toml"], false, "modules: 2 files"),
-            (&["modules/a.toml", "resources/x.md"], true, "resources: 1 file; modules: 1 file, log"),
-            (&["modules/a.toml", "AGENTS.md"], false, "modules: 1 file; store: 1 file"),
+            (&["modules/a.toml", "modules/b.toml"], false, "store: 2 files"),
+            (&["modules/a.toml", "resources/x.md"], true, "resources: 1 file; store: 1 file, log"),
+            (&["modules/a.toml", "AGENTS.md"], false, "store: 2 files"),
             (&[".pinax-version"], false, "store: 1 file"),
             (&["AGENTS.md", ".agents/rules/x.md"], false, "store: 2 files"),
             (&["projects/pat-doe-review.md", "areas/sam-roe.md"], true, "projects: 1 file; areas: 1 file, log"),

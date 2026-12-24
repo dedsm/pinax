@@ -1,4 +1,4 @@
-//! pinax.day/1 (brain.py 9583–9584 `_public_token`, 9965–9975 `_day_doc`; brain's `schemas/brain.day.v1.json`): the
+//! pinax.day/2 (brain.py 9583–9584 `_public_token`, 9965–9975 `_day_doc`; brain's `schemas/brain.day.v1.json`): the
 //! document `pinax day --json` prints.
 
 use std::borrow::Cow;
@@ -42,30 +42,6 @@ impl<T: Copy + Into<&'static str> + VariantArray + 'static> JsonSchema for Named
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         let names: Vec<&'static str> = T::VARIANTS.iter().map(|v| (*v).into()).collect();
         json_schema!({"type": "string", "enum": names})
-    }
-}
-
-/// What can never be built: an action, which Pinax never lists (`actions` is always []). Its schema is an object's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Never {}
-
-impl Serialize for Never {
-    fn serialize<S: Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
-        match *self {}
-    }
-}
-
-impl JsonSchema for Never {
-    fn inline_schema() -> bool {
-        true
-    }
-
-    fn schema_name() -> Cow<'static, str> {
-        Cow::Borrowed("Never")
-    }
-
-    fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        json_schema!({"type": "object"})
     }
 }
 
@@ -270,7 +246,6 @@ pub struct SummaryJson {
     pub first_pick: Option<String>,
     pub more: MoreJson,
     pub balance: BalanceJson,
-    pub badge: Option<String>,
     pub line: String,
 }
 
@@ -298,7 +273,6 @@ impl SummaryJson {
                 owed_alert: *owed_alert,
                 line: line.clone(),
             },
-            badge: s.badge.clone(),
             line: s.line.clone(),
         }
     }
@@ -336,7 +310,6 @@ pub struct ItemJson {
     pub flags: Vec<Named<Flag>>,
     pub stem: Option<String>,
     pub series: Option<PageRef>,
-    pub actions: Vec<Never>,
     pub context: Option<ContextJson>,
 }
 
@@ -413,7 +386,6 @@ impl ItemJson {
                 title: s.title.clone(),
                 sensitive: s.sensitive,
             }),
-            actions: Vec::new(),
             context: item.context.as_ref().map(|c| ContextJson {
                 project: c.project.as_ref().map(|p| page_ref(&p.path, &p.title, p.sensitive)),
                 sources: c
@@ -495,7 +467,7 @@ impl TokenJson {
     }
 }
 
-/// pinax.day/1: the day's briefing. Every key is always present; consumers ignore unknown keys and tolerate unknown
+/// pinax.day/2: the day's briefing. Every key is always present; consumers ignore unknown keys and tolerate unknown
 /// enum values.
 #[derive(Serialize, JsonSchema)]
 pub struct DayDoc {
@@ -514,7 +486,7 @@ pub struct DayDoc {
 
 impl Contract for DayDoc {
     const NAME: &'static str = "pinax.day";
-    const MAJOR: u32 = 1;
+    const MAJOR: u32 = 2;
 }
 
 impl DayDoc {
