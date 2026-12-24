@@ -162,3 +162,4 @@ only by what it risks: a change to the declaration goes apart, with its decision
 | [EP16](ep16-build-loop.md) | The build loop |
 | [EP17](ep17-tools-before-our-own-code.md) | Tools before our own code: the landed code's swaps |
 | [EP18](ep18-web-app.md) | The store in the browser, beside an agent session |
+| [EP19](ep19-tasks.md) | Tasks are Pinax's own |
