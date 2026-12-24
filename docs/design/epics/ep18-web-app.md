@@ -24,8 +24,7 @@ can reach it.
 
 The glossary, the black-box tests and the decision records (AGENTS.md, "What defines Pinax"), and D-043, which holds
 the app's architecture, its security and its design system. A Contexts line names only contexts the declaration holds: the
-ones a story adds, D-043 says, and once the day's story has landed the open stories' lines gain Web, the web server adapter
-and the browser's side, in a change to the specs that lands before the next build.
+ones a story adds, D-043 says; its `web/` side has no crate, and every story here works in it.
 
 ## Stories
 
@@ -90,7 +89,7 @@ Every page of the store is read in the browser, with what links to it and how it
 - **Depends on**: ST120
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_page.rs` passes, then `scripts/dev check`
-- **Contexts**: Links; Views; Command line (composition root)
+- **Contexts**: Links; Views; Web; Web server adapter; Command line (composition root)
 - **Commands**: `pinax web`
 
 ### ST122: What changed shows itself, marked
@@ -117,7 +116,7 @@ A change to the store, whoever makes it, appears on the open screen within a mom
 - **Depends on**: ST121
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_live.rs` passes, then `scripts/dev check`
-- **Contexts**: Views; File system adapter; Command line (composition root)
+- **Contexts**: Views; Web; File system adapter; Web server adapter; Command line (composition root)
 - **Commands**: `pinax web`
 
 ### ST123: An agent session beside the page
@@ -148,5 +147,5 @@ A Claude Code session started from a page runs beside it, and outlives the brows
 - **Depends on**: ST122
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session.rs` passes, then `scripts/dev check`
-- **Contexts**: Attention (day, health, review); Configuration; Command line (composition root)
-- **Commands**: `pinax web`
+- **Contexts**: Attention (day, health, review); Configuration; Web; Web server adapter; Command line (composition root)
+- **Commands**: `pinax web`, `pinax where`
