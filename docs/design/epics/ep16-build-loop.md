@@ -2714,7 +2714,7 @@ fewer stories that only correct how an earlier one looks (ST125 cost $10.36 and 
 
 ### ST150: Loop L: a change is called reviewed only when it was, and a failure says what failed
 
-Seven faults met on 2026-12-24 while the web app's stories were written and built. The first let two whole stories, ST145 and
+Nine faults met on 2026-12-24 while the web app's stories were written and built. The first let two whole stories, ST145 and
 ST146, land with no reviewer having read them: they were committed onto a change whose review was over, and `next` called
 it gated and reviewed. A review of them afterwards found three high findings.
 
@@ -2738,16 +2738,23 @@ it gated and reviewed. A review of them afterwards found three high findings.
   that ended with no report.
 - **AC150g** `test`: the workflow that builds the Mac package cancels no run in progress: its group, without `cancel-in-progress`, lets
   the one running finish and keeps only the last of those waiting, as GitHub does for a group.
+- **AC150i** `test`: a commit of tests alone made after red's last proof and before the story's first commit of code is owed its red
+  still when code is committed over it: `next` names red and the commit, and the gate refuses until red proved it. A test
+  changed after the first commit of code stays as it is now: listed by the gate for the reviewer. Example: red proved the first
+  tests commit, two commits correct tests, and a commit of code follows: today `next` goes on to the gate, which passes; it must
+  name red and the second of the two.
+- **AC150j** `test`: the commit `next` says a story landed at is on `main`. Example: a story was pushed at 9ecd350 and GitHub rebased its
+  pull request to 380b313, which was merged: `next` says `landed at 380b313`, where today it says 9ecd350.
 - **AC150h** `doc`: the loop's README and the drive skill say when a spec is read again, what a picture's change runs and how the
-  driving scripts end; AGENTS.md and the workflow's comments list the pictures and the guide among the documents, and say
+  driving scripts end; the feat skill says that a test corrected before the first commit of code is proved red again; AGENTS.md and the workflow's comments list the pictures and the guide among the documents, and say
   that the Mac package is built after a merge, the last of several that wait.
 
 Expectations: no story lands unread; a spec with pictures takes minutes less on CI; two CI runs fewer for each build that lands
 beside a spec.
 
-- **Size**: M: a declared bundle of seven small changes of the loop, bound by the fixed cost of a build, which each alone would pay;
+- **Size**: M: a declared bundle of nine small changes of the loop, bound by the fixed cost of a build, which each alone would pay;
   each is reverted by its own commits.
-- **Risk**: high: AC150a changes when a review is due and AC150b which checks a change skips.
+- **Risk**: high: AC150a changes when a review is due, AC150i when the tests' proof is, and AC150b which checks a change skips.
 - **Status**: open
 - **Depends on**: ST127
 - **Open decisions**: none
