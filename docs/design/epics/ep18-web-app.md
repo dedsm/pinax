@@ -1,0 +1,152 @@
+# EP18: The store in the browser, beside an agent session
+
+Reading a store today means opening files, or asking an agent to. The web app shows the day and any page, keeps itself
+current while agents and terminals write, marks what changed, and holds the agent's session beside the page it works
+on. It is a second face on what Pinax does and adds no rule of its own (D-043). It is made for a computer's screen, on
+the machine that holds the store.
+
+The stories go as far as reading and asking. Buttons with undo, the whole-store view, find, and the parts a store adds
+for itself follow in stories written once these are in use, since a session beside the page may replace many of them.
+
+## When it is done
+
+`pinax web` prints an address that opens the store in the browser. The day and every page read well there, a change made anywhere appears
+within a moment, marked with what it replaced, and a Claude Code session started from a page runs beside it, stays
+alive when the browser is closed, and opens from a terminal too. Nothing but the person's own browser on that machine
+can reach it.
+
+## Acceptance criteria
+
+- **AC1** `check`: The types the app reads are generated from Pinax's own, and a stale one fails the check.
+- **AC2** `person`: Over a working day, the day and the pages are read in the browser rather than in files.
+
+## Reference
+
+The glossary, the black-box tests and the decision records (AGENTS.md, "What defines Pinax"), and D-043, which holds
+the app's architecture, its security and its design system. A Contexts line names only contexts the declaration holds: the
+ones a story adds, D-043 says, and once the day's story has landed the open stories' lines gain Web, the web server adapter
+and the browser's side, in a change to the specs that lands before the next build.
+
+## Stories
+
+### ST120: The day in the browser
+
+`pinax web` serves the store's day to the browser of the person who ran it, and to nothing else.
+
+- **AC120a** `test`: `pinax web` prints one line, the address to open, and serves until it is interrupted, then exits 0. `--port <n>` picks the port, a free one otherwise; a port
+  taken is refused with exit 1 and the new code PortTaken, `pinax: port <n> is taken: give another with --port, or none for
+  a free one`.
+- **AC120b** `test`: the day it serves is the one `pinax day --json` gives at the same clock: the same picks in the same
+  order with the same reasons, flags and counts, nothing ranked or worded by the page.
+- **AC120c** `test`: it listens on the loopback address alone. The printed address holds a key that works once,
+  exchanged for a token that ends with the run; no cookie is set. A request for anything of the store without the
+  token is refused with 403 and none of its text, as is one whose `Host` is
+  not the served address, and one another site sent (`Origin`). Every answer carries a policy that lets the page load
+  nothing from another host.
+- **AC120d** `test`: a store that is locked, or no store at all, serves a page that says which and gives the remedy the
+  command line gives, and no store text. The page follows an unlock when it is loaded again.
+- **AC120e** `test`: in a browser, the day shows its picks, each with its reason, in light and dark, is reached by
+  keyboard alone, and has no accessibility violation of the WCAG 2 A and AA rules.
+- **AC120f** `check`: a planted break of each is refused, naming the file and the line: a plain control, an inline style, a value
+  outside the design system's tokens, a deprecated component, an experimental one with no record, the design system imported outside the place D-043 gives
+  it, the clock, storage or network used outside theirs, and a comment.
+- **AC120h** `test`: reloading the page keeps it open. An address already used answers with a page that says so and how to get
+  back in (stop `pinax web` and run it again), and holds no store text.
+- **AC120g** `check`: the package holds the app: `pinax web` from the Nix package serves it with no file beside the
+  program and nothing fetched.
+
+- **Size**: M: one command with one screen, but it brings the app's toolchain, its checks and its packaging, which no
+  screen can do without and none of which can be seen alone.
+- **Risk**: high: it opens a port onto a decrypted store, and it adds contexts to the declaration.
+- **Status**: open
+- **Depends on**: ST119
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_day.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Kernel; Views; Command line (composition root); Build and verification
+- **Commands**: `pinax web`
+
+### ST121: Any page in the browser
+
+Every page of the store is read in the browser, with what links to it and how it came to be, each a click from the next.
+
+- **AC121a** `test`: a page's address is its store path; it shows the title, the fields the page's kind has, and the body
+  as rendered markdown. A wikilink goes to its page, one that names a file of the store that is no page
+  (`[[log]]`, `[[raw/x]]`) goes to that file, its body rendered and nothing beside it, an unresolved one is shown as such and goes nowhere, and HTML in
+  a body is shown as text, never run.
+- **AC121b** `test`: beside the body it lists the pages that link to it, those `pinax links --to P --json` gives in its order,
+  each with the line of its body that holds the link, or the name of the field when the frontmatter holds it. Each linking
+  page is shown once, with every such field first and then every such line, in the page's order. Example: a page whose
+  `parent` is P and whose text names P twice shows `parent` and the two lines. Beside them, the pages
+  above it by `parent`; and its dated log lines, those `pinax log --for P` gives, newest first.
+- **AC121c** `test`: a sensitive page shows its title and text like any other, since the person reads their own store, but
+  what the browser keeps in its history, the address and the tab's title, holds its neutral id alone.
+- **AC121d** `test`: a path that leaves the store, names no markdown file of it, or names one git ignores answers 404 with no text of it.
+- **AC121e** `test`: in a browser, a pick on the day opens its page and Back returns to the day where it was.
+
+- **Size**: M: one screen, the first to show a page whole; Links says where a link stands, and no rule of another
+  context changes.
+- **Risk**: high: it renders text agents wrote, inside a page that later stories let act.
+- **Status**: open
+- **Depends on**: ST120
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_page.rs` passes, then `scripts/dev check`
+- **Contexts**: Links; Views; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST122: What changed shows itself, marked
+
+A change to the store, whoever makes it, appears on the open screen within a moment, marked where it stands.
+
+- **AC122a** `test`: a page changed by another `pinax`, an editor or git, committed or not, reaches an open browser with no
+  reload and nothing done in it. The message to the browser names what changed and holds none of its text. A write that
+  changes no byte sends nothing.
+- **AC122b** `test`: on an open page the mark is on the block (a paragraph, a heading, a list item, a table row): it says "Changed
+  just now" and shows on request the whole block as it was. Inside it the sentences that differ are highlighted. An added
+  block is marked with nothing before it; a removed one leaves a line that shows it. Example: one sentence of a
+  paragraph's three rewritten marks the paragraph and highlights that sentence alone.
+- **AC122c** `test`: on the day, a pick that is new or reads differently is marked "Changed just now", with no earlier text, and
+  one gone leaves without a line. A mark stays until it is marked as read or the screen is left.
+- **AC122d** `test`: a change to nothing the open screen shows, or to a part of it scrolled out of view, moves nothing: a line names the
+  page and offers to show it.
+- **AC122f** `person`: a change made in a terminal beside the browser is seen as it is made, with no wait worth noticing.
+- **AC122e** `test`: a store locked while the browser is open replaces every screen with the locked page.
+
+- **Size**: M: one behaviour across every screen, its rules in one place.
+- **Risk**: medium: it adds a port to the declaration and a read to the file system adapter, though it writes nothing.
+- **Status**: open
+- **Depends on**: ST121
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Contexts**: Views; File system adapter; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST123: An agent session beside the page
+
+A Claude Code session started from a page runs beside it, and outlives the browser.
+
+- **AC123a** `test`: "Start a session here" runs the configured agent (`web.agent`, one program's name, `claude` by
+  default, `local.toml` only) in hc, in the store, with the open page's path in `PINAX_PAGE`
+  (`projects/x.md`), which `pinax where --hook` adds to what it tells the agent, as one line
+  naming the page, beside its store lines and with `contexts.workspaces` off too; its screen shows beside the page and takes what is typed.
+- **AC123b** `test`: bytes pass both ways unchanged, colours, resizing and keys such as Escape and Ctrl+C included.
+- **AC123c** `test`: closing the browser or `pinax web` leaves the session running; the next `pinax web` lists it, with
+  whether it works, waits for the person or has ended, and shows it again as it stands. The screen gives the `hc attach` line that
+  opens the same session in a terminal.
+- **AC123d** `test`: only sessions the app started for this store are listed or reached; any other hc terminal is answered 404.
+- **AC123g** `test`: each session carries the label `pinax.store=<the store's absolute path>`, by which AC123d knows it, and those of `web.labels` (a list of
+  `<name>=<value>` texts, empty by default, `local.toml` only), so a terminal app that groups by label shows it where the
+  person chose. Example: `web.labels = ["herdr.space=sp1"]` in the store's table labels its sessions `herdr.space=sp1`. An
+  entry with no `=`, no name or a name that starts `pinax.` is refused as a config value of the wrong form is, and either key in `pinax.toml` as
+  `tasks.enabled` is there.
+- **AC123e** `test`: with no hc (`PINAX_HC`, then the PATH), or one of another protocol generation than 1, the app works and says in the
+  session's place what is missing. With `SKIP_PINAX_HOOK` unset, the session gets the store's own start hook, as any.
+- **AC123f** `person`: a request typed in the session changes the open page, and the change is seen beside it, marked.
+
+- **Size**: M: one capability over one new outside program.
+- **Risk**: high: the browser can type into a program that acts as the person.
+- **Status**: open
+- **Depends on**: ST122
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_session.rs` passes, then `scripts/dev check`
+- **Contexts**: Attention (day, health, review); Configuration; Command line (composition root)
+- **Commands**: `pinax web`
