@@ -236,7 +236,7 @@ in the first share only when its compile cache's key is new, so the cache it sav
 and the loop's tests in a job of their own on Linux alone (D-038), which runs them only when the pull request or the push touches the loop's paths (`loopPaths`) and is no merge whose tree is its pull request head's, and otherwise ends in seconds, saying so, and the flake's checks in a package job per
 platform); a red run is fixed before the story merges. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
 which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
-which nothing outside CI uses: Nix trusts only the public key the workflow pins, only a push to `main` (a merge) writes
+which a machine that installs Pinax may read too (macOS's package is built by `.github/workflows/mac-package.yml` after each merge, which nothing waits for): Nix trusts only the public key the workflow pins, only a push to `main` (a merge) writes
 it, never a pull request's run (the package jobs, naming the environment `cachix`, which only `main` may deploy to), and a cache that is down or cold costs a build, never a failed job.
 CI's jobs without Nix download node's release archive from nodejs.org and, on macOS, GNU bash's release and its patches
 from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against the SHA-256 `.github/tools.env` pins

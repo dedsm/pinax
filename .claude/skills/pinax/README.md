@@ -789,10 +789,11 @@ restore; any other pull request or push runs every check. While the macOS jobs a
 them, the check's two shares and the package job, of the five runners a free account holds at once, so the `ci` step's record of each job's start shows whether
 one waits; the flake's checks run in a package job per platform. Compiled dependencies are cached by
 `Swatinem/rust-cache`, keyed by the lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of
-their own, the Cachix cache `dedsm-pinax`, and nothing outside CI uses it (no developer's machine; the flake names no
+their own, the Cachix cache `dedsm-pinax`, which a machine that installs Pinax may read too (the flake names no
 cache): it holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, built in a
 derivation of their own by crane in `nix/package.nix`, and the package). Nix takes from it only paths signed by the
-public key the workflow pins; only the package jobs write it, on a push to `main` alone, naming the environment
+public key the workflow pins; only the package jobs write it (macOS's in a workflow of its own, `mac-package.yml`,
+which nothing waits for), on a push to `main` alone, naming the environment
 `cachix` that only `main` may deploy to, the token given to their push step alone. A cache that is down or slow fails no
 job: Nix builds what it cannot fetch, giving up on a cache it cannot reach after 5 s and on a download that stalls
 after its own timeout, and a failed push is not the job's failure. A cold cache (empty, or after a change to
