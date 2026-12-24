@@ -2,6 +2,10 @@
   padding: var(--base-size-8) 0;
 }
 
+.Divider {
+  margin-top: var(--base-size-16);
+}
+
 .Work {
   border-top: var(--borderWidth-thin) solid var(--borderColor-default);
   margin-top: var(--base-size-8);

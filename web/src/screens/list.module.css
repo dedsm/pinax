@@ -58,12 +58,18 @@
   color: var(--fgColor-muted);
 }
 
-.Warning {
-  vertical-align: text-bottom;
+.At {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--base-size-4);
 }
 
 .Late {
   color: var(--fgColor-danger);
+}
+
+.Today {
+  color: var(--fgColor-attention);
 }
 
 .Muted {

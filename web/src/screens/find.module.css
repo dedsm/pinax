@@ -1,0 +1,31 @@
+.Heading {
+  margin: var(--base-size-16) 0 var(--base-size-4);
+  color: var(--fgColor-muted);
+}
+
+.Rows {
+  margin: var(--base-size-16) calc(var(--base-size-8) * -1) 0;
+}
+
+.Heading + .Rows {
+  margin-top: var(--base-size-4);
+}
+
+.Row {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.Line {
+  color: var(--fgColor-muted);
+}
+
+.Note {
+  margin: var(--base-size-16) 0 0;
+  color: var(--fgColor-muted);
+}
+
+.Quiet {
+  margin: 0;
+}

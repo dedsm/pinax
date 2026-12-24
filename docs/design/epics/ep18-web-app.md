@@ -321,7 +321,7 @@ anywhere in the app.
 - **Size**: M: a declared bundle of three lists and the box that finds a page, which a person could use apart. They are small, over a read
   that is there already, and hold one rule about reviews and evidence between them, so one build and one review of that rule cost less than two.
 - **Risk**: medium: a wrong rule here shows on a screen, beside a person, that a review about them exists.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST134
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_lists.rs tests/tests/web_find.rs` passes, then `scripts/dev check`

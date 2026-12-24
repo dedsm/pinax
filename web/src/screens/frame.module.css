@@ -5,8 +5,9 @@
 .Top {
   position: sticky;
   top: 0;
-  z-index: 2;
-  display: flex;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, calc(var(--base-size-128) * 3)) 1fr;
   align-items: center;
   gap: var(--base-size-8);
   height: var(--base-size-48);
@@ -16,6 +17,26 @@
 }
 
 .First {
+  display: flex;
+  align-items: center;
+  gap: var(--base-size-8);
+}
+
+.Find {
+  width: 100%;
+  background: var(--page-header-bgColor);
+}
+
+.Key {
+  padding: 0 var(--base-size-6);
+  color: var(--fgColor-muted);
+  font: var(--text-caption-shorthand);
+  background: var(--card-bgColor);
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-small);
+}
+
+.Alone {
   margin-left: var(--base-size-8);
 }
 

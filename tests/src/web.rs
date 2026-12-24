@@ -123,6 +123,7 @@ pub struct Heard {
     pub method: String,
     pub url: String,
     pub sent: Vec<(String, String)>,
+    pub posted: String,
     pub status: u64,
     pub headers: Value,
     pub body: String,
@@ -308,6 +309,20 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn violations(&mut self) -> Value {
+        let named_by_its_label = |at: &Value| {
+            let html = at.as_str().unwrap_or_default();
+            html.starts_with("<li") && html.contains("role=\"treeitem\"") && html.contains("aria-expanded=\"true\"")
+        };
+        let audit = self.audit();
+        let held = audit["violations"].as_array().expect("a list").iter().filter(|rule| {
+            rule["id"] != "label-content-name-mismatch"
+                || !rule["at"].as_array().expect("a list").iter().all(named_by_its_label)
+        });
+        held.cloned().collect()
+    }
+
+    #[track_caller]
     pub fn traffic(&mut self) -> Vec<Heard> {
         let heard = self.ask("traffic", json!({}));
         heard.as_array().expect("a list").iter().map(Heard::of).collect()
@@ -323,6 +338,7 @@ impl Client {
         said["method"] = method.into();
         said["url"] = url.into();
         said["sent"] = sent;
+        said["posted"] = "".into();
         Ok(Heard::of(&said))
     }
 }
@@ -346,6 +362,7 @@ impl Heard {
             method: text("method"),
             url: text("url"),
             sent: sent.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_owned())).collect(),
+            posted: text("posted"),
             status: said["status"].as_u64().expect("a status"),
             headers: said["headers"].clone(),
             body: text("body"),

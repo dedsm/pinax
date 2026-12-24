@@ -6,6 +6,7 @@ import { BaseStyles, ThemeProvider } from '@primer/react'
 import type { ReactNode } from 'react'
 
 export {
+  ActionList,
   Button,
   Checkbox,
   CounterLabel,
@@ -25,8 +26,14 @@ export {
 } from '@primer/react'
 export {
   AlertIcon,
+  CalendarIcon,
+  CommentDiscussionIcon,
+  FileIcon,
   GoalIcon,
   IterationsIcon,
+  LogIcon,
+  OrganizationIcon,
+  PersonIcon,
   ProjectIcon,
   RocketIcon,
   SearchIcon,

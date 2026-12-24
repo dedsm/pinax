@@ -1,13 +1,17 @@
+mod others;
+
 use std::collections::BTreeMap;
 
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::{ancestors, descendants};
+use pinax_meetings::evidence::about;
 use pinax_meetings::meet::title;
+use pinax_meetings::state::{is_series, meeting_of};
 use pinax_pages::page::{Page, Value};
 use pinax_pages::query::{Listed, is_finished};
 use pinax_pages::resolve::RefIndex;
-use pinax_pages::schema::{Attention, Horizon, Kind, Status};
+use pinax_pages::schema::{Attention, Horizon, Kind, ShapeTag, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::{IntoStaticStr, VariantArray};
@@ -26,6 +30,9 @@ pub enum ListName {
     Goals,
     Projects,
     Areas,
+    People,
+    Meetings,
+    Other,
 }
 
 impl ListName {
@@ -33,12 +40,17 @@ impl ListName {
         ListName::VARIANTS.iter().copied().find(|list| <&str>::from(list) == word)
     }
 
-    pub fn of(page: &Page) -> Option<ListName> {
-        match kind_of(page)? {
-            Kind::Goal => Some(ListName::Goals),
-            Kind::Initiative | Kind::Project => Some(ListName::Projects),
-            Kind::Area => Some(ListName::Areas),
-            Kind::Resource | Kind::Moc => None,
+    pub fn of(node: &Node, index: &RefIndex<'_>) -> Option<ListName> {
+        match PageKind::of(node, index) {
+            PageKind::Goal => Some(ListName::Goals),
+            PageKind::Initiative | PageKind::Project if is_finished(&node.1) || project_group(&node.1).is_some() => {
+                Some(ListName::Projects)
+            }
+            PageKind::Area => Some(ListName::Areas),
+            PageKind::Person => Some(ListName::People),
+            PageKind::Meeting => Some(ListName::Meetings),
+            PageKind::Initiative | PageKind::Project | PageKind::Organisation | PageKind::Page => Some(ListName::Other),
+            PageKind::Review => None,
         }
     }
 
@@ -47,6 +59,9 @@ impl ListName {
             ListName::Goals => "Goals",
             ListName::Projects => "Projects",
             ListName::Areas => "Areas",
+            ListName::People => "People",
+            ListName::Meetings => "Meetings",
+            ListName::Other => "Other pages",
         }
     }
 }
@@ -87,6 +102,52 @@ pub enum WorkKind {
     Area,
 }
 
+/// What a page is, which its icon says: a review is evidence too, and a page is any other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum PageKind {
+    Goal,
+    Initiative,
+    Project,
+    Area,
+    Person,
+    Meeting,
+    Organisation,
+    Review,
+    Page,
+}
+
+impl From<WorkKind> for PageKind {
+    fn from(kind: WorkKind) -> PageKind {
+        match kind {
+            WorkKind::Goal => PageKind::Goal,
+            WorkKind::Initiative => PageKind::Initiative,
+            WorkKind::Project => PageKind::Project,
+            WorkKind::Area => PageKind::Area,
+        }
+    }
+}
+
+impl PageKind {
+    pub(crate) fn of(node: &Node, index: &RefIndex<'_>) -> PageKind {
+        let page = &node.1;
+        if about(page, index).is_some() {
+            return PageKind::Review;
+        }
+        if ShapeTag::Person.on(page) {
+            return PageKind::Person;
+        }
+        if is_series(page) || meeting_of(node, index).is_some() {
+            return PageKind::Meeting;
+        }
+        match work_kind(page) {
+            Some(kind) => kind.into(),
+            None if ShapeTag::Org.on(page) => PageKind::Organisation,
+            None => PageKind::Page,
+        }
+    }
+}
+
 /// The side bar: today, the lists with their counts, then the open work as a tree.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SideWords {
@@ -101,7 +162,7 @@ pub struct SideWords {
 pub struct ListRow {
     pub title: String,
     pub path: String,
-    pub kind: WorkKind,
+    pub kind: PageKind,
     pub line: Option<String>,
     pub at: Option<AtRight>,
 }
@@ -109,7 +170,22 @@ pub struct ListRow {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AtRight {
     pub said: String,
-    pub late: bool,
+    pub presses: Presses,
+}
+
+/// How what is said at a row's right presses, which its colour says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Presses {
+    Late,
+    Today,
+    Nothing,
+}
+
+impl AtRight {
+    fn plain(said: String) -> AtRight {
+        AtRight { said, presses: Presses::Nothing }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -118,7 +194,7 @@ pub struct ListGroup {
     pub rows: Vec<ListRow>,
 }
 
-/// A list of one kind of work, as its screen says it; `none` is what it says when no title holds the words typed.
+/// A list of one kind of page, as its screen says it; `none` is what it says when no title holds the words typed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ListWords {
     pub list: ListName,
@@ -164,8 +240,10 @@ fn is_focus(page: &Page) -> bool {
     page.text("attention") == Some(Attention::Focus.name())
 }
 
-fn is_tree_work(page: &Page) -> bool {
-    !is_finished(page) && matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project))
+fn is_tree_work(page: &Page, index: &RefIndex<'_>) -> bool {
+    !is_finished(page)
+        && about(page, index).is_none()
+        && matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project))
 }
 
 fn work_kind(page: &Page) -> Option<WorkKind> {
@@ -178,7 +256,7 @@ fn work_kind(page: &Page) -> Option<WorkKind> {
     }
 }
 
-fn said_of(page: &Page, key: &str) -> Option<String> {
+pub(crate) fn said_of(page: &Page, key: &str) -> Option<String> {
     page.get(key).filter(|value| !value.is_falsy()).map(Value::to_python_str)
 }
 
@@ -197,14 +275,20 @@ fn project_group(page: &Page) -> Option<usize> {
     }
 }
 
-fn is_listed(list: ListName, page: &Page) -> bool {
-    ListName::of(page) == Some(list)
-        && !is_finished(page)
-        && (list != ListName::Projects || project_group(page).is_some())
+pub(crate) fn above<'a>(page: &Page, index: &RefIndex<'a>) -> Option<&'a str> {
+    let (path, parent) = index.parent_of(page).filter(|(_, parent)| about(parent, index).is_none())?;
+    Some(title(path, parent))
+}
+
+fn is_counted(list: ListName, node: &Node, index: &RefIndex<'_>) -> bool {
+    !is_finished(&node.1)
+        && ListName::of(node, index) == Some(list)
+        && (list != ListName::Meetings || meeting_of(node, index).is_some())
 }
 
 pub fn side(nodes: &[(RelPath, Page)], today: Date, id: &dyn Fn(&RelPath) -> String) -> SideWords {
-    let count = |list| Some(nodes.iter().filter(|(_, page)| is_listed(list, page)).count());
+    let index = RefIndex::of(nodes);
+    let count = |list| Some(nodes.iter().filter(|node| is_counted(list, node, &index)).count());
     let counts = ListName::VARIANTS.iter().map(|&list| (list, count(list))).collect();
     SideWords { work: Tree { nodes, today }.branches(id), ..SideWords::unread(counts) }
 }
@@ -217,20 +301,21 @@ impl<'a> Work<'a> {
 
     fn when(&self, placed: &Placed) -> Option<AtRight> {
         let due = placed.due?;
-        let said = if placed.late {
-            days_to(due.days_since(self.today))
+        Some(if placed.late {
+            AtRight { said: days_to(due.days_since(self.today)), presses: Presses::Late }
         } else {
-            format!("Due {}", dated(due, Some(self.today.year())))
-        };
-        Some(AtRight { said, late: placed.late })
+            AtRight::plain(format!("Due {}", dated(due, Some(self.today.year()))))
+        })
     }
 
     fn open_of(&self, list: ListName) -> Vec<(&Listed, Placed)> {
+        let index = RefIndex::of(&self.nodes);
         let mut found: Vec<(&Listed, Placed)> = self
             .pages
             .iter()
-            .filter(|listed| is_listed(list, &listed.page))
-            .map(|listed| (listed, placed(self.today, &listed.path, &listed.page)))
+            .zip(&self.nodes)
+            .filter(|(_, node)| is_counted(list, node, &index))
+            .map(|(listed, _)| (listed, placed(self.today, &listed.path, &listed.page)))
             .collect();
         found.sort_by_key(|(listed, placed)| (placed.order(), listed.path.clone()));
         found
@@ -241,6 +326,9 @@ impl<'a> Work<'a> {
             ListName::Goals => self.goals(),
             ListName::Projects => self.projects(),
             ListName::Areas => self.areas(),
+            ListName::People => self.people(),
+            ListName::Meetings => self.meetings(),
+            ListName::Other => self.other(),
         };
         ListWords {
             list,
@@ -279,7 +367,7 @@ impl<'a> Work<'a> {
             }
             Some(line)
         };
-        row(&listed.path, placed, WorkKind::Goal, line, self.when(placed))
+        row(&listed.path, placed, PageKind::Goal, line, self.when(placed))
     }
 
     fn projects(&self) -> Vec<(&'static str, Vec<ListRow>)> {
@@ -289,39 +377,40 @@ impl<'a> Work<'a> {
         for (listed, placed) in self.open_of(ListName::Projects) {
             let Some(at) = project_group(&listed.page) else { continue };
             let Some(kind) = work_kind(&listed.page) else { continue };
-            let line = said_of(&listed.page, "next").map(|next| format!("Next: {next}")).or_else(|| {
-                let (path, parent) = index.parent_of(&listed.page)?;
-                Some(format!("Under {}", title(path, parent)))
-            });
+            let line = said_of(&listed.page, "next")
+                .map(|next| format!("Next: {next}"))
+                .or_else(|| Some(format!("Under {}", above(&listed.page, &index)?)));
             let quiet = || {
                 let days = self.quiet.get(&listed.path)?;
-                Some(AtRight { said: format!("Quiet for {}", counted(*days)), late: false })
+                Some(AtRight::plain(format!("Quiet for {}", counted(*days))))
             };
             let right = self.when(&placed).or_else(quiet);
-            groups[at].1.push(row(&listed.path, &placed, kind, line, right));
+            groups[at].1.push(row(&listed.path, &placed, kind.into(), line, right));
         }
         groups
     }
 
     fn areas(&self) -> Vec<(&'static str, Vec<ListRow>)> {
+        let index = RefIndex::of(&self.nodes);
         let mut areas = self.open_of(ListName::Areas);
         areas.sort_by_key(|(listed, placed)| (placed.title.to_lowercase(), listed.path.clone()));
         let rows = areas.iter().map(|(listed, placed)| {
             let node = (listed.path.clone(), listed.page.clone());
-            let open = descendants(&node, &self.nodes).into_iter().filter(|(_, page)| is_tree_work(page)).count();
+            let open =
+                descendants(&node, &self.nodes).into_iter().filter(|(_, page)| is_tree_work(page, &index)).count();
             row(
                 &listed.path,
                 placed,
-                WorkKind::Area,
+                PageKind::Area,
                 said_of(&listed.page, "summary"),
-                Some(AtRight { said: format!("{open} open"), late: false }),
+                Some(AtRight::plain(format!("{open} open"))),
             )
         });
         vec![("All areas", rows.collect())]
     }
 }
 
-fn row(path: &RelPath, placed: &Placed, kind: WorkKind, line: Option<String>, at: Option<AtRight>) -> ListRow {
+fn row(path: &RelPath, placed: &Placed, kind: PageKind, line: Option<String>, at: Option<AtRight>) -> ListRow {
     ListRow { title: placed.title.clone(), path: path.to_string(), kind, line, at }
 }
 
@@ -329,7 +418,7 @@ impl Tree<'_> {
     fn branches(&self, id: &dyn Fn(&RelPath) -> String) -> Vec<Branch> {
         let index = RefIndex::of(self.nodes);
         let work: BTreeMap<&RelPath, &Node> =
-            self.nodes.iter().filter(|(_, page)| is_tree_work(page)).map(|node| (&node.0, node)).collect();
+            self.nodes.iter().filter(|(_, page)| is_tree_work(page, &index)).map(|node| (&node.0, node)).collect();
         let mut up: BTreeMap<&RelPath, &RelPath> = work
             .values()
             .filter_map(|node| {

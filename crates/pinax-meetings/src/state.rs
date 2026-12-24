@@ -30,6 +30,15 @@ impl Meeting<'_> {
     }
 }
 
+pub fn meeting_of<'a>((path, page): &'a Node, index: &RefIndex<'a>) -> Option<(Meeting<'a>, &'a Node)> {
+    let series = index.parent_of(page).filter(|(at, parent)| at != path && is_series(parent))?;
+    Some((Meeting { date: meeting_date(path)?, path, page }, series))
+}
+
+pub fn people_of<'a>(series: &Page, index: &RefIndex<'a>) -> Vec<&'a Node> {
+    ref_values(series.get("with")).into_iter().filter_map(|named| index.resolve(named)).collect()
+}
+
 #[derive(Clone, Debug)]
 pub struct SeriesState<'a> {
     pub path: &'a RelPath,
@@ -53,11 +62,12 @@ impl<'a> SeriesState<'a> {
         let (path, page) = series;
         let mut meetings: Vec<Meeting<'a>> = pages
             .iter()
-            .filter(|(p, m)| p != path && index.parent_of(m).is_some_and(|(s, _)| s == path))
-            .filter_map(|(p, m)| Some(Meeting { date: meeting_date(p)?, path: p, page: m }))
+            .filter_map(|node| meeting_of(node, index))
+            .filter(|(_, (of, _))| of == path)
+            .map(|(meeting, _)| meeting)
             .collect();
         meetings.sort_by(|a, b| (a.date, a.path).cmp(&(b.date, b.path)));
-        let people = ref_values(page.get("with")).into_iter().filter_map(|r| index.resolve(r)).collect();
+        let people = people_of(page, index);
         let last = meetings.iter().rev().find(|m| m.held()).map(|m| m.date);
         let planned = meetings.iter().find(|m| m.planned()).map(|m| m.date);
         let next = planned.or_else(|| {

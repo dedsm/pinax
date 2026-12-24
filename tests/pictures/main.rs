@@ -10,7 +10,7 @@ type Draw<'d> = &'d mut dyn FnMut(&mut Client);
 
 type State = (&'static str, fn(Draw<'_>));
 
-const SCREENS: [(&str, &[State]); 6] = [
+const SCREENS: [(&str, &[State]); 7] = [
     (
         "closed",
         &[
@@ -21,7 +21,18 @@ const SCREENS: [(&str, &[State]); 6] = [
         ],
     ),
     ("day", &[("busy", stores::busy_day), ("quiet", stores::quiet_day), ("changed", stores::changed_day)]),
-    ("list", &[("projects", stores::project_list), ("goals", stores::goal_list), ("areas", stores::area_list)]),
+    ("find", &[("lately", stores::find_lately), ("found", stores::find_found), ("none", stores::find_none)]),
+    (
+        "list",
+        &[
+            ("projects", stores::project_list),
+            ("goals", stores::goal_list),
+            ("areas", stores::area_list),
+            ("people", stores::people_list),
+            ("meetings", stores::meeting_list),
+            ("other", stores::other_list),
+        ],
+    ),
     (
         "page",
         &[

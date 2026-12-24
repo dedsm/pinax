@@ -1112,11 +1112,12 @@ was, its marks gone, read again only when the store changed meanwhile.
 
 **The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
 session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
-and `Pinax`, which goes to the day. Its entries are `Today` (the day, `/`), then `Goals`, `Projects` and `Areas`
-(`/lists/goals`, `/lists/projects`, `/lists/areas`, the lists), each with how many rows its list holds, then `Your work`. A markdown file of the store
+`Pinax`, which goes to the day, and `Find a page`. Its entries are `Today` (the day, `/`), then `Goals`, `Projects`, `Areas`, `People`,
+`Meetings` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
+`/lists/other`, the lists), each with how many rows its list holds, `Meetings` with those coming alone, then `Your work`. A markdown file of the store
 under a folder `lists/` keeps its path; any other address that starts `/lists/` is `Nothing here`.
-The entry of the open screen is marked; a page whose kind has a list and is not in the tree marks that list. `Your work`
-holds the open (not `done` or `archived`) goals, initiatives and projects, each under the nearest open one of them its
+The entry of the open screen is marked; a page whose kind has a list and is not in the tree marks that list, a meeting's page `Meetings`, held or not, and a review's or an evidence page none. `Your work`
+holds the open (not `done` or `archived`) goals, initiatives and projects, but a review's, each under the nearest open one of them its
 `parent` chain names, a chain that loops cut at its first path; goals with none stand at the top, by horizon, and the
 rest with none under `Under no goal`; under one parent, late first, then by due date, then by title. A branch that holds
 something in focus is unfolded at first, and so is the way to the open page. Whether the side bar is shown, and what was
@@ -1131,10 +1132,30 @@ started` (`planned`, `idea`), each once in the first that fits; a row has the ti
 it quiet. `Goals` holds open goals under `This quarter`, `This half` and `This year` by horizon; a row has the title, then
 `<n> of <n> milestones reached`, with `. Next: <text>` of the earliest unticked dated one, else the summary, and at the
 right how late, else when due. Both order late first, then by due date, then by title. `Areas` holds open areas by title
-under `All areas`: the summary, and at the right `<n> open`, the open goals, initiatives and projects anywhere under it. A
+under `All areas`: the summary, and at the right `<n> open`, the open goals, initiatives and projects anywhere under it.
+`People` holds the open person pages under `You meet regularly`, those an open series is `with`, then `Everyone else`, by
+name: the summary, and at the right `Next <date>`, or `Next today`, of the first meeting page with them still planned,
+today or later. `Meetings` holds under `Coming` every meeting page still `planned`, its series ended or not, by date: its
+series' title, then `<n> topics`, with `, <n> carried over from last time`, of the open ones, or `Nothing to talk about yet`,
+and at the right `<n> days late`, `Today` or its date; then under `Regular meetings` every open series by title, with
+its cadence in words (`Every week`, `Every two weeks`, `Every 14 days`: a number up to ten is a word). `Other pages`
+holds the open pages no other list does, by title, under `Organisations` (tagged `org`), then `Reference`, each with its
+summary. A review's and an evidence page is in no list and no count, whatever `contexts.meetings` says, and is not
+named as the page above another; a file with no frontmatter is in none either. A
 box, `Narrow down`, keeps the rows whose title holds every word typed, letter case and accents aside, in their order, and
 says `No title here holds those words.` when none does. A change of the store shows in the side bar and the open list
 within a moment; on a list nothing is marked and no line is said.
+
+**Finding a page.** `Find a page` in the top bar, `/` or Ctrl+K opens a box over the screen, `Title or name`; while a field
+or a session has the focus the key is its own. It finds the pages whose title or file name (its stem, without `.md`)
+hold every word typed between them, letter case and accents aside; a review and an evidence page by the name of the person
+it is about too. Open pages come first, then those whose title starts with what is typed, then by title; twenty at most,
+then `And <n> more`; none is `No page has these words in its title or name.` With nothing typed, `Worked on lately`: the
+six pages whose own activity date is the latest, finished ones too, but no review and no evidence page. A row has the
+title, then the title of the page above it, else its summary; a review's and an evidence page's `About <person>`, or
+`About you`, whatever `contexts.meetings` says. The arrow keys choose, Enter opens, Escape closes. What is typed goes to
+Pinax's server alone, in a request's body, and is kept by neither side (D-049). Of a store that cannot be read it says
+`Nothing is found: the store cannot be read now.`
 
 **Sessions.** A page has `Start a session here`, in a bar above it. It runs `web.agent` (local.toml only; one program's
 name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,

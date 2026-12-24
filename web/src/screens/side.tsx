@@ -1,13 +1,18 @@
 import { type MouseEvent, type ReactNode, useState } from 'react'
 import { listAddress } from '../address'
-import type { Branch, ListName, SideWords, WorkKind } from '../generated'
+import type { Branch, ListName, PageKind, SideWords } from '../generated'
 import { addressOf, go } from '../opening'
 import { keep, keepUnfolded } from '../side'
 import {
+  CommentDiscussionIcon,
+  FileIcon,
   GoalIcon,
   Heading,
   IterationsIcon,
+  LogIcon,
   NavList,
+  OrganizationIcon,
+  PersonIcon,
   ProjectIcon,
   RocketIcon,
   StackIcon,
@@ -22,13 +27,21 @@ const ICONS: Record<ListName, ReactNode> = {
   goals: <GoalIcon />,
   projects: <ProjectIcon />,
   areas: <IterationsIcon />,
+  people: <PersonIcon />,
+  meetings: <CommentDiscussionIcon />,
+  other: <FileIcon />,
 }
 
-export const KINDS: Record<WorkKind, ReactNode> = {
+export const KINDS: Record<PageKind, ReactNode> = {
   goal: <GoalIcon />,
   initiative: <RocketIcon />,
   project: <ProjectIcon />,
   area: <IterationsIcon />,
+  person: <PersonIcon />,
+  meeting: <CommentDiscussionIcon />,
+  organisation: <OrganizationIcon />,
+  review: <LogIcon />,
+  page: <FileIcon />,
 }
 
 const holds = ({ page, under }: Branch, at: string): boolean => page?.path === at || under.some((one) => holds(one, at))
@@ -99,7 +112,7 @@ export function SideBar({ words, at, list, unfolded, leave }: SideProps) {
           </NavList.LeadingVisual>
           {words.today}
         </NavList.Item>
-        <NavList.Divider />
+        <NavList.Divider className={styles.Divider} />
         {words.lists.map((entry) => (
           <NavList.Item
             key={entry.list}

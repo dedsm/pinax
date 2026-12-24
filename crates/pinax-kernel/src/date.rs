@@ -122,6 +122,22 @@ impl fmt::Display for CadenceError {
 }
 
 impl Cadence {
+    pub fn worded(self) -> String {
+        let (one, many) = match self.unit {
+            CadenceUnit::Days => ("day", "days"),
+            CadenceUnit::Weeks => ("week", "weeks"),
+            CadenceUnit::Months => ("month", "months"),
+        };
+        const IN_WORDS: [&str; 9] = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+        match self.count {
+            1 => format!("every {one}"),
+            count => match (count as usize).checked_sub(2).and_then(|at| IN_WORDS.get(at)) {
+                Some(word) => format!("every {word} {many}"),
+                None => format!("every {count} {many}"),
+            },
+        }
+    }
+
     pub fn times(self, k: u32) -> Option<Cadence> {
         Some(Cadence { count: self.count.checked_mul(k)?, unit: self.unit })
     }

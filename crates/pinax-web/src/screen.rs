@@ -1,5 +1,6 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_views::day_text::PageWords;
+use pinax_views::find::FoundWords;
 use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -45,11 +46,19 @@ pub struct Token<'a> {
     pub token: &'a str,
 }
 
-/// Every answer the app reads.
+/// The words typed to find a page, in the body of what asks for them.
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct Sought {
+    pub words: String,
+}
+
+/// Every answer the app reads, and what it sends to find a page.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
     pub side: SideWords,
+    pub sought: Sought,
+    pub found: FoundWords,
     pub followed: Followed,
     pub changes: Changes,
     pub token: Token<'a>,

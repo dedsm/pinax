@@ -99,6 +99,13 @@
           "paths": [
             "crates/pinax-kernel/src/message.rs"
           ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-kernel/src/date.rs"
+          ]
         }
       ]
     },
@@ -675,6 +682,8 @@
             "crates/pinax-views/src/page.rs",
             "crates/pinax-views/src/tasks.rs",
             "crates/pinax-views/src/work.rs",
+            "crates/pinax-views/src/work/others.rs",
+            "crates/pinax-views/src/find.rs",
             "crates/pinax-views/src/words.rs"
           ]
         }
@@ -739,6 +748,7 @@
             "web/src/screens/frame.tsx",
             "web/src/screens/side.tsx",
             "web/src/screens/list.tsx",
+            "web/src/screens/find.tsx",
             "web/src/address.ts",
             "web/src/app.tsx",
             "web/src/screens/sessions.tsx",
