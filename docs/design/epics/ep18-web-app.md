@@ -435,3 +435,79 @@ What is known of their performance comes with the stories of reviews.
 - **Done when**: `scripts/dev test tests/tests/web_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
 - **Contexts**: Promises; Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
+
+### ST140: Reviews: which are coming, what they rest on, and nothing of them unasked
+
+A review is found before its week, and its page holds what is judged, all that was gathered and what you wrote. What is known of a person's performance is on their page as dates and
+counts, and its words show only when asked for. This changes what ST139 left out of a person's page.
+
+- **AC140a** `test`: the side bar has `Reviews`, counting those coming. Its list has `Coming`, by date: every open review and every cycle Pinax calls missing, `Your review` or `Review of <person>`, the time it covers or `No page yet`, and when it is due or how late it is;
+  one with no page opens the person's page, and yours opens nothing. Then `Past`, finished ones, the latest first. No row says anything of what was judged. Box, rows, address and live changes are as in the other lists.
+- **AC140b** `test`: an open review says `Open` and the time it covers under its title; its band has the due date, in how many days or how late, and whether the assessment is still to be written, has begun, or only the outcome is missing. Then `What is
+  judged`, `Evidence`, `Your assessment`, `Outcome`; once something is written in it, `Your assessment` stands above `Evidence`, and the bar of sections follows. An empty part says what is still to be written. Any other section of the page follows them.
+- **AC140c** `test`: `Evidence` is what `pinax perf <review> --json` gathers at that moment, in groups with their counts, the newest first: `What you saved`; for a person `1:1s held` (dates, each opening its meeting), `Promises you kept`, `<person> owes you`, `You owe <person>`; for yours
+  `Work started or finished`, `From the history of that work`, `Promises you kept`, `Promises that are late`. Five rows (eight of what you saved, fifteen dates), then `Show <n> more`. What the page itself holds under `Evidence` outside the region
+  `pinax perf --write` keeps follows the groups, as written. A group with nothing is not shown; when the task program cannot say, one line says that promises could not be read, and why.
+- **AC140d** `test`: a finished review has `Outcome` first, then the assessment, what was judged and the evidence as the page kept it, never gathered again. It says that it no longer changes, and has no band and no `Start a session`.
+- **AC140e** `test`: beside a review, the other reviews of the same person by date, each `Finished` or `To come`. An evidence page has every line, the newest first, with the page and the person each names, and whom it is about.
+- **AC140f** `test`: a person's page has `Performance` beside the sheet: the next review's date and in how many days, `Today` or how late, followed by `no page yet` when it is a cycle no review covers, however far off; the dates of the finished ones; how many lines of evidence were saved since the last finished review's due date (every line, when there is none) and the
+  date of the latest. Example: a cycle due in 12 days with no page reads `5 January`, `in 12 days, no page yet`; one due in 100 days the same way, though it is not yet in the list of reviews. With no review, no cycle and no evidence the block is not there. What the server sends for the page holds those dates and counts and no word of an assessment or of evidence.
+- **AC140g** `test`: `Show evidence` there asks for the lines counted and shows them in place, the newest first, then `All that was ever saved`, which opens the evidence page. Leaving the page, reloading it, Back and a lock leave them closed, and nothing the browser keeps holds a word of them.
+- **AC140h** `test`: nowhere else: a meeting's page, `Mentioned in`, the find box with nothing typed, the line about a change and the browser's tab, address, history and storage hold no title and no text of a review or of evidence about a person, but its neutral id. A review or evidence page named by a word
+  is given its neutral id by `pinax mv --neutral`, as now.
+
+`Make its page` and every change to a review come later; a review is written with an agent, in a session beside it.
+
+- **Design**: reviews-light-wide.png, review-light-wide.png, review-begun-light-wide.png, review-yours-light-wide.png, review-finished-light-wide.png, review-dark-wide.png, review-light-narrow.png, review-session-light-wide.png, evidence-light-wide.png, person-light-wide.png, person-evidence-light-wide.png, person-review-missing-light-wide.png, approved 2026-12-24
+- **Size**: M: one subject, reviews, in the three places it shows, bound by the one rule of what is never shown unasked, which is proved over all of them at once.
+- **Risk**: high: it shows the most sensitive text a store holds, on a screen the person it is about may see.
+- **Status**: open
+- **Depends on**: ST135, ST139
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_reviews.rs tests/tests/web_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
+- **Contexts**: Meetings and reviews; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST141: Sessions are at hand on every screen
+
+An agent's session is one click away wherever it was started, and what waits for the person is seen from any screen. It replaces the look and the words of the glossary's `Sessions` list and of its notes, and adds
+one fact to a session: the page it was started from. What reaches a session and what ends it stay.
+
+- **AC141a** `test`: a session started from a page carries the label `pinax.page=<the page's store path>`, beside `pinax.store`, so a later run knows it. The glossary says so, and `web.labels` cannot set it, as it can set no `pinax.` label.
+- **AC141b** `test`: with a session of this store there is, the top bar has them in a menu, those that wait first, each with the title of its page and its state: `Working`, `Waiting for you`, `Running`, `Ended`; with one waiting the bar says so, in amber, on every screen. A review's or an evidence page's session has the page's
+  neutral id for a title. One with no page recorded, or whose page is gone or was moved, has the title its program set, else the program's name, and opens all the same. With no session the menu is not there.
+- **AC141c** `test`: `Start a session` stands at the right of a page's title; with a session of this page's not ended it is `Show the session`, which opens the one that waits, else the one started last, and the menu has the others, and `Start another`. An open session is at the right, as high as the window, 600 px wide until
+  dragged, and stays while the page scrolls or another page is opened; what stood beside the sheet moves below it. Its bar names the program and its state, and its cross hides it without ending it.
+- **AC141d** `test`: at 760 px one of the page and the session shows at a time, a switch between them saying when the session waits.
+- **AC141e** `test`: without hc there is no button, and a note beside the page, last, says why sessions are off, with the remedy, and that everything else works. A session that cannot start says why where the button was pressed.
+- **AC141f** `test`: light and dark, no WCAG 2 A or AA violation, but inside the session's own screen; keyboard alone goes into a session and out of it.
+
+- **Design**: session-light-wide.png, session-dark-wide.png, session-light-narrow.png, no-sessions-light-wide.png, approved 2026-12-24
+- **Size**: M: one capability, the place of a session in the app, and the one fact it lacks.
+- **Risk**: high: it moves the controls of a program that acts as the person.
+- **Status**: open
+- **Depends on**: ST138
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Contexts**: Views; Web; hc adapter; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST142: A screen that cannot show its page says why
+
+A page that is slow, gone, locked or no longer followed is told apart from an empty one, each in the look of the rest. It replaces the look and the words of the glossary's closed screens and of its line about a screen no longer followed.
+
+- **AC142a** `test`: a screen not there within 300 ms shows its shape until it is; no sooner, so a quick one never flickers.
+- **AC142b** `test`: when the run ends or the store cannot be followed, a yellow line over the screen says since when and what to type; what was on the screen stays readable. Followed again after a reload, the line is gone.
+- **AC142c** `test`: no such page, a locked store, one another command is unlocking, no store and an address already used are each one screen with what is so and what to do, a command only when it must be typed.
+- **AC142d** `test`: what each gives away stays what it was: a locked one nothing of the store, and a request with no token not which pages there are.
+- **AC142e** `test`: light and dark, wide and at 760 px, no WCAG 2 A or AA violation.
+
+- **Design**: loading-light-wide.png, stopped-light-wide.png, missing-light-wide.png, locked-light-wide.png, address-used-light-wide.png, approved 2026-12-24
+- **Size**: S: the words and look of screens the app has, and one new one, the shape while it waits.
+- **Risk**: medium: a request without the token is answered by some of these screens.
+- **Status**: open
+- **Depends on**: ST134
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Contexts**: Web; Command line (composition root)
+- **Commands**: `pinax web`
