@@ -21,7 +21,7 @@ each size against Pinax's own builds. The specs name their units as the usual ag
 used before, and every past record stays readable through one mapping (D-012). The check and CI run their independent
 parts side by side, the program's tests on Linux and macOS and the loop's on Linux alone, and CI's time is a measure the loop records for every build,
 flags when it rises, and asks every change about; CI's Nix jobs fetch
-what a binary cache holds, trusted by its key alone and written only by pushes to `main`, its token held by an
+what a binary cache holds, trusted by its key alone and written only by runs on `main`, its token held by an
 environment only `main` may use once David moves it there. The builder is given what it must read word for word
 and an outline of the rest, reads large files by range and known reads together, and is started at the model and
 effort its brief sets; a story whose CI went red lands through its fix, an answer survives a rebase, red never counts
@@ -335,7 +335,8 @@ thing is, tried on a few M builds and judged against the builds before it.
   package and the flake's checks reuse that build: `scripts/dev check --nix` passes.
 - **AC78** `person`: (ST70) In the pushed head's CI run, the package jobs fetch the dependencies' build from the
   binary cache `dedsm-pinax.cachix.org` and build Pinax alone; CI trusts only the cache's pinned public key
-  (`dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=`); only a push to `main` writes to it; a
+  (`dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=`); only a run on `main`, after a merge
+  or at the hour (a Mac asked for when the cache lacks the package: ST151), writes to it, never a pull request's; a
   Cachix failure or outage never fails a job, which then builds what it cannot fetch. David reads it in the run's logs.
 - **AC79** `person`: (ST70) `CACHIX_AUTH_TOKEN` is held only by a GitHub environment that only `main` may deploy to,
   and the repository holds no secret of that name, so no pull request's job, from this repository or a fork, can read
@@ -2785,7 +2786,7 @@ one the cache already held. What `main` needs and what the cache holds are both 
 
 - **Size**: S: one workflow and the one question it asks first.
 - **Risk**: medium: it changes a workflow that holds the token of the cache Macs install from, at the hour as well as after a merge; the branch that may write there is `main` alone, as now.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST127
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`

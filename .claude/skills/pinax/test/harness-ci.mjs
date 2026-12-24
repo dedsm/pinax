@@ -42,7 +42,13 @@ case "$1 $2" in
   "run list")
     runs=$FAKE_DIR/runs.json
     for a in "$@"; do if [[ -f $FAKE_DIR/runs-$a.json ]]; then runs=$FAKE_DIR/runs-$a.json; fi; done
-    cat "$runs" ;;
+    # As gh narrows them: to CI's workflow when --workflow names its file (every run here but the Mac package's), then
+    # to the first --limit.
+    node -e 'const [file, ...args] = process.argv.slice(1)
+      const after = (flag) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined
+      let runs = JSON.parse(require("node:fs").readFileSync(file, "utf8"))
+      if (after("--workflow") === "ci.yml") runs = runs.filter((r) => r.name !== "mac package")
+      process.stdout.write(JSON.stringify(runs.slice(0, Number(after("--limit") || 20))))' "$runs" "$@" ;;
   "run view") if [[ -f $FAKE_DIR/jobs-$3.json ]]; then cat "$FAKE_DIR/jobs-$3.json"; else echo '{"jobs":[]}'; fi ;;
   "run download")
     id=$3 d=; while [[ $# -gt 0 ]]; do [[ $1 == --dir || $1 == -D ]] && d=$2; shift; done

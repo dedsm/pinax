@@ -92,7 +92,7 @@ Every pull request and every merge to `main` runs CI. A red run on `main` is fix
 
 - A job GitHub never gave a runner ("not acquired by Runner", macOS capacity) is no failure of the change: rerun it
   (`gh run rerun <run> --failed`). The loop reruns a pull request's starved job once; a merge's run on `main` is the
-  driver's to rerun.
+  driver's to rerun, the `mac package` workflow's apart, which is never rerun by hand: the next hour's run asks again.
 - Any other red job: read its log (`gh run view <run> --log-failed`), and fix it through a story or a fix commit with
   `Fixes-story:` naming the story that landed the code.
 - CI time is a measure like dollars and minutes: when a run or a job grows, find out why before the next build.
