@@ -3998,7 +3998,9 @@
         "why": "It changes only the environment of the child process, not what a reviewer reads, may run or answers; lib.mjs enforces red, land, the done check and the risk floor, none of which this code path touches. One real run must confirm the variable first."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST124",
+      "decided": "2026-12-24T10:00:16.525Z"
     },
     {
       "id": "P72",
@@ -4089,7 +4091,9 @@
         "why": "Every reviewer due today stays due, but it reorders the review guarantee's state machine in brief.mjs, and the security brief's reason must come from the declared risk or the floors when no re-rating exists yet."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST124",
+      "decided": "2026-12-24T10:00:16.633Z"
     },
     {
       "id": "P73",
@@ -4149,7 +4153,9 @@
         "why": "span.mjs and report.mjs enforce the judge, and a build's span must not move with this. A run is reported after its own squash is on main, and another lane may land on the same path meanwhile, so the bound is the base the change started from; how that base is known after a rebase needs settling, and so does whether the four kept reports are corrected or left out."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST124",
+      "decided": "2026-12-24T10:00:16.744Z"
     },
     {
       "id": "P74",
@@ -4219,7 +4225,9 @@
         "why": "The scan moves unchanged and every form keeps a test. config.json changes only to add the new script to loopPaths, which the risk floor reads, so a change to it still runs the loop's tests."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST124",
+      "decided": "2026-12-24T10:00:16.851Z"
     }
   ]
 }
