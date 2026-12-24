@@ -265,6 +265,6 @@ the retro's tally, a script over every run's report, this clone's and every othe
 - `retro` 1754–1768
 
 ## touches.mjs
-whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop jobs run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.
+whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.
 
 - (no exports)

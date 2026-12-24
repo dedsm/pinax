@@ -19,7 +19,7 @@ its build starts. Each report counts its own run alone, the judge sets builds of
 by the general reviewer's findings, the loop's tests run by step, in parallel and once a gate, and health measures
 each size against Pinax's own builds. The specs name their units as the usual agile usage does, under letters never
 used before, and every past record stays readable through one mapping (D-012). The check and CI run their independent
-parts side by side, every test still on Linux and macOS, and CI's time is a measure the loop records for every build,
+parts side by side, the program's tests on Linux and macOS and the loop's on Linux alone, and CI's time is a measure the loop records for every build,
 flags when it rises, and asks every change about; CI's Nix jobs fetch
 what a binary cache holds, trusted by its key alone and written only by pushes to `main`, its token held by an
 environment only `main` may use once David moves it there. The builder is given what it must read word for word
@@ -2324,7 +2324,7 @@ macOS loop job; the run's longest job is no longer a macOS loop share (246 s on 
 - **Risk**: medium: `.github/**`, `.claude/**` and the decision records (`docs/design/decisions/**`, which call the
   architecture reviewer) are medium triggers, and it changes which jobs guard `main` and the platform the loop's own
   guards are proved on, so the reviewers weigh each against the guarantee it holds.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST110, ST117
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

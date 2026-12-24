@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 export const HERE = path.dirname(fileURLToPath(import.meta.url))
 const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
 // The loop's config, as the file beside this one has it. A risk row whose paths name another key of it (the loop's row:
-// `"paths": "loopPaths"`) takes that key's list, so the loop's paths are one list its check, CI's loop jobs and the
+// `"paths": "loopPaths"`) takes that key's list, so the loop's paths are one list its check, CI's loop job and the
 // risk table read alike.
 export const config = () => configOf(JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8')))
 export const configOf = (cfg) => {

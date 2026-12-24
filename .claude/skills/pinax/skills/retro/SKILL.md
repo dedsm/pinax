@@ -87,3 +87,10 @@ The tally's health line, each move with its arithmetic, each miss it names, each
 regression in cost or time with both medians, or in quality with the signal before and after, the set of changes
 sharing its window of builds, each expectation against what was measured), each proposal as recorded with its id, and
 the commit that carries the list.
+
+## On macOS
+
+Developing Pinax on macOS is supported, its loop and this skill included. The loop is tested on Linux alone, so on macOS
+a script may fail where Linux does not. An agent that meets such a failure fixes the loop rather than working around
+it, in a way that works on both platforms, not in a branch for macOS alone, the loop's tests still passing on Linux
+(D-038).

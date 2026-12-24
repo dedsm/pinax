@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-030
+status: accepted, amended by D-030 and D-038
 date: 2026-12-20
 ---
 
@@ -34,7 +34,8 @@ request merged with a merge commit.
 3. **land**: once the checks passed, `gh pr merge --merge`, the merge commit's subject the squashed commit's with the
    pull request's number, its body the story's trailers, so `git log --first-parent main` lists the stories by their
    trailers. A branch GitHub refuses as behind `main` is rebased by GitHub (`gh pr update-branch --rebase`: no local
-   rebase and no new gate, CI's full check on both platforms is the proof), its checks followed again, then merged; a
+   rebase and no new gate, CI's full check on both platforms is the proof, Linux alone
+   while the macOS jobs are off; the loop's tests run on Linux alone, D-038), its checks followed again, then merged; a
    rebase GitHub cannot make (a conflict) sends the build to rebase locally, gate and push again. After the merge the
    checkout's branch is reset to `origin/main`.
 4. **report** records the pull request (number, URL, branch), the squashed commit, the merge and the story's own
@@ -45,10 +46,10 @@ cancelled). Cachix is written only by a push to `main` (the package jobs naming 
 policy admits `main` alone). A ruleset on `main` (no bypass actors) asks for a pull request, every CI check passing on
 a branch up to date with `main` (strict), no force-push and no deletion. This change itself landed the old way, by a
 direct push (its CI run 50591997302 passed), before the ruleset existed. The ruleset is
-`main: stories land through pull requests (D-026)` (id 30027602, created 2026-12-20), its required checks the eight
-jobs as they report on a pull request: `check (linux, nix)`, `check (macos, 1/2)`, `check (macos, 2/2)`,
-`package (linux, nix)`, `package (macos, nix)`, `loop tests (linux, 1/1)`, `loop tests (macos, 1/2)` and
-`loop tests (macos, 2/2)`; a job renamed or added updates it. The branch protection from before (no force-push, no
+`main: stories land through pull requests (D-026)` (id 30027602, created 2026-12-20), its required checks the jobs as
+they report on a pull request: `check (linux, nix)`, `package (linux, nix)` and `loop tests (linux, 1/1)`, and, while
+the macOS jobs are on, `check (macos, 1/2)`, `check (macos, 2/2)` and `package (macos, nix)` (the loop's tests run on
+Linux alone, D-038); a job renamed or added updates it. The branch protection from before (no force-push, no
 deletion, enforced for admins) stays beside it, covered by the ruleset and harmless.
 
 ## Rejected

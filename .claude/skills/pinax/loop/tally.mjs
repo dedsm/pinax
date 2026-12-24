@@ -657,7 +657,7 @@ const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 // then the median run wall of the last `last` landed warm runs before the latest; and the latest build flagged when its
 // run passes the baseline by the threshold, a warm job passes its own median by the threshold (the median of its last
 // `last` warm runs before the latest, a job with fewer set against none and named), or a loop share (a job the config's
-// ci.loopJob names) runs longer than the longest other job: add a share, within GitHub's macOS runners, or make the
+// ci.loopJob names) runs longer than the longest other job: add a Linux share, or make the
 // tests cheaper. The ceiling is the target, printed with the longest job's gap to it, and flags nothing (ST102). A
 // cold-cache run is named, and left out of the baseline and of the run's flag; its warm jobs are still flagged against
 // their medians, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci step named
@@ -716,7 +716,7 @@ const ciHealthOf = (cfg, builds) => {
       ? `its run past ${Math.round(f.threshold * 100)}% of the baseline`
       : f.kind === 'job'
         ? `${f.name} ${f.seconds} s past ${Math.round(f.threshold * 100)}% of its median ${f.median} s`
-        : `${f.name} ${f.seconds} s longer than every other job (${f.longest.name} ${f.longest.seconds} s): add a share, within GitHub's macOS runners, or make the tests cheaper`
+        : `${f.name} ${f.seconds} s longer than every other job (${f.longest.name} ${f.longest.seconds} s): add a Linux share, or make the tests cheaper`
   const gap = latest?.longest ? latest.longest.seconds - h.ceiling : null
   const target = gap === null ? '' : `; target ${h.ceiling} s, the longest job ${gap >= 0 ? `${gap} s over` : `${-gap} s under`} it`
   const noMedian = unmeasured.length ? `; no median yet (${unmeasured.map((u) => `${u.name} ${u.runs} of ${h.last} warm runs`).join(', ')})` : ''

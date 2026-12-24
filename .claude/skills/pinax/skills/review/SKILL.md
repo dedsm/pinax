@@ -65,3 +65,10 @@ finding rejected stops the build for the owner.
 ## Never
 
 - Never edit a record, change a finding's severity, or report fewer findings than the reviewers gave.
+
+## On macOS
+
+Developing Pinax on macOS is supported, its loop and this skill included. The loop is tested on Linux alone, so on macOS
+a script may fail where Linux does not. An agent that meets such a failure fixes the loop rather than working around
+it, in a way that works on both platforms, not in a branch for macOS alone, the loop's tests still passing on Linux
+(D-038).
