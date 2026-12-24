@@ -4228,6 +4228,310 @@
       "state": "accepted",
       "story": "ST124",
       "decided": "2026-12-24T10:00:16.851Z"
+    },
+    {
+      "id": "P75",
+      "retro": "2026-12-24T17:45:28.390Z",
+      "kind": "check",
+      "title": "Between review rounds the gate runs a round check (formatting, clippy, build, conformance checks, the story's own and changed tests); the whole test suites run at the first gate and at the last one, which ready asks for",
+      "why": "The gate runs the full check once per tree, and every round of fixes makes a new tree, so the last ten builds ran 67 full checks, 3 to 11 each. Only two of them carry the guarantee: the first, before the general review, and the one on the tree that is pushed. The others only let the next reviewer of the fixes start. CI then runs every test again on the pushed head. The gate would record which kind of check it ran. `next` would ask for the full one once the reviews are settled and before the audit, and `ready` would refuse a tree that has only a round check. The risk: a test broken by a fix outside the story's own tests shows at the last gate instead of in its round, and costs one more fix and fix review.",
+      "arithmetic": "From the reports of ST118 to ST125, ST128 and ST129 (ten builds): 67 gates, 7 of them failed; their tests phases took 37,044 CPU s over 66 runs, 561 each. Leaving out each build's first and last full check, the longer of the tests and loop phases (they run side by side) summed over the middle ones, in minutes: ST118 2.3, ST119 12.4, ST120 3.3, ST121 3.2, ST122 3.6, ST123 14.0, ST124 5.3, ST125 0.8, ST128 3.9, ST129 4.5. The median of the eight M builds is 4.1 min. About four round checks still run the story's own tests, at my assumed 12 s each (0.8 min), so about -3 min on an M build; the two S builds save 0.8 and 3.9, set at -1. For scale, health's medians are 51.1 min (M medium) and 68.5 (M high). About 47 of the runs go, so about 2,600 CPU s a build less on a machine other lanes share, before the round checks' own tests. A done check naming the whole loop test folder must not run whole in a round, or a loop story saves nothing. The records do not say how many of the 7 failures were tests outside the story, so the cost of a late failure is not priced. Dollars are set at 0: the number of gate requests stays the same. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/report.mjs",
+        "scripts/dev",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md",
+        ".claude/skills/pinax/test/gate.test.mjs",
+        ".claude/skills/pinax/test/next-steps.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/gate.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/next-steps.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -3
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -1
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes what a passing gate means between rounds, under the gate, review and ready guarantees; the design must keep a full check on the exact tree that ready reads, and say what happens when that last check fails."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P76",
+      "retro": "2026-12-24T17:45:28.390Z",
+      "kind": "script",
+      "title": "An architecture reviewer called again is given only the fixes to the paths that call it, and a focus on those fixes alone; after a rebase, still only the commits since its last review",
+      "why": "Architecture is now the costliest reviewer: $39.89 over 16 of the 20 counted builds, $31.23 of it cache writes. Most of that is re-reads. A re-read is called because a fix touched the declaration, its check, a generated clippy.toml or a decision record, but its brief inlines the diff of every fix in the range and keeps the whole focus text. That text already says to judge only the fixes since the last review, but then lists every rule and the whole declaration to hold them against, so the saving depends on the narrower diff and the shorter focus, not on a new instruction. When its last head is no longer under HEAD, brief.mjs falls back to the whole change. The reviewer of the fixes already reads every fix, usually in the same round. The re-read's brief would inline the diff of the paths its risk row names, list the other fixed files with the git diff that shows each, and ask only whether those fixes hold to the rules. No re-read is dropped and the first read stays as it is.",
+      "arithmetic": "The last ten builds ran architecture 37 times for $31.09: ten first reads for $11.18 and 27 re-reads for $19.91, averaging about 87,500 tokens of cache writes each. It made 51 findings there, 10 medium and none higher; the reports do not split them between first reads and re-reads, but the landed commits show that re-reads find things: in ST129 they gave R41 to R45 and R49, one of them medium. To price it at today's 5-minute cache rate I take the six builds after ST124: 14 re-reads for $7.24, $0.52 each. The re-reads that were already small (42,000 to 47,000 tokens written: ST121, ST122, ST123, ST128) cost $0.29 to $0.32. With every re-read at $0.32 the 14 cost $4.48, $2.76 less. On that window's M builds this is ST121 $0.25, ST122 $0.61, ST123 $1.06 and ST129 $0.77, a median of $0.69. I set -$0.5 because part of each re-read is the reviewer's own reading, which a narrower brief lowers but does not control. ST128, an S build, saves about $0.08. It adds no agent; the cache writes of each re-read fall.",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/test/review-architecture.test.mjs",
+        ".claude/skills/pinax/test/review-diff.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-architecture.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-diff.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.5
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.1
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "Every review due stays due, but brief.mjs enforces the review guarantee and the reviewer is handed less: a fix in code that makes the declaration untrue without touching its paths would be left to the reviewer of the fixes. ST129's re-reads found two such, R43 and R44, both low, in code outside those paths."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P77",
+      "retro": "2026-12-24T17:45:28.390Z",
+      "kind": "check",
+      "title": "A generated file raises no high risk: the risk table's high rows pass over the config's `generated` files, as the loop's row already does, and the declaration's row still takes them at medium",
+      "why": "When the ban list in tools/archcheck/src/clippy.rs changes, archcheck rewrites the clippy.toml of every crate, those of the gate, commits and encryption crates included. The two high rows match those crates whole, so the diff's floor becomes high though none of their logic changed. In ST122 the only paths behind both high triggers were three generated clippy.toml files. It was declared medium, and the general reviewer re-rated it medium, writing that it touches no gate, encryption or commit logic. The floor still called the security reviewer and the high-risk rule that every later commit is read again. The same three files were in ST120's triggers, where real git code made the story high anyway. The ban lists stay guarded: archcheck fails a clippy.toml that differs from what it generates, and a change to its generator stays medium and calls the architecture reviewer. What is lost is the security review such a build gets by accident, and in ST122, the one build it fell on, that review earned its price: it found a medium fault (the watcher followed links out of the store, and could stop following, so a lock no longer replaced the screens) and two low ones, all fixed before it landed. No other rule would have called it.",
+      "arithmetic": "One of the last ten builds (ST122) was made high by generated files alone. Its security review cost $1.24, a tenth of the M medium median of $12.80, and it had three fix reviews for $0.88, some of which the medium rule might not have asked for. It falls on about one of the seven M medium builds in health's window, so the mean is about -$0.18 a build and the median barely moves: I set -$0.1. It will recur whenever a story adds a ban. The exception must be on the high rows alone: the brief's floor for a story that creates a crate (P39) reads the new crate's clippy.toml through the declaration's row. It adds no agent and removes one security review where it applies; the medium and the two low faults that review found in ST122 are not priced.",
+      "files": [
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/test/paths.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/paths.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": -0.1
+        },
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "The code is one condition in riskOf, but it lowers the risk floor and would have cost ST122 a medium security finding. Settle first which paths of the web app and the file system adapter should call the security reviewer for their own sake, and take this only with that."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P78",
+      "retro": "2026-12-24T17:45:28.390Z",
+      "kind": "script",
+      "title": "The black-box tests of the web app share one headless browser a run, each test in a browser context of its own, instead of launching a browser for each test",
+      "why": "The workspace suite is flagged: 555.0 CPU s in ST129 against a median of 440.7 on the same machine, past 125% in ST128 and ST129. The web app's tests are what grew it. Each one starts a node driver that launches its own Chromium (tests/browser/driver.mjs), and the driver already opens a fresh context for each page. scripts/dev would start one browser server inside the sandbox around the nextest run, stop it whatever the outcome, and give the harness its address; the driver would connect to it, or launch its own when none is given, so a single test still runs alone. The tests that paste (the clipboard may be shared across a browser's contexts) and the one where a session outlives its browser keep a browser of their own. No test is removed or weakened.",
+      "arithmetic": "In ST129's last full check the 68 tests of the web files took 228.2 CPU s, divided by the speed factor: 41% of the suite's 555.0. Of them 59 drive a browser and took about 220.7, 3.7 each, and none less than 2.7. The `pinax web` tests that open no browser take about 0.2. So up to about 2.5 CPU s a test is fixed cost, 148 CPU s a run, shared between launching Chromium, starting node and loading the app for the first time. The tally does not split these. If half of it is the launch (my assumption, to be measured on one test before building), 59 x 1.25 = about 74 CPU s a full check, or about 65 with the paste and session tests left out: 12% of the suite, which would bring it to about 490, under the flag's 551. At ST129's 8 gates that is about 500 CPU s a build. On CI (linux x64, 4 cores) the web tests took 89.8 and 109.6 test-seconds in ST129's two shares; a third less, my assumption, is about 7 to 9 s off each share's wall, whose longest was 235 s against the 180 s target. Build minutes move by seconds, so the expectation is 0. It adds no agent.",
+      "files": [
+        "scripts/dev",
+        "tests/browser/driver.mjs",
+        "tests/browser/server.mjs",
+        "tests/src/web.rs",
+        ".claude/skills/pinax/test/dev-check.test.mjs",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "tests/browser/driver.mjs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/browser/server.mjs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/web.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/dev-check.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches no guarantee's file, but one browser becomes shared state among tests that run side by side: measure the launch's share first, then settle which tests keep their own browser, and how a crashed or leftover browser is told from a failing test."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }
