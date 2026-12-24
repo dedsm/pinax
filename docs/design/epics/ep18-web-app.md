@@ -24,7 +24,8 @@ can reach it.
 ## Reference
 
 The glossary, the black-box tests and the decision records (AGENTS.md, "What defines Pinax"), and D-043, which holds
-the app's architecture, its security and its design system. A Contexts line names only contexts the declaration holds: the
+the app's architecture, its security and its design system. How each screen looks, what it says and what a person does with it is in
+`docs/design/web-app/`: the guide, the flows and the pictures, approved 2026-12-24, which a story that changes a screen starts from. A Contexts line names only contexts the declaration holds: the
 ones a story adds, D-043 says; its `web/` side has no crate, and every story here works in it.
 
 ## Stories
