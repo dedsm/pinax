@@ -148,10 +148,12 @@ fn ac122a_the_message_names_what_changed_and_holds_none_of_its_text_and_a_write_
     let heard = client.traffic().split_off(already);
     let messages: Vec<&Heard> = heard.iter().filter(|h| tells_changes(h, "projects/other.md")).collect();
     assert!(!messages.is_empty(), "no answer names what changed: {heard:?}");
-    for text in ["Kept to itself", "Another one"] {
-        assert!(!heard.iter().any(|h| h.body.contains(text)), "{text:?} was sent: {heard:?}");
-    }
-    assert!(!heard.iter().any(|h| tells_changes(h, "projects/still.md")), "{heard:?}");
+    assert!(!heard.iter().any(|h| h.body.contains("Kept to itself")), "text of the page was sent: {heard:?}");
+    let but_the_side_bar = |h: &&Heard| !h.url.ends_with("/api/side");
+    let titles = heard.iter().filter(but_the_side_bar).any(|h| h.body.contains("Another one"));
+    assert!(!titles, "the title of a page that did not change on screen was sent: {heard:?}");
+    let still = heard.iter().filter(but_the_side_bar).any(|h| tells_changes(h, "projects/still.md"));
+    assert!(!still, "a write of the same bytes was told: {heard:?}");
     assert!(!heard.iter().any(|h| h.body.contains("still.tmp")), "{heard:?}");
     assert!(!client.text().contains("projects/still.md"), "{}", client.text());
     s.write("projects/third.md", &project("A third", &[]));

@@ -128,7 +128,11 @@ export type Piece =
       is: "fresh";
     };
 /**
- * What `/api/day` and `/api/page` answer when first asked: the day or a page, or what cannot be read, the store or the page, as the
+ * A list of the side bar, by the word of its address.
+ */
+export type ListName = "goals" | "projects" | "areas";
+/**
+ * What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or what cannot be read, the store or the page, as the
  * command line says it, the remedy included; or that another command is unlocking the store.
  * `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
  */
@@ -138,6 +142,9 @@ export type Screen =
     }
   | {
       page: PageScreen;
+    }
+  | {
+      list: ListWords;
     }
   | {
       locked: string;
@@ -151,6 +158,10 @@ export type Screen =
   | {
       unreadable: string;
     };
+/**
+ * The kind of a piece of work, which its icon says.
+ */
+export type WorkKind = "goal" | "initiative" | "project" | "area";
 /**
  * What `/api/sessions` says, again at each change: the store's sessions, or what is missing for one.
  */
@@ -184,6 +195,7 @@ export interface Answers {
   followed: Followed;
   listed: Listed;
   screen: Screen;
+  side: SideWords;
   started: Started;
   token: Token;
 }
@@ -218,6 +230,7 @@ export interface PageScreen {
   beside: Beside;
   body: Piece[];
   fields: FieldShown[];
+  list: ListName | null;
   retitled: Mark | null;
   tab: string | null;
   title: string;
@@ -303,6 +316,34 @@ export interface RowWords {
   why: string;
 }
 /**
+ * A list of one kind of work, as its screen says it; `none` is what it says when no title holds the words typed.
+ */
+export interface ListWords {
+  groups: ListGroup[];
+  list: ListName;
+  narrow: string;
+  none: string;
+  title: string;
+}
+export interface ListGroup {
+  name: string;
+  rows: ListRow[];
+}
+/**
+ * A row of a list: what is said under its title, and at its right.
+ */
+export interface ListRow {
+  at: AtRight | null;
+  kind: WorkKind;
+  line: string | null;
+  path: string;
+  title: string;
+}
+export interface AtRight {
+  late: boolean;
+  said: string;
+}
+/**
  * A session of this store's: its address in hc, what it is called, what it does, and the line that opens it in a
  * terminal.
  */
@@ -311,6 +352,41 @@ export interface Session {
   attach: string;
   name: string;
   state: State;
+}
+/**
+ * The side bar: today, the lists with their counts, then the open work as a tree.
+ */
+export interface SideWords {
+  heading: string;
+  lists: Entry[];
+  today: string;
+  work: Branch[];
+}
+/**
+ * What the side bar says of a list: how many rows it holds, unless the store cannot be read.
+ */
+export interface Entry {
+  count: number | null;
+  list: ListName;
+  name: string;
+}
+/**
+ * A goal, an initiative or a project of the tree, or the group of those under no goal, which has no path. `id` is
+ * all the browser keeps of it.
+ */
+export interface Branch {
+  id: string;
+  page: BranchPage | null;
+  title: string;
+  under: Branch[];
+  unfolded: boolean;
+}
+/**
+ * The page a branch is of: the group of those under no goal is of none.
+ */
+export interface BranchPage {
+  kind: WorkKind;
+  path: string;
 }
 /**
  * What a key is exchanged for.

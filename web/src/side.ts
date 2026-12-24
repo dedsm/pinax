@@ -1,0 +1,54 @@
+import type { SideWords } from './generated'
+import { theSide } from './network'
+import { type KeptSide, keepSide, keptSide, keptToken } from './storage'
+
+interface Seen {
+  words: SideWords | null
+  kept: KeptSide
+}
+
+let seen: Seen | null = null
+let asks = 0
+let changed = () => {}
+
+const current = () => (seen ??= { words: null, kept: keptSide() })
+
+function see(next: Partial<Seen>) {
+  seen = { ...current(), ...next }
+  changed()
+}
+
+export async function readSide() {
+  const token = keptToken()
+  if (!token) return
+  const mine = ++asks
+  const words = await theSide(token).catch(() => null)
+  if (mine === asks && words && typeof words !== 'string') see({ words })
+}
+
+export function emptySide() {
+  asks++
+  const { words } = current()
+  if (words) see({ words: { ...words, work: [], lists: words.lists.map((list) => ({ ...list, count: null })) } })
+  else void readSide()
+}
+
+export function keep(next: Partial<KeptSide>) {
+  const kept = { ...current().kept, ...next }
+  keepSide(kept)
+  see({ kept })
+}
+
+export function keepUnfolded(id: string, unfolded: boolean) {
+  const { [id]: _was, ...others } = current().kept.unfolded
+  keep({ unfolded: { ...others, [id]: unfolded } })
+}
+
+export const sideSeen = current
+
+export const onSide = (tell: () => void) => {
+  changed = tell
+  return () => {
+    changed = () => {}
+  }
+}

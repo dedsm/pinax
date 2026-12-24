@@ -227,3 +227,72 @@ pub fn session(draw: Draw<'_>) {
     client.shows("ready");
     draw(&mut client);
 }
+
+fn worked() -> Sandbox {
+    let s = busy();
+    s.write(
+        "areas/house.md",
+        &page("House", "area", "active", "2026-12-01", &[("summary", "The house through the year")]),
+    );
+    s.write(
+        "areas/sailing.md",
+        &page("Sailing", "area", "active", "2026-12-01", &[("summary", "Keep the boats sound")]),
+    );
+    let port = page("Cut port delays by a third", "goal", "active", "2026-12-01", &[("due", "2027-01-29")]);
+    s.write(
+        "goals/port.md",
+        &format!("{port}\n## Milestones\n\n- [x] 2026-12-01 — one port\n- [ ] 2026-12-20 — a full week planned\n"),
+    );
+    s.write(
+        "goals/warm.md",
+        &page(
+            "A house that is warm for less",
+            "goal",
+            "active",
+            "2026-12-01",
+            &[("horizon", "year"), ("parent", "[[house]]")],
+        ),
+    );
+    s.write(
+        "projects/plan.md",
+        &page("One way to plan every port", "initiative", "active", "2026-12-01", &[("parent", "[[port]]")]),
+    );
+    s.write(
+        "projects/route.md",
+        &project(
+            "Route planner rewrite",
+            &[("parent", "[[plan]]"), ("attention", "focus"), ("next", "decide the fallback")],
+        ),
+    );
+    s.write(
+        "projects/berth.md",
+        &page("Berth data feed", "project", "blocked", "2026-12-01", &[("parent", "[[plan]]")]),
+    );
+    s.write(
+        "projects/windows.md",
+        &project("Windows in the north rooms", &[("parent", "[[warm]]"), ("due", "2027-01-20")]),
+    );
+    s.write(
+        "projects/essay.md",
+        &page("Essay on tides", "project", "idea", "2026-12-01", &[("parent", "[[sailing]]")]),
+    );
+    s
+}
+
+fn listing(draw: Draw<'_>, list: &str, shows: &str) {
+    let s = worked();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, list, shows));
+}
+
+pub fn project_list(draw: Draw<'_>) {
+    listing(draw, "lists/projects", "Route planner rewrite");
+}
+
+pub fn goal_list(draw: Draw<'_>) {
+    listing(draw, "lists/goals", "This year");
+}
+
+pub fn area_list(draw: Draw<'_>) {
+    listing(draw, "lists/areas", "All areas");
+}

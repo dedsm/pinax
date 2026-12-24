@@ -467,6 +467,7 @@ fn ac121d_a_path_that_names_no_markdown_file_answers_404_and_nothing_tells_witho
     let host = [("host".to_owned(), format!("127.0.0.1:{}", web.port()))];
     let mut without_token = |path: &str, shows: &str| {
         at(&mut client, &web, path, shows);
+        client.until("document.querySelector('header button') !== null");
         let heard = client.traffic();
         let answers = heard.iter().map(|asked| {
             let said = client.request(&asked.method, &asked.url, &host).expect("an answer");

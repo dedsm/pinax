@@ -164,7 +164,7 @@ impl Client {
 
     #[track_caller]
     pub fn open(&mut self, url: &str) {
-        self.open_as(url, "light", (1280, 800));
+        self.open_as(url, "light", (1279, 800));
     }
 
     #[track_caller]

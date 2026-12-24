@@ -1,7 +1,9 @@
+import { listAt, pathAt } from './address'
 import type { Answers } from './generated'
 import { exchange, theChanges, theChangesSince, theScreen, theScreenSince, theUnlock } from './network'
 import { type Kept, type Line, inView, linesOf } from './place'
 import { followSessions } from './sessions'
+import { emptySide, readSide } from './side'
 import { keepToken, keptToken } from './storage'
 
 export type Shut = 'used' | 'no key' | 'ended' | 'silent'
@@ -35,8 +37,6 @@ interface Place {
 export const DAY = '/'
 
 export const addressOf = (path: string) => `/${path.split('/').map(encodeURIComponent).join('/')}`
-
-const pathOf = (address: string) => decodeURIComponent(address.slice(1))
 
 const shut = (why: Shut): Opened => ({ shut: why })
 
@@ -115,6 +115,8 @@ function show(at: number, next: () => Visit) {
     const isWaiting = [...seen.visits.values()].some(({ id, now }) => id === shown.id && now === null)
     if (!isWaiting) return
     revise(shown.id, { now, was: now, stale: isUnlocking(now) })
+    if (isShutStore(now)) emptySide()
+    else if (!seen.following) void readSide()
     if (isUnlocking(now)) void followTheUnlock()
   })
 }
@@ -161,6 +163,7 @@ async function follow(told: Pages | null): Promise<void> {
   if (said === 'refused') return see({ following: false })
   const { now, marked } = typeof said === 'object' && 'now' in said ? said : { now: said, marked: null }
   if (isShutStore(now)) {
+    emptySide()
     const nothing = { now, was: null, marked: null, told: null, kept: null, lines: [], stale: true }
     see({ visits: each((visit) => ({ ...visit, ...nothing })) })
     if (isUnlocking(now)) void followTheUnlock()
@@ -174,7 +177,7 @@ async function follow(told: Pages | null): Promise<void> {
     marked,
     was: isRead(was) ? was : now,
     stale: false,
-    told: told && told.filter(({ path }) => !left.includes(path)),
+    told: listAt(open.address) === null ? told && told.filter(({ path }) => !left.includes(path)) : null,
     kept: inView(),
   })
 }
@@ -188,6 +191,7 @@ async function followTheUnlock() {
   const ended = await theUnlock(token).catch(() => 'refused' as const)
   isFollowingAnUnlock = false
   if (typeof ended === 'string') return see({ following: false })
+  void readSide()
   if (ended) return see({ visits: each((visit) => (isUnlocking(visit.now) ? { ...visit, now: ended } : visit)) })
   if (isUnlocking(current()?.now ?? null)) await follow(null).catch(() => see({ following: false }))
 }
@@ -204,6 +208,7 @@ async function followFrom(from: number) {
       if (typeof told === 'string') break
       if (told) {
         see({ visits: each((visit) => ({ ...visit, stale: true })) })
+        void readSide()
         await follow(told.pages)
         heard = told.at
       }
@@ -223,6 +228,7 @@ async function entered(): Promise<Opened> {
   const told = await theChanges(token)
   if (told === 'refused') return shut('ended')
   followSessions()
+  void readSide()
   if (told === 'missing') see({ following: false })
   else void followFrom(told.at)
   return read(location.pathname)
@@ -243,7 +249,7 @@ export function open() {
 }
 
 export function heardOut({ id, address, told, lines }: Visit) {
-  if (told) revise(id, { told: null, lines: linesOf(told, address === DAY ? null : pathOf(address), lines) })
+  if (told) revise(id, { told: null, lines: linesOf(told, address === DAY ? null : pathAt(address), lines) })
 }
 
 export const markAsRead = ({ id, now }: Visit) =>

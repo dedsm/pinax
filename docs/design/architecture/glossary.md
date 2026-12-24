@@ -1104,11 +1104,37 @@ address; any other is its text, then `(<target>)`. An image is a link of its tex
 list left out when empty: `Above`, the pages up the `parent` chain, the nearest first; `Linked from`, the pages `pinax
 links --to P --json` gives, in its order, each with the names of the fields that hold the link, in the page's order,
 then the lines of its body that do, as written; `Log`, the lines `pinax log --for P` prints. A markdown file that is no
-page (`log.md`, one in raw/) has its title and its body alone. `Day` goes back to the day. An address that names no
+page (`log.md`, one in raw/) has its title and its body alone. `Day` goes back to the day, as `Today` of the side bar does. An address that names no
 markdown file of the store is `Nothing here`, the page's request for it answered 404 (the address too, unless it ends in
-`.md`: such an address is answered with the app whatever it names, so nothing tells a request without the token which
+`.md` or starts `/lists/`: such an address is answered with the app whatever it names, so nothing tells a request without the token which
 pages there are); one that cannot be read shows that refusal's message. Back returns to a screen as it was left, where it
 was, its marks gone, read again only when the store changed meanwhile.
+
+**The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
+session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
+and `Pinax`, which goes to the day. Its entries are `Today` (the day, `/`), then `Goals`, `Projects` and `Areas`
+(`/lists/goals`, `/lists/projects`, `/lists/areas`, the lists), each with how many rows its list holds, then `Your work`. A markdown file of the store
+under a folder `lists/` keeps its path; any other address that starts `/lists/` is `Nothing here`.
+The entry of the open screen is marked; a page whose kind has a list and is not in the tree marks that list. `Your work`
+holds the open (not `done` or `archived`) goals, initiatives and projects, each under the nearest open one of them its
+`parent` chain names, a chain that loops cut at its first path; goals with none stand at the top, by horizon, and the
+rest with none under `Under no goal`; under one parent, late first, then by due date, then by title. A branch that holds
+something in focus is unfolded at first, and so is the way to the open page. Whether the side bar is shown, and what was
+unfolded, is kept by the browser between visits and runs, in the cookie `pinax.side`, each branch by a digest of its path
+(D-048). A locked store and no store
+keep the entries with no count, and no tree.
+
+**The lists.** Titles of a kind, grouped, a group with nothing left out, each with its count, twenty rows of a group
+and then `Show <n> more`. `Projects` holds open projects and initiatives under `In focus`, `Active`, `Blocked`, `Not
+started` (`planned`, `idea`), each once in the first that fits; a row has the title, then `Next: <next>`, else `Under
+<the page above>`, and at the right `<n> days late`, else `Due <date>`, else `Quiet for <n> days` when `pinax day` calls
+it quiet. `Goals` holds open goals under `This quarter`, `This half` and `This year` by horizon; a row has the title, then
+`<n> of <n> milestones reached`, with `. Next: <text>` of the earliest unticked dated one, else the summary, and at the
+right how late, else when due. Both order late first, then by due date, then by title. `Areas` holds open areas by title
+under `All areas`: the summary, and at the right `<n> open`, the open goals, initiatives and projects anywhere under it. A
+box, `Narrow down`, keeps the rows whose title holds every word typed, letter case and accents aside, in their order, and
+says `No title here holds those words.` when none does. A change of the store shows in the side bar and the open list
+within a moment; on a list nothing is marked and no line is said.
 
 **Sessions.** A page has `Start a session here`, in a bar above it. It runs `web.agent` (local.toml only; one program's
 name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,

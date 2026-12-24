@@ -1,3 +1,4 @@
+import { listAt } from './address'
 import type { Answers } from './generated'
 
 type Asked<T> = T | 'refused' | 'missing'
@@ -40,7 +41,14 @@ async function ask<T>(method: string, path: string, secret: string, given?: unkn
 
 const inAQuery = (encoded: string) => encoded.replace(/[&+]/g, encodeURIComponent)
 
-const asked = (address: string) => (address === '/' ? '/api/day' : `/api/page?path=${inAQuery(address.slice(1))}`)
+function asked(address: string) {
+  if (address === '/') return '/api/day'
+  const list = listAt(address)
+  if (list !== null) return `/api/list?of=${inAQuery(list)}`
+  return `/api/page?path=${inAQuery(address.slice(1))}`
+}
+
+export const theSide = (token: string) => ask<Answers['side']>('GET', '/api/side', token)
 
 export const exchange = (key: string) => ask<Answers['token']>('POST', '/api/token', key)
 

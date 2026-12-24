@@ -5,7 +5,36 @@ import './ground.css'
 import { BaseStyles, ThemeProvider } from '@primer/react'
 import type { ReactNode } from 'react'
 
-export { Button, Checkbox, Details, Heading, Label, Link, PageLayout, Spinner, Stack, Text } from '@primer/react'
+export {
+  Button,
+  Checkbox,
+  CounterLabel,
+  Details,
+  Dialog,
+  Heading,
+  IconButton,
+  Label,
+  Link,
+  NavList,
+  PageLayout,
+  Spinner,
+  Stack,
+  Text,
+  TextInput,
+  TreeView,
+} from '@primer/react'
+export {
+  AlertIcon,
+  GoalIcon,
+  IterationsIcon,
+  ProjectIcon,
+  RocketIcon,
+  SearchIcon,
+  SidebarCollapseIcon,
+  SidebarExpandIcon,
+  StackIcon,
+  SunIcon,
+} from '@primer/octicons-react'
 
 export const Ground = ({ children }: { children: ReactNode }) => (
   <ThemeProvider colorMode="auto">

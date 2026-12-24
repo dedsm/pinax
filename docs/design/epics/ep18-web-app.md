@@ -42,7 +42,7 @@ ones a story adds, D-043 says; its `web/` side has no crate, and every story her
 - **AC120b** `test`: the day it serves is the one `pinax day --json` gives at the same clock: the same picks in the same
   order with the same reasons, flags and counts, nothing ranked or worded by the page.
 - **AC120c** `test`: it listens on the loopback address alone. The printed address holds a key that works once,
-  exchanged for a token that ends with the run; no cookie is set. A request for anything of the store without the
+  exchanged for a token that ends with the run; no answer sets a cookie, and the token is never one (the side bar's memory is the browser's own: AC134g, D-048). A request for anything of the store without the
   token is refused with 403 and none of its text, as is one whose `Host` is
   not the served address, and one another site sent (`Origin`). Every answer carries a policy that lets the page load
   nothing from another host.
@@ -284,7 +284,7 @@ From any screen, what else is there is one click away: today, a list of each kin
 - **Design**: projects-light-wide.png, goals-light-wide.png, areas-light-wide.png, approved 2026-12-24
 - **Size**: M: a declared bundle of two ways to the same pages, the tree and the lists, bound by one frame and one new read of every page; two builds would each pay for both.
 - **Risk**: medium: it reads every page's title for each screen and adds addresses, though it writes nothing.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST127, ST133
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_lists.rs` passes, then `scripts/dev check`
