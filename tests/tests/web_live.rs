@@ -547,6 +547,9 @@ fn ac122e_a_store_locked_while_the_browser_is_open_replaces_every_screen_with_th
     holds_nothing_of_the_store(&mut client);
     s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
     client.shows("Renew the lease");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    client.shows("Locked store");
+    holds_nothing_of_the_store(&mut client);
     never_reloaded(&mut client);
 }
 
