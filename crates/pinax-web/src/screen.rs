@@ -8,13 +8,15 @@ use crate::page::PageScreen;
 use crate::session::{Listed, Started};
 
 /// What `/api/day` and `/api/page` answer when first asked: the day or a page, or what cannot be read, the store or the page, as the
-/// command line says it, the remedy included.
+/// command line says it, the remedy included; or that another command is unlocking the store.
+/// `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Screen {
     Day(Box<PageWords>),
     Page(Box<PageScreen>),
     Locked(String),
+    Unlocking(String),
     Absent(String),
     Unreadable(String),
 }
@@ -79,6 +81,10 @@ impl Screen {
 
     pub fn page(page: PageScreen) -> Screen {
         Screen::Page(Box::new(page))
+    }
+
+    pub fn unlocking() -> Screen {
+        Screen::Unlocking("Another command is unlocking the store. This page opens when it is done.".to_owned())
     }
 
     pub fn locked(refusal: &Refusal) -> Screen {

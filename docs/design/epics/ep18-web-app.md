@@ -249,11 +249,11 @@ own files, and a reload stayed blank until the unlock ended.
 
 - **Size**: S: one behaviour of the server, and one more text of a screen the app has.
 - **Risk**: high: it changes when the store is read beside an unlock, and what a request without the token is answered meanwhile.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST128
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
-- **Contexts**: Web; Web server adapter; Command line (composition root)
+- **Contexts**: Web; Web app (the browser's side); Encryption; git-crypt adapter; Command line (composition root)
 - **Commands**: `pinax web`
 
 ### ST134: The side bar, and the lists of what you work on

@@ -19,6 +19,7 @@ function screenOf(opened: Opened, marked: Answers['followed']['marked']) {
   if ('day' in opened) return <DayScreen words={opened.day} marked={marked && 'day' in marked ? marked.day : []} />
   if ('page' in opened) return <PageScreen {...(marked && 'page' in marked ? marked.page : opened.page)} />
   if ('locked' in opened) return <ClosedScreen title="Locked store" says={opened.locked} />
+  if ('unlocking' in opened) return <ClosedScreen title="Locked store" says={opened.unlocking} />
   if ('absent' in opened) return <ClosedScreen title="No store" says={opened.absent} />
   if ('unreadable' in opened) return <ClosedScreen title="Cannot be read" says={opened.unreadable} />
   return <ShutScreen why={opened.shut} />

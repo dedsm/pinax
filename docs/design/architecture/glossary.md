@@ -1163,8 +1163,11 @@ cannot watch it.`; for the second, standard error says too `pinax: the store can
 when the page is loaded again`. What a link in the store leads to is not watched, and a store made after the run began
 is followed from the next run.
 
-Each load reads the store again, as `pinax day` does at that moment. A load waits for an unlock under way as a command
-does (Encryption state), the note on standard error, and past the bound shows that refusal's message as a locked store.
+Each load reads the store again, as `pinax day` does at that moment. While an unlock a command would wait for is under
+way (Encryption state), the screen is the locked store's, `Locked store`, and says `Another command is unlocking the
+store. This page opens when it is done.`, with no command; the app itself is served meanwhile. It waits as a command
+does, the note on standard error, and is read again, with no reload, when the unlock ends; past the bound it shows that
+refusal's message as a locked store.
 A locked store and no store are a page that says which, with the message and the remedy the command line gives.
 
 Each of these is exit 1: `pinax: port <n> is taken: give another with --port, or none for a free one` (PortTaken);

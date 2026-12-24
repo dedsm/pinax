@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use pinax_encryption::ports::{Busy, Held};
+use pinax_encryption::ports::{Busy, Held, LetGo};
 
 pub(crate) fn path(dir: &Path) -> PathBuf {
     dir.join("pinax").join("unlock.lock")
@@ -60,34 +60,21 @@ pub(crate) fn lock(dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Res
     }
 }
 
-pub(crate) fn await_free(
-    dir: &Path,
-    wait: Duration,
-    busy: &mut dyn FnMut() -> bool,
-    on_wait: &mut dyn FnMut(),
-) -> Result<(), Busy> {
-    let path = path(dir);
-    if !path.is_file() {
-        return Ok(());
-    }
-    let Ok(file) = OpenOptions::new().append(true).open(&path) else {
-        return Ok(());
-    };
+pub(crate) fn held_elsewhere(dir: &Path) -> Option<LetGo> {
+    let file = OpenOptions::new().append(true).open(path(dir)).ok()?;
     match try_take(&file, Mode::Shared) {
-        Ok(true) | Err(()) => Ok(()),
-        Ok(false) if busy() => Ok(()),
-        Ok(false) => {
-            on_wait();
-            take_within(&file, Mode::Shared, wait)
-        }
+        Ok(true) | Err(()) => None,
+        Ok(false) => Some(Box::new(move |wait| take_within(&file, Mode::Shared, wait))),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc::{RecvTimeoutError, channel};
+
     use super::*;
 
-    fn held_elsewhere(dir: &Path) -> File {
+    fn another_holds(dir: &Path) -> File {
         std::fs::create_dir_all(dir.join("pinax")).expect("its directory");
         let file = OpenOptions::new().create(true).append(true).open(path(dir)).expect("the lock file");
         file.try_lock().expect("held");
@@ -98,8 +85,8 @@ mod tests {
     fn a_free_lock_is_taken_at_once_and_none_is_awaited() {
         let dir = tempfile::tempdir().expect("a directory");
         let mut waited = false;
-        assert_eq!(await_free(dir.path(), Duration::ZERO, &mut || true, &mut || waited = true), Ok(()));
-        assert!(!path(dir.path()).exists(), "waiting makes no lock file");
+        assert!(held_elsewhere(dir.path()).is_none());
+        assert!(!path(dir.path()).exists(), "looking makes no lock file");
         let held = lock(dir.path(), Duration::ZERO, &mut || waited = true).expect("taken");
         assert!(!held.waited && !waited);
         assert!(path(dir.path()).is_file());
@@ -108,24 +95,25 @@ mod tests {
     #[test]
     fn a_held_lock_is_waited_for_and_refused_at_the_deadline() {
         let dir = tempfile::tempdir().expect("a directory");
-        let _other = held_elsewhere(dir.path());
+        let _other = another_holds(dir.path());
         let mut waits = 0;
         assert!(lock(dir.path(), Duration::ZERO, &mut || waits += 1).is_err_and(|Busy| true));
-        assert_eq!(await_free(dir.path(), Duration::ZERO, &mut || false, &mut || waits += 1), Err(Busy));
-        assert_eq!(waits, 2, "each wait said so once");
-        assert_eq!(await_free(dir.path(), Duration::ZERO, &mut || true, &mut || waits += 1), Ok(()), "still asking");
-        assert_eq!(waits, 2);
+        assert_eq!(waits, 1, "the wait said so once");
+        assert_eq!(held_elsewhere(dir.path()).expect("held")(Duration::ZERO), Err(Busy));
     }
 
     #[test]
     fn a_lock_let_go_within_the_wait_is_taken() {
         let dir = tempfile::tempdir().expect("a directory");
-        let mut other = Some(held_elsewhere(dir.path()));
+        let mut other = Some(another_holds(dir.path()));
         let held = lock(dir.path(), Duration::from_secs(30), &mut || drop(other.take())).expect("taken once let go");
         assert!(held.waited);
-        let mut again = Some(held);
-        let free = await_free(dir.path(), Duration::from_secs(30), &mut || false, &mut || drop(again.take()));
-        assert_eq!(free, Ok(()));
-        assert!(again.is_none(), "it waited for the holder");
+        let let_go = held_elsewhere(dir.path()).expect("held");
+        let (ends, ended) = channel();
+        std::thread::spawn(move || ends.send(let_go(Duration::from_secs(30))));
+        assert_eq!(ended.recv_timeout(POLL * 4), Err(RecvTimeoutError::Timeout), "it waits for the holder");
+        drop(held);
+        assert_eq!(ended.recv(), Ok(Ok(())));
+        assert!(held_elsewhere(dir.path()).is_none());
     }
 }

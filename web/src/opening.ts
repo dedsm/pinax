@@ -1,5 +1,5 @@
 import type { Answers } from './generated'
-import { exchange, theChanges, theChangesSince, theScreen, theScreenSince } from './network'
+import { exchange, theChanges, theChangesSince, theScreen, theScreenSince, theUnlock } from './network'
 import { type Kept, type Line, inView, linesOf } from './place'
 import { followSessions } from './sessions'
 import { keepToken, keptToken } from './storage'
@@ -113,7 +113,9 @@ function show(at: number, next: () => Visit) {
   see({ at, visits: new Map([...seen.visits, [at, shown]]) })
   void shown.opened.then((now) => {
     const isWaiting = [...seen.visits.values()].some(({ id, now }) => id === shown.id && now === null)
-    if (isWaiting) revise(shown.id, { now, was: now })
+    if (!isWaiting) return
+    revise(shown.id, { now, was: now, stale: isUnlocking(now) })
+    if (isUnlocking(now)) void followTheUnlock()
   })
 }
 
@@ -138,7 +140,10 @@ export function go(address: string) {
 const isRead = (screen: Opened | null): screen is Screen =>
   typeof screen === 'object' && screen !== null && ('day' in screen || 'page' in screen)
 
-const isShutStore = (screen: Opened) => typeof screen === 'object' && ('locked' in screen || 'absent' in screen)
+const isUnlocking = (screen: Opened | null) => typeof screen === 'object' && screen !== null && 'unlocking' in screen
+
+const isShutStore = (screen: Opened) =>
+  typeof screen === 'object' && ('locked' in screen || 'absent' in screen || 'unlocking' in screen)
 
 const pathsPicked = (screen: Opened | null) =>
   isRead(screen) && 'day' in screen ? screen.day.picks.flatMap(({ path }) => path ?? []) : []
@@ -158,6 +163,7 @@ async function follow(told: Pages | null): Promise<void> {
   if (isShutStore(now)) {
     const nothing = { now, was: null, marked: null, told: null, kept: null, lines: [], stale: true }
     see({ visits: each((visit) => ({ ...visit, ...nothing })) })
+    if (isUnlocking(now)) void followTheUnlock()
     return mine !== asks && told ? follow(told) : undefined
   }
   const isMoved = told !== null && current()?.was !== was
@@ -171,6 +177,19 @@ async function follow(told: Pages | null): Promise<void> {
     told: told && told.filter(({ path }) => !left.includes(path)),
     kept: inView(),
   })
+}
+
+let isFollowingAnUnlock = false
+
+async function followTheUnlock() {
+  const token = keptToken()
+  if (isFollowingAnUnlock || !token) return
+  isFollowingAnUnlock = true
+  const ended = await theUnlock(token).catch(() => 'refused' as const)
+  isFollowingAnUnlock = false
+  if (typeof ended === 'string') return see({ following: false })
+  if (ended) return see({ visits: each((visit) => (isUnlocking(visit.now) ? { ...visit, now: ended } : visit)) })
+  if (isUnlocking(current()?.now ?? null)) await follow(null).catch(() => see({ following: false }))
 }
 
 const TRIES = 3

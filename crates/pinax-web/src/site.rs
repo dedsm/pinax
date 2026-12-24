@@ -10,9 +10,12 @@ const APP: &str = "index.html";
 
 const START: &str = "/api/session";
 
+pub type UnlockEnds = Box<dyn FnOnce() -> Option<Screen> + Send>;
+
 pub struct Site<'a> {
     pub door: Door,
     pub file: &'a dyn Fn(&str) -> Option<File>,
+    pub unlocking: &'a dyn Fn() -> Option<UnlockEnds>,
     pub day: &'a dyn Fn() -> Screen,
     pub page: &'a dyn Fn(&str) -> Option<Screen>,
     pub read: &'a dyn Fn() -> Reading,
@@ -26,6 +29,7 @@ enum Asked<'r> {
     Day,
     Page(Option<String>),
     Changes(Option<u64>),
+    Unlocked,
     File(&'r str),
 }
 
@@ -36,6 +40,7 @@ impl Asked<'_> {
             "/api/day" => Asked::Day,
             "/api/page" => Asked::Page(given(request, "path")),
             "/api/changes" => Asked::Changes(request.query.as_deref().and_then(heard)),
+            "/api/unlocked" => Asked::Unlocked,
             "/" => Asked::File(APP),
             path if path.ends_with(".md") => Asked::File(APP),
             path => Asked::File(path.trim_start_matches('/')),
@@ -46,7 +51,7 @@ impl Asked<'_> {
         match self {
             Asked::Token => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
-            Asked::Changes(_) | Asked::File(_) => method == "GET",
+            Asked::Changes(_) | Asked::Unlocked | Asked::File(_) => method == "GET",
         }
     }
 }
@@ -94,15 +99,7 @@ impl App for Site<'_> {
         if request.path == START {
             return self.start(request).unwrap_or_else(|no| Reply::Answer(Answer::no(no)));
         }
-        if let Asked::Changes(heard) = Asked::of(request)
-            && let Some(news) = &self.news
-            && self.door.is_ours(request)
-            && request.method == "GET"
-            && self.door.admits(request)
-        {
-            return news.since(heard).map_or(Reply::Held, |changes| Reply::Answer(Answer::json(&changes)));
-        }
-        Reply::Answer(self.at_once(request))
+        self.asked(request).unwrap_or_else(|no| Reply::Answer(Answer::no(no)))
     }
 
     fn changed(&mut self) {
@@ -151,28 +148,36 @@ impl Site<'_> {
         })))
     }
 
-    fn at_once(&mut self, request: &Request) -> Answer {
+    fn asked(&mut self, request: &Request) -> Result<Reply, Status> {
         if !self.door.is_ours(request) {
-            return Answer::no(Status::Refused);
+            return Err(Status::Refused);
         }
         let asked = Asked::of(request);
         if !asked.is_asked_by(&request.method) {
-            return Answer::no(Status::WrongMethod);
+            return Err(Status::WrongMethod);
         }
-        match asked {
-            Asked::Token => match self.door.exchange(request) {
-                Some(token) => Answer::json(&Token { token }),
-                None => Answer::no(Status::Refused),
+        if !matches!(asked, Asked::Token | Asked::File(_)) && !self.door.admits(request) {
+            return Err(Status::Refused);
+        }
+        Ok(Reply::Answer(match asked {
+            Asked::Token => Answer::json(&Token { token: self.door.exchange(request).ok_or(Status::Refused)? }),
+            Asked::Day => shown(request, || Some((self.day)())),
+            Asked::Page(path) => shown(request, || path.and_then(|path| (self.page)(&path))),
+            Asked::Changes(heard) => match self.news.as_ref().ok_or(Status::NotFound)?.since(heard) {
+                Some(changes) => Answer::json(&changes),
+                None => return Ok(Reply::Held),
             },
-            Asked::Day if self.door.admits(request) => shown(request, || Some((self.day)())),
-            Asked::Page(path) if self.door.admits(request) => {
-                shown(request, || path.and_then(|path| (self.page)(&path)))
-            }
-            Asked::Changes(_) if self.door.admits(request) => Answer::no(Status::NotFound),
-            Asked::Day | Asked::Page(_) | Asked::Changes(_) => Answer::no(Status::Refused),
-            Asked::File(path) => (self.file)(path).map_or(Answer::no(Status::NotFound), Answer::file),
-        }
+            Asked::Unlocked => match (self.unlocking)() {
+                Some(ends) => return Ok(Reply::Later(Box::new(move || Reply::Answer(unlocked(ends()))))),
+                None => unlocked(None),
+            },
+            Asked::File(path) => Answer::file((self.file)(path).ok_or(Status::NotFound)?),
+        }))
     }
+}
+
+fn unlocked(instead: Option<Screen>) -> Answer {
+    instead.map_or_else(Answer::nothing_yet, |screen| Answer::json(&screen))
 }
 
 #[cfg(test)]
@@ -253,6 +258,11 @@ mod tests {
         })
     }
 
+    fn unlocking() -> Option<UnlockEnds> {
+        let refused = Refusal::new(RefusalCode::UnlockInProgress, "still unlocking");
+        Some(Box::new(move || Some(Screen::locked(&refused))))
+    }
+
     fn with_site(check: impl FnOnce(&mut Asking<'_>, &str, &Cell<usize>)) {
         let read = Cell::new(0);
         let day = || {
@@ -275,7 +285,17 @@ mod tests {
         let sessions = StoreSessions { store: STORE.to_owned(), sessions: held() };
         let (day, page) = (&day, &page);
         check(
-            &mut Asking(Site { door, file: &index, day, page, read: &store, news, sessions, agent: &agent }),
+            &mut Asking(Site {
+                door,
+                file: &index,
+                unlocking: &unlocking,
+                day,
+                page,
+                read: &store,
+                news,
+                sessions,
+                agent: &agent,
+            }),
             key,
             &read,
         );
@@ -316,6 +336,27 @@ mod tests {
             assert_eq!(site.answer(&request("POST", "/api/token", Some(key))).status, Status::Refused);
             assert_eq!(site.answer(&request("GET", "/api/day", Some(&token))).status, Status::Ok);
             assert_eq!(read.get(), 1);
+        });
+    }
+
+    #[test]
+    fn the_end_of_an_unlock_is_waited_for_with_the_token_alone_and_away_from_every_other_answer() {
+        with_site(|site, key, read| {
+            let token = token(&site.answer(&request("POST", "/api/token", Some(key))));
+            for wrong in [None, Some(key)] {
+                assert_eq!(site.answer(&request("GET", "/api/unlocked", wrong)).status, Status::Refused);
+            }
+            let ask = request("GET", "/api/unlocked", Some(&token));
+            let waits = site.0.answer(&ask);
+            assert!(matches!(waits, Reply::Later(_)));
+            assert_eq!(site.answer(&request("GET", "/", None)).status, Status::Ok);
+            let past: serde_json::Value = serde_json::from_slice(&answered(waits).body).expect("JSON");
+            assert_eq!(past, serde_json::json!({"locked": "still unlocking"}));
+            site.0.unlocking = &|| Some(Box::new(|| None));
+            assert_eq!(answered(site.0.answer(&ask)).status, Status::Nothing);
+            site.0.unlocking = &|| None;
+            assert_eq!(site.answer(&ask).status, Status::Nothing);
+            assert_eq!(read.get(), 0);
         });
     }
 
@@ -364,6 +405,7 @@ mod tests {
         let mut site = Asking(Site {
             door,
             file: &index,
+            unlocking: &unlocking,
             day: &|| Screen::Absent(String::new()),
             page: &|_| None,
             read: &Reading::default,
