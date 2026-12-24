@@ -2670,7 +2670,7 @@ A change of what the web app shows is held to a design, as a change of behaviour
 2026-12-24: every reviewer read code and none looked at the screen, so the day and the page landed correct, accessible and plain.
 A story that changes a screen starts from pictures a person approved, its build draws the screens it made, and a
 design reviewer looks at them before it can land. A story that changes no screen pays nothing for it. The design guide,
-`docs/design/web-app/guide.md`, and the first approved pictures land in a change to the specs of their own, before this story starts.
+`docs/design/web-app/guide.md`, the flows beside it and the first pictures, approved 2026-12-24, are what it starts from.
 
 - **AC127a** `test`: a story has a field `Design`, needed when its Contexts name `Web`: `<picture>, <picture>, approved <date>`, each a
   picture under `docs/design/web-app/`, or `none: <reason>` for a change no eye would notice. The epic reader names as a problem
@@ -2708,6 +2708,6 @@ fewer stories that only correct how an earlier one looks (ST125 cost $10.36 and 
 - **Risk**: medium: it adds a reviewer and a field to the loop's own scripts, and lets no change land that could not before.
 - **Status**: open
 - **Depends on**: ST122, ST123
-- **Open decisions**: the first approved pictures and the guide, which a person approves before this story starts
+- **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs && scripts/dev check`
 - **Contexts**: Build and verification
